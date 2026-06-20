@@ -19,7 +19,8 @@ from cyc.eh_abi import (
     eh_typeinfo_symbol,
 )
 from cyc.mir.exception_abi import EXCEPTION_OBJECT_FIELDS
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnionType, HirVariantType
+from cyc.hir.nodes import HirArrayType, HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.eh import (
     MirBeginCatchInstr,
     MirBuildStrValueInstr,
@@ -374,9 +375,16 @@ class EHCodegenMixin:
             value = self._retain_dict_for_value_boundary(value, arg.type, arg)
         elif isinstance(getattr(arg, "type", None), HirSetType):
             value = self._retain_set_for_value_boundary(value, arg.type, arg)
+        elif isinstance(getattr(arg, "type", None), HirArrayType):
+            value = self._retain_array_for_value_boundary(
+                value,
+                arg.type,
+                arg,
+                callable_storage_abi=getattr(arg, "callable_storage_abi", None),
+            )
         elif isinstance(getattr(arg, "type", None), HirTupleType):
             value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
-        elif isinstance(getattr(arg, "type", None), (HirVariantType, HirUnionType)):
+        elif is_variant_family_type(getattr(arg, "type", None)):
             value = self._retain_variant_for_value_boundary(value, arg.type, arg)
         return value
 

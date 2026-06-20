@@ -8,12 +8,14 @@ from tools.compiler_runtime_optimization_gate import (
     DEFAULT_CY_GLOBS,
     DEFAULT_EXTRA_IR_GUARD_OPTS,
     GateCommandResult,
+    MAINLINE_COMPLETION_STATEMENT,
     REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
     REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
     REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS,
+    REMAINING_WORK_BANDS,
     build_exception_audit_command,
     build_fibonacci_command,
     callable_storage_abi_guard_summary,
@@ -22,6 +24,8 @@ from tools.compiler_runtime_optimization_gate import (
     generated_primitive_registry_summary,
     inline_primitive_support_ir_references,
     primitive_conversion_ir_summary,
+    primitive_grounding_lookup_index_summary,
+    primitive_numeric_opcode_fallback_guard_summary,
     primitive_operator_gate_expected_targets,
     primitive_operator_mir_grounding_summary,
     primitive_operator_o0_inline_body_summary,
@@ -189,6 +193,25 @@ def clean_primitive_support_summary():
             "generated_bytes": 100,
             "checked_in_bytes": 100,
         },
+        "primitive_grounding_lookup_index": {
+            "passed": True,
+            "checks": {
+                "primitive_functions_are_cached": True,
+                "primitive_symbol_index_is_cached": True,
+                "primitive_method_signature_index_is_cached": True,
+                "primitive_single_method_fallback_is_cached": True,
+                "grounding_space_function_uses_index": True,
+                "primitive_method_function_uses_signature_index": True,
+                "all_grounded_functions_are_cached": True,
+                "all_primitive_functions_returns_cached_tuple": True,
+                "support_sources_are_cached": True,
+                "primitive_methods_are_cached": True,
+                "primitive_methods_are_read_only": True,
+                "grounding_space_function_has_no_linear_primitive_scan": True,
+                "primitive_method_function_has_no_linear_overload_scan": True,
+            },
+            "errors": [],
+        },
         "primitive_operator_mir_grounding": {
             "passed": True,
             "checked_functions": {
@@ -242,6 +265,18 @@ def clean_primitive_support_summary():
             },
             "errors": [],
         },
+        "primitive_numeric_opcode_fallback_guard": {
+            "passed": True,
+            "checks": {
+                "numeric_guard_helper_present": True,
+                "numeric_guard_called_before_map_binop": True,
+                "numeric_guard_reports_direct_fallback": True,
+                "numeric_guard_excludes_str": True,
+                "numeric_guard_covers_arithmetic_bitwise_shift": True,
+                "map_binop_unknown_operator_is_fail_fast": True,
+            },
+            "errors": [],
+        },
         "primitive_registry_generation_errors": [],
     }
 
@@ -250,9 +285,95 @@ def clean_destructor_policy_summary():
     return {
         "passed": True,
         "checks": {
-            "rejects_raise": True,
-            "rejects_exception_propagating_call": True,
+            "allows_direct_raise": True,
+            "allows_direct_user_exception_constructor_raise": True,
+            "allows_direct_exception_propagating_call": True,
+            "allows_user_exception_constructor_helper_call": True,
+            "allows_staticmethod_exception_propagating_call": True,
+            "allows_self_method_exception_propagating_call": True,
+            "allows_self_field_method_exception_propagating_call": True,
+            "allows_local_constructor_method_exception_propagating_call": True,
+            "allows_local_constructor_field_method_exception_propagating_call": True,
+            "allows_static_no_unwind_constructor": True,
+            "rejects_self_alias_exception_propagating_call": True,
+            "rejects_local_constructor_alias_exception_propagating_call": True,
+            "rejects_hidden_helper_restricted_boundary": True,
+            "rejects_hidden_staticmethod_restricted_boundary": True,
+            "rejects_hidden_self_field_method_restricted_boundary": True,
+            "rejects_cleanup_owning_constructor": True,
             "clean_no_unwind_helper": True,
+        },
+        "direct_raise_ir": {
+            "has_invoke_destructor": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "direct_user_exception_constructor_raise_ir": {
+            "has_invoke_destructor": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "direct_exception_propagating_call_ir": {
+            "has_invoke_destructor": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "user_exception_constructor_helper_call_ir": {
+            "has_invoke_destructor": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "staticmethod_exception_propagating_call_ir": {
+            "has_invoke_destructor": True,
+            "has_staticmethod_call": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "self_method_exception_propagating_call_ir": {
+            "has_invoke_destructor": True,
+            "has_self_method_call": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "self_field_method_exception_propagating_call_ir": {
+            "has_invoke_destructor": True,
+            "has_self_field_method_call": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "local_constructor_method_exception_propagating_call_ir": {
+            "has_invoke_destructor": True,
+            "has_local_method_call": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "local_constructor_field_method_exception_propagating_call_ir": {
+            "has_invoke_destructor": True,
+            "has_local_field_method_call": True,
+            "has_clean_destructor_cleanup_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "static_no_unwind_constructor_ir": {
+            "has_constructor_call": True,
+            "has_clean_destructor_signature": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
+        },
+        "active_unwind_double_exception_ir": {
+            "has_cleanup_landing": True,
+            "calls_destructor_without_invoke": True,
+            "does_not_invoke_destructor_to_local_handler": True,
+            "has_no_legacy_state": True,
+            "has_no_call_exc_flag": True,
         },
         "clean_no_unwind_helper_ir": {
             "has_helper_call": True,
@@ -271,27 +392,54 @@ def clean_callable_storage_abi_summary():
             "recursive_model_present": True,
             "deep_shape_exceeds_fixed_depth_adapter": True,
             "representative_projection_fields": True,
+            "tuple_ref_inner_metadata_binding_preserves_recursive_abi": True,
             "variant_model_retains_clean_children": True,
             "array_layout_consumes_recursive_element_abi": True,
             "array_storage_value_binding_preserves_recursive_abi": True,
             "array_lifecycle_lowering_consumes_recursive_abi": True,
             "array_read_lowering_projects_recursive_element_abi": True,
+            "array_iterator_storage_layout_consumes_recursive_abi": True,
+            "array_constructor_and_assignment_lowering_consumes_recursive_abi": True,
+            "function_array_signature_consumes_recursive_abi": True,
+            "array_return_value_boundary_consumes_recursive_abi": True,
+            "array_cleanup_consumes_recursive_element_abi": True,
+            "array_cleanup_wrapper_consumes_recursive_element_abi": True,
+            "array_scope_cleanup_lowering_consumes_recursive_abi": True,
+            "dynamic_dispatch_array_param_marks_clean_callable_storage_abi": True,
             "ref_variant_layout_consumes_recursive_abi": True,
             "tuple_variant_layout_consumes_recursive_abi": True,
             "callable_thunk_variant_member_selection_uses_hir_key": True,
             "callable_thunk_variant_return_consumes_recursive_abi": True,
             "callable_union_extract_consumes_member_recursive_abi": True,
+            "union_variant_constructor_matches_recursive_storage": True,
+            "union_runtime_callable_storage_detection_matches_variant_family": True,
+            "codegen_value_boundary_uses_variant_family_helper": True,
+            "mir_ownership_uses_variant_family_helper": True,
+            "variant_family_core_helpers_use_shared_helper": True,
+            "exception_scanner_clean_context_is_complete": True,
+            "array_element_metadata_uses_shared_helper": True,
+            "mir_list_dict_set_child_metadata_uses_shared_helpers": True,
+            "projected_child_ref_inner_metadata_is_applied": True,
+            "dict_items_preserves_value_ref_inner_metadata": True,
+            "codegen_array_element_metadata_uses_shared_helper": True,
+            "codegen_set_element_metadata_uses_shared_helper": True,
+            "codegen_list_dict_child_metadata_uses_shared_helpers": True,
+            "codegen_tuple_projection_metadata_uses_shared_helper": True,
             "type_object_constructor_result_consumes_recursive_abi": True,
             "type_object_static_return_consumes_recursive_abi": True,
             "variant_ref_member_consumes_recursive_pointee_abi": True,
             "function_variant_signature_consumes_recursive_abi": True,
+            "function_union_signature_consumes_recursive_abi": True,
+            "union_support_fast_path_matches_variant_family": True,
             "function_ref_variant_signature_consumes_recursive_inner_abi": True,
             "vref_clean_wrapper_return_consumes_recursive_abi": True,
             "vref_extract_object_consumes_dest_recursive_ref_abi": True,
             "ptr_add_consumes_dest_recursive_ref_abi": True,
             "raw_alloc_consumes_dest_recursive_ref_abi": True,
             "global_variant_storage_consumes_recursive_abi": True,
+            "global_array_storage_consumes_recursive_abi": True,
             "class_field_variant_storage_consumes_recursive_abi": True,
+            "class_field_array_storage_consumes_recursive_abi": True,
             "inherited_class_field_offset_consumes_recursive_abi": True,
             "closure_variant_capture_consumes_recursive_abi": True,
             "closure_by_ref_variant_capture_consumes_recursive_ref_abi": True,
@@ -308,9 +456,11 @@ def clean_callable_storage_abi_summary():
             "array_initializer_value_boundary_consumes_recursive_abi": True,
             "variant_new_member_value_boundary_consumes_recursive_abi": True,
             "store_source_value_boundary_consumes_recursive_abi": True,
+            "store_target_value_boundary_consumes_recursive_abi": True,
             "container_cleanup_wrapper_consumes_recursive_abi": True,
             "variant_runtime_lifecycle_wrappers_consume_member_recursive_abi": True,
         },
+        "exception_scanner_clean_context_omissions": [],
         "representative_shapes": {
             "array_callable": "array(callable(clean))",
             "deep": "dict_value(tuple(dict_value(tuple(tuple(tuple(callable(clean)))))))",
@@ -423,8 +573,12 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertEqual(summary["commands"]["fibonacci"]["stderr"], "ratio failed")
         self.assertFalse(summary["completion_assessment"]["full_goal_complete"])
         self.assertIn(
-            "complete zero-cost exception ABI migration",
+            "full zero-cost exception coverage for every currently unsupported language boundary",
             summary["completion_assessment"]["unproven_full_goal_requirements"],
+        )
+        self.assertEqual(
+            summary["completion_assessment"]["mainline_status"],
+            MAINLINE_COMPLETION_STATEMENT,
         )
 
     def test_combine_gate_summary_never_claims_full_goal_completion(self):
@@ -479,8 +633,16 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             "compiler/runtime mainline regression gate",
         )
         self.assertFalse(summary["completion_assessment"]["full_goal_complete"])
+        self.assertEqual(
+            summary["completion_assessment"]["mainline_status"],
+            MAINLINE_COMPLETION_STATEMENT,
+        )
+        self.assertEqual(
+            summary["completion_assessment"]["remaining_work_bands"],
+            list(REMAINING_WORK_BANDS),
+        )
         self.assertIn(
-            "full dynamic callable/vref/container storage migration",
+            "full recursive callable/vref/container storage ABI consumption across lvalue, subscript, copy, cleanup, and codegen",
             summary["completion_assessment"]["unproven_full_goal_requirements"],
         )
 
@@ -1245,6 +1407,24 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertEqual(["_add_int64_int64", "_sub_int64_int64"], refs)
 
+    def test_primitive_grounding_lookup_index_summary_checks_source_boundary(self):
+        summary = primitive_grounding_lookup_index_summary()
+
+        self.assertTrue(summary["passed"], summary["errors"])
+        self.assertTrue(summary["checks"]["primitive_functions_are_cached"])
+        self.assertTrue(summary["checks"]["primitive_symbol_index_is_cached"])
+        self.assertTrue(summary["checks"]["primitive_method_signature_index_is_cached"])
+        self.assertTrue(summary["checks"]["primitive_single_method_fallback_is_cached"])
+        self.assertTrue(summary["checks"]["grounding_space_function_uses_index"])
+        self.assertTrue(summary["checks"]["primitive_method_function_uses_signature_index"])
+        self.assertTrue(summary["checks"]["all_grounded_functions_are_cached"])
+        self.assertTrue(summary["checks"]["all_primitive_functions_returns_cached_tuple"])
+        self.assertTrue(summary["checks"]["support_sources_are_cached"])
+        self.assertTrue(summary["checks"]["primitive_methods_are_cached"])
+        self.assertTrue(summary["checks"]["primitive_methods_are_read_only"])
+        self.assertTrue(summary["checks"]["grounding_space_function_has_no_linear_primitive_scan"])
+        self.assertTrue(summary["checks"]["primitive_method_function_has_no_linear_overload_scan"])
+
     def test_primitive_operator_mir_grounding_summary_checks_user_ops(self):
         summary = primitive_operator_mir_grounding_summary()
 
@@ -1258,6 +1438,16 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn(
             "_div_int64_int64",
             summary["checked_functions"]["ratio"]["actual_targets"],
+        )
+        self.assertIn("int_cmp", summary["checked_functions"])
+        self.assertIn(
+            "_ge_int64_int64",
+            summary["checked_functions"]["int_cmp"]["actual_targets"],
+        )
+        self.assertIn("bool_cmp", summary["checked_functions"])
+        self.assertIn(
+            "_lt_bool_bool",
+            summary["checked_functions"]["bool_cmp"]["actual_targets"],
         )
         self.assertIn("neg_int", summary["checked_functions"])
         self.assertIn(
@@ -1280,6 +1470,8 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn("_neg_int64", summary["used_inline_primitive_symbols"])
         self.assertIn("_invert_bool", summary["used_inline_primitive_symbols"])
         self.assertIn("_xor_bool_bool", summary["used_inline_primitive_symbols"])
+        self.assertIn("_ge_int64_int64", summary["used_inline_primitive_symbols"])
+        self.assertIn("_lt_bool_bool", summary["used_inline_primitive_symbols"])
         self.assertEqual([], summary["missing_expected_symbols"])
         self.assertTrue(summary["o0_body_checks"]["inline_body_module"])
         self.assertTrue(summary["o0_body_checks"]["used_inline_primitive_required_attrs"])
@@ -1311,6 +1503,17 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         ):
             self.assertTrue(summary["checks"][field], field)
         self.assertEqual([], summary["errors"])
+
+    def test_primitive_numeric_opcode_fallback_guard_summary_checks_source_boundary(self):
+        summary = primitive_numeric_opcode_fallback_guard_summary()
+
+        self.assertTrue(summary["passed"], summary["errors"])
+        self.assertTrue(summary["checks"]["numeric_guard_helper_present"])
+        self.assertTrue(summary["checks"]["numeric_guard_called_before_map_binop"])
+        self.assertTrue(summary["checks"]["numeric_guard_reports_direct_fallback"])
+        self.assertTrue(summary["checks"]["numeric_guard_excludes_str"])
+        self.assertTrue(summary["checks"]["numeric_guard_covers_arithmetic_bitwise_shift"])
+        self.assertTrue(summary["checks"]["map_binop_unknown_operator_is_fail_fast"])
 
     def test_combine_gate_summary_rejects_primitive_conversion_ir_failures(self):
         primitive_summary = clean_primitive_support_summary()
@@ -1369,6 +1572,63 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
+    def test_combine_gate_summary_rejects_numeric_opcode_fallback_guard_failures(self):
+        primitive_summary = clean_primitive_support_summary()
+        primitive_summary["primitive_numeric_opcode_fallback_guard"]["checks"]["numeric_guard_excludes_str"] = False
+        primitive_summary["passed"] = True
+
+        summary = combine_gate_summary(
+            [
+                GateCommandResult(
+                    name="exception_abi",
+                    command=["audit"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_exception_summary(),
+                ),
+                GateCommandResult(
+                    name="fibonacci",
+                    command=["perf"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_fibonacci_summary(),
+                ),
+                GateCommandResult(
+                    name="primitive_support",
+                    command=["primitive-support"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=primitive_summary,
+                ),
+                GateCommandResult(
+                    name="callable_storage_abi",
+                    command=["callable-storage-abi"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_callable_storage_abi_summary(),
+                ),
+                GateCommandResult(
+                    name="destructor_policy",
+                    command=["destructor-policy"],
+                    returncode=0,
+                    stdout="",
+                    stderr="",
+                    summary=clean_destructor_policy_summary(),
+                ),
+            ]
+        )
+
+        self.assertFalse(summary["passed"])
+        self.assertFalse(summary["commands"]["primitive_support"]["passed"])
+        self.assertIn(
+            "numeric_guard_excludes_str",
+            summary["commands"]["primitive_support"]["error"],
+        )
+
     def test_callable_storage_abi_guard_checks_recursive_metadata(self):
         summary = callable_storage_abi_guard_summary()
 
@@ -1381,22 +1641,42 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertTrue(summary["checks"]["array_storage_value_binding_preserves_recursive_abi"])
         self.assertTrue(summary["checks"]["array_lifecycle_lowering_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["array_read_lowering_projects_recursive_element_abi"])
+        self.assertTrue(summary["checks"]["array_iterator_storage_layout_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["array_constructor_and_assignment_lowering_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["function_array_signature_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["array_return_value_boundary_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["array_cleanup_consumes_recursive_element_abi"])
+        self.assertTrue(summary["checks"]["array_cleanup_wrapper_consumes_recursive_element_abi"])
+        self.assertTrue(summary["checks"]["array_scope_cleanup_lowering_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["dynamic_dispatch_array_param_marks_clean_callable_storage_abi"])
+        self.assertTrue(summary["checks"]["callable_type_helper_requires_explicit_clean_flag"])
+        self.assertTrue(summary["checks"]["generic_llvm_type_rejects_callable_fallback"])
+        self.assertTrue(summary["checks"]["tuple_child_storage_abi_precedes_legacy_fallback"])
+        self.assertTrue(summary["checks"]["legacy_signature_handles_variant_family_explicitly"])
+        self.assertTrue(summary["checks"]["legacy_signature_variant_precedes_generic_type_fallback"])
+        self.assertTrue(summary["checks"]["store_target_value_boundary_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["ref_variant_layout_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["tuple_variant_layout_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["callable_thunk_variant_member_selection_uses_hir_key"])
         self.assertTrue(summary["checks"]["callable_thunk_variant_return_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["callable_union_extract_consumes_member_recursive_abi"])
+        self.assertTrue(summary["checks"]["union_variant_constructor_matches_recursive_storage"])
+        self.assertTrue(summary["checks"]["union_runtime_callable_storage_detection_matches_variant_family"])
         self.assertTrue(summary["checks"]["type_object_constructor_result_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["type_object_static_return_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["variant_ref_member_consumes_recursive_pointee_abi"])
         self.assertTrue(summary["checks"]["function_variant_signature_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["function_union_signature_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["union_support_fast_path_matches_variant_family"])
         self.assertTrue(summary["checks"]["function_ref_variant_signature_consumes_recursive_inner_abi"])
         self.assertTrue(summary["checks"]["vref_clean_wrapper_return_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["vref_extract_object_consumes_dest_recursive_ref_abi"])
         self.assertTrue(summary["checks"]["ptr_add_consumes_dest_recursive_ref_abi"])
         self.assertTrue(summary["checks"]["raw_alloc_consumes_dest_recursive_ref_abi"])
         self.assertTrue(summary["checks"]["global_variant_storage_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["global_array_storage_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["class_field_variant_storage_consumes_recursive_abi"])
+        self.assertTrue(summary["checks"]["class_field_array_storage_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["inherited_class_field_offset_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["closure_variant_capture_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["closure_by_ref_variant_capture_consumes_recursive_ref_abi"])
@@ -1415,6 +1695,12 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertTrue(summary["checks"]["store_source_value_boundary_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["container_cleanup_wrapper_consumes_recursive_abi"])
         self.assertTrue(summary["checks"]["variant_runtime_lifecycle_wrappers_consume_member_recursive_abi"])
+        self.assertTrue(summary["checks"]["mir_list_dict_set_child_metadata_uses_shared_helpers"])
+        self.assertTrue(summary["checks"]["projected_child_ref_inner_metadata_is_applied"])
+        self.assertTrue(summary["checks"]["dict_items_preserves_value_ref_inner_metadata"])
+        self.assertTrue(summary["checks"]["codegen_set_element_metadata_uses_shared_helper"])
+        self.assertTrue(summary["checks"]["codegen_list_dict_child_metadata_uses_shared_helpers"])
+        self.assertTrue(summary["checks"]["codegen_tuple_projection_metadata_uses_shared_helper"])
         self.assertEqual(
             summary["representative_shapes"]["deep"],
             "dict_value(tuple(dict_value(tuple(tuple(tuple(callable(clean)))))))",
@@ -1485,20 +1771,74 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["callable_storage_abi"]["error"],
         )
 
-    def test_destructor_policy_guard_checks_no_throw_destructor_boundary(self):
+    def test_destructor_policy_guard_checks_destructor_exception_boundary(self):
         summary = destructor_policy_guard_summary()
 
         self.assertTrue(summary["passed"], summary.get("errors"))
-        self.assertTrue(summary["checks"]["rejects_raise"])
-        self.assertTrue(summary["checks"]["rejects_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["allows_direct_raise"])
+        self.assertTrue(summary["checks"]["allows_direct_user_exception_constructor_raise"])
+        self.assertTrue(summary["checks"]["allows_direct_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["allows_user_exception_constructor_helper_call"])
+        self.assertTrue(summary["checks"]["allows_staticmethod_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["allows_self_method_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["allows_self_field_method_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["allows_local_constructor_method_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["allows_local_constructor_field_method_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["allows_static_no_unwind_constructor"])
+        self.assertTrue(summary["checks"]["rejects_self_alias_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["rejects_local_constructor_alias_exception_propagating_call"])
+        self.assertTrue(summary["checks"]["rejects_hidden_helper_restricted_boundary"])
+        self.assertTrue(summary["checks"]["rejects_hidden_staticmethod_restricted_boundary"])
+        self.assertTrue(summary["checks"]["rejects_hidden_self_field_method_restricted_boundary"])
+        self.assertTrue(summary["checks"]["rejects_cleanup_owning_constructor"])
         self.assertTrue(summary["checks"]["clean_no_unwind_helper"])
+        self.assertTrue(summary["direct_raise_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["direct_raise_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["direct_raise_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["direct_user_exception_constructor_raise_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["direct_user_exception_constructor_raise_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["direct_user_exception_constructor_raise_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["direct_exception_propagating_call_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["direct_exception_propagating_call_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["direct_exception_propagating_call_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["user_exception_constructor_helper_call_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["user_exception_constructor_helper_call_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["user_exception_constructor_helper_call_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["staticmethod_exception_propagating_call_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["staticmethod_exception_propagating_call_ir"]["has_staticmethod_call"])
+        self.assertTrue(summary["staticmethod_exception_propagating_call_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["staticmethod_exception_propagating_call_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["self_method_exception_propagating_call_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["self_method_exception_propagating_call_ir"]["has_self_method_call"])
+        self.assertTrue(summary["self_method_exception_propagating_call_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["self_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["self_field_method_exception_propagating_call_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["self_field_method_exception_propagating_call_ir"]["has_self_field_method_call"])
+        self.assertTrue(summary["self_field_method_exception_propagating_call_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["self_field_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["local_constructor_method_exception_propagating_call_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["local_constructor_method_exception_propagating_call_ir"]["has_local_method_call"])
+        self.assertTrue(summary["local_constructor_method_exception_propagating_call_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["local_constructor_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["local_constructor_field_method_exception_propagating_call_ir"]["has_invoke_destructor"])
+        self.assertTrue(summary["local_constructor_field_method_exception_propagating_call_ir"]["has_local_field_method_call"])
+        self.assertTrue(summary["local_constructor_field_method_exception_propagating_call_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["local_constructor_field_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["static_no_unwind_constructor_ir"]["has_constructor_call"])
+        self.assertTrue(summary["static_no_unwind_constructor_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["static_no_unwind_constructor_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(summary["active_unwind_double_exception_ir"]["has_cleanup_landing"])
+        self.assertTrue(summary["active_unwind_double_exception_ir"]["calls_destructor_without_invoke"])
+        self.assertTrue(summary["active_unwind_double_exception_ir"]["does_not_invoke_destructor_to_local_handler"])
+        self.assertTrue(summary["active_unwind_double_exception_ir"]["has_no_legacy_state"])
+        self.assertTrue(summary["active_unwind_double_exception_ir"]["has_no_call_exc_flag"])
         self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_helper_call"])
         self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_legacy_state"])
         self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_call_exc_flag"])
 
     def test_combine_gate_summary_rejects_destructor_policy_failures(self):
         destructor_summary = clean_destructor_policy_summary()
-        destructor_summary["checks"]["rejects_raise"] = False
+        destructor_summary["checks"]["allows_direct_raise"] = False
         destructor_summary["passed"] = True
 
         summary = combine_gate_summary(
@@ -1548,11 +1888,11 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["destructor_policy"]["passed"])
-        self.assertIn("rejects_raise", summary["commands"]["destructor_policy"]["error"])
+        self.assertIn("allows_direct_raise", summary["commands"]["destructor_policy"]["error"])
 
     def test_combine_gate_summary_rejects_destructor_throwing_helper_call_failures(self):
         destructor_summary = clean_destructor_policy_summary()
-        destructor_summary["checks"]["rejects_exception_propagating_call"] = False
+        destructor_summary["checks"]["allows_direct_exception_propagating_call"] = False
         destructor_summary["passed"] = True
 
         summary = combine_gate_summary(
@@ -1602,7 +1942,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["destructor_policy"]["passed"])
-        self.assertIn("rejects_exception_propagating_call", summary["commands"]["destructor_policy"]["error"])
+        self.assertIn("allows_direct_exception_propagating_call", summary["commands"]["destructor_policy"]["error"])
 
     def test_run_gate_combines_child_json_outputs(self):
         calls: list[list[str]] = []

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.nodes import *
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.exception_abi import except_binding_object_slots
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -171,7 +172,10 @@ class ExpressionLoweringMixin:
         expr_storage_type = self._canonical_type(expr.resolved_type or getattr(alloc, "type", None))
         if isinstance(expr_storage_type, HirFuncType):
             pass
-        elif isinstance(expr_storage_type, (HirListType, HirDictType, HirSetType, HirTupleType, HirVariantType)):
+        elif (
+            isinstance(expr_storage_type, (HirListType, HirDictType, HirSetType, HirTupleType))
+            or is_variant_family_type(expr_storage_type)
+        ):
             pass
         else:
             for param in self._current_func.params:
@@ -280,7 +284,7 @@ class ExpressionLoweringMixin:
             ))
             return v, expr.resolved_type
 
-        primitive_target = self._primitive_binop_target(expr)
+        primitive_target = self._primitive_binop_target(expr, lv, rv)
         if primitive_target:
             v = self._current_func.new_var("popcall")
             v.type = expr.resolved_type
@@ -314,6 +318,12 @@ class ExpressionLoweringMixin:
             v._list_owned = True
             return v, expr.resolved_type
 
+        if self._requires_inline_primitive_binop(expr):
+            raise TypeError(
+                f"operator {expr.op!r} did not resolve to an overload or inline primitive builtin; "
+                "direct numeric MIR opcode fallback is reserved for compiler-internal lowering"
+            )
+
         v = mf.new_var("binop")
         v.type = expr.resolved_type
         self._current_block.instructions.append(MirInstr(
@@ -323,6 +333,28 @@ class ExpressionLoweringMixin:
             rhs=MirOperand(kind="var", value=rv),
         ))
         return v, expr.resolved_type
+
+    def _requires_inline_primitive_binop(self, expr: HirBinOp) -> bool:
+        if expr.op not in {"+", "-", "*", "/", "//", "%", "&", "|", "^", "<<", ">>"}:
+            return False
+        primitive_kinds = {
+            PrimitiveKind.INT8,
+            PrimitiveKind.INT16,
+            PrimitiveKind.INT32,
+            PrimitiveKind.INT64,
+            PrimitiveKind.UINT8,
+            PrimitiveKind.UINT16,
+            PrimitiveKind.UINT32,
+            PrimitiveKind.UINT64,
+            PrimitiveKind.FLOAT32,
+            PrimitiveKind.FLOAT64,
+            PrimitiveKind.BOOL,
+        }
+        for typ in (getattr(expr.left, "resolved_type", None), getattr(expr.right, "resolved_type", None), expr.resolved_type):
+            canonical = self._canonical_type(typ)
+            if isinstance(canonical, HirPrimitiveType) and canonical.kind in primitive_kinds:
+                return True
+        return False
 
     def _list_concat_callable_storage_abi(self, left: MirVar, right: MirVar):
         left_abi = getattr(left, "callable_storage_abi", None)

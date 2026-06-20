@@ -12,13 +12,14 @@ class ArrayMembershipLoweringMixin:
     def _lower_array_membership(self, array_expr: HirExpression, needle_expr: HirExpression, array_type: HirArrayType) -> MirVar:
         array_ptr = self._lower_lvalue_addr(array_expr)
         needle_var, _ = self._lower_expr(needle_expr)
+        array_callable_storage_abi = getattr(array_ptr, "callable_storage_abi", None)
         size = self._array_size(array_type)
         if size == 0:
             return self._const_array_membership_bool(False)
 
         result = self._const_array_membership_bool(False)
         for index in range(size):
-            elem_var = self._lower_array_membership_elem(array_ptr, array_type, index)
+            elem_var = self._lower_array_membership_elem(array_ptr, array_type, index, array_callable_storage_abi)
             matches = self._current_func.new_var("array_contains_match")
             matches.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
             self._current_block.instructions.append(MirInstr(
@@ -30,9 +31,21 @@ class ArrayMembershipLoweringMixin:
             result = self._or_array_membership_bool(result, matches)
         return result
 
-    def _lower_array_membership_elem(self, array_ptr: MirVar, array_type: HirArrayType, index: int) -> MirVar:
+    def _lower_array_membership_elem(
+        self,
+        array_ptr: MirVar,
+        array_type: HirArrayType,
+        index: int,
+        array_callable_storage_abi,
+    ) -> MirVar:
         elem_addr = self._current_func.new_var("array_contains_elem_addr")
         elem_addr.type = array_type.inner
+        self._apply_array_element_callable_storage_metadata(
+            elem_addr,
+            array_type.inner,
+            array_ptr,
+            array_callable_storage_abi,
+        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=elem_addr,
@@ -41,6 +54,12 @@ class ArrayMembershipLoweringMixin:
         ))
         elem_var = self._current_func.new_var("array_contains_elem")
         elem_var.type = array_type.inner
+        self._apply_array_element_callable_storage_metadata(
+            elem_var,
+            array_type.inner,
+            array_ptr,
+            array_callable_storage_abi,
+        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
             dest=elem_var,

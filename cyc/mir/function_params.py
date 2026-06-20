@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirCrefType, HirFuncType, HirFunction, HirParam, HirRefType, HirTupleType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirCrefType, HirFuncType, HirFunction, HirParam, HirRefType, HirTupleType, HirUnresolvedType
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -83,7 +84,7 @@ class FunctionParamLoweringMixin:
             param_var._callable_env_owned = True
         elif isinstance(param_type, HirTupleType):
             param_var._tuple_env_owned = True
-        elif isinstance(param_type, HirVariantType):
+        elif is_variant_family_type(param_type):
             param_var._variant_owned = True
         stored_value = param_var
         if force_legacy_callable_storage:
@@ -102,6 +103,7 @@ class FunctionParamLoweringMixin:
         if isinstance(param.type_annotation, HirFuncType):
             self._register_owned_callable(param.name, param.type_annotation)
         self._register_owned_container(param.name, param.type_annotation)
+        self._register_owned_array(param.name, param.type_annotation)
         self._register_owned_tuple(param.name, param.type_annotation)
         self._register_owned_variant(param.name, param.type_annotation)
 

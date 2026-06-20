@@ -51,7 +51,6 @@ from cyc.hir.nodes import (
     HirTypeAlias,
     HirTupleLiteral,
     HirTupleType,
-    HirVariantType,
     HirUnsafeCastExpr,
     HirVarDecl,
     HirVrefType,
@@ -60,6 +59,7 @@ from cyc.hir.nodes import (
     HirUrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.hir.traversal import direct_hir_children
 from cyc.mir.exception_abi import (
     ExceptionObjectSlots,
@@ -72,7 +72,7 @@ from cyc.mir.exception_abi import (
     exception_object_value_type,
     exception_object_value_field,
     exception_object_values,
-    set_except_binding_state,
+    set_except_binding_object_slots,
 )
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
@@ -566,6 +566,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -579,6 +580,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -617,6 +619,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -631,6 +634,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -907,6 +911,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -922,6 +927,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
             clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -1514,6 +1520,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         clean_callable_names = clean_context["clean_callable_names"]
         clean_callable_list_names = clean_context["clean_callable_list_names"]
@@ -1524,6 +1531,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_set_iterator_names = clean_context["clean_callable_set_iterator_names"]
         clean_callable_tuple_iterator_names = clean_context["clean_callable_tuple_iterator_names"]
         clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
+        legacy_callable_boundary_names = clean_context["legacy_callable_boundary_names"]
         for stmt in body:
             if self._stmt_may_unwind_in_zero_cost_context(
                 stmt,
@@ -1538,6 +1546,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return True
             self._update_clean_callable_context_from_stmt(
@@ -1552,6 +1561,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
+            self._update_legacy_callable_boundary_context_from_stmt(stmt, legacy_callable_boundary_names)
         return False
 
     def _stmt_may_unwind_in_zero_cost_context(
@@ -1589,6 +1599,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         clean_callable_names = clean_context["clean_callable_names"]
         clean_callable_list_names = clean_context["clean_callable_list_names"]
@@ -1599,6 +1610,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_set_iterator_names = clean_context["clean_callable_set_iterator_names"]
         clean_callable_tuple_iterator_names = clean_context["clean_callable_tuple_iterator_names"]
         clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
+        legacy_callable_boundary_names = clean_context["legacy_callable_boundary_names"]
         if self._stmt_uses_dynamic_exception_abi_call(
             stmt,
             current_func=current_func,
@@ -1611,10 +1623,24 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
             allow_clean_vref_dispatch=True,
         ):
             return True
-        if self._stmt_calls_explicit_exception_abi_function(stmt, current_func):
+        if self._stmt_calls_explicit_exception_abi_function(
+            stmt,
+            current_func,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
+        ):
             return True
         if self._metadata_stmt_may_unwind_in_zero_cost_context(stmt, visiting):
             return True
@@ -2087,7 +2113,9 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_tuple_names=clean_callable_tuple_names,
                     clean_callable_list_iterator_names=clean_callable_list_iterator_names,
                     clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    legacy_callable_boundary_names=legacy_callable_boundary_names,
                 ):
                     return True
             if self._stmt_uses_dynamic_exception_abi_call(
@@ -2101,6 +2129,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
                 allow_clean_vref_dispatch=True,
             ):
                 return True
@@ -2116,6 +2145,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ) and not self._stmt_call_unwinds_are_caught_by_except_clauses(
                 nested,
                 stmt.except_clauses,
@@ -2206,6 +2236,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_set_iterator_names=catch_clean_callable_set_iterator_names,
                     clean_callable_tuple_iterator_names=catch_clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=catch_clean_callable_dict_view_iterator_names,
+                    legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
                 ):
                     return True
                 if self._stmt_uses_dynamic_exception_abi_call(
@@ -2219,6 +2250,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_set_iterator_names=catch_clean_callable_set_iterator_names,
                     clean_callable_tuple_iterator_names=catch_clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=catch_clean_callable_dict_view_iterator_names,
+                    legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
                     allow_clean_vref_dispatch=True,
                 ):
                     return True
@@ -2234,6 +2266,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_set_iterator_names=catch_clean_callable_set_iterator_names,
                     clean_callable_tuple_iterator_names=catch_clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=catch_clean_callable_dict_view_iterator_names,
+                    legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
                 ):
                     return True
                 if self._stmt_contains_call_expr(nested) and not self._stmt_calls_only_zero_cost_no_unwind_functions(nested, visiting):
@@ -2333,6 +2366,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_set_names=clean_callable_set_names,
                     clean_callable_tuple_names=clean_callable_tuple_names,
                     clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -2983,7 +3017,6 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
             )
             if expr_names is None:
                 return None
@@ -3021,6 +3054,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
         ):
             return None
         expr_names = self._stmt_call_unwind_exception_names(
@@ -5046,6 +5080,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_set_names=clean_callable_set_names,
                     clean_callable_tuple_names=clean_callable_tuple_names,
                     clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -5064,6 +5099,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_set_names=clean_callable_set_names,
                     clean_callable_tuple_names=clean_callable_tuple_names,
                     clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -5081,8 +5117,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return False
             if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
@@ -5112,6 +5150,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
@@ -5606,8 +5645,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             )
         if isinstance(nested, HirReturn):
             if self._return_escapes_user_exception_payload_ref(
@@ -5626,6 +5667,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
@@ -5644,6 +5686,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return False
             return self._zero_cost_catch_return_is_supported(caught_name, as_name, body, thrown_names)
@@ -5681,6 +5724,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return False
         if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
@@ -5712,6 +5756,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
         ):
             return False
         return True
@@ -5729,6 +5774,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_set_iterator_names: set[str],
         clean_callable_tuple_iterator_names: set[str],
         clean_callable_dict_view_iterator_names: set[str],
+        legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         typ = stmt.type_annotation or stmt.resolved_type
         if self._type_supports_zero_cost_fast_path(typ):
@@ -8209,7 +8255,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             child_types.extend([typ.key, typ.value])
         elif isinstance(typ, HirTupleType):
             child_types.extend(typ.elements)
-        elif isinstance(typ, HirVariantType):
+        elif is_variant_family_type(typ):
             child_types.extend(typ.members)
         elif isinstance(typ, HirFuncType):
             child_types.extend(typ.params)
@@ -8327,6 +8373,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             )
         expr = stmt.expr
         if isinstance(expr, HirNameRef):
@@ -8440,12 +8487,14 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_list_names=clean_callable_list_names,
             clean_callable_dict_names=clean_callable_dict_names,
             clean_callable_set_names=clean_callable_set_names,
-            clean_callable_tuple_names=clean_callable_tuple_names,
-            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-        ):
-            return False
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
+            ):
+                return False
         for node in self._walk_expressions(message_expr):
             if not isinstance(node, HirCall):
                 continue
@@ -8548,6 +8597,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    legacy_callable_boundary_names=legacy_callable_boundary_names,
                 ):
                     return False
         return self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting)
@@ -8723,6 +8773,16 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
                 nested,
                 current_func,
+                clean_callable_names=clean_context["clean_callable_names"],
+                clean_callable_list_names=clean_context["clean_callable_list_names"],
+                clean_callable_dict_names=clean_context["clean_callable_dict_names"],
+                clean_callable_set_names=clean_context["clean_callable_set_names"],
+                clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
+                clean_callable_list_iterator_names=clean_context["clean_callable_list_iterator_names"],
+                clean_callable_set_iterator_names=clean_context["clean_callable_set_iterator_names"],
+                clean_callable_tuple_iterator_names=clean_context["clean_callable_tuple_iterator_names"],
+                clean_callable_dict_view_iterator_names=clean_context["clean_callable_dict_view_iterator_names"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
             ):
                 return False
             if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
@@ -8736,8 +8796,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_context["clean_callable_set_names"],
                 clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
                 clean_callable_list_iterator_names=clean_context["clean_callable_list_iterator_names"],
+                clean_callable_set_iterator_names=clean_context["clean_callable_set_iterator_names"],
                 clean_callable_tuple_iterator_names=clean_context["clean_callable_tuple_iterator_names"],
                 clean_callable_dict_view_iterator_names=clean_context["clean_callable_dict_view_iterator_names"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
             ):
                 return False
             if (
@@ -8829,8 +8891,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_context["clean_callable_set_names"],
                 clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
                 clean_callable_list_iterator_names=clean_context["clean_callable_list_iterator_names"],
+                clean_callable_set_iterator_names=clean_context["clean_callable_set_iterator_names"],
                 clean_callable_tuple_iterator_names=clean_context["clean_callable_tuple_iterator_names"],
                 clean_callable_dict_view_iterator_names=clean_context["clean_callable_dict_view_iterator_names"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
             ):
                 return False
             if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
@@ -8844,8 +8908,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_context["clean_callable_set_names"],
                 clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
                 clean_callable_list_iterator_names=clean_context["clean_callable_list_iterator_names"],
+                clean_callable_set_iterator_names=clean_context["clean_callable_set_iterator_names"],
                 clean_callable_tuple_iterator_names=clean_context["clean_callable_tuple_iterator_names"],
                 clean_callable_dict_view_iterator_names=clean_context["clean_callable_dict_view_iterator_names"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
             ):
                 return False
             if self._stmt_contains_call_expr(nested):
@@ -8895,6 +8961,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_dict_names: set[str] | None = None,
         clean_callable_set_names: set[str] | None = None,
         clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
@@ -8921,6 +8991,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_dict_names=clean_callable_dict_names,
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         return supported and saw_return
@@ -8936,6 +9010,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_dict_names: set[str] | None = None,
         clean_callable_set_names: set[str] | None = None,
         clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         if not stmt.except_clauses or getattr(stmt, "finally_body", None):
@@ -8949,6 +9027,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_dict_names=clean_callable_dict_names,
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         if not supported:
@@ -8963,6 +9045,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_dict_names=clean_callable_dict_names,
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
             )
             if not supported:
@@ -8980,6 +9066,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_dict_names: set[str] | None = None,
         clean_callable_set_names: set[str] | None = None,
         clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
@@ -9004,6 +9094,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_dict_names=clean_callable_dict_names,
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         return supported and saw_loop_exit
@@ -9018,6 +9112,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_dict_names: set[str] | None = None,
         clean_callable_set_names: set[str] | None = None,
         clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> tuple[bool, bool]:
         saw_return = False
@@ -9028,15 +9126,22 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_dict_names=clean_callable_dict_names,
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         clean_callable_names = clean_context["clean_callable_names"]
         clean_callable_list_names = clean_context["clean_callable_list_names"]
         clean_callable_dict_names = clean_context["clean_callable_dict_names"]
         clean_callable_set_names = clean_context["clean_callable_set_names"]
         clean_callable_tuple_names = clean_context["clean_callable_tuple_names"]
-        legacy_callable_boundary_names = set(
-            set() if legacy_callable_boundary_names is None else legacy_callable_boundary_names
-        )
+        clean_callable_list_iterator_names = clean_context["clean_callable_list_iterator_names"]
+        clean_callable_set_iterator_names = clean_context["clean_callable_set_iterator_names"]
+        clean_callable_tuple_iterator_names = clean_context["clean_callable_tuple_iterator_names"]
+        clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
+        legacy_callable_boundary_names = clean_context["legacy_callable_boundary_names"]
         for nested in body:
             if isinstance(nested, HirReturn):
                 if self._stmt_contains_call_expr(nested) and not self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
@@ -9069,6 +9174,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     set(clean_callable_dict_names),
                     set(clean_callable_set_names),
                     set(clean_callable_tuple_names),
+                    set(clean_callable_list_iterator_names),
+                    set(clean_callable_set_iterator_names),
+                    set(clean_callable_tuple_iterator_names),
+                    set(clean_callable_dict_view_iterator_names),
                     set(legacy_callable_boundary_names),
                 )
                 if not supported:
@@ -9084,6 +9193,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                         set(clean_callable_dict_names),
                         set(clean_callable_set_names),
                         set(clean_callable_tuple_names),
+                        set(clean_callable_list_iterator_names),
+                        set(clean_callable_set_iterator_names),
+                        set(clean_callable_tuple_iterator_names),
+                        set(clean_callable_dict_view_iterator_names),
                         set(legacy_callable_boundary_names),
                     )
                     if not supported:
@@ -9099,6 +9212,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                         set(clean_callable_dict_names),
                         set(clean_callable_set_names),
                         set(clean_callable_tuple_names),
+                        set(clean_callable_list_iterator_names),
+                        set(clean_callable_set_iterator_names),
+                        set(clean_callable_tuple_iterator_names),
+                        set(clean_callable_dict_view_iterator_names),
                         set(legacy_callable_boundary_names),
                     )
                     if not supported:
@@ -9116,6 +9233,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                         set(clean_callable_dict_names),
                         set(clean_callable_set_names),
                         set(clean_callable_tuple_names),
+                        set(clean_callable_list_iterator_names),
+                        set(clean_callable_set_iterator_names),
+                        set(clean_callable_tuple_iterator_names),
+                        set(clean_callable_dict_view_iterator_names),
                         set(legacy_callable_boundary_names),
                     )
                     if not supported:
@@ -9132,6 +9253,11 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_dict_names=clean_callable_dict_names,
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return False, saw_return
             if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
@@ -9201,6 +9327,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_dict_names: set[str] | None = None,
         clean_callable_set_names: set[str] | None = None,
         clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> tuple[bool, bool]:
         saw_loop_exit = False
@@ -9211,15 +9341,22 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_dict_names=clean_callable_dict_names,
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         clean_callable_names = clean_context["clean_callable_names"]
         clean_callable_list_names = clean_context["clean_callable_list_names"]
         clean_callable_dict_names = clean_context["clean_callable_dict_names"]
         clean_callable_set_names = clean_context["clean_callable_set_names"]
         clean_callable_tuple_names = clean_context["clean_callable_tuple_names"]
-        legacy_callable_boundary_names = set(
-            set() if legacy_callable_boundary_names is None else legacy_callable_boundary_names
-        )
+        clean_callable_list_iterator_names = clean_context["clean_callable_list_iterator_names"]
+        clean_callable_set_iterator_names = clean_context["clean_callable_set_iterator_names"]
+        clean_callable_tuple_iterator_names = clean_context["clean_callable_tuple_iterator_names"]
+        clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
+        legacy_callable_boundary_names = clean_context["legacy_callable_boundary_names"]
         for nested in body:
             if isinstance(nested, (HirBreak, HirContinue)):
                 saw_loop_exit = True
@@ -9241,6 +9378,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     set(clean_callable_dict_names),
                     set(clean_callable_set_names),
                     set(clean_callable_tuple_names),
+                    set(clean_callable_list_iterator_names),
+                    set(clean_callable_set_iterator_names),
+                    set(clean_callable_tuple_iterator_names),
+                    set(clean_callable_dict_view_iterator_names),
                     set(legacy_callable_boundary_names),
                 )
                 if not supported:
@@ -9256,6 +9397,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                         set(clean_callable_dict_names),
                         set(clean_callable_set_names),
                         set(clean_callable_tuple_names),
+                        set(clean_callable_list_iterator_names),
+                        set(clean_callable_set_iterator_names),
+                        set(clean_callable_tuple_iterator_names),
+                        set(clean_callable_dict_view_iterator_names),
                         set(legacy_callable_boundary_names),
                     )
                     if not supported:
@@ -9271,6 +9416,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                         set(clean_callable_dict_names),
                         set(clean_callable_set_names),
                         set(clean_callable_tuple_names),
+                        set(clean_callable_list_iterator_names),
+                        set(clean_callable_set_iterator_names),
+                        set(clean_callable_tuple_iterator_names),
+                        set(clean_callable_dict_view_iterator_names),
                         set(legacy_callable_boundary_names),
                     )
                     if not supported:
@@ -9288,6 +9437,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                         set(clean_callable_dict_names),
                         set(clean_callable_set_names),
                         set(clean_callable_tuple_names),
+                        set(clean_callable_list_iterator_names),
+                        set(clean_callable_set_iterator_names),
+                        set(clean_callable_tuple_iterator_names),
+                        set(clean_callable_dict_view_iterator_names),
                         set(legacy_callable_boundary_names),
                     )
                     if not supported:
@@ -9304,6 +9457,11 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_dict_names=clean_callable_dict_names,
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return False, saw_loop_exit
             if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
@@ -9315,6 +9473,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_dict_names=clean_callable_dict_names,
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
             self._update_legacy_callable_boundary_context_from_stmt(nested, legacy_callable_boundary_names)
             if self._stmt_contains_call_expr(nested):
@@ -9362,8 +9524,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_set_names = self._clean_callable_set_param_names(current_func)
         clean_callable_tuple_names = self._clean_callable_tuple_param_names(current_func)
         clean_callable_list_iterator_names: set[str] = set()
+        clean_callable_set_iterator_names: set[str] = set()
         clean_callable_tuple_iterator_names: set[str] = set()
         clean_callable_dict_view_iterator_names: set[str] = set()
+        legacy_callable_boundary_names = self._legacy_callable_boundary_param_names(current_func)
         walker = (
             self._walk_statements_skipping_supported_nested_try(
                 body,
@@ -9386,6 +9550,11 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                         clean_callable_dict_names=clean_callable_dict_names,
                         clean_callable_set_names=clean_callable_set_names,
                         clean_callable_tuple_names=clean_callable_tuple_names,
+                        clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                        clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                        clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                        clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                        legacy_callable_boundary_names=legacy_callable_boundary_names,
                     )
                 ):
                     return False
@@ -9419,6 +9588,11 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_dict_names=clean_callable_dict_names,
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return False
             if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
@@ -9432,6 +9606,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                     clean_callable_dict_names=clean_callable_dict_names,
                     clean_callable_set_names=clean_callable_set_names,
                     clean_callable_tuple_names=clean_callable_tuple_names,
+                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 ):
                     continue
                 return False
@@ -9443,6 +9621,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
                 clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
@@ -9755,6 +9934,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
         clean_callable_dict_names: set[str] | None = None,
         clean_callable_set_names: set[str] | None = None,
         clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
         saw_call = False
@@ -9766,6 +9949,10 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_dict_names=clean_callable_dict_names,
             clean_callable_set_names=clean_callable_set_names,
             clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         ):
             return False
@@ -10625,7 +10812,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             self._store_var_int64(state_slots.type_id, landing_sequence.type_id)
             self._store_var(state_slots.message, message_value)
             self._store_var(state_slots.payload, landing_sequence.payload)
-            set_except_binding_state(except_decl, state_slots, payload_class_name=None)
+            set_except_binding_object_slots(except_decl, state_slots, payload_class_name=None)
 
     def _bind_zero_cost_user_exception_as_name(self, as_name: str, except_decl, caught_name: str, landing_sequence) -> None:
         ref_type = HirRefType(inner=HirUnresolvedType(name=caught_name))
@@ -10659,160 +10846,7 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             ))
             self._store_var(state_slots.message, message_value)
             self._store_var(state_slots.payload, landing_sequence.payload)
-            set_except_binding_state(except_decl, state_slots, payload_class_name=caught_name)
-
-    def _emit_except_dispatch(
-        self,
-        stmt: HirTry,
-        exc_state,
-        after_except,
-        outer_exc_state,
-    ) -> None:
-        no_exception_block = after_except
-        dispatch_start = self._current_func.new_block("except_dispatch")
-        flag_value = self._load_exception_state_flag(exc_state, "exc_flag_value")
-        has_exception = self._current_func.new_var("has_exception")
-        has_exception.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_NE,
-            dest=has_exception,
-            lhs=MirOperand(kind="var", value=flag_value),
-            rhs=MirOperand(kind="const", value=0),
-        ))
-        self._current_block.terminator = MirInstr(
-            opcode=Opcode.BR_COND,
-            lhs=MirOperand(kind="var", value=has_exception),
-            rhs=MirOperand(kind="const", value=(dispatch_start.label, no_exception_block.label)),
-        )
-
-        self._current_block = dispatch_start
-        exc_type_value = self._load_exception_state_type_id(exc_state, "exc_type_value")
-        except_blocks = [self._current_func.new_block(f"except_{exc_type_name}") for exc_type_name, _, _ in stmt.except_clauses]
-        unmatched_block = self._current_func.new_block("except_unmatched")
-        self._emit_except_type_checks(exc_type_value, stmt.except_clauses, except_blocks, unmatched_block)
-
-        except_decls = getattr(stmt, "_except_decls", [])
-        old_bindings: list[tuple[str, MirVar | None]] = []
-        for index, (except_block, (_, as_name, body)) in enumerate(zip(except_blocks, stmt.except_clauses)):
-            caught_name = stmt.except_clauses[index][0]
-            self._current_block = except_block
-            saved_exc_state = self._exc_state
-            self._exc_state = outer_exc_state
-            try:
-                if as_name:
-                    except_decl = except_decls[index] if index < len(except_decls) else None
-                    old_bindings.append((as_name, self._var_map.get(as_name)))
-                    self._bind_except_as_name(as_name, except_decl, exc_state, caught_name)
-                self._except_exception_type_stack.append(exc_state)
-                self._except_exception_payload_class_stack.append(None)
-                self._except_exception_decl_stack.append(except_decl if as_name else None)
-                try:
-                    self._enter_scope()
-                    for s in body:
-                        if self._current_block.terminator is not None:
-                            break
-                        self._lower_stmt(s)
-                    self._leave_scope()
-                finally:
-                    self._except_exception_type_stack.pop()
-                    self._except_exception_payload_class_stack.pop()
-                    self._except_exception_decl_stack.pop()
-                if self._current_block.terminator is None:
-                    self._emit_caught_exception_payload_cleanup(exc_state)
-                    self._clear_exception_state(exc_state)
-                    self._current_block.terminator = MirInstr(
-                        opcode=Opcode.BR,
-                        lhs=MirOperand(kind="const", value=after_except.label),
-                    )
-                if as_name:
-                    name, old_binding = old_bindings.pop()
-                    if old_binding is None:
-                        self._var_map.pop(name, None)
-                    else:
-                        self._var_map[name] = old_binding
-            finally:
-                self._exc_state = saved_exc_state
-
-        self._current_block = unmatched_block
-        if outer_exc_state is not None:
-            self._copy_exception_state(exc_state, outer_exc_state, "unmatched_exc", flag_name="outer_exc_on")
-            self._emit_exception_transfer(outer_exc_state, emit_pending_destructors=True)
-        else:
-            self._emit_active_finally_bodies()
-            if self._current_block.terminator is not None:
-                return
-            self._emit_exception_payload_cleanup_before_trap(exc_state)
-            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
-
-    def _bind_except_as_name(
-        self,
-        as_name: str,
-        except_decl,
-        exc_state,
-        caught_name: str,
-    ) -> None:
-        if caught_name in getattr(self, "_class_fields", {}):
-            self._bind_user_exception_as_name(as_name, except_decl, exc_state, caught_name)
-            return
-        self._bind_exception_record_as_name(as_name, except_decl, exc_state)
-
-    def _bind_user_exception_as_name(
-        self,
-        as_name: str,
-        except_decl,
-        exc_state,
-        class_name: str,
-    ) -> None:
-        ref_type = HirRefType(inner=HirUnresolvedType(name=class_name))
-        alloc = MirVar(name=f"%{as_name}_addr", type=ref_type)
-        self._current_func.locals.append(alloc)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
-        exc_payload_value = self._load_exception_state_payload(exc_state, f"{as_name}_payload_ref")
-        exc_payload_value.type = ref_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=exc_payload_value),
-            rhs=MirOperand(kind="var", value=alloc),
-        ))
-        self._var_map[as_name] = alloc
-        if except_decl is not None:
-            except_decl.resolved_type = ref_type
-            set_except_binding_state(
-                except_decl,
-                exc_state,
-                payload_class_name=self._exception_state_payload_class_name(exc_state),
-            )
-
-    def _bind_exception_record_as_name(self, as_name: str, except_decl, exc_state) -> None:
-        record_type = exception_record_value_type()
-        alloc = MirVar(name=f"%{as_name}_addr", type=record_type)
-        self._current_func.locals.append(alloc)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
-        exc_message_value = self._load_exception_state_message(exc_state, f"{as_name}_message")
-        message_slot = self._exception_record_field_slot(alloc, "message", f"{as_name}_record_message_slot")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=exc_message_value),
-            rhs=MirOperand(kind="var", value=message_slot),
-        ))
-        exc_type_value = self._load_exception_state_type_id(exc_state, f"{as_name}_type_id")
-        type_slot = self._exception_record_field_slot(alloc, "type_id", f"{as_name}_record_type_slot")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=exc_type_value),
-            rhs=MirOperand(kind="var", value=type_slot),
-        ))
-        record_payload_slot = self._exception_record_field_slot(alloc, "payload", f"{as_name}_record_payload_slot")
-        exc_payload_value = self._load_exception_state_payload(exc_state, f"{as_name}_payload")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=exc_payload_value),
-            rhs=MirOperand(kind="var", value=record_payload_slot),
-        ))
-        self._var_map[as_name] = alloc
-        if except_decl is not None:
-            except_decl.resolved_type = record_type
-            set_except_binding_state(except_decl, exc_state, payload_class_name=None)
+            set_except_binding_object_slots(except_decl, state_slots, payload_class_name=caught_name)
 
     def _lower_bare_raise(self) -> None:
         if not self._except_exception_type_stack:

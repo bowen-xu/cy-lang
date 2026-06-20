@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from types import MappingProxyType
+from typing import Mapping
+
 from .grounded import *
 from .primitive_types import PRIMITIVE_TYPES
 
@@ -60,6 +63,69 @@ MODULE_FUNCTIONS: dict[str, dict[str, GroundedFunction]] = {
     },
 }
 
+_BASE_SUPPORT_SOURCES = {
+    "support/basic_types.hpp",
+    "support/list.hpp",
+    "support/list.cpp",
+    "support/hash_table.hpp",
+    "support/hash_table.cpp",
+    "support/memory.hpp",
+    "support/memory.cpp",
+    "support/vref.hpp",
+    "support/vref.cpp",
+    "support/eh.cpp",
+}
+
+
+def _collect_primitive_functions() -> tuple[GroundedFunction, ...]:
+    funcs: list[GroundedFunction] = []
+    for primitive in PRIMITIVE_TYPES.values():
+        for overloads in primitive.methods.values():
+            funcs.extend(overloads)
+    return tuple(funcs)
+
+
+_PRIMITIVE_FUNCTIONS = _collect_primitive_functions()
+_PRIMITIVE_FUNCTION_BY_NAME: dict[str, GroundedFunction] = {}
+for _func in _PRIMITIVE_FUNCTIONS:
+    _PRIMITIVE_FUNCTION_BY_NAME.setdefault(_func.name, _func)
+    _PRIMITIVE_FUNCTION_BY_NAME.setdefault(_func.c_symbol or _func.name, _func)
+
+_PRIMITIVE_METHOD_BY_SIGNATURE: dict[tuple[str, str, tuple[str, ...]], GroundedFunction] = {}
+_PRIMITIVE_SINGLE_METHOD: dict[tuple[str, str], GroundedFunction] = {}
+for _type_name, _primitive in PRIMITIVE_TYPES.items():
+    for _method_name, _overloads in _primitive.methods.items():
+        if len(_overloads) == 1:
+            _PRIMITIVE_SINGLE_METHOD[(_type_name, _method_name)] = _overloads[0]
+        for _func in _overloads:
+            _PRIMITIVE_METHOD_BY_SIGNATURE[(_type_name, _method_name, _func.params)] = _func
+
+
+def _collect_all_grounded_functions() -> tuple[GroundedFunction, ...]:
+    funcs = list(GLOBAL_FUNCTIONS.values())
+    for module_funcs in MODULE_FUNCTIONS.values():
+        funcs.extend(module_funcs.values())
+    funcs.extend(_PRIMITIVE_FUNCTIONS)
+    seen = set()
+    unique = []
+    for func in funcs:
+        key = func.c_symbol or func.name
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(func)
+    return tuple(unique)
+
+
+_ALL_GROUNDED_FUNCTIONS = _collect_all_grounded_functions()
+_PRIMITIVE_METHODS: Mapping[str, Mapping[str, str | None]] = MappingProxyType({
+    name: MappingProxyType({
+        method: (overloads[0].c_symbol or overloads[0].name) if len(overloads) == 1 else None
+        for method, overloads in primitive.methods.items()
+    })
+    for name, primitive in PRIMITIVE_TYPES.items()
+})
+
 
 class GroundingSpace:
     def __init__(self, module_name: str | None = None):
@@ -72,10 +138,7 @@ class GroundingSpace:
             funcs = MODULE_FUNCTIONS.get(module_name, {})
             if name in funcs:
                 return funcs[name]
-        for func in all_primitive_functions():
-            if name == func.name or name == (func.c_symbol or func.name):
-                return func
-        return None
+        return _PRIMITIVE_FUNCTION_BY_NAME.get(name)
 
     def is_function(self, name: str) -> bool:
         return self.function(name) is not None
@@ -97,15 +160,15 @@ class GroundingSpace:
         primitive = PRIMITIVE_TYPES.get(type_name)
         if primitive is None:
             return False
-        overloads = primitive.methods.get(method_name)
-        if overloads is None:
+        method_key = (type_name, method_name)
+        if method_name not in primitive.methods:
             return False
         expected = (type_name, *arg_types)
-        for target in overloads:
-            if target.params == expected:
-                return target
-        if not arg_types and len(overloads) == 1:
-            return overloads[0]
+        target = _PRIMITIVE_METHOD_BY_SIGNATURE.get((type_name, method_name, expected))
+        if target is not None:
+            return target
+        if not arg_types:
+            return _PRIMITIVE_SINGLE_METHOD.get(method_key)
         return None
 
     def visible_function_names(self) -> frozenset[str]:
@@ -127,27 +190,11 @@ def grounding_for_module(module_name: str | None) -> GroundingSpace:
 
 
 def all_grounded_functions() -> tuple[GroundedFunction, ...]:
-    funcs = list(GLOBAL_FUNCTIONS.values())
-    for module_funcs in MODULE_FUNCTIONS.values():
-        funcs.extend(module_funcs.values())
-    funcs.extend(all_primitive_functions())
-    seen = set()
-    unique = []
-    for func in funcs:
-        key = func.c_symbol or func.name
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(func)
-    return tuple(unique)
+    return _ALL_GROUNDED_FUNCTIONS
 
 
 def all_primitive_functions() -> tuple[GroundedFunction, ...]:
-    funcs: list[GroundedFunction] = []
-    for primitive in PRIMITIVE_TYPES.values():
-        for overloads in primitive.methods.values():
-            funcs.extend(overloads)
-    return tuple(funcs)
+    return _PRIMITIVE_FUNCTIONS
 
 
 def requires_runtime_support_source(func: GroundedFunction) -> bool:
@@ -159,23 +206,22 @@ def requires_runtime_support_source(func: GroundedFunction) -> bool:
     )
 
 
-def support_sources() -> tuple[str, ...]:
-    sources = {func.support_source for func in all_grounded_functions() if requires_runtime_support_source(func)}
-    sources.add("support/basic_types.hpp")
-    sources.add("support/list.hpp")
-    sources.add("support/list.cpp")
-    sources.add("support/hash_table.hpp")
-    sources.add("support/hash_table.cpp")
-    sources.add("support/memory.hpp")
-    sources.add("support/memory.cpp")
-    sources.add("support/vref.hpp")
-    sources.add("support/vref.cpp")
-    sources.add("support/eh.cpp")
+def _collect_support_sources() -> tuple[str, ...]:
+    sources = {
+        func.support_source
+        for func in _ALL_GROUNDED_FUNCTIONS
+        if requires_runtime_support_source(func)
+    }
+    sources.update(_BASE_SUPPORT_SOURCES)
     return tuple(sorted(sources))
 
 
-def primitive_methods() -> dict[str, dict[str, str | None]]:
-    return {
-        name: {method: (overloads[0].c_symbol or overloads[0].name) if len(overloads) == 1 else None for method, overloads in primitive.methods.items()}
-        for name, primitive in PRIMITIVE_TYPES.items()
-    }
+_SUPPORT_SOURCES = _collect_support_sources()
+
+
+def support_sources() -> tuple[str, ...]:
+    return _SUPPORT_SOURCES
+
+
+def primitive_methods() -> Mapping[str, Mapping[str, str | None]]:
+    return _PRIMITIVE_METHODS

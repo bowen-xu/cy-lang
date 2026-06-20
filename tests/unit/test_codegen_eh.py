@@ -22,7 +22,16 @@ from cyc.eh_abi import (
 )
 from cyc.grounding.grounding_space import support_sources
 from cyc.support import emit_object, link_exe, link_support_into_module
-from cyc.hir.nodes import HirFuncType, HirFunction, HirParam, HirPrimitiveType, HirUrefType, HirUnresolvedType, PrimitiveKind
+from cyc.hir.nodes import (
+    HirFuncType,
+    HirFunction,
+    HirParam,
+    HirPrimitiveType,
+    HirRefType,
+    HirUrefType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
@@ -38,8 +47,15 @@ from cyc.mir.eh import (
     build_catch_landing_sequence,
     build_try_catch_layout,
 )
-from cyc.mir.exception_abi import ExceptionLoweringMode, exception_state_param_type
+from cyc.mir.exception_abi import ExceptionLoweringMode
 from cyc.mir.ir import MirFunction, MirInstr, MirModule, MirOperand, MirVar, Opcode
+
+
+LEGACY_EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
+
+
+def legacy_exception_state_param_type() -> HirRefType:
+    return HirRefType(HirUnresolvedType(name=LEGACY_EXCEPTION_STATE_TYPE_NAME))
 
 
 def ir_function(ir: str, name: str) -> str:
@@ -882,7 +898,7 @@ class CodegenEHTests(unittest.TestCase):
             ],
             return_type=int64,
         )
-        exception_state_type = codegen._llvm_type(exception_state_param_type())
+        exception_state_type = codegen._llvm_type(legacy_exception_state_param_type())
 
         legacy_callable_fn = codegen._llvm_legacy_callable_function_type(callable_type)
         clean_callable_fn = codegen._llvm_clean_function_type(callable_type)
@@ -906,7 +922,7 @@ class CodegenEHTests(unittest.TestCase):
 
     def test_hash_callback_rejects_legacy_explicit_state_target(self):
         codegen = LLVMCodeGen("hash_callback_legacy_target")
-        exception_state_type = codegen._llvm_type(exception_state_param_type())
+        exception_state_type = codegen._llvm_type(legacy_exception_state_param_type())
         real_fn = ll.Function(
             codegen._llvm_module,
             ll.FunctionType(
@@ -943,7 +959,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', thunk_ir)
         self.assertEqual(len(thunk.function_type.args), 2)
-        self.assertNotIn(str(codegen._llvm_type(exception_state_param_type())), [str(arg) for arg in thunk.function_type.args])
+        self.assertNotIn(str(codegen._llvm_type(legacy_exception_state_param_type())), [str(arg) for arg in thunk.function_type.args])
         self.assertIn('call i64 @"inc"(i64 %".2")', thunk_ir)
         self.assertNotIn("__cy_legacy_exc_state", thunk_ir)
         self.assertNotIn("call_exc_flag", thunk_ir)
@@ -958,7 +974,7 @@ class CodegenEHTests(unittest.TestCase):
             params=[HirParam("x", int64)],
             return_type=int64,
         )
-        legacy_state_type = codegen._llvm_type(exception_state_param_type())
+        legacy_state_type = codegen._llvm_type(legacy_exception_state_param_type())
         real_fn = ll.Function(
             codegen._llvm_module,
             ll.FunctionType(codegen._int64, [codegen._int64, legacy_state_type]),
@@ -1018,7 +1034,7 @@ class CodegenEHTests(unittest.TestCase):
         value = codegen._lookup_mir_var(dest)
         self.assertEqual(str(value.type), str(codegen._llvm_clean_callable_type(callable_type)))
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', str(codegen._llvm_module))
-        self.assertNotIn(str(codegen._llvm_type(exception_state_param_type())), str(value.type))
+        self.assertNotIn(str(codegen._llvm_type(legacy_exception_state_param_type())), str(value.type))
         llvm.parse_assembly(str(codegen._llvm_module)).verify()
 
     def test_clean_callable_indirect_call_omits_exception_state_arg(self):
@@ -1052,7 +1068,7 @@ class CodegenEHTests(unittest.TestCase):
 
         caller_ir = str(caller)
         self.assertIn('call i64 %"callable_code"', caller_ir)
-        self.assertNotIn(str(codegen._llvm_type(exception_state_param_type())), caller_ir)
+        self.assertNotIn(str(codegen._llvm_type(legacy_exception_state_param_type())), caller_ir)
         self.assertNotIn("__cy_legacy_exc_state", caller_ir)
         self.assertNotIn("call_exc_flag", caller_ir)
         llvm.parse_assembly(str(codegen._llvm_module)).verify()
@@ -16834,7 +16850,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("type_object_static_case", call_ir)
             self.assertIn('{i64 (i8*, i64)*, i8*} %"f"', actual_ir)
             self.assertIn('to i64 ({i64 (i8*, i64)*, i8*})*', call_ir)
-            self.assertIn('call i64 %"type_object_static_call_fn"({i64 (i8*, i64)*, i8*} %"function_ptr', call_ir)
+            self.assertIn('call i64 %"type_object_static_call_fn"({i64 (i8*, i64)*, i8*} %"callable_copy_value"', call_ir)
             self.assertNotIn("__cy_legacy_exc_state", call_ir)
             llvm.parse_assembly(ir).verify()
 

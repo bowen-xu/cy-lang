@@ -204,6 +204,9 @@ class LLVMCodeGen(
         elif instr.opcode == Opcode.ARRAY_CTOR_CLEANUP:
             self._emit_array_ctor_cleanup(instr)
 
+        elif instr.opcode == Opcode.ARRAY_COPY:
+            self._emit_array_copy(instr)
+
         elif instr.opcode == Opcode.DELETE_OBJECT:
             self._emit_delete_object(instr)
 

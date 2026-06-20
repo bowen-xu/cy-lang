@@ -5,8 +5,9 @@ import llvmlite.ir as ll
 from cyc.codegen.callable_storage_meta import bind_tuple_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_storage_value_metadata_from_meta
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
-from cyc.hir.nodes import HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType
-from cyc.hir.type_normalization import normalize_variant_type
+from cyc.hir.nodes import HirArrayType, HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirUnresolvedType
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.hir.type_normalization import normalize_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi, clean_callable_storage_abi_for_type
 
 
@@ -106,7 +107,7 @@ class VariantCodegenMixin:
                 elem_callable_abis=tuple_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             )
-        if isinstance(value_type, (HirVariantType, HirUnionType)) and callable_storage_abi is not None:
+        if is_variant_family_type(value_type) and callable_storage_abi is not None:
             return self._llvm_variant_type(
                 value_type,
                 callable_storage_abi=callable_storage_abi if callable_storage_abi.kind == "variant" else None,
@@ -278,7 +279,7 @@ class VariantCodegenMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ):
-        variant_type = normalize_variant_type(variant_type, lambda typ: typ)
+        variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
         if hasattr(variant_value.type, "pointee"):
             variant_value = self._builder.load(variant_value, name="variant_value")
         if bool(getattr(source_var, "_variant_owned", False)):
@@ -304,9 +305,9 @@ class VariantCodegenMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> tuple[CallableStorageAbi | None, ...] | None:
-        variant_type = normalize_variant_type(variant_type, lambda typ: typ)
-        if not isinstance(variant_type, (HirVariantType, HirUnionType)):
+        if not is_variant_family_type(variant_type):
             return None
+        variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
         if callable_storage_abi is not None and callable_storage_abi.kind == "variant":
             member_abis = callable_storage_abi.children
         else:
@@ -343,8 +344,8 @@ class VariantCodegenMixin:
             )
         if isinstance(variant_type, HirTupleType):
             return any(self._variant_contains_runtime_callable_storage(element) for element in variant_type.elements)
-        if isinstance(variant_type, HirVariantType):
-            variant_type = normalize_variant_type(variant_type, lambda typ: typ)
+        if is_variant_family_type(variant_type):
+            variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
             return any(self._variant_contains_runtime_callable_storage(member) for member in variant_type.members)
         return False
 
@@ -356,7 +357,7 @@ class VariantCodegenMixin:
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None = None,
     ):
         original_members = tuple(getattr(variant_type, "members", ()) or ())
-        variant_type = normalize_variant_type(variant_type, lambda typ: typ)
+        variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
         member_callable_storage_abis = self._normalize_variant_member_callable_storage_abis(
             original_members,
             member_callable_storage_abis,
@@ -558,7 +559,7 @@ class VariantCodegenMixin:
             return True
         if isinstance(member_type, HirUnresolvedType) and member_type.name in self._class_types:
             return True
-        if isinstance(member_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(member_type):
             return self._variant_member_type_needs_cleanup(member_type)
         if isinstance(member_type, HirTupleType):
             return any(self._tuple_member_needs_owned_cleanup(element) for element in member_type.elements)
@@ -572,7 +573,7 @@ class VariantCodegenMixin:
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None = None,
     ) -> None:
         original_members = tuple(getattr(variant_type, "members", ()) or ())
-        variant_type = normalize_variant_type(variant_type, lambda typ: typ)
+        variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
         member_callable_storage_abis = self._normalize_variant_member_callable_storage_abis(
             original_members,
             member_callable_storage_abis,
@@ -673,7 +674,7 @@ class VariantCodegenMixin:
             while (
                 abi is not None
                 and abi.kind == "variant"
-                and not isinstance(member, (HirVariantType, HirUnionType))
+                and not is_variant_family_type(member)
             ):
                 children = list(abi.children)
                 abi = children[0] if children else None
@@ -681,7 +682,7 @@ class VariantCodegenMixin:
             return abi
 
         def add(member, abi: CallableStorageAbi | None) -> None:
-            if isinstance(member, (HirVariantType, HirUnionType)):
+            if is_variant_family_type(member):
                 nested_abis = (
                     abi.children
                     if abi is not None and abi.kind == "variant"
@@ -751,10 +752,12 @@ class VariantCodegenMixin:
             return True
         if isinstance(member_type, (HirListType, HirDictType, HirSetType, HirFuncType)):
             return True
-        if isinstance(member_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(member_type):
             return any(self._variant_member_type_needs_cleanup(member) for member in member_type.members)
         if isinstance(member_type, HirTupleType):
             return any(self._variant_member_type_needs_cleanup(element) for element in member_type.elements)
+        if isinstance(member_type, HirArrayType):
+            return self._variant_member_type_needs_cleanup(member_type.inner)
         return False
 
     def _emit_owned_value_cleanup_from_ptr(
@@ -833,7 +836,7 @@ class VariantCodegenMixin:
                 clean=callable_abi == "clean"
                 or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
             )
-        elif isinstance(member_type, (HirVariantType, HirUnionType)):
+        elif is_variant_family_type(member_type):
             self._emit_variant_destroy_for_ptr(
                 typed_ptr,
                 member_type,
@@ -850,6 +853,13 @@ class VariantCodegenMixin:
                 callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "tuple" else None,
                 tuple_elem_callable_abis=tuple_elem_callable_abis,
             )
+        elif isinstance(member_type, HirArrayType):
+            self._emit_array_element_dtors_prefix(
+                typed_ptr,
+                member_type,
+                self._array_static_size(member_type),
+                {"array_type": member_type, "callable_storage_abi": callable_storage_abi},
+            )
 
     def _llvm_variant_type(
         self,
@@ -858,10 +868,8 @@ class VariantCodegenMixin:
         callable_storage_abi: CallableStorageAbi | None = None,
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None = None,
     ) -> ll.LiteralStructType:
-        if isinstance(hir_type, HirUnionType):
-            hir_type = HirVariantType(members=hir_type.members)
         original_members = tuple(getattr(hir_type, "members", ()) or ())
-        hir_type = normalize_variant_type(hir_type, lambda typ: typ)
+        hir_type = normalize_variant_family_type(hir_type, lambda typ: typ)
         if member_callable_storage_abis is None and callable_storage_abi is not None and callable_storage_abi.kind == "variant":
             member_callable_storage_abis = callable_storage_abi.children
         member_callable_storage_abis = self._normalize_variant_member_callable_storage_abis(

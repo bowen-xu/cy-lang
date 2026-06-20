@@ -11,13 +11,13 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirRefType,
     HirUnaryOp,
-    HirUnionType,
     HirUnresolvedType,
     HirVarDecl,
     HirVariantType,
     HirVrefType,
     HirWhile,
 )
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.hir.match_narrowing import match_narrowing_key
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -307,7 +307,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         subject_type = self._canonical_type(subject_type)
         if isinstance(subject_type, (HirRefType, HirCrefType)):
             subject_type = self._canonical_type(subject_type.inner)
-        if isinstance(target_type, (HirUnionType, HirVariantType)):
+        if is_variant_family_type(target_type):
             saw_static = False
             for member in target_type.members:
                 result = self._static_type_matches_isinstance(subject_type, member)
@@ -338,7 +338,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         return None
 
     def _is_dynamic_isinstance_subject_type(self, typ) -> bool:
-        return isinstance(typ, (HirVrefType, HirVariantType, HirUnionType))
+        return isinstance(typ, HirVrefType) or is_variant_family_type(typ)
 
     def _preallocate_variant_union_locals(self, stmt) -> None:
         for decl in self._predeclared_variant_union_decls(stmt):

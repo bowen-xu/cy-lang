@@ -56,6 +56,7 @@ class Opcode(Enum):
     NEW_OBJECT = auto()
     NEW_ARRAY = auto()
     PLACEMENT_ARRAY = auto()
+    ARRAY_COPY = auto()
     ARRAY_CTOR_CLEANUP = auto()
     DELETE_OBJECT = auto()
     DELETE_ARRAY = auto()

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.codegen.callable_storage_meta import child_callable_storage_abi
 from cyc.codegen.callable_storage_meta import bind_set_element_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_set_metadata_from_meta
 from cyc.codegen.callable_storage_meta import projected_set_element_fields
+from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.hir.nodes import HirFuncType, HirSetType, HirTupleType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -35,7 +35,7 @@ class SetContainerCodegenMixin:
 
         if instr.opcode == Opcode.SET_NEW:
             elem_callable_clean = meta.get("elem_callable_abi") == "clean"
-            elem_storage_abi = child_callable_storage_abi(meta.get("callable_storage_abi"), "set")
+            elem_storage_abi = set_element_callable_storage_abi(meta)
             elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
             elem_tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
             elem_type = self._llvm_set_elem_type(
@@ -95,7 +95,7 @@ class SetContainerCodegenMixin:
                 source,
                 set_type,
                 "set_copy",
-                callable_storage_abi=child_callable_storage_abi(meta.get("callable_storage_abi"), "set"),
+                callable_storage_abi=set_element_callable_storage_abi(meta),
                 elem_callable_abi=meta.get("elem_callable_abi"),
                 elem_list_elem_callable_abi=meta.get("elem_list_elem_callable_abi"),
                 elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
@@ -119,7 +119,7 @@ class SetContainerCodegenMixin:
             value_var = meta.get("value")
             value = self._get_operand(MirOperand(kind="var", value=value_var))
             elem_callable_clean = meta.get("elem_callable_abi") == "clean"
-            elem_storage_abi = child_callable_storage_abi(meta.get("callable_storage_abi"), "set")
+            elem_storage_abi = set_element_callable_storage_abi(meta)
             elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
             elem_tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
             value = self._retain_value_for_container_boundary(
@@ -158,7 +158,7 @@ class SetContainerCodegenMixin:
             idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get("index"))))
             fn = self._llvm_module.get_global("cy_set_elem_ref")
             raw = self._builder.call(fn, [set_ptr, idx], name="set_elem_raw")
-            elem_storage_abi = child_callable_storage_abi(meta.get("callable_storage_abi"), "set")
+            elem_storage_abi = set_element_callable_storage_abi(meta)
             elem_ptr_type = ll.PointerType(self._llvm_set_elem_type(
                 meta.get("elem_type"),
                 callable_storage_abi=elem_storage_abi,
@@ -177,7 +177,7 @@ class SetContainerCodegenMixin:
                 value,
                 self._llvm_set_elem_type(
                     meta.get("elem_type"),
-                    callable_storage_abi=child_callable_storage_abi(meta.get("callable_storage_abi"), "set"),
+                    callable_storage_abi=set_element_callable_storage_abi(meta),
                     clean_callable=meta.get("elem_callable_abi") == "clean",
                     tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
                     tuple_elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
@@ -196,7 +196,7 @@ class SetContainerCodegenMixin:
                 value,
                 self._llvm_set_elem_type(
                     meta.get("elem_type"),
-                    callable_storage_abi=child_callable_storage_abi(meta.get("callable_storage_abi"), "set"),
+                    callable_storage_abi=set_element_callable_storage_abi(meta),
                     clean_callable=meta.get("elem_callable_abi") == "clean",
                     tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
                     tuple_elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
@@ -284,7 +284,7 @@ class SetContainerCodegenMixin:
             source_var._set_moved = True
             return set_ptr
         set_storage_abi = callable_storage_abi or getattr(source_var, "callable_storage_abi", None)
-        elem_storage_abi = child_callable_storage_abi(set_storage_abi, "set")
+        elem_storage_abi = set_element_callable_storage_abi(set_storage_abi)
         projected = with_projected_callable_storage_fields(
             {"callable_storage_abi": set_storage_abi}
         ) if set_storage_abi is not None else {}

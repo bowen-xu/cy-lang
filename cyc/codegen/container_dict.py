@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.codegen.callable_storage_meta import child_callable_storage_abi
 from cyc.codegen.callable_storage_meta import bind_dict_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_dict_value_metadata_from_meta
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
@@ -311,7 +310,7 @@ class DictContainerCodegenMixin:
             return dict_ptr
         value_storage_abi = (
             callable_storage_abi
-            or child_callable_storage_abi(getattr(source_var, "callable_storage_abi", None), "dict_value")
+            or dict_value_callable_storage_abi(getattr(source_var, "callable_storage_abi", None))
         )
         projected = projected_dict_value_fields(value_storage_abi)
 

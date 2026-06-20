@@ -6,6 +6,7 @@ import copy
 from typing import Any
 
 from cyc.hir.nodes import *
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -40,7 +41,7 @@ class LvalueLoweringMixin:
             kind = "set"
         elif isinstance(typ, HirTupleType) and getattr(value, "_tuple_env_owned", False):
             kind = "tuple"
-        elif isinstance(typ, (HirVariantType, HirUnionType)) and getattr(value, "_variant_owned", False):
+        elif is_variant_family_type(typ) and getattr(value, "_variant_owned", False):
             kind = "variant"
         elif isinstance(typ, HirFuncType) and getattr(value, "_callable_env_owned", False):
             kind = "callable"
@@ -291,12 +292,10 @@ class LvalueLoweringMixin:
             idx_var, _ = self._lower_expr(expr.index)
             elem_addr = self._current_func.new_var("arr_elem")
             elem_addr.type = obj_type.inner
-            array_callable_storage_abi = getattr(obj_var, "callable_storage_abi", None)
-            elem_addr.callable_storage_abi = self._callable_storage_child_abi(array_callable_storage_abi, "array")
-            self._apply_projected_callable_storage_metadata(
+            self._apply_array_element_callable_storage_metadata(
                 elem_addr,
                 obj_type.inner,
-                project_callable_storage_fields_for_abi(elem_addr.callable_storage_abi),
+                obj_var,
             )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.GEP,
@@ -322,7 +321,7 @@ class LvalueLoweringMixin:
             elem_addr = self._current_func.new_var("list_elem")
             elem_addr.type = obj_type.inner
             list_callable_storage_abi = getattr(obj_var, "callable_storage_abi", None)
-            elem_addr.callable_storage_abi = self._callable_storage_child_abi(list_callable_storage_abi, "list")
+            elem_addr.callable_storage_abi = self._list_element_callable_storage_abi(obj_var, list_callable_storage_abi)
             elem_metadata = self._project_list_element_callable_metadata(obj_var, list_callable_storage_abi)
             self._apply_list_element_callable_metadata(
                 elem_addr,
@@ -349,7 +348,7 @@ class LvalueLoweringMixin:
             value_addr = self._current_func.new_var("dict_value")
             value_addr.type = obj_type.value
             dict_callable_storage_abi = getattr(obj_var, "callable_storage_abi", None)
-            value_addr.callable_storage_abi = self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
+            value_addr.callable_storage_abi = self._dict_value_callable_storage_abi(obj_var, dict_callable_storage_abi)
             value_metadata = self._project_dict_value_callable_metadata(obj_var, dict_callable_storage_abi)
             self._apply_dict_value_callable_metadata(
                 value_addr,

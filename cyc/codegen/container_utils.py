@@ -9,7 +9,8 @@ import llvmlite.ir as ll
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.hir.nodes import HirCrefType, HirFuncType, HirPrimitiveType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType, PrimitiveKind
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
-from cyc.hir.type_normalization import normalize_variant_type
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.hir.type_normalization import normalize_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 
@@ -46,7 +47,7 @@ class ContainerRuntimeUtilsMixin:
     ) -> tuple[ll.Value, ll.Value]:
         hash_fn_type = ll.PointerType(ll.FunctionType(self._int64, [ll.PointerType(self._int8)]))
         eq_fn_type = ll.PointerType(ll.FunctionType(self._int64, [ll.PointerType(self._int8), ll.PointerType(self._int8)]))
-        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(hir_type):
             return (
                 self._hash_wrapper_for_variant(hir_type, callable_storage_abi=callable_storage_abi),
                 self._eq_wrapper_for_variant(hir_type, callable_storage_abi=callable_storage_abi),
@@ -117,7 +118,7 @@ class ContainerRuntimeUtilsMixin:
                 return hash_fn, eq_fn, dtor
         if isinstance(hir_type, HirFuncType):
             return hash_fn, eq_fn, self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
-        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(hir_type):
             if self._variant_member_type_needs_cleanup(hir_type):
                 return hash_fn, eq_fn, self._dtor_wrapper_for_variant(
                     hir_type,
@@ -151,12 +152,12 @@ class ContainerRuntimeUtilsMixin:
 
     def _hash_wrapper_for_variant(
         self,
-        variant_type: HirVariantType,
+        variant_type: HirVariantType | HirUnionType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ll.Value:
         original_members = tuple(getattr(variant_type, "members", ()) or ())
-        variant_type = normalize_variant_type(variant_type, lambda typ: typ)
+        variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
         member_callable_storage_abis = (
             callable_storage_abi.children
             if callable_storage_abi is not None and callable_storage_abi.kind == "variant"
@@ -234,12 +235,12 @@ class ContainerRuntimeUtilsMixin:
 
     def _eq_wrapper_for_variant(
         self,
-        variant_type: HirVariantType,
+        variant_type: HirVariantType | HirUnionType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ll.Value:
         original_members = tuple(getattr(variant_type, "members", ()) or ())
-        variant_type = normalize_variant_type(variant_type, lambda typ: typ)
+        variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
         member_callable_storage_abis = (
             callable_storage_abi.children
             if callable_storage_abi is not None and callable_storage_abi.kind == "variant"
@@ -333,11 +334,11 @@ class ContainerRuntimeUtilsMixin:
 
     def _dtor_wrapper_for_variant(
         self,
-        variant_type: HirVariantType,
+        variant_type: HirVariantType | HirUnionType,
         *,
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None = None,
     ) -> ll.Value:
-        variant_type = normalize_variant_type(variant_type, lambda typ: typ)
+        variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
         abi_suffix = "_clean" if member_callable_storage_abis is not None else ""
         wrapper_name = f"__cy_dtor_variant{abi_suffix}_{self._hash_type_key(variant_type)}"
         existing = self._func_cache.get(wrapper_name)

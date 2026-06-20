@@ -15,10 +15,9 @@ from cyc.hir.nodes import (
     HirRefType,
     HirTupleType,
     HirUnresolvedType,
-    HirUnionType,
-    HirVariantType,
     HirVrefType,
 )
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.hir.protocol_defaults import protocol_default_function
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.vref_abi import is_vref_protocol_method_name, vref_unimplemented_symbol, vref_wrapper_symbol
@@ -496,7 +495,7 @@ class VrefWrapperCodegenMixin:
     ) -> bool:
         if self._vref_receiver_key(runtime_method) != self._vref_receiver_key(interface_method):
             return False
-        if isinstance(interface_method.return_type, (HirUnionType, HirVariantType)):
+        if is_variant_family_type(interface_method.return_type):
             return False
         if self._vref_wrapper_value_param_count(runtime_method) != self._vref_wrapper_value_param_count(interface_method):
             return False

@@ -1,31 +1,22 @@
 import unittest
 
-from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirRefType, HirUrefType, PrimitiveKind
+from cyc.hir.nodes import HirPrimitiveType, HirUrefType, PrimitiveKind
 from cyc.mir.exception_abi import (
     ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     DEFAULT_EXCEPTION_LOWERING_MODE,
     EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_RECORD_FIELDS,
-    EXCEPTION_STATE_FIELDS,
     ExceptionLoweringMode,
-    LegacyExplicitStateSlots,
     except_binding_object_slots,
-    except_binding_state,
-    except_binding_state_slot,
     exception_object_field_index,
     exception_object_field_type,
     exception_object_slots,
     exception_object_value_type,
     exception_record_field_index,
     exception_record_field_type,
-    exception_state_field_index,
-    exception_state_field_type,
     exception_object_value_field,
     exception_object_values,
-    hir_function_allows_explicit_exception_state_abi,
-    hir_method_allows_explicit_exception_state_abi,
-    hir_function_uses_explicit_exception_abi_for_mode,
-    set_except_binding_state,
+    set_except_binding_object_slots,
 )
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
@@ -124,38 +115,7 @@ class ExceptionAbiTests(unittest.TestCase):
         )
         self.assertFalse(context._current_function_can_use_clean_dynamic_dispatch())
 
-    def test_hir_function_explicit_abi_marker_depends_on_selected_mode(self):
-        func = HirFunction(name="helper", params=[], return_type=None, body=[])
-
-        self.assertFalse(
-            hir_function_uses_explicit_exception_abi_for_mode(
-                func,
-                ExceptionLoweringMode.ZERO_COST,
-                is_method=False,
-            )
-        )
-        self.assertTrue(
-            hir_function_uses_explicit_exception_abi_for_mode(
-                func,
-                ExceptionLoweringMode.LEGACY_STATE,
-                is_method=False,
-            )
-        )
-
-    def test_hir_explicit_state_abi_policy_names_legacy_boundary(self):
-        main = HirFunction(name="main", params=[], return_type=None, body=[])
-        helper = HirFunction(name="helper", params=[], return_type=None, body=[])
-        normal_method = HirFunction(name="Box__run", params=[], return_type=None, body=[])
-        excluded_method = HirFunction(name="Box____del__", params=[], return_type=None, body=[])
-        normal_method._owner_class_name = "Box"
-        normal_method.source_name = "run"
-        excluded_method._owner_class_name = "Box"
-        excluded_method.source_name = "__del__"
-
-        self.assertFalse(hir_function_allows_explicit_exception_state_abi(main))
-        self.assertTrue(hir_function_allows_explicit_exception_state_abi(helper))
-        self.assertTrue(hir_method_allows_explicit_exception_state_abi(normal_method))
-        self.assertFalse(hir_method_allows_explicit_exception_state_abi(excluded_method))
+    def test_legacy_exception_abi_boundary_policy_is_closed(self):
         self.assertEqual(
             ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
             frozenset(),
@@ -204,44 +164,8 @@ class ExceptionAbiTests(unittest.TestCase):
         for field_name in ("message", "type_id", "payload"):
             self.assertIs(exception_record_field_type(field_name), exception_object_field_type(field_name))
 
-    def test_exception_state_descriptor_field_order(self):
-        self.assertEqual([field.name for field in EXCEPTION_STATE_FIELDS], ["flag", "object"])
-        self.assertEqual(exception_state_field_index("flag"), 0)
-        self.assertEqual(exception_state_field_index("object"), 1)
-        self.assertIsNone(exception_state_field_index("unknown"))
-
-    def test_exception_state_descriptor_field_types(self):
-        flag_type = exception_state_field_type("flag")
-        object_type = exception_state_field_type("object")
-
-        self.assertIsInstance(flag_type, HirPrimitiveType)
-        self.assertEqual(flag_type.kind, PrimitiveKind.INT64)
-        self.assertEqual(getattr(object_type, "name", None), "ExceptionObject")
-        self.assertIsNone(exception_state_field_type("unknown"))
-
-    def test_exception_state_descriptor_embeds_exception_object(self):
-        self.assertEqual(exception_state_field_index("object"), 1)
-        self.assertEqual(getattr(exception_state_field_type("object"), "name", None), "ExceptionObject")
-
-    def test_exception_state_slots_follow_descriptor_order_and_types(self):
-        slots = LegacyExplicitStateSlots.for_prefix(
-            "local_exc",
-            abi_arg=MirVar(name="%state", type=HirRefType(HirPrimitiveType(kind=PrimitiveKind.INT64))),
-        )
-
-        self.assertEqual([slot.name for slot in slots.field_slots()], ["%local_exc_flag", "%local_exc_object"])
-        self.assertIsInstance(slots.flag.type, HirPrimitiveType)
-        self.assertEqual(slots.flag.type.kind, PrimitiveKind.INT64)
-        self.assertEqual(getattr(slots.object.type, "name", None), "ExceptionObject")
-        self.assertIsInstance(slots.type_id.type, HirPrimitiveType)
-        self.assertEqual(slots.type_id.type.kind, PrimitiveKind.INT64)
-        self.assertIsInstance(slots.message.type, HirPrimitiveType)
-        self.assertEqual(slots.message.type.kind, PrimitiveKind.STR)
-        self.assertIsInstance(slots.payload.type, HirUrefType)
-        self.assertEqual(slots.as_arg_list()[0].name, "%state")
-
     def test_exception_state_value_slot_helper_uses_object_field_names(self):
-        slots = LegacyExplicitStateSlots.for_prefix("caught")
+        slots = exception_object_slots("caught")
         ops = ExplicitExceptionOpsMixin()
 
         self.assertEqual(ops._exception_state_value_slot(slots, "type_id").name, "%caught_type")
@@ -251,12 +175,12 @@ class ExceptionAbiTests(unittest.TestCase):
             ops._exception_state_value_slot(slots, "flag")
 
     def test_exception_state_object_slots_group_nested_object_fields(self):
-        slots = LegacyExplicitStateSlots.for_prefix("caught")
+        slots = exception_object_slots("caught")
         ops = ExplicitExceptionOpsMixin()
 
         object_slots = ops._exception_state_object_slots(slots)
 
-        self.assertEqual(object_slots.object.name, "%caught_object")
+        self.assertEqual(object_slots.object.name, "%caught")
         self.assertEqual(object_slots.type_id.name, "%caught_type")
         self.assertEqual(object_slots.message.name, "%caught_message")
         self.assertEqual(object_slots.payload.name, "%caught_payload")
@@ -295,30 +219,22 @@ class ExceptionAbiTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             exception_object_value_field(values, "unknown")
 
-    def test_except_binding_state_helpers(self):
+    def test_except_binding_object_slot_helpers(self):
         class Decl:
             pass
 
         decl = Decl()
-        slots = LegacyExplicitStateSlots.for_prefix("caught")
+        slots = exception_object_slots("caught")
 
-        set_except_binding_state(decl, slots, payload_class_name="MyError")
-        binding = except_binding_state(decl)
-
-        self.assertIsNotNone(binding)
-        self.assertEqual(binding.payload_class_name, "MyError")
+        set_except_binding_object_slots(decl, slots, payload_class_name="MyError")
         object_slots = except_binding_object_slots(decl)
         self.assertIsNotNone(object_slots)
-        self.assertEqual(object_slots.object.name, "%caught_object")
+        self.assertEqual(object_slots.object.name, "%caught")
         self.assertEqual(object_slots.type_id.name, "%caught_type")
         self.assertEqual(object_slots.message.name, "%caught_message")
         self.assertEqual(object_slots.payload.name, "%caught_payload")
         self.assertEqual(object_slots.payload_class_name, "MyError")
-        self.assertEqual(except_binding_state_slot(decl, "object").name, "%caught_object")
-        self.assertEqual(except_binding_state_slot(decl, "message").name, "%caught_message")
-        self.assertEqual(except_binding_state_slot(decl, "type_id").name, "%caught_type")
-        self.assertEqual(except_binding_state_slot(decl, "payload").name, "%caught_payload")
-        self.assertIsNone(except_binding_state_slot(decl, "unknown"))
+        self.assertIsNone(except_binding_object_slots(object()))
 
 
 if __name__ == "__main__":

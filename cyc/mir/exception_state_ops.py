@@ -5,7 +5,6 @@ from __future__ import annotations
 from cyc.hir.nodes import HirUnresolvedType, HirUrefType
 from cyc.mir.exception_abi import (
     EXCEPTION_OBJECT_FIELDS,
-    EXCEPTION_STATE_FIELDS,
     ExceptionObjectSlots,
     ExceptionObjectValues,
     exception_object_value_field,
@@ -16,21 +15,6 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 class ExplicitExceptionOpsMixin:
     """Shared load/store operations for explicit exception state slots."""
-
-    def _bind_exception_state_param_slots(self, hidden) -> None:
-        self._bind_exception_state_field_slots(hidden.param, hidden.slots)
-        self._exc_state = hidden.slots
-
-    def _bind_exception_state_field_slots(self, state_addr: MirVar, slots) -> None:
-        slot_by_name = slots.as_meta()
-        for field in EXCEPTION_STATE_FIELDS:
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.GEP,
-                dest=slot_by_name[field.name],
-                lhs=MirOperand(kind="var", value=state_addr),
-                rhs=MirOperand(kind="const", value=field.index),
-            ))
-        self._bind_exception_object_field_slots(slots.object, slots)
 
     def _bind_exception_object_field_slots(self, object_addr: MirVar, slots) -> None:
         slot_by_name = slots.as_meta()
@@ -89,17 +73,8 @@ class ExplicitExceptionOpsMixin:
     def _load_exception_state_flag(self, source, name: str) -> MirVar:
         return self._load_int64(source.flag, name)
 
-    def _load_exception_state_type_id(self, source, name: str) -> MirVar:
-        return self._load_int64(self._exception_state_value_slot(source, "type_id"), name)
-
-    def _load_exception_state_message(self, source, name: str) -> MirVar:
-        return self._load_str(self._exception_state_value_slot(source, "message"), name)
-
     def _load_exception_state_payload(self, source, name: str) -> MirVar:
         return self._load_payload(self._exception_state_value_slot(source, "payload"), name)
-
-    def _exception_state_payload_class_name(self, source) -> str | None:
-        return getattr(source, "payload_class_name", None)
 
     def _exception_state_object_slots(self, source) -> ExceptionObjectSlots:
         return ExceptionObjectSlots(

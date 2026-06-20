@@ -221,8 +221,8 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
 
         by_api_usage = {(hit.api, hit.usage) for hit in violations}
         self.assertIn(("exception_state_slots", "import"), by_api_usage)
-        self.assertIn(("hir_function_allows_explicit_exception_state_abi", "centralized_import"), by_api_usage)
-        self.assertIn(("hir_function_allows_explicit_exception_state_abi", "centralized_name"), by_api_usage)
+        self.assertIn(("hir_function_allows_explicit_exception_state_abi", "import"), by_api_usage)
+        self.assertIn(("hir_function_allows_explicit_exception_state_abi", "name"), by_api_usage)
         self.assertIn(("_current_function_uses_zero_cost_call_cleanup", "centralized_function_def"), by_api_usage)
         self.assertIn(("_mir_function_uses_zero_cost_exception_abi", "centralized_function_def"), by_api_usage)
         self.assertIn(("_current_function_uses_zero_cost_exception_abi", "centralized_function_def"), by_api_usage)
@@ -262,14 +262,14 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                 if hit.api not in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
             )
         )
-        eligibility_hits = [
+        centralized_hits = [
             hit
             for hit in violations
-            if hit.api == "hir_function_allows_explicit_exception_state_abi"
+            if hit.api in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
         ]
-        self.assertTrue(eligibility_hits)
+        self.assertTrue(centralized_hits)
         self.assertTrue(
-            all("cyc/mir/exception_context.py" in hit.allowed_paths for hit in eligibility_hits)
+            all("cyc/mir/exception_context.py" in hit.allowed_paths for hit in centralized_hits)
         )
 
     def test_legacy_api_usage_summary_dict_reports_violations(self):
@@ -288,12 +288,48 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
 
         self.assertEqual(data["total"], 1)
         self.assertEqual(data["by_api"], {"hidden_exception_param_vars": 1})
+        self.assertIn("except_binding_state", data["removed_imports"])
+        self.assertIn("except_binding_state_slot", data["removed_imports"])
         self.assertIn("hidden_exception_param_vars", data["removed_imports"])
+        self.assertIn("exception_state_field", data["removed_imports"])
+        self.assertIn("exception_state_field_index", data["removed_imports"])
+        self.assertIn("exception_state_field_type", data["removed_imports"])
+        self.assertIn("exception_state_param_type", data["removed_imports"])
         self.assertIn("exception_state_slot", data["removed_imports"])
+        self.assertIn("exception_state_value_type", data["removed_imports"])
+        self.assertIn("EXCEPTION_STATE_FIELDS", data["removed_imports"])
+        self.assertIn("EXCEPTION_STATE_TYPE_NAME", data["removed_imports"])
+        self.assertIn("hir_function_allows_explicit_exception_state_abi", data["removed_imports"])
+        self.assertIn("hir_method_allows_explicit_exception_state_abi", data["removed_imports"])
+        self.assertIn("hir_function_uses_explicit_exception_abi_for_mode", data["removed_imports"])
+        self.assertIn("set_except_binding_state", data["removed_imports"])
         self.assertIn("_call_site_should_use_explicit_exception_abi", data["removed_function_defs"])
+        self.assertIn("exception_state_param_type", data["removed_function_defs"])
+        self.assertIn("exception_state_value_type", data["removed_function_defs"])
+        self.assertIn("hir_function_allows_explicit_exception_state_abi", data["removed_function_defs"])
+        self.assertIn("hir_method_allows_explicit_exception_state_abi", data["removed_function_defs"])
+        self.assertIn("hir_function_uses_explicit_exception_abi_for_mode", data["removed_function_defs"])
+        self.assertIn("set_except_binding_state", data["removed_function_defs"])
         self.assertIn("_legacy_callable_exception_abi_function_names", data["removed_internal_symbols"])
+        self.assertIn("EXC_STATE_PARAM", data["removed_internal_symbols"])
+        self.assertIn("EXCEPTION_STATE_FIELDS", data["removed_internal_symbols"])
+        self.assertIn("EXCEPTION_STATE_TYPE_NAME", data["removed_internal_symbols"])
+        self.assertIn("ExceptionBindingStateSlots", data["removed_internal_symbols"])
+        self.assertIn("LegacyExplicitStateSlots", data["removed_internal_symbols"])
+        self.assertIn("hir_function_allows_explicit_exception_state_abi", data["removed_internal_symbols"])
+        self.assertIn("hir_method_allows_explicit_exception_state_abi", data["removed_internal_symbols"])
+        self.assertIn("hir_function_uses_explicit_exception_abi_for_mode", data["removed_internal_symbols"])
         self.assertIn("_function_exception_lowering_mode", data["removed_internal_symbols"])
         self.assertIn("_lower_explicit_state_try", data["removed_internal_symbols"])
+        self.assertIn("_bind_exception_state_param_slots", data["removed_internal_symbols"])
+        self.assertIn("_bind_exception_state_field_slots", data["removed_internal_symbols"])
+        self.assertIn("_load_exception_state_type_id", data["removed_internal_symbols"])
+        self.assertIn("_load_exception_state_message", data["removed_internal_symbols"])
+        self.assertIn("_exception_state_payload_class_name", data["removed_internal_symbols"])
+        self.assertIn("_emit_except_dispatch", data["removed_internal_symbols"])
+        self.assertIn("_bind_except_as_name", data["removed_internal_symbols"])
+        self.assertIn("_bind_user_exception_as_name", data["removed_internal_symbols"])
+        self.assertIn("_bind_exception_record_as_name", data["removed_internal_symbols"])
         self.assertIn("_emit_explicit_exception_state_check_after_call", data["removed_internal_symbols"])
         self.assertIn("_alloc_exception_state", data["removed_internal_symbols"])
         self.assertIn("_exception_state_object_value", data["removed_internal_symbols"])
@@ -931,9 +967,12 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
             path.write_text(
                 textwrap.dedent(
                     """
+                    def helper() -> int64:
+                        return helper()
+
                     class Item:
                         def __del__(self):
-                            raise RuntimeError("bad")
+                            helper()
 
                     def main() -> int64:
                         item = Item()
@@ -959,7 +998,7 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Cy source exception ABI summary:", result.stdout)
         self.assertIn("error_files=1", result.stdout)
-        self.assertIn("__del__ cannot raise exceptions", result.stdout)
+        self.assertIn("__del__ cannot call exception-propagating function helper", result.stdout)
         self.assertNotIn("Traceback", result.stdout)
         self.assertNotIn("Traceback", result.stderr)
 
@@ -1006,6 +1045,8 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         removed_names = {
             "exception_state_slots",
+            "exception_state_param_type",
+            "exception_state_value_type",
             "exception_lowering_mode_for_zero_cost_support",
             "function_requires_explicit_exception_state_fallback",
             "hidden_exception_param_vars",
@@ -1128,6 +1169,15 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
             "vref_exc_state",
             "entry_exc_state",
             "_emit_callable_legacy_thunk_clean_target_bridge",
+            "_bind_exception_state_param_slots",
+            "_bind_exception_state_field_slots",
+            "_load_exception_state_type_id",
+            "_load_exception_state_message",
+            "_exception_state_payload_class_name",
+            "_emit_except_dispatch",
+            "_bind_except_as_name",
+            "_bind_user_exception_as_name",
+            "_bind_exception_record_as_name",
         }
         leaked = []
         for path in (root / "cyc").rglob("*.py"):

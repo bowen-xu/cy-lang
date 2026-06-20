@@ -21,9 +21,8 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
-    HirVariantType,
 )
+from cyc.hir.type_normalization import is_variant_family_type
 
 
 CanonicalTypeFn = Callable[[HirType | None], HirType | None]
@@ -126,7 +125,7 @@ def clean_callable_storage_abi_for_type(
             for element in typ.elements
         )
         return CallableStorageAbi.tuple(children) if any(child is not None for child in children) else None
-    if isinstance(typ, (HirVariantType, HirUnionType)):
+    if is_variant_family_type(typ):
         children = tuple(
             clean_callable_storage_abi_for_type(member, canonical_type=canonical_type)
             for member in typ.members

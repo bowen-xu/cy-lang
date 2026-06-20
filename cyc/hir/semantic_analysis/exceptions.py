@@ -30,11 +30,14 @@ class ExceptionInferenceMixin:
                 raise self._type_error_cls("bare raise is only valid inside except")
             return
         prev_allow_builtin_exception_ctor = getattr(self, "_allow_builtin_exception_constructor_call", False)
+        prev_allow_destructor_exception_ctor = getattr(self, "_allow_destructor_exception_constructor_call", False)
         self._allow_builtin_exception_constructor_call = True
+        self._allow_destructor_exception_constructor_call = self._current_function_is_destructor()
         try:
             self._infer_expr(stmt.expr)
         finally:
             self._allow_builtin_exception_constructor_call = prev_allow_builtin_exception_ctor
+            self._allow_destructor_exception_constructor_call = prev_allow_destructor_exception_ctor
         if isinstance(stmt.expr, HirNameRef) and stmt.expr.name in BUILTIN_EXCEPTIONS:
             return
         if self._is_user_exception_name(stmt.expr):
@@ -165,4 +168,4 @@ class ExceptionInferenceMixin:
         return (getattr(func, "source_name", None) or getattr(func, "name", None)) == "__del__"
 
     def _destructor_allows_direct_raise(self) -> bool:
-        return False
+        return True

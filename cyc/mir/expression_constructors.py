@@ -186,9 +186,9 @@ class ConstructorExpressionLoweringMixin:
                 if not force_legacy_callable
                 else None
             )
-            elem_storage_abi = self._callable_storage_child_abi(
+            elem_storage_abi = self._list_element_callable_storage_abi(
+                None,
                 list_callable_storage_abi,
-                "list",
             )
             allow_clean_elements = (
                 not force_legacy_callable
@@ -477,9 +477,9 @@ class ConstructorExpressionLoweringMixin:
                 if not force_legacy_callable
                 else None
             )
-            expected_value_storage_abi = self._callable_storage_child_abi(
+            expected_value_storage_abi = self._dict_value_callable_storage_abi(
+                None,
                 expected_dict_callable_storage_abi,
-                "dict_value",
             )
             allow_clean_values = (
                 not force_legacy_callable
@@ -659,6 +659,10 @@ class ConstructorExpressionLoweringMixin:
                 if not self._force_legacy_callable_value_active()
                 else None
             )
+            elem_storage_abi = self._set_element_callable_storage_abi(
+                None,
+                set_callable_storage_abi,
+            )
             values = []
             for element in expr.elements:
                 elem_val, _ = self._lower_expr_with_callable_abi_context(
@@ -666,11 +670,7 @@ class ConstructorExpressionLoweringMixin:
                     expected_type=set_type.inner,
                     allow_clean_callable=(
                         elem_callable_abi == "clean"
-                        or (
-                            set_callable_storage_abi is not None
-                            and set_callable_storage_abi.kind == "set"
-                            and bool(set_callable_storage_abi.children)
-                        )
+                        or elem_storage_abi is not None
                     ),
                 )
                 values.append(elem_val)
@@ -710,8 +710,16 @@ class ConstructorExpressionLoweringMixin:
             return v, expr.resolved_type
 
         elif isinstance(expr, HirArrayConsExpr):
+            array_type = self._canonical_type(expr.resolved_type)
+            array_storage_abi = self._callable_storage_abi_for_clean_signature(array_type)
+            force_legacy_callable = self._force_legacy_callable_value_active()
+            allow_clean_elem = (
+                not force_legacy_callable
+                and self._type_can_use_clean_callable_storage_context(expr.element_type)
+            )
             tmp_var = mf.new_var("array")
             tmp_var.type = expr.resolved_type
+            tmp_var.callable_storage_abi = None if force_legacy_callable else array_storage_abi
             tmp_var._address_value = True
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.ALLOCA, dest=tmp_var,
@@ -720,10 +728,15 @@ class ConstructorExpressionLoweringMixin:
                 elem_val, _ = self._lower_expr_with_callable_abi_context(
                     element,
                     expected_type=expr.element_type,
-                    allow_clean_callable=False,
+                    allow_clean_callable=allow_clean_elem,
                 )
                 elem_addr = self._current_func.new_var("arr_gep")
                 elem_addr.type = expr.element_type
+                self._apply_array_element_callable_storage_metadata(
+                    elem_addr,
+                    expr.element_type,
+                    tmp_var,
+                )
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.GEP, dest=elem_addr,
                     lhs=MirOperand(kind='var', value=tmp_var),
@@ -740,6 +753,12 @@ class ConstructorExpressionLoweringMixin:
                     elem_val = self._zero_value(mf, expr.element_type)
                     elem_addr = self._current_func.new_var("arr_gep")
                     elem_addr.type = expr.element_type
+                    elem_addr.callable_storage_abi = None if force_legacy_callable else elem_storage_abi
+                    self._apply_projected_callable_storage_metadata(
+                        elem_addr,
+                        expr.element_type,
+                        {} if force_legacy_callable else elem_metadata,
+                    )
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.GEP, dest=elem_addr,
                         lhs=MirOperand(kind='var', value=tmp_var),

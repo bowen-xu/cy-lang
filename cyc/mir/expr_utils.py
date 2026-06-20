@@ -307,6 +307,21 @@ class ExpressionHelperMixin:
             return abi.children[0]
         return None
 
+    def _list_element_callable_storage_abi(self, list_var: MirVar | None, list_callable_storage_abi=None):
+        if list_callable_storage_abi is None and list_var is not None:
+            list_callable_storage_abi = getattr(list_var, "callable_storage_abi", None)
+        return self._callable_storage_child_abi(list_callable_storage_abi, "list")
+
+    def _dict_value_callable_storage_abi(self, dict_var: MirVar | None, dict_callable_storage_abi=None):
+        if dict_callable_storage_abi is None and dict_var is not None:
+            dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
+        return self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
+
+    def _set_element_callable_storage_abi(self, set_var: MirVar | None, set_callable_storage_abi=None):
+        if set_callable_storage_abi is None and set_var is not None:
+            set_callable_storage_abi = getattr(set_var, "callable_storage_abi", None)
+        return self._callable_storage_child_abi(set_callable_storage_abi, "set")
+
     def _callable_storage_legacy_field(
         self,
         projected_fields: dict[str, object],
@@ -335,7 +350,7 @@ class ExpressionHelperMixin:
         if list_callable_storage_abi is None and list_var is not None:
             list_callable_storage_abi = getattr(list_var, "callable_storage_abi", None)
         projected = project_callable_storage_fields_for_abi(list_callable_storage_abi)
-        elem_storage_abi = self._callable_storage_child_abi(list_callable_storage_abi, "list")
+        elem_storage_abi = self._list_element_callable_storage_abi(list_var, list_callable_storage_abi)
         field_map = (
             ("elem_callable_abi", "list_elem_callable_abi"),
             ("elem_list_elem_callable_abi", "list_elem_list_elem_callable_abi"),
@@ -361,7 +376,7 @@ class ExpressionHelperMixin:
         if dict_callable_storage_abi is None and dict_var is not None:
             dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
         projected = project_callable_storage_fields_for_abi(dict_callable_storage_abi)
-        value_storage_abi = self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
+        value_storage_abi = self._dict_value_callable_storage_abi(dict_var, dict_callable_storage_abi)
         field_map = (
             ("value_callable_abi", "dict_value_callable_abi"),
             ("value_list_elem_callable_abi", "dict_value_list_elem_callable_abi"),
@@ -406,10 +421,34 @@ class ExpressionHelperMixin:
             ("elem_dict_value_tuple_elem_tuple_elem_callable_abis", "set_elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
             ("elem_dict_value_tuple_elem_dict_value_callable_abis", "set_elem_dict_value_tuple_elem_dict_value_callable_abis"),
         )
-        return {
+        metadata = {
             key: self._callable_storage_legacy_field(projected, key, set_var, source_key)
             for key, source_key in field_map
         }
+        elem_storage_abi = self._set_element_callable_storage_abi(set_var, set_callable_storage_abi)
+        metadata["elem_ref_inner_callable_abi"] = self._ref_inner_callable_abi_for_storage_abi(elem_storage_abi)
+        return metadata
+
+    def _array_element_callable_storage_abi(self, array_var: MirVar | None, array_callable_storage_abi=None):
+        if array_callable_storage_abi is None and array_var is not None:
+            array_callable_storage_abi = getattr(array_var, "callable_storage_abi", None)
+        return self._callable_storage_child_abi(array_callable_storage_abi, "array")
+
+    def _apply_array_element_callable_storage_metadata(
+        self,
+        target: MirVar,
+        target_type: HirType | None,
+        array_var: MirVar | None,
+        array_callable_storage_abi=None,
+    ):
+        elem_storage_abi = self._array_element_callable_storage_abi(array_var, array_callable_storage_abi)
+        target.callable_storage_abi = elem_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            target,
+            target_type,
+            project_callable_storage_fields_for_abi(elem_storage_abi),
+        )
+        return elem_storage_abi
 
     def _container_free_callable_metadata(self, container_var: MirVar, kind: str) -> dict[str, object]:
         callable_storage_abi = getattr(container_var, "callable_storage_abi", None)
@@ -502,12 +541,17 @@ class ExpressionHelperMixin:
         target_type = self._canonical_type(target_type)
         if metadata.get("callable_abi") is not None:
             target.callable_abi = metadata.get("callable_abi")
+        ref_inner_callable_abi = (
+            metadata.get("ref_inner_callable_abi")
+            or metadata.get("elem_ref_inner_callable_abi")
+            or metadata.get("value_ref_inner_callable_abi")
+        )
         if (
             isinstance(target_type, (HirRefType, HirCrefType))
             and isinstance(self._canonical_type(target_type.inner), HirFuncType)
-            and metadata.get("ref_inner_callable_abi") is not None
+            and ref_inner_callable_abi is not None
         ):
-            target.ref_inner_callable_abi = metadata.get("ref_inner_callable_abi")
+            target.ref_inner_callable_abi = ref_inner_callable_abi
         if (
             isinstance(target_type, (HirRefType, HirCrefType))
             and isinstance(self._canonical_type(target_type.inner), HirTupleType)
@@ -561,6 +605,7 @@ class ExpressionHelperMixin:
             "elem_dict_value_tuple_elem_list_elem_callable_abis",
             "elem_dict_value_tuple_elem_tuple_elem_callable_abis",
             "elem_dict_value_tuple_elem_dict_value_callable_abis",
+            "elem_ref_inner_callable_abi",
         )
         if any(metadata.get(key) is not None for key in elem_keys):
             self._apply_list_element_callable_metadata(
@@ -578,6 +623,7 @@ class ExpressionHelperMixin:
                 elem_dict_value_tuple_elem_list_elem_callable_abis=metadata.get("elem_dict_value_tuple_elem_list_elem_callable_abis"),
                 elem_dict_value_tuple_elem_tuple_elem_callable_abis=metadata.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
                 elem_dict_value_tuple_elem_dict_value_callable_abis=metadata.get("elem_dict_value_tuple_elem_dict_value_callable_abis"),
+                elem_ref_inner_callable_abi=metadata.get("elem_ref_inner_callable_abi"),
             )
         value_keys = (
             "value_callable_abi",
@@ -586,6 +632,7 @@ class ExpressionHelperMixin:
             "value_tuple_elem_list_elem_callable_abis",
             "value_tuple_elem_tuple_elem_callable_abis",
             "value_tuple_elem_dict_value_callable_abis",
+            "value_ref_inner_callable_abi",
         )
         if any(metadata.get(key) is not None for key in value_keys):
             self._apply_dict_value_callable_metadata(
@@ -597,6 +644,7 @@ class ExpressionHelperMixin:
                 value_tuple_elem_list_elem_callable_abis=metadata.get("value_tuple_elem_list_elem_callable_abis"),
                 value_tuple_elem_tuple_elem_callable_abis=metadata.get("value_tuple_elem_tuple_elem_callable_abis"),
                 value_tuple_elem_dict_value_callable_abis=metadata.get("value_tuple_elem_dict_value_callable_abis"),
+                value_ref_inner_callable_abi=metadata.get("value_ref_inner_callable_abi"),
             )
         if isinstance(target_type, HirSetType) and metadata.get("elem_callable_abi") is not None:
             target.set_elem_callable_abi = metadata.get("elem_callable_abi")

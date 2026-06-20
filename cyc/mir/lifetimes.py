@@ -35,11 +35,16 @@ class LifetimeLoweringMixin:
     def _emit_delete(self, target_var, inner_type) -> None:
         if isinstance(inner_type, HirArrayType):
             elem_class_name = self._class_name_from_type(inner_type.inner)
+            callable_storage_abi = (
+                getattr(target_var, "ref_inner_callable_storage_abi", None)
+                or self._callable_storage_abi_for_clean_signature(inner_type)
+            )
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.DELETE_ARRAY,
                 lhs=MirOperand(kind="var", value=target_var),
                 rhs=MirOperand(kind="const", value={
                     "array_type": inner_type,
+                    "callable_storage_abi": callable_storage_abi,
                     "elem_class_name": elem_class_name,
                 }),
             ))
@@ -199,9 +204,16 @@ class LifetimeLoweringMixin:
             raise TypeError(f"Cannot lower array lifetime without concrete size: {array_type}")
         return int(size)
 
-    def _emit_array_element_addr(self, array_var: MirVar, array_type: HirArrayType, index: int):
+    def _emit_array_element_addr(self, array_var: MirVar, array_type: HirArrayType, index: int, array_callable_storage_abi=None):
+        array_callable_storage_abi = array_callable_storage_abi or getattr(array_var, "callable_storage_abi", None)
         elem_addr = self._current_func.new_var("array_ctor_elem")
         elem_addr.type = array_type.inner
+        self._apply_array_element_callable_storage_metadata(
+            elem_addr,
+            array_type.inner,
+            array_var,
+            array_callable_storage_abi,
+        )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=elem_addr,
@@ -218,7 +230,12 @@ class LifetimeLoweringMixin:
             return
         count = self._array_static_size_value(array_type)
         for index in range(count):
-            elem_addr = self._emit_array_element_addr(array_var, array_type, index)
+            elem_addr = self._emit_array_element_addr(
+                array_var,
+                array_type,
+                index,
+                meta.get("callable_storage_abi"),
+            )
             cleanup_landing = self._build_zero_cost_array_ctor_cleanup_landing(
                 array_var,
                 array_type,
@@ -244,6 +261,11 @@ class LifetimeLoweringMixin:
         owns_storage: bool,
     ):
         original_unwind_label = self._active_zero_cost_unwind_label()
+        callable_storage_abi = (
+            getattr(array_var, "callable_storage_abi", None)
+            or getattr(array_var, "ref_inner_callable_storage_abi", None)
+            or self._callable_storage_abi_for_clean_signature(array_type)
+        )
         cleanup_block = self._current_func.new_block("array_ctor_cleanup_landing")
         landing_pad = MirLandingPad(
             label=cleanup_block.label,
@@ -266,6 +288,7 @@ class LifetimeLoweringMixin:
                 lhs=MirOperand(kind="var", value=array_var),
                 rhs=MirOperand(kind="const", value={
                     "array_type": array_type,
+                    "callable_storage_abi": callable_storage_abi,
                     "elem_class_name": elem_class_name,
                     "constructed_count": constructed_count,
                     "owns_storage": owns_storage,
@@ -308,6 +331,7 @@ class LifetimeLoweringMixin:
                 lhs=MirOperand(kind="var", value=array_var),
                 rhs=MirOperand(kind="const", value={
                     "array_type": array_type,
+                    "callable_storage_abi": callable_storage_abi,
                     "elem_class_name": elem_class_name,
                     "constructed_count": constructed_count,
                     "owns_storage": owns_storage,

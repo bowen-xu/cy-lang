@@ -1229,7 +1229,7 @@ except StopIteration:
 
 当前第一阶段有意保留的边界：
 
-- 隐藏异常 ABI 当前覆盖普通 Cy 函数、普通 class method 和 vref 动态 method 调用，包括 `__init__`、sequence protocol `__len__` / `__getitem__` / `__setitem__`，以及 iterator protocol 的 `__iter__` / `__next__`。`__del__` 当前是 non-throwing ABI：语义检查会拒绝在 `__del__` 中直接 `raise`，也会拒绝调用普通 Cy 函数、class/vref method、constructor 或 runtime callable 这类需要异常传播 ABI 的目标；support/runtime extern 调用仍按普通调用 ABI 处理
+- 隐藏异常 ABI 当前只作为迁移期 legacy boundary 保留；普通函数、普通 class method、constructor 和基础动态调用主线已经转向 zero-cost EH。`__del__` 的当前策略是受限 throwing ABI：normal cleanup 中可以 direct `raise`，也可以调用普通 direct helper 并让 helper 抛出的异常传播到外层 handler；如果已有异常正在 active unwind，destructor 再抛异常按 C++ 风格 terminate。`__del__` 中 constructor、runtime callable、vref/interface dispatch、递归 helper、manual `del`、`try/finally` 或未知调用仍被语义层拒绝；support/runtime extern 调用仍按普通调用 ABI 处理
 - 当前支持继承 `BaseException` 的 class 构造调用形式、可无参构造 class name、`ref[ExceptionSubclass]` 以及 exception class value 的用户异常对象传播；`except MyError as e` 会将 `e` 绑定为 `ref[MyError]`，且可用 `raise e` 重抛该 except binding。具名 destructible exception value 的 `raise err` 会 move ownership 到 payload；字段/容器元素等非名字 lvalue、`cref[ExceptionSubclass]` 和函数返回等非 lvalue value 表达式仍按当前值 ABI 产生源地址或源值并 heap-copy 到 payload，源对象的正常析构不等同于 payload double-clean
 - 用户异常 payload 对象当前由 `raise MyError(...)` heap 分配并随异常状态传播；被匹配 except 消费或最终 uncaught trap 前会释放，向外传播和裸重抛保留同一 payload 对象
 - 后续若继续演进异常对象模型，`ExceptionState.object` 可从当前内嵌 `ExceptionObject` 值升级为统一 heap 异常对象指针；`except as e` 也可从当前的内建 `ExceptionRecord` 兼容视图升级为异常对象绑定

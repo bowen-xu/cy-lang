@@ -7,6 +7,7 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirBinOp,
     HirConstrainedProtocolType,
+    HirConstType,
     HirCrefType,
     HirDictType,
     HirListType,
@@ -15,13 +16,13 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
     HirUnresolvedType,
     HirVariantType,
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.hir.type_normalization import normalize_variant_type
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.hir.type_normalization import normalize_variant_family_type
 
 
 class MirTypeHelperMixin:
@@ -106,14 +107,8 @@ class MirTypeHelperMixin:
         if isinstance(typ, HirVrefType):
             typ.inner = self._canonical_type(typ.inner)
             return typ
-        if isinstance(typ, HirVariantType):
-            typ.members = [self._canonical_type(member) for member in typ.members]
-            return normalize_variant_type(typ, self._canonical_type)
-        if isinstance(typ, HirUnionType):
-            return normalize_variant_type(
-                HirVariantType(members=[self._canonical_type(member) for member in typ.members]),
-                self._canonical_type,
-            )
+        if is_variant_family_type(typ):
+            return normalize_variant_family_type(typ, self._canonical_type)
         return typ
 
     def _is_none_type(self, typ: HirType | None) -> bool:
@@ -425,7 +420,7 @@ class MirTypeHelperMixin:
             return False
         return self._grounding.primitive_method(obj_type.kind.name.lower(), method_name)
 
-    def _primitive_binop_target(self, expr: HirBinOp):
+    def _primitive_binop_target(self, expr: HirBinOp, left_value=None, right_value=None):
         method_name = self._get_operator_method(expr.op)
         if method_name not in {
             '__add__',
@@ -449,6 +444,10 @@ class MirTypeHelperMixin:
             return None
         left_type = self._primitive_type_name(expr.left.resolved_type)
         right_type = self._primitive_type_name(expr.right.resolved_type)
+        if left_type is None and left_value is not None:
+            left_type = self._primitive_type_name(getattr(left_value, "type", None))
+        if right_type is None and right_value is not None:
+            right_type = self._primitive_type_name(getattr(right_value, "type", None))
         if left_type is None or right_type is None:
             return None
         if left_type == "str" or right_type == "str":
@@ -479,6 +478,9 @@ class MirTypeHelperMixin:
         return target
 
     def _primitive_type_name(self, typ) -> str | None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirConstType):
+            typ = self._canonical_type(typ.inner)
         if isinstance(typ, HirPrimitiveType):
             return typ.kind.name.lower()
         return None

@@ -17,13 +17,12 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirTypeObjectType,
     HirUrefType,
-    HirUnionType,
     HirUnresolvedType,
-    HirVariantType,
     HirVrefType,
     PrimitiveKind,
 )
 from cyc.codegen.values import LLVMValueCodegenMixin
+from cyc.hir.type_normalization import is_variant_family_type, normalize_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.exception_abi import (
@@ -31,22 +30,26 @@ from cyc.mir.exception_abi import (
     EXCEPTION_OBJECT_TYPE_NAME,
     EXCEPTION_RECORD_FIELDS,
     EXCEPTION_RECORD_TYPE_NAME,
-    EXCEPTION_STATE_FIELDS,
-    EXCEPTION_STATE_TYPE_NAME,
-    exception_state_param_type,
 )
+
+
+_LEGACY_EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
+
+
+def _legacy_exception_state_param_type() -> HirRefType:
+    return HirRefType(HirUnresolvedType(name=_LEGACY_EXCEPTION_STATE_TYPE_NAME))
 
 
 class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
     """Shared helpers for mapping Cy/HIR types onto LLVM IR types."""
 
     def _llvm_legacy_callable_function_type(self, hir_type: HirFuncType) -> ll.FunctionType:
-        ret_type = self._llvm_type(hir_type.return_type)
+        ret_type = self._llvm_legacy_signature_type(hir_type.return_type)
         if isinstance(ret_type, ll.VoidType):
             ret_type = ll.VoidType()
         arg_types = [ll.PointerType(self._int8)]
-        arg_types.extend(self._llvm_param_type(param) for param in hir_type.params)
-        arg_types.append(self._llvm_type(exception_state_param_type()))
+        arg_types.extend(self._llvm_legacy_signature_type(param) for param in hir_type.params)
+        arg_types.append(self._llvm_type(_legacy_exception_state_param_type()))
         return ll.FunctionType(ret_type, arg_types)
 
     def _llvm_clean_function_type(self, hir_type: HirFuncType) -> ll.FunctionType:
@@ -57,6 +60,38 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         arg_types.extend(self._llvm_clean_signature_type(param) for param in hir_type.params)
         return ll.FunctionType(ret_type, arg_types)
 
+    def _llvm_legacy_signature_type(self, hir_type) -> ll.Type:
+        if isinstance(hir_type, HirFuncType):
+            return self._llvm_legacy_callable_type(hir_type)
+        if isinstance(hir_type, (HirRefType, HirCrefType)):
+            inner = self._llvm_legacy_signature_type(hir_type.inner)
+            if isinstance(inner, ll.VoidType):
+                inner = self._int8
+            return ll.PointerType(inner)
+        if isinstance(hir_type, HirConstType):
+            return self._llvm_legacy_signature_type(hir_type.inner)
+        if isinstance(hir_type, HirTupleType):
+            elem_types = [self._llvm_legacy_signature_type(elem) for elem in hir_type.elements]
+            return ll.LiteralStructType(elem_types or [self._int64])
+        if isinstance(hir_type, HirArrayType):
+            size = hir_type.size
+            if size == "..." or size is None:
+                raise TypeError(f"Cannot lower array type without concrete size: {hir_type}")
+            if hasattr(size, "value"):
+                size = size.value
+            return ll.ArrayType(self._llvm_legacy_signature_type(hir_type.inner), int(size))
+        if is_variant_family_type(hir_type):
+            return self._llvm_legacy_variant_type(hir_type)
+        return self._llvm_type(hir_type)
+
+    def _llvm_legacy_variant_type(self, hir_type) -> ll.LiteralStructType:
+        hir_type = normalize_variant_family_type(hir_type, lambda typ: typ)
+        max_size = max(
+            (self._abi_sizeof(self._llvm_legacy_signature_type(member)) for member in hir_type.members),
+            default=1,
+        )
+        return ll.LiteralStructType([self._int64, ll.ArrayType(self._int8, max_size)])
+
     def _llvm_legacy_callable_type(self, hir_type: HirFuncType) -> ll.Type:
         code_ptr = ll.PointerType(self._llvm_legacy_callable_function_type(hir_type))
         return ll.LiteralStructType([code_ptr, ll.PointerType(self._int8)])
@@ -65,7 +100,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         code_ptr = ll.PointerType(self._llvm_clean_function_type(hir_type))
         return ll.LiteralStructType([code_ptr, ll.PointerType(self._int8)])
 
-    def _llvm_callable_type_for_abi(self, hir_type: HirFuncType, *, clean: bool = False) -> ll.Type:
+    def _llvm_callable_type_for_abi(self, hir_type: HirFuncType, *, clean: bool) -> ll.Type:
         return self._llvm_clean_callable_type(hir_type) if clean else self._llvm_legacy_callable_type(hir_type)
 
     def _callable_value_uses_clean_abi(self, value) -> bool:
@@ -113,7 +148,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                 hir_type,
                 callable_storage_abi=callable_storage_abi,
             )
-        if isinstance(hir_type, (HirUnionType, HirVariantType)) and callable_storage_abi.kind == "variant":
+        if is_variant_family_type(hir_type) and callable_storage_abi.kind == "variant":
             return self._llvm_variant_type(
                 hir_type,
                 callable_storage_abi=callable_storage_abi,
@@ -182,7 +217,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                     elem_callable_abis=elem_tuple_abis,
                 ))
             elif (
-                isinstance(elem_type, (HirUnionType, HirVariantType))
+                is_variant_family_type(elem_type)
                 and elem_storage_abi is not None
                 and elem_storage_abi.kind == "variant"
             ):
@@ -190,8 +225,10 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                     elem_type,
                     callable_storage_abi=elem_storage_abi,
                 ))
+            elif elem_storage_abi is not None:
+                elem_types.append(self._llvm_type_for_callable_storage_abi(elem_type, elem_storage_abi))
             else:
-                elem_types.append(self._llvm_type(elem_type))
+                elem_types.append(self._llvm_legacy_signature_type(elem_type))
         return ll.LiteralStructType(elem_types or [self._int64])
 
     def _dict_value_callable_abi_for_clean_signature(self, dict_type) -> str | None:
@@ -437,7 +474,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                 elem_ref_inner_callable_abis=getattr(var, "tuple_elem_ref_inner_callable_abis", None),
             )
         if (
-            isinstance(getattr(var, "type", None), (HirUnionType, HirVariantType))
+            is_variant_family_type(getattr(var, "type", None))
             and getattr(var, "callable_storage_abi", None) is not None
         ):
             return self._llvm_variant_type(
@@ -469,6 +506,26 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
                 self._int64,
             ])
             return ll.PointerType(storage_type)
+        if isinstance(getattr(var, "type", None), HirUnresolvedType) and var.type.name == "array.iterator.storage":
+            array_type = HirArrayType(
+                inner=getattr(var.type, "inner", HirPrimitiveType(kind=PrimitiveKind.INT64)),
+                size=getattr(var.type, "size", 0),
+            )
+            array_storage_type = self._llvm_type_for_callable_storage_abi(
+                array_type,
+                getattr(var, "callable_storage_abi", None),
+            )
+            return ll.LiteralStructType([ll.PointerType(array_storage_type), self._int64])
+        if isinstance(getattr(var, "type", None), HirUnresolvedType) and var.type.name == "array.iterator":
+            array_type = HirArrayType(
+                inner=getattr(var.type, "inner", HirPrimitiveType(kind=PrimitiveKind.INT64)),
+                size=getattr(var.type, "size", 0),
+            )
+            array_storage_type = self._llvm_type_for_callable_storage_abi(
+                array_type,
+                getattr(var, "callable_storage_abi", None),
+            )
+            return ll.PointerType(ll.LiteralStructType([ll.PointerType(array_storage_type), self._int64]))
         return self._llvm_type(var.type)
 
     def _llvm_slice_type(self) -> ll.Type:
@@ -481,8 +538,16 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             self._int1,
         ])
 
-    def _llvm_param_type(self, hir_type) -> ll.Type:
-        llvm_type = self._llvm_type(hir_type)
+    def _llvm_param_type(self, hir_type, *, clean_callable: bool | None = None) -> ll.Type:
+        if isinstance(hir_type, HirFuncType):
+            if clean_callable is None:
+                raise TypeError(
+                    "callable parameter type requires explicit callable ABI; "
+                    "use _llvm_callable_type_for_abi(..., clean=...)"
+                )
+            llvm_type = self._llvm_callable_type_for_abi(hir_type, clean=clean_callable)
+        else:
+            llvm_type = self._llvm_type(hir_type)
         if isinstance(llvm_type, ll.VoidType):
             return self._int8
         return llvm_type
@@ -534,10 +599,13 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if isinstance(hir_type, HirTypeObjectType):
             return self._int64
         if isinstance(hir_type, HirFuncType):
-            return self._llvm_legacy_callable_type(hir_type)
+            raise TypeError(
+                "callable type requires explicit callable ABI; "
+                "use _llvm_callable_type_for_abi(..., clean=...)"
+            )
         if isinstance(hir_type, HirTupleType):
             return self._llvm_tuple_type_for_abi(hir_type)
-        if isinstance(hir_type, (HirUnionType, HirVariantType)):
+        if is_variant_family_type(hir_type):
             return self._llvm_variant_type(hir_type)
         if isinstance(hir_type, HirArrayType):
             size = hir_type.size
@@ -577,8 +645,11 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="dict.items.iterator.storage")))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {"dict.values.view.storage", "dict.items.view.storage"}:
             return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_STATE_TYPE_NAME:
-            return ll.LiteralStructType([self._llvm_type(field.type) for field in EXCEPTION_STATE_FIELDS])
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == _LEGACY_EXCEPTION_STATE_TYPE_NAME:
+            return ll.LiteralStructType([
+                self._int64,
+                self._llvm_type(HirUnresolvedType(name=EXCEPTION_OBJECT_TYPE_NAME)),
+            ])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_OBJECT_TYPE_NAME:
             return ll.LiteralStructType([self._llvm_type(field.type) for field in EXCEPTION_OBJECT_FIELDS])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_RECORD_TYPE_NAME:

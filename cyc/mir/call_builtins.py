@@ -221,8 +221,10 @@ class BuiltinCallLoweringMixin:
                 self._array_iterator_array_type(expr.resolved_type),
                 "array_iter_source",
             )
+        self._copy_callable_storage_abi(iterator_var, array_var)
 
         array_slot = self._array_iterator_array_slot(iterator_var, expr.resolved_type)
+        self._copy_callable_storage_abi(array_slot, array_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=array_var),

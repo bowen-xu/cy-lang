@@ -89,7 +89,7 @@ class HashLoopLoweringMixin:
             else {}
         )
         value_callable_abi = elem_metadata.get("elem_callable_abi")
-        value_callable_storage_abi = self._callable_storage_child_abi(collection_callable_storage_abi, "set")
+        value_callable_storage_abi = self._set_element_callable_storage_abi(collection_var, collection_callable_storage_abi)
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}

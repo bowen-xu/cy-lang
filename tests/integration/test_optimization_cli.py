@@ -16,7 +16,14 @@ from cyc.compiler import _run_post_inference_hir_passes, compile_file
 from cyc.compiler import CompileError
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.grounding.grounded import GroundedFunction, GroundedFunctionKind, InlinePolicy, is_supported_inline_primitive
-from cyc.grounding.grounding_space import all_grounded_functions, requires_runtime_support_source
+from cyc.grounding.grounding_space import (
+    GroundingSpace,
+    all_grounded_functions,
+    all_primitive_functions,
+    primitive_methods,
+    requires_runtime_support_source,
+    support_sources,
+)
 from cyc.hir.modules import load_semantic_hir
 from cyc.interface_abi import collect_interface_abi_manifests
 from cyc.mir.ir import Opcode
@@ -317,6 +324,43 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertFalse(requires_runtime_support_source(inline_func))
         self.assertTrue(requires_runtime_support_source(runtime_func))
+
+    def test_grounding_space_uses_cached_primitive_symbol_lookup(self):
+        space = GroundingSpace()
+        add_i64 = space.function("_add_int64_int64")
+        first_add = next(func for func in all_primitive_functions() if func.name == "__add__")
+
+        self.assertIsNotNone(add_i64)
+        self.assertEqual("_add_int64_int64", add_i64.c_symbol)
+        self.assertIs(first_add, space.function("__add__"))
+
+    def test_grounding_space_uses_cached_primitive_method_signature_lookup(self):
+        space = GroundingSpace()
+
+        self.assertEqual(
+            "_add_int64_int64",
+            space.primitive_method_function("int64", "__add__", ("int64",)).c_symbol,
+        )
+        self.assertEqual(
+            "_neg_int64",
+            space.primitive_method_function("int64", "__neg__", ()).c_symbol,
+        )
+        self.assertIsNone(space.primitive_method_function("int64", "__add__", ()))
+        self.assertIs(space.primitive_method_function("int64", "__missing__", ()), False)
+        self.assertIs(space.primitive_method_function("missing", "__add__", ("int64",)), False)
+
+    def test_grounding_registry_enumeration_uses_cached_results(self):
+        self.assertIs(all_grounded_functions(), all_grounded_functions())
+        self.assertIs(all_primitive_functions(), all_primitive_functions())
+        self.assertIs(support_sources(), support_sources())
+        self.assertIs(primitive_methods(), primitive_methods())
+        self.assertIn("support/eh.cpp", support_sources())
+        self.assertIn("_add_int64_int64", {func.c_symbol for func in all_grounded_functions()})
+        self.assertEqual("_neg_int64", primitive_methods()["int64"]["__neg__"])
+        with self.assertRaises(TypeError):
+            primitive_methods()["int64"]["__neg__"] = None
+        with self.assertRaises(TypeError):
+            primitive_methods()["__test__"] = {}
 
     def test_generated_primitive_registry_is_in_sync_with_generator(self):
         with tempfile.TemporaryDirectory() as tmpdir:

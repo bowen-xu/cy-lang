@@ -33,7 +33,7 @@ class MatchFlowInferenceMixin:
         self._infer_expr(stmt.subject)
         stmt.subject_type = stmt.subject.resolved_type
         incoming = self._flow_snapshot()
-        fallthrough_states: list[tuple[set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str], set[str]]] = []
         has_wildcard = False
 
         for case in stmt.cases:
@@ -64,7 +64,7 @@ class MatchFlowInferenceMixin:
                 break
 
         if not has_wildcard:
-            fallthrough_states.append((set(incoming[0]), set(incoming[1])))
+            fallthrough_states.append((set(incoming[0]), set(incoming[1]), set(incoming[2])))
 
         if fallthrough_states:
             self._flow_restore(self._flow_intersection(fallthrough_states))

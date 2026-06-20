@@ -47,7 +47,7 @@ class ListIndexLoopLoweringMixin:
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         list_callable_storage_abi = getattr(list_var, "callable_storage_abi", None)
-        elem_callable_storage_abi = self._callable_storage_child_abi(list_callable_storage_abi, "list")
+        elem_callable_storage_abi = self._list_element_callable_storage_abi(list_var, list_callable_storage_abi)
         elem_metadata = self._project_list_element_callable_metadata(list_var, list_callable_storage_abi)
         elem_callable_abi = elem_metadata["elem_callable_abi"]
         elem_list_elem_callable_abi = elem_metadata["elem_list_elem_callable_abi"]
@@ -61,6 +61,7 @@ class ListIndexLoopLoweringMixin:
         elem_dict_value_tuple_elem_list_elem_callable_abis = elem_metadata["elem_dict_value_tuple_elem_list_elem_callable_abis"]
         elem_dict_value_tuple_elem_tuple_elem_callable_abis = elem_metadata["elem_dict_value_tuple_elem_tuple_elem_callable_abis"]
         elem_dict_value_tuple_elem_dict_value_callable_abis = elem_metadata["elem_dict_value_tuple_elem_dict_value_callable_abis"]
+        elem_ref_inner_callable_abi = elem_metadata["elem_ref_inner_callable_abi"]
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
             if (
@@ -78,6 +79,12 @@ class ListIndexLoopLoweringMixin:
                     alloc,
                     target_type,
                     elem_list_elem_callable_abi="clean",
+                )
+            if source == "value" and elem_ref_inner_callable_abi is not None:
+                self._apply_list_element_callable_metadata(
+                    alloc,
+                    target_type,
+                    elem_ref_inner_callable_abi=elem_ref_inner_callable_abi,
                 )
             if (
                 source == "value"
@@ -171,6 +178,7 @@ class ListIndexLoopLoweringMixin:
             elem_dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
             elem_dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
             elem_dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
+            elem_ref_inner_callable_abi=elem_ref_inner_callable_abi,
         )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LIST_GET_ADDR,
@@ -192,6 +200,7 @@ class ListIndexLoopLoweringMixin:
                 "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
                 "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
                 "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
+                "elem_ref_inner_callable_abi": elem_ref_inner_callable_abi,
             }),
         ))
         elem_val = mf.new_var("list_iter_value")
@@ -212,6 +221,7 @@ class ListIndexLoopLoweringMixin:
             elem_dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
             elem_dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
             elem_dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
+            elem_ref_inner_callable_abi=elem_ref_inner_callable_abi,
         )
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,

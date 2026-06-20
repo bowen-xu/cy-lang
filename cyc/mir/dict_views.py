@@ -191,6 +191,10 @@ class DictViewLoweringMixin:
                 and isinstance(self._canonical_type(target_type), HirTupleType)
             ):
                 alloc.tuple_elem_callable_abis = (None, value_callable_abi)
+                alloc.tuple_elem_ref_inner_callable_abis = (
+                    None,
+                    value_metadata.get("value_ref_inner_callable_abi"),
+                )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -317,7 +321,7 @@ class DictViewLoweringMixin:
 
     def _lower_dict_view_value(self, dict_var: MirVar, value_type: HirType, idx_val: MirVar) -> MirVar:
         dict_callable_storage_abi = getattr(dict_var, "callable_storage_abi", None)
-        value_callable_storage_abi = self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
+        value_callable_storage_abi = self._dict_value_callable_storage_abi(dict_var, dict_callable_storage_abi)
         value_metadata = self._project_dict_value_callable_metadata(dict_var, dict_callable_storage_abi)
         value_addr = self._current_func.new_var("dict_view_value_addr")
         value_addr.type = value_type
@@ -391,6 +395,10 @@ class DictViewLoweringMixin:
             else None
         )
         iter_var.tuple_elem_callable_abis = (None, getattr(value_var, "callable_abi", None))
+        iter_var.tuple_elem_ref_inner_callable_abis = (
+            None,
+            getattr(value_var, "ref_inner_callable_abi", None),
+        )
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=iter_var))
         key_elem = self._current_func.new_var("dict_view_item_key")
         key_elem.type = key_type
@@ -409,6 +417,7 @@ class DictViewLoweringMixin:
         value_elem.type = value_type
         value_elem.callable_storage_abi = value_callable_storage_abi
         value_elem.callable_abi = getattr(value_var, "callable_abi", None)
+        value_elem.ref_inner_callable_abi = getattr(value_var, "ref_inner_callable_abi", None)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
             dest=value_elem,

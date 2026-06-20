@@ -21,6 +21,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.decorators import decorators_mark_staticmethod
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -815,18 +816,10 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         return clean_indices
 
     def _type_object_param_type_can_use_clean_callable_storage_abi(self, typ) -> bool:
-        typ = self._canonical_type(typ)
-        if isinstance(typ, HirFuncType):
-            return True
-        if isinstance(typ, HirTupleType):
-            return self._tuple_type_callable_abis_for_clean_signature(typ) is not None
-        if isinstance(typ, HirListType):
-            inner = self._canonical_type(typ.inner)
-            return isinstance(inner, HirFuncType) or self._list_elem_tuple_callable_abis_for_clean_signature(typ) is not None
-        if isinstance(typ, HirDictType):
-            value = self._canonical_type(typ.value)
-            return isinstance(value, HirFuncType) or self._dict_value_tuple_callable_abis_for_clean_signature(typ) is not None
-        return False
+        return clean_callable_storage_abi_for_type(
+            typ,
+            canonical_type=self._canonical_type,
+        ) is not None
 
     def _emit_type_object_static_table_call(
         self,

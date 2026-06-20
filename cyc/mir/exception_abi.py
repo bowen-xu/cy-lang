@@ -11,15 +11,12 @@ from dataclasses import dataclass
 from enum import Enum
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
-from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirRefType, HirType, HirUnresolvedType, HirUrefType, PrimitiveKind
+from cyc.hir.nodes import HirPrimitiveType, HirType, HirUnresolvedType, HirUrefType, PrimitiveKind
 from cyc.mir.ir import MirVar
 
 
-EXC_STATE_PARAM = "__cy_legacy_exc_state"
-EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
 EXCEPTION_OBJECT_TYPE_NAME = "ExceptionObject"
 EXCEPTION_RECORD_TYPE_NAME = "ExceptionRecord"
-EXCLUDED_METHOD_NAMES = {"__del__"}
 ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS = frozenset()
 
 
@@ -53,83 +50,18 @@ EXCEPTION_OBJECT_FIELDS = (
 _EXCEPTION_OBJECT_FIELD_TYPES = {field.name: field.type for field in EXCEPTION_OBJECT_FIELDS}
 
 
-EXCEPTION_STATE_FIELDS = (
-    ExceptionAbiField("flag", 0, HirPrimitiveType(kind=PrimitiveKind.INT64)),
-    ExceptionAbiField("object", 1, HirUnresolvedType(name=EXCEPTION_OBJECT_TYPE_NAME)),
-)
-
-
 EXCEPTION_RECORD_FIELDS = (
     ExceptionAbiField("message", 0, _EXCEPTION_OBJECT_FIELD_TYPES["message"]),
     ExceptionAbiField("type_id", 1, _EXCEPTION_OBJECT_FIELD_TYPES["type_id"]),
     ExceptionAbiField("payload", 2, _EXCEPTION_OBJECT_FIELD_TYPES["payload"]),
 )
 
-_EXCEPTION_STATE_FIELDS_BY_NAME = {field.name: field for field in EXCEPTION_STATE_FIELDS}
 _EXCEPTION_OBJECT_FIELDS_BY_NAME = {field.name: field for field in EXCEPTION_OBJECT_FIELDS}
 _EXCEPTION_RECORD_FIELDS_BY_NAME = {field.name: field for field in EXCEPTION_RECORD_FIELDS}
 
 
-def _exception_state_slot_suffix(field_name: str) -> str:
+def _exception_object_slot_suffix(field_name: str) -> str:
     return "type" if field_name == "type_id" else field_name
-
-
-@dataclass
-class LegacyExplicitStateSlots:
-    """Slots carrying the active exception flag plus the nested exception object."""
-
-    flag: MirVar
-    object: MirVar
-    type_id: MirVar
-    message: MirVar
-    payload: MirVar
-    abi_arg: MirVar | None = None
-    propagates_to_caller: bool = False
-    payload_class_name: str | None = None
-
-    @classmethod
-    def for_prefix(
-        cls,
-        prefix: str,
-        *,
-        abi_arg: MirVar | None = None,
-        propagates_to_caller: bool = False,
-    ) -> "LegacyExplicitStateSlots":
-        state_slots = {
-            field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
-            for field in EXCEPTION_STATE_FIELDS
-        }
-        object_slots = {
-            field.name: MirVar(name=f"%{prefix}_{_exception_state_slot_suffix(field.name)}", type=field.type)
-            for field in EXCEPTION_OBJECT_FIELDS
-        }
-        return cls(
-            flag=state_slots["flag"],
-            object=state_slots["object"],
-            type_id=object_slots["type_id"],
-            message=object_slots["message"],
-            payload=object_slots["payload"],
-            abi_arg=abi_arg,
-            propagates_to_caller=propagates_to_caller,
-        )
-
-    def field_slots(self) -> list[MirVar]:
-        return [self.flag, self.object]
-
-    def as_arg_list(self) -> list[MirVar]:
-        return [self.abi_arg] if self.abi_arg is not None else self.field_slots()
-
-    def as_meta(self) -> dict[str, MirVar]:
-        meta = {
-            "flag": self.flag,
-            "object": self.object,
-            "type_id": self.type_id,
-            "message": self.message,
-            "payload": self.payload,
-        }
-        if self.abi_arg is not None:
-            meta["state"] = self.abi_arg
-        return meta
 
 
 @dataclass(frozen=True)
@@ -149,17 +81,6 @@ class ExceptionObjectSlots:
             "message": self.message,
             "payload": self.payload,
         }
-
-
-@dataclass(frozen=True)
-class ExceptionBindingStateSlots:
-    """Exception state slots associated with an ``except ... as`` binding."""
-
-    object: MirVar
-    message: MirVar
-    type_id: MirVar
-    payload: MirVar
-    payload_class_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -208,10 +129,6 @@ def builtin_exception_type_id(type_id_fn, name: str) -> int:
     return type_id_fn(HirUnresolvedType(name=name))
 
 
-def exception_state_value_type() -> HirUnresolvedType:
-    return HirUnresolvedType(name=EXCEPTION_STATE_TYPE_NAME)
-
-
 def exception_record_value_type() -> HirUnresolvedType:
     return HirUnresolvedType(name=EXCEPTION_RECORD_TYPE_NAME)
 
@@ -222,20 +139,6 @@ def exception_object_value_type() -> HirUnresolvedType:
 
 def is_exception_record_type(typ) -> bool:
     return isinstance(typ, HirUnresolvedType) and typ.name == EXCEPTION_RECORD_TYPE_NAME
-
-
-def exception_state_field(field_name: str) -> ExceptionAbiField | None:
-    return _EXCEPTION_STATE_FIELDS_BY_NAME.get(field_name)
-
-
-def exception_state_field_index(field_name: str) -> int | None:
-    field = exception_state_field(field_name)
-    return field.index if field is not None else None
-
-
-def exception_state_field_type(field_name: str) -> HirType | None:
-    field = exception_state_field(field_name)
-    return field.type if field is not None else None
 
 
 def exception_object_slot(slots: ExceptionObjectSlots, field_name: str) -> MirVar | None:
@@ -280,50 +183,30 @@ def exception_record_field_type(field_name: str) -> HirType | None:
     return field.type if field is not None else None
 
 
-def set_except_binding_state(
+def set_except_binding_object_slots(
     except_decl,
-    state: LegacyExplicitStateSlots,
+    slots: ExceptionObjectSlots,
     *,
     payload_class_name: str | None,
 ) -> None:
-    except_decl._except_state_slots = ExceptionBindingStateSlots(
-        object=state.object,
-        message=state.message,
-        type_id=state.type_id,
-        payload=state.payload,
+    except_decl._except_object_slots = ExceptionObjectSlots(
+        object=slots.object,
+        type_id=slots.type_id,
+        message=slots.message,
+        payload=slots.payload,
         payload_class_name=payload_class_name,
     )
 
 
-def except_binding_state(except_decl) -> ExceptionBindingStateSlots | None:
-    return getattr(except_decl, "_except_state_slots", None)
-
-
 def except_binding_object_slots(except_decl) -> ExceptionObjectSlots | None:
-    state = except_binding_state(except_decl)
-    if state is None:
-        return None
-    return ExceptionObjectSlots(
-        object=state.object,
-        type_id=state.type_id,
-        message=state.message,
-        payload=state.payload,
-        payload_class_name=state.payload_class_name,
-    )
-
-
-def except_binding_state_slot(except_decl, field_name: str) -> MirVar | None:
-    slots = except_binding_object_slots(except_decl)
-    if slots is None:
-        return None
-    return exception_object_slot(slots, field_name)
+    return getattr(except_decl, "_except_object_slots", None)
 
 
 def exception_object_slots(prefix: str | MirVar, *, payload_class_name: str | None = None) -> ExceptionObjectSlots:
     name = prefix.name.lstrip("%") if isinstance(prefix, MirVar) else prefix
     object_var = prefix if isinstance(prefix, MirVar) else MirVar(name=f"%{name}", type=exception_object_value_type())
     slots = {
-        field.name: MirVar(name=f"%{name}_{_exception_state_slot_suffix(field.name)}", type=field.type)
+        field.name: MirVar(name=f"%{name}_{_exception_object_slot_suffix(field.name)}", type=field.type)
         for field in EXCEPTION_OBJECT_FIELDS
     }
     return ExceptionObjectSlots(
@@ -333,40 +216,3 @@ def exception_object_slots(prefix: str | MirVar, *, payload_class_name: str | No
         payload=slots["payload"],
         payload_class_name=payload_class_name,
     )
-
-
-def exception_state_param_type() -> HirRefType:
-    return HirRefType(exception_state_value_type())
-
-
-def method_public_name(func: HirFunction) -> str:
-    source = func.source_name or func.name
-    owner = getattr(func, "_owner_class_name", None)
-    if owner:
-        prefix = f"{owner}__"
-        if source.startswith(prefix):
-            return source[len(prefix):]
-    return source
-
-
-def hir_function_allows_explicit_exception_state_abi(func: HirFunction) -> bool:
-    if func.name == "main":
-        return False
-    return True
-
-
-def hir_method_allows_explicit_exception_state_abi(func: HirFunction) -> bool:
-    return method_public_name(func) not in EXCLUDED_METHOD_NAMES
-
-
-def hir_function_uses_explicit_exception_abi_for_mode(
-    func: HirFunction,
-    mode: ExceptionLoweringMode,
-    *,
-    is_method: bool,
-) -> bool:
-    if mode == ExceptionLoweringMode.ZERO_COST:
-        return False
-    if is_method:
-        return hir_method_allows_explicit_exception_state_abi(func)
-    return hir_function_allows_explicit_exception_state_abi(func)

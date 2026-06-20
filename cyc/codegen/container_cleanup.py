@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.codegen.callable_storage_meta import child_callable_storage_abi
+from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
+from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import projected_dict_value_fields
 from cyc.codegen.callable_storage_meta import projected_list_element_fields
 from cyc.codegen.callable_storage_meta import projected_set_element_fields
+from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
 from cyc.codegen.container_slice_cleanup import ContainerSliceCleanupCodegenMixin
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirArrayType, HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnresolvedType
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 
@@ -178,7 +181,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         if kind == "list":
-            elem_storage_abi = child_callable_storage_abi(callable_storage_abi, "list")
+            elem_storage_abi = list_element_callable_storage_abi(callable_storage_abi)
             self._emit_list_element_dtors(
                 ptr,
                 container_type,
@@ -198,7 +201,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             )
             fn_name = "cy_list_free"
         elif kind == "dict":
-            value_storage_abi = child_callable_storage_abi(callable_storage_abi, "dict_value")
+            value_storage_abi = dict_value_callable_storage_abi(callable_storage_abi)
             self._emit_dict_value_dtors(
                 ptr,
                 container_type,
@@ -402,7 +405,12 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
-        if isinstance(hir_type, (HirVariantType, HirUnionType)) and self._variant_member_type_needs_cleanup(hir_type):
+        if isinstance(hir_type, HirArrayType) and self._array_element_needs_cleanup(hir_type):
+            return self._array_owned_dtor_for_type(
+                hir_type,
+                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "array" else None,
+            )
+        if is_variant_family_type(hir_type) and self._variant_member_type_needs_cleanup(hir_type):
             return self._dtor_wrapper_for_variant(
                 hir_type,
                 member_callable_storage_abis=self._variant_member_callable_storage_abis(
@@ -431,7 +439,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
     ):
         if isinstance(hir_type, HirListType):
             kind = "list"
-            projected = projected_list_element_fields(child_callable_storage_abi(callable_storage_abi, "list"))
+            projected = projected_list_element_fields(list_element_callable_storage_abi(callable_storage_abi))
             elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
             tuple_elem_callable_abis = projected.get("elem_tuple_elem_callable_abis") or tuple_elem_callable_abis
             tuple_elem_list_elem_callable_abis = (
@@ -513,7 +521,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             dict_value_tuple_elem_dict_value_callable_abis = None
         elif isinstance(hir_type, HirDictType):
             kind = "dict"
-            projected = projected_dict_value_fields(child_callable_storage_abi(callable_storage_abi, "dict_value"))
+            projected = projected_dict_value_fields(dict_value_callable_storage_abi(callable_storage_abi))
             elem_callable_abi = projected.get("value_callable_abi") or elem_callable_abi
             elem_dict_value_callable_abi = (
                 projected.get("value_callable_abi")
@@ -561,7 +569,7 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             dict_value_tuple_elem_dict_value_callable_abis = elem_dict_value_tuple_elem_dict_value_callable_abis or tuple_elem_dict_value_callable_abis
         elif isinstance(hir_type, HirSetType):
             kind = "set"
-            projected = projected_set_element_fields(child_callable_storage_abi(callable_storage_abi, "set"))
+            projected = projected_set_element_fields(set_element_callable_storage_abi(callable_storage_abi))
             elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
             tuple_elem_callable_abis = projected.get("elem_tuple_elem_callable_abis") or tuple_elem_callable_abis
             tuple_elem_list_elem_callable_abis = (
@@ -820,6 +828,49 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+        )
+        if not self._builder.block.is_terminated:
+            self._builder.ret_void()
+        self._builder = saved_builder
+        return wrapper
+
+    def _array_owned_dtor_for_type(
+        self,
+        hir_type: HirArrayType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ):
+        abi_key = callable_storage_abi.describe() if callable_storage_abi is not None else ""
+        suffix = f"_{abi_key}" if abi_key else ""
+        name = f"__cy_array_dtor_{abs(hash(repr(hir_type) + suffix)) & 0xffffffff:x}"
+        existing = self._func_cache.get(name)
+        if existing is not None:
+            return existing
+        i8_ptr = ll.PointerType(self._int8)
+        fn_type = ll.FunctionType(self._void, [i8_ptr])
+        wrapper = ll.Function(self._llvm_module, fn_type, name)
+        wrapper.linkage = "internal"
+        self._func_cache[name] = wrapper
+
+        saved_builder = self._builder
+        block = wrapper.append_basic_block("entry")
+        self._builder = ll.IRBuilder(block)
+        raw = wrapper.args[0]
+        raw.name = "raw"
+        meta = {
+            "array_type": hir_type,
+            "callable_storage_abi": callable_storage_abi,
+        }
+        array_ptr = self._builder.bitcast(
+            raw,
+            ll.PointerType(self._llvm_array_storage_type(hir_type, meta)),
+            name="array_ptr",
+        )
+        self._emit_array_element_dtors_prefix(
+            array_ptr,
+            hir_type,
+            self._array_static_size(hir_type),
+            meta,
         )
         if not self._builder.block.is_terminated:
             self._builder.ret_void()

@@ -139,7 +139,7 @@ class HashIteratorLoopLoweringMixin:
         value_addr = mf.new_var(f"{spec.prefix}_iter_addr")
         value_addr.type = spec.value_type
         value_callable_storage_abi = (
-            self._callable_storage_child_abi(collection_callable_storage_abi, "set")
+            self._set_element_callable_storage_abi(iter_var, collection_callable_storage_abi)
             if spec.addr_opcode == Opcode.SET_ELEM_ADDR
             else None
         )

@@ -230,7 +230,29 @@ class MirLowerer(
                     opcode=Opcode.LOAD, dest=load_v,
                     lhs=MirOperand(kind='var', value=val),
                 ))
-                val = load_v
+                self._copy_callable_storage_abi_preserving_existing(load_v, val)
+                return_storage_abi = (
+                    getattr(load_v, "callable_storage_abi", None)
+                    or getattr(val, "callable_storage_abi", None)
+                    or getattr(mf, "return_callable_storage_abi", None)
+                )
+                copy_v = mf.new_var("array_ret")
+                copy_v.type = mf.return_type
+                self._copy_callable_storage_abi_preserving_existing(copy_v, load_v)
+                copy_v.callable_storage_abi = return_storage_abi
+                return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
+                self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
+                self._current_block.instructions.append(MirInstr(
+                    opcode=Opcode.ARRAY_COPY,
+                    dest=copy_v,
+                    lhs=MirOperand(kind='var', value=load_v),
+                    rhs=MirOperand(kind='const', value={
+                        "type": mf.return_type,
+                        "callable_storage_abi": return_storage_abi,
+                        **return_metadata,
+                    }),
+                ))
+                val = copy_v
             elif isinstance(self._canonical_type(mf.return_type), HirFuncType):
                 if bool(getattr(val, "_callable_env_owned", False)):
                     val._callable_env_moved = True

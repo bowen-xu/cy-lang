@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
+from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand
 
@@ -69,6 +70,7 @@ class ObjectLifecycleCodegenMixin:
         llvm_array_type = self._llvm_array_storage_type(array_type, meta)
         self._builder.store(ll.Constant(llvm_array_type, None), array_ptr)
         self._emit_default_array_element_ctors(array_ptr, array_type, meta)
+        elem_storage_abi = array_element_callable_storage_abi(array_type, meta.get("callable_storage_abi"))
         for idx, value_var in enumerate(meta.get("values", [])):
             elem_ptr = self._builder.gep(
                 array_ptr,
@@ -78,7 +80,12 @@ class ObjectLifecycleCodegenMixin:
             value = self._get_operand(MirOperand(kind="var", value=value_var))
             if hasattr(value.type, "pointee") and str(value.type.pointee) == str(elem_ptr.type.pointee):
                 value = self._builder.load(value, name="new_array_elem_value")
-            value = self._retain_value_for_container_boundary(value, value_var.type, value_var)
+            value = self._retain_value_for_container_boundary(
+                value,
+                value_var.type,
+                value_var,
+                callable_storage_abi=elem_storage_abi,
+            )
             value = self._coerce_value_to_type(value, elem_ptr.type.pointee)
             self._builder.store(value, elem_ptr)
 
@@ -109,12 +116,14 @@ class ObjectLifecycleCodegenMixin:
     def _emit_array_ctor_cleanup(self, instr) -> None:
         array_ptr = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        array_type = meta.get("array_type")
         llvm_array_type = self._llvm_array_storage_type(meta.get("array_type"), meta)
         array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
         self._emit_array_element_dtors_prefix(
             array_ptr,
-            meta.get("elem_class_name"),
+            array_type,
             int(meta.get("constructed_count", 0)),
+            meta,
         )
         if meta.get("owns_storage", True):
             self._emit_dealloc(array_ptr, "new_array_ctor_failed_ptr")
@@ -148,24 +157,32 @@ class ObjectLifecycleCodegenMixin:
         return self._retain_value_for_container_boundary(value, arg_var.type, arg_var)
 
     def _emit_array_element_dtors(self, array_ptr, array_type, meta: dict) -> None:
-        class_name = meta.get("elem_class_name")
-        dtor = self._class_destructor_function(class_name) if class_name else None
-        if dtor is None:
+        if not self._array_element_needs_cleanup(array_type):
             return
         count = self._array_static_size(array_type)
-        self._emit_array_element_dtors_prefix(array_ptr, class_name, count)
+        self._emit_array_element_dtors_prefix(array_ptr, array_type, count, meta)
 
-    def _emit_array_element_dtors_prefix(self, array_ptr, class_name: str | None, count: int) -> None:
-        dtor = self._class_destructor_function(class_name) if class_name else None
-        if dtor is None:
+    def _emit_array_element_dtors_prefix(self, array_ptr, array_type, count: int, meta: dict | None = None) -> None:
+        if not self._array_element_needs_cleanup(array_type):
             return
+        meta = meta or {}
+        elem_storage_abi = array_element_callable_storage_abi(array_type, meta.get("callable_storage_abi"))
         for idx in range(count - 1, -1, -1):
             elem_ptr = self._builder.gep(
                 array_ptr,
                 [ll.Constant(self._int32, 0), ll.Constant(self._int32, idx)],
                 name="del_array_elem",
             )
-            self._builder.call(dtor, [elem_ptr])
+            self._emit_owned_value_cleanup_from_ptr(
+                elem_ptr,
+                array_type.inner,
+                callable_storage_abi=elem_storage_abi,
+            )
+
+    def _array_element_needs_cleanup(self, array_type) -> bool:
+        if array_type is None:
+            return False
+        return self._variant_member_type_needs_cleanup(getattr(array_type, "inner", None))
 
     def _array_static_size(self, array_type) -> int:
         size = getattr(array_type, "size", None)

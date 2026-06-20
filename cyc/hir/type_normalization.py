@@ -10,6 +10,10 @@ from cyc.hir.nodes import HirType, HirUnionType, HirVariantType
 TypeNormalizer = Callable[[HirType], HirType]
 
 
+def is_variant_family_type(typ: HirType | None) -> bool:
+    return isinstance(typ, (HirVariantType, HirUnionType))
+
+
 def normalize_variant_members(
     members: list[HirType],
     normalize_type: TypeNormalizer,
@@ -46,6 +50,15 @@ def normalize_variant_type(
 ) -> HirVariantType:
     typ.members = normalize_variant_members(typ.members, normalize_type)
     return typ
+
+
+def normalize_variant_family_type(
+    typ: HirVariantType | HirUnionType,
+    normalize_type: TypeNormalizer,
+) -> HirVariantType:
+    if isinstance(typ, HirUnionType):
+        typ = HirVariantType(members=list(typ.members))
+    return normalize_variant_type(typ, normalize_type)
 
 
 def normalize_union_type(

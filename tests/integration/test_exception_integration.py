@@ -4441,32 +4441,239 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         self.assertEqual(execute_linked_main(ir), 7)
 
-    def test_destructor_cannot_raise_exception(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Box:
-                    def __del__(self):
-                        raise ValueError
+    def test_destructor_can_propagate_direct_raise(self):
+        module, ir = compile_source("""
+            class Box:
+                def __del__(self):
+                    raise ValueError
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            def inner() -> int64:
+                b = Box()
+                return 1
 
-    def test_destructor_cannot_call_exception_propagating_function(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
+            def main() -> int64:
+                try:
+                    return inner()
+                except ValueError:
+                    return 9
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertEqual(execute_linked_main(ir), 9)
+
+    def test_destructor_can_propagate_direct_user_exception_constructor_raise(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                code: int64
+
+                def __init__(self, code: int64):
+                    self.code = code
+
+            class Box:
+                def __del__(self):
+                    raise MyError(7)
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except MyError as err:
+                    return err.code
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_direct_function_exception(self):
+        module, ir = compile_source("""
+            def fail():
+                raise RuntimeError
+
+            class Box:
+                def __del__(self):
+                    fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_direct_function_user_exception_constructor(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                code: int64
+
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def fail():
+                raise MyError(7)
+
+            class Box:
+                def __del__(self):
+                    fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except MyError as err:
+                    return err.code
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_staticmethod_exception(self):
+        module, ir = compile_source("""
+            class Helper:
+                @staticmethod
                 def fail():
                     raise RuntimeError
 
-                class Box:
-                    def __del__(self):
-                        fail()
+            class Box:
+                def __del__(self):
+                    Helper.fail()
 
-                def main() -> int64:
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Helper__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_self_method_exception(self):
+        module, ir = compile_source("""
+            class Box:
+                def fail(self):
+                    raise RuntimeError
+
+                def __del__(self):
+                    self.fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_self_field_method_exception(self):
+        module, ir = compile_source("""
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
+
+            class Box:
+                helper: Helper
+
+                def __init__(self):
+                    self.helper = Helper()
+
+                def __del__(self):
+                    self.helper.fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Helper__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_throw_during_active_unwind_terminates(self):
+        module, ir = compile_source("""
+            class Box:
+                def __del__(self):
+                    raise RuntimeError
+
+            def main() -> int64:
+                try:
                     b = Box()
-                    return 0
-            """)
+                    raise ValueError
+                except RuntimeError:
+                    return 7
+                except ValueError:
+                    return 9
+        """)
+
+        main_ir = ir_function(ir, "main")
+        cleanup_ir = main_ir[main_ir.index("call_exception_cleanup:"):]
+        cleanup_ir = cleanup_ir[:cleanup_ir.index("invoke_normal_1:")]
+        self.assertIn('call void @"Box____del__"', cleanup_ir)
+        self.assertNotIn('invoke void @"Box____del__"', cleanup_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertLess(execute_linked_main(ir), 0)
 
     def test_destructor_can_call_static_no_unwind_helper(self):
         module, ir = compile_source("""
@@ -4513,6 +4720,58 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", del_ir)
         self.assertEqual(execute_linked_main(ir), 0)
 
+    def test_destructor_can_construct_static_no_unwind_value(self):
+        module, ir = compile_source("""
+            class Helper:
+                value: int64
+
+                def __init__(self):
+                    self.value = 7
+
+            class Box:
+                def __del__(self):
+                    h = Helper()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call void @"Helper____init__"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", del_ir)
+        self.assertNotIn("call_exc_flag", del_ir)
+        self.assertEqual(execute_linked_main(ir), 0)
+
+    def test_destructor_can_construct_nested_static_no_unwind_value(self):
+        module, ir = compile_source("""
+            class Leaf:
+                value: int64
+
+                def __init__(self):
+                    self.value = 7
+
+            class Helper:
+                leaf: Leaf
+
+                def __init__(self):
+                    self.leaf = Leaf()
+
+            class Box:
+                def __del__(self):
+                    h = Helper()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call void @"Helper____init__"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", del_ir)
+        self.assertNotIn("call_exc_flag", del_ir)
+        self.assertEqual(execute_linked_main(ir), 0)
+
     def test_destructor_cannot_call_recursive_helper(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -4528,7 +4787,75 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_destructor_cannot_call_exception_propagating_method(self):
+    def test_destructor_can_propagate_local_constructor_method_exception(self):
+        module, ir = compile_source("""
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
+
+            class Box:
+                def __del__(self):
+                    h = Helper()
+                    h.fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Helper__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_local_constructor_field_method_exception(self):
+        module, ir = compile_source("""
+            class Leaf:
+                def fail(self):
+                    raise RuntimeError
+
+            class Helper:
+                leaf: Leaf
+
+                def __init__(self):
+                    self.leaf = Leaf()
+
+            class Box:
+                def __del__(self):
+                    h = Helper()
+                    h.leaf.fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Leaf__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_cannot_call_local_constructor_method_through_alias(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 class Helper:
@@ -4538,23 +4865,241 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 class Box:
                     def __del__(self):
                         h = Helper()
-                        h.fail()
+                        other = h
+                        other.fail()
 
                 def main() -> int64:
                     b = Box()
                     return 0
             """)
 
-    def test_destructor_cannot_call_constructor(self):
+    def test_destructor_cannot_call_local_constructor_field_method_through_alias(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Leaf:
+                    def fail(self):
+                        raise RuntimeError
+
+                class Helper:
+                    leaf: Leaf
+
+                    def __init__(self):
+                        self.leaf = Leaf()
+
+                class Box:
+                    def __del__(self):
+                        h = Helper()
+                        leaf = h.leaf
+                        leaf.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_exception_propagating_method_through_self_alias(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def fail(self):
+                        raise RuntimeError
+
+                    def __del__(self):
+                        other = self
+                        other.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_helper_that_constructs_value(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 class Helper:
                     def __init__(self):
+                        raise RuntimeError
+
+                def make_helper():
+                    h = Helper()
+
+                class Box:
+                    def __del__(self):
+                        make_helper()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_helper_that_calls_runtime_function_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def inc(x: int64) -> int64:
+                    return x + 1
+
+                def call_value():
+                    f: callable[[int64], int64] = inc
+                    f(1)
+
+                class Box:
+                    def __del__(self):
+                        call_value()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_staticmethod_helper_that_constructs_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def __init__(self):
+                        raise RuntimeError
+
+                class Factory:
+                    @staticmethod
+                    def make():
+                        h = Helper()
+
+                class Box:
+                    def __del__(self):
+                        Factory.make()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_staticmethod_helper_that_calls_runtime_function_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def inc(x: int64) -> int64:
+                    return x + 1
+
+                class Factory:
+                    @staticmethod
+                    def call_value():
+                        f: callable[[int64], int64] = inc
+                        f(1)
+
+                class Box:
+                    def __del__(self):
+                        Factory.call_value()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_self_method_that_constructs_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def __init__(self):
+                        raise RuntimeError
+
+                class Box:
+                    def fail(self):
+                        h = Helper()
+
+                    def __del__(self):
+                        self.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_self_method_that_calls_runtime_function_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                def inc(x: int64) -> int64:
+                    return x + 1
+
+                class Box:
+                    def fail(self):
+                        f: callable[[int64], int64] = inc
+                        f(1)
+
+                    def __del__(self):
+                        self.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_self_field_method_that_constructs_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Hidden:
+                    def __init__(self):
+                        raise RuntimeError
+
+                class Helper:
+                    def fail(self):
+                        h = Hidden()
+
+                class Box:
+                    helper: Helper
+
+                    def __init__(self):
+                        self.helper = Helper()
+
+                    def __del__(self):
+                        self.helper.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_call_throwing_constructor(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def __init__(self):
+                        raise RuntimeError
+
+                class Box:
+                    def __del__(self):
+                        h = Helper()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_construct_cleanup_owning_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def __del__(self):
                         pass
 
                 class Box:
                     def __del__(self):
                         h = Helper()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_cannot_construct_recursive_class_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Node:
+                    next: Node
+
+                    def __init__(self):
+                        pass
+
+                class Box:
+                    def __del__(self):
+                        n = Node()
 
                 def main() -> int64:
                     b = Box()

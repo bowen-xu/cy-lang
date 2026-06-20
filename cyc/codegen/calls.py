@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.codegen.callable_storage_meta import child_callable_storage_abi, with_projected_callable_storage_fields
+from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
+from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
+from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
+from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.codegen.unicode_grapheme_data import (
     EXTENDED_PICTOGRAPHIC_RANGES,
     GRAPHEME_CONTROL_RANGES,
@@ -22,6 +25,7 @@ from cyc.codegen.unicode_grapheme_data import (
     GRAPHEME_ZWJ_RANGES,
 )
 from cyc.hir.nodes import (
+    HirArrayType,
     HirDictType,
     HirFuncType,
     HirFunction,
@@ -35,7 +39,8 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
-from cyc.hir.type_normalization import normalize_variant_type
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.hir.type_normalization import normalize_variant_family_type
 from cyc.grounding.grounded import is_supported_inline_primitive
 from cyc.mir.callable_storage_abi import CallableStorageAbi, clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand, MirVar, Opcode
@@ -592,9 +597,16 @@ class CallCodegenMixin:
                     value = self._retain_dict_for_value_boundary(value, arg.type, arg)
                 elif isinstance(getattr(arg, "type", None), HirSetType):
                     value = self._retain_set_for_value_boundary(value, arg.type, arg)
+                elif isinstance(getattr(arg, "type", None), HirArrayType):
+                    value = self._retain_array_for_value_boundary(
+                        value,
+                        arg.type,
+                        arg,
+                        callable_storage_abi=getattr(arg, "callable_storage_abi", None),
+                    )
                 elif isinstance(getattr(arg, "type", None), HirTupleType):
                     value = self._retain_tuple_for_value_boundary(value, arg.type, arg)
-                elif isinstance(getattr(arg, "type", None), (HirVariantType, HirUnionType)):
+                elif is_variant_family_type(getattr(arg, "type", None)):
                     value = self._retain_variant_for_value_boundary(value, arg.type, arg)
             else:
                 value = self._get_operand(arg)
@@ -818,11 +830,9 @@ class CallCodegenMixin:
         return self._builder.load(slot, name="callable_thunk_variant")
 
     def _normalize_callable_thunk_variant_return(self, hir_type) -> HirVariantType | None:
-        if isinstance(hir_type, HirUnionType):
-            hir_type = HirVariantType(members=hir_type.members)
-        if not isinstance(hir_type, HirVariantType):
+        if not is_variant_family_type(hir_type):
             return None
-        return normalize_variant_type(hir_type, lambda typ: typ)
+        return normalize_variant_family_type(hir_type, lambda typ: typ)
 
     def _variant_return_member_index(self, variant_type: HirVariantType, source_type) -> int | None:
         source_key = self._callable_thunk_return_type_key(source_type)
@@ -832,10 +842,8 @@ class CallCodegenMixin:
         return None
 
     def _callable_thunk_return_type_key(self, hir_type) -> str:
-        if isinstance(hir_type, HirUnionType):
-            hir_type = HirVariantType(members=list(hir_type.members))
-        if isinstance(hir_type, HirVariantType):
-            hir_type = normalize_variant_type(HirVariantType(members=list(hir_type.members)), lambda typ: typ)
+        if is_variant_family_type(hir_type):
+            hir_type = normalize_variant_family_type(hir_type, lambda typ: typ)
         return repr(hir_type)
 
     def _zero_llvm_constant(self, typ: ll.Type) -> ll.Constant:
@@ -1111,7 +1119,7 @@ class CallCodegenMixin:
                     ))
                 else:
                     types.append(self._llvm_type(captured_type))
-            elif isinstance(captured_type, (HirVariantType, HirUnionType)):
+            elif is_variant_family_type(captured_type):
                 types.append(self._llvm_variant_type(
                     captured_type,
                     callable_storage_abi=storage_abi if storage_abi is not None and storage_abi.kind == "variant" else None,
@@ -1198,21 +1206,21 @@ class CallCodegenMixin:
                 value,
                 hir_type.inner,
                 "closure_capture_list",
-                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "list"),
+                callable_storage_abi=list_element_callable_storage_abi(callable_storage_abi),
             )
         if isinstance(hir_type, HirDictType):
             return self._emit_dict_copy_value(
                 value,
                 hir_type,
                 "closure_capture_dict",
-                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "dict_value"),
+                callable_storage_abi=dict_value_callable_storage_abi(callable_storage_abi),
             )
         if isinstance(hir_type, HirSetType):
             return self._emit_set_copy_value(
                 value,
                 hir_type,
                 "closure_capture_set",
-                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "set"),
+                callable_storage_abi=set_element_callable_storage_abi(callable_storage_abi),
             )
         if isinstance(hir_type, HirTupleType):
             if hasattr(value.type, "pointee"):
@@ -1227,7 +1235,7 @@ class CallCodegenMixin:
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
-        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(hir_type):
             if hasattr(value.type, "pointee"):
                 value = self._builder.load(value, name="closure_capture_variant_value")
             return self._emit_variant_copy_value(
@@ -1425,7 +1433,7 @@ class CallCodegenMixin:
             return True
         if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
             return True
-        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(hir_type):
             return self._variant_member_type_needs_cleanup(hir_type)
         if isinstance(hir_type, HirTupleType):
             return any(self._closure_capture_needs_release(element) for element in hir_type.elements)
@@ -1487,7 +1495,7 @@ class CallCodegenMixin:
                 callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "set" else None,
             )
             return
-        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(hir_type):
             self._emit_variant_destroy_for_ptr(
                 slot,
                 hir_type,
@@ -1593,7 +1601,7 @@ class CallCodegenMixin:
                 captured,
                 hir_type.inner,
                 f"{name}_list",
-                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "list"),
+                callable_storage_abi=list_element_callable_storage_abi(callable_storage_abi),
                 elem_callable_abi=list_elem_callable_abi if isinstance(hir_type.inner, HirFuncType) else None,
                 elem_tuple_elem_callable_abis=tuple_elem_callable_abis if isinstance(hir_type.inner, HirTupleType) else None,
             )
@@ -1602,7 +1610,7 @@ class CallCodegenMixin:
                 captured,
                 hir_type,
                 f"{name}_dict",
-                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "dict_value"),
+                callable_storage_abi=dict_value_callable_storage_abi(callable_storage_abi),
                 value_callable_abi=dict_value_callable_abi if isinstance(hir_type.value, HirFuncType) else None,
                 value_tuple_elem_callable_abis=tuple_elem_callable_abis if isinstance(hir_type.value, HirTupleType) else None,
             )
@@ -1611,7 +1619,7 @@ class CallCodegenMixin:
                 captured,
                 hir_type,
                 f"{name}_set",
-                callable_storage_abi=child_callable_storage_abi(callable_storage_abi, "set"),
+                callable_storage_abi=set_element_callable_storage_abi(callable_storage_abi),
             )
         if isinstance(hir_type, HirTupleType):
             return self._emit_closure_tuple_capture_copy(
@@ -1624,7 +1632,7 @@ class CallCodegenMixin:
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
-        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(hir_type):
             return self._emit_variant_copy_value(
                 captured,
                 hir_type,

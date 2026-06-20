@@ -369,6 +369,46 @@ class MirEHModelTests(unittest.TestCase):
         self.assertEqual(mf.exception_lowering_mode, ExceptionLoweringMode.ZERO_COST)
         self.assertEqual([param.name for param in mf.params], [])
 
+    def test_user_arithmetic_operator_rejects_direct_numeric_opcode_fallback(self):
+        lowerer = MirLowerer()
+        int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        left = HirLiteral(value=1, kind="int")
+        left.resolved_type = int_type
+        right = HirLiteral(value=2, kind="int")
+        right.resolved_type = int_type
+        expr = HirBinOp(left=left, op="+", right=right)
+        expr.resolved_type = int_type
+        lowerer._primitive_binop_target = lambda _expr, *_args: None
+        mf = MirFunction(name="caller", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
+        entry = mf.new_block("entry")
+        mf.entry_block = entry
+        lowerer._current_func = mf
+        lowerer._current_block = entry
+
+        with self.assertRaisesRegex(TypeError, "direct numeric MIR opcode fallback"):
+            lowerer._lower_binop_expr(expr)
+
+    def test_string_concat_is_not_rejected_by_numeric_opcode_fallback_guard(self):
+        lowerer = MirLowerer()
+        str_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        left = HirLiteral(value="woof ", kind="str")
+        left.resolved_type = str_type
+        right = HirLiteral(value="cy", kind="str")
+        right.resolved_type = str_type
+        expr = HirBinOp(left=left, op="+", right=right)
+        expr.resolved_type = str_type
+        lowerer._primitive_binop_target = lambda _expr, *_args: None
+        mf = MirFunction(name="caller", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
+        entry = mf.new_block("entry")
+        mf.entry_block = entry
+        lowerer._current_func = mf
+        lowerer._current_block = entry
+
+        result, result_type = lowerer._lower_binop_expr(expr)
+
+        self.assertEqual(result_type, str_type)
+        self.assertEqual(result.type, str_type)
+
     def test_varargs_template_signature_rejects_zero_cost_exception_boundary(self):
         lowerer = MirLowerer()
         func = self._external_varargs_helper("legacy")

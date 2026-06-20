@@ -11,10 +11,19 @@ from cyc.hir.nodes import (
     HirRefType,
     HirSetType,
     HirTupleType,
-    HirUnionType,
-    HirVariantType,
 )
-from cyc.mir.callable_storage_abi import CallableStorageAbi, project_callable_storage_fields_for_abi
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.callable_storage_abi import CallableStorageAbi, clean_callable_storage_abi_for_type, project_callable_storage_fields_for_abi
+
+
+_TUPLE_PROJECTION_SUFFIXES = (
+    "callable_abis",
+    "list_elem_callable_abis",
+    "tuple_elem_callable_abis",
+    "dict_value_callable_abis",
+)
+
+_TUPLE_VALUE_PROJECTION_SUFFIXES = (*_TUPLE_PROJECTION_SUFFIXES, "ref_inner_callable_abis")
 
 
 def with_projected_callable_storage_fields(meta: dict) -> dict:
@@ -58,12 +67,19 @@ def projected_set_element_fields(elem_storage_abi: CallableStorageAbi | None) ->
     )
 
 
-def list_element_callable_storage_abi(meta: dict) -> CallableStorageAbi | None:
-    return child_callable_storage_abi(meta.get("callable_storage_abi"), "list")
+def list_element_callable_storage_abi(source: dict | CallableStorageAbi | None) -> CallableStorageAbi | None:
+    abi = source.get("callable_storage_abi") if isinstance(source, dict) else source
+    return child_callable_storage_abi(abi, "list")
 
 
-def dict_value_callable_storage_abi(meta: dict) -> CallableStorageAbi | None:
-    return child_callable_storage_abi(meta.get("callable_storage_abi"), "dict_value")
+def dict_value_callable_storage_abi(source: dict | CallableStorageAbi | None) -> CallableStorageAbi | None:
+    abi = source.get("callable_storage_abi") if isinstance(source, dict) else source
+    return child_callable_storage_abi(abi, "dict_value")
+
+
+def set_element_callable_storage_abi(source: dict | CallableStorageAbi | None) -> CallableStorageAbi | None:
+    abi = source.get("callable_storage_abi") if isinstance(source, dict) else source
+    return child_callable_storage_abi(abi, "set")
 
 
 def child_callable_storage_abi(
@@ -75,26 +91,56 @@ def child_callable_storage_abi(
     return abi.children[0]
 
 
+def _bind_projected_metadata_group(
+    var,
+    meta: dict,
+    *,
+    source_root: str,
+    target_root: str,
+    suffixes: tuple[str, ...],
+) -> None:
+    for suffix in suffixes:
+        setattr(var, f"{target_root}_{suffix}", meta.get(f"{source_root}_{suffix}"))
+
+
+def _bind_tuple_value_projection_metadata(var, meta: dict, *, source_root: str) -> None:
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root=source_root,
+        target_root="tuple_elem",
+        suffixes=_TUPLE_VALUE_PROJECTION_SUFFIXES,
+    )
+
+
+def array_element_callable_storage_abi(
+    array_type: HirArrayType | None,
+    array_storage_abi: CallableStorageAbi | None = None,
+) -> CallableStorageAbi | None:
+    array_storage_abi = array_storage_abi or clean_callable_storage_abi_for_type(array_type)
+    return child_callable_storage_abi(array_storage_abi, "array")
+
+
 def bind_list_metadata_from_meta(var, meta: dict) -> None:
     meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = meta.get("callable_storage_abi")
     var.list_elem_callable_abi = meta.get("elem_callable_abi")
     var.list_elem_list_elem_callable_abi = meta.get("elem_list_elem_callable_abi")
-    var.list_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-    var.list_elem_tuple_elem_list_elem_callable_abis = meta.get("elem_tuple_elem_list_elem_callable_abis")
-    var.list_elem_tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-    var.list_elem_tuple_elem_dict_value_callable_abis = meta.get("elem_tuple_elem_dict_value_callable_abis")
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root="elem_tuple_elem",
+        target_root="list_elem_tuple_elem",
+        suffixes=_TUPLE_PROJECTION_SUFFIXES,
+    )
     var.list_elem_dict_value_callable_abi = meta.get("elem_dict_value_callable_abi")
     var.list_elem_dict_value_list_elem_callable_abi = meta.get("elem_dict_value_list_elem_callable_abi")
-    var.list_elem_dict_value_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_callable_abis")
-    var.list_elem_dict_value_tuple_elem_list_elem_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_list_elem_callable_abis"
-    )
-    var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_tuple_elem_callable_abis"
-    )
-    var.list_elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_dict_value_callable_abis"
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root="elem_dict_value_tuple_elem",
+        target_root="list_elem_dict_value_tuple_elem",
+        suffixes=_TUPLE_PROJECTION_SUFFIXES,
     )
 
 
@@ -115,20 +161,23 @@ def bind_list_element_metadata_from_meta(var, meta: dict) -> None:
         source_prefix="elem",
         meta=meta,
     )
-    var.list_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-    var.list_elem_tuple_elem_list_elem_callable_abis = meta.get("elem_tuple_elem_list_elem_callable_abis")
-    var.list_elem_tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-    var.list_elem_tuple_elem_dict_value_callable_abis = meta.get("elem_tuple_elem_dict_value_callable_abis")
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root="elem_tuple_elem",
+        target_root="list_elem_tuple_elem",
+        suffixes=_TUPLE_PROJECTION_SUFFIXES,
+    )
     var.dict_value_callable_abi = meta.get("elem_dict_value_callable_abi")
     var.dict_value_list_elem_callable_abi = meta.get("elem_dict_value_list_elem_callable_abi")
-    var.dict_value_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_callable_abis")
-    var.dict_value_tuple_elem_list_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
-    var.dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
-    var.dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
-    var.tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-    var.tuple_elem_list_elem_callable_abis = meta.get("elem_tuple_elem_list_elem_callable_abis")
-    var.tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-    var.tuple_elem_dict_value_callable_abis = meta.get("elem_tuple_elem_dict_value_callable_abis")
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root="elem_dict_value_tuple_elem",
+        target_root="dict_value_tuple_elem",
+        suffixes=_TUPLE_PROJECTION_SUFFIXES,
+    )
+    _bind_tuple_value_projection_metadata(var, meta, source_root="elem_tuple_elem")
 
 
 def bind_dict_value_metadata_from_meta(var, meta: dict) -> None:
@@ -153,14 +202,14 @@ def bind_dict_value_metadata_from_meta(var, meta: dict) -> None:
     if isinstance(value_type, HirDictType):
         var.dict_value_callable_abi = meta.get("value_callable_abi")
         var.dict_value_list_elem_callable_abi = value_list_elem_callable_abi
-        var.dict_value_tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-        var.dict_value_tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
-        var.dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
-        var.dict_value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
-    var.tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-    var.tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
-    var.tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
-    var.tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
+        _bind_projected_metadata_group(
+            var,
+            meta,
+            source_root="value_tuple_elem",
+            target_root="dict_value_tuple_elem",
+            suffixes=_TUPLE_PROJECTION_SUFFIXES,
+        )
+    _bind_tuple_value_projection_metadata(var, meta, source_root="value_tuple_elem")
 
 
 def bind_dict_metadata_from_meta(var, meta: dict) -> None:
@@ -168,19 +217,19 @@ def bind_dict_metadata_from_meta(var, meta: dict) -> None:
     var.callable_storage_abi = meta.get("callable_storage_abi")
     var.dict_value_callable_abi = meta.get("value_callable_abi")
     var.dict_value_list_elem_callable_abi = meta.get("value_list_elem_callable_abi")
-    var.dict_value_tuple_elem_callable_abis = meta.get("value_tuple_elem_callable_abis")
-    var.dict_value_tuple_elem_list_elem_callable_abis = meta.get("value_tuple_elem_list_elem_callable_abis")
-    var.dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
-    var.dict_value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root="value_tuple_elem",
+        target_root="dict_value_tuple_elem",
+        suffixes=_TUPLE_PROJECTION_SUFFIXES,
+    )
 
 
 def bind_tuple_metadata_from_meta(var, meta: dict) -> None:
     meta = with_projected_callable_storage_fields(meta)
     var.callable_storage_abi = meta.get("callable_storage_abi")
-    var.tuple_elem_callable_abis = meta.get("tuple_elem_callable_abis")
-    var.tuple_elem_list_elem_callable_abis = meta.get("tuple_elem_list_elem_callable_abis")
-    var.tuple_elem_tuple_elem_callable_abis = meta.get("tuple_elem_tuple_elem_callable_abis")
-    var.tuple_elem_dict_value_callable_abis = meta.get("tuple_elem_dict_value_callable_abis")
+    _bind_tuple_value_projection_metadata(var, meta, source_root="tuple_elem")
 
 
 def bind_storage_value_metadata_from_meta(var, value_type, meta: dict) -> None:
@@ -206,7 +255,7 @@ def bind_storage_value_metadata_from_meta(var, value_type, meta: dict) -> None:
         bind_tuple_metadata_from_meta(var, meta)
     elif isinstance(value_type, HirArrayType):
         var.callable_storage_abi = meta.get("callable_storage_abi")
-    elif isinstance(value_type, (HirVariantType, HirUnionType)):
+    elif is_variant_family_type(value_type):
         var.callable_storage_abi = meta.get("callable_storage_abi")
 
 
@@ -215,21 +264,21 @@ def bind_set_metadata_from_meta(var, meta: dict) -> None:
     var.callable_storage_abi = meta.get("callable_storage_abi")
     var.set_elem_callable_abi = meta.get("elem_callable_abi")
     var.set_elem_list_elem_callable_abi = meta.get("elem_list_elem_callable_abi")
-    var.set_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-    var.set_elem_tuple_elem_list_elem_callable_abis = meta.get("elem_tuple_elem_list_elem_callable_abis")
-    var.set_elem_tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-    var.set_elem_tuple_elem_dict_value_callable_abis = meta.get("elem_tuple_elem_dict_value_callable_abis")
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root="elem_tuple_elem",
+        target_root="set_elem_tuple_elem",
+        suffixes=_TUPLE_PROJECTION_SUFFIXES,
+    )
     var.set_elem_dict_value_callable_abi = meta.get("elem_dict_value_callable_abi")
     var.set_elem_dict_value_list_elem_callable_abi = meta.get("elem_dict_value_list_elem_callable_abi")
-    var.set_elem_dict_value_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_callable_abis")
-    var.set_elem_dict_value_tuple_elem_list_elem_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_list_elem_callable_abis"
-    )
-    var.set_elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_tuple_elem_callable_abis"
-    )
-    var.set_elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get(
-        "elem_dict_value_tuple_elem_dict_value_callable_abis"
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root="elem_dict_value_tuple_elem",
+        target_root="set_elem_dict_value_tuple_elem",
+        suffixes=_TUPLE_PROJECTION_SUFFIXES,
     )
 
 
@@ -253,16 +302,16 @@ def bind_set_element_metadata_from_meta(
         source_prefix="elem",
         meta=meta,
     )
-    var.tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
-    var.tuple_elem_list_elem_callable_abis = meta.get("elem_tuple_elem_list_elem_callable_abis")
-    var.tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-    var.tuple_elem_dict_value_callable_abis = meta.get("elem_tuple_elem_dict_value_callable_abis")
+    _bind_tuple_value_projection_metadata(var, meta, source_root="elem_tuple_elem")
     var.dict_value_callable_abi = meta.get("elem_dict_value_callable_abi")
     var.dict_value_list_elem_callable_abi = meta.get("elem_dict_value_list_elem_callable_abi")
-    var.dict_value_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_callable_abis")
-    var.dict_value_tuple_elem_list_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
-    var.dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
-    var.dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+    _bind_projected_metadata_group(
+        var,
+        meta,
+        source_root="elem_dict_value_tuple_elem",
+        target_root="dict_value_tuple_elem",
+        suffixes=_TUPLE_PROJECTION_SUFFIXES,
+    )
 
 
 def _bind_list_value_metadata(
@@ -288,7 +337,13 @@ def _bind_list_value_metadata(
         var.list_elem_dict_value_list_elem_callable_abi = (
             list_elem_callable_abi if isinstance(inner_value, (HirListType, HirDictType)) else None
         )
-        var.list_elem_dict_value_tuple_elem_callable_abis = meta.get(f"{source_prefix}_tuple_elem_callable_abis")
+        _bind_projected_metadata_group(
+            var,
+            meta,
+            source_root=f"{source_prefix}_tuple_elem",
+            target_root="list_elem_dict_value_tuple_elem",
+            suffixes=("callable_abis",),
+        )
 
 
 def _bind_ref_inner_callable_metadata(

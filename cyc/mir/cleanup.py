@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType
+from cyc.hir.nodes import HirArrayType, HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -78,6 +79,8 @@ class CleanupLoweringMixin:
             self._emit_tuple_destructor(var_name, metadata)
         elif kind in {"list", "dict", "set"}:
             self._emit_container_free(var_name, kind, metadata)
+        elif kind == "array":
+            self._emit_array_destructor(var_name, metadata)
         elif kind == "callable":
             self._emit_callable_free(var_name, metadata)
         elif kind == "iterator":
@@ -112,6 +115,7 @@ class CleanupLoweringMixin:
             "list",
             "dict",
             "set",
+            "array",
             "callable",
             "iterator",
             "dict_view",
@@ -127,6 +131,8 @@ class CleanupLoweringMixin:
             return bool(getattr(alloc, "_dict_moved", False))
         if kind == "set":
             return bool(getattr(alloc, "_set_moved", False))
+        if kind == "array":
+            return bool(getattr(alloc, "_array_moved", False))
         if kind == "callable":
             return bool(getattr(alloc, "_callable_env_moved", False))
         if kind == "tuple":
@@ -233,9 +239,11 @@ class CleanupLoweringMixin:
         typ = self._canonical_type(typ)
         if isinstance(typ, (HirListType, HirDictType, HirSetType, HirFuncType)):
             return True
+        if isinstance(typ, HirArrayType):
+            return self._type_cleanup_has_effect(typ.inner, visiting)
         if isinstance(typ, HirTupleType):
             return any(self._type_cleanup_has_effect(element, visiting) for element in typ.elements)
-        if isinstance(typ, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(typ):
             return any(self._type_cleanup_has_effect(member, visiting) for member in typ.members)
         if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
             return self._class_has_cleanup_effect(typ.name, visiting)
@@ -319,6 +327,25 @@ class CleanupLoweringMixin:
             }),
         ))
 
+    def _emit_array_destructor(self, var_name: str, array_type: HirArrayType) -> None:
+        alloc = self._alloc_for_cleanup_name(var_name, array_type)
+        if not alloc:
+            return
+        callable_storage_abi = (
+            getattr(alloc, "callable_storage_abi", None)
+            or self._callable_storage_abi_for_clean_signature(array_type)
+        )
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.ARRAY_CTOR_CLEANUP,
+            lhs=MirOperand(kind="var", value=alloc),
+            rhs=MirOperand(kind="const", value={
+                "array_type": array_type,
+                "callable_storage_abi": callable_storage_abi,
+                "constructed_count": self._array_static_size_value(array_type),
+                "owns_storage": False,
+            }),
+        ))
+
     def _emit_type_object_owned_result_free(self, var_name: str) -> None:
         alloc = self._alloc_for_name(var_name)
         if not alloc:
@@ -385,6 +412,11 @@ class CleanupLoweringMixin:
         elif isinstance(typ, HirSetType):
             self._cleanup_vars.append(("set", name, typ))
 
+    def _register_owned_array(self, name: str, typ) -> None:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirArrayType) and self._type_needs_cleanup(typ):
+            self._cleanup_vars.append(("array", name, typ))
+
     def _register_owned_variant(self, name: str, typ) -> None:
         typ = self._canonical_type(typ)
         if self._variant_needs_cleanup(typ):
@@ -424,7 +456,7 @@ class CleanupLoweringMixin:
 
     def _variant_has_class_value_member(self, typ) -> bool:
         typ = self._canonical_type(typ)
-        if not isinstance(typ, (HirVariantType, HirUnionType)):
+        if not is_variant_family_type(typ):
             return False
         for member in typ.members:
             member = self._canonical_type(member)
@@ -434,7 +466,7 @@ class CleanupLoweringMixin:
 
     def _variant_needs_cleanup(self, typ) -> bool:
         typ = self._canonical_type(typ)
-        if not isinstance(typ, (HirVariantType, HirUnionType)):
+        if not is_variant_family_type(typ):
             return False
         for member in typ.members:
             if self._type_needs_cleanup(member):
@@ -449,9 +481,11 @@ class CleanupLoweringMixin:
             return True
         if self._is_type_object_owned_result_type(typ):
             return True
+        if isinstance(typ, HirArrayType):
+            return self._type_needs_cleanup(typ.inner)
         if isinstance(typ, HirTupleType):
             return any(self._type_needs_cleanup(element) for element in typ.elements)
-        if isinstance(typ, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(typ):
             return self._variant_needs_cleanup(typ)
         return False
 
@@ -521,6 +555,8 @@ class CleanupLoweringMixin:
                 self._emit_tuple_destructor(var_name, metadata)
             elif kind in {"list", "dict", "set"}:
                 self._emit_container_free(var_name, kind, metadata)
+            elif kind == "array":
+                self._emit_array_destructor(var_name, metadata)
             elif kind == "callable":
                 self._emit_callable_free(var_name, metadata)
             elif kind == "iterator":
@@ -540,6 +576,7 @@ class CleanupLoweringMixin:
             "_list_moved",
             "_dict_moved",
             "_set_moved",
+            "_array_moved",
             "_callable_env_moved",
             "_tuple_env_moved",
             "_variant_moved",

@@ -14,6 +14,7 @@ from cyc.hir.class_layout import class_linearization, direct_nominal_base_names,
 from cyc.hir.class_layout import ordered_class_field_names
 from cyc.hir.nodes import (
     HirAssign,
+    HirArrayConsExpr,
     HirArrayType,
     HirAttr,
     HirBinOp,
@@ -72,6 +73,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.protocol_defaults import protocol_default_function
 from cyc.hir.traversal import direct_hir_children
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirCatchClause,
@@ -363,6 +365,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             or self._function_returns_clean_callable_dict_value(func)
             or self._function_returns_clean_callable_set_value(func)
             or self._function_returns_clean_callable_tuple_value(func)
+            or self._function_returns_clean_callable_storage_value(func)
         ):
             mf.return_callable_storage_abi = self._callable_storage_abi_for_clean_signature(return_type)
         if self._function_returns_clean_callable_tuple_value(func):
@@ -627,22 +630,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         return param_index in (getattr(method, "_vref_clean_callable_param_indices", None) or set())
 
     def _vref_param_type_can_use_clean_callable_storage_abi(self, typ) -> bool:
-        typ = self._canonical_type(typ)
-        if isinstance(typ, HirFuncType):
-            return True
-        if isinstance(typ, HirTupleType):
-            return self._tuple_type_callable_abis_for_clean_signature(typ) is not None
-        if isinstance(typ, HirListType):
-            inner = self._canonical_type(typ.inner)
-            return isinstance(inner, HirFuncType) or self._list_elem_tuple_callable_abis_for_clean_signature(typ) is not None
-        if isinstance(typ, HirDictType):
-            value = self._canonical_type(typ.value)
-            return (
-                isinstance(value, HirFuncType)
-                or self._dict_value_list_elem_callable_abi_for_clean_signature(typ) is not None
-                or self._dict_value_tuple_callable_abis_for_clean_signature(typ) is not None
-            )
-        return False
+        return self._type_can_use_clean_callable_storage_context(typ)
 
     def _vref_method_requires_legacy_actual_abi(self, method: HirFunction) -> bool:
         return not self._function_supports_zero_cost_fast_path(method)
@@ -755,7 +743,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         elif isinstance(typ, HirTupleType):
             for element in typ.elements:
                 self._collect_runtime_vref_target_names_from_type(element, names)
-        elif isinstance(typ, HirVariantType):
+        elif is_variant_family_type(typ):
             for member in typ.members:
                 self._collect_runtime_vref_target_names_from_type(member, names)
         elif isinstance(typ, HirFuncType):
@@ -1137,6 +1125,18 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     allow_clean_callable=element_allow_clean,
                 )
             return
+        if isinstance(expr, HirArrayConsExpr):
+            element_expected = expected_type.inner if isinstance(expected_type, HirArrayType) else expr.element_type
+            element_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "array", 0)
+            element_allow_clean = element_storage_abi is not None and element_storage_abi.has_clean_callable()
+            for element in expr.elements:
+                self._collect_legacy_callable_storage_target_names_from_expr(
+                    element,
+                    names,
+                    expected_type=element_expected,
+                    allow_clean_callable=element_allow_clean,
+                )
+            return
         if isinstance(expr, HirDictLiteral):
             key_expected = expected_type.key if isinstance(expected_type, HirDictType) else None
             value_expected = expected_type.value if isinstance(expected_type, HirDictType) else None
@@ -1158,10 +1158,14 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return
         if isinstance(expr, HirVariantConsExpr):
             index = getattr(expr, "selected_index", None)
-            variant_type = expected_type if isinstance(expected_type, HirVariantType) else expr.variant_type
+            variant_type = (
+                expected_type
+                if is_variant_family_type(expected_type)
+                else expr.variant_type
+            )
             member_expected = (
                 variant_type.members[index]
-                if isinstance(variant_type, HirVariantType)
+                if is_variant_family_type(variant_type)
                 and index is not None
                 and 0 <= index < len(variant_type.members)
                 else None
@@ -1687,6 +1691,109 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     return False
         return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
 
+    def _function_returns_clean_callable_storage_value(self, func: HirFunction) -> bool:
+        return_type = self._canonical_type(getattr(func, "return_type", None))
+        expected = self._callable_storage_abi_for_clean_signature(return_type)
+        if expected is None or getattr(expected, "kind", None) in {"callable", "ref"}:
+            return False
+        clean_callable_names: set[str] = self._clean_callable_param_names(func)
+        clean_storage_names = self._clean_callable_storage_param_names_by_abi(func)
+        saw_return = False
+        for stmt in self._walk_reachable_statements(func.body):
+            if isinstance(stmt, HirVarDecl):
+                decl_type = self._canonical_type(stmt.type_annotation or getattr(stmt, "resolved_type", None))
+                decl_abi = self._callable_storage_abi_for_clean_signature(decl_type)
+                if (
+                    decl_abi is not None
+                    and getattr(decl_abi, "kind", None) not in {"callable", "ref"}
+                    and self._expr_is_clean_callable_storage_value(
+                        stmt.initializer,
+                        decl_type,
+                        decl_abi,
+                        clean_storage_names,
+                        clean_callable_names,
+                    )
+                ):
+                    clean_storage_names[stmt.name] = decl_abi.describe()
+                else:
+                    clean_storage_names.pop(stmt.name, None)
+                if isinstance(self._canonical_type(decl_type), HirFuncType):
+                    if self._expr_is_clean_callable_value(stmt.initializer, clean_callable_names):
+                        clean_callable_names.add(stmt.name)
+                    else:
+                        clean_callable_names.discard(stmt.name)
+            elif isinstance(stmt, HirAssign):
+                target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+                if target_name in clean_callable_names and not self._expr_is_clean_callable_value(stmt.value, clean_callable_names):
+                    clean_callable_names.discard(target_name)
+                if target_name in clean_storage_names:
+                    target_abi = self._callable_storage_abi_for_clean_signature(getattr(stmt.target, "resolved_type", None))
+                    target_desc = target_abi.describe() if target_abi is not None else clean_storage_names[target_name]
+                    if not self._expr_is_clean_callable_storage_value(
+                        stmt.value,
+                        self._canonical_type(getattr(stmt.target, "resolved_type", None)),
+                        target_abi,
+                        clean_storage_names,
+                        clean_callable_names,
+                    ):
+                        clean_storage_names.pop(target_name, None)
+                    else:
+                        clean_storage_names[target_name] = target_desc
+            elif isinstance(stmt, HirReturn) and stmt.value is not None:
+                saw_return = True
+                if not self._expr_is_clean_callable_storage_value(
+                    stmt.value,
+                    return_type,
+                    expected,
+                    clean_storage_names,
+                    clean_callable_names,
+                ):
+                    return False
+        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
+
+    def _clean_callable_storage_param_names_by_abi(self, func: HirFunction | None) -> dict[str, str]:
+        if not isinstance(func, HirFunction):
+            return {}
+        names: dict[str, str] = {}
+        for param in getattr(func, "params", []):
+            typ = self._canonical_type(param.type_annotation or getattr(param, "resolved_type", None))
+            abi = self._callable_storage_abi_for_clean_signature(typ)
+            if abi is not None and getattr(abi, "kind", None) not in {"callable", "ref"}:
+                names[param.name] = abi.describe()
+        return names
+
+    def _expr_is_clean_callable_storage_value(
+        self,
+        expr: HirExpression | None,
+        typ: HirType,
+        expected,
+        clean_storage_names: dict[str, str],
+        clean_callable_names: set[str] | None = None,
+    ) -> bool:
+        if expected is None:
+            return False
+        if isinstance(expr, HirNameRef):
+            return clean_storage_names.get(expr.name) == expected.describe()
+        if isinstance(expr, HirCall):
+            if self._call_has_runtime_kwargs_unpack(expr):
+                return False
+            targets = self._call_target_functions(expr)
+            return bool(targets) and all(
+                self._function_returns_clean_callable_storage_value(target)
+                and (
+                    (target_abi := self._callable_storage_abi_for_clean_signature(getattr(target, "return_type", None)))
+                    is not None
+                )
+                and target_abi.describe() == expected.describe()
+                for target in targets
+            )
+        return self._expr_matches_clean_callable_storage(
+            expr,
+            typ,
+            expected,
+            clean_callable_names,
+        )
+
     def _function_returns_clean_ref_callable_storage_value(self, func: HirFunction) -> bool:
         return_type = self._canonical_type(getattr(func, "return_type", None))
         if not isinstance(return_type, (HirRefType, HirCrefType)):
@@ -1813,9 +1920,9 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             storage_abi_for_type = getattr(self, "_callable_storage_abi_for_clean_signature", lambda typ: None)
             storage_abi = storage_abi_for_type(obj_type)
             if isinstance(obj_type, HirListType):
-                child_abi = self._callable_storage_child_abi(storage_abi, "list")
+                child_abi = self._list_element_callable_storage_abi(None, storage_abi)
             elif isinstance(obj_type, HirDictType):
-                child_abi = self._callable_storage_child_abi(storage_abi, "dict_value")
+                child_abi = self._dict_value_callable_storage_abi(None, storage_abi)
             elif isinstance(obj_type, HirTupleType):
                 child_abi = self._tuple_static_subscript_callable_storage_child_abi(expr, storage_abi)
             else:
@@ -2815,7 +2922,10 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         if expected.kind == "set" and isinstance(typ, HirSetType) and isinstance(expr, HirSetLiteral):
             child = expected.children[0] if expected.children else None
             return all(self._expr_matches_clean_callable_storage(element, typ.inner, child, clean_locals) for element in expr.elements)
-        if expected.kind == "variant" and isinstance(typ, HirVariantType) and isinstance(expr, HirVariantConsExpr):
+        if expected.kind == "array" and isinstance(typ, HirArrayType) and isinstance(expr, HirArrayConsExpr):
+            child = expected.children[0] if expected.children else None
+            return all(self._expr_matches_clean_callable_storage(element, typ.inner, child, clean_locals) for element in expr.elements)
+        if expected.kind == "variant" and is_variant_family_type(typ) and isinstance(expr, HirVariantConsExpr):
             index = getattr(expr, "selected_index", None)
             if index is None or index < 0 or index >= len(typ.members) or index >= len(expected.children):
                 return False
@@ -3515,6 +3625,8 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return True
         if self._type_is_top_level_callable_dict_value(typ):
             return True
+        if self._type_can_use_clean_callable_storage_context(typ):
+            return True
         if self._type_is_top_level_vref_tuple(typ):
             return True
         if self._type_is_clean_vref_storage_container(typ):
@@ -3549,7 +3661,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return self._type_contains_runtime_callable_storage(typ.inner)
         if isinstance(typ, HirTupleType):
             return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
-        if isinstance(typ, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(typ):
             return any(self._type_contains_runtime_callable_storage(member) for member in typ.members)
         return False
 
@@ -5307,6 +5419,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             param_type = param.type_annotation or getattr(param, "resolved_type", None)
             if (
                 not self._type_supports_zero_cost_fast_path(param_type)
+                and not self._type_can_use_clean_callable_storage_context(param_type)
                 and not self._type_is_top_level_callable_list(param_type)
                 and not self._type_is_top_level_callable_dict_value(param_type)
                 and not self._type_is_top_level_callable_set(param_type)
@@ -5319,6 +5432,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 return False
         return (
             self._type_supports_zero_cost_fast_path(func.return_type)
+            or self._type_can_use_clean_callable_storage_context(func.return_type)
             or self._function_returns_clean_callable_list_value(func)
             or self._function_returns_clean_callable_dict_value(func)
             or self._function_returns_clean_callable_set_value(func)
@@ -7486,7 +7600,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             )
         if isinstance(typ, HirTupleType):
             return any(self._type_contains_raw_dynamic_callable_storage(element) for element in typ.elements)
-        if isinstance(typ, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(typ):
             return any(self._type_contains_raw_dynamic_callable_storage(member) for member in typ.members)
         return False
 
@@ -7828,7 +7942,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 )
                 for element in typ.elements
             )
-        if isinstance(typ, HirVariantType):
+        if is_variant_family_type(typ):
             return all(
                 self._variant_member_supports_zero_cost_fast_path(
                     member,
@@ -7872,7 +7986,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 self._runtime_container_element_supports_zero_cost_fast_path(element)
                 for element in typ.elements
             )
-        if isinstance(typ, HirVariantType):
+        if is_variant_family_type(typ):
             return all(
                 self._runtime_container_element_supports_zero_cost_fast_path(member)
                 for member in typ.members
@@ -7936,7 +8050,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
         if isinstance(typ, HirTupleType):
             return any(self._type_contains_explicit_dynamic_exception_abi(element) for element in typ.elements)
-        if isinstance(typ, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(typ):
             return any(self._type_contains_explicit_dynamic_exception_abi(member) for member in typ.members)
         if isinstance(typ, HirUnresolvedType):
             if self._is_list_iterator_type(typ):

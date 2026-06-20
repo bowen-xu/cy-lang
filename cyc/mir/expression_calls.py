@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.eh import (
     MirInvokeTerminator,
@@ -234,7 +235,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                     transfer_callable_ownership=transfer_callable_ownership,
                     transfer_container_ownership=False,
                     transfer_tuple_ownership=isinstance(param_type, HirTupleType),
-                    transfer_variant_ownership=isinstance(param_type, (HirVariantType, HirUnionType)),
+                    transfer_variant_ownership=is_variant_family_type(param_type),
                 )
             )
         return materialized_args

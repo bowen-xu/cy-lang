@@ -44,6 +44,7 @@ class VariableInferenceMixin:
             decl.resolved_type = decl.initializer.resolved_type
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
+        self._mark_destructor_local_constructor_receiver(decl)
         self._invalidate_match_narrowing_for_var_redefinition(decl)
 
     def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl) -> None:
@@ -123,6 +124,27 @@ class VariableInferenceMixin:
         self._resolve_class_assign_initializer(decl)
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
+        self._mark_destructor_local_constructor_receiver(decl)
+
+    def _mark_destructor_local_constructor_receiver(self, decl: HirVarDecl) -> None:
+        receivers = getattr(self, "_destructor_local_constructor_receivers", set())
+        receivers.discard(decl.name)
+        self._destructor_local_constructor_receivers = receivers
+        if not self._current_function_is_destructor():
+            return
+        initializer = decl.initializer
+        if not isinstance(initializer, HirCall):
+            return
+        ctor = getattr(initializer, "resolved_ctor", None)
+        target_class = self._destructor_constructor_expr_class(initializer)
+        if target_class is None:
+            return
+        if ctor is None:
+            if not self._destructor_class_has_cleanup_risk(target_class, set()):
+                receivers.add(decl.name)
+            return
+        if self._destructor_constructor_call_is_static_no_unwind(target_class, ctor):
+            receivers.add(decl.name)
 
     def _check_untyped_empty_container_initializer(self, decl: HirVarDecl) -> None:
         if isinstance(decl.initializer, HirListLiteral) and not decl.initializer.elements:

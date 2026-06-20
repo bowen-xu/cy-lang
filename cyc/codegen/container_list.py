@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import llvmlite.ir as ll
 
-from cyc.codegen.callable_storage_meta import child_callable_storage_abi
+from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
+from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
 from cyc.codegen.callable_storage_meta import bind_list_element_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_list_metadata_from_meta
 from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import projected_list_element_fields
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
-from cyc.hir.nodes import HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirUnionType, HirVariantType
+from cyc.hir.nodes import HirArrayType, HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
@@ -363,6 +365,22 @@ class ListContainerCodegenMixin:
 
         return False
 
+    def _emit_array_copy(self, instr) -> None:
+        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        meta = with_projected_callable_storage_fields(meta)
+        source = self._get_operand(instr.lhs)
+        array_type = meta.get("type") or getattr(instr.dest, "type", None)
+        if not isinstance(array_type, HirArrayType):
+            self._bind_mir_var(instr.dest, source)
+            return
+        copied = self._retain_array_for_value_boundary(
+            source,
+            array_type,
+            instr.lhs.value if instr.lhs and instr.lhs.kind == "var" else None,
+            callable_storage_abi=meta.get("callable_storage_abi"),
+        )
+        self._bind_mir_var(instr.dest, copied)
+
     def _bind_list_metadata_from_meta(self, var, meta: dict) -> None:
         bind_list_metadata_from_meta(var, meta)
 
@@ -443,6 +461,7 @@ class ListContainerCodegenMixin:
         dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ll.Value:
+        callable_storage_abi = callable_storage_abi or getattr(source_var, "callable_storage_abi", None)
         projected = with_projected_callable_storage_fields(
             {"callable_storage_abi": callable_storage_abi}
         ) if callable_storage_abi is not None else {}
@@ -505,11 +524,7 @@ class ListContainerCodegenMixin:
                 value,
                 hir_type,
                 source_var,
-                callable_storage_abi=(
-                    child_callable_storage_abi(callable_storage_abi, "list")
-                    if callable_storage_abi is not None
-                    else None
-                ),
+                callable_storage_abi=list_element_callable_storage_abi(callable_storage_abi),
                 elem_callable_abi=nested_elem_callable_abi,
                 elem_list_elem_callable_abi=nested_elem_list_elem_callable_abi,
                 elem_tuple_elem_callable_abis=projected.get("elem_tuple_elem_callable_abis") or tuple_elem_callable_abis,
@@ -538,11 +553,7 @@ class ListContainerCodegenMixin:
                 value,
                 hir_type,
                 source_var,
-                callable_storage_abi=(
-                    child_callable_storage_abi(callable_storage_abi, "dict_value")
-                    if callable_storage_abi is not None
-                    else None
-                ),
+                callable_storage_abi=dict_value_callable_storage_abi(callable_storage_abi),
                 value_callable_abi=(
                     projected.get("value_callable_abi")
                     or dict_value_callable_abi
@@ -587,7 +598,18 @@ class ListContainerCodegenMixin:
                     else None
                 ),
             )
-        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if isinstance(hir_type, HirArrayType):
+            return self._retain_array_for_value_boundary(
+                value,
+                hir_type,
+                source_var,
+                callable_storage_abi=(
+                    callable_storage_abi
+                    if callable_storage_abi is not None and callable_storage_abi.kind == "array"
+                    else None
+                ),
+            )
+        if is_variant_family_type(hir_type):
             return self._retain_variant_for_value_boundary(
                 value,
                 hir_type,
@@ -615,6 +637,34 @@ class ListContainerCodegenMixin:
                 ),
             )
         return value
+
+    def _retain_array_for_value_boundary(
+        self,
+        value: ll.Value,
+        array_type: HirArrayType,
+        source_var=None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ll.Value:
+        size = getattr(array_type, "size", None)
+        if size == "..." or size is None:
+            raise TypeError(f"Cannot copy array value without concrete size: {array_type}")
+        if hasattr(size, "value"):
+            size = size.value
+        child_abi = array_element_callable_storage_abi(array_type, callable_storage_abi)
+        llvm_array_type = self._llvm_type_for_callable_storage_abi(array_type, callable_storage_abi) if callable_storage_abi is not None else self._llvm_type(array_type)
+        result = ll.Constant(llvm_array_type, None)
+        for index in range(int(size)):
+            element = self._builder.extract_value(value, index, name=f"array_retain_elem_{index}")
+            retained = self._retain_value_for_container_boundary(
+                element,
+                array_type.inner,
+                source_var,
+                callable_storage_abi=child_abi,
+            )
+            retained = self._coerce_value_to_type(retained, llvm_array_type.element)
+            result = self._builder.insert_value(result, retained, index, name=f"array_retain_value_{index}")
+        return result
 
     def _list_element_needs_value_retain(self, hir_type) -> bool:
         return (
@@ -650,7 +700,7 @@ class ListContainerCodegenMixin:
             return list_ptr
         elem_storage_abi = (
             callable_storage_abi
-            or child_callable_storage_abi(getattr(source_var, "callable_storage_abi", None), "list")
+            or list_element_callable_storage_abi(getattr(source_var, "callable_storage_abi", None))
         )
         projected = projected_list_element_fields(elem_storage_abi)
 

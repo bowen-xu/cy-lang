@@ -33,6 +33,9 @@ class AssignmentLoweringMixin:
             elif isinstance(target_obj_type, HirDictType):
                 value_expected_type = target_obj_type.value
                 value_allow_clean_callable = self._type_can_use_clean_callable_storage_context(target_obj_type.value)
+            elif isinstance(target_obj_type, HirArrayType):
+                value_expected_type = target_obj_type.inner
+                value_allow_clean_callable = self._type_can_use_clean_callable_storage_context(target_obj_type.inner)
         if value_expected_type is not None:
             val, val_type = self._lower_expr_with_callable_abi_context(
                 stmt.value,

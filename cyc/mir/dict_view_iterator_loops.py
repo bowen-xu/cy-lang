@@ -79,6 +79,10 @@ class DictViewIteratorLoweringMixin:
                 and isinstance(self._canonical_type(target_type), HirTupleType)
             ):
                 alloc.tuple_elem_callable_abis = (None, value_callable_abi)
+                alloc.tuple_elem_ref_inner_callable_abis = (
+                    None,
+                    value_metadata.get("value_ref_inner_callable_abi"),
+                )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 

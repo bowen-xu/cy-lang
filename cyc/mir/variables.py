@@ -184,6 +184,7 @@ class VariableLoweringMixin:
                 rhs=MirOperand(kind='var', value=alloc_var),
             ))
             self._register_owned_container(decl.name, decl_type)
+            self._register_owned_array(decl.name, decl_type)
             self._register_owned_variant(decl.name, decl_type)
             self._register_owned_tuple(decl.name, decl_type)
             self._register_owned_callable(decl.name, decl_type)
