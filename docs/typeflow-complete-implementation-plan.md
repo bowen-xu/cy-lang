@@ -24,7 +24,7 @@
 - `tests/unit/test_typeflow_gate.py`
 
 截至当前实现，核心单测/fixture/semantic-HIR adapter/gate-runner 套件为
-`1896 tests OK`。`tests/unit` 的 Python embedded Cy corpus 已达到
+`2074 tests OK`。`tests/unit` 的 Python embedded Cy corpus 已达到
 `755 files / 2012 reports / 0 failures / 2006 same / 6 typeflow_more_precise`；
 其中异常/cleanup 压力最大的 `tests/unit/test_codegen_eh.py` 为
 `744 files / 1998 reports / 0 failures / 1994 same / 4 typeflow_more_precise`。
@@ -35,22 +35,81 @@ callable storage pinning、higher-rank-style callable storage / 泛型函数值�
 signature，`use(f: callable[[], T], fallback: T)` 这类返回侧上下文以及
 `def use(f: callable[[], T]) -> int64: return f()` 这类函数返回注解上下文
 都可具体化 callable-local generic，且该 expected return 可穿过条件表达式和定长
-tuple/list/set/dict 返回结构下发到嵌套 `Invoke`；`x: int64 = f()` 这类声明初始化接收类型也能
+tuple/list/set/dict/array 返回结构、静态 tuple/list/dict index access、静态 tuple/list slice access、literal/tuple/class pattern-match subject、专用 `IsInstance` / `TypeIs`、builtin `isinstance(...)` value predicate subject 与 builtin `issubclass(...)` type-object predicate subject、type-of / `type(...)` comparison subject、`type(...)` keyword / 静态 `**kwargs` subject、泛型构造 field/method access、一等 type-object 泛型构造 `Call` / `Invoke` member access、variant constructor、unsafe-cast、deref、rvalue-ref、type-of / `type(...)`、primitive unary wrapper、primitive binary wrapper、普通泛型函数 `Call`、单一可解析的泛型实例 `MethodCall`、expected concrete class 驱动的泛型构造 `NewObject` 和一等 type-object 泛型构造 `Call` / `Invoke` 下发到嵌套 `Invoke`；`x: int64 = f()` 这类声明初始化接收类型也能
 反向绑定 `callable[[], T]` 的返回泛型，已声明局部变量、字段、list/dict
 索引赋值和 tuple/destructuring target 上下文也会把目标 storage 传给 RHS
-`Invoke`，单一普通函数/构造器/实例方法候选的位置参数和显式 keyword 参数注解也会作为 expected type
+`Invoke`，单一普通函数/构造器/实例方法候选的位置参数、显式 keyword 参数注解、以及静态 `*args` / `**kwargs`
+unpack 后的参数注解也会作为 expected type
 下发到直接或容器嵌套实参 `Invoke`；单一 callable storage 签名和唯一 lambda/local-function
-callable 的 `Invoke` 也会把参数签名、以及由 expected return 绑定后的 callable-local 泛型参数签名下发到嵌套实参；
+callable 的 `Invoke` 也会把参数签名、静态 `*args` unpack 后的参数签名、以及由 expected return 绑定后的 callable-local 泛型参数签名下发到嵌套实参；
 expected callable storage 还会补齐 lambda/local-function 缺省参数/返回注解，使定义体 `return`
 中的嵌套 `Invoke` 继续接收返回上下文；函数/方法/构造器的普通或 keyword 静态实参（包括可静态读取的 index/field 实参、type-literal / type-of 实参、bool literal、无 overload 风险的静态 unary/binary operator 实参、带 condition narrowing 的 branch-sensitive conditional expression、short-circuit bool operator、variant/unsafe-cast wrapper、isinstance/type-is/hasattr predicate、静态 array literal 和 slice expression）可先绑定外层泛型参数，再把替换后的 callable
 参数 expected storage 下发到 lambda/local-function 定义体；固定大小 `array[T,N]` 的 `index(...)` / `count(...)`
 method surface 现在复用静态数组元素事实和动态 declared storage、容器/视图/迭代器
 `.contains(value=...)` keyword method surface 复用 positional membership 折叠和 saved-iterator
 cursor 推进、sequence `count(value=...)` keyword layout 与只接受 value 的 transfer rule 对齐、
+list/set/dict/contains 等内置方法参数会从 receiver storage 下发 expected type 到直接、
+keyword、静态 `*args` 和静态 `**kwargs` 中的嵌套 `Invoke`，string
+search/replace/split/partition/padding/UTF-8 index 等方法参数也会按签名下发
+`str` / `int64` / `bool` 上下文，`list.sort(key=..., reverse=...)` 也会向
+positional / keyword / static `**kwargs` key callable 下发元素参数上下文、
+向 reverse 参数下发 `bool` 上下文，
+`list.extend(...)` 和 set 的 update/union/intersection/difference 族方法会从
+receiver storage 下发 source iterable 元素上下文，`str.join(...)` 会向
+source iterable 下发 `str` 元素上下文，
+`range(...)` / `slice(...)` / `ord(...)` / `chr(...)` 会按固定 builtin
+签名下发 `int64`、`str` 或 `variant[int64, NoneType]` 参数上下文，
+`list(...)` / `set(...)` source iterable 和静态 `tuple(...)` source 可从外层
+expected container 下发元素/tuple 上下文，`sorted(...)` / `reversed(...)`
+source iterable 也可从 expected `list[T]` 下发元素上下文，且 `sorted(...)`
+的 positional / keyword / static `**kwargs` key callable 可下发元素参数上下文、
+`reverse` 参数可下发 `bool` 上下文；expected callable 的 `unknown`
+返回只补参数、不约束 lambda/local-function 返回体，
+`map(...)` 可从 expected `iter[R]` 下发 callback 返回上下文，并按 callback
+参数注解把 source iterable 元素上下文传给参数源，
+`filter(...)` 可从 expected `iter[T]` 下发 source iterable 元素上下文，并把
+predicate 补成 `callable[[T], bool]`；`filter(None, ...)` 则保留 `None`
+predicate 语义，只向 source iterable 下发元素上下文，
+`zip(...)` 可从 expected `iter[tuple[A, B, ...]]` 反推各 source iterable
+的元素上下文，并覆盖 `obj` / `iterable` keyword alias、`strict` bool 上下文和静态 `*args`，
+`iter(...)` 可从 expected `iter[T]` 反推 source iterable 元素上下文，
+`enumerate(...)` 可从 expected `iter[tuple[int64, T]]` 反推 source iterable
+元素上下文，并向 `start` 下发 `int64` 上下文，
+`all(...)` / `any(...)` 可在 expected `bool` 上下文中向 source iterable
+下发 `bool` 元素上下文，
+`dict(...)` source dict / pair iterable 可从 expected `dict[K, V]` 下发
+`dict[K, V]` 或 `iter[tuple[K, V]]` 上下文，keyword 和静态 `**kwargs`
+entry values 可从 expected `dict[str, V]` 下发 `V`，
+`dict.update(...)` keyword 和静态 `**kwargs` entry values 可从 receiver
+`dict[K, V]` 下发 `V`，source dict / pair iterable 可从 receiver 下发
+`dict[K, V]` 或 `iter[tuple[K, V]]` 上下文，
+`dict.get(...)` / `dict.pop(...)` 的 `default` 参数还会从外层 expected return
+下发上下文，`next(iterator, default)` 的 `default` 参数同样接收外层 expected return，
+`sum(...)` 的 source iterable 和 `start` 参数可从 expected numeric return
+下发上下文，
+`round(...)` 的 number / ndigits、三参 `pow(...)` 的 integer modulo 参数、
+以及 `divmod(...)` 的左右操作数可从 expected numeric / tuple return
+反推参数上下文，
+`min(...)` / `max(...)` 的 source iterable、多候选参数和单 iterable 形式的
+keyword default 也可接收外层 expected return，`key=` callable 也会接收
+候选/元素参数上下文且不约束 key 返回体，
+type-object `dict.fromkeys(...)` 的 value 参数可从 expected `dict[K, V]`
+下发 `V`，key iterable 可从同一 expected 按 source shape 下发
+`list[K]` / `tuple[...]` / `set[K]` / `iter[K]`，
 `tuple + tuple` 现在拼接 tuple type 参数并保留静态位置与 lifetime facts、
 跨模块 function summary key 的静态参数签名会按 callee 声明模块解析参数别名，
 避免 imported alias 下同 storage 不同静态实参互相污染 summary cache、
-增量 session 对未变化模块更新做 no-op 短路以避免无效 revision/dirty 传播、函数泛型默认类型参数单态化、class 泛型默认类型参数补全后的
+增量 session 对未变化模块更新做 no-op 短路以避免无效 revision/dirty
+传播，并且 TypeFlow engine 的模块初始化/可见性检查与增量 session 的依赖闭包会从
+`imports`、`import_symbols`、`import_aliases` 和 `import_wildcards`
+这些完整 import metadata 共同推导，避免 from-import/namespace/wildcard
+独立 IR 接入契约需要重复填 `imports` 才能触发可见性、summary 和脏传播；
+`import_symbols` 中带点的导出路径会按当前 module graph 的最长已知模块名前缀切分依赖，避免把
+`lib.nested.symbol` 误判为必须存在 `lib.nested` 模块；JSON fixture 输入格式也覆盖同一
+from-import metadata 和 dotted exported-symbol 规则；当 importer 先进入增量 session、依赖模块稍后加入时，
+增量 reverse graph 会为 dotted `import_symbols` 记录可能模块前缀候选，保证后续加入 `lib` 时能唤醒
+`lib.nested.symbol` 的 importer；namespace alias 和 wildcard import 同样覆盖 importer 先加入、依赖模块后加入的
+dirty 唤醒；函数泛型默认类型参数单态化、class 泛型默认类型参数补全后的
 闭合 value/type-object/storage annotation 表面（包括 imported generic class 的
 module-qualified surface、partial semantic-HIR mangled names、以及外层函数泛型
 单态化和 method receiver 泛型替换后的 class default 参数替换），generic base
@@ -81,7 +140,11 @@ linear statement 和 abrupt/exception edge effects 与 `analyze_cfg(...)` 一致
 IR 因入口不同而丢失语义；保留的结构化 `while` fallback 也会初始化并传播
 escape-site facts，避免实验入口复用结构化路径时丢失逃逸边界；普通 `bool` 条件 subject、`bool(subject)` 调用、
 以及 `bool` 字面量 equality/inequality 条件会把变量、静态 index 槽位或
-field facts 写回为 true/false 常量事实；iterator protocol 的 `next(obj)` 会按
+field facts 写回为 true/false 常量事实；class `__bool__` truthiness summary effects
+也会在条件求值后、分支收窄前物料化到 true/false 分支环境和 short-circuit 后续 operand
+环境；如果 `__bool__` 可能 raise `StopIteration`，条件 edge 会在 true/false
+分支前分裂到 handler 或 for-break 前缀环境，并只物料化可能 raise 的 `__bool__`
+候选 effects；iterator protocol 的 `next(obj)` 会按
 `__next__` summary 精确剪枝 StopIteration split，并把 `__next__` receiver
 effects 物料化到普通路径和 StopIteration handler/break 前缀环境，且前缀环境只物料化
 可能 raise 的 `__next__` 候选；`for`
@@ -90,7 +153,14 @@ effects 物料化到普通路径和 StopIteration handler/break 前缀环境，�
 退出边同样过滤 non-raising `__next__` 候选；sequence
 protocol 的 `len(obj)` 会按选中的 `__len__` summary 应用 receiver effects
 并参与 StopIteration split pruning / prefix effect propagation，且前缀环境只物料化
-可能 raise 的 `__len__` 候选；sequence
+可能 raise 的 `__len__` 候选；内建 `abs(obj)`、`bool(obj)`、`str(obj)` 和
+`hash(obj)` 也会复用对应 class dunder summary，在 statement-context 普通路径物料化
+receiver effects，并在 StopIteration handler/break 前缀环境只物料化可能 raise 的
+dunder 候选；静态 `all(...)` / `any(...)` bool reduction、`all(...)` /
+`any(...)` 消费 lazy iterator 产出元素、sequence / iterator protocol 动态元素、
+以及 `filter(None, ...)` lazy iterator 消费也会在元素 truthiness 检查时物料化
+class `__bool__` effects，并把可能 raise 的 `__bool__` 前缀效果路由到
+StopIteration handler/for-break；sequence
 protocol 的 `obj[index]` 也会把 `__getitem__` receiver effects 物料化到
 statement-context 普通路径和 StopIteration handler/break 前缀环境，且 StopIteration
 前缀环境只物料化可能 raise 的 `__getitem__` 候选；
@@ -296,22 +366,33 @@ field facts 写回分支环境，也能把唯一静态 `*ref`/`*cref` subject �
 dunder method surface 与显式 primitive method-call 推断保持一致。内置 primitive 构造方面，
 直接 `NoneType()` 和 `type[NoneType]` 调用会折叠为静态 `None`，`type[int*]` /
 `type[float*]` / `type[bool]` / `type[str]` 变量调用会复用对应直接构造器实参语义，
-不会把带实参的 type-object 调用误当成零值构造；`type[A | B]`
+并且直接 numeric primitive constructor 会从目标 primitive 返回上下文向参数下发
+numeric primitive 上界，`bool(...)` 会额外包含已知 `__bool__ -> bool`
+class 参数候选；不会把带实参的 type-object 调用误当成零值构造；`type[A | B]`
 声明存储会保留实际 `type[A]`/`type[B]` 构造器 witness 并在调用时分派；
 imported interface type-object target 直接构造会枚举 actual class 并保留
 module-qualified result identity；imported interface type-object static
 dispatch 的 actual static method 返回值也保留 module-qualified class identity；
 `bool(...)` 复用 numeric primitive coercion 和 class `__bool__` truthiness
-surface，并继续对非平凡 numeric-to-bool 常量转换保持 unknown。内置数值函数方面，
+surface，并会物料化 class `__bool__` statement effects；条件 truthiness 也会在分支
+收窄前物料化 `__bool__` effects，且 `__bool__` StopIteration 会参与条件/short-circuit
+split 和 for-break 路由；非平凡 numeric-to-bool 常量转换继续保持 unknown。内置数值函数方面，
+`abs(...)` 保留 numeric primitive 类型和可安全折叠的静态常量，并通过 class
+`__abs__` overload 推断返回类型；返回上下文会反推匹配的 numeric primitive
+和已知 class `__abs__` overload 参数候选；作为语句调用时还会应用 `__abs__` summary effects，
+且 `__abs__` 可能 raise `StopIteration` 时会进入 handler/for-break prefix effect
+传播；
 `round(...)` 现在支持一元和二元形式：一元返回 `int64`，二元对浮点保留
-float 宽度、对整型返回 `int64`，并只在静态安全时折叠常量；`pow(...)`
+float 宽度、对整型返回 `int64`，并只在静态安全时折叠常量；返回上下文可反推
+number / ndigits 参数上下文；`pow(...)`
 支持二参指数形式和三参整数 modulo 形式，三参路径支持 `mod=` keyword、静态 modulo
-常量折叠、动态常量 unknown 和静态 modulo-by-zero 诊断；`//` 与 `%`
+常量折叠、动态常量 unknown 和静态 modulo-by-zero 诊断，并可从 expected return
+反推三参 integer modulo 参数上下文；`//` 与 `%`
 的静态常量折叠遵循 Cy runtime 的 trunc-div/rem 语义而非 Python floor/mod
 语义，`divmod(...)` 复用同一推断并返回带静态事实的 tuple，不会绕过当前
-`%` 类型表面；显式 primitive operator dunder method calls（如
+`%` 类型表面，且可从 expected tuple return 反推左右操作数上下文；显式 primitive operator dunder method calls（如
 `__add__`、`__div__`、`__truncdiv__`、`__rdiv__`、`__rtruncdiv__`、
-`__pow__`、`__rpow__`、`__lt__`、`__neg__`、`__invert__`）复用同一
+`__pow__`、`__rpow__`、`__lt__`、`__neg__`、`__invert__`、`__abs__`）复用同一
 operator inference，并按 Cy grounding 名称拒绝 Python 风格的
 `__truediv__` / `__floordiv__` / `__rtruediv__` 别名；bool unary surface 也与 grounding
 对齐，支持 `+bool` / `~bool` 但拒绝 `-bool` 和 `bool.__neg__()`；
@@ -320,9 +401,14 @@ bool modulo 没有 Cy primitive grounding，因此 `bool % ...`、`... % bool`
 signed/signed 或 unsigned/unsigned 组合，mixed signed/unsigned 会被拒绝。
 内置调用表面方面，`print(...)` 会对每个参数执行
 `str(...)`/`__str__` 可打印性检查，支持 `sep=` / `end=` keyword 并要求其为
-`str` 或 `NoneType`，最终返回 `NoneType`，作为表达式语句时不会把参数
-误标为逃逸到外部调用；`alloc(T, count)` 要求静态 type object 与 `int64`
-count，并返回带 allocation-site/generation region identity 的 `ref[T]`；
+`str` 或 `NoneType`，且在 `NoneType` 返回上下文中会把 `sep=` / `end=`
+参数反推为 `variant[str, NoneType]`，最终返回 `NoneType`，作为表达式语句时不会把参数
+误标为逃逸到外部调用；普通参数会按顺序物料化 `str(...)`/`__str__` effects，
+若某个参数的 `__str__` 可能 raise `StopIteration`，handler/for-break 前缀环境会保留
+之前参数的正常 stringification effects，并只物料化当前 raising `__str__`
+候选；`alloc(T, count)` 要求静态 type object 与 `int64`
+count，并可从 expected `ref[T]` 返回上下文反推 `type[T]` / `int64`
+参数上下文，返回带 allocation-site/generation region identity 的 `ref[T]`；
 同一 alloc site 在释放后再次执行会得到 fresh generation，旧 alias 仍保留旧
 region identity；循环固定点超过 widening 阈值时，allocation generation 会折叠为
 稳定 widened generation，避免抽象模拟中 generation 无界增长；`dealloc(ptr)`
@@ -358,7 +444,9 @@ effect environment 推导 definite/maybe facts：所有可达路径都删除时�
 任一输入静态为空时即使其他输入动态也会折叠为空 zip，可驱动
 `len(zip(...))`、空循环剪枝、tuple-target 分布以及返回静态 zip 迭代器时的
 local-ref lifetime 诊断；`zip(strict=...)` 会校验 strict 的 bool 语义，
-并在 `strict=True` 且所有输入静态长度可知但不一致时给出确定性诊断，动态 strict
+在 statement context 物料化 class `__bool__` effects，并把 strict `__bool__`
+的 StopIteration 前缀效果路由到 handler/for-break；
+在 `strict=True` 且所有输入静态长度可知但不一致时给出确定性诊断，动态 strict
 则保守复用 shortest-length facts；`zip(...)` 包装 lazy `map(...)` / `filter(...)` 时，
 若输出长度可静态确定，会按 zip 参数顺序保留有界 lazy provenance，包括前置
 长 iterator 在 stop-attempt 中多推进一次的 callback/predicate effects；
@@ -392,8 +480,10 @@ callback effects 以及 key callback StopIteration prefix/break-edge；
 也接受 `iterable=` alias 并复用原有静态折叠路径；`sorted(key=..., reverse=...)`
 支持 key callable 参数检查、key 返回值可排序性检查和 bool-like reverse 检查，
 key/reverse 静态可知时会折叠 fresh list 静态位置 facts，动态 key/reverse 会保守清除位置
-facts，statement context 会物料化 key callback effects，key callback 的 StopIteration
-也会进入 prefix/break-edge 可达性；`sorted(...)` /
+facts，statement context 会物料化 reverse class `__bool__` effects 和 key callback effects，
+reverse/key callback 的 StopIteration 也会进入 prefix/break-edge 可达性；mixed variant receiver 的 keyword
+`list.sort(key=..., reverse=...)` 内置分支同样会物料化 reverse/key callback effects 并参与
+StopIteration break-edge joining；`sorted(...)` /
 `reversed(...)` 对保存的静态 iterator 会执行全量消费并写回 exhausted，
 同时动态/未知 mutation 后的 freed-region 子事实会随 fresh list 结果保留；
 `iter(...)` 和
@@ -406,7 +496,11 @@ facts，statement context 会物料化 key callback effects，key callback 的 S
 `__len__` / `__getitem__` 或 `__iter__` / `__next__` summary effects
 物料化为抽象状态推进；若这些协议 summary 可能 raise `StopIteration`，
 handler/break 前缀环境只应用 raising-capable 候选，并保留正常 `__iter__`
-之后 `__next__` 抛出这一类前缀顺序；
+之后 `__next__` 抛出这一类前缀顺序；多 iterable 参数的 consuming built-in /
+built-in method 会按从左到右推进正常消费 effects，因此 `set.update(a, b)`、
+`set.union(a, b)`、`dict.update(a, b)` 这类调用在后续 iterable 抛出
+`StopIteration` 时，handler/break 前缀环境仍能看到前序 iterable 的正常
+callback/protocol effects；
 动态 `for` 绑定和 tuple-target 分发也使用 iterable declared storage 作为
 循环变量上界，同时继续避免 dict key iteration 误携带 value lifetime；
 `str.join(...)` 会按 iterable declared storage 验证所有动态元素均为字符串；
@@ -495,12 +589,15 @@ string/list/dict/set/range/tuple builtin method 支持静态 keyword layout
 mutation fact write-back；`list.sort(key=..., reverse=...)` 支持 key callable 参数检查、
 key 返回值可排序性检查和 bool-like reverse 检查，key/reverse 静态可知时会折叠静态位置
 facts，动态 key/reverse 会保守清除位置 facts 但保留元素类型，并在 statement context 中物料化 key
-callback effects，key callback 的 StopIteration 也会进入 prefix/break-edge 可达性；
+callback effects 和 reverse class `__bool__` effects，key callback/reverse 的 StopIteration
+也会进入 prefix/break-edge 可达性；
 `dict(...)` 和 `dict.update(...)` 支持 `source=...`、显式关键字更新、
 静态字典 `**kwargs` 和 unknown-shape `dict[str, T]` 动态 `**kwargs`，并按
 source 后 keyword 的顺序更新静态 facts；sequence `count(value=...)` keyword layout 会复用
 positional count transfer，而 `start`/`end` 这类非 count 参数会在 keyword
-归一化阶段拒绝；`hasattr` 也会暴露可静态调用的 type-object builtin/static method surface。独立类型身份方面，`ilist[T]`
+归一化阶段拒绝；set relation methods 会在两侧静态可见时折叠 bool facts，
+并对空 set 的 `issubset`/`isdisjoint`、以及空右侧 iterable 的
+`issuperset`/`isdisjoint` 做单侧确定性折叠；`hasattr` 也会暴露可静态调用的 type-object builtin/static method surface。独立类型身份方面，`ilist[T]`
 现在不再塌缩为 `list[T]`：TypeFlow parser、Cy HIR adapter、differential
 reporting、函数 summary 参数 check/coercion、只读索引/迭代/len/membership
 和 `contains`/`index`/`count` 方法表面均保留 `ilist` 语义；`ilist.copy()`
@@ -542,7 +639,10 @@ tag 序，避免嵌套 optional/variant 影响 selected member 映射。
 闭包 lowering-readiness 现在区分普通 by-value capture 与携带本地 ref / allocation-region
 摘要的 capture：返回或逃逸闭包捕获普通 primitive/owned value 不再被误判，捕获值自身
 递归携带 local-ref target 或 freed allocation region 时才继续报告生命周期/region
-问题，并且函数 summary 返回的 callable capture 会在调用点物料化参数 region。`isinstance`/type-case match
+问题；闭包体内对捕获局部直接构造 `ref(captured_local)` 的 callable 也会把该局部
+作为 lowering-readiness 的 capture target 保留下来，即使 callable 被装入容器后再返回、
+或经由嵌套 lambda/local-function 返回也会递归报告，同时保留参数遮蔽的普通安全路径；
+并且函数 summary 返回的 callable capture 会在调用点物料化参数 region。`isinstance`/type-case match
 也会把 storage `variant[...]` 的成员展开参与 narrowing/exhaustiveness，
 避免把 `variant[int64, str]` 作为单个残余成员导致虚假的 non-exhaustive
 diagnostic。literal-pattern 条件 narrowing 现在也能写回静态 index 槽位（包括嵌套
@@ -858,6 +958,7 @@ expression 时会按 HIR/TypeFlow return 语句顺序映射到对应 return site
 | `return` | 终止 normal flow，join return values |
 | `break` / `continue` | 汇入 loop break/continue edges |
 | `raise` | 终止 normal flow，进入 exception effect/edge |
+| `pass` | no-op statement，保持当前 abstract environment / CFG block |
 | `del` | ref/resource state 更新，后续使用检查 |
 | `nonlocal` / `global` | binding resolution，不新建 local |
 | `var_decl` | declaration/storage/check mode |
@@ -885,7 +986,7 @@ expression 时会按 HIR/TypeFlow return 语句顺序映射到对应 return site
 | unary/binary/compare | operator resolver over TypeSet pairs |
 | ternary | branch split + result join |
 | bool `and/or/not` | short-circuit control flow |
-| list/dict/set/tuple literal | expected-type propagation + element join |
+| list/dict/set/tuple/array literal | expected-type propagation + element join |
 | `ref/cref/vref/uref` | reference fact + alias/effect |
 | `new` | allocation/ownership fact |
 | `variant[...]` constructor | member selection + tag known |
@@ -1804,7 +1905,12 @@ constraint solving 仍属于后续精化。跨模块返回的 lambda/local funct
 定义时模块上下文，因此 callable 被导入方调用时仍按定义模块解析参数/返回
 type alias；模块 namespace 取出的函数值也会注册到 callable summary 通道，
 因此通过 `Invoke` 调用时不会退化为仅按签名返回，而会应用函数体 summary
-和参数写入 effects，并使用声明模块的初始化全局环境。
+和参数写入 effects，并使用声明模块的初始化全局环境。可见函数体中的
+`param[index] = value`、`param.field[index] = value`、`param[index].field_path = value`
+和 `param.field[index].field_path = value` 会自动抽取为 definite/maybe
+param-index / param-field-index / param-index-field / param-field-index-field
+write summary；静态 index/key 在调用点精确写回，动态 index 参数在调用点静态可知时
+精确写回对应槽位，未知时会把静态 container 候选位置 join 上写入类型。
 
 ### Phase 5：calls/classes/generics
 
@@ -1838,18 +1944,38 @@ operator overload、first-order generics、variant member-wise dispatch 已落�
 - module SCC：已支持 summary-only 跨模块递归固定点；涉及 global initializer 执行的 import cycle 仍保守拒绝。
 - exported function/class/global summaries：函数、class/interface/type alias/global 的独立模型可见性已覆盖；完整导出清单/ABI 物料化仍待 Cy 接入层实现。
 - sidecar-only external summary stub：已支持 declared signature/effect stub、
-  declared return-param / return-param-contained / return-param-index / return-param-index-param / return-param-index-param-field / return-param-index-field / return-param-field / return-param-field-path / return-param-field-index / return-param-field-index-param / return-param-field-index-param-field / return-param-field-index-field / return-param-contained-field / return-deref / param-field-write / definite/maybe param-index-write / definite/maybe contained-field-write / definite/maybe param-delete / definite/maybe param-field-delete / definite/maybe param-index-delete / definite/maybe param-field-index-delete / definite/maybe param-index-field-delete / definite/maybe param-field-index-field-delete / recursive return-field-write / definite/maybe global-write summary metadata；
+  declared return-param / return-param-contained / return-param-index / return-param-index-param / return-param-index-param-field / return-param-index-field / return-param-field / return-param-field-path / return-param-field-index / return-param-field-index-param / return-param-field-index-param-field / return-param-field-index-field / return-param-contained-field / return-deref / param-field-write / definite/maybe param-index-write / definite/maybe param-field-index-write / definite/maybe param-index-field-write / definite/maybe param-field-index-field-write / definite/maybe contained-field-write / definite/maybe param-delete / definite/maybe param-field-delete / definite/maybe param-index-delete / definite/maybe param-field-index-delete / definite/maybe param-index-field-delete / definite/maybe param-field-index-field-delete / recursive return-field-write / definite/maybe global-write summary metadata；
   fixture 和 Cy HIR adapter 的 sidecar metadata 对 effect 参数集合、return-summary
-  参数、动态 index/key 参数、以及 param-field/index/contained-field write facts
-  均接受数字参数下标或参数名；
+  参数、动态 index/key 参数、以及 param-field/index/field-index/index-field/field-index-field/contained-field write facts
+  均接受数字参数下标或参数名；静态 return-summary field/index getter facts、
+  dynamic index-param return-summary getter facts（使用 `param:` 前缀）和
+  static/dynamic-param child-delete facts 也支持
+  `box.field`、`box[index]`、`box.field[index]`、`box[index].field` 和
+  `box.field[index].field` 这类紧凑字符串/映射 key shorthand，例如
+  `box.items[param:index]` 和 `box.items[param:index].value`，且等价 dict/list
+  item sidecar 形式的 `index: "param:index"` 也会归一到同一动态 index marker；
+  compact key 中的整数字面量（如 `items[1]`）会归一为静态整数槽位，而不是字符串 key；
+  param-index write facts 也支持 `items[param:index]` / `index: "param:index"`，
+  调用点 index 静态可知时精确写回 caller
+  slot，未知时会把静态 container 候选位置 join 上写入类型；declared
+  param-field-index / param-index-field / param-field-index-field write facts
+  同样支持 `param:` 动态 index marker 和 compact key（如
+  `box.items[param:index]`、`items[param:index].inner.value`、
+  `box.items[param:index].inner.value`），并复用可见函数体 summary 的调用点
+  静态槽位写回和未知 index 候选 join 语义；动态
+  child-delete index 参数在调用点静态可知时精确删除 caller slot，未知时会把静态
+  container 候选子值标记为 maybe-deleted 以供 lowering-readiness 检查；
   generic external summary specialization 会同步保留 return-param / dynamic-index
   getter sidecar metadata，并替换 param-field write、definite/maybe
-  param-index write、definite/maybe contained-field write、definite/maybe param child-delete facts、recursive
+  param-index/param-field-index/param-index-field/param-field-index-field write、
+  definite/maybe contained-field write、definite/maybe param child-delete facts、recursive
   return-field graph 和 definite/maybe global-write annotations；跨模块泛型
   specialization 的参数 alias 解析使用 callee 声明模块，而不是调用模块；
+  fixture 和 Cy HIR adapter 也可消费 external/generic summary 的 `generic_bindings`
+  sidecar metadata，并在函数基础环境中物料化已解析类型参数；
   Cy HIR adapter 可消费函数节点上的 TypeFlow effect sidecar metadata
   （dict / EffectSet / 属性对象）、return-param / return-param-contained / return-param-index / return-param-index-param / return-param-index-param-field / return-param-index-field / return-param-field / return-param-field-path / return-param-field-index / return-param-field-index-param / return-param-field-index-param-field / return-param-field-index-field / return-param-contained-field / return summary metadata 和 definite/maybe
-  param-field write / definite/maybe param-index write / definite/maybe contained-field write / definite/maybe param child-delete facts / recursive returned-object field graph / definite/maybe global-write metadata；独立模块已定义并验证可接入的 sidecar/adapter 契约，真实 Cy module-loader 格式连接保留给后续集成层，不混入当前 TypeFlow 算法模块。
+  param-field write / definite/maybe param-index/param-field-index/param-index-field/param-field-index-field write / definite/maybe contained-field write / definite/maybe param child-delete facts / recursive returned-object field graph / definite/maybe global-write metadata；独立模块已定义并验证可接入的 sidecar/adapter 契约，真实 Cy module-loader 格式连接保留给后续集成层，不混入当前 TypeFlow 算法模块。
 
 测试：
 

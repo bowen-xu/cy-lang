@@ -11,6 +11,7 @@ from typeflow.types import TypeKey, TypeKind, parse_type, storage_type_from_memb
 
 
 UNKNOWN_CONST = object()
+DELETED_CONST = object()
 
 
 class TypeCertainty(str, Enum):
@@ -469,6 +470,22 @@ class TypeEnv:
     bindings: dict[str, BindingFact] = field(default_factory=dict)
     field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
     maybe_field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
+    param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(default_factory=dict)
+    maybe_param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(default_factory=dict)
+    param_field_index_write_facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = field(default_factory=dict)
+    maybe_param_field_index_write_facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = field(
+        default_factory=dict
+    )
+    param_index_field_write_facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = field(default_factory=dict)
+    maybe_param_index_field_write_facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = field(
+        default_factory=dict
+    )
+    param_field_index_field_write_facts: dict[
+        tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
+    maybe_param_field_index_field_write_facts: dict[
+        tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
     global_declarations: frozenset[str] = frozenset()
     nonlocal_declarations: frozenset[str] = frozenset()
     deleted_object_ids: frozenset[str] = frozenset()
@@ -557,6 +574,14 @@ class TypeEnv:
             bindings=self.bindings,
             field_facts=self.field_facts,
             maybe_field_facts=self.maybe_field_facts,
+            param_index_write_facts=self.param_index_write_facts,
+            maybe_param_index_write_facts=self.maybe_param_index_write_facts,
+            param_field_index_write_facts=self.param_field_index_write_facts,
+            maybe_param_field_index_write_facts=self.maybe_param_field_index_write_facts,
+            param_index_field_write_facts=self.param_index_field_write_facts,
+            maybe_param_index_field_write_facts=self.maybe_param_index_field_write_facts,
+            param_field_index_field_write_facts=self.param_field_index_field_write_facts,
+            maybe_param_field_index_field_write_facts=self.maybe_param_field_index_field_write_facts,
             global_declarations=self.global_declarations | {name},
             nonlocal_declarations=self.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids,
@@ -593,6 +618,14 @@ class TypeEnv:
             bindings=bindings,
             field_facts=self.field_facts,
             maybe_field_facts=self.maybe_field_facts,
+            param_index_write_facts=self.param_index_write_facts,
+            maybe_param_index_write_facts=self.maybe_param_index_write_facts,
+            param_field_index_write_facts=self.param_field_index_write_facts,
+            maybe_param_field_index_write_facts=self.maybe_param_field_index_write_facts,
+            param_index_field_write_facts=self.param_index_field_write_facts,
+            maybe_param_index_field_write_facts=self.maybe_param_index_field_write_facts,
+            param_field_index_field_write_facts=self.param_field_index_field_write_facts,
+            maybe_param_field_index_field_write_facts=self.maybe_param_field_index_field_write_facts,
             global_declarations=self.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | {name},
             deleted_object_ids=self.deleted_object_ids,
@@ -639,6 +672,107 @@ class TypeEnv:
     def possible_field_facts(self) -> dict[tuple[str, str], AbstractValue]:
         facts = dict(self.field_facts)
         for key, value in self.maybe_field_facts.items():
+            existing = facts.get(key)
+            facts[key] = value if existing is None else existing.join(value)
+        return facts
+
+    def with_param_index_write(self, name: str, index_value: object, value: AbstractValue) -> "TypeEnv":
+        if not self.reachable:
+            return self
+        key = (name, index_value)
+        facts = dict(self.param_index_write_facts)
+        maybe_facts = dict(self.maybe_param_index_write_facts)
+        existing = facts.get(key)
+        facts[key] = value if existing is None else existing.join(value)
+        maybe_existing = maybe_facts.get(key)
+        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        return replace(self, param_index_write_facts=facts, maybe_param_index_write_facts=maybe_facts)
+
+    def possible_param_index_write_facts(self) -> dict[tuple[str, object], AbstractValue]:
+        facts = dict(self.param_index_write_facts)
+        for key, value in self.maybe_param_index_write_facts.items():
+            existing = facts.get(key)
+            facts[key] = value if existing is None else existing.join(value)
+        return facts
+
+    def with_param_field_index_write(
+        self,
+        name: str,
+        field_path: tuple[str, ...],
+        index_value: object,
+        value: AbstractValue,
+    ) -> "TypeEnv":
+        if not self.reachable:
+            return self
+        key = (name, field_path, index_value)
+        facts = dict(self.param_field_index_write_facts)
+        maybe_facts = dict(self.maybe_param_field_index_write_facts)
+        existing = facts.get(key)
+        facts[key] = value if existing is None else existing.join(value)
+        maybe_existing = maybe_facts.get(key)
+        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        return replace(self, param_field_index_write_facts=facts, maybe_param_field_index_write_facts=maybe_facts)
+
+    def possible_param_field_index_write_facts(self) -> dict[tuple[str, tuple[str, ...], object], AbstractValue]:
+        facts = dict(self.param_field_index_write_facts)
+        for key, value in self.maybe_param_field_index_write_facts.items():
+            existing = facts.get(key)
+            facts[key] = value if existing is None else existing.join(value)
+        return facts
+
+    def with_param_index_field_write(
+        self,
+        name: str,
+        index_value: object,
+        field_path: tuple[str, ...],
+        value: AbstractValue,
+    ) -> "TypeEnv":
+        if not self.reachable:
+            return self
+        key = (name, index_value, field_path)
+        facts = dict(self.param_index_field_write_facts)
+        maybe_facts = dict(self.maybe_param_index_field_write_facts)
+        existing = facts.get(key)
+        facts[key] = value if existing is None else existing.join(value)
+        maybe_existing = maybe_facts.get(key)
+        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        return replace(self, param_index_field_write_facts=facts, maybe_param_index_field_write_facts=maybe_facts)
+
+    def possible_param_index_field_write_facts(self) -> dict[tuple[str, object, tuple[str, ...]], AbstractValue]:
+        facts = dict(self.param_index_field_write_facts)
+        for key, value in self.maybe_param_index_field_write_facts.items():
+            existing = facts.get(key)
+            facts[key] = value if existing is None else existing.join(value)
+        return facts
+
+    def with_param_field_index_field_write(
+        self,
+        name: str,
+        container_path: tuple[str, ...],
+        index_value: object,
+        field_path: tuple[str, ...],
+        value: AbstractValue,
+    ) -> "TypeEnv":
+        if not self.reachable:
+            return self
+        key = (name, container_path, index_value, field_path)
+        facts = dict(self.param_field_index_field_write_facts)
+        maybe_facts = dict(self.maybe_param_field_index_field_write_facts)
+        existing = facts.get(key)
+        facts[key] = value if existing is None else existing.join(value)
+        maybe_existing = maybe_facts.get(key)
+        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        return replace(
+            self,
+            param_field_index_field_write_facts=facts,
+            maybe_param_field_index_field_write_facts=maybe_facts,
+        )
+
+    def possible_param_field_index_field_write_facts(
+        self,
+    ) -> dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
+        facts = dict(self.param_field_index_field_write_facts)
+        for key, value in self.maybe_param_field_index_field_write_facts.items():
             existing = facts.get(key)
             facts[key] = value if existing is None else existing.join(value)
         return facts
@@ -1091,10 +1225,74 @@ class TypeEnv:
             other.possible_field_facts(),
             max_members=max_members,
         )
+        param_index_write_keys = set(self.param_index_write_facts) | set(other.param_index_write_facts)
+        param_index_write_facts: dict[tuple[str, object], AbstractValue] = {}
+        for key in param_index_write_keys:
+            left = self.param_index_write_facts.get(key)
+            right = other.param_index_write_facts.get(key)
+            if left is not None and right is not None:
+                param_index_write_facts[key] = left.join(right, max_members=max_members)
+        maybe_param_index_write_facts = _join_possible_index_write_facts(
+            self.possible_param_index_write_facts(),
+            other.possible_param_index_write_facts(),
+            max_members=max_members,
+        )
+        param_field_index_write_keys = set(self.param_field_index_write_facts) | set(
+            other.param_field_index_write_facts
+        )
+        param_field_index_write_facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = {}
+        for key in param_field_index_write_keys:
+            left = self.param_field_index_write_facts.get(key)
+            right = other.param_field_index_write_facts.get(key)
+            if left is not None and right is not None:
+                param_field_index_write_facts[key] = left.join(right, max_members=max_members)
+        maybe_param_field_index_write_facts = _join_possible_field_index_write_facts(
+            self.possible_param_field_index_write_facts(),
+            other.possible_param_field_index_write_facts(),
+            max_members=max_members,
+        )
+        param_index_field_write_keys = set(self.param_index_field_write_facts) | set(
+            other.param_index_field_write_facts
+        )
+        param_index_field_write_facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = {}
+        for key in param_index_field_write_keys:
+            left = self.param_index_field_write_facts.get(key)
+            right = other.param_index_field_write_facts.get(key)
+            if left is not None and right is not None:
+                param_index_field_write_facts[key] = left.join(right, max_members=max_members)
+        maybe_param_index_field_write_facts = _join_possible_index_field_write_facts(
+            self.possible_param_index_field_write_facts(),
+            other.possible_param_index_field_write_facts(),
+            max_members=max_members,
+        )
+        param_field_index_field_write_keys = set(self.param_field_index_field_write_facts) | set(
+            other.param_field_index_field_write_facts
+        )
+        param_field_index_field_write_facts: dict[
+            tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+        ] = {}
+        for key in param_field_index_field_write_keys:
+            left = self.param_field_index_field_write_facts.get(key)
+            right = other.param_field_index_field_write_facts.get(key)
+            if left is not None and right is not None:
+                param_field_index_field_write_facts[key] = left.join(right, max_members=max_members)
+        maybe_param_field_index_field_write_facts = _join_possible_field_index_field_write_facts(
+            self.possible_param_field_index_field_write_facts(),
+            other.possible_param_field_index_field_write_facts(),
+            max_members=max_members,
+        )
         return TypeEnv(
             bindings=bindings,
             field_facts=field_facts,
             maybe_field_facts=maybe_field_facts,
+            param_index_write_facts=param_index_write_facts,
+            maybe_param_index_write_facts=maybe_param_index_write_facts,
+            param_field_index_write_facts=param_field_index_write_facts,
+            maybe_param_field_index_write_facts=maybe_param_field_index_write_facts,
+            param_index_field_write_facts=param_index_field_write_facts,
+            maybe_param_index_field_write_facts=maybe_param_index_field_write_facts,
+            param_field_index_field_write_facts=param_field_index_field_write_facts,
+            maybe_param_field_index_field_write_facts=maybe_param_field_index_field_write_facts,
             global_declarations=self.global_declarations | other.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids & other.deleted_object_ids,
@@ -1118,10 +1316,34 @@ class TypeEnv:
         field_facts.update(other.field_facts)
         maybe_field_facts = dict(self.possible_field_facts())
         maybe_field_facts.update(other.possible_field_facts())
+        param_index_write_facts = dict(self.param_index_write_facts)
+        param_index_write_facts.update(other.param_index_write_facts)
+        maybe_param_index_write_facts = dict(self.possible_param_index_write_facts())
+        maybe_param_index_write_facts.update(other.possible_param_index_write_facts())
+        param_field_index_write_facts = dict(self.param_field_index_write_facts)
+        param_field_index_write_facts.update(other.param_field_index_write_facts)
+        maybe_param_field_index_write_facts = dict(self.possible_param_field_index_write_facts())
+        maybe_param_field_index_write_facts.update(other.possible_param_field_index_write_facts())
+        param_index_field_write_facts = dict(self.param_index_field_write_facts)
+        param_index_field_write_facts.update(other.param_index_field_write_facts)
+        maybe_param_index_field_write_facts = dict(self.possible_param_index_field_write_facts())
+        maybe_param_index_field_write_facts.update(other.possible_param_index_field_write_facts())
+        param_field_index_field_write_facts = dict(self.param_field_index_field_write_facts)
+        param_field_index_field_write_facts.update(other.param_field_index_field_write_facts)
+        maybe_param_field_index_field_write_facts = dict(self.possible_param_field_index_field_write_facts())
+        maybe_param_field_index_field_write_facts.update(other.possible_param_field_index_field_write_facts())
         return TypeEnv(
             bindings=bindings,
             field_facts=field_facts,
             maybe_field_facts=maybe_field_facts,
+            param_index_write_facts=param_index_write_facts,
+            maybe_param_index_write_facts=maybe_param_index_write_facts,
+            param_field_index_write_facts=param_field_index_write_facts,
+            maybe_param_field_index_write_facts=maybe_param_field_index_write_facts,
+            param_index_field_write_facts=param_index_field_write_facts,
+            maybe_param_index_field_write_facts=maybe_param_index_field_write_facts,
+            param_field_index_field_write_facts=param_field_index_field_write_facts,
+            maybe_param_field_index_field_write_facts=maybe_param_field_index_field_write_facts,
             global_declarations=self.global_declarations | other.global_declarations,
             nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids | other.deleted_object_ids,
@@ -1157,6 +1379,82 @@ def _join_possible_field_facts(
         else:
             field_facts[key] = left_value.join(right_value, max_members=max_members)
     return field_facts
+
+
+def _join_possible_index_write_facts(
+    left: dict[tuple[str, object], AbstractValue],
+    right: dict[tuple[str, object], AbstractValue],
+    *,
+    max_members: int | None,
+) -> dict[tuple[str, object], AbstractValue]:
+    facts: dict[tuple[str, object], AbstractValue] = {}
+    for key in set(left) | set(right):
+        left_value = left.get(key)
+        right_value = right.get(key)
+        if left_value is None:
+            facts[key] = right_value
+        elif right_value is None:
+            facts[key] = left_value
+        else:
+            facts[key] = left_value.join(right_value, max_members=max_members)
+    return facts
+
+
+def _join_possible_field_index_write_facts(
+    left: dict[tuple[str, tuple[str, ...], object], AbstractValue],
+    right: dict[tuple[str, tuple[str, ...], object], AbstractValue],
+    *,
+    max_members: int | None,
+) -> dict[tuple[str, tuple[str, ...], object], AbstractValue]:
+    facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = {}
+    for key in set(left) | set(right):
+        left_value = left.get(key)
+        right_value = right.get(key)
+        if left_value is None:
+            facts[key] = right_value
+        elif right_value is None:
+            facts[key] = left_value
+        else:
+            facts[key] = left_value.join(right_value, max_members=max_members)
+    return facts
+
+
+def _join_possible_index_field_write_facts(
+    left: dict[tuple[str, object, tuple[str, ...]], AbstractValue],
+    right: dict[tuple[str, object, tuple[str, ...]], AbstractValue],
+    *,
+    max_members: int | None,
+) -> dict[tuple[str, object, tuple[str, ...]], AbstractValue]:
+    facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = {}
+    for key in set(left) | set(right):
+        left_value = left.get(key)
+        right_value = right.get(key)
+        if left_value is None:
+            facts[key] = right_value
+        elif right_value is None:
+            facts[key] = left_value
+        else:
+            facts[key] = left_value.join(right_value, max_members=max_members)
+    return facts
+
+
+def _join_possible_field_index_field_write_facts(
+    left: dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
+    right: dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
+    *,
+    max_members: int | None,
+) -> dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
+    facts: dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue] = {}
+    for key in set(left) | set(right):
+        left_value = left.get(key)
+        right_value = right.get(key)
+        if left_value is None:
+            facts[key] = right_value
+        elif right_value is None:
+            facts[key] = left_value
+        else:
+            facts[key] = left_value.join(right_value, max_members=max_members)
+    return facts
 
 
 def literal_type(value: object) -> str:

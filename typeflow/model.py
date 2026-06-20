@@ -23,6 +23,11 @@ AssignmentTarget: TypeAlias = str | Expr | tuple["AssignmentTarget", ...]
 
 
 @dataclass(frozen=True)
+class Pass(Stmt):
+    pass
+
+
+@dataclass(frozen=True)
 class Literal(Expr):
     value: Any
 

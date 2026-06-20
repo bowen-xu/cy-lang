@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, Iterable
 
 from typeflow.domain import AbstractValue, BindingFact, TypeEnv
 from typeflow.model import Expr, Stmt
@@ -72,6 +72,16 @@ class FunctionDef:
     declared_maybe_param_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
     declared_param_index_writes: dict[tuple[int, object], str] = field(default_factory=dict)
     declared_maybe_param_index_writes: dict[tuple[int, object], str] = field(default_factory=dict)
+    declared_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], str] = field(default_factory=dict)
+    declared_maybe_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], str] = field(default_factory=dict)
+    declared_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], str] = field(default_factory=dict)
+    declared_maybe_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], str] = field(default_factory=dict)
+    declared_param_field_index_field_writes: dict[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]], str
+    ] = field(default_factory=dict)
+    declared_maybe_param_field_index_field_writes: dict[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]], str
+    ] = field(default_factory=dict)
     declared_param_contained_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
     declared_maybe_param_contained_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
     declared_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
@@ -105,6 +115,48 @@ class ModuleDef:
     import_aliases: dict[str, str] = field(default_factory=dict)
     import_symbols: dict[str, str] = field(default_factory=dict)
     import_wildcards: tuple[str, ...] = ()
+
+
+def module_import_dependencies(
+    module: ModuleDef,
+    known_modules: Iterable[str] | None = None,
+    *,
+    include_symbol_prefix_candidates: bool = False,
+) -> tuple[str, ...]:
+    """Return every module referenced by a module's import metadata."""
+
+    known = frozenset(known_modules or ())
+    dependencies: list[str] = []
+    dependencies.extend(module.imports)
+    dependencies.extend(module.import_aliases.values())
+    dependencies.extend(module.import_wildcards)
+    for target in module.import_symbols.values():
+        for module_name in _import_symbol_modules(
+            target,
+            known,
+            include_prefix_candidates=include_symbol_prefix_candidates,
+        ):
+            dependencies.append(module_name)
+    return tuple(dict.fromkeys(dependencies))
+
+
+def _import_symbol_modules(
+    target: str,
+    known_modules: frozenset[str],
+    *,
+    include_prefix_candidates: bool,
+) -> tuple[str, ...]:
+    if "." not in target:
+        return ()
+    parts = target.split(".")
+    if known_modules:
+        for index in range(len(parts) - 1, 0, -1):
+            candidate = ".".join(parts[:index])
+            if candidate in known_modules:
+                return (candidate,)
+    if include_prefix_candidates:
+        return tuple(".".join(parts[:index]) for index in range(1, len(parts)))
+    return (target.rsplit(".", 1)[0],)
 
 
 @dataclass(frozen=True)
@@ -150,6 +202,20 @@ class FunctionSummary:
     maybe_param_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
     param_index_writes: dict[tuple[int, object], AbstractValue] = field(default_factory=dict)
     maybe_param_index_writes: dict[tuple[int, object], AbstractValue] = field(default_factory=dict)
+    param_field_index_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = field(default_factory=dict)
+    maybe_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = field(
+        default_factory=dict
+    )
+    param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = field(default_factory=dict)
+    maybe_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = field(
+        default_factory=dict
+    )
+    param_field_index_field_writes: dict[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
+    maybe_param_field_index_field_writes: dict[
+        tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
     param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
     maybe_param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
     return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)

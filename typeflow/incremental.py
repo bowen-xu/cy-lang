@@ -14,7 +14,7 @@ from typing import Iterable
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import TypeEnv
 from typeflow.engine import TypeFlowEngine, TypeFlowResult
-from typeflow.functions import FunctionDef, ModuleDef, ModuleSummary
+from typeflow.functions import FunctionDef, ModuleDef, ModuleSummary, module_import_dependencies
 from typeflow.model import Stmt
 from typeflow.policy import TypeFlowPolicy
 
@@ -93,8 +93,8 @@ class TypeFlowIncrementalSession:
         self._revisions[module.name] = self._revisions.get(module.name, 0) + 1
         self._replace_reverse_import_edges(
             module.name,
-            old.imports if old is not None else (),
-            module.imports,
+            self._module_dependencies(old) if old is not None else (),
+            self._module_dependencies(module),
         )
         self.mark_dirty(module.name)
 
@@ -106,7 +106,7 @@ class TypeFlowIncrementalSession:
             return
         self._revisions[module_name] = self._revisions.get(module_name, 0) + 1
         self._summary_cache.pop(module_name, None)
-        self._replace_reverse_import_edges(module_name, old.imports, ())
+        self._replace_reverse_import_edges(module_name, self._module_dependencies(old), ())
         self.mark_dirty(module_name)
 
     def mark_dirty(self, module_name: str) -> None:
@@ -261,5 +261,12 @@ class TypeFlowIncrementalSession:
             if current not in self._modules:
                 continue
             result[current] = self._revisions.get(current, 0)
-            worklist.extend(reversed(self._modules[current].imports))
+            worklist.extend(reversed(self._module_dependencies(self._modules[current])))
         return dict(sorted(result.items()))
+
+    def _module_dependencies(self, module: ModuleDef) -> tuple[str, ...]:
+        return module_import_dependencies(
+            module,
+            self._modules,
+            include_symbol_prefix_candidates=True,
+        )

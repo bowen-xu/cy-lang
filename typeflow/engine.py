@@ -6,20 +6,31 @@ import math
 from copy import deepcopy
 from collections import deque
 from dataclasses import dataclass, field, fields as dataclass_fields, is_dataclass, replace
-from typing import Iterable, Sequence
+from typing import Any, Iterable, Sequence
 
 from typeflow.cfg import CFGBuilder, ControlFlowGraph, ExceptionRoute
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
 from typeflow.domain import (
     AbstractValue,
     BindingFact,
+    DELETED_CONST,
     LazyIteratorEffect,
     TypeEnv,
     TypeSet,
     UNKNOWN_CONST,
     literal_type,
 )
-from typeflow.functions import EffectSet, FunctionDef, FunctionKey, FunctionParam, FunctionSummary, ModuleDef, ModuleSummary, SummaryStatus
+from typeflow.functions import (
+    EffectSet,
+    FunctionDef,
+    FunctionKey,
+    FunctionParam,
+    FunctionSummary,
+    ModuleDef,
+    ModuleSummary,
+    SummaryStatus,
+    module_import_dependencies,
+)
 from typeflow.policy import TypeFlowPolicy, VariantPolicy
 from typeflow.types import TypeAliasResolver, TypeKey, parse_type, storage_type_from_members
 from typeflow.types import TypeKind, type_members_from_storage_type, variant_members_in_source_order
@@ -68,6 +79,7 @@ from typeflow.model import (
     MatchNonExhaustive,
     Deref,
     NonlocalDecl,
+    Pass,
     PlacementArray,
     PlacementNew,
     Raise,
@@ -717,7 +729,7 @@ class TypeFlowEngine:
         return ModuleSummary(
             module_name,
             env,
-            imports=module.imports,
+            imports=self._module_dependencies(module),
             globals=globals_,
             function_summaries=summaries,
         )
@@ -768,6 +780,7 @@ class TypeFlowEngine:
     def _build_cfg(self, statements: list[Stmt]) -> ControlFlowGraph:
         return CFGBuilder(
             self._stop_iteration_carrier_may_raise_stop_iteration,
+            self._condition_may_raise_stop_iteration,
             self._select_exception_route,
         ).build(statements)
 
@@ -839,7 +852,7 @@ class TypeFlowEngine:
         if module is None:
             raise TypeFlowError(f"unknown module '{module_name}'")
         env = TypeEnv()
-        for imported in module.imports:
+        for imported in self._module_dependencies(module):
             imported_env = self._initialize_module(imported, (*stack, module_name))
             env = env.overlay(imported_env)
         env = env.assign(
@@ -1075,18 +1088,7 @@ class TypeFlowEngine:
         if isinstance(expr, Move):
             return self._infer_move_for_statement(expr, env)
         if isinstance(expr, NewObject):
-            positional_expected, keyword_expected = self._constructor_expected_annotations(expr, env)
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                env,
-                positional_expected=positional_expected,
-                keyword_expected=keyword_expected,
-            )
-            value = self._infer_new_object_with_values(expr, args, kwargs, current, arg_exprs, kwarg_exprs)
-            current = self._apply_constructor_effects(expr, value, arg_exprs, kwarg_exprs, args, kwargs, current)
-            return value, current
+            return self._infer_new_object_for_statement(expr, env)
         if isinstance(expr, PlacementNew):
             return self._infer_placement_new_for_statement(expr, env)
         if isinstance(expr, PlacementArray):
@@ -1284,12 +1286,12 @@ class TypeFlowEngine:
         self,
         arg_expr: Expr,
         env: TypeEnv,
-        expected: str | None,
+        expected: str | tuple[str | None, ...] | None,
     ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
         if isinstance(arg_expr, StarArg):
             literal_elements = self._star_arg_literal_elements(arg_expr.value)
             if literal_elements is not None:
-                return self._infer_static_star_arg_literal_for_statement(literal_elements, env)
+                return self._infer_static_star_arg_literal_for_statement(literal_elements, env, expected)
             value, env = self._infer_expr_for_statement(arg_expr.value, env)
             expanded = self._expand_star_arg(value)
             return expanded, self._star_arg_source_exprs(arg_expr.value, len(expanded)), env
@@ -1319,18 +1321,28 @@ class TypeFlowEngine:
         self,
         elements: tuple[Expr, ...],
         env: TypeEnv,
+        expected: str | tuple[str | None, ...] | None = None,
     ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
         current = env
         values: list[AbstractValue] = []
         exprs: list[Expr] = []
-        for element in elements:
+        if isinstance(expected, tuple):
+            expected_elements = expected if len(expected) == len(elements) else None
+        else:
+            expected_elements = self._expected_tuple_element_annotations(expected, len(elements)) if expected is not None else None
+        for index, element in enumerate(elements):
             if self._is_potential_lvalue_expr(element):
                 value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(element, current)
                 stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
                 values.append(value)
                 exprs.append(stable_expr or element)
                 continue
-            value, current = self._infer_expr_for_statement(element, current)
+            element_expected = expected_elements[index] if expected_elements is not None else None
+            value, current = (
+                self._infer_expr_for_statement_with_expected(element, current, element_expected)
+                if element_expected is not None
+                else self._infer_expr_for_statement(element, current)
+            )
             values.append(value)
             exprs.append(element)
         return values, exprs, current
@@ -1348,13 +1360,15 @@ class TypeFlowEngine:
         current = env
         positional_values: list[AbstractValue] = []
         positional_exprs: list[Expr] = []
-        for index, arg_expr in enumerate(args):
-            expected = positional_expected[index] if positional_expected is not None and index < len(positional_expected) else None
+        expanded_position = 0
+        for arg_expr in args:
+            expected = self._positional_expected_for_arg_expr(arg_expr, positional_expected, expanded_position)
             expanded, expanded_exprs, current = self._infer_call_arg_for_statement_with_expected(
                 arg_expr,
                 current,
                 expected,
             )
+            expanded_position += len(expanded)
             positional_values.extend(expanded)
             positional_exprs.extend(expanded_exprs)
         keyword_values: list[tuple[str, AbstractValue]] = []
@@ -1370,10 +1384,1157 @@ class TypeFlowEngine:
             keyword_values.append((name, value))
             keyword_exprs.append((name, stable_expr))
         for kwarg_unpack in kwarg_unpacks:
-            expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+            expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+                kwarg_unpack,
+                current,
+                keyword_expected,
+            )
             keyword_values.extend(expanded)
             keyword_exprs.extend(expanded_exprs)
         return positional_values, tuple(positional_exprs), tuple(keyword_values), tuple(keyword_exprs), current
+
+    def _positional_expected_for_arg_expr(
+        self,
+        arg_expr: Expr,
+        positional_expected: tuple[str | None, ...] | None,
+        expanded_position: int,
+    ) -> str | tuple[str | None, ...] | None:
+        if positional_expected is None or expanded_position >= len(positional_expected):
+            return None
+        if not isinstance(arg_expr, StarArg):
+            return positional_expected[expanded_position]
+        literal_elements = self._star_arg_literal_elements(arg_expr.value)
+        if literal_elements is None:
+            return None
+        expected_slice = positional_expected[expanded_position : expanded_position + len(literal_elements)]
+        if len(expected_slice) != len(literal_elements) or all(expected is None for expected in expected_slice):
+            return None
+        if any(expected is None for expected in expected_slice):
+            return expected_slice
+        return f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
+
+    def _projected_positional_arg_count(self, args: tuple[Expr, ...]) -> int | None:
+        count = 0
+        for arg in args:
+            if not isinstance(arg, StarArg):
+                count += 1
+                continue
+            literal_elements = self._star_arg_literal_elements(arg.value)
+            if literal_elements is None:
+                return None
+            count += len(literal_elements)
+        return count
+
+    def _projected_call_kwargs(
+        self,
+        kwargs: tuple[tuple[str, Expr], ...],
+        kwarg_unpacks: tuple[Expr, ...],
+    ) -> tuple[tuple[str, Expr], ...] | None:
+        projected = list(kwargs)
+        seen = {name for name, _ in kwargs}
+        for kwarg_unpack in kwarg_unpacks:
+            source_expr = _kwstar_value(kwarg_unpack)
+            if not isinstance(source_expr, DictLiteral):
+                return None
+            for key_expr, value_expr in source_expr.entries:
+                if not isinstance(key_expr, Literal) or not isinstance(key_expr.value, str):
+                    return None
+                if key_expr.value in seen:
+                    return None
+                seen.add(key_expr.value)
+                projected.append((key_expr.value, value_expr))
+        return tuple(projected)
+
+    def _projected_positional_arg_exprs(self, args: tuple[Expr, ...]) -> tuple[Expr, ...] | None:
+        projected: list[Expr] = []
+        for arg in args:
+            if not isinstance(arg, StarArg):
+                projected.append(arg)
+                continue
+            literal_elements = self._star_arg_literal_elements(arg.value)
+            if literal_elements is None:
+                return None
+            projected.extend(literal_elements)
+        return tuple(projected)
+
+    def _builtin_call_expected_annotations(
+        self,
+        expr: Call,
+        env: TypeEnv,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if self._direct_primitive_constructor_type(expr.name) is not None:
+            return self._direct_primitive_constructor_call_expected_annotations(expr, expected_return)
+        if expr.name == "next":
+            return self._next_call_expected_annotations(expr, expected_return)
+        if expr.name == "sum":
+            return self._sum_call_expected_annotations(expr, expected_return)
+        if expr.name in {"min", "max"}:
+            return self._min_max_call_expected_annotations(expr, expected_return)
+        if expr.name == "map":
+            return self._map_call_expected_annotations(expr, env, expected_return)
+        if expr.name == "filter":
+            return self._filter_call_expected_annotations(expr, expected_return)
+        if expr.name == "zip":
+            return self._zip_call_expected_annotations(expr, expected_return)
+        if expr.name == "iter":
+            return self._iter_call_expected_annotations(expr, expected_return)
+        if expr.name == "enumerate":
+            return self._enumerate_call_expected_annotations(expr, expected_return)
+        if expr.name in {"all", "any"}:
+            return self._iterable_bool_reduction_call_expected_annotations(expr, expected_return)
+        if expr.name == "print":
+            return self._print_call_expected_annotations(expr, expected_return)
+        if expr.name == "round":
+            return self._round_call_expected_annotations(expr, expected_return)
+        if expr.name == "pow":
+            return self._pow_call_expected_annotations(expr, expected_return)
+        if expr.name == "divmod":
+            return self._divmod_call_expected_annotations(expr, expected_return)
+        if expr.name == "alloc":
+            return self._alloc_call_expected_annotations(expr, expected_return)
+        if expr.name == "abs":
+            return self._abs_call_expected_annotations(expr, expected_return)
+        if expr.name == "type":
+            return self._type_call_expected_annotations(expr, expected_return)
+        if expr.name in {"range", "slice", "ord", "chr"}:
+            return self._fixed_builtin_call_expected_annotations(expr, expected_return)
+        if expr.name in {"list", "set", "tuple"}:
+            return self._container_constructor_call_expected_annotations(expr, expected_return)
+        if expr.name in {"sorted", "reversed"}:
+            return self._iterable_to_list_call_expected_annotations(expr, expected_return)
+        if expr.name == "dict":
+            return self._dict_call_expected_annotations(expr, env, expected_return)
+        if expr.name not in {"isinstance", "issubclass"} or not self._expected_accepts_bool(expected_return):
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 2:
+            return None
+        subject_name = "obj" if expr.name == "isinstance" else "cls"
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if any(name not in {subject_name, "type"} for name in keyword_map):
+            return None
+        subject_expr: Expr | None = None
+        type_expr: Expr | None = None
+        if projected_args:
+            subject_expr = projected_args[0]
+        if len(projected_args) == 2:
+            type_expr = projected_args[1]
+        if subject_name in keyword_map:
+            if subject_expr is not None:
+                return None
+            subject_expr = keyword_map[subject_name]
+        if "type" in keyword_map:
+            if type_expr is not None:
+                return None
+            type_expr = keyword_map["type"]
+        if subject_expr is None or type_expr is None:
+            return None
+        if expr.name == "isinstance":
+            subject_expected = self._isinstance_subject_expected_annotation_from_expr(type_expr, env)
+        else:
+            subject_expected = self._issubclass_subject_expected_annotation_from_expr(type_expr, env)
+        if subject_expected is None:
+            return None
+        positional_expected = [None for _ in projected_args]
+        keyword_expected: dict[str, str | None] = {name: None for name in keyword_map}
+        if projected_args and subject_expr is projected_args[0]:
+            positional_expected[0] = subject_expected
+        else:
+            keyword_expected[subject_name] = subject_expected
+        return tuple(positional_expected), keyword_expected
+
+    def _next_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("iterator", "default"),
+            projected_args,
+            projected_kwargs,
+            {"default": expected_return},
+        )
+
+    def _sum_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if any(name not in {"iterable", "start"} for name in keyword_map):
+            return None
+        if len(projected_args) > 2:
+            return None
+        if "iterable" in keyword_map and projected_args:
+            return None
+        if "start" in keyword_map and len(projected_args) >= 2:
+            return None
+        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("iterable")
+        if source_expr is None:
+            return None
+        source_expected = self._iterable_source_expected_annotation(source_expr, expected_return)
+        positional_expected: list[str | None] = []
+        for index, _ in enumerate(projected_args):
+            positional_expected.append(source_expected if index == 0 else expected_return)
+        keyword_expected = {
+            name: source_expected if name == "iterable" else expected_return
+            for name in keyword_map
+        }
+        return tuple(positional_expected), keyword_expected
+
+    def _min_max_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if any(name not in {"iterable", "key", "default"} for name in keyword_map):
+            return None
+        if "iterable" in keyword_map and projected_args:
+            return None
+        if "default" in keyword_map and len(projected_args) > 1:
+            return None
+        source_expr: Expr | None = projected_args[0] if len(projected_args) == 1 else keyword_map.get("iterable")
+        source_expected = (
+            self._iterable_source_expected_annotation(source_expr, expected_return)
+            if source_expr is not None
+            else None
+        )
+        key_param_expected = f"callable[[{expected_return}], unknown]"
+        positional_expected: list[str | None]
+        if len(projected_args) == 1:
+            if source_expected is None:
+                return None
+            positional_expected = [source_expected]
+        elif len(projected_args) > 1:
+            positional_expected = [expected_return for _ in projected_args]
+        elif "iterable" in keyword_map:
+            if source_expected is None:
+                return None
+            positional_expected = []
+        else:
+            return None
+        keyword_expected = {
+            name: (
+                source_expected
+                if name == "iterable"
+                else expected_return if name == "default" else key_param_expected if name == "key" else None
+            )
+            for name in keyword_map
+        }
+        return tuple(positional_expected), keyword_expected
+
+    def _map_call_expected_annotations(
+        self,
+        expr: Call,
+        env: TypeEnv,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        if item_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if not projected_kwargs:
+            if len(projected_args) < 2:
+                return None
+            callback_expr = projected_args[0]
+            iterable_exprs = projected_args[1:]
+            param_expected = self._callable_param_expected_annotations_from_expr(
+                callback_expr,
+                env,
+                len(iterable_exprs),
+            )
+            if param_expected is None:
+                return None
+            callback_expected = self._callable_expected_annotation(param_expected, item_expected)
+            positional_expected = [
+                callback_expected,
+                *(
+                    self._iterable_source_expected_annotation(iterable_expr, expected)
+                    for iterable_expr, expected in zip(iterable_exprs, param_expected, strict=True)
+                ),
+            ]
+            return tuple(positional_expected), {}
+        if len(projected_args) > 2:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if len(keyword_map) != len(projected_kwargs) or any(name not in {"function", "iterable"} for name in keyword_map):
+            return None
+        callback_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("function")
+        iterable_expr: Expr | None = None
+        if len(projected_args) == 2:
+            iterable_expr = projected_args[1]
+        elif "iterable" in keyword_map:
+            iterable_expr = keyword_map["iterable"]
+        if callback_expr is None or iterable_expr is None:
+            return None
+        if "function" in keyword_map and projected_args:
+            return None
+        if "iterable" in keyword_map and len(projected_args) >= 2:
+            return None
+        param_expected = self._callable_param_expected_annotations_from_expr(callback_expr, env, 1)
+        if param_expected is None:
+            return None
+        callback_expected = self._callable_expected_annotation(param_expected, item_expected)
+        iterable_expected = self._iterable_source_expected_annotation(iterable_expr, param_expected[0])
+        positional_expected: list[str | None] = []
+        for index, _ in enumerate(projected_args):
+            positional_expected.append(callback_expected if index == 0 else iterable_expected)
+        keyword_expected = {
+            name: callback_expected if name == "function" else iterable_expected
+            for name in keyword_map
+        }
+        return tuple(positional_expected), keyword_expected
+
+    def _filter_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        if item_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 2:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if len(keyword_map) != len(projected_kwargs) or any(name not in {"predicate", "iterable"} for name in keyword_map):
+            return None
+        predicate_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("predicate")
+        iterable_expr: Expr | None = None
+        if len(projected_args) == 2:
+            iterable_expr = projected_args[1]
+        elif "iterable" in keyword_map:
+            iterable_expr = keyword_map["iterable"]
+        if predicate_expr is None or iterable_expr is None:
+            return None
+        if "predicate" in keyword_map and projected_args:
+            return None
+        if "iterable" in keyword_map and len(projected_args) >= 2:
+            return None
+        predicate_expected = (
+            None
+            if isinstance(predicate_expr, Literal) and predicate_expr.value is None
+            else self._callable_expected_annotation((item_expected,), "bool")
+        )
+        iterable_expected = self._iterable_source_expected_annotation(iterable_expr, item_expected)
+        positional_expected: list[str | None] = []
+        for index, _ in enumerate(projected_args):
+            positional_expected.append(predicate_expected if index == 0 else iterable_expected)
+        keyword_expected = {
+            name: predicate_expected if name == "predicate" else iterable_expected
+            for name in keyword_map
+        }
+        return tuple(positional_expected), keyword_expected
+
+    def _zip_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        if item_expected is None:
+            return None
+        try:
+            item_type = parse_type(item_expected)
+        except ValueError:
+            return None
+        if item_type.kind != TypeKind.TUPLE:
+            return None
+        element_expected = tuple(str(arg) for arg in item_type.args)
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        keyword_map: dict[str, Expr] = {}
+        original_keyword_names: dict[str, str] = {}
+        for name, value in projected_kwargs:
+            normalized_name = self._builtin_call_keyword_aliases("zip").get(name, name)
+            if normalized_name not in {"obj", "strict"} or normalized_name in keyword_map:
+                return None
+            keyword_map[normalized_name] = value
+            original_keyword_names[normalized_name] = name
+        if "obj" in keyword_map and projected_args:
+            return None
+        source_exprs = [*projected_args]
+        if "obj" in keyword_map:
+            source_exprs.append(keyword_map["obj"])
+        if len(source_exprs) != len(element_expected):
+            return None
+        source_expected = [
+            self._iterable_source_expected_annotation(source_expr, expected)
+            for source_expr, expected in zip(source_exprs, element_expected, strict=True)
+        ]
+        positional_expected = tuple(source_expected[: len(projected_args)])
+        keyword_expected = {name: None for name, _ in projected_kwargs}
+        if "obj" in keyword_map:
+            keyword_expected[original_keyword_names["obj"]] = source_expected[-1]
+        if "strict" in keyword_map:
+            keyword_expected[original_keyword_names["strict"]] = "bool"
+        return positional_expected, keyword_expected
+
+    def _iter_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        if item_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 1:
+            return None
+        keyword_map: dict[str, Expr] = {}
+        original_keyword_names: dict[str, str] = {}
+        for name, value in projected_kwargs:
+            normalized_name = self._builtin_call_keyword_aliases("iter").get(name, name)
+            if normalized_name != "obj" or normalized_name in keyword_map:
+                return None
+            keyword_map[normalized_name] = value
+            original_keyword_names[normalized_name] = name
+        if "obj" in keyword_map and projected_args:
+            return None
+        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("obj")
+        if source_expr is None:
+            return None
+        source_expected = self._iterable_source_expected_annotation(source_expr, item_expected)
+        positional_expected = (source_expected,) if projected_args else ()
+        keyword_expected = {name: None for name, _ in projected_kwargs}
+        if "obj" in keyword_map:
+            keyword_expected[original_keyword_names["obj"]] = source_expected
+        return positional_expected, keyword_expected
+
+    def _enumerate_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        item_expected = self._expected_container_element_annotation(expected_return, {TypeKind.ITER})
+        if item_expected is None:
+            return None
+        try:
+            item_type = parse_type(item_expected)
+        except ValueError:
+            return None
+        if item_type.kind != TypeKind.TUPLE or len(item_type.args) != 2:
+            return None
+        index_expected, source_item_expected = (str(arg) for arg in item_type.args)
+        if not self._type_set_assignable_to(TypeSet.of(index_expected), "int64"):
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 2:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if len(keyword_map) != len(projected_kwargs) or any(name not in {"iterable", "start"} for name in keyword_map):
+            return None
+        if "iterable" in keyword_map and projected_args:
+            return None
+        if "start" in keyword_map and len(projected_args) >= 2:
+            return None
+        source_expr = projected_args[0] if projected_args else keyword_map.get("iterable")
+        if source_expr is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("iterable", "start"),
+            projected_args,
+            projected_kwargs,
+            {
+                "iterable": self._iterable_source_expected_annotation(source_expr, source_item_expected),
+                "start": "int64",
+            },
+        )
+
+    def _iterable_bool_reduction_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_bool(expected_return):
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 1:
+            return None
+        keyword_map: dict[str, Expr] = {}
+        original_keyword_names: dict[str, str] = {}
+        for name, value in projected_kwargs:
+            normalized_name = self._builtin_call_keyword_aliases(expr.name).get(name, name)
+            if normalized_name != "obj" or normalized_name in keyword_map:
+                return None
+            keyword_map[normalized_name] = value
+            original_keyword_names[normalized_name] = name
+        if "obj" in keyword_map and projected_args:
+            return None
+        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("obj")
+        if source_expr is None:
+            return None
+        source_expected = self._iterable_source_expected_annotation(source_expr, "bool")
+        positional_expected = (source_expected,) if projected_args else ()
+        keyword_expected = {name: None for name, _ in projected_kwargs}
+        if "obj" in keyword_map:
+            keyword_expected[original_keyword_names["obj"]] = source_expected
+        return positional_expected, keyword_expected
+
+    def _round_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if len(keyword_map) != len(projected_kwargs) or any(name not in {"number", "ndigits"} for name in keyword_map):
+            return None
+        if len(projected_args) > 2:
+            return None
+        if "number" in keyword_map and projected_args:
+            return None
+        if "ndigits" in keyword_map and len(projected_args) >= 2:
+            return None
+        if not projected_args and "number" not in keyword_map:
+            return None
+        has_ndigits = len(projected_args) == 2 or "ndigits" in keyword_map
+        number_expected = self._round_number_expected_annotation(expected_return, has_ndigits=has_ndigits)
+        if number_expected is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("number", "ndigits"),
+            projected_args,
+            projected_kwargs,
+            {"number": number_expected, "ndigits": "int64" if has_ndigits else None},
+        )
+
+    def _round_number_expected_annotation(self, expected_return: str, *, has_ndigits: bool) -> str | None:
+        candidates = [
+            typ
+            for typ in self._numeric_primitive_expected_candidates()
+            if self._expected_accepts_type(
+                expected_return,
+                self._round_result_type(typ, has_ndigits=has_ndigits),
+            )
+        ]
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _pow_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) + len(projected_kwargs) != 3:
+            return None
+        operand_expected = self._pow_mod_operand_expected_annotations(expected_return)
+        if operand_expected is None:
+            return None
+        base_expected, exp_expected, mod_expected = operand_expected
+        return self._call_layout_expected_annotations_from_param_map(
+            ("base", "exp", "mod"),
+            projected_args,
+            projected_kwargs,
+            {"base": base_expected, "exp": exp_expected, "mod": mod_expected},
+        )
+
+    def _pow_mod_operand_expected_annotations(self, expected_return: str) -> tuple[str, str, str] | None:
+        integer_types = self._integer_primitive_expected_candidates()
+        exp_expected = self._type_candidates_expected_annotation(integer_types)
+        base_candidates: set[TypeKey] = set()
+        mod_candidates: set[TypeKey] = set()
+        exp_type = parse_type("int64")
+        for base_type in integer_types:
+            for mod_type in integer_types:
+                result_type = self._pow_mod_result_type(base_type, exp_type, mod_type)
+                if result_type is None or not self._expected_accepts_type(expected_return, result_type):
+                    continue
+                base_candidates.add(base_type)
+                mod_candidates.add(mod_type)
+        base_expected = self._type_candidates_expected_annotation(base_candidates)
+        mod_expected = self._type_candidates_expected_annotation(mod_candidates)
+        if base_expected is None or exp_expected is None or mod_expected is None:
+            return None
+        return base_expected, exp_expected, mod_expected
+
+    def _divmod_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) + len(projected_kwargs) != 2:
+            return None
+        tuple_expected = self._expected_tuple_element_annotations(expected_return, 2)
+        if tuple_expected is None:
+            return None
+        left_expected, right_expected = self._divmod_operand_expected_annotations(*tuple_expected)
+        if left_expected is None or right_expected is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("x", "y"),
+            projected_args,
+            projected_kwargs,
+            {"x": left_expected, "y": right_expected},
+        )
+
+    def _divmod_operand_expected_annotations(
+        self,
+        quotient_expected: str,
+        remainder_expected: str,
+    ) -> tuple[str | None, str | None]:
+        left_candidates: set[TypeKey] = set()
+        right_candidates: set[TypeKey] = set()
+        for left_type in self._integer_primitive_expected_candidates():
+            for right_type in self._integer_primitive_expected_candidates():
+                quotient_type = self._binop_result_type("//", left_type, right_type)
+                remainder_type = self._modulo_result_type(left_type, right_type)
+                if quotient_type is None or remainder_type is None:
+                    continue
+                if not self._expected_accepts_type(quotient_expected, quotient_type):
+                    continue
+                if not self._expected_accepts_type(remainder_expected, remainder_type):
+                    continue
+                left_candidates.add(left_type)
+                right_candidates.add(right_type)
+        return (
+            self._type_candidates_expected_annotation(left_candidates),
+            self._type_candidates_expected_annotation(right_candidates),
+        )
+
+    def _alloc_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        type_expected = self._alloc_type_arg_expected_annotation(expected_return)
+        if type_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("type", "count"),
+            projected_args,
+            projected_kwargs,
+            {"type": type_expected, "count": "int64"},
+        )
+
+    def _alloc_type_arg_expected_annotation(self, expected_return: str) -> str | None:
+        try:
+            expected_type = parse_type(expected_return)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        if not candidates:
+            return None
+        type_object_candidates: list[TypeKey] = []
+        for candidate in candidates:
+            if candidate.kind != TypeKind.REF or not candidate.args:
+                return None
+            type_object_candidates.append(TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],)))
+        return TypeSet.from_iterable(type_object_candidates).to_storage_type()
+
+    def _abs_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        arg_expected = self._abs_argument_expected_annotation(expected_return)
+        if arg_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("obj",),
+            projected_args,
+            projected_kwargs,
+            {"obj": arg_expected},
+        )
+
+    def _abs_argument_expected_annotation(self, expected_return: str) -> str | None:
+        candidates: list[TypeKey] = [
+            typ
+            for typ in self._numeric_primitive_expected_candidates()
+            if self._expected_accepts_type(expected_return, str(typ))
+        ]
+        candidates.extend(self._abs_overload_class_expected_candidates(expected_return))
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _abs_overload_class_expected_candidates(self, expected_return: str) -> tuple[TypeKey, ...]:
+        candidates: list[TypeKey] = []
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            methods = self._lookup_methods(class_def, "__abs__")
+            if not methods:
+                continue
+            if not any(self._method_return_annotation_accepts_expected(method, expected_return) for method in methods):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return tuple(candidates)
+
+    def _method_return_annotation_accepts_expected(self, method: FunctionDef, expected_return: str) -> bool:
+        if method.return_annotation is None:
+            return False
+        if method.type_params and self._annotation_contains_generic(method.return_annotation, set(method.type_params)):
+            return False
+        resolved = self._resolve_annotation(method.return_annotation)
+        if resolved is None:
+            return False
+        try:
+            return self._type_set_assignable_to(TypeSet.from_iterable(self._annotation_members(resolved)), expected_return)
+        except (TypeFlowError, ValueError):
+            return False
+
+    def _direct_primitive_constructor_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        typ = self._direct_primitive_constructor_type(expr.name)
+        if typ is None or not self._expected_accepts_type(expected_return, str(typ)):
+            return None
+        value_expected = self._direct_primitive_constructor_arg_expected_annotation(typ)
+        if value_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if not projected_args and not projected_kwargs:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("value",),
+            projected_args,
+            projected_kwargs,
+            {"value": value_expected},
+        )
+
+    def _direct_primitive_constructor_arg_expected_annotation(self, typ: TypeKey) -> str | None:
+        if typ == parse_type("bool"):
+            candidates = [
+                *self._numeric_primitive_expected_candidates(),
+                *self._bool_overload_class_expected_candidates(),
+            ]
+            return self._type_candidates_expected_annotation(candidates)
+        if typ in _INTEGER_PRIMITIVES or typ in _FLOAT_PRIMITIVES:
+            return self._type_candidates_expected_annotation(self._numeric_primitive_expected_candidates())
+        return None
+
+    def _bool_overload_class_expected_candidates(self) -> tuple[TypeKey, ...]:
+        candidates: list[TypeKey] = []
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            methods = self._lookup_methods(class_def, "__bool__")
+            if not methods:
+                continue
+            if not any(self._method_return_annotation_accepts_expected(method, "bool") for method in methods):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return tuple(candidates)
+
+    def _type_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        subject_expected = self._type_call_subject_expected_annotation(expected_return)
+        if subject_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("obj",),
+            projected_args,
+            projected_kwargs,
+            {"obj": subject_expected},
+        )
+
+    def _type_call_subject_expected_annotation(self, expected_return: str) -> str | None:
+        try:
+            expected_type = parse_type(expected_return)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        if not candidates:
+            return None
+        subject_candidates: list[TypeKey] = []
+        for candidate in candidates:
+            if candidate.kind != TypeKind.TYPE_OBJECT or not candidate.args:
+                return None
+            subject_candidates.extend(type_members_from_storage_type(candidate.args[0]))
+        return TypeSet.from_iterable(subject_candidates).to_storage_type()
+
+    def _numeric_primitive_expected_candidates(self) -> tuple[TypeKey, ...]:
+        return tuple(sorted((*_INTEGER_LIKE_PRIMITIVES, *_FLOAT_PRIMITIVES)))
+
+    def _integer_primitive_expected_candidates(self) -> tuple[TypeKey, ...]:
+        return tuple(sorted(_INTEGER_PRIMITIVES))
+
+    def _type_candidates_expected_annotation(self, candidates: Iterable[TypeKey]) -> str | None:
+        candidates = tuple(candidates)
+        if not candidates:
+            return None
+        return TypeSet.from_iterable(candidates).to_storage_type()
+
+    def _fixed_builtin_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if expr.name == "range":
+            if not self._expected_accepts_type(expected_return, "range"):
+                return None
+            return self._fixed_builtin_param_expected_annotations(
+                expr,
+                ("start", "stop", "step"),
+                {"start": "int64", "stop": "int64", "step": "int64"},
+                required_count=1,
+            )
+        if expr.name == "slice":
+            if not self._expected_accepts_type(expected_return, "slice"):
+                return None
+            bound = "variant[int64, NoneType]"
+            return self._fixed_builtin_param_expected_annotations(
+                expr,
+                ("start", "stop", "step"),
+                {"start": bound, "stop": bound, "step": bound},
+                required_count=1,
+            )
+        if expr.name == "ord":
+            if not self._expected_accepts_type(expected_return, "int64"):
+                return None
+            return self._fixed_builtin_param_expected_annotations(
+                expr,
+                ("value",),
+                {"value": "str"},
+                required_count=1,
+            )
+        if expr.name == "chr":
+            if not self._expected_accepts_type(expected_return, "str"):
+                return None
+            return self._fixed_builtin_param_expected_annotations(
+                expr,
+                ("value",),
+                {"value": "int64"},
+                required_count=1,
+            )
+        return None
+
+    def _print_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "NoneType"):
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        keyword_expected = {
+            name: "variant[str, NoneType]" if name in {"sep", "end"} else None
+            for name, _ in projected_kwargs
+        }
+        if not any(expected is not None for expected in keyword_expected.values()):
+            return None
+        return tuple(None for _ in projected_args), keyword_expected
+
+    def _fixed_builtin_param_expected_annotations(
+        self,
+        expr: Call,
+        param_names: tuple[str, ...],
+        param_expected: dict[str, str | None],
+        *,
+        required_count: int,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        layout = self._call_layout_expected_annotations_from_param_map(
+            param_names,
+            projected_args,
+            projected_kwargs,
+            param_expected,
+        )
+        if layout is None:
+            return None
+        positional_expected, keyword_expected = layout
+        if len(projected_args) + len(projected_kwargs) < required_count:
+            return None
+        return positional_expected, keyword_expected
+
+    def _callable_param_expected_annotations_from_expr(
+        self,
+        expr: Expr,
+        env: TypeEnv,
+        arity: int,
+    ) -> tuple[str, ...] | None:
+        if isinstance(expr, LambdaExpr):
+            params = expr.params
+        elif isinstance(expr, LocalFunctionExpr):
+            params = expr.params
+        else:
+            value = self._static_expected_binding_value_for_expr(expr, env)
+            if value is None or value.storage_type is None:
+                return None
+            try:
+                typ = parse_type(value.storage_type)
+            except ValueError:
+                return None
+            if typ.kind != TypeKind.CALLABLE or len(typ.args) != arity + 1:
+                return None
+            return tuple(str(arg) for arg in typ.args[:-1])
+        if len(params) != arity:
+            return None
+        return tuple(param.annotation or "unknown" for param in params)
+
+    def _callable_expected_annotation(self, params: tuple[str, ...], return_annotation: str) -> str:
+        return f"callable[[{', '.join(params)}], {return_annotation}]"
+
+    def _dict_call_expected_annotations(
+        self,
+        expr: Call,
+        env: TypeEnv,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 1:
+            return None
+        dict_expected = self._expected_dict_entry_annotations(expected_return)
+        if dict_expected is None:
+            return None
+        key_expected, value_expected = dict_expected
+        try:
+            if not self._type_set_assignable_to(TypeSet.of("str"), key_expected):
+                return None
+        except (TypeFlowError, ValueError):
+            return None
+        source_expected = (
+            self._dict_constructor_source_expected_annotation(projected_args[0], env, key_expected, value_expected)
+            if projected_args
+            else None
+        )
+        positional_expected = tuple(source_expected for _ in projected_args)
+        keyword_expected: dict[str, str | None] = {}
+        for name, value in projected_kwargs:
+            is_source_keyword = name == "source" and not projected_args and len(projected_kwargs) == 1
+            keyword_expected[name] = (
+                self._dict_constructor_source_expected_annotation(value, env, key_expected, value_expected)
+                if is_source_keyword
+                else value_expected
+            )
+        if not positional_expected and not any(expected is not None for expected in keyword_expected.values()):
+            return None
+        return positional_expected, keyword_expected
+
+    def _dict_constructor_source_expected_annotation(
+        self,
+        source_expr: Expr,
+        env: TypeEnv,
+        key_expected: str,
+        value_expected: str,
+    ) -> str:
+        if isinstance(source_expr, DictLiteral):
+            return f"dict[{key_expected}, {value_expected}]"
+        source_value = self._static_expected_binding_value_for_expr(source_expr, env)
+        if source_value is not None:
+            source_storage = source_value.storage_type or source_value.type_set.to_storage_type()
+            try:
+                source_type = parse_type(source_storage)
+            except ValueError:
+                source_type = None
+            if source_type is not None and source_type.kind == TypeKind.DICT and len(source_type.args) == 2:
+                return f"dict[{key_expected}, {value_expected}]"
+        pair_expected = f"tuple[{key_expected}, {value_expected}]"
+        return self._iterable_source_expected_annotation(source_expr, pair_expected)
+
+    def _container_constructor_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if any(name != "value" for name in keyword_map):
+            return None
+        if len(projected_args) > 1 or ("value" in keyword_map and projected_args):
+            return None
+        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("value")
+        if source_expr is None:
+            return None
+        source_expected = self._container_constructor_source_expected_annotation(
+            expr.name,
+            expected_return,
+            source_expr,
+        )
+        if source_expected is None:
+            return None
+        positional_expected = tuple(source_expected for _ in projected_args)
+        keyword_expected = {name: source_expected for name in keyword_map}
+        return positional_expected, keyword_expected
+
+    def _container_constructor_source_expected_annotation(
+        self,
+        name: str,
+        expected_return: str,
+        source_expr: Expr,
+    ) -> str | None:
+        if name == "list":
+            element_expected = self._expected_container_element_annotation(expected_return, {TypeKind.LIST})
+            if element_expected is None:
+                return None
+            return self._iterable_source_expected_annotation(source_expr, element_expected)
+        if name == "set":
+            element_expected = self._expected_container_element_annotation(expected_return, {TypeKind.SET})
+            if element_expected is None:
+                return None
+            return self._iterable_source_expected_annotation(source_expr, element_expected)
+        if name == "tuple":
+            return self._tuple_constructor_source_expected_annotation(expected_return, source_expr)
+        return None
+
+    def _iterable_source_expected_annotation(self, source_expr: Expr, element_expected: str) -> str:
+        if isinstance(source_expr, TupleLiteral):
+            return f"tuple[{', '.join(element_expected for _ in source_expr.elements)}]"
+        if isinstance(source_expr, ListLiteral):
+            return f"list[{element_expected}]"
+        if isinstance(source_expr, SetLiteral):
+            return f"set[{element_expected}]"
+        if isinstance(source_expr, DictLiteral):
+            return f"dict[{element_expected}, unknown]"
+        return f"iter[{element_expected}]"
+
+    def _tuple_constructor_source_expected_annotation(self, expected_return: str, source_expr: Expr) -> str | None:
+        literal_elements: tuple[Expr, ...] | None = None
+        if isinstance(source_expr, (TupleLiteral, ListLiteral, SetLiteral)):
+            literal_elements = source_expr.elements
+        if literal_elements is None:
+            return self._expected_tuple_storage_annotation(expected_return)
+        element_expected = self._expected_tuple_element_annotations(expected_return, len(literal_elements))
+        if element_expected is None:
+            return None
+        if isinstance(source_expr, TupleLiteral):
+            return f"tuple[{', '.join(element_expected)}]"
+        joined = self._join_expected_annotations(element_expected)
+        if joined is None:
+            return None
+        if isinstance(source_expr, ListLiteral):
+            return f"list[{joined}]"
+        return f"set[{joined}]"
+
+    def _expected_tuple_storage_annotation(self, expected: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        if not candidates or any(candidate.kind != TypeKind.TUPLE for candidate in candidates):
+            return None
+        return expected
+
+    def _join_expected_annotations(self, annotations: Iterable[str]) -> str | None:
+        try:
+            return TypeSet.from_iterable(parse_type(annotation) for annotation in annotations).to_storage_type()
+        except ValueError:
+            return None
+
+    def _iterable_to_list_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        element_expected = self._expected_container_element_annotation(expected_return, {TypeKind.LIST})
+        if element_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        max_args = 3 if expr.name == "sorted" else 1
+        allowed_keywords = {"obj", "iterable", "key", "reverse"} if expr.name == "sorted" else {"obj", "iterable"}
+        if len(projected_args) > max_args:
+            return None
+        normalized_keywords: list[tuple[str, str, Expr]] = []
+        seen: set[str] = set()
+        for name, value in projected_kwargs:
+            if name not in allowed_keywords:
+                return None
+            normalized = "obj" if name == "iterable" else name
+            if normalized in seen:
+                return None
+            seen.add(normalized)
+            normalized_keywords.append((name, normalized, value))
+        source_expr: Expr | None = projected_args[0] if projected_args else None
+        if any(normalized == "obj" for _, normalized, _ in normalized_keywords):
+            if source_expr is not None:
+                return None
+            source_expr = next(value for _, normalized, value in normalized_keywords if normalized == "obj")
+        if source_expr is None:
+            return None
+        source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
+        positional_expected = [None for _ in projected_args]
+        if projected_args:
+            positional_expected[0] = source_expected
+        key_expected = f"callable[[{element_expected}], unknown]" if expr.name == "sorted" else None
+        if expr.name == "sorted":
+            if len(positional_expected) >= 2:
+                positional_expected[1] = key_expected
+            if len(positional_expected) >= 3:
+                positional_expected[2] = "bool"
+        keyword_expected = {
+            name: source_expected if normalized == "obj" else "bool" if normalized == "reverse" else key_expected if normalized == "key" else None
+            for name, normalized, _ in normalized_keywords
+        }
+        return tuple(positional_expected), keyword_expected
 
     def _call_expected_annotations(
         self,
@@ -1382,21 +2543,33 @@ class TypeFlowEngine:
         kwargs: tuple[tuple[str, Expr], ...],
         kwarg_unpacks: tuple[Expr, ...],
         env: TypeEnv,
+        *,
+        expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
-        if kwarg_unpacks or any(isinstance(arg, StarArg) for arg in args):
+        positional_count = self._projected_positional_arg_count(args)
+        projected_kwargs = self._projected_call_kwargs(kwargs, kwarg_unpacks)
+        if positional_count is None or projected_kwargs is None:
             return None, None
         lookup_name = self._resolve_function_lookup(name)
         if lookup_name is None:
-            return None, None
+            return self._type_object_call_expected_annotations(
+                name,
+                args,
+                projected_kwargs,
+                (),
+                env,
+                expected_return=expected_return,
+            )
         candidates: list[tuple[tuple[str | None, ...], dict[str, str | None]]] = []
         for function in self.functions[lookup_name]:
             expected = self._call_layout_expected_annotations(
                 function,
                 function.params,
-                len(args),
-                kwargs,
+                positional_count,
+                projected_kwargs,
                 args=args,
                 env=env,
+                expected_return=expected_return,
             )
             if expected is not None:
                 candidates.append(expected)
@@ -1404,12 +2577,58 @@ class TypeFlowEngine:
             return None, None
         return candidates[0]
 
+    def _type_object_call_expected_annotations(
+        self,
+        name: str,
+        args: tuple[Expr, ...],
+        kwargs: tuple[tuple[str, Expr], ...],
+        kwarg_unpacks: tuple[Expr, ...],
+        env: TypeEnv,
+        *,
+        expected_return: str | None = None,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
+        if kwarg_unpacks or any(isinstance(arg, StarArg) for arg in args):
+            return None, None
+        type_object = self._type_object_call_target(name, env)
+        if type_object is None:
+            return None, None
+        return self._type_object_constructor_expected_annotations_for_value(
+            name,
+            type_object,
+            args,
+            kwargs,
+            env,
+            expected_return=expected_return,
+        )
+
+    def _type_object_constructor_expected_annotations_for_value(
+        self,
+        name: str,
+        type_object: AbstractValue,
+        args: tuple[Expr, ...],
+        kwargs: tuple[tuple[str, Expr], ...],
+        env: TypeEnv,
+        *,
+        expected_return: str | None = None,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
+        class_names = self._type_object_constructible_class_names(name, type_object)
+        if len(class_names) != 1:
+            return None, None
+        new_expr = NewObject(class_names[0], args, kwargs)
+        if expected_return is not None:
+            expected_expr = self._new_object_expr_with_expected_class(new_expr, expected_return)
+            if expected_expr is not None:
+                new_expr = expected_expr
+        return self._constructor_expected_annotations(new_expr, env)
+
     def _constructor_expected_annotations(
         self,
         expr: NewObject,
         env: TypeEnv,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
-        if expr.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in expr.args):
+        positional_count = self._projected_positional_arg_count(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if positional_count is None or projected_kwargs is None:
             return None, None
         class_name = self._resolve_import_alias_name(expr.class_name)
         class_def = self._lookup_class_by_name(class_name)
@@ -1424,8 +2643,8 @@ class TypeFlowEngine:
             expected = self._call_layout_expected_annotations(
                 candidate,
                 candidate.params[1:],
-                len(expr.args),
-                expr.kwargs,
+                positional_count,
+                projected_kwargs,
                 args=expr.args,
                 env=env,
             )
@@ -1440,8 +2659,20 @@ class TypeFlowEngine:
         expr: MethodCall,
         receiver_value: AbstractValue,
         env: TypeEnv,
+        *,
+        expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
-        if expr.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in expr.args):
+        builtin_expected = self._builtin_method_expected_annotations(
+            expr,
+            receiver_value,
+            env,
+            expected_return=expected_return,
+        )
+        if builtin_expected is not None:
+            return builtin_expected
+        positional_count = self._projected_positional_arg_count(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if positional_count is None or projected_kwargs is None:
             return None, None
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
             return None, None
@@ -1461,16 +2692,409 @@ class TypeFlowEngine:
                 expected = self._call_layout_expected_annotations(
                     method,
                     params,
-                    len(expr.args),
-                    expr.kwargs,
+                    positional_count,
+                    projected_kwargs,
                     args=expr.args,
                     env=env,
+                    expected_return=expected_return,
                 )
                 if expected is not None:
                     candidates.append(expected)
         if len(candidates) != 1:
             return None, None
         return candidates[0]
+
+    def _builtin_method_expected_annotations(
+        self,
+        expr: MethodCall,
+        receiver_value: AbstractValue,
+        env: TypeEnv,
+        *,
+        expected_return: str | None = None,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if expr.method_name == "update" and self._receiver_has_only_dict_types(receiver_value):
+            return self._dict_update_method_expected_annotations(expr, receiver_value, env)
+        if expr.method_name == "fromkeys" and self._is_dict_type_object_value(receiver_value):
+            return self._dict_fromkeys_method_expected_annotations(expr, expected_return)
+        if expr.method_name == "join" and self._receiver_has_only_str_types(receiver_value):
+            return self._single_iterable_source_method_expected_annotations(expr, "str")
+        if expr.method_name == "extend" and self._receiver_has_only_list_types(receiver_value):
+            return self._iterable_source_method_expected_annotations(expr, receiver_value, TypeKind.LIST)
+        if expr.method_name in {
+            "update",
+            "intersection_update",
+            "difference_update",
+            "symmetric_difference_update",
+            "union",
+            "intersection",
+            "difference",
+            "symmetric_difference",
+            "issubset",
+            "issuperset",
+            "isdisjoint",
+        } and self._receiver_has_only_set_types(receiver_value):
+            return self._iterable_source_method_expected_annotations(expr, receiver_value, TypeKind.SET)
+        if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        signature = self._builtin_method_keyword_signature(receiver_value, expr.method_name)
+        if signature is None:
+            return None
+        param_names, _ = signature
+        param_expected = self._builtin_method_param_expected_annotations(
+            receiver_value,
+            expr.method_name,
+            expected_return=expected_return,
+        )
+        if not param_expected:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            param_names,
+            projected_args,
+            projected_kwargs,
+            param_expected,
+        )
+
+    def _dict_fromkeys_method_expected_annotations(
+        self,
+        expr: MethodCall,
+        expected_return: str | None,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        dict_expected = self._expected_dict_entry_annotations(expected_return) if expected_return is not None else None
+        if dict_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None or len(projected_args) > 2:
+            return None
+        param_names = ("iterable", "value")
+        supplied: dict[str, Expr] = {}
+        for index, arg in enumerate(projected_args):
+            supplied[param_names[index]] = arg
+        for name, value in projected_kwargs:
+            if name not in param_names or name in supplied:
+                return None
+            supplied[name] = value
+        iterable_expr = supplied.get("iterable")
+        if iterable_expr is None:
+            return None
+        key_expected, value_expected = dict_expected
+        source_expected = self._iterable_source_expected_annotation(iterable_expr, key_expected)
+        return self._call_layout_expected_annotations_from_param_map(
+            param_names,
+            projected_args,
+            projected_kwargs,
+            {"iterable": source_expected, "value": value_expected},
+        )
+
+    def _dict_update_method_expected_annotations(
+        self,
+        expr: MethodCall,
+        receiver_value: AbstractValue,
+        env: TypeEnv,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 1:
+            return None
+        entry_expected = self._dict_receiver_expected_entry_annotations(receiver_value)
+        if entry_expected is None:
+            return None
+        key_expected, value_expected = entry_expected
+        source_expected = (
+            self._dict_constructor_source_expected_annotation(projected_args[0], env, key_expected, value_expected)
+            if projected_args
+            else None
+        )
+        positional_expected = tuple(source_expected for _ in projected_args)
+        keyword_expected: dict[str, str | None] = {}
+        for name, value in projected_kwargs:
+            is_source_keyword = name == "source" and not projected_args and len(projected_kwargs) == 1
+            keyword_expected[name] = (
+                self._dict_constructor_source_expected_annotation(value, env, key_expected, value_expected)
+                if is_source_keyword
+                else value_expected
+            )
+        if not positional_expected and not any(expected is not None for expected in keyword_expected.values()):
+            return None
+        return positional_expected, keyword_expected
+
+    def _iterable_source_method_expected_annotations(
+        self,
+        expr: MethodCall,
+        receiver_value: AbstractValue,
+        container_kind: TypeKind,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        element_expected = self._receiver_single_container_element_annotation(receiver_value, container_kind)
+        if element_expected is None:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if len(keyword_map) != len(projected_kwargs) or any(name != "iterable" for name in keyword_map):
+            return None
+        if "iterable" in keyword_map and projected_args:
+            return None
+        if container_kind == TypeKind.LIST and len(projected_args) > 1:
+            return None
+        positional_expected = tuple(
+            self._iterable_source_expected_annotation(arg, element_expected)
+            for arg in projected_args
+        )
+        keyword_expected = {
+            name: self._iterable_source_expected_annotation(value, element_expected)
+            for name, value in keyword_map.items()
+        }
+        if not positional_expected and not keyword_expected:
+            return None
+        return positional_expected, keyword_expected
+
+    def _single_iterable_source_method_expected_annotations(
+        self,
+        expr: MethodCall,
+        element_expected: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 1:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if len(keyword_map) != len(projected_kwargs) or any(name != "iterable" for name in keyword_map):
+            return None
+        if "iterable" in keyword_map and projected_args:
+            return None
+        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("iterable")
+        if source_expr is None:
+            return None
+        source_expected = self._iterable_source_expected_annotation(source_expr, element_expected)
+        positional_expected = (source_expected,) if projected_args else ()
+        keyword_expected = {
+            name: source_expected
+            for name in keyword_map
+        }
+        return positional_expected, keyword_expected
+
+    def _receiver_single_container_element_annotation(
+        self,
+        receiver_value: AbstractValue,
+        container_kind: TypeKind,
+    ) -> str | None:
+        element_types: list[TypeKey] = []
+        for typ in receiver_value.type_set.members:
+            if typ.kind != container_kind or not typ.args:
+                return None
+            storage_element = self._single_container_element_storage(receiver_value, container_kind)
+            if storage_element is not None:
+                try:
+                    element_types.extend(type_members_from_storage_type(storage_element))
+                except ValueError:
+                    return storage_element
+                continue
+            element_types.append(typ.args[0])
+        if not element_types:
+            return None
+        return TypeSet.from_iterable(element_types).to_storage_type()
+
+    def _dict_receiver_expected_value_annotation(self, receiver_value: AbstractValue) -> str | None:
+        entry_expected = self._dict_receiver_expected_entry_annotations(receiver_value)
+        if entry_expected is None:
+            return None
+        return entry_expected[1]
+
+    def _dict_receiver_expected_entry_annotations(self, receiver_value: AbstractValue) -> tuple[str, str] | None:
+        key_types: list[TypeKey] = []
+        value_types: list[TypeKey] = []
+        for typ in receiver_value.type_set.members:
+            if typ.kind != TypeKind.DICT or len(typ.args) != 2:
+                return None
+            key_type, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
+            key_types.append(key_type)
+            value_types.append(value_type)
+        if not key_types or not value_types:
+            return None
+        return TypeSet.from_iterable(key_types).to_storage_type(), TypeSet.from_iterable(value_types).to_storage_type()
+
+    def _call_layout_expected_annotations_from_param_map(
+        self,
+        param_names: tuple[str, ...],
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        param_expected: dict[str, str | None],
+    ) -> tuple[tuple[str | None, ...], dict[str, str | None]] | None:
+        if len(projected_args) > len(param_names):
+            return None
+        name_to_index = {name: index for index, name in enumerate(param_names)}
+        supplied: set[str] = set()
+        positional_expected: list[str | None] = []
+        for index, _ in enumerate(projected_args):
+            name = param_names[index]
+            supplied.add(name)
+            positional_expected.append(param_expected.get(name))
+        keyword_expected: dict[str, str | None] = {}
+        for name, _ in projected_kwargs:
+            if name in supplied:
+                return None
+            if name not in name_to_index:
+                return None
+            supplied.add(name)
+            keyword_expected[name] = param_expected.get(name)
+        return tuple(positional_expected), keyword_expected
+
+    def _builtin_method_param_expected_annotations(
+        self,
+        receiver_value: AbstractValue,
+        method_name: str,
+        *,
+        expected_return: str | None = None,
+    ) -> dict[str, str | None] | None:
+        merged: dict[str, str | None] = {}
+        saw_expected = False
+        for typ in self._method_receiver_dispatch_types(receiver_value):
+            expected = self._builtin_method_param_expected_annotations_for_type(
+                receiver_value,
+                typ,
+                method_name,
+                expected_return=expected_return,
+            )
+            if expected is None:
+                return None
+            for name, annotation in expected.items():
+                existing = merged.get(name)
+                if existing is not None and annotation is not None and existing != annotation:
+                    return None
+                if name in merged and merged[name] != annotation:
+                    return None
+                merged[name] = annotation
+                saw_expected = saw_expected or annotation is not None
+        return merged if saw_expected else None
+
+    def _builtin_method_param_expected_annotations_for_type(
+        self,
+        receiver_value: AbstractValue,
+        typ: TypeKey,
+        method_name: str,
+        *,
+        expected_return: str | None = None,
+    ) -> dict[str, str | None] | None:
+        contains_expected = self._builtin_contains_value_expected_annotation(receiver_value, typ)
+        if method_name == "contains" and contains_expected is not None:
+            return {"value": contains_expected}
+        if typ == parse_type("str"):
+            if method_name in {
+                "__str__",
+                "codepoint_len",
+                "grapheme_len",
+                "lower",
+                "upper",
+                "casefold",
+                "capitalize",
+                "title",
+                "swapcase",
+                *_STR_PREDICATE_METHODS,
+            }:
+                return {}
+            if method_name == "startswith":
+                return {"prefix": "str", "start": "int64", "end": "int64"}
+            if method_name == "endswith":
+                return {"suffix": "str", "start": "int64", "end": "int64"}
+            if method_name in {"find", "rfind", "index", "rindex", "count"}:
+                return {"sub": "str", "start": "int64", "end": "int64"}
+            if method_name == "replace":
+                return {"old": "str", "new": "str", "count": "int64"}
+            if method_name in {"center", "ljust", "rjust"}:
+                return {"width": "int64", "fillchar": "str"}
+            if method_name == "zfill":
+                return {"width": "int64"}
+            if method_name == "expandtabs":
+                return {"tabsize": "int64"}
+            if method_name in {"strip", "lstrip", "rstrip"}:
+                return {"chars": "str"}
+            if method_name == "removeprefix":
+                return {"prefix": "str"}
+            if method_name == "removesuffix":
+                return {"suffix": "str"}
+            if method_name in {"split", "rsplit"}:
+                return {"sep": "str", "maxsplit": "int64"}
+            if method_name == "splitlines":
+                return {"keepends": "bool"}
+            if method_name in {"partition", "rpartition"}:
+                return {"sep": "str"}
+            if method_name in {"byte_at", "codepoint_at"}:
+                return {"index": "int64"}
+            if method_name == "byte_slice":
+                return {"start": "int64", "stop": "int64"}
+            return {}
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
+            element = self._single_container_element_storage(receiver_value, typ.kind) or str(typ.args[0])
+            if method_name in {"append", "remove", "index", "count"}:
+                return {"value": element}
+            if method_name == "insert":
+                return {"index": "int64", "value": element}
+            if method_name == "pop":
+                return {"index": "int64"}
+            if method_name == "sort":
+                return {"key": f"callable[[{element}], unknown]", "reverse": "bool"}
+            return {}
+        if typ.kind == TypeKind.TUPLE:
+            element = TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"
+            if method_name in {"index", "count"}:
+                return {"value": element, "start": "int64", "end": "int64"} if method_name == "index" else {"value": element}
+            return {}
+        if typ.kind == TypeKind.ARRAY and typ.args:
+            element = str(typ.args[0])
+            if method_name == "index":
+                return {"value": element, "start": "int64", "end": "int64"}
+            if method_name == "count":
+                return {"value": element}
+            return {}
+        if typ == parse_type("range") and method_name in {"index", "count"}:
+            return {"value": "int64"}
+        if typ.kind == TypeKind.DICT and len(typ.args) == 2:
+            key_type, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
+            key = str(key_type)
+            value = str(value_type)
+            if method_name in {"get", "pop"}:
+                return {"key": key, "default": expected_return}
+            if method_name == "setdefault":
+                return {"key": key, "default": value}
+            if method_name == "remove":
+                return {"key": key}
+            return {}
+        if typ.kind == TypeKind.SET and typ.args:
+            element = self._single_container_element_storage(receiver_value, TypeKind.SET) or str(typ.args[0])
+            if method_name in {"add", "remove", "discard"}:
+                return {"value": element}
+            return {}
+        return {}
+
+    def _builtin_contains_value_expected_annotation(self, receiver_value: AbstractValue, typ: TypeKey) -> str | None:
+        if typ == parse_type("str"):
+            return "str"
+        if typ == parse_type("range"):
+            return "int64"
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ITER, TypeKind.ARRAY} and typ.args:
+            if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
+                return self._single_container_element_storage(receiver_value, typ.kind) or str(typ.args[0])
+            return str(typ.args[0])
+        if typ.kind == TypeKind.TUPLE:
+            return TypeSet.from_iterable(typ.args).to_storage_type() if typ.args else "never"
+        if typ.kind == TypeKind.DICT and len(typ.args) == 2:
+            key_type, _ = self._dict_receiver_key_value_types(receiver_value, typ)
+            return str(key_type)
+        if typ.kind in {TypeKind.DICT_KEYS, TypeKind.DICT_VALUES} and typ.args:
+            return str(typ.args[0])
+        if typ.kind == TypeKind.DICT_ITEMS and len(typ.args) == 2:
+            return f"tuple[{typ.args[0]}, {typ.args[1]}]"
+        return None
 
     def _call_layout_expected_annotations(
         self,
@@ -1481,6 +3105,7 @@ class TypeFlowEngine:
         *,
         args: tuple[Expr, ...] = (),
         env: TypeEnv | None = None,
+        expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...], dict[str, str | None]] | None:
         if any(param.is_args or param.is_kwargs for param in params):
             return None
@@ -1501,6 +3126,7 @@ class TypeFlowEngine:
             if param.name not in supplied and param.default is None:
                 return None
         generic_bindings = self._generic_expected_bindings_from_static_args(function, params, args, kwargs, env)
+        self._bind_expected_generics_from_return_annotation(function, expected_return, generic_bindings)
         positional_expected = tuple(
             self._function_param_expected_annotation(function, param, generic_bindings)
             for param in params[:positional_count]
@@ -1510,6 +3136,31 @@ class TypeFlowEngine:
             for name in keyword_expected
         }
         return positional_expected, keyword_expected
+
+    def _bind_expected_generics_from_return_annotation(
+        self,
+        function: FunctionDef,
+        expected_return: str | None,
+        bindings: dict[str, TypeSet],
+    ) -> None:
+        if expected_return is None or not function.type_params or function.return_annotation is None:
+            return
+        type_params = set(function.type_params)
+        previous_module = self.current_module
+        if function.module is not None:
+            self.current_module = function.module
+        try:
+            if not self._annotation_contains_generic(function.return_annotation, type_params):
+                return
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(function.return_annotation, module=self.current_module)
+            )
+            expected_members = TypeSet.from_iterable(self._annotation_members(expected_return))
+            self._bind_generic_annotation(pattern, expected_members, type_params, bindings)
+        except (TypeFlowError, ValueError):
+            return
+        finally:
+            self.current_module = previous_module
 
     def _generic_expected_bindings_from_static_args(
         self,
@@ -2052,10 +3703,11 @@ class TypeFlowEngine:
         self,
         kwarg_unpack: Expr,
         env: TypeEnv,
+        keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
         source_expr = _kwstar_value(kwarg_unpack)
         if isinstance(source_expr, DictLiteral):
-            return self._infer_static_kwarg_unpack_literal_for_statement(source_expr, env)
+            return self._infer_static_kwarg_unpack_literal_for_statement(source_expr, env, keyword_expected)
         value, env = self._infer_expr_for_statement(source_expr, env)
         expanded = self._expand_kwstar_arg(value)
         literal_exprs = self._kwstar_literal_value_exprs(source_expr)
@@ -2065,6 +3717,7 @@ class TypeFlowEngine:
         self,
         source_expr: DictLiteral,
         env: TypeEnv,
+        keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
         current = env
         entries: list[tuple[AbstractValue, AbstractValue]] = []
@@ -2075,7 +3728,16 @@ class TypeFlowEngine:
                 value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(value_expr, current)
                 stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
             else:
-                value, current = self._infer_expr_for_statement(value_expr, current)
+                expected = (
+                    keyword_expected.get(key_value.const_value)
+                    if keyword_expected is not None and isinstance(key_value.const_value, str)
+                    else None
+                )
+                value, current = (
+                    self._infer_expr_for_statement_with_expected(value_expr, current, expected)
+                    if expected is not None
+                    else self._infer_expr_for_statement(value_expr, current)
+                )
                 stable_expr = value_expr
             entries.append((key_value, value))
             if isinstance(key_value.const_value, str):
@@ -2285,6 +3947,8 @@ class TypeFlowEngine:
         )
 
     def _transfer_stmt(self, stmt: Stmt, env: TypeEnv) -> _BlockResult:
+        if isinstance(stmt, Pass):
+            return _BlockResult(env)
         if isinstance(stmt, VarDecl):
             return _BlockResult(self._declare(stmt, env))
         if isinstance(stmt, Assign):
@@ -2312,6 +3976,8 @@ class TypeFlowEngine:
         raise TypeFlowError(f"unsupported statement: {stmt!r}")
 
     def _transfer_linear_stmt(self, stmt: Stmt, env: TypeEnv) -> TypeEnv:
+        if isinstance(stmt, Pass):
+            return env
         if isinstance(stmt, VarDecl):
             return self._declare(stmt, env)
         if isinstance(stmt, Assign):
@@ -2443,10 +4109,19 @@ class TypeFlowEngine:
 
     def _transfer_edge(self, edge: object, env: TypeEnv) -> TypeEnv:
         stop_iteration_expr = getattr(edge, "stop_iteration_expr", None)
-        if stop_iteration_expr is not None and not self._stop_iteration_carrier_may_raise_stop_iteration(stop_iteration_expr, env):
+        stop_iteration_condition = getattr(edge, "stop_iteration_condition", False)
+        if stop_iteration_expr is not None and not self._stop_iteration_edge_may_raise_stop_iteration(
+            stop_iteration_expr,
+            env,
+            condition=stop_iteration_condition,
+        ):
             return TypeEnv.unreachable()
         if stop_iteration_expr is not None:
-            env = self._apply_stop_iteration_prefix_effects(stop_iteration_expr, env)
+            env = self._apply_stop_iteration_edge_prefix_effects(
+                stop_iteration_expr,
+                env,
+                condition=stop_iteration_condition,
+            )
             if not env.reachable:
                 return env
         env = self._transfer_exception_edge(edge, env)
@@ -2804,6 +4479,7 @@ class TypeFlowEngine:
         positional_expected, keyword_expected = self._invoke_expected_annotations(
             callable_value,
             expr,
+            current,
             expected_return=expected_return,
         )
         args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
@@ -2814,6 +4490,33 @@ class TypeFlowEngine:
             positional_expected=positional_expected,
             keyword_expected=keyword_expected,
         )
+        if expected_return is not None:
+            constructor_expr = self._type_object_constructor_expr_for_expected_value(
+                self._type_object_value_name(callable_value),
+                callable_value,
+                expected_return,
+            )
+            if constructor_expr is not None:
+                call_site = f"invoke:{id(expr)}"
+                value = self._infer_new_object_with_values(
+                    constructor_expr,
+                    args,
+                    kwargs,
+                    current,
+                    arg_exprs,
+                    kwarg_exprs,
+                    allocation_site_key=("type-object-invoke", call_site, constructor_expr.class_name),
+                )
+                current = self._apply_constructor_effects(
+                    constructor_expr,
+                    value,
+                    arg_exprs,
+                    kwarg_exprs,
+                    args,
+                    kwargs,
+                    current,
+                )
+                return value, current
         value = self._infer_invoke_with_values(
             callable_value,
             args,
@@ -2855,8 +4558,108 @@ class TypeFlowEngine:
             return self._infer_local_function(expr, env, self._expected_callable_type(expected)), env
         if isinstance(expr, Invoke):
             return self._infer_invoke_for_statement(expr, env, expected_return=expected)
+        if isinstance(expr, NewObject):
+            expected_expr = self._new_object_expr_with_expected_class(expr, expected)
+            if expected_expr is not None:
+                return self._infer_new_object_for_statement(expected_expr, env)
+        if isinstance(expr, RefOf) and not isinstance(expr.target, (Name, FieldAccess, IndexAccess)):
+            target_expected = (
+                self._resolve_annotation(expr.target_type)
+                if expr.target_type is not None
+                else self._ref_of_target_expected_annotation(expected, expr.kind)
+            )
+            if target_expected is not None:
+                value, current = self._infer_expr_for_statement_with_expected(expr.target, env, target_expected)
+                return self._infer_rvalue_ref_of_with_value(expr, value), current
+        if isinstance(expr, Deref):
+            ref_expected = self._deref_ref_expected_annotation(expected)
+            ref_value, current = self._infer_expr_for_statement_with_expected(expr.ref, env, ref_expected)
+            return self._deref_value(ref_value, current), current
+        if isinstance(expr, TypeOf):
+            subject_expected = self._typeof_subject_expected_annotation(expected)
+            if subject_expected is not None:
+                value, current = self._infer_expr_for_statement_with_expected(expr.expr, env, subject_expected)
+                return self._type_of_value(value, current), current
+        if (
+            isinstance(expr, Call)
+            and expr.name == "type"
+            and len(expr.args) == 1
+            and not expr.kwargs
+            and not expr.kwarg_unpacks
+        ):
+            subject_expected = self._typeof_subject_expected_annotation(expected)
+            if subject_expected is not None:
+                value, current = self._infer_expr_for_statement_with_expected(expr.args[0], env, subject_expected)
+                return self._type_of_value(value, current), current
+        if isinstance(expr, Call):
+            value = self._infer_call_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+        if isinstance(expr, MethodCall):
+            value = self._infer_method_call_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+        if isinstance(expr, FieldAccess):
+            value = self._infer_field_access_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+        if isinstance(expr, UnaryOp):
+            operand_expected = self._unary_operand_expected_annotation(expr.op, expected)
+            if operand_expected is not None:
+                operand, current = self._infer_expr_for_statement_with_expected(expr.operand, env, operand_expected)
+                operand = self._read_cref_value(operand, current)
+                value = self._infer_unaryop(expr.op, operand)
+                current = self._apply_unaryop_effects(
+                    expr.op,
+                    expr.operand,
+                    operand,
+                    current,
+                    call_site=f"unaryop:{id(expr)}",
+                )
+                return value, current
+        if isinstance(expr, BinOp):
+            value = self._infer_typeof_comparison_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+            value = self._infer_binop_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+        if isinstance(expr, VariantCons):
+            value_expected = self._variant_cons_value_expected_annotation(expr)
+            if value_expected is not None:
+                value, current = self._infer_expr_for_statement_with_expected(expr.value, env, value_expected)
+                return self._infer_variant_cons(expr, value), current
+        if isinstance(expr, UnsafeCast):
+            target = self._resolve_annotation(expr.target_type)
+            if target is not None:
+                value, current = self._infer_expr_for_statement_with_expected(expr.value, env, target)
+                return self._infer_unsafe_cast(expr, value), current
+        if isinstance(expr, IsInstance):
+            value = self._infer_isinstance_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+        if isinstance(expr, TypeIs):
+            value = self._infer_type_is_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+        if isinstance(expr, LiteralPatternMatch):
+            value = self._infer_literal_pattern_match_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+        if isinstance(expr, TuplePatternMatch):
+            value = self._infer_tuple_pattern_match_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
+        if isinstance(expr, ClassPatternMatch):
+            value = self._infer_class_pattern_match_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
         if isinstance(expr, ConditionalExpr):
             return self._infer_conditional_expr_for_statement_with_expected(expr, env, expected)
+        if isinstance(expr, IndexAccess):
+            value = self._infer_static_index_access_for_statement_with_expected(expr, env, expected)
+            if value is not None:
+                return value
         if isinstance(expr, TupleLiteral):
             element_expected = self._expected_tuple_element_annotations(expected, len(expr.elements))
             if element_expected is not None:
@@ -2886,6 +4689,19 @@ class TypeFlowEngine:
                     )
                     element_values.append(element_value)
                 return self._list_literal_from_values(expr, element_values, env=current), current
+        if isinstance(expr, ArrayLiteral):
+            element_expected = self._expected_container_element_annotation(expected, {TypeKind.ARRAY})
+            if element_expected is not None:
+                current = env
+                element_values: list[AbstractValue] = []
+                for element in expr.elements:
+                    element_value, current = self._infer_expr_for_statement_with_expected(
+                        element,
+                        current,
+                        element_expected,
+                    )
+                    element_values.append(element_value)
+                return self._array_literal_from_values(expr, tuple(element_values), env=current), current
         if isinstance(expr, SetLiteral):
             element_expected = self._expected_container_element_annotation(expected, {TypeKind.SET})
             if element_expected is not None:
@@ -2944,6 +4760,829 @@ class TypeFlowEngine:
         value = true_value.join(false_value, max_members=self.max_variant_members)
         out = true_out.join(false_out, max_members=self.max_variant_members)
         return value, out
+
+    def _infer_field_access_for_statement_with_expected(
+        self,
+        expr: FieldAccess,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        receiver_expected = self._field_access_receiver_expected_annotation(expr, env, expected)
+        if receiver_expected is None:
+            return None
+        receiver, current = self._infer_expr_for_statement_with_expected(expr.receiver, env, receiver_expected)
+        value = self._field_access_with_value(expr, receiver, current)
+        return value, current
+
+    def _field_access_receiver_expected_annotation(
+        self,
+        expr: FieldAccess,
+        env: TypeEnv,
+        expected: str,
+    ) -> str | None:
+        class_name = self._constructor_receiver_candidate_class_name(expr.receiver, env)
+        if class_name is None:
+            return None
+        class_def = self._lookup_class_by_name(class_name)
+        if (
+            class_def is None
+            or not class_def.type_params
+            or self._class_type_name_has_explicit_args(class_name, class_def)
+        ):
+            return None
+        field = self._lookup_field(class_def, expr.field_name)
+        if field is None:
+            return None
+        type_params = set(class_def.type_params)
+        previous_module = self.current_module
+        if class_def.module is not None:
+            self.current_module = class_def.module
+        try:
+            if not self._annotation_contains_generic(field.annotation, type_params):
+                return None
+            expected_members = TypeSet.from_iterable(self._annotation_members(expected))
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(field.annotation, module=class_def.module or self.current_module)
+            )
+            bindings: dict[str, TypeSet] = {}
+            if not self._bind_generic_annotation(pattern, expected_members, type_params, bindings):
+                return None
+        except (TypeFlowError, ValueError):
+            return None
+        finally:
+            self.current_module = previous_module
+        storage_bindings = {
+            name: bindings[name].to_storage_type()
+            for name in class_def.type_params
+            if name in bindings
+        }
+        if len(storage_bindings) != len(class_def.type_params):
+            return None
+        try:
+            self._check_class_type_arg_bounds(class_def, storage_bindings, len(class_def.type_params))
+        except TypeFlowError:
+            return None
+        return self._closed_class_value_name(
+            self._canonical_class_value_name(class_name, class_def),
+            class_def,
+            storage_bindings,
+        )
+
+    def _constructor_receiver_candidate_class_name(self, receiver: Expr, env: TypeEnv) -> str | None:
+        if isinstance(receiver, NewObject):
+            return self._resolve_import_alias_name(receiver.class_name)
+        if isinstance(receiver, Call):
+            if receiver.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in receiver.args):
+                return None
+            type_object = self._type_object_call_target(receiver.name, env)
+            if type_object is None:
+                return None
+            class_names = self._type_object_constructible_class_names(receiver.name, type_object)
+            if len(class_names) != 1:
+                return None
+            return class_names[0]
+        if isinstance(receiver, Invoke):
+            if receiver.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in receiver.args):
+                return None
+            type_object = self._static_expected_binding_value_for_expr(receiver.callable_expr, env)
+            if type_object is None or not self._is_type_object_value(type_object):
+                return None
+            class_names = self._type_object_constructible_class_names(
+                self._type_object_value_name(type_object),
+                type_object,
+            )
+            if len(class_names) != 1:
+                return None
+            return class_names[0]
+        return None
+
+    def _infer_static_index_access_for_statement_with_expected(
+        self,
+        expr: IndexAccess,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        value = self._infer_static_slice_access_for_statement_with_expected(expr, env, expected)
+        if value is not None:
+            return value
+        if isinstance(expr.receiver, DictLiteral):
+            return self._infer_static_dict_index_access_for_statement_with_expected(expr, env, expected)
+        position = self._static_int_index_position(expr.index, env)
+        if position is None:
+            return None
+        if not isinstance(expr.receiver, (TupleLiteral, ListLiteral)):
+            return None
+        elements = expr.receiver.elements
+        normalized = position + len(elements) if position < 0 else position
+        if normalized < 0 or normalized >= len(elements):
+            return None
+        current = env
+        element_values: list[AbstractValue] = []
+        for index, element in enumerate(elements):
+            if index == normalized:
+                element_value, current = self._infer_expr_for_statement_with_expected(element, current, expected)
+            else:
+                element_value, current = self._infer_expr_for_statement(element, current)
+            element_values.append(element_value)
+        receiver = (
+            self._tuple_literal_from_values(element_values, env=current)
+            if isinstance(expr.receiver, TupleLiteral)
+            else self._list_literal_from_values(expr.receiver, element_values, env=current)
+        )
+        index_value, current = self._infer_expr_for_statement(expr.index, current)
+        value = self._index_access_with_values(expr, receiver, index_value, current)
+        return self._reject_deallocated_region_value(value, current, "index access"), current
+
+    def _infer_static_slice_access_for_statement_with_expected(
+        self,
+        expr: IndexAccess,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if not isinstance(expr.receiver, (TupleLiteral, ListLiteral)):
+            return None
+        slice_expr = self._static_slice_expr_for_expected_context(expr.index, env)
+        if slice_expr is None:
+            return None
+        selected = self._static_slice_selected_indices(len(expr.receiver.elements), slice_expr)
+        if selected is None:
+            return None
+        expected_by_index = self._static_slice_receiver_expected_annotations(
+            expr.receiver,
+            selected,
+            expected,
+        )
+        if expected_by_index is None:
+            return None
+        current = env
+        element_values: list[AbstractValue] = []
+        for index, element in enumerate(expr.receiver.elements):
+            element_expected = expected_by_index.get(index)
+            if element_expected is None:
+                element_value, current = self._infer_expr_for_statement(element, current)
+            else:
+                element_value, current = self._infer_expr_for_statement_with_expected(element, current, element_expected)
+            element_values.append(element_value)
+        receiver = (
+            self._tuple_literal_from_values(element_values, env=current)
+            if isinstance(expr.receiver, TupleLiteral)
+            else self._list_literal_from_values(expr.receiver, element_values, env=current)
+        )
+        index_value, current = self._infer_expr_for_statement(expr.index, current)
+        value = self._index_access_with_values(expr, receiver, index_value, current)
+        value = self._static_slice_result_with_expected(value, expected)
+        return self._reject_deallocated_region_value(value, current, "index access"), current
+
+    def _static_slice_result_with_expected(self, value: AbstractValue, expected: str) -> AbstractValue:
+        try:
+            expected_members = self._annotation_members(expected)
+        except TypeFlowError:
+            return value
+        if not expected_members or any(member.kind not in {TypeKind.LIST, TypeKind.ILIST, TypeKind.TUPLE} for member in expected_members):
+            return value
+        expected_set = TypeSet.from_iterable(expected_members)
+        return replace(
+            value,
+            type_set=expected_set,
+            storage_type=expected_set.to_storage_type(),
+            current_type=next(iter(expected_set.members)) if expected_set.is_singleton else None,
+        )
+
+    def _static_slice_expr_for_expected_context(self, index_expr: Expr, env: TypeEnv) -> SliceExpr | None:
+        slice_expr = index_expr if isinstance(index_expr, SliceExpr) else None
+        if slice_expr is None:
+            index_value = self._static_expected_binding_value_for_expr(index_expr, env)
+            if isinstance(index_value, AbstractValue) and isinstance(index_value.const_value, SliceExpr):
+                slice_expr = index_value.const_value
+        if slice_expr is None or not self._slice_has_constant_bounds(slice_expr):
+            return None
+        if self._static_slice_step_is_zero(slice_expr):
+            return None
+        return slice_expr
+
+    def _static_slice_selected_indices(self, length: int, slice_expr: SliceExpr) -> tuple[int, ...] | None:
+        if not self._slice_has_constant_bounds(slice_expr):
+            return None
+        try:
+            return tuple(range(length)[slice(_slice_const(slice_expr.start), _slice_const(slice_expr.stop), _slice_const(slice_expr.step))])
+        except ValueError:
+            return None
+
+    def _static_slice_receiver_expected_annotations(
+        self,
+        receiver: TupleLiteral | ListLiteral,
+        selected: tuple[int, ...],
+        expected: str,
+    ) -> dict[int, str] | None:
+        if isinstance(receiver, ListLiteral):
+            element_expected = self._expected_container_element_annotation(
+                expected,
+                {TypeKind.LIST, TypeKind.ILIST},
+            )
+            if element_expected is None:
+                return None
+            return {index: element_expected for index in selected}
+        element_expected = self._expected_tuple_element_annotations(expected, len(selected))
+        if element_expected is None:
+            return None
+        return {index: annotation for index, annotation in zip(selected, element_expected, strict=True)}
+
+    def _infer_static_dict_index_access_for_statement_with_expected(
+        self,
+        expr: IndexAccess,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if not isinstance(expr.receiver, DictLiteral):
+            return None
+        target = self._static_dict_literal_target_entry_index(expr.receiver, expr.index, env)
+        if target is None:
+            return None
+        current = env
+        entries: list[tuple[AbstractValue, AbstractValue]] = []
+        for index, (key_expr, value_expr) in enumerate(expr.receiver.entries):
+            key_value, current = self._infer_expr_for_statement(key_expr, current)
+            if index == target:
+                value, current = self._infer_expr_for_statement_with_expected(value_expr, current, expected)
+            else:
+                value, current = self._infer_expr_for_statement(value_expr, current)
+            entries.append((key_value, value))
+        receiver = self._dict_literal_from_values(expr.receiver, entries, env=current)
+        index_value, current = self._infer_expr_for_statement(expr.index, current)
+        value = self._index_access_with_values(expr, receiver, index_value, current)
+        return self._reject_deallocated_region_value(value, current, "index access"), current
+
+    def _static_dict_literal_target_entry_index(
+        self,
+        literal: DictLiteral,
+        index_expr: Expr,
+        env: TypeEnv,
+    ) -> int | None:
+        index_value = self._static_expected_binding_value_for_expr(index_expr, env)
+        if index_value is None or not _is_static_dict_key(index_value.const_value):
+            return None
+        target = None
+        for position, (key_expr, _) in enumerate(literal.entries):
+            key_value = self._static_expected_binding_value_for_expr(key_expr, env)
+            if key_value is None or not _is_static_dict_key(key_value.const_value):
+                return None
+            if key_value.const_value == index_value.const_value:
+                target = position
+        return target
+
+    def _static_int_index_position(self, expr: Expr, env: TypeEnv) -> int | None:
+        index = self._static_expected_binding_value_for_expr(expr, env)
+        if index is None or isinstance(index.const_value, bool) or not isinstance(index.const_value, int):
+            return None
+        return index.const_value
+
+    def _infer_new_object_for_statement(
+        self,
+        expr: NewObject,
+        env: TypeEnv,
+    ) -> tuple[AbstractValue, TypeEnv]:
+        positional_expected, keyword_expected = self._constructor_expected_annotations(expr, env)
+        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            env,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
+        )
+        value = self._infer_new_object_with_values(expr, args, kwargs, current, arg_exprs, kwarg_exprs)
+        current = self._apply_constructor_effects(expr, value, arg_exprs, kwarg_exprs, args, kwargs, current)
+        return value, current
+
+    def _new_object_expr_with_expected_class(self, expr: NewObject, expected: str) -> NewObject | None:
+        class_name = self._resolve_import_alias_name(expr.class_name)
+        class_def = self._lookup_class_by_name(class_name)
+        if (
+            class_def is None
+            or not class_def.type_params
+            or self._class_type_name_has_explicit_args(class_name, class_def)
+        ):
+            return None
+        try:
+            expected_members = self._annotation_members(expected)
+        except TypeFlowError:
+            return None
+        candidates: list[str] = []
+        for member in expected_members:
+            if member.kind != TypeKind.CLASS or member.name is None:
+                continue
+            expected_name = self._resolve_import_alias_name(member.name)
+            expected_class = self._lookup_class_by_name(expected_name)
+            if expected_class is not class_def:
+                continue
+            if class_def.type_params and not self._class_type_name_has_explicit_args(expected_name, class_def):
+                continue
+            candidates.append(self._canonical_class_value_name(expected_name, class_def))
+        candidates = list(dict.fromkeys(candidates))
+        if len(candidates) != 1:
+            return None
+        if candidates[0] == expr.class_name:
+            return expr
+        return replace(expr, class_name=candidates[0])
+
+    def _infer_call_for_statement_with_expected(
+        self,
+        expr: Call,
+        env: TypeEnv,
+        expected_return: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        builtin_expected = self._builtin_call_expected_annotations(expr, env, expected_return)
+        if builtin_expected is None:
+            positional_expected, keyword_expected = self._call_expected_annotations(
+                expr.name,
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                env,
+                expected_return=expected_return,
+            )
+        else:
+            positional_expected, keyword_expected = builtin_expected
+        if not self._has_any_call_expected_annotation(positional_expected, keyword_expected):
+            return None
+        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            env,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
+        )
+        constructor_expr = self._type_object_constructor_expr_for_expected_call(expr.name, current, expected_return)
+        if constructor_expr is not None:
+            call_site = f"call:{id(expr)}"
+            value = self._infer_new_object_with_values(
+                constructor_expr,
+                args,
+                kwargs,
+                current,
+                arg_exprs,
+                kwarg_exprs,
+                allocation_site_key=("type-object-call", call_site, constructor_expr.class_name),
+            )
+            current = self._apply_constructor_effects(
+                constructor_expr,
+                value,
+                arg_exprs,
+                kwarg_exprs,
+                args,
+                kwargs,
+                current,
+            )
+            return value, current
+        value = self._infer_call_named(
+            expr.name,
+            args,
+            kwargs,
+            current,
+            arg_exprs,
+            kwarg_exprs,
+            call_site=f"call:{id(expr)}",
+        )
+        if self._next_call_is_definitely_exhausted(expr, args, kwargs):
+            return value, TypeEnv.unreachable()
+        current = self._advance_static_next_iterator(expr, current, arg_exprs, kwarg_exprs)
+        current = self._advance_alloc_generations_for_call(expr.name, args, current, call_site=f"call:{id(expr)}")
+        return value, self._apply_call_effects_named(
+            expr.name,
+            arg_exprs,
+            kwarg_exprs,
+            args,
+            kwargs,
+            current,
+            call_site=f"call:{id(expr)}",
+        )
+
+    def _type_object_constructor_expr_for_expected_call(
+        self,
+        name: str,
+        env: TypeEnv,
+        expected_return: str,
+    ) -> NewObject | None:
+        type_object = self._type_object_call_target(name, env)
+        if type_object is None:
+            return None
+        return self._type_object_constructor_expr_for_expected_value(name, type_object, expected_return)
+
+    def _type_object_constructor_expr_for_expected_value(
+        self,
+        name: str,
+        type_object: AbstractValue,
+        expected_return: str,
+    ) -> NewObject | None:
+        class_names = self._type_object_constructible_class_names(name, type_object)
+        if len(class_names) != 1:
+            return None
+        return self._new_object_expr_with_expected_class(NewObject(class_names[0]), expected_return)
+
+    def _infer_method_call_for_statement_with_expected(
+        self,
+        expr: MethodCall,
+        env: TypeEnv,
+        expected_return: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        current = env
+        receiver_expected = self._method_call_receiver_expected_annotation(expr, current, expected_return)
+        if receiver_expected is not None:
+            receiver, current = self._infer_expr_for_statement_with_expected(expr.receiver, current, receiver_expected)
+        else:
+            receiver, current = self._infer_expr_for_statement(expr.receiver, current)
+        call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
+        positional_expected, keyword_expected = self._method_expected_annotations(
+            expr,
+            call_receiver,
+            current,
+            expected_return=expected_return,
+        )
+        if not self._has_any_call_expected_annotation(positional_expected, keyword_expected):
+            positional_expected, keyword_expected = None, None
+        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            current,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
+        )
+        if receiver.type_set.is_top:
+            value = AbstractValue.unknown(origin=f"method {expr.method_name}")
+        elif kwargs:
+            value = self._infer_method_call_named(
+                expr,
+                call_receiver,
+                args,
+                kwargs,
+                current,
+                arg_exprs,
+                kwarg_exprs,
+                readonly_receiver=self._has_cref_receiver(receiver),
+                call_site=f"method:{id(expr)}",
+            )
+        else:
+            value = self._infer_method_call_with_values(
+                expr,
+                call_receiver,
+                args,
+                current,
+                arg_exprs,
+                readonly_receiver=self._has_cref_receiver(receiver),
+                call_site=f"method:{id(expr)}",
+            )
+        return value, self._apply_method_call_effects_named(
+            expr,
+            arg_exprs,
+            kwarg_exprs,
+            [call_receiver, *args],
+            kwargs,
+            current,
+            call_site=f"method:{id(expr)}",
+        )
+
+    def _method_call_receiver_expected_annotation(self, expr: MethodCall, env: TypeEnv, expected: str) -> str | None:
+        class_name = self._constructor_receiver_candidate_class_name(expr.receiver, env)
+        if class_name is None:
+            return None
+        class_def = self._lookup_class_by_name(class_name)
+        if (
+            class_def is None
+            or not class_def.type_params
+            or self._class_type_name_has_explicit_args(class_name, class_def)
+        ):
+            return None
+        layers = self._lookup_method_layers(class_def, expr.method_name)
+        if not layers:
+            return None
+        method_owner, methods = layers[0]
+        if method_owner is not class_def or len(methods) != 1:
+            return None
+        method = methods[0]
+        if not self._method_expects_receiver(method) or method.return_annotation is None:
+            return None
+        type_params = set(class_def.type_params)
+        previous_module = self.current_module
+        if method.module is not None:
+            self.current_module = method.module
+        elif class_def.module is not None:
+            self.current_module = class_def.module
+        try:
+            if not self._annotation_contains_generic(method.return_annotation, type_params):
+                return None
+            expected_members = TypeSet.from_iterable(self._annotation_members(expected))
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(method.return_annotation, module=self.current_module)
+            )
+            bindings: dict[str, TypeSet] = {}
+            if not self._bind_generic_annotation(pattern, expected_members, type_params, bindings):
+                return None
+        except (TypeFlowError, ValueError):
+            return None
+        finally:
+            self.current_module = previous_module
+        storage_bindings = {
+            name: bindings[name].to_storage_type()
+            for name in class_def.type_params
+            if name in bindings
+        }
+        if len(storage_bindings) != len(class_def.type_params):
+            return None
+        try:
+            self._check_class_type_arg_bounds(class_def, storage_bindings, len(class_def.type_params))
+        except TypeFlowError:
+            return None
+        return self._closed_class_value_name(
+            self._canonical_class_value_name(class_name, class_def),
+            class_def,
+            storage_bindings,
+        )
+
+    def _has_any_call_expected_annotation(
+        self,
+        positional_expected: tuple[str | None, ...] | None,
+        keyword_expected: dict[str, str | None] | None,
+    ) -> bool:
+        return any(expected is not None for expected in positional_expected or ()) or any(
+            expected is not None for expected in (keyword_expected or {}).values()
+        )
+
+    def _infer_binop_for_statement_with_expected(
+        self,
+        expr: BinOp,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if expr.op in {"and", "or"}:
+            return None
+        left_expected: str | None = None
+        right_static = self._static_expected_binding_value_for_expr(expr.right, env)
+        if right_static is not None:
+            left_expected = self._binop_operand_expected_annotation(expr.op, expected, right_static, known_side="right")
+        if left_expected is not None:
+            left, current = self._infer_expr_for_statement_with_expected(expr.left, env, left_expected)
+        else:
+            left, current = self._infer_expr_for_statement(expr.left, env)
+        left = self._read_cref_value(left, current)
+        right_expected = self._binop_operand_expected_annotation(expr.op, expected, left, known_side="left")
+        if right_expected is not None:
+            right, current = self._infer_expr_for_statement_with_expected(expr.right, current, right_expected)
+        else:
+            right, current = self._infer_expr_for_statement(expr.right, current)
+        right = self._read_cref_value(right, current)
+        if expr.op in {"in", "not in"}:
+            right = self._read_ref_like_value(right, current)
+        value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+        current = self._apply_binop_effects(
+            expr.op,
+            expr.left,
+            left,
+            expr.right,
+            right,
+            current,
+            call_site=f"binop:{id(expr)}",
+        )
+        return value, current
+
+    def _infer_literal_pattern_match_for_statement_with_expected(
+        self,
+        expr: LiteralPatternMatch,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if not self._expected_accepts_bool(expected):
+            return None
+        subject_expected = self._literal_pattern_subject_expected_annotation(expr.literal, env)
+        if subject_expected is None:
+            return None
+        subject, current = self._infer_expr_for_statement_with_expected(expr.subject, env, subject_expected)
+        literal, current = self._infer_expr_for_statement(expr.literal, current)
+        return self._literal_pattern_match_value(subject, literal), current
+
+    def _infer_isinstance_for_statement_with_expected(
+        self,
+        expr: IsInstance,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if not self._expected_accepts_bool(expected):
+            return None
+        subject_expected = self._isinstance_subject_expected_annotation(expr)
+        if subject_expected is None:
+            return None
+        subject, current = self._infer_expr_for_statement_with_expected(expr.expr, env, subject_expected)
+        return self._infer_isinstance_expr(expr, subject, current), current
+
+    def _infer_type_is_for_statement_with_expected(
+        self,
+        expr: TypeIs,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if not self._expected_accepts_bool(expected):
+            return None
+        subject_expected = self._type_is_subject_expected_annotation(expr)
+        if subject_expected is None:
+            return None
+        subject, current = self._infer_expr_for_statement_with_expected(expr.expr, env, subject_expected)
+        return self._infer_type_is_expr(expr, subject, current), current
+
+    def _infer_typeof_comparison_for_statement_with_expected(
+        self,
+        expr: BinOp,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if not self._expected_accepts_bool(expected):
+            return None
+        if expr.op not in {"==", "!=", "is", "is not", "in", "not in"}:
+            return None
+        if expr.op in {"in", "not in"}:
+            subject = self._typeof_subject_expr(expr.left)
+            target_expr = expr.right
+            reverse = False
+        else:
+            subject = self._typeof_subject_expr(expr.left)
+            target_expr = expr.right
+            reverse = False
+            if subject is None:
+                subject = self._typeof_subject_expr(expr.right)
+                target_expr = expr.left
+                reverse = True
+        if subject is None:
+            return None
+        subject_expected = self._typeof_comparison_subject_expected_annotation(target_expr, env)
+        if subject_expected is None:
+            return None
+        subject_value, current = self._infer_expr_for_statement_with_expected(subject, env, subject_expected)
+        type_value = self._type_of_value(subject_value, current)
+        other_value, current = self._infer_expr_for_statement(target_expr, current)
+        left, right = (other_value, type_value) if reverse else (type_value, other_value)
+        value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+        current = self._apply_binop_effects(
+            expr.op,
+            expr.left,
+            left,
+            expr.right,
+            right,
+            current,
+            call_site=f"binop:{id(expr)}",
+        )
+        return value, current
+
+    def _typeof_subject_expr(self, expr: Expr) -> Expr | None:
+        if isinstance(expr, TypeOf):
+            return expr.expr
+        if (
+            isinstance(expr, Call)
+            and expr.name == "type"
+            and len(expr.args) == 1
+            and not expr.kwargs
+            and not expr.kwarg_unpacks
+        ):
+            return expr.args[0]
+        return None
+
+    def _typeof_comparison_subject_expected_annotation(self, type_expr: Expr, env: TypeEnv) -> str | None:
+        type_value = self._static_expected_binding_value_for_expr(type_expr, env)
+        if type_value is None:
+            return None
+        try:
+            target = self._type_object_target_type_set(type_value, "type comparison", allow_container=True)
+        except TypeFlowError:
+            return None
+        if target is None or target.is_top or target.is_bottom:
+            return None
+        return target.to_storage_type()
+
+    def _infer_tuple_pattern_match_for_statement_with_expected(
+        self,
+        expr: TuplePatternMatch,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if not self._expected_accepts_bool(expected):
+            return None
+        subject_expected = self._tuple_pattern_subject_expected_annotation(expr.elements, env)
+        if subject_expected is None:
+            return None
+        subject, current = self._infer_expr_for_statement_with_expected(expr.subject, env, subject_expected)
+        current = self._infer_match_pattern_literals_for_statement(expr.elements, current)
+        return self._tuple_pattern_match_value(subject, expr.elements), current
+
+    def _infer_class_pattern_match_for_statement_with_expected(
+        self,
+        expr: ClassPatternMatch,
+        env: TypeEnv,
+        expected: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        if not self._expected_accepts_bool(expected):
+            return None
+        subject_expected = self._class_pattern_subject_expected_annotation(expr.pattern)
+        if subject_expected is None:
+            return None
+        subject, current = self._infer_expr_for_statement_with_expected(expr.subject, env, subject_expected)
+        current = self._infer_match_pattern_literals_for_statement((expr.pattern,), current)
+        return self._class_pattern_match_value(expr.subject, subject, expr.pattern, current), current
+
+    def _expected_accepts_bool(self, expected: str) -> bool:
+        try:
+            return self._type_set_assignable_to(TypeSet.of("bool"), expected)
+        except (TypeFlowError, ValueError):
+            return False
+
+    def _expected_accepts_type(self, expected: str, typ: str) -> bool:
+        try:
+            return self._type_set_assignable_to(TypeSet.of(typ), expected)
+        except (TypeFlowError, ValueError):
+            return False
+
+    def _literal_pattern_subject_expected_annotation(self, literal_expr: Expr, env: TypeEnv) -> str | None:
+        literal = self._static_expected_binding_value_for_expr(literal_expr, env)
+        if literal is None or literal.type_set.is_top or literal.type_set.is_bottom:
+            return None
+        return literal.type_set.to_storage_type()
+
+    def _tuple_pattern_subject_expected_annotation(
+        self,
+        elements: tuple[MatchPattern, ...],
+        env: TypeEnv,
+    ) -> str | None:
+        if any(element.kind == "rest" for element in elements):
+            return None
+        element_annotations: list[str] = []
+        for element in elements:
+            annotation = self._match_pattern_subject_expected_annotation(element, env)
+            if annotation is None:
+                return None
+            element_annotations.append(annotation)
+        return f"tuple[{', '.join(element_annotations)}]"
+
+    def _match_pattern_subject_expected_annotation(self, pattern: MatchPattern, env: TypeEnv) -> str | None:
+        if pattern.kind == "wildcard":
+            return "unknown"
+        if pattern.kind == "type":
+            return self._resolve_annotation(pattern.type_name) if pattern.type_name is not None else None
+        if pattern.kind == "literal":
+            if pattern.literal is None:
+                return None
+            return self._literal_pattern_subject_expected_annotation(pattern.literal, env)
+        if pattern.kind == "tuple":
+            return self._tuple_pattern_subject_expected_annotation(pattern.elements, env)
+        if pattern.kind == "class":
+            return self._class_pattern_subject_expected_annotation(pattern)
+        return None
+
+    def _class_pattern_subject_expected_annotation(self, pattern: MatchPattern) -> str | None:
+        if pattern.kind != "class" or pattern.type_name is None:
+            return None
+        return self._resolve_annotation(pattern.type_name)
+
+    def _isinstance_subject_expected_annotation(self, expr: IsInstance) -> str | None:
+        try:
+            target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+            target = self._expand_target_type_set(target)
+        except (TypeFlowError, ValueError):
+            return None
+        return None if target.is_top or target.is_bottom else target.to_storage_type()
+
+    def _isinstance_subject_expected_annotation_from_expr(self, type_expr: Expr, env: TypeEnv) -> str | None:
+        type_value = self._static_expected_binding_value_for_expr(type_expr, env)
+        if type_value is None:
+            return None
+        try:
+            target = self._type_object_target_type_set(type_value, "isinstance", allow_container=True)
+        except TypeFlowError:
+            return None
+        if target is None or target.is_top or target.is_bottom:
+            return None
+        target = self._expand_target_type_set(target)
+        return None if target.is_top or target.is_bottom else target.to_storage_type()
+
+    def _issubclass_subject_expected_annotation_from_expr(self, type_expr: Expr, env: TypeEnv) -> str | None:
+        type_value = self._static_expected_binding_value_for_expr(type_expr, env)
+        if type_value is None:
+            return None
+        try:
+            target = self._type_object_target_type_set(type_value, "issubclass", allow_container=True)
+        except TypeFlowError:
+            return None
+        if target is None or target.is_top or target.is_bottom:
+            return None
+        type_objects = TypeSet.from_iterable(
+            TypeKey(TypeKind.TYPE_OBJECT, args=(member,))
+            for member in target.members
+        )
+        return None if type_objects.is_top or type_objects.is_bottom else type_objects.to_storage_type()
+
+    def _type_is_subject_expected_annotation(self, expr: TypeIs) -> str | None:
+        try:
+            target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+        except (TypeFlowError, ValueError):
+            return None
+        return None if target.is_top or target.is_bottom else target.to_storage_type()
 
     def _expected_tuple_element_annotations(self, expected: str, arity: int) -> tuple[str, ...] | None:
         try:
@@ -3013,6 +5652,131 @@ class TypeFlowEngine:
         key_type = TypeSet.from_iterable(candidate.args[0] for candidate in dict_candidates).to_storage_type()
         value_type = TypeSet.from_iterable(candidate.args[1] for candidate in dict_candidates).to_storage_type()
         return key_type, value_type
+
+    def _deref_ref_expected_annotation(self, expected: str) -> str:
+        members = [f"ref[{expected}]", f"cref[{expected}]", f"uref[{expected}]"]
+        vref = f"vref[{expected}]"
+        try:
+            self._validate_vref_annotation(vref)
+        except TypeFlowError:
+            pass
+        else:
+            members.append(vref)
+        return f"variant[{', '.join(members)}]"
+
+    def _ref_of_target_expected_annotation(self, expected: str, ref_kind: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        expected_kind = {
+            "ref": TypeKind.REF,
+            "cref": TypeKind.CREF,
+            "vref": TypeKind.VREF,
+        }.get(ref_kind)
+        if expected_kind is None:
+            return None
+        target_types = [candidate.args[0] for candidate in candidates if candidate.kind == expected_kind and candidate.args]
+        if not target_types and ref_kind == "ref" and len(candidates) == 1:
+            candidate = candidates[0]
+            if candidate.kind == TypeKind.CREF and candidate.args:
+                target_types = [candidate.args[0]]
+        if not target_types:
+            return None
+        return TypeSet.from_iterable(target_types).to_storage_type()
+
+    def _typeof_subject_expected_annotation(self, expected: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        target_types = [
+            candidate.args[0]
+            for candidate in candidates
+            if candidate.kind == TypeKind.TYPE_OBJECT and candidate.args
+        ]
+        if len(target_types) != len(candidates):
+            return None
+        return TypeSet.from_iterable(target_types).to_storage_type()
+
+    def _unary_operand_expected_annotation(self, op: str, expected: str) -> str | None:
+        if op == "not":
+            return None
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        operand_types = [
+            candidate
+            for candidate in candidates
+            if self._primitive_supports_unary_operator(candidate, op)
+        ]
+        if not operand_types:
+            return None
+        return TypeSet.from_iterable(operand_types).to_storage_type()
+
+    def _binop_operand_expected_annotation(
+        self,
+        op: str,
+        expected: str,
+        known: AbstractValue,
+        *,
+        known_side: str,
+    ) -> str | None:
+        if op in {"and", "or", "in", "not in", "is", "is not", "==", "!=", "<", "<=", ">", ">="}:
+            return None
+        if known_side not in {"left", "right"}:
+            return None
+        if known.type_set.is_top or known.type_set.is_bottom:
+            return None
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        expected_candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        if not expected_candidates:
+            return None
+        operand_seeds = set(expected_candidates) | set(known.type_set.members)
+        operand_types: set[TypeKey] = set()
+        for expected_candidate in expected_candidates:
+            for operand_seed in operand_seeds:
+                for operand_type in self._binop_candidate_types(operand_seed):
+                    for known_member in known.type_set.members:
+                        for known_type in self._binop_candidate_types(known_member):
+                            left_type, right_type = (
+                                (known_type, operand_type)
+                                if known_side == "left"
+                                else (operand_type, known_type)
+                            )
+                            resolved = self._binop_result_type(op, left_type, right_type)
+                            if resolved is None:
+                                continue
+                            if expected_candidate in type_members_from_storage_type(resolved):
+                                operand_types.add(operand_type)
+        if not operand_types:
+            return None
+        return TypeSet.from_iterable(operand_types).to_storage_type()
+
+    def _variant_cons_value_expected_annotation(self, expr: VariantCons) -> str | None:
+        variant_type = self._resolve_annotation(expr.variant_type)
+        if variant_type is None:
+            return None
+        try:
+            storage = parse_type(variant_type)
+        except ValueError:
+            return None
+        if storage.kind != TypeKind.VARIANT:
+            return None
+        if expr.selected_index is None:
+            return variant_type
+        source_order_members = variant_members_in_source_order(expr.variant_type) or storage.args
+        if expr.selected_index < 0 or expr.selected_index >= len(source_order_members):
+            return None
+        selected = self._resolve_annotation(str(source_order_members[expr.selected_index]))
+        return selected or str(source_order_members[expr.selected_index])
 
     def _bind_exception(self, stmt: ExceptionBind, env: TypeEnv) -> TypeEnv:
         existing = env.lookup(stmt.name)
@@ -3282,6 +6046,7 @@ class TypeFlowEngine:
         )
         if value.const_value is not UNKNOWN_CONST:
             stored = replace(stored, const_value=value.const_value)
+        env = self._record_param_index_field_write_fact(receiver, field_name, stored, env)
         if isinstance(receiver, Name):
             return env.with_field(receiver.name, field_name, stored)
         return env.with_value_field(receiver_value, field_name, stored)
@@ -3309,6 +6074,12 @@ class TypeFlowEngine:
         if isinstance(expr, IndexAccess):
             return self._lvalue_expr_root_name(expr.receiver)
         return None
+
+    def _field_path_expr(self, root: Expr, field_path: tuple[str, ...]) -> Expr:
+        current = root
+        for field_name in field_path:
+            current = FieldAccess(current, field_name)
+        return current
 
     def _lvalue_owner_target_for_expr(self, expr: Expr, env: TypeEnv) -> str | tuple[object, ...] | None:
         if isinstance(expr, Name):
@@ -3430,6 +6201,7 @@ class TypeFlowEngine:
                 value,
                 current,
             )
+        current = self._record_param_index_write_fact(receiver_expr, index_expr, index_value, value, current)
         return self._update_static_index_fact(receiver_expr, receiver_value, index_value, value, current)
 
     def _index_assignment_check_receiver(
@@ -4074,11 +6846,13 @@ class TypeFlowEngine:
             return tuple(entry for entry in left_entries if entry.const_value not in set(right_values))
         if name == "symmetric_difference":
             symmetric_values = set(left_values) ^ set(right_values)
-            return tuple(
-                entry
-                for entry in (*left_entries, *right_entries)
-                if entry.const_value in symmetric_values
-            )
+            result: list[AbstractValue] = []
+            seen: set[object] = set()
+            for entry in (*left_entries, *right_entries):
+                if entry.const_value in symmetric_values and entry.const_value not in seen:
+                    result.append(entry)
+                    seen.add(entry.const_value)
+            return tuple(result)
         return None
 
     def _static_set_multi_entries(
@@ -4109,12 +6883,22 @@ class TypeFlowEngine:
     ) -> bool | None:
         left_entries = self._static_list_entries(left)
         right_entries = self._static_iterable_entries(right)
+        if left_entries is not None:
+            left_values = [entry.const_value for entry in left_entries]
+            if not left_values and name in {"issubset", "isdisjoint"}:
+                return True
+            if any(value is UNKNOWN_CONST for value in left_values):
+                return None
+        if right_entries is not None:
+            right_values = [entry.const_value for entry in right_entries]
+            if not right_values and name in {"issuperset", "isdisjoint"}:
+                return True
+            if any(value is UNKNOWN_CONST for value in right_values):
+                return None
         if left_entries is None or right_entries is None:
             return None
         left_values = [entry.const_value for entry in left_entries]
         right_values = [entry.const_value for entry in right_entries]
-        if any(value is UNKNOWN_CONST for value in (*left_values, *right_values)):
-            return None
         left_set = set(left_values)
         right_set = set(right_values)
         if name == "issubset":
@@ -4644,6 +7428,22 @@ class TypeFlowEngine:
                 return self._assign_value_index_lvalue_target(owner[1], index, value, env)
         raise TypeFlowError("reference target is not statically known")
 
+    def _assign_value_field_path(
+        self,
+        receiver: AbstractValue,
+        field_path: tuple[str, ...],
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if not field_path:
+            return env
+        if len(field_path) == 1:
+            return self._assign_value_field(receiver, field_path[0], value, env)
+        owner = self._lookup_value_field_path(receiver, field_path[:-1], env)
+        if owner is None:
+            return env
+        return self._assign_value_field(owner, field_path[-1], value, env)
+
     def _delete(self, stmt: Del, env: TypeEnv) -> TypeEnv:
         if isinstance(stmt.target, Name):
             binding = env.lookup(stmt.target.name)
@@ -4656,10 +7456,35 @@ class TypeFlowEngine:
         if isinstance(stmt.target, (FieldAccess, IndexAccess)):
             value, current = self._infer_expr_for_statement(stmt.target, env)
             self._check_deletable_ref(value, allow_owned_class_or_array=True)
-            return current
+            current = self._mark_param_child_delete_fact(stmt.target, current)
+            self._record_param_child_delete(stmt.target)
+            current = self._mark_lvalue_slot_deleted(stmt.target, value, current)
+            return self._mark_region_deleted(value, current)
         value, current = self._infer_expr_for_statement(stmt.target, env)
         self._check_deletable_ref(value)
         return current
+
+    def _mark_lvalue_slot_deleted(self, target: Expr, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        deleted = self._deleted_slot_value(value)
+        if isinstance(target, FieldAccess):
+            receiver_value = self.infer_expr(target.receiver, env)
+            return self._assign_value_field(receiver_value, target.field_name, deleted, env)
+        if isinstance(target, IndexAccess):
+            receiver_value = self.infer_expr(target.receiver, env)
+            index_value = self.infer_expr(target.index, env)
+            return self._update_static_index_fact(target.receiver, receiver_value, index_value, deleted, env)
+        return env
+
+    def _deleted_slot_value(self, value: AbstractValue) -> AbstractValue:
+        return replace(
+            value,
+            const_value=DELETED_CONST,
+            object_ids=frozenset(),
+            contained_object_ids=frozenset(),
+            ref_targets=frozenset(),
+            borrow_targets=frozenset(),
+            local_ref_targets=frozenset(),
+        )
 
     def _check_deletable_ref(self, value: AbstractValue, *, allow_owned_class_or_array: bool = False) -> None:
         if value.type_set.is_top:
@@ -5278,7 +8103,12 @@ class TypeFlowEngine:
         return AbstractValue.of_type(
             storage,
             callable_ids=(callable_id,),
-            local_ref_targets=self._lambda_local_capture_targets(captures, env),
+            local_ref_targets=self._lambda_local_capture_targets(
+                captures,
+                env,
+                body=expr.body,
+                bound={param.name for param in params},
+            ),
             contained_object_ids=self._lambda_contained_object_ids(captures, env),
             origin="lambda",
         )
@@ -5311,7 +8141,12 @@ class TypeFlowEngine:
         value = AbstractValue.of_type(
             storage,
             callable_ids=(callable_id,),
-            local_ref_targets=self._lambda_local_capture_targets(captures, env),
+            local_ref_targets=self._lambda_local_capture_targets(
+                captures,
+                env,
+                body=expr.body,
+                bound={expr.name, *(param.name for param in params)},
+            ),
             contained_object_ids=self._lambda_contained_object_ids(captures, env),
             origin=f"local function {expr.name}",
         )
@@ -5351,7 +8186,10 @@ class TypeFlowEngine:
             return return_annotation
         if expected_callable is None or expected_callable.kind != TypeKind.CALLABLE or not expected_callable.args:
             return None
-        return str(expected_callable.args[-1])
+        expected_return = expected_callable.args[-1]
+        if expected_return.kind == TypeKind.UNKNOWN:
+            return None
+        return str(expected_return)
 
     def _lambda_capture_names(self, expr: LambdaExpr) -> frozenset[str]:
         bound = {param.name for param in expr.params}
@@ -5361,14 +8199,463 @@ class TypeFlowEngine:
         bound = {expr.name, *(param.name for param in expr.params)}
         return frozenset(self._free_names_in_stmts(expr.body, bound=bound, globals_=set()))
 
-    def _lambda_local_capture_targets(self, captures: frozenset[str], env: TypeEnv) -> frozenset[str]:
+    def _lambda_local_capture_targets(
+        self,
+        captures: frozenset[str],
+        env: TypeEnv,
+        *,
+        body: tuple[Stmt, ...] = (),
+        bound: set[str] | None = None,
+    ) -> frozenset[str]:
         targets: set[str] = set()
         for name in captures:
             binding = env.lookup(name)
             if binding is None or not binding.initialized or binding.deleted or binding.moved:
                 continue
             targets.update(env.value_local_ref_targets(binding.value))
+        if body:
+            targets.update(
+                self._local_ref_targets_created_from_captures(
+                    body,
+                    captures,
+                    env,
+                    bound=set(bound or ()),
+                    globals_=set(),
+                )
+            )
         return frozenset(targets)
+
+    def _local_ref_targets_created_from_captures(
+        self,
+        stmts: tuple[Stmt, ...] | list[Stmt],
+        captures: frozenset[str],
+        env: TypeEnv,
+        *,
+        bound: set[str],
+        globals_: set[str],
+    ) -> frozenset[str]:
+        targets: set[str] = set()
+        current_bound = set(bound)
+        current_globals = set(globals_)
+        for stmt in stmts:
+            if isinstance(stmt, GlobalDecl):
+                current_globals.update(stmt.names)
+                continue
+            if isinstance(stmt, NonlocalDecl):
+                continue
+            targets.update(
+                self._local_ref_targets_created_from_capture_stmt(
+                    stmt,
+                    captures,
+                    env,
+                    bound=current_bound,
+                    globals_=current_globals,
+                )
+            )
+            current_bound.update(self._stmt_bound_names(stmt))
+        return frozenset(targets)
+
+    def _local_ref_targets_created_from_capture_stmt(
+        self,
+        stmt: Stmt,
+        captures: frozenset[str],
+        env: TypeEnv,
+        *,
+        bound: set[str],
+        globals_: set[str],
+    ) -> frozenset[str]:
+        targets: set[str] = set()
+        if isinstance(stmt, VarDecl):
+            if stmt.initializer is not None:
+                targets.update(
+                    self._local_ref_targets_created_from_capture_expr(
+                        stmt.initializer,
+                        captures,
+                        env,
+                        bound=bound,
+                        globals_=globals_,
+                    )
+                )
+        elif isinstance(stmt, Assign):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.value,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+        elif isinstance(stmt, TupleAssign):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.value,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+        elif isinstance(stmt, FieldAssign):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.receiver,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.value,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+        elif isinstance(stmt, IndexAssign):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.receiver,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.index,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.value,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+        elif isinstance(stmt, RefAssign):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.ref,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.value,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+        elif isinstance(stmt, Del):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.target,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+        elif isinstance(stmt, Escape):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.value,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+        elif isinstance(stmt, ExprStmt):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.expr,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+        elif isinstance(stmt, If):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.condition,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+            targets.update(
+                self._local_ref_targets_created_from_captures(
+                    stmt.then_body,
+                    captures,
+                    env,
+                    bound=set(bound),
+                    globals_=set(globals_),
+                )
+            )
+            targets.update(
+                self._local_ref_targets_created_from_captures(
+                    stmt.else_body,
+                    captures,
+                    env,
+                    bound=set(bound),
+                    globals_=set(globals_),
+                )
+            )
+        elif isinstance(stmt, While):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.condition,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+            targets.update(
+                self._local_ref_targets_created_from_captures(
+                    stmt.body,
+                    captures,
+                    env,
+                    bound=set(bound),
+                    globals_=set(globals_),
+                )
+            )
+        elif isinstance(stmt, For):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.iterable,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+            loop_bound = set(bound) | set(_target_names(stmt.target))
+            targets.update(
+                self._local_ref_targets_created_from_captures(
+                    stmt.body,
+                    captures,
+                    env,
+                    bound=loop_bound,
+                    globals_=set(globals_),
+                )
+            )
+        elif isinstance(stmt, Raise):
+            if stmt.value is not None:
+                targets.update(
+                    self._local_ref_targets_created_from_capture_expr(
+                        stmt.value,
+                        captures,
+                        env,
+                        bound=bound,
+                        globals_=globals_,
+                    )
+                )
+        elif isinstance(stmt, Try):
+            targets.update(
+                self._local_ref_targets_created_from_captures(
+                    stmt.try_body,
+                    captures,
+                    env,
+                    bound=set(bound),
+                    globals_=set(globals_),
+                )
+            )
+            for handler in stmt.handlers:
+                handler_bound = set(bound)
+                if handler.name is not None:
+                    handler_bound.add(handler.name)
+                targets.update(
+                    self._local_ref_targets_created_from_captures(
+                        handler.body,
+                        captures,
+                        env,
+                        bound=handler_bound,
+                        globals_=set(globals_),
+                    )
+                )
+            targets.update(
+                self._local_ref_targets_created_from_captures(
+                    stmt.finally_body,
+                    captures,
+                    env,
+                    bound=set(bound),
+                    globals_=set(globals_),
+                )
+            )
+        elif isinstance(stmt, Match):
+            targets.update(
+                self._local_ref_targets_created_from_capture_expr(
+                    stmt.subject,
+                    captures,
+                    env,
+                    bound=bound,
+                    globals_=globals_,
+                )
+            )
+            for case in stmt.cases:
+                case_bound = set(bound)
+                if case.bind_name is not None:
+                    case_bound.add(case.bind_name)
+                if case.guard is not None:
+                    targets.update(
+                        self._local_ref_targets_created_from_capture_expr(
+                            case.guard,
+                            captures,
+                            env,
+                            bound=case_bound,
+                            globals_=globals_,
+                        )
+                    )
+                targets.update(
+                    self._local_ref_targets_created_from_captures(
+                        case.body,
+                        captures,
+                        env,
+                        bound=case_bound,
+                        globals_=set(globals_),
+                    )
+                )
+        elif isinstance(stmt, Return):
+            if stmt.value is not None:
+                targets.update(
+                    self._local_ref_targets_created_from_capture_expr(
+                        stmt.value,
+                        captures,
+                        env,
+                        bound=bound,
+                        globals_=globals_,
+                    )
+                )
+        return frozenset(targets)
+
+    def _local_ref_targets_created_from_capture_expr(
+        self,
+        expr: Expr,
+        captures: frozenset[str],
+        env: TypeEnv,
+        *,
+        bound: set[str],
+        globals_: set[str],
+    ) -> frozenset[str]:
+        if isinstance(expr, RefOf) and isinstance(expr.target, Name):
+            name = expr.target.name
+            if name in captures and name not in bound and name not in globals_:
+                binding = env.lookup(name)
+                if binding is not None and binding.scope == "local":
+                    return frozenset({name})
+        if isinstance(expr, LambdaExpr):
+            return self._local_ref_targets_created_from_captures(
+                expr.body,
+                captures,
+                env,
+                bound=set(bound) | {param.name for param in expr.params},
+                globals_=set(globals_),
+            )
+        if isinstance(expr, LocalFunctionExpr):
+            return self._local_ref_targets_created_from_captures(
+                expr.body,
+                captures,
+                env,
+                bound=set(bound) | {expr.name, *(param.name for param in expr.params)},
+                globals_=set(globals_),
+            )
+        return frozenset(
+            target
+            for child in self._expr_children(expr)
+            for target in self._local_ref_targets_created_from_capture_expr(
+                child,
+                captures,
+                env,
+                bound=bound,
+                globals_=globals_,
+            )
+        )
+
+    def _expr_children(self, expr: Expr) -> tuple[Expr, ...]:
+        if isinstance(expr, (ListLiteral, SetLiteral, TupleLiteral)):
+            return expr.elements
+        if isinstance(expr, ArrayLiteral):
+            return expr.elements
+        if isinstance(expr, DictLiteral):
+            return tuple(part for entry in expr.entries for part in entry)
+        if isinstance(expr, (IsInstance, TypeOf, TypeIs, HasAttr, VariantCons, UnsafeCast, StarArg, KwStarArg)):
+            return (expr.expr,) if hasattr(expr, "expr") else (expr.value,)
+        if isinstance(expr, BinOp):
+            return (expr.left, expr.right)
+        if isinstance(expr, UnaryOp):
+            return (expr.operand,)
+        if isinstance(expr, ConditionalExpr):
+            return (expr.condition, expr.true_expr, expr.false_expr)
+        if isinstance(expr, Call):
+            return (*expr.args, *(value for _, value in expr.kwargs), *tuple(_kwstar_value(value) for value in expr.kwarg_unpacks))
+        if isinstance(expr, Invoke):
+            return (
+                expr.callable_expr,
+                *expr.args,
+                *(value for _, value in expr.kwargs),
+                *tuple(_kwstar_value(value) for value in expr.kwarg_unpacks),
+            )
+        if isinstance(expr, NewObject):
+            return (*expr.args, *(value for _, value in expr.kwargs), *tuple(_kwstar_value(value) for value in expr.kwarg_unpacks))
+        if isinstance(expr, FieldAccess):
+            return (expr.receiver,)
+        if isinstance(expr, MethodCall):
+            return (
+                expr.receiver,
+                *expr.args,
+                *(value for _, value in expr.kwargs),
+                *tuple(_kwstar_value(value) for value in expr.kwarg_unpacks),
+            )
+        if isinstance(expr, IndexAccess):
+            return (expr.receiver, expr.index)
+        if isinstance(expr, SliceExpr):
+            return tuple(part for part in (expr.start, expr.stop, expr.step) if part is not None)
+        if isinstance(expr, RefOf):
+            return (expr.target,)
+        if isinstance(expr, Deref):
+            return (expr.ref,)
+        if isinstance(expr, TuplePatternMatch):
+            return (expr.subject, *self._match_pattern_expr_children(expr.elements))
+        if isinstance(expr, ClassPatternMatch):
+            return (expr.subject, *self._match_pattern_expr_children((expr.pattern,)))
+        if isinstance(expr, LiteralPatternMatch):
+            return (expr.subject, expr.literal)
+        if isinstance(expr, LambdaExpr):
+            return ()
+        if isinstance(expr, LocalFunctionExpr):
+            return ()
+        return ()
+
+    def _match_pattern_expr_children(self, patterns: Iterable[MatchPattern]) -> tuple[Expr, ...]:
+        children: list[Expr] = []
+        for pattern in patterns:
+            if pattern.literal is not None:
+                children.append(pattern.literal)
+            if pattern.elements:
+                children.extend(self._match_pattern_expr_children(pattern.elements))
+            if pattern.fields:
+                children.extend(self._match_pattern_expr_children(field_pattern for _, field_pattern in pattern.fields))
+        return tuple(children)
 
     def _lambda_contained_object_ids(self, captures: frozenset[str], env: TypeEnv) -> frozenset[str]:
         object_ids: set[str] = set()
@@ -5774,13 +9061,25 @@ class TypeFlowEngine:
         self,
         callable_value: AbstractValue,
         expr: Invoke,
+        env: TypeEnv,
         *,
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
-        if expr.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in expr.args):
+        positional_count = self._projected_positional_arg_count(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if positional_count is None or projected_kwargs is None:
             return None, None
         if callable_value.type_set.is_top or callable_value.type_set.is_bottom:
             return None, None
+        if self._is_type_object_value(callable_value):
+            return self._type_object_constructor_expected_annotations_for_value(
+                self._type_object_value_name(callable_value),
+                callable_value,
+                expr.args,
+                projected_kwargs,
+                env,
+                expected_return=expected_return,
+            )
         callable_ids = tuple(sorted(callable_value.callable_ids))
         if callable_ids:
             if len(callable_ids) != 1:
@@ -5789,10 +9088,18 @@ class TypeFlowEngine:
             if lambda_def is None:
                 return None, None
             function, _ = lambda_def
-            expected = self._call_layout_expected_annotations(function, function.params, len(expr.args), expr.kwargs)
+            expected = self._call_layout_expected_annotations(
+                function,
+                function.params,
+                positional_count,
+                projected_kwargs,
+                args=expr.args,
+                env=env,
+                expected_return=expected_return,
+            )
             return expected if expected is not None else (None, None)
         members = self._callable_signature_members(callable_value)
-        if expr.kwargs:
+        if projected_kwargs:
             return None, None
         if len(members) != 1:
             return None, None
@@ -5800,7 +9107,7 @@ class TypeFlowEngine:
         if signature.kind != TypeKind.CALLABLE or not signature.args:
             return None, None
         params = signature.args[:-1]
-        if len(params) != len(expr.args):
+        if len(params) != positional_count:
             return None, None
         bindings: dict[str, TypeSet] = {}
         return_type = signature.args[-1]
@@ -6481,6 +9788,7 @@ class TypeFlowEngine:
                     result = result.join(sequence_value, max_members=self.max_variant_members)
         if invalid:
             raise TypeFlowError(f"index access is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+        self._reject_deleted_slot_value(result, "index slot")
         return result
 
     def _value_may_support_index_access(self, value: AbstractValue) -> bool:
@@ -7325,8 +10633,19 @@ class TypeFlowEngine:
                 entries = self._static_list_entries(receiver)
                 if entries is not None:
                     sliced_entries = tuple(entries[selection])
+                    sliced_storage_type = storage_type
+                    if receiver.storage_type is None:
+                        sliced_element_set = TypeSet.bottom()
+                        for entry in sliced_entries:
+                            sliced_element_set = sliced_element_set.join(entry.type_set, max_members=self.max_variant_members)
+                        sliced_element_storage = (
+                            "unknown"
+                            if sliced_element_set.is_bottom or sliced_element_set.is_top
+                            else sliced_element_set.to_storage_type()
+                        )
+                        sliced_storage_type = f"list[{sliced_element_storage}]"
                     return AbstractValue.of_type(
-                        storage_type,
+                        sliced_storage_type,
                         object_ids=(self._container_site_id(access_expr, "list"),),
                         local_ref_targets=self._values_local_ref_targets(sliced_entries),
                         contained_object_ids=self._values_contained_object_ids(sliced_entries),
@@ -7973,9 +11292,18 @@ class TypeFlowEngine:
         return current
 
     def _iterator_next_type_set(self, iterator: AbstractValue, iterator_type: TypeKey) -> TypeSet | None:
+        value = self._infer_iterator_next_value(iterator, iterator_type)
+        return value.type_set if value is not None else None
+
+    def _infer_iterator_next_value(
+        self,
+        iterator: AbstractValue,
+        iterator_type: TypeKey,
+        env: TypeEnv | None = None,
+    ) -> AbstractValue | None:
         narrowed_iterator = iterator.with_type_set(TypeSet.of(iterator_type), origin="iterator __next__ receiver")
         dispatch_receiver = self._read_ref_like_value(narrowed_iterator)
-        result = TypeSet.bottom()
+        result = AbstractValue.bottom()
         matched = False
         for dispatch_type in dispatch_receiver.type_set.members:
             receiver_value = dispatch_receiver.with_type_set(TypeSet.of(dispatch_type), origin="iterator __next__ receiver")
@@ -7987,9 +11315,9 @@ class TypeFlowEngine:
                 if narrowed is None:
                     continue
                 matched = True
-                item = self._solve_method_summary(class_def, method, narrowed[0], [])
+                item = self._solve_method_summary(class_def, method, narrowed[0], [], env=env)
                 item = self._read_sequence_item_value(item)
-                result = result.join(item.type_set, max_members=self.max_variant_members)
+                result = result.join(item, max_members=self.max_variant_members)
         return result if matched else None
 
     def _infer_new_object_with_values(
@@ -8402,6 +11730,30 @@ class TypeFlowEngine:
             ),
             declared_maybe_param_index_writes=self._substitute_declared_index_write_annotations(
                 function.declared_maybe_param_index_writes,
+                bindings,
+            ),
+            declared_param_field_index_writes=self._substitute_declared_write_annotations(
+                function.declared_param_field_index_writes,
+                bindings,
+            ),
+            declared_maybe_param_field_index_writes=self._substitute_declared_write_annotations(
+                function.declared_maybe_param_field_index_writes,
+                bindings,
+            ),
+            declared_param_index_field_writes=self._substitute_declared_write_annotations(
+                function.declared_param_index_field_writes,
+                bindings,
+            ),
+            declared_maybe_param_index_field_writes=self._substitute_declared_write_annotations(
+                function.declared_maybe_param_index_field_writes,
+                bindings,
+            ),
+            declared_param_field_index_field_writes=self._substitute_declared_write_annotations(
+                function.declared_param_field_index_field_writes,
+                bindings,
+            ),
+            declared_maybe_param_field_index_field_writes=self._substitute_declared_write_annotations(
+                function.declared_maybe_param_field_index_field_writes,
                 bindings,
             ),
             declared_param_contained_field_writes=self._substitute_declared_field_write_annotations(
@@ -9353,6 +12705,7 @@ class TypeFlowEngine:
                 raise TypeFlowError(f"binding '{expr.receiver.name}' has been moved")
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
             if existing is not None:
+                self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
                 return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
         receiver_value = self.infer_expr(expr.receiver, env)
         return self._field_access_with_value(expr, receiver_value, env)
@@ -9361,6 +12714,7 @@ class TypeFlowEngine:
         if isinstance(expr.receiver, Name):
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
             if existing is not None:
+                self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
                 return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
         storage_type = self._field_storage_type(receiver_value, expr.field_name)
         slice_value = self._slice_field_value(receiver_value, expr.field_name, storage_type)
@@ -9368,6 +12722,7 @@ class TypeFlowEngine:
             return slice_value
         existing = self._lookup_value_field(receiver_value, expr.field_name, env, storage_type)
         if existing is not None:
+            self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
             return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
         value = AbstractValue.from_type_set(
             TypeSet.from_iterable(self._annotation_members(storage_type)),
@@ -9403,7 +12758,7 @@ class TypeFlowEngine:
         alias = current.import_aliases.get(receiver_name)
         if alias is not None:
             return alias
-        if receiver_name in current.imports:
+        if receiver_name in self._module_dependencies(current):
             return receiver_name
         return None
 
@@ -9434,6 +12789,10 @@ class TypeFlowEngine:
             )
             result = result.join(fallback, max_members=self.max_variant_members)
         return result
+
+    def _reject_deleted_slot_value(self, value: AbstractValue, context: str) -> None:
+        if value.const_value is DELETED_CONST:
+            raise TypeFlowError(f"{context} has been deleted")
 
     def _lookup_value_field_path(
         self,
@@ -10307,7 +13666,9 @@ class TypeFlowEngine:
             "endswith",
             "find",
             "rfind",
+            "index",
             "rindex",
+            "count",
             "replace",
             "lower",
             "upper",
@@ -10490,6 +13851,7 @@ class TypeFlowEngine:
             return attr_name == "contains"
         if typ == parse_type("str"):
             return attr_name in {
+                "contains",
                 "startswith",
                 "endswith",
                 "find",
@@ -11654,11 +15016,102 @@ class TypeFlowEngine:
         value: AbstractValue,
         effect_env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv]:
+        effect_env = self._apply_condition_truthiness_effects(expr, value, effect_env)
         if value.const_value is True:
             return effect_env, TypeEnv.unreachable()
         if value.const_value is False:
             return TypeEnv.unreachable(), effect_env
         return self._refine_condition(expr, effect_env)
+
+    def _apply_condition_truthiness_effects(
+        self,
+        expr: Expr,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        return self._apply_bool_like_value_effects(
+            expr,
+            value,
+            env,
+            call_site=f"condition:{id(expr)}",
+        )
+
+    def _apply_bool_like_value_effects(
+        self,
+        expr: Expr,
+        value: AbstractValue,
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        return self._apply_dunder_backed_builtin_call_effects(
+            "bool",
+            (expr,),
+            [value],
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+
+    def _arg_expr_for_value_slot(
+        self,
+        args: list[AbstractValue],
+        arg_exprs: tuple[Expr, ...],
+        value: AbstractValue | None,
+    ) -> Expr:
+        if value is None:
+            return Literal(0)
+        for index, arg in enumerate(args):
+            if arg is value and index < len(arg_exprs):
+                return arg_exprs[index]
+        return Literal(0)
+
+    def _apply_bool_like_stop_prefix_and_normal_effects(
+        self,
+        expr: Expr,
+        value: AbstractValue,
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+    ) -> tuple[TypeEnv, TypeEnv]:
+        branch = TypeEnv.unreachable()
+        if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, env):
+            branch = self._apply_bool_like_value_effects(
+                expr,
+                value,
+                env,
+                call_site=call_site,
+                stop_iteration_only=True,
+            )
+        normal = self._apply_bool_like_value_effects(
+            expr,
+            value,
+            env,
+            call_site=call_site,
+        )
+        return branch, normal
+
+    def _apply_iterable_consumption_stop_prefix_and_normal_effects(
+        self,
+        iterable_expr: Expr,
+        iterable: AbstractValue,
+        env: TypeEnv,
+    ) -> tuple[TypeEnv, TypeEnv]:
+        branch = TypeEnv.unreachable()
+        if self._iterable_consumption_may_raise_stop_iteration(iterable, env):
+            branch = self._apply_iterable_consumption_effects(
+                iterable_expr,
+                iterable,
+                env,
+                stop_iteration_only=True,
+            )
+        normal = self._apply_iterable_consumption_effects(
+            iterable_expr,
+            iterable,
+            env,
+        )
+        return branch, normal
 
     def _isinstance_refined_type_sets(
         self,
@@ -12640,6 +16093,124 @@ class TypeFlowEngine:
         if self._effect_stack:
             self._effect_stack[-1].record_mutation(name)
 
+    def _record_param_index_write_fact(
+        self,
+        receiver_expr: Expr,
+        index_expr: Expr,
+        index_value: AbstractValue,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if not self._effect_stack or not isinstance(receiver_expr, Name):
+            return self._record_param_field_index_write_fact(receiver_expr, index_expr, index_value, value, env)
+        if receiver_expr.name not in self._effect_stack[-1].param_indices:
+            return env
+        marker = self._param_index_write_marker(index_expr, index_value)
+        if marker is None:
+            return env
+        return env.with_param_index_write(receiver_expr.name, marker, value)
+
+    def _record_param_field_index_write_fact(
+        self,
+        receiver_expr: Expr,
+        index_expr: Expr,
+        index_value: AbstractValue,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if not self._effect_stack:
+            return env
+        root, field_path = self._field_access_path(receiver_expr)
+        if root is None or not field_path or root.name not in self._effect_stack[-1].param_indices:
+            return env
+        marker = self._param_index_write_marker(index_expr, index_value)
+        if marker is None:
+            return env
+        return env.with_param_field_index_write(root.name, field_path, marker, value)
+
+    def _record_param_index_field_write_fact(
+        self,
+        receiver_expr: Expr,
+        field_name: str,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if not self._effect_stack:
+            return env
+        root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(receiver_expr)
+        if root is not None and container_path and index_param_name is not None and field_path:
+            if root.name in self._effect_stack[-1].param_indices:
+                marker = self._param_child_delete_index_marker(index_param_name)
+                if marker is not None:
+                    return env.with_param_field_index_field_write(
+                        root.name,
+                        container_path,
+                        marker,
+                        (*field_path, field_name),
+                        value,
+                    )
+            return env
+        root, container_path, index_value, field_path = self._field_index_field_access_path(receiver_expr)
+        if root is not None and container_path and field_path:
+            if root.name in self._effect_stack[-1].param_indices:
+                return env.with_param_field_index_field_write(
+                    root.name,
+                    container_path,
+                    index_value,
+                    (*field_path, field_name),
+                    value,
+                )
+            return env
+        root, index_param_name, field_path = self._index_param_field_access_path(receiver_expr)
+        if root is not None and index_param_name is not None and field_path:
+            if root.name in self._effect_stack[-1].param_indices:
+                marker = self._param_child_delete_index_marker(index_param_name)
+                if marker is not None:
+                    return env.with_param_index_field_write(root.name, marker, (*field_path, field_name), value)
+            return env
+        root, index_value, field_path = self._index_field_access_path(receiver_expr)
+        if root is not None and field_path:
+            if root.name in self._effect_stack[-1].param_indices:
+                return env.with_param_index_field_write(root.name, index_value, (*field_path, field_name), value)
+            return env
+        if not isinstance(receiver_expr, IndexAccess):
+            return env
+        field_root, container_path = self._field_access_path(receiver_expr.receiver)
+        if field_root is not None and container_path and field_root.name in self._effect_stack[-1].param_indices:
+            index_value = self.infer_expr(receiver_expr.index, env)
+            marker = self._param_index_write_marker(receiver_expr.index, index_value)
+            if marker is None:
+                return env
+            return env.with_param_field_index_field_write(
+                field_root.name,
+                container_path,
+                marker,
+                (field_name,),
+                value,
+            )
+        if not isinstance(receiver_expr.receiver, Name):
+            return env
+        if receiver_expr.receiver.name not in self._effect_stack[-1].param_indices:
+            return env
+        index_value = self.infer_expr(receiver_expr.index, env)
+        marker = self._param_index_write_marker(receiver_expr.index, index_value)
+        if marker is None:
+            return env
+        return env.with_param_index_field_write(receiver_expr.receiver.name, marker, (field_name,), value)
+
+    def _param_index_write_marker(self, index_expr: Expr, index_value: AbstractValue) -> object | None:
+        if isinstance(index_expr, Name) and self._effect_stack and index_expr.name in self._effect_stack[-1].param_indices:
+            return Name(index_expr.name)
+        if isinstance(index_expr, Literal):
+            return index_expr.value
+        if index_value.const_value is UNKNOWN_CONST:
+            return None
+        try:
+            hash(index_value.const_value)
+        except TypeError:
+            return None
+        return index_value.const_value
+
     def _record_param_escape(self, name: str) -> None:
         if self._effect_stack:
             self._effect_stack[-1].record_escape(name)
@@ -12656,6 +16227,17 @@ class TypeFlowEngine:
         if not self._effect_stack:
             return
         if isinstance(expr, FieldAccess):
+            root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(expr)
+            if root is not None and container_path and index_param_name is not None and field_path:
+                index_marker = self._param_child_delete_index_marker(index_param_name)
+                if index_marker is not None:
+                    self._effect_stack[-1].record_field_index_field_delete(
+                        root.name,
+                        container_path,
+                        index_marker,
+                        field_path,
+                    )
+                    return
             root, container_path, index_value, field_path = self._field_index_field_access_path(expr)
             if root is not None and container_path and field_path:
                 self._effect_stack[-1].record_field_index_field_delete(
@@ -12665,6 +16247,12 @@ class TypeFlowEngine:
                     field_path,
                 )
                 return
+            root, index_param_name, field_path = self._index_param_field_access_path(expr)
+            if root is not None and index_param_name is not None and field_path:
+                index_marker = self._param_child_delete_index_marker(index_param_name)
+                if index_marker is not None:
+                    self._effect_stack[-1].record_index_field_delete(root.name, index_marker, field_path)
+                    return
             root, index_value, field_path = self._index_field_access_path(expr)
             if root is not None and field_path:
                 self._effect_stack[-1].record_index_field_delete(root.name, index_value, field_path)
@@ -12676,14 +16264,36 @@ class TypeFlowEngine:
         if (
             isinstance(expr, IndexAccess)
             and isinstance(expr.receiver, Name)
+            and isinstance(expr.index, Name)
+        ):
+            index_marker = self._param_child_delete_index_marker(expr.index.name)
+            if index_marker is not None:
+                self._effect_stack[-1].record_index_delete(expr.receiver.name, index_marker)
+            return
+        if (
+            isinstance(expr, IndexAccess)
+            and isinstance(expr.receiver, Name)
             and isinstance(expr.index, Literal)
         ):
             self._effect_stack[-1].record_index_delete(expr.receiver.name, expr.index.value)
+            return
+        if isinstance(expr, IndexAccess) and isinstance(expr.index, Name):
+            root, field_path = self._field_access_path(expr.receiver)
+            index_marker = self._param_child_delete_index_marker(expr.index.name)
+            if root is not None and field_path and index_marker is not None:
+                self._effect_stack[-1].record_field_index_delete(root.name, field_path, index_marker)
             return
         if isinstance(expr, IndexAccess) and isinstance(expr.index, Literal):
             root, field_path = self._field_access_path(expr.receiver)
             if root is not None and field_path:
                 self._effect_stack[-1].record_field_index_delete(root.name, field_path, expr.index.value)
+
+    def _param_child_delete_index_marker(self, name: str) -> Name | None:
+        if not self._effect_stack:
+            return None
+        if name not in self._effect_stack[-1].param_indices:
+            return None
+        return Name(name)
 
     def _mark_param_child_delete_fact(self, expr: Expr, env: TypeEnv) -> TypeEnv:
         if not self._effect_stack:
@@ -12695,9 +16305,19 @@ class TypeFlowEngine:
 
     def _param_child_delete_path(self, expr: Expr) -> tuple[object, ...] | None:
         if isinstance(expr, FieldAccess):
+            root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(expr)
+            if root is not None and container_path and index_param_name is not None and field_path:
+                index_marker = self._param_child_delete_index_marker(index_param_name)
+                if index_marker is not None:
+                    return ("field_index_field", root.name, container_path, index_marker, field_path)
             root, container_path, index_value, field_path = self._field_index_field_access_path(expr)
             if root is not None and container_path and field_path:
                 return ("field_index_field", root.name, container_path, index_value, field_path)
+            root, index_param_name, field_path = self._index_param_field_access_path(expr)
+            if root is not None and index_param_name is not None and field_path:
+                index_marker = self._param_child_delete_index_marker(index_param_name)
+                if index_marker is not None:
+                    return ("index_field", root.name, index_marker, field_path)
             root, index_value, field_path = self._index_field_access_path(expr)
             if root is not None and field_path:
                 return ("index_field", root.name, index_value, field_path)
@@ -12706,8 +16326,17 @@ class TypeFlowEngine:
                 return ("field", root.name, field_path)
             return None
         if isinstance(expr, IndexAccess):
+            if isinstance(expr.receiver, Name) and isinstance(expr.index, Name):
+                index_marker = self._param_child_delete_index_marker(expr.index.name)
+                if index_marker is not None:
+                    return ("index", expr.receiver.name, index_marker)
             if isinstance(expr.receiver, Name) and isinstance(expr.index, Literal):
                 return ("index", expr.receiver.name, expr.index.value)
+            if isinstance(expr.index, Name):
+                root, field_path = self._field_access_path(expr.receiver)
+                index_marker = self._param_child_delete_index_marker(expr.index.name)
+                if root is not None and field_path and index_marker is not None:
+                    return ("field_index", root.name, field_path, index_marker)
             if isinstance(expr.index, Literal):
                 root, field_path = self._field_access_path(expr.receiver)
                 if root is not None and field_path:
@@ -12798,6 +16427,17 @@ class TypeFlowEngine:
                         resolved = self._binop_result_type(op, expanded_left_type, expanded_right_type)
                         if resolved is not None:
                             const_value = self._static_binop_const(op, left, expanded_left_type, right, expanded_right_type, resolved)
+                            pointer_arithmetic = self._ref_pointer_arithmetic_value(
+                                op,
+                                left,
+                                expanded_left_type,
+                                right,
+                                expanded_right_type,
+                                resolved,
+                            )
+                            if pointer_arithmetic is not None:
+                                result = result.join(pointer_arithmetic, max_members=self.max_variant_members)
+                                continue
                             result = result.join(
                                 AbstractValue.of_type(resolved, const_value=const_value, origin=f"binop {op}"),
                                 max_members=self.max_variant_members,
@@ -12824,6 +16464,33 @@ class TypeFlowEngine:
             if compared is not UNKNOWN_CONST:
                 return AbstractValue.of_type("bool", const_value=compared if op == "==" else not compared, origin=f"binop {op}")
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _ref_pointer_arithmetic_value(
+        self,
+        op: str,
+        left: AbstractValue,
+        left_type: TypeKey,
+        right: AbstractValue,
+        right_type: TypeKey,
+        resolved: str,
+    ) -> AbstractValue | None:
+        resolved_type = parse_type(resolved)
+        if (
+            op not in {"+", "-"}
+            or resolved_type.kind != TypeKind.REF
+            or left_type.kind != TypeKind.REF
+            or right_type != parse_type("int64")
+        ):
+            return None
+        return AbstractValue.of_type(
+            resolved,
+            object_ids=left.object_ids,
+            contained_object_ids=left.contained_object_ids,
+            borrow_targets=left.borrow_targets,
+            local_ref_targets=left.local_ref_targets,
+            param_ref_targets=left.param_ref_targets,
+            origin=f"ref pointer {op}",
+        )
 
     def _infer_identity_op(self, op: str, left: AbstractValue, right: AbstractValue) -> AbstractValue:
         const_value = self._static_identity_result(left, right)
@@ -12861,8 +16528,6 @@ class TypeFlowEngine:
         identities.update(("ref", target) for target in value.ref_targets)
         identities.update(("param", target) for target in value.param_ref_targets)
         identities.update(("lvalue", target) for target in value.lvalue_targets)
-        if len(value.object_ids) == 1:
-            identities.add(("object", next(iter(value.object_ids))))
         return next(iter(identities)) if len(identities) == 1 else None
 
     def _infer_list_concat_op(
@@ -13278,6 +16943,88 @@ class TypeFlowEngine:
                     current = current.join(branch, max_members=self.max_variant_members)
                     matched = True
         return current if matched else env
+
+    def _apply_dunder_backed_builtin_call_effects(
+        self,
+        name: str,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        method_name = self._dunder_backed_builtin_method_name(name)
+        if method_name is None or len(args) != 1 or not arg_exprs:
+            return env
+        value = self._read_cref_value(args[0], env)
+        if value.type_set.is_top:
+            if stop_iteration_only or self.policy.unknown_external_calls != "allow":
+                return env
+            return self._apply_unknown_external_call_effects((arg_exprs[0],), [value], env)
+        current = TypeEnv.unreachable()
+        matched = False
+        for member in value.type_set.members:
+            for operand_type in self._binop_candidate_types(member):
+                if not self._dunder_backed_builtin_needs_method(name, operand_type):
+                    if not stop_iteration_only:
+                        current = current.join(env, max_members=self.max_variant_members)
+                        matched = True
+                    continue
+                branch = self._apply_class_operator_method_effects(
+                    (method_name,),
+                    arg_exprs[0],
+                    value.with_type_set(TypeSet.of(operand_type), origin=f"{name} receiver"),
+                    None,
+                    None,
+                    env,
+                    call_site=call_site,
+                    stop_iteration_only=stop_iteration_only,
+                )
+                if branch is not None:
+                    current = current.join(branch, max_members=self.max_variant_members)
+                    matched = True
+        return current if matched else env
+
+    def _dunder_backed_builtin_method_name(self, name: str) -> str | None:
+        return {
+            "abs": "__abs__",
+            "bool": "__bool__",
+            "str": "__str__",
+            "hash": "__hash__",
+        }.get(name)
+
+    def _dunder_backed_builtin_needs_method(self, name: str, typ: TypeKey) -> bool:
+        if name == "abs":
+            return not self._primitive_is_numeric(typ)
+        if name == "bool":
+            return not self._primitive_is_numeric(typ)
+        if name == "str":
+            return typ.kind != TypeKind.PRIMITIVE
+        if name == "hash":
+            return typ.kind == TypeKind.CLASS
+        return False
+
+    def _dunder_backed_builtin_value_may_raise_stop_iteration(
+        self,
+        name: str,
+        value: AbstractValue,
+        env: TypeEnv | None,
+    ) -> bool:
+        method_name = self._dunder_backed_builtin_method_name(name)
+        if method_name is None or value.type_set.is_top:
+            return False
+        for member in value.type_set.members:
+            for operand_type in self._binop_candidate_types(member):
+                if not self._dunder_backed_builtin_needs_method(name, operand_type):
+                    continue
+                if self._operator_methods_may_raise_stop_iteration(
+                    (method_name,),
+                    value.with_type_set(TypeSet.of(operand_type), origin=f"{name} receiver"),
+                    None,
+                ):
+                    return True
+        return False
 
     def _apply_class_operator_method_effects(
         self,
@@ -14044,6 +17791,21 @@ class TypeFlowEngine:
         if invalid:
             raise TypeFlowError(f"{context} expects bool, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
 
+    def _static_bool_like_value_truth(self, value: AbstractValue) -> bool | None:
+        if isinstance(value.const_value, bool):
+            return value.const_value
+        if value.type_set.is_top or value.type_set.is_bottom:
+            return None
+        truths: set[bool] = set()
+        for member in value.type_set.members:
+            if member == parse_type("bool"):
+                return None
+            bool_result = self._infer_class_bool_overload(value, member)
+            if bool_result is None or not isinstance(bool_result.const_value, bool):
+                return None
+            truths.add(bool_result.const_value)
+        return next(iter(truths)) if len(truths) == 1 else None
+
     def _value_is_none(self, value: AbstractValue) -> bool:
         return value.type_set == TypeSet.of("NoneType") and value.const_value is None
 
@@ -14131,6 +17893,7 @@ class TypeFlowEngine:
             return ("iterable", "value"), 1
         if name == "contains" and (
             typ == parse_type("range")
+            or typ == parse_type("str")
             or typ.kind
             in {
                 TypeKind.LIST,
@@ -14336,10 +18099,20 @@ class TypeFlowEngine:
             return False
         return all(member.kind == TypeKind.DICT and len(member.args) == 2 for member in receiver.type_set.members)
 
+    def _receiver_has_only_str_types(self, receiver: AbstractValue) -> bool:
+        if receiver.type_set.is_top or receiver.type_set.is_bottom:
+            return False
+        return all(member == parse_type("str") for member in receiver.type_set.members)
+
     def _receiver_has_only_list_types(self, receiver: AbstractValue) -> bool:
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         return all(member.kind == TypeKind.LIST and member.args for member in receiver.type_set.members)
+
+    def _receiver_has_only_set_types(self, receiver: AbstractValue) -> bool:
+        if receiver.type_set.is_top or receiver.type_set.is_bottom:
+            return False
+        return all(member.kind == TypeKind.SET and member.args for member in receiver.type_set.members)
 
     def _normalize_list_sort_method_kwargs(
         self,
@@ -14517,7 +18290,9 @@ class TypeFlowEngine:
             "endswith",
             "find",
             "rfind",
+            "index",
             "rindex",
+            "count",
             "replace",
             "lower",
             "upper",
@@ -14547,7 +18322,7 @@ class TypeFlowEngine:
             "codepoint_at",
             "codepoint_len",
             "grapheme_len",
-        }:
+        } and all(typ == parse_type("str") for typ in receiver.type_set.members):
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
                 if typ != parse_type("str"):
@@ -14980,6 +18755,8 @@ class TypeFlowEngine:
                 return None
             if args:
                 raise TypeFlowError(f"{name} expects 0 arguments")
+            if unary_op == "abs":
+                return self._infer_abs_call([receiver])
             return self._infer_unaryop(unary_op, receiver)
         binary_op = _operator_method_binary_op(name)
         if binary_op is not None:
@@ -15014,6 +18791,8 @@ class TypeFlowEngine:
             return self._primitive_is_numeric(typ) and typ != _BOOL_PRIMITIVE
         if op == "~":
             return typ in _INTEGER_LIKE_PRIMITIVES
+        if op == "abs":
+            return self._primitive_is_numeric(typ)
         return False
 
     def _primitive_supports_binary_operator(self, typ: TypeKey, op: str) -> bool:
@@ -15091,7 +18870,7 @@ class TypeFlowEngine:
             if not _is_static_dict_key(key.const_value):
                 return None
             entries.append((key.const_value, default.with_type_set(default.type_set, origin="dict.fromkeys value")))
-        return tuple(entries)
+        return _normalize_static_dict_entries(tuple(entries))
 
     def _infer_call(self, name: str, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None) -> AbstractValue:
         primitive_constructor = self._direct_primitive_constructor_type(name)
@@ -15168,7 +18947,7 @@ class TypeFlowEngine:
         if name in {"sorted", "reversed"}:
             return self._infer_iterable_to_list_call(name, args, call_site=call_site)
         if name in {"all", "any"}:
-            return self._infer_iterable_bool_reduction_call(name, args)
+            return self._infer_iterable_bool_reduction_call(name, args, env)
         if name == "sum":
             return self._infer_iterable_sum_call(args)
         if name == "abs":
@@ -16116,19 +19895,39 @@ class TypeFlowEngine:
             result = result.join(default.with_type_set(default.type_set, origin="next default"), max_members=self.max_variant_members)
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
-    def _infer_iterable_bool_reduction_call(self, name: str, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_iterable_bool_reduction_call(
+        self,
+        name: str,
+        args: list[AbstractValue],
+        env: TypeEnv | None = None,
+    ) -> AbstractValue:
         if len(args) != 1:
             raise TypeFlowError(f"{name}(...) expects 1 argument")
         entries = self._static_iterable_entries(args[0])
         if entries is not None:
             const_values: list[bool] = []
+            saw_unknown_truth = False
             for entry in entries:
                 self._check_bool_like(entry, f"{name}(...) item")
-                if not isinstance(entry.const_value, bool):
-                    return AbstractValue.of_type("bool", origin=name)
-                const_values.append(entry.const_value)
+                truth = self._static_bool_like_value_truth(entry)
+                if name == "all" and truth is False:
+                    return AbstractValue.of_type("bool", const_value=False, origin=name)
+                if name == "any" and truth is True:
+                    return AbstractValue.of_type("bool", const_value=True, origin=name)
+                if truth is None:
+                    saw_unknown_truth = True
+                    continue
+                const_values.append(truth)
+            if saw_unknown_truth:
+                return AbstractValue.of_type("bool", origin=name)
             const_value = all(const_values) if name == "all" else any(const_values)
             return AbstractValue.of_type("bool", const_value=const_value, origin=name)
+        if env is not None:
+            items = self._dynamic_iterable_bool_reduction_items(name, args[0], env)
+            if items:
+                for item in items:
+                    self._check_bool_like(item, f"{name}(...) item")
+                return AbstractValue.of_type("bool", origin=name)
         item = self._iter_element_value_from_storage(args[0], f"{name} item")
         self._check_bool_like(item, f"{name}(...) item")
         return AbstractValue.of_type("bool", origin=name)
@@ -16315,7 +20114,21 @@ class TypeFlowEngine:
         tuple[tuple[AbstractValue, ...], ...],
     ]:
         if self._filter_predicate_is_none(predicate):
-            return (), ()
+            entries = self._static_iterable_entries(iterable)
+            if entries is None:
+                return (), ()
+            batches: list[tuple[tuple[AbstractValue, ...], ...]] = []
+            current: list[tuple[AbstractValue, ...]] = []
+            for entry in entries:
+                group = (entry,)
+                current.append(group)
+                truth = self._static_bool_like_value_truth(entry)
+                if truth is None:
+                    return (), ()
+                if truth:
+                    batches.append(tuple(current))
+                    current = []
+            return tuple(batches), tuple(current)
         entries = self._static_iterable_entries(iterable)
         if entries is None:
             return (), ()
@@ -16405,9 +20218,10 @@ class TypeFlowEngine:
         for index, entry in enumerate(entries):
             if self._filter_predicate_is_none(predicate):
                 self._check_bool_like(entry, "filter(...) item")
-                if not isinstance(entry.const_value, bool):
+                truth = self._static_bool_like_value_truth(entry)
+                if truth is None:
                     return UNKNOWN_CONST
-                keep = entry.const_value
+                keep = truth
             else:
                 result = self._infer_static_callable_item(
                     predicate,
@@ -17126,7 +20940,7 @@ class TypeFlowEngine:
             if not _is_static_dict_key(key_value.const_value):
                 return None
             dict_entries.append((key_value.const_value, item_value))
-        return tuple(dict_entries)
+        return _normalize_static_dict_entries(tuple(dict_entries))
 
     def _static_pair_values(self, value: AbstractValue) -> tuple[AbstractValue, AbstractValue] | None:
         entries = self._static_tuple_entries(value)
@@ -17648,6 +21462,7 @@ class TypeFlowEngine:
             arg_exprs,
             args,
             env,
+            call_site=call_site,
             stop_iteration_only=stop_iteration_only,
         )
         if builtin_effect is not None:
@@ -17710,6 +21525,7 @@ class TypeFlowEngine:
         args: list[AbstractValue],
         env: TypeEnv,
         *,
+        call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv | None:
         if name == "len":
@@ -17730,26 +21546,85 @@ class TypeFlowEngine:
                     stop_iteration_only=stop_iteration_only,
             )
             return env
+        if name == "print":
+            return self._apply_print_call_effects(
+                arg_exprs,
+                args,
+                env,
+                call_site=call_site,
+                stop_iteration_only=stop_iteration_only,
+            )
+        if self._dunder_backed_builtin_method_name(name) is not None:
+            return self._apply_dunder_backed_builtin_call_effects(
+                name,
+                arg_exprs,
+                args,
+                env,
+                call_site=call_site,
+                stop_iteration_only=stop_iteration_only,
+            )
         if name == "sorted":
             try:
-                iterable, key, _ = self._sorted_key_reverse_args(args)
+                iterable, key, reverse = self._sorted_key_reverse_args(args)
             except TypeFlowError:
                 return env
             current = env
+            if reverse is not None:
+                reverse_expr = self._arg_expr_for_value_slot(args, arg_exprs, reverse)
+                if stop_iteration_only:
+                    branch, current = self._apply_bool_like_stop_prefix_and_normal_effects(
+                        reverse_expr,
+                        reverse,
+                        current,
+                        call_site="sorted:reverse",
+                    )
+                else:
+                    branch = TypeEnv.unreachable()
+                    current = self._apply_bool_like_value_effects(
+                        reverse_expr,
+                        reverse,
+                        current,
+                        call_site="sorted:reverse",
+                    )
+            else:
+                branch = TypeEnv.unreachable()
             if arg_exprs:
-                current = self._apply_iterable_consumption_effects(
-                    arg_exprs[0],
-                    self._read_ref_like_value(iterable, current),
-                    current,
-                    stop_iteration_only=stop_iteration_only,
-                )
+                iterable_value = self._read_ref_like_value(iterable, current)
+                if stop_iteration_only:
+                    if self._iterable_consumption_may_raise_stop_iteration(iterable_value, current):
+                        branch = branch.join(
+                            self._apply_iterable_consumption_effects(
+                                arg_exprs[0],
+                                iterable_value,
+                                current,
+                                stop_iteration_only=True,
+                            ),
+                            max_members=self.max_variant_members,
+                        )
+                    current = self._apply_iterable_consumption_effects(arg_exprs[0], iterable_value, current)
+                else:
+                    current = self._apply_iterable_consumption_effects(arg_exprs[0], iterable_value, current)
+            if stop_iteration_only:
+                iterable_value = self._read_ref_like_value(iterable, current)
+                if self._sort_key_callback_may_raise_stop_iteration("sorted", key, iterable_value, current):
+                    branch = branch.join(
+                        self._apply_sort_key_callback_effects(
+                            "sorted",
+                            key,
+                            iterable_value,
+                            current,
+                            call_site="sorted:key",
+                            stop_iteration_only=True,
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+                return branch if branch.reachable else env
             return self._apply_sort_key_callback_effects(
                 "sorted",
                 key,
                 self._read_ref_like_value(iterable, current),
                 current,
                 call_site="sorted:key",
-                stop_iteration_only=stop_iteration_only,
             )
         if name in {"min", "max"}:
             try:
@@ -17782,6 +21657,18 @@ class TypeFlowEngine:
                 call_site=f"{name}:key",
                 stop_iteration_only=stop_iteration_only,
             )
+        if name == "zip":
+            _, strict = self._zip_call_parts(args)
+            if strict is None:
+                return env
+            strict_expr = arg_exprs[-1] if arg_exprs else Literal(0)
+            return self._apply_bool_like_value_effects(
+                strict_expr,
+                strict,
+                env,
+                call_site=f"{call_site or 'zip'}:strict",
+                stop_iteration_only=stop_iteration_only,
+            )
         if name in {"all", "any"} and len(args) == 1 and arg_exprs:
             return self._apply_iterable_bool_reduction_effects(
                 name,
@@ -17793,14 +21680,27 @@ class TypeFlowEngine:
         consumed_indices = self._builtin_consumed_iterable_indices(name, args)
         if consumed_indices:
             current = env
+            if stop_iteration_only:
+                branch = TypeEnv.unreachable()
+                for index in consumed_indices:
+                    if index >= len(args):
+                        continue
+                    iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                    stopped, current = self._apply_iterable_consumption_stop_prefix_and_normal_effects(
+                        iterable_expr,
+                        self._read_ref_like_value(args[index], current),
+                        current,
+                    )
+                    branch = branch.join(stopped, max_members=self.max_variant_members)
+                return branch if branch.reachable else env
             for index in consumed_indices:
-                if index >= len(arg_exprs):
-                    return current
+                if index >= len(args):
+                    continue
+                iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
                 current = self._apply_iterable_consumption_effects(
-                    arg_exprs[index],
+                    iterable_expr,
                     self._read_ref_like_value(args[index], current),
                     current,
-                    stop_iteration_only=stop_iteration_only,
                 )
             return current
         if name != "dealloc":
@@ -17812,6 +21712,52 @@ class TypeFlowEngine:
         if not value.object_ids:
             return current
         return self._mark_region_deleted(value, current)
+
+    def _apply_print_call_effects(
+        self,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        ordinary_args, _, _ = self._print_call_parts(args)
+        ordinary_exprs = arg_exprs[: len(ordinary_args)]
+        if stop_iteration_only:
+            stopped = TypeEnv.unreachable()
+            current = env
+            for index, (arg_expr, arg) in enumerate(zip(ordinary_exprs, ordinary_args, strict=True)):
+                if self._dunder_backed_builtin_value_may_raise_stop_iteration("str", arg, current):
+                    stopped = stopped.join(
+                        self._apply_dunder_backed_builtin_call_effects(
+                            "str",
+                            (arg_expr,),
+                            [arg],
+                            current,
+                            call_site=f"{call_site or 'print'}:arg{index}",
+                            stop_iteration_only=True,
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+                current = self._apply_dunder_backed_builtin_call_effects(
+                    "str",
+                    (arg_expr,),
+                    [arg],
+                    current,
+                    call_site=f"{call_site or 'print'}:arg{index}",
+                )
+            return stopped if stopped.reachable else env
+        current = env
+        for index, (arg_expr, arg) in enumerate(zip(ordinary_exprs, ordinary_args, strict=True)):
+            current = self._apply_dunder_backed_builtin_call_effects(
+                "str",
+                (arg_expr,),
+                [arg],
+                current,
+                call_site=f"{call_site or 'print'}:arg{index}",
+            )
+        return current
 
     def _apply_sort_key_callback_effects(
         self,
@@ -18175,7 +22121,33 @@ class TypeFlowEngine:
         if self._infer_builtin_method(expr.method_name, receiver, args[1:]) is not None:
             if self._builtin_method_mutates_receiver(expr.method_name, receiver):
                 if stop_iteration_only:
-                    current = self._apply_builtin_method_iterable_consumption_effects(
+                    if expr.method_name == "sort":
+                        key, reverse = self._list_sort_key_reverse_args(args[1:])
+                        branch = TypeEnv.unreachable()
+                        current = env
+                        if reverse is not None:
+                            reverse_expr = self._arg_expr_for_value_slot(args[1:], arg_exprs[1:], reverse)
+                            reverse_branch, current = self._apply_bool_like_stop_prefix_and_normal_effects(
+                                reverse_expr,
+                                reverse,
+                                current,
+                                call_site=f"{call_site}:reverse",
+                            )
+                            branch = branch.join(reverse_branch, max_members=self.max_variant_members)
+                        if self._sort_key_callback_may_raise_stop_iteration("list.sort", key, receiver, current):
+                            branch = branch.join(
+                                self._apply_sort_key_callback_effects(
+                                    "list.sort",
+                                    key,
+                                    receiver,
+                                    current,
+                                    call_site=call_site,
+                                    stop_iteration_only=True,
+                                ),
+                                max_members=self.max_variant_members,
+                            )
+                        return branch if branch.reachable else env
+                    return self._apply_builtin_method_iterable_consumption_effects(
                         expr.method_name,
                         arg_exprs[1:],
                         receiver,
@@ -18183,21 +22155,20 @@ class TypeFlowEngine:
                         env,
                         stop_iteration_only=True,
                     )
-                    if expr.method_name == "sort":
-                        key, _ = self._list_sort_key_reverse_args(args[1:])
-                        current = self._apply_sort_key_callback_effects(
-                            "list.sort",
-                            key,
-                            receiver,
-                            current,
-                            call_site=call_site,
-                            stop_iteration_only=True,
-                        )
-                    return current
                 root_name = self._field_assignment_root_name(expr.receiver)
                 if root_name is not None:
                     self._record_param_mutation(root_name)
-                current = env.invalidate_value_fields(receiver)
+                current = env
+                if expr.method_name == "sort":
+                    _, reverse = self._list_sort_key_reverse_args(args[1:])
+                    if reverse is not None:
+                        current = self._apply_bool_like_value_effects(
+                            self._arg_expr_for_value_slot(args[1:], arg_exprs[1:], reverse),
+                            reverse,
+                            current,
+                            call_site=f"{call_site}:reverse",
+                        )
+                current = current.invalidate_value_fields(receiver)
                 current = self._apply_builtin_method_iterable_consumption_effects(
                     expr.method_name,
                     arg_exprs[1:],
@@ -18454,21 +22425,57 @@ class TypeFlowEngine:
                 member_arg_exprs = tuple(member_builtin_arg_exprs) if member_builtin_arg_exprs is not None else positional_exprs
                 if self._builtin_method_mutates_receiver(expr.method_name, member_receiver):
                     if stop_iteration_only:
-                        branch = self._apply_builtin_method_iterable_consumption_effects(
-                            expr.method_name,
-                            member_arg_exprs,
-                            member_receiver,
-                            member_builtin_args,
-                            env,
-                            stop_iteration_only=True,
-                        )
+                        if expr.method_name == "sort":
+                            key, reverse = self._list_sort_key_reverse_args(member_builtin_args)
+                            branch = TypeEnv.unreachable()
+                            prefix = env
+                            if reverse is not None:
+                                reverse_expr = self._arg_expr_for_value_slot(member_builtin_args, member_arg_exprs, reverse)
+                                reverse_branch, prefix = self._apply_bool_like_stop_prefix_and_normal_effects(
+                                    reverse_expr,
+                                    reverse,
+                                    prefix,
+                                    call_site=f"{call_site}:reverse",
+                                )
+                                branch = branch.join(reverse_branch, max_members=self.max_variant_members)
+                            if self._sort_key_callback_may_raise_stop_iteration("list.sort", key, member_receiver, prefix):
+                                branch = branch.join(
+                                    self._apply_sort_key_callback_effects(
+                                        "list.sort",
+                                        key,
+                                        member_receiver,
+                                        prefix,
+                                        call_site=call_site,
+                                        stop_iteration_only=True,
+                                    ),
+                                    max_members=self.max_variant_members,
+                                )
+                        else:
+                            branch = self._apply_builtin_method_iterable_consumption_effects(
+                                expr.method_name,
+                                member_arg_exprs,
+                                member_receiver,
+                                member_builtin_args,
+                                env,
+                                stop_iteration_only=True,
+                            )
                         current = current.join(branch, max_members=self.max_variant_members)
                         matched = True
                         continue
                     root_name = self._field_assignment_root_name(expr.receiver)
                     if root_name is not None:
                         self._record_param_mutation(root_name)
-                    branch = env.invalidate_value_fields(member_receiver)
+                    branch = env
+                    if expr.method_name == "sort":
+                        _, reverse = self._list_sort_key_reverse_args(member_builtin_args)
+                        if reverse is not None:
+                            branch = self._apply_bool_like_value_effects(
+                                self._arg_expr_for_value_slot(member_builtin_args, member_arg_exprs, reverse),
+                                reverse,
+                                branch,
+                                call_site=f"{call_site}:reverse",
+                            )
+                    branch = branch.invalidate_value_fields(member_receiver)
                     branch = self._apply_builtin_method_iterable_consumption_effects(
                         expr.method_name,
                         member_arg_exprs,
@@ -18476,6 +22483,15 @@ class TypeFlowEngine:
                         member_builtin_args,
                         branch,
                     )
+                    if expr.method_name == "sort":
+                        key, _ = self._list_sort_key_reverse_args(member_builtin_args)
+                        branch = self._apply_sort_key_callback_effects(
+                            "list.sort",
+                            key,
+                            member_receiver,
+                            branch,
+                            call_site=call_site,
+                        )
                     branch = self._clear_static_container_facts(
                         expr.receiver,
                         member_receiver,
@@ -18996,6 +23012,12 @@ class TypeFlowEngine:
                 return self._replace_static_container_facts(expr.receiver, receiver, (*dict_entries, (args[0].const_value, default)), env)
             if expr.method_name == "clear" and not args:
                 return self._replace_static_container_facts(expr.receiver, receiver, (), env)
+        if expr.method_name == "clear" and not args and (
+            self._receiver_has_kind(receiver, TypeKind.LIST)
+            or self._receiver_has_kind(receiver, TypeKind.DICT)
+            or self._receiver_has_kind(receiver, TypeKind.SET)
+        ):
+            return self._replace_static_container_facts(expr.receiver, receiver, (), env)
         return self._clear_static_container_facts(
             expr.receiver,
             receiver,
@@ -19012,6 +23034,7 @@ class TypeFlowEngine:
         *,
         materialization_site: str | None = None,
     ) -> TypeEnv:
+        delete_lookup_env = env
         current = self._apply_effect_set(summary.effects, arg_exprs, args, env)
         for name, binding in summary.global_writes.items():
             existing = current.lookup(name)
@@ -19066,56 +23089,111 @@ class TypeFlowEngine:
         for index, field_path in sorted(summary.param_field_deletes):
             if index >= len(args):
                 continue
-            deleted_value = self._lookup_value_field_path(args[index], field_path, current)
+            deleted_value = self._lookup_value_field_path(args[index], field_path, delete_lookup_env)
             if deleted_value is not None:
+                current = self._assign_value_field_path(
+                    args[index],
+                    field_path,
+                    self._deleted_slot_value(deleted_value),
+                    current,
+                )
                 current = self._mark_region_deleted(deleted_value, current)
-        for index, index_value in sorted(summary.param_index_deletes):
+        for index, index_value in sorted(summary.param_index_deletes, key=repr):
             if index >= len(args):
                 continue
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
             deleted_value = self._existing_static_index_fact(
                 args[index],
-                self._summary_static_index_value(index_value),
+                index_fact,
             )
             if deleted_value is not None:
+                receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                current = self._update_static_index_fact(
+                    receiver_expr,
+                    args[index],
+                    index_fact,
+                    self._deleted_slot_value(deleted_value),
+                    current,
+                )
                 current = self._mark_region_deleted(deleted_value, current)
-        for index, field_path, index_value in sorted(summary.param_field_index_deletes):
+            elif self._summary_effect_index_is_unknown(index_fact):
+                current = self._mark_possible_index_values_maybe_deleted(args[index], current)
+        for index, field_path, index_value in sorted(summary.param_field_index_deletes, key=repr):
             if index >= len(args):
                 continue
-            container_value = self._lookup_value_field_path(args[index], field_path, current)
+            container_value = self._lookup_value_field_path(args[index], field_path, delete_lookup_env)
             if container_value is None:
                 continue
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
             deleted_value = self._existing_static_index_fact(
                 container_value,
-                self._summary_static_index_value(index_value),
+                index_fact,
             )
             if deleted_value is not None:
+                updated_container = self._indexed_receiver_value_after_assignment(
+                    container_value,
+                    index_fact,
+                    self._deleted_slot_value(deleted_value),
+                    current,
+                )
+                current = self._assign_value_field_path(args[index], field_path, updated_container, current)
                 current = self._mark_region_deleted(deleted_value, current)
-        for index, index_value, field_path in sorted(summary.param_index_field_deletes):
+            elif self._summary_effect_index_is_unknown(index_fact):
+                current = self._mark_possible_index_values_maybe_deleted(container_value, current)
+        for index, index_value, field_path in sorted(summary.param_index_field_deletes, key=repr):
             if index >= len(args):
                 continue
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
             owner_value = self._existing_static_index_fact(
                 args[index],
-                self._summary_static_index_value(index_value),
+                index_fact,
             )
             if owner_value is None:
+                if self._summary_effect_index_is_unknown(index_fact):
+                    current = self._mark_possible_index_field_values_maybe_deleted(
+                        args[index],
+                        field_path,
+                        current,
+                        lookup_env=delete_lookup_env,
+                    )
                 continue
-            deleted_value = self._lookup_value_field_path(owner_value, field_path, current)
+            deleted_value = self._lookup_value_field_path(owner_value, field_path, delete_lookup_env)
             if deleted_value is not None:
+                current = self._assign_value_field_path(
+                    owner_value,
+                    field_path,
+                    self._deleted_slot_value(deleted_value),
+                    current,
+                )
                 current = self._mark_region_deleted(deleted_value, current)
-        for index, container_path, index_value, field_path in sorted(summary.param_field_index_field_deletes):
+        for index, container_path, index_value, field_path in sorted(summary.param_field_index_field_deletes, key=repr):
             if index >= len(args):
                 continue
-            container_value = self._lookup_value_field_path(args[index], container_path, current)
+            container_value = self._lookup_value_field_path(args[index], container_path, delete_lookup_env)
             if container_value is None:
                 continue
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
             owner_value = self._existing_static_index_fact(
                 container_value,
-                self._summary_static_index_value(index_value),
+                index_fact,
             )
             if owner_value is None:
+                if self._summary_effect_index_is_unknown(index_fact):
+                    current = self._mark_possible_index_field_values_maybe_deleted(
+                        container_value,
+                        field_path,
+                        current,
+                        lookup_env=delete_lookup_env,
+                    )
                 continue
-            deleted_value = self._lookup_value_field_path(owner_value, field_path, current)
+            deleted_value = self._lookup_value_field_path(owner_value, field_path, delete_lookup_env)
             if deleted_value is not None:
+                current = self._assign_value_field_path(
+                    owner_value,
+                    field_path,
+                    self._deleted_slot_value(deleted_value),
+                    current,
+                )
                 current = self._mark_region_deleted(deleted_value, current)
         for index, field_path in sorted(summary.maybe_param_field_deletes):
             if index >= len(args):
@@ -19123,56 +23201,100 @@ class TypeFlowEngine:
             deleted_value = self._lookup_value_field_path(args[index], field_path, current)
             if deleted_value is not None:
                 current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
-        for index, index_value in sorted(summary.maybe_param_index_deletes):
+        for index, index_value in sorted(summary.maybe_param_index_deletes, key=repr):
             if index >= len(args):
                 continue
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
             deleted_value = self._existing_static_index_fact(
                 args[index],
-                self._summary_static_index_value(index_value),
+                index_fact,
             )
             if deleted_value is not None:
                 current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
-        for index, field_path, index_value in sorted(summary.maybe_param_field_index_deletes):
+            elif self._summary_effect_index_is_unknown(index_fact):
+                current = self._mark_possible_index_values_maybe_deleted(args[index], current)
+        for index, field_path, index_value in sorted(summary.maybe_param_field_index_deletes, key=repr):
             if index >= len(args):
                 continue
             container_value = self._lookup_value_field_path(args[index], field_path, current)
             if container_value is None:
                 continue
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
             deleted_value = self._existing_static_index_fact(
                 container_value,
-                self._summary_static_index_value(index_value),
+                index_fact,
             )
             if deleted_value is not None:
                 current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
-        for index, index_value, field_path in sorted(summary.maybe_param_index_field_deletes):
+            elif self._summary_effect_index_is_unknown(index_fact):
+                current = self._mark_possible_index_values_maybe_deleted(container_value, current)
+        for index, index_value, field_path in sorted(summary.maybe_param_index_field_deletes, key=repr):
             if index >= len(args):
                 continue
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
             owner_value = self._existing_static_index_fact(
                 args[index],
-                self._summary_static_index_value(index_value),
+                index_fact,
             )
             if owner_value is None:
+                if self._summary_effect_index_is_unknown(index_fact):
+                    current = self._mark_possible_index_field_values_maybe_deleted(
+                        args[index],
+                        field_path,
+                        current,
+                        lookup_env=delete_lookup_env,
+                    )
                 continue
             deleted_value = self._lookup_value_field_path(owner_value, field_path, current)
             if deleted_value is not None:
                 current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
-        for index, container_path, index_value, field_path in sorted(summary.maybe_param_field_index_field_deletes):
+        for index, container_path, index_value, field_path in sorted(summary.maybe_param_field_index_field_deletes, key=repr):
             if index >= len(args):
                 continue
             container_value = self._lookup_value_field_path(args[index], container_path, current)
             if container_value is None:
                 continue
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
             owner_value = self._existing_static_index_fact(
                 container_value,
-                self._summary_static_index_value(index_value),
+                index_fact,
             )
             if owner_value is None:
+                if self._summary_effect_index_is_unknown(index_fact):
+                    current = self._mark_possible_index_field_values_maybe_deleted(
+                        container_value,
+                        field_path,
+                        current,
+                        lookup_env=delete_lookup_env,
+                    )
                 continue
             deleted_value = self._lookup_value_field_path(owner_value, field_path, current)
             if deleted_value is not None:
                 current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
+        deleted_param_field_write_slots = {
+            (index, field_path[0])
+            for index, field_path in summary.param_field_deletes
+            if field_path
+        } | {
+            (index, field_path[0])
+            for index, field_path, _ in summary.param_field_index_deletes
+            if field_path
+        } | {
+            (index, container_path[0])
+            for index, container_path, _, _ in summary.param_field_index_field_deletes
+            if container_path
+        }
+        deleted_param_index_write_slots = {
+            (index, index_value)
+            for index, index_value in summary.param_index_deletes
+        } | {
+            (index, index_value)
+            for index, index_value, _ in summary.param_index_field_deletes
+        }
         for (index, field_name), value in summary.param_field_writes.items():
             if index >= len(args):
+                continue
+            if (index, field_name) in deleted_param_field_write_slots:
                 continue
             materialized = self._materialize_summary_return(
                 value,
@@ -19193,9 +23315,23 @@ class TypeFlowEngine:
                 materialization_site=materialization_site,
             )
             current = current.with_maybe_value_field(args[index], field_name, materialized)
-        for (index, index_value), value in summary.param_index_writes.items():
-            if index >= len(args):
+        deleted_param_field_index_write_slots = {
+            (index, field_path, index_value)
+            for index, field_path, index_value in summary.param_field_index_deletes
+        }
+        for (index, field_path, index_value), value in summary.param_field_index_writes.items():
+            if index >= len(args) or not field_path:
                 continue
+            if (index, field_path[0]) in deleted_param_field_write_slots:
+                continue
+            if (index, field_path, index_value) in deleted_param_field_index_write_slots:
+                continue
+            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
+            container = self._lookup_value_field_path(receiver, field_path, delete_lookup_env)
+            if container is None:
+                continue
+            container_expr = self._field_path_expr(receiver_expr, field_path)
             materialized = self._materialize_summary_return(
                 value,
                 summary.key,
@@ -19203,16 +23339,215 @@ class TypeFlowEngine:
                 env=current,
                 materialization_site=materialization_site,
             )
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
+            if self._summary_effect_index_is_unknown(index_fact):
+                current = self._maybe_update_unknown_index_static_facts(container_expr, container, materialized, current)
+                continue
             current = self._update_static_index_fact(
-                Literal(None),
-                args[index],
-                self._summary_static_index_value(index_value),
+                container_expr,
+                container,
+                index_fact,
+                materialized,
+                current,
+            )
+        for (index, field_path, index_value), value in summary.maybe_param_field_index_writes.items():
+            if index >= len(args) or not field_path:
+                continue
+            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
+            container = self._lookup_value_field_path(receiver, field_path, delete_lookup_env)
+            if container is None:
+                continue
+            container_expr = self._field_path_expr(receiver_expr, field_path)
+            materialized = self._materialize_summary_return(
+                value,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
+            if self._summary_effect_index_is_unknown(index_fact):
+                current = self._maybe_update_unknown_index_static_facts(container_expr, container, materialized, current)
+                continue
+            existing = self._existing_static_index_fact(container, index_fact)
+            if existing is None:
+                continue
+            current = self._update_static_index_fact(
+                container_expr,
+                container,
+                index_fact,
+                existing.join(materialized, max_members=self.max_variant_members),
+                current,
+            )
+        for (index, index_value, field_path), value in summary.param_index_field_writes.items():
+            if index >= len(args) or not field_path:
+                continue
+            if (index, index_value) in deleted_param_index_write_slots:
+                continue
+            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
+            current = self._restore_static_container_fact(receiver_expr, receiver, current)
+            materialized = self._materialize_summary_return(
+                value,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
+            if self._summary_effect_index_is_unknown(index_fact):
+                current = self._maybe_update_unknown_index_field_static_facts(
+                    receiver,
+                    field_path,
+                    materialized,
+                    current,
+                    lookup_env=delete_lookup_env,
+                )
+                continue
+            owner = self._existing_static_index_fact(receiver, index_fact)
+            if owner is None:
+                continue
+            current = self._assign_value_field_path(owner, field_path, materialized, current)
+        for (index, index_value, field_path), value in summary.maybe_param_index_field_writes.items():
+            if index >= len(args) or not field_path:
+                continue
+            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
+            current = self._restore_static_container_fact(receiver_expr, receiver, current)
+            materialized = self._materialize_summary_return(
+                value,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
+            if self._summary_effect_index_is_unknown(index_fact):
+                current = self._maybe_update_unknown_index_field_static_facts(
+                    receiver,
+                    field_path,
+                    materialized,
+                    current,
+                    lookup_env=delete_lookup_env,
+                )
+                continue
+            owner = self._existing_static_index_fact(receiver, index_fact)
+            if owner is None:
+                continue
+            existing = self._lookup_value_field_path(owner, field_path, delete_lookup_env)
+            if existing is None:
+                continue
+            current = self._assign_value_field_path(
+                owner,
+                field_path,
+                existing.join(materialized, max_members=self.max_variant_members),
+                current,
+            )
+        for (index, container_path, index_value, field_path), value in summary.param_field_index_field_writes.items():
+            if index >= len(args) or not container_path or not field_path:
+                continue
+            if (index, container_path[0]) in deleted_param_field_write_slots:
+                continue
+            if (index, container_path, index_value) in deleted_param_field_index_write_slots:
+                continue
+            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
+            container = self._lookup_value_field_path(receiver, container_path, delete_lookup_env)
+            if container is None:
+                continue
+            container_expr = self._field_path_expr(receiver_expr, container_path)
+            current = self._restore_static_container_fact(container_expr, container, current)
+            materialized = self._materialize_summary_return(
+                value,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
+            if self._summary_effect_index_is_unknown(index_fact):
+                current = self._maybe_update_unknown_index_field_static_facts(
+                    container,
+                    field_path,
+                    materialized,
+                    current,
+                    lookup_env=delete_lookup_env,
+                )
+                continue
+            owner = self._existing_static_index_fact(container, index_fact)
+            if owner is None:
+                continue
+            current = self._assign_value_field_path(owner, field_path, materialized, current)
+        for (index, container_path, index_value, field_path), value in summary.maybe_param_field_index_field_writes.items():
+            if index >= len(args) or not container_path or not field_path:
+                continue
+            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
+            container = self._lookup_value_field_path(receiver, container_path, delete_lookup_env)
+            if container is None:
+                continue
+            container_expr = self._field_path_expr(receiver_expr, container_path)
+            current = self._restore_static_container_fact(container_expr, container, current)
+            materialized = self._materialize_summary_return(
+                value,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
+            if self._summary_effect_index_is_unknown(index_fact):
+                current = self._maybe_update_unknown_index_field_static_facts(
+                    container,
+                    field_path,
+                    materialized,
+                    current,
+                    lookup_env=delete_lookup_env,
+                )
+                continue
+            owner = self._existing_static_index_fact(container, index_fact)
+            if owner is None:
+                continue
+            existing = self._lookup_value_field_path(owner, field_path, delete_lookup_env)
+            if existing is None:
+                continue
+            current = self._assign_value_field_path(
+                owner,
+                field_path,
+                existing.join(materialized, max_members=self.max_variant_members),
+                current,
+            )
+        for (index, index_value), value in summary.param_index_writes.items():
+            if index >= len(args):
+                continue
+            if (index, index_value) in deleted_param_index_write_slots:
+                continue
+            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
+            materialized = self._materialize_summary_return(
+                value,
+                summary.key,
+                args,
+                env=current,
+                materialization_site=materialization_site,
+            )
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
+            if self._summary_effect_index_is_unknown(index_fact):
+                current = self._maybe_update_unknown_index_static_facts(receiver_expr, receiver, materialized, current)
+                continue
+            current = self._update_static_index_fact(
+                receiver_expr,
+                receiver,
+                index_fact,
                 materialized,
                 current,
             )
         for (index, index_value), value in summary.maybe_param_index_writes.items():
             if index >= len(args):
                 continue
+            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
+            receiver = self.infer_expr(receiver_expr, delete_lookup_env)
             materialized = self._materialize_summary_return(
                 value,
                 summary.key,
@@ -19220,13 +23555,16 @@ class TypeFlowEngine:
                 env=current,
                 materialization_site=materialization_site,
             )
-            index_fact = self._summary_static_index_value(index_value)
-            existing = self._existing_static_index_fact(args[index], index_fact)
+            index_fact = self._summary_effect_index_value(summary, index_value, args)
+            if self._summary_effect_index_is_unknown(index_fact):
+                current = self._maybe_update_unknown_index_static_facts(receiver_expr, receiver, materialized, current)
+                continue
+            existing = self._existing_static_index_fact(receiver, index_fact)
             if existing is None:
                 continue
             current = self._update_static_index_fact(
-                Literal(None),
-                args[index],
+                receiver_expr,
+                receiver,
                 index_fact,
                 existing.join(materialized, max_members=self.max_variant_members),
                 current,
@@ -19936,6 +24274,24 @@ class TypeFlowEngine:
                 summary.maybe_param_index_writes = self._declared_param_index_writes(
                     function.declared_maybe_param_index_writes
                 )
+                summary.param_field_index_writes = self._declared_param_field_index_writes(
+                    function.declared_param_field_index_writes
+                )
+                summary.maybe_param_field_index_writes = self._declared_param_field_index_writes(
+                    function.declared_maybe_param_field_index_writes
+                )
+                summary.param_index_field_writes = self._declared_param_index_field_writes(
+                    function.declared_param_index_field_writes
+                )
+                summary.maybe_param_index_field_writes = self._declared_param_index_field_writes(
+                    function.declared_maybe_param_index_field_writes
+                )
+                summary.param_field_index_field_writes = self._declared_param_field_index_field_writes(
+                    function.declared_param_field_index_field_writes
+                )
+                summary.maybe_param_field_index_field_writes = self._declared_param_field_index_field_writes(
+                    function.declared_maybe_param_field_index_field_writes
+                )
                 summary.param_contained_field_writes = self._declared_param_field_writes(
                     function.declared_param_contained_field_writes
                 )
@@ -20017,6 +24373,14 @@ class TypeFlowEngine:
             previous_captured_writes = dict(summary.captured_writes)
             previous_param_field_writes = dict(summary.param_field_writes)
             previous_maybe_param_field_writes = dict(summary.maybe_param_field_writes)
+            previous_param_index_writes = dict(summary.param_index_writes)
+            previous_maybe_param_index_writes = dict(summary.maybe_param_index_writes)
+            previous_param_field_index_writes = dict(summary.param_field_index_writes)
+            previous_maybe_param_field_index_writes = dict(summary.maybe_param_field_index_writes)
+            previous_param_index_field_writes = dict(summary.param_index_field_writes)
+            previous_maybe_param_index_field_writes = dict(summary.maybe_param_index_field_writes)
+            previous_param_field_index_field_writes = dict(summary.param_field_index_field_writes)
+            previous_maybe_param_field_index_field_writes = dict(summary.maybe_param_field_index_field_writes)
             previous_maybe_param_contained_field_writes = dict(summary.maybe_param_contained_field_writes)
             previous_return_field_writes = dict(summary.return_field_writes)
             previous_maybe_return_field_writes = dict(summary.maybe_return_field_writes)
@@ -20118,6 +24482,74 @@ class TypeFlowEngine:
                     previous_maybe_param_field_writes,
                     current_maybe_param_field_writes,
                 )
+                current_param_index_writes = self._param_index_writes_from_result(
+                    effect_context.param_indices,
+                    result.effect_env,
+                )
+                next_param_index_writes = self._join_index_writes(
+                    previous_param_index_writes,
+                    current_param_index_writes,
+                )
+                current_maybe_param_index_writes = self._param_index_writes_from_result(
+                    effect_context.param_indices,
+                    result.effect_env,
+                    include_maybe=True,
+                )
+                next_maybe_param_index_writes = self._join_index_writes(
+                    previous_maybe_param_index_writes,
+                    current_maybe_param_index_writes,
+                )
+                current_param_field_index_writes = self._param_field_index_writes_from_result(
+                    effect_context.param_indices,
+                    result.effect_env,
+                )
+                next_param_field_index_writes = self._join_field_index_writes(
+                    previous_param_field_index_writes,
+                    current_param_field_index_writes,
+                )
+                current_maybe_param_field_index_writes = self._param_field_index_writes_from_result(
+                    effect_context.param_indices,
+                    result.effect_env,
+                    include_maybe=True,
+                )
+                next_maybe_param_field_index_writes = self._join_field_index_writes(
+                    previous_maybe_param_field_index_writes,
+                    current_maybe_param_field_index_writes,
+                )
+                current_param_index_field_writes = self._param_index_field_writes_from_result(
+                    effect_context.param_indices,
+                    result.effect_env,
+                )
+                next_param_index_field_writes = self._join_index_field_writes(
+                    previous_param_index_field_writes,
+                    current_param_index_field_writes,
+                )
+                current_maybe_param_index_field_writes = self._param_index_field_writes_from_result(
+                    effect_context.param_indices,
+                    result.effect_env,
+                    include_maybe=True,
+                )
+                next_maybe_param_index_field_writes = self._join_index_field_writes(
+                    previous_maybe_param_index_field_writes,
+                    current_maybe_param_index_field_writes,
+                )
+                current_param_field_index_field_writes = self._param_field_index_field_writes_from_result(
+                    effect_context.param_indices,
+                    result.effect_env,
+                )
+                next_param_field_index_field_writes = self._join_field_index_field_writes(
+                    previous_param_field_index_field_writes,
+                    current_param_field_index_field_writes,
+                )
+                current_maybe_param_field_index_field_writes = self._param_field_index_field_writes_from_result(
+                    effect_context.param_indices,
+                    result.effect_env,
+                    include_maybe=True,
+                )
+                next_maybe_param_field_index_field_writes = self._join_field_index_field_writes(
+                    previous_maybe_param_field_index_field_writes,
+                    current_maybe_param_field_index_field_writes,
+                )
                 current_maybe_param_contained_field_writes = self._param_contained_field_writes_from_result(
                     key,
                     result.effect_env,
@@ -20189,6 +24621,10 @@ class TypeFlowEngine:
                     result.effect_env,
                     extra_roots=(
                         *current_param_field_writes.values(),
+                        *current_param_index_writes.values(),
+                        *current_param_field_index_writes.values(),
+                        *current_param_index_field_writes.values(),
+                        *current_param_field_index_field_writes.values(),
                         *(binding.value for binding in current_global_writes.values()),
                         *(binding.value for binding in current_captured_writes.values()),
                     ),
@@ -20203,6 +24639,10 @@ class TypeFlowEngine:
                     result.effect_env,
                     extra_roots=(
                         *current_maybe_param_field_writes.values(),
+                        *current_maybe_param_index_writes.values(),
+                        *current_maybe_param_field_index_writes.values(),
+                        *current_maybe_param_index_field_writes.values(),
+                        *current_maybe_param_field_index_field_writes.values(),
                         *current_maybe_param_contained_field_writes.values(),
                         *(binding.value for binding in current_global_writes.values()),
                         *(binding.value for binding in current_captured_writes.values()),
@@ -20220,6 +24660,14 @@ class TypeFlowEngine:
                     and next_captured_writes == previous_captured_writes
                     and next_param_field_writes == previous_param_field_writes
                     and next_maybe_param_field_writes == previous_maybe_param_field_writes
+                    and next_param_index_writes == previous_param_index_writes
+                    and next_maybe_param_index_writes == previous_maybe_param_index_writes
+                    and next_param_field_index_writes == previous_param_field_index_writes
+                    and next_maybe_param_field_index_writes == previous_maybe_param_field_index_writes
+                    and next_param_index_field_writes == previous_param_index_field_writes
+                    and next_maybe_param_index_field_writes == previous_maybe_param_index_field_writes
+                    and next_param_field_index_field_writes == previous_param_field_index_field_writes
+                    and next_maybe_param_field_index_field_writes == previous_maybe_param_field_index_field_writes
                     and next_maybe_param_contained_field_writes == previous_maybe_param_contained_field_writes
                     and next_return_field_writes == previous_return_field_writes
                     and next_maybe_return_field_writes == previous_maybe_return_field_writes
@@ -20242,6 +24690,14 @@ class TypeFlowEngine:
                     summary.captured_writes = next_captured_writes
                     summary.param_field_writes = next_param_field_writes
                     summary.maybe_param_field_writes = next_maybe_param_field_writes
+                    summary.param_index_writes = next_param_index_writes
+                    summary.maybe_param_index_writes = next_maybe_param_index_writes
+                    summary.param_field_index_writes = next_param_field_index_writes
+                    summary.maybe_param_field_index_writes = next_maybe_param_field_index_writes
+                    summary.param_index_field_writes = next_param_index_field_writes
+                    summary.maybe_param_index_field_writes = next_maybe_param_index_field_writes
+                    summary.param_field_index_field_writes = next_param_field_index_field_writes
+                    summary.maybe_param_field_index_field_writes = next_maybe_param_field_index_field_writes
                     summary.maybe_param_contained_field_writes = next_maybe_param_contained_field_writes
                     summary.return_field_writes = next_return_field_writes
                     summary.maybe_return_field_writes = next_maybe_return_field_writes
@@ -20265,6 +24721,14 @@ class TypeFlowEngine:
                 summary.captured_writes = next_captured_writes
                 summary.param_field_writes = next_param_field_writes
                 summary.maybe_param_field_writes = next_maybe_param_field_writes
+                summary.param_index_writes = next_param_index_writes
+                summary.maybe_param_index_writes = next_maybe_param_index_writes
+                summary.param_field_index_writes = next_param_field_index_writes
+                summary.maybe_param_field_index_writes = next_maybe_param_field_index_writes
+                summary.param_index_field_writes = next_param_index_field_writes
+                summary.maybe_param_index_field_writes = next_maybe_param_index_field_writes
+                summary.param_field_index_field_writes = next_param_field_index_field_writes
+                summary.maybe_param_field_index_field_writes = next_maybe_param_field_index_field_writes
                 summary.maybe_param_contained_field_writes = next_maybe_param_contained_field_writes
                 summary.return_field_writes = next_return_field_writes
                 summary.maybe_return_field_writes = next_maybe_return_field_writes
@@ -20286,6 +24750,14 @@ class TypeFlowEngine:
                 previous_captured_writes = next_captured_writes
                 previous_param_field_writes = next_param_field_writes
                 previous_maybe_param_field_writes = next_maybe_param_field_writes
+                previous_param_index_writes = next_param_index_writes
+                previous_maybe_param_index_writes = next_maybe_param_index_writes
+                previous_param_field_index_writes = next_param_field_index_writes
+                previous_maybe_param_field_index_writes = next_maybe_param_field_index_writes
+                previous_param_index_field_writes = next_param_index_field_writes
+                previous_maybe_param_index_field_writes = next_maybe_param_index_field_writes
+                previous_param_field_index_field_writes = next_param_field_index_field_writes
+                previous_maybe_param_field_index_field_writes = next_maybe_param_field_index_field_writes
                 previous_maybe_param_contained_field_writes = next_maybe_param_contained_field_writes
                 previous_return_field_writes = next_return_field_writes
                 previous_maybe_return_field_writes = next_maybe_return_field_writes
@@ -20343,6 +24815,48 @@ class TypeFlowEngine:
                 TypeSet.from_iterable(self._annotation_members(annotation)),
                 storage_type=self._resolve_annotation(annotation) or annotation,
                 origin=f"declared index write {key[0]}[{key[1]!r}]",
+            )
+            for key, annotation in writes.items()
+        }
+
+    def _declared_param_field_index_writes(
+        self,
+        writes: dict[tuple[int, tuple[str, ...], object], str],
+    ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
+        return {
+            key: AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(annotation)),
+                storage_type=self._resolve_annotation(annotation) or annotation,
+                origin=f"declared field index write {key[0]}.{'.'.join(key[1])}[{key[2]!r}]",
+            )
+            for key, annotation in writes.items()
+        }
+
+    def _declared_param_index_field_writes(
+        self,
+        writes: dict[tuple[int, object, tuple[str, ...]], str],
+    ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
+        return {
+            key: AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(annotation)),
+                storage_type=self._resolve_annotation(annotation) or annotation,
+                origin=f"declared index field write {key[0]}[{key[1]!r}].{'.'.join(key[2])}",
+            )
+            for key, annotation in writes.items()
+        }
+
+    def _declared_param_field_index_field_writes(
+        self,
+        writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str],
+    ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
+        return {
+            key: AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(annotation)),
+                storage_type=self._resolve_annotation(annotation) or annotation,
+                origin=(
+                    f"declared field index field write "
+                    f"{key[0]}.{'.'.join(key[1])}[{key[2]!r}].{'.'.join(key[3])}"
+                ),
             )
             for key, annotation in writes.items()
         }
@@ -20741,7 +25255,7 @@ class TypeFlowEngine:
                     owner_value = self._index_access_with_values(
                         IndexAccess(Literal(None), Literal(index_value)),
                         container_value,
-                        self._summary_static_index_value(index_value),
+                        self._summary_effect_index_value(summary, index_value, args),
                         env,
                     )
                     field_value = self._lookup_value_field_path(owner_value, field_path, env)
@@ -20778,7 +25292,7 @@ class TypeFlowEngine:
                 owner_value = self._index_access_with_values(
                     IndexAccess(Literal(None), Literal(index_value)),
                     args[index],
-                    self._summary_static_index_value(index_value),
+                    self._summary_effect_index_value(summary, index_value, args),
                     env,
                 )
                 field_value = self._lookup_value_field_path(owner_value, field_path, env)
@@ -20804,7 +25318,7 @@ class TypeFlowEngine:
                     return self._index_access_with_values(
                         IndexAccess(Literal(None), Literal(index_value)),
                         owner_value,
-                        self._summary_static_index_value(index_value),
+                        self._summary_effect_index_value(summary, index_value, args),
                         env,
                     )
         if summary.return_param_field_path is not None and env is not None:
@@ -20843,7 +25357,7 @@ class TypeFlowEngine:
                 return self._index_access_with_values(
                     IndexAccess(Literal(None), Literal(index_value)),
                     args[index],
-                    self._summary_static_index_value(index_value),
+                    self._summary_effect_index_value(summary, index_value, args),
                     env,
                 )
         if summary.return_param_index_param is not None:
@@ -20881,6 +25395,130 @@ class TypeFlowEngine:
         if value is None:
             return AbstractValue.of_type("NoneType", const_value=None, origin="summary return index")
         return AbstractValue.unknown(origin="summary return index")
+
+    def _summary_effect_index_value(
+        self,
+        summary: FunctionSummary,
+        value: object,
+        args: list[AbstractValue],
+    ) -> AbstractValue:
+        if isinstance(value, Name):
+            try:
+                param_index = summary.param_names.index(value.name)
+            except ValueError:
+                return AbstractValue.unknown(origin="summary effect index")
+            if param_index < len(args):
+                return args[param_index]
+            return AbstractValue.unknown(origin="summary effect index")
+        return self._summary_static_index_value(value)
+
+    def _summary_effect_index_is_unknown(self, value: AbstractValue) -> bool:
+        return value.const_value is UNKNOWN_CONST
+
+    def _mark_possible_index_values_maybe_deleted(
+        self,
+        receiver: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        current = env
+        for value in self._possible_static_index_values(receiver):
+            current = current.mark_object_ids_maybe_deleted(value.object_ids)
+        return current
+
+    def _maybe_update_unknown_index_static_facts(
+        self,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        entries = self._static_list_entries(receiver)
+        if entries is not None:
+            updated = tuple(entry.join(value, max_members=self.max_variant_members) for entry in entries)
+            return self._replace_static_container_facts(receiver_expr, receiver, updated, env, extra_values=(value,))
+        prefix_entries = self._static_list_prefix_entries(receiver)
+        if prefix_entries is not None:
+            updated = tuple(entry.join(value, max_members=self.max_variant_members) for entry in prefix_entries)
+            return self._replace_static_container_facts(
+                receiver_expr,
+                receiver,
+                self._list_prefix_const(updated),
+                env,
+                extra_values=(value,),
+            )
+        tuple_entries = self._static_tuple_entries(receiver)
+        if tuple_entries is not None:
+            updated = tuple(entry.join(value, max_members=self.max_variant_members) for entry in tuple_entries)
+            return self._replace_static_container_facts(
+                receiver_expr,
+                receiver,
+                self._tuple_const_from_values(updated),
+                env,
+                extra_values=(value,),
+            )
+        dict_entries = self._static_dict_entries(receiver)
+        if dict_entries is not None:
+            updated = tuple((key, item.join(value, max_members=self.max_variant_members)) for key, item in dict_entries)
+            return self._replace_static_container_facts(receiver_expr, receiver, updated, env, extra_values=(value,))
+        return env
+
+    def _restore_static_container_fact(
+        self,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if receiver.const_value is UNKNOWN_CONST:
+            return env
+        return self._replace_static_container_facts(receiver_expr, receiver, receiver.const_value, env)
+
+    def _mark_possible_index_field_values_maybe_deleted(
+        self,
+        receiver: AbstractValue,
+        field_path: tuple[str, ...],
+        env: TypeEnv,
+        *,
+        lookup_env: TypeEnv | None = None,
+    ) -> TypeEnv:
+        current = env
+        source_env = lookup_env if lookup_env is not None else env
+        for owner_value in self._possible_static_index_values(receiver):
+            deleted_value = self._lookup_value_field_path(owner_value, field_path, source_env)
+            if deleted_value is not None:
+                current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
+        return current
+
+    def _maybe_update_unknown_index_field_static_facts(
+        self,
+        receiver: AbstractValue,
+        field_path: tuple[str, ...],
+        value: AbstractValue,
+        env: TypeEnv,
+        *,
+        lookup_env: TypeEnv | None = None,
+    ) -> TypeEnv:
+        current = env
+        source_env = lookup_env if lookup_env is not None else env
+        for owner_value in self._possible_static_index_values(receiver):
+            existing = self._lookup_value_field_path(owner_value, field_path, source_env)
+            joined = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+            current = self._assign_value_field_path(owner_value, field_path, joined, current)
+        return current
+
+    def _possible_static_index_values(self, receiver: AbstractValue) -> tuple[AbstractValue, ...]:
+        entries = self._static_list_entries(receiver)
+        if entries is not None:
+            return entries
+        prefix_entries = self._static_list_prefix_entries(receiver)
+        if prefix_entries is not None:
+            return prefix_entries
+        tuple_entries = self._static_tuple_entries(receiver)
+        if tuple_entries is not None:
+            return tuple_entries
+        dict_entries = self._static_dict_entries(receiver)
+        if dict_entries is not None:
+            return tuple(value for _, value in dict_entries)
+        return ()
 
     def _existing_static_index_fact(
         self,
@@ -21249,6 +25887,102 @@ class TypeFlowEngine:
             writes[key_value] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
         return writes
 
+    def _param_index_writes_from_result(
+        self,
+        param_indices: dict[str, int],
+        result_env: TypeEnv,
+        *,
+        include_maybe: bool = False,
+    ) -> dict[tuple[int, object], AbstractValue]:
+        writes: dict[tuple[int, object], AbstractValue] = {}
+        facts = result_env.possible_param_index_write_facts() if include_maybe else result_env.param_index_write_facts
+        definite_facts = result_env.param_index_write_facts if include_maybe else {}
+        for (param_name, index_value), value in facts.items():
+            if include_maybe and (param_name, index_value) in definite_facts:
+                continue
+            param_index = param_indices.get(param_name)
+            if param_index is None:
+                continue
+            key = (param_index, index_value)
+            existing = writes.get(key)
+            writes[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+        return writes
+
+    def _param_field_index_writes_from_result(
+        self,
+        param_indices: dict[str, int],
+        result_env: TypeEnv,
+        *,
+        include_maybe: bool = False,
+    ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
+        writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = {}
+        facts = (
+            result_env.possible_param_field_index_write_facts()
+            if include_maybe
+            else result_env.param_field_index_write_facts
+        )
+        definite_facts = result_env.param_field_index_write_facts if include_maybe else {}
+        for (param_name, field_path, index_value), value in facts.items():
+            if include_maybe and (param_name, field_path, index_value) in definite_facts:
+                continue
+            param_index = param_indices.get(param_name)
+            if param_index is None:
+                continue
+            key = (param_index, field_path, index_value)
+            existing = writes.get(key)
+            writes[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+        return writes
+
+    def _param_index_field_writes_from_result(
+        self,
+        param_indices: dict[str, int],
+        result_env: TypeEnv,
+        *,
+        include_maybe: bool = False,
+    ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
+        writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = {}
+        facts = (
+            result_env.possible_param_index_field_write_facts()
+            if include_maybe
+            else result_env.param_index_field_write_facts
+        )
+        definite_facts = result_env.param_index_field_write_facts if include_maybe else {}
+        for (param_name, index_value, field_path), value in facts.items():
+            if include_maybe and (param_name, index_value, field_path) in definite_facts:
+                continue
+            param_index = param_indices.get(param_name)
+            if param_index is None:
+                continue
+            key = (param_index, index_value, field_path)
+            existing = writes.get(key)
+            writes[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+        return writes
+
+    def _param_field_index_field_writes_from_result(
+        self,
+        param_indices: dict[str, int],
+        result_env: TypeEnv,
+        *,
+        include_maybe: bool = False,
+    ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
+        writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue] = {}
+        facts = (
+            result_env.possible_param_field_index_field_write_facts()
+            if include_maybe
+            else result_env.param_field_index_field_write_facts
+        )
+        definite_facts = result_env.param_field_index_field_write_facts if include_maybe else {}
+        for (param_name, container_path, index_value, field_path), value in facts.items():
+            if include_maybe and (param_name, container_path, index_value, field_path) in definite_facts:
+                continue
+            param_index = param_indices.get(param_name)
+            if param_index is None:
+                continue
+            key = (param_index, container_path, index_value, field_path)
+            existing = writes.get(key)
+            writes[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+        return writes
+
     def _param_deletes_from_result(
         self,
         key: FunctionKey,
@@ -21405,6 +26139,50 @@ class TypeFlowEngine:
             result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
         return result
 
+    def _join_index_writes(
+        self,
+        left: dict[tuple[int, object], AbstractValue],
+        right: dict[tuple[int, object], AbstractValue],
+    ) -> dict[tuple[int, object], AbstractValue]:
+        result = dict(left)
+        for key, value in right.items():
+            existing = result.get(key)
+            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+        return result
+
+    def _join_field_index_writes(
+        self,
+        left: dict[tuple[int, tuple[str, ...], object], AbstractValue],
+        right: dict[tuple[int, tuple[str, ...], object], AbstractValue],
+    ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
+        result = dict(left)
+        for key, value in right.items():
+            existing = result.get(key)
+            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+        return result
+
+    def _join_index_field_writes(
+        self,
+        left: dict[tuple[int, object, tuple[str, ...]], AbstractValue],
+        right: dict[tuple[int, object, tuple[str, ...]], AbstractValue],
+    ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
+        result = dict(left)
+        for key, value in right.items():
+            existing = result.get(key)
+            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+        return result
+
+    def _join_field_index_field_writes(
+        self,
+        left: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
+        right: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue],
+    ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
+        result = dict(left)
+        for key, value in right.items():
+            existing = result.get(key)
+            result[key] = value if existing is None else existing.join(value, max_members=self.max_variant_members)
+        return result
+
     def _join_return_field_writes(
         self,
         left: dict[tuple[str, str], AbstractValue],
@@ -21457,7 +26235,7 @@ class TypeFlowEngine:
             return None
         matches = tuple(
             f"{imported}.{name}"
-            for imported in current.imports
+            for imported in self._module_dependencies(current)
             if f"{imported}.{name}" in self.functions
         )
         return matches[0] if len(matches) == 1 else None
@@ -21608,7 +26386,7 @@ class TypeFlowEngine:
             if module_name == self.current_module:
                 continue
             current = self.modules.get(self.current_module)
-            if current is not None and module_name in current.imports:
+            if current is not None and module_name in self._module_dependencies(current):
                 continue
             raise TypeFlowError(f"module '{self.current_module}' cannot use type alias '{key}' without import")
 
@@ -21725,7 +26503,7 @@ class TypeFlowEngine:
         if module_name == self.current_module:
             return
         current = self.modules.get(self.current_module)
-        if current is not None and module_name in current.imports:
+        if current is not None and module_name in self._module_dependencies(current):
             return
         raise TypeFlowError(f"module '{self.current_module}' cannot use type '{typ}' without import")
 
@@ -21751,7 +26529,7 @@ class TypeFlowEngine:
         if module_name == self.current_module:
             return
         current = self.modules.get(self.current_module)
-        if current is not None and module_name in current.imports:
+        if current is not None and module_name in self._module_dependencies(current):
             return
         raise TypeFlowError(f"module '{self.current_module}' cannot access '{lookup_name}' without import")
 
@@ -21760,6 +26538,9 @@ class TypeFlowEngine:
             if lookup_name == module_name or lookup_name.startswith(f"{module_name}."):
                 return module_name
         return lookup_name.split(".", 1)[0]
+
+    def _module_dependencies(self, module: ModuleDef) -> tuple[str, ...]:
+        return module_import_dependencies(module, self.modules)
 
     def _validate_class_inheritance(self) -> None:
         for class_def in self._class_defs():
@@ -22937,6 +27718,30 @@ class TypeFlowEngine:
                 function.declared_maybe_param_index_writes,
                 storage_bindings,
             ),
+            declared_param_field_index_writes=self._substitute_declared_write_annotations(
+                function.declared_param_field_index_writes,
+                storage_bindings,
+            ),
+            declared_maybe_param_field_index_writes=self._substitute_declared_write_annotations(
+                function.declared_maybe_param_field_index_writes,
+                storage_bindings,
+            ),
+            declared_param_index_field_writes=self._substitute_declared_write_annotations(
+                function.declared_param_index_field_writes,
+                storage_bindings,
+            ),
+            declared_maybe_param_index_field_writes=self._substitute_declared_write_annotations(
+                function.declared_maybe_param_index_field_writes,
+                storage_bindings,
+            ),
+            declared_param_field_index_field_writes=self._substitute_declared_write_annotations(
+                function.declared_param_field_index_field_writes,
+                storage_bindings,
+            ),
+            declared_maybe_param_field_index_field_writes=self._substitute_declared_write_annotations(
+                function.declared_maybe_param_field_index_field_writes,
+                storage_bindings,
+            ),
             declared_param_contained_field_writes=self._substitute_declared_field_write_annotations(
                 function.declared_param_contained_field_writes,
                 storage_bindings,
@@ -23015,6 +27820,13 @@ class TypeFlowEngine:
         writes: dict[tuple[int, object], str],
         bindings: dict[str, str],
     ) -> dict[tuple[int, object], str]:
+        return self._substitute_declared_write_annotations(writes, bindings)
+
+    def _substitute_declared_write_annotations(
+        self,
+        writes: dict[Any, str],
+        bindings: dict[str, str],
+    ) -> dict[Any, str]:
         return {
             key: self._substitute_annotation(annotation, bindings) or annotation
             for key, annotation in writes.items()
@@ -24112,6 +28924,39 @@ class TypeFlowEngine:
             return self._ref_assign_may_raise_stop_iteration(carrier, env)
         return self._expr_may_raise_stop_iteration(carrier, env)
 
+    def _stop_iteration_edge_may_raise_stop_iteration(
+        self,
+        carrier: Expr | Stmt,
+        env: TypeEnv,
+        *,
+        condition: bool,
+    ) -> bool:
+        if condition and isinstance(carrier, Expr):
+            return self._condition_may_raise_stop_iteration(carrier, env)
+        return self._stop_iteration_carrier_may_raise_stop_iteration(carrier, env)
+
+    def _apply_stop_iteration_edge_prefix_effects(
+        self,
+        carrier: Expr | Stmt,
+        env: TypeEnv,
+        *,
+        condition: bool,
+    ) -> TypeEnv:
+        if condition and isinstance(carrier, Expr):
+            return self._apply_condition_stop_iteration_prefix_effects(carrier, env)
+        return self._apply_stop_iteration_prefix_effects(carrier, env)
+
+    def _condition_may_raise_stop_iteration(self, expr: Expr, env: TypeEnv | None = None) -> bool:
+        if self._expr_may_raise_stop_iteration(expr, env):
+            return True
+        if env is None:
+            return not isinstance(expr, (BoolLiteral, Literal))
+        try:
+            value, current = self._infer_expr_for_statement(expr, env)
+        except TypeFlowError:
+            return False
+        return self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, current)
+
     def _expr_may_raise_stop_iteration(self, expr: Expr, env: TypeEnv | None = None) -> bool:
         if isinstance(expr, Call):
             if any(self._expr_may_raise_stop_iteration(arg, env) for arg in expr.args):
@@ -24123,6 +28968,10 @@ class TypeFlowEngine:
             if self._len_call_may_raise_stop_iteration(expr, env):
                 return True
             if self._next_call_may_raise_stop_iteration(expr, env):
+                return True
+            if self._dunder_backed_builtin_call_may_raise_stop_iteration(expr, env):
+                return True
+            if self._print_call_may_raise_stop_iteration(expr, env):
                 return True
             if self._builtin_iterable_consumption_call_may_raise_stop_iteration(expr, env):
                 return True
@@ -24395,8 +29244,13 @@ class TypeFlowEngine:
             return False
         return self._iterator_next_may_raise_stop_iteration(ordered[0], current)
 
-    def _builtin_iterable_consumption_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
-        current = env or TypeEnv()
+    def _dunder_backed_builtin_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
+        method_name = self._dunder_backed_builtin_method_name(expr.name)
+        if method_name is None:
+            return False
+        if env is None:
+            return True
+        current = env
         try:
             args, _, kwargs, _, current = self._infer_call_parts_for_statement(
                 expr.args,
@@ -24406,19 +29260,88 @@ class TypeFlowEngine:
             )
             ordered = self._normalize_builtin_call_kwargs(expr.name, args, kwargs) if kwargs else args
         except TypeFlowError:
-            return env is None
+            return False
+        if ordered is None or len(ordered) != 1:
+            return False
+        value = self._read_cref_value(ordered[0], current)
+        if value.type_set.is_top:
+            return False
+        for member in value.type_set.members:
+            for operand_type in self._binop_candidate_types(member):
+                if not self._dunder_backed_builtin_needs_method(expr.name, operand_type):
+                    continue
+                if self._operator_methods_may_raise_stop_iteration(
+                    (method_name,),
+                    value.with_type_set(TypeSet.of(operand_type), origin=f"{expr.name} receiver"),
+                    None,
+                ):
+                    return True
+        return False
+
+    def _print_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
+        if expr.name != "print":
+            return False
+        if env is None:
+            return True
+        current = env
+        try:
+            args, _, kwargs, _, current = self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
+            )
+            ordered = self._normalize_builtin_call_kwargs("print", args, kwargs) if kwargs else args
+        except TypeFlowError:
+            return False
         if ordered is None:
             return False
+        ordinary_args, _, _ = self._print_call_parts(ordered)
+        for arg in ordinary_args:
+            if self._dunder_backed_builtin_value_may_raise_stop_iteration("str", arg, current):
+                return True
+            current = self._apply_dunder_backed_builtin_call_effects("str", (Literal(0),), [arg], current)
+        return False
+
+    def _builtin_iterable_consumption_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
+        current = env or TypeEnv()
+        try:
+            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
+            )
+            ordered = self._normalize_builtin_call_kwargs(expr.name, args, kwargs) if kwargs else args
+            ordered_exprs = self._normalize_builtin_call_expr_kwargs(expr.name, tuple(arg_exprs), kwarg_exprs) if kwargs else list(arg_exprs)
+        except TypeFlowError:
+            return env is None
+        if ordered is None or ordered_exprs is None:
+            return False
+        if expr.name == "zip":
+            _, strict = self._zip_call_parts(ordered)
+            return (
+                strict is not None
+                and self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", strict, current)
+            )
         if expr.name in {"all", "any"} and len(ordered) == 1:
-            return self._iterable_consumption_may_raise_stop_iteration(
+            return self._iterable_bool_reduction_may_raise_stop_iteration(
+                expr.name,
                 self._read_ref_like_value(ordered[0], current),
                 current,
             )
         if expr.name == "sorted":
             try:
-                iterable, key, _ = self._sorted_key_reverse_args(ordered)
+                iterable, key, reverse = self._sorted_key_reverse_args(ordered)
             except TypeFlowError:
                 return env is None
+            if (
+                reverse is not None
+                and self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", reverse, current)
+            ):
+                return True
+            if reverse is not None:
+                current = self._apply_bool_like_value_effects(Literal(0), reverse, current)
             iterable = self._read_ref_like_value(iterable, current)
             if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
                 return True
@@ -24435,12 +29358,41 @@ class TypeFlowEngine:
                 return self._min_max_key_callback_may_raise_stop_iteration(expr.name, key, [iterable], True, current)
             return self._min_max_key_callback_may_raise_stop_iteration(expr.name, key, candidates, False, current)
         for index in self._builtin_consumed_iterable_indices(expr.name, ordered):
-            if index < len(ordered) and self._iterable_consumption_may_raise_stop_iteration(
-                self._read_ref_like_value(ordered[index], current),
-                current,
-            ):
+            if index >= len(ordered):
+                continue
+            iterable = self._read_ref_like_value(ordered[index], current)
+            if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
                 return True
+            iterable_expr = ordered_exprs[index] if index < len(ordered_exprs) else Literal(index)
+            current = self._apply_iterable_consumption_effects(iterable_expr, iterable, current)
         return False
+
+    def _iterable_bool_reduction_may_raise_stop_iteration(
+        self,
+        name: str,
+        iterable: AbstractValue,
+        env: TypeEnv | None,
+    ) -> bool:
+        current = env or TypeEnv()
+        if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
+            return True
+        entries = self._static_iterable_entries(iterable)
+        if entries is None:
+            entries = self._static_iter_entries(iterable)
+        if entries is not None:
+            plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
+            max_checked = max((count for count, _ in plans), default=0)
+            prefix = current
+            for entry in entries[:max_checked]:
+                if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", entry, prefix):
+                    return True
+                prefix = self._apply_bool_like_value_effects(Literal(0), entry, prefix)
+            return False
+        try:
+            item = self._iter_element_value_from_storage(iterable, f"{name} item")
+        except TypeFlowError:
+            return env is None
+        return self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", item, current)
 
     def _iterable_consumption_may_raise_stop_iteration(self, iterable: AbstractValue, env: TypeEnv | None) -> bool:
         if iterable.type_set.is_top:
@@ -25019,6 +29971,19 @@ class TypeFlowEngine:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         current = env
+        if stop_iteration_only:
+            branch = TypeEnv.unreachable()
+            for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
+                if index >= len(args):
+                    continue
+                iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                stopped, current = self._apply_iterable_consumption_stop_prefix_and_normal_effects(
+                    iterable_expr,
+                    self._read_ref_like_value(args[index], current),
+                    current,
+                )
+                branch = branch.join(stopped, max_members=self.max_variant_members)
+            return branch if branch.reachable else env
         for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
             if index >= len(args):
                 continue
@@ -25037,18 +30002,28 @@ class TypeFlowEngine:
         receiver: AbstractValue,
         args: list[AbstractValue],
         env: TypeEnv | None,
+        arg_exprs: tuple[Expr, ...] = (),
     ) -> bool:
         current = env or TypeEnv()
         if method_name == "sort":
-            key, _ = self._list_sort_key_reverse_args(args)
+            key, reverse = self._list_sort_key_reverse_args(args)
+            if (
+                reverse is not None
+                and self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", reverse, current)
+            ):
+                return True
+            if reverse is not None:
+                current = self._apply_bool_like_value_effects(Literal(0), reverse, current)
             if self._sort_key_callback_may_raise_stop_iteration("list.sort", key, receiver, current):
                 return True
         for index in self._builtin_method_consumed_iterable_indices(method_name, receiver, args):
-            if index < len(args) and self._iterable_consumption_may_raise_stop_iteration(
-                self._read_ref_like_value(args[index], current),
-                current,
-            ):
+            if index >= len(args):
+                continue
+            iterable = self._read_ref_like_value(args[index], current)
+            if self._iterable_consumption_may_raise_stop_iteration(iterable, current):
                 return True
+            iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            current = self._apply_iterable_consumption_effects(iterable_expr, iterable, current)
         return False
 
     def _sort_key_callback_may_raise_stop_iteration(
@@ -25263,12 +30238,103 @@ class TypeFlowEngine:
         )
         if static_cursor is not None:
             return static_cursor
-        return self._apply_iterable_consumption_effects(
+        static_entries = self._static_iterable_entries(iterable)
+        if static_entries is not None:
+            return self._apply_static_bool_reduction_entry_effects(
+                name,
+                static_entries,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
+        return self._apply_dynamic_iterable_bool_reduction_effects(
+            name,
             iterable_expr,
             iterable,
             env,
             stop_iteration_only=stop_iteration_only,
         )
+
+    def _apply_dynamic_iterable_bool_reduction_effects(
+        self,
+        name: str,
+        iterable_expr: Expr,
+        iterable: AbstractValue,
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        items = self._dynamic_iterable_bool_reduction_items(name, iterable, env)
+        if stop_iteration_only:
+            branch = TypeEnv.unreachable()
+            if self._iterable_consumption_may_raise_stop_iteration(iterable, env):
+                branch = branch.join(
+                    self._apply_iterable_consumption_effects(
+                        iterable_expr,
+                        iterable,
+                        env,
+                        stop_iteration_only=True,
+                    ),
+                    max_members=self.max_variant_members,
+                )
+            consumed = self._apply_iterable_consumption_effects(iterable_expr, iterable, env)
+            for index, item in enumerate(items):
+                if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", item, consumed):
+                    branch = branch.join(
+                        self._apply_bool_like_value_effects(
+                            Literal(index),
+                            item,
+                            consumed,
+                            call_site=f"{name}:dynamic-bool-reduction{index}",
+                            stop_iteration_only=True,
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+            return branch if branch.reachable else env
+        current = self._apply_iterable_consumption_effects(iterable_expr, iterable, env)
+        for index, item in enumerate(items):
+            current = self._apply_bool_like_value_effects(
+                Literal(index),
+                item,
+                current,
+                call_site=f"{name}:dynamic-bool-reduction{index}",
+            )
+        return current
+
+    def _dynamic_iterable_bool_reduction_items(
+        self,
+        name: str,
+        iterable: AbstractValue,
+        env: TypeEnv,
+    ) -> tuple[AbstractValue, ...]:
+        if iterable.type_set.is_top:
+            return ()
+        items: list[AbstractValue] = []
+        for iterable_type in iterable.type_set.members:
+            member_iterable = iterable.with_type_set(TypeSet.of(iterable_type), origin=f"{name} iterable")
+            if self._is_ref_like_type(iterable_type):
+                items.extend(self._dynamic_iterable_bool_reduction_items(name, self._read_ref_like_value(member_iterable), env))
+                continue
+            if self._is_builtin_iterable_type(iterable_type):
+                items.append(self._iter_element_value_from_storage(member_iterable, f"{name} item"))
+                continue
+            index = AbstractValue.of_type("int64", origin=f"{name} sequence index")
+            item = self._infer_sequence_getitem(member_iterable, iterable_type, index, env)
+            if item is not None:
+                items.append(item.with_type_set(item.type_set, origin=f"{name} item"))
+                continue
+            iterator = self._iterator_protocol_iter_value(member_iterable, iterable_type)
+            if iterator is None:
+                continue
+            for iterator_type in iterator.type_set.members:
+                item = self._infer_iterator_next_value(iterator, iterator_type, env)
+                if item is not None:
+                    items.append(item.with_type_set(item.type_set, origin=f"{name} item"))
+        if items:
+            return tuple(items)
+        try:
+            return (self._iter_element_value_from_storage(iterable, f"{name} item"),)
+        except TypeFlowError:
+            return ()
 
     def _apply_static_iterator_bool_reduction_cursor_effects(
         self,
@@ -25279,7 +30345,7 @@ class TypeFlowEngine:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv | None:
-        if stop_iteration_only or not self._can_rewrite_static_iterator_cursor(iterator):
+        if not self._can_rewrite_static_iterator_cursor(iterator):
             return None
         entries = self._static_iter_entries(iterator)
         if entries is None:
@@ -25287,6 +30353,11 @@ class TypeFlowEngine:
         plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
+            if stop_iteration_only:
+                stopped = self._apply_bool_like_value_prefix_stop_effects(entries[:count], env)
+                branch = branch.join(stopped, max_members=self.max_variant_members)
+                continue
+            current = self._apply_bool_like_value_sequence_effects(entries[:count], env)
             consumed = len(entries) if include_exhaustion else count
             remaining = entries[consumed:]
             updated = replace(
@@ -25296,10 +30367,71 @@ class TypeFlowEngine:
                 contained_object_ids=self._values_contained_object_ids(remaining),
             )
             branch = branch.join(
-                self._assign_static_iterator_expr(iterator_expr, updated, env),
+                self._assign_static_iterator_expr(iterator_expr, updated, current),
                 max_members=self.max_variant_members,
             )
         return branch if branch.reachable else env
+
+    def _apply_static_bool_reduction_entry_effects(
+        self,
+        name: str,
+        entries: tuple[AbstractValue, ...],
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
+        branch = TypeEnv.unreachable()
+        for count, _ in plans:
+            current = (
+                self._apply_bool_like_value_prefix_stop_effects(entries[:count], env)
+                if stop_iteration_only
+                else self._apply_bool_like_value_sequence_effects(entries[:count], env)
+            )
+            branch = branch.join(current, max_members=self.max_variant_members)
+        return branch if branch.reachable else env
+
+    def _apply_bool_like_value_sequence_effects(
+        self,
+        values: tuple[AbstractValue, ...],
+        env: TypeEnv,
+    ) -> TypeEnv:
+        current = env
+        for index, value in enumerate(values):
+            current = self._apply_bool_like_value_effects(
+                Literal(index),
+                value,
+                current,
+                call_site=f"bool-like:item{index}",
+            )
+        return current
+
+    def _apply_bool_like_value_prefix_stop_effects(
+        self,
+        values: tuple[AbstractValue, ...],
+        env: TypeEnv,
+    ) -> TypeEnv:
+        branch = TypeEnv.unreachable()
+        prefix = env
+        for index, value in enumerate(values):
+            if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, prefix):
+                branch = branch.join(
+                    self._apply_bool_like_value_effects(
+                        Literal(index),
+                        value,
+                        prefix,
+                        call_site=f"bool-like:item{index}",
+                        stop_iteration_only=True,
+                    ),
+                    max_members=self.max_variant_members,
+                )
+            prefix = self._apply_bool_like_value_effects(
+                Literal(index),
+                value,
+                prefix,
+                call_site=f"bool-like:item{index}",
+            )
+        return branch
 
     def _apply_lazy_iterator_effects(
         self,
@@ -25384,19 +30516,26 @@ class TypeFlowEngine:
                     iterator_expr,
                     effect,
                     env,
+                    entries,
                     batches[:count],
                     include_exhaustion=include_exhaustion,
                 )
                 branch = branch.join(stopped, max_members=self.max_variant_members)
                 continue
             current = env
-            for batch in batches[:count]:
+            for index, batch in enumerate(batches[:count]):
                 current = self._apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     current,
                     batch,
                     next_source=True,
+                )
+                current = self._apply_bool_like_value_effects(
+                    Literal(index),
+                    entries[index],
+                    current,
+                    call_site=f"lazy:{effect.kind}:bool-reduction{index}",
                 )
             if include_exhaustion and effect.stop_arg_groups:
                 current = self._apply_lazy_iterator_effect_batch(
@@ -25444,13 +30583,14 @@ class TypeFlowEngine:
         iterator_expr: Expr,
         effect: LazyIteratorEffect,
         env: TypeEnv,
+        entries: tuple[AbstractValue, ...],
         batches: tuple[tuple[tuple[AbstractValue, ...], ...], ...],
         *,
         include_exhaustion: bool,
     ) -> TypeEnv:
         branch = TypeEnv.unreachable()
         prefix = env
-        for batch in batches:
+        for index, batch in enumerate(batches):
             stopped = self._apply_lazy_iterator_effect_batch(
                 iterator_expr,
                 effect,
@@ -25467,6 +30607,21 @@ class TypeFlowEngine:
                 prefix,
                 batch,
                 next_source=True,
+            )
+            if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", entries[index], prefix):
+                stopped = self._apply_bool_like_value_effects(
+                    Literal(index),
+                    entries[index],
+                    prefix,
+                    call_site=f"lazy:{effect.kind}:bool-reduction{index}",
+                    stop_iteration_only=True,
+                )
+                branch = branch.join(stopped, max_members=self.max_variant_members)
+            prefix = self._apply_bool_like_value_effects(
+                Literal(index),
+                entries[index],
+                prefix,
+                call_site=f"lazy:{effect.kind}:bool-reduction{index}",
             )
         if include_exhaustion and effect.stop_arg_groups:
             stopped = self._apply_lazy_iterator_effect_batch(
@@ -25507,9 +30662,7 @@ class TypeFlowEngine:
         return tuple(dict.fromkeys(plans))
 
     def _static_bool_reduction_entry_truth(self, entry: AbstractValue) -> bool | None:
-        if isinstance(entry.const_value, bool):
-            return entry.const_value
-        return None
+        return self._static_bool_like_value_truth(entry)
 
     def _apply_lazy_iterator_membership_effects(
         self,
@@ -25819,7 +30972,10 @@ class TypeFlowEngine:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         if effect.kind == "filter_none":
-            return env
+            args = callback_args or effect.args
+            if stop_iteration_only:
+                return self._apply_bool_like_value_prefix_stop_effects(tuple(args), env)
+            return self._apply_bool_like_value_sequence_effects(tuple(args), env)
         return self._apply_invoke_effects(
             effect.callback,
             self._lazy_iterator_callback_arg_exprs(effect),
@@ -25855,6 +31011,11 @@ class TypeFlowEngine:
         callback_args: tuple[AbstractValue, ...] | None = None,
     ) -> bool:
         if effect.kind == "filter_none":
+            current = env or TypeEnv()
+            for value in callback_args or effect.args:
+                if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, current):
+                    return True
+                current = self._apply_bool_like_value_effects(Literal(0), value, current)
             return False
         return self._callable_value_may_raise_stop_iteration(
             effect.callback,
@@ -25944,7 +31105,7 @@ class TypeFlowEngine:
         return False
 
     def _conditional_expr_may_raise_stop_iteration(self, expr: ConditionalExpr, env: TypeEnv | None) -> bool:
-        if self._expr_may_raise_stop_iteration(expr.condition, env):
+        if self._condition_may_raise_stop_iteration(expr.condition, env):
             return True
         if env is None:
             return self._expr_may_raise_stop_iteration(expr.true_expr, env) or self._expr_may_raise_stop_iteration(expr.false_expr, env)
@@ -25959,7 +31120,7 @@ class TypeFlowEngine:
         )
 
     def _short_circuit_boolop_may_raise_stop_iteration(self, expr: BinOp, env: TypeEnv | None) -> bool:
-        if self._expr_may_raise_stop_iteration(expr.left, env):
+        if self._condition_may_raise_stop_iteration(expr.left, env):
             return True
         if env is None:
             return self._expr_may_raise_stop_iteration(expr.right, env)
@@ -26173,6 +31334,24 @@ class TypeFlowEngine:
             if isinstance(expr, RefAssign):
                 return self._apply_ref_assign_stop_iteration_prefix_effects(expr, env)
             return self._apply_stop_iteration_prefix_effects_inner(expr, env)
+        except TypeFlowError:
+            return env
+
+    def _apply_condition_stop_iteration_prefix_effects(self, expr: Expr, env: TypeEnv) -> TypeEnv:
+        if not env.reachable:
+            return env
+        try:
+            if self._expr_may_raise_stop_iteration(expr, env):
+                return self._apply_stop_iteration_prefix_effects_inner(expr, env)
+            value, current = self._infer_expr_for_statement(expr, env)
+            return self._apply_dunder_backed_builtin_call_effects(
+                "bool",
+                (expr,),
+                [value],
+                current,
+                call_site=f"condition:{id(expr)}",
+                stop_iteration_only=True,
+            )
         except TypeFlowError:
             return env
 
@@ -26416,8 +31595,8 @@ class TypeFlowEngine:
             _, current, _, _ = self._infer_placement_target_for_statement(expr.placement, current)
             return current
         if isinstance(expr, ConditionalExpr):
-            if self._expr_may_raise_stop_iteration(expr.condition, env):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.condition, env)
+            if self._condition_may_raise_stop_iteration(expr.condition, env):
+                return self._apply_condition_stop_iteration_prefix_effects(expr.condition, env)
             condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
             true_env, false_env = self._refine_condition_after_statement(expr.condition, condition_value, condition_env)
             result = TypeEnv.unreachable()
@@ -26427,8 +31606,8 @@ class TypeFlowEngine:
                 result = result.join(self._apply_stop_iteration_prefix_effects_inner(expr.false_expr, false_env), max_members=self.max_variant_members)
             return result if result.reachable else env
         if isinstance(expr, BinOp) and expr.op in {"and", "or"}:
-            if self._expr_may_raise_stop_iteration(expr.left, env):
-                return self._apply_stop_iteration_prefix_effects_inner(expr.left, env)
+            if self._condition_may_raise_stop_iteration(expr.left, env):
+                return self._apply_condition_stop_iteration_prefix_effects(expr.left, env)
             left_value, left_out = self._infer_expr_for_statement(expr.left, env)
             if expr.op == "and":
                 right_env, _ = self._refine_condition_after_statement(expr.left, left_value, left_out)
@@ -26559,6 +31738,12 @@ class TypeFlowEngine:
             if builtin_args is not None:
                 builtin = self._infer_builtin_method(expr.method_name, receiver_value, builtin_args, expr)
                 if builtin is not None:
+                    builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                        expr.method_name,
+                        receiver_value,
+                        tuple(arg_exprs),
+                        kwarg_exprs,
+                    )
                     if self._builtin_readonly_method_may_raise_stop_iteration(
                         expr.method_name,
                         receiver_value,
@@ -26571,6 +31756,7 @@ class TypeFlowEngine:
                         receiver_value,
                         builtin_args,
                         current,
+                        tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else tuple(arg_exprs),
                     )
         except TypeFlowError:
             return env is None
@@ -26583,6 +31769,12 @@ class TypeFlowEngine:
                     member_builtin = self._infer_builtin_method(expr.method_name, member_receiver, member_builtin_args, expr)
                     if member_builtin is not None:
                         saw_applicable = True
+                        member_builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                            expr.method_name,
+                            member_receiver,
+                            tuple(arg_exprs),
+                            kwarg_exprs,
+                        )
                         if self._builtin_readonly_method_may_raise_stop_iteration(
                             expr.method_name,
                             member_receiver,
@@ -26595,6 +31787,7 @@ class TypeFlowEngine:
                             member_receiver,
                             member_builtin_args,
                             current,
+                            tuple(member_builtin_arg_exprs) if member_builtin_arg_exprs is not None else tuple(arg_exprs),
                         ):
                             return True
                         continue
@@ -26656,11 +31849,18 @@ class TypeFlowEngine:
             if builtin_args is not None:
                 builtin = self._infer_builtin_method(method_name, receiver_value, builtin_args)
                 if builtin is not None:
+                    builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                        method_name,
+                        receiver_value,
+                        positional_exprs,
+                        kwarg_exprs,
+                    )
                     return self._builtin_method_iterable_consumption_may_raise_stop_iteration(
                         method_name,
                         receiver_value,
                         builtin_args,
                         current,
+                        tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else positional_exprs,
                     )
         except TypeFlowError:
             return original_env is None
@@ -27100,6 +32300,7 @@ def _operator_method_unary_op(name: str) -> str | None:
         "__pos__": "+",
         "__neg__": "-",
         "__invert__": "~",
+        "__abs__": "abs",
     }.get(name)
 
 
