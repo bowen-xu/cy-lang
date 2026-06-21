@@ -62,7 +62,7 @@ from typeflow import (
     semantic_hir_report_return_batch_report,
     semantic_hir_typeflow_incremental_session,
 )
-from typeflow.adapters import CyHIRAdapter, UnsupportedHIRNode
+from typeflow.adapters import CyHIRAdapter, UnsupportedHIRNode, cy_hir_node_coverage
 from tools import typeflow_report_semantic_hir as typeflow_report_cli
 
 
@@ -85,6 +85,16 @@ def _builtin_exception_classes() -> tuple[ClassDef, ...]:
 
 
 class CyHIRAdapterTests(unittest.TestCase):
+    def test_adapter_declares_coverage_for_all_current_cy_hir_node_classes(self):
+        coverage = cy_hir_node_coverage()
+
+        self.assertEqual(coverage["unclassified"], ())
+        self.assertEqual(coverage["stale"], ())
+        self.assertIn("HirCall", coverage["direct_expression"])
+        self.assertIn("HirTry", coverage["direct_statement"])
+        self.assertIn("HirVariantType", coverage["direct_type"])
+        self.assertIn("HirProtocolMethod", coverage["module_surface"])
+
     def _load_semantic_hir_source(self, source: str) -> object:
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -685,6 +695,66 @@ class CyHIRAdapterTests(unittest.TestCase):
         self.assertEqual(payload[0]["failure_count"], 0)
         self.assertEqual(payload[0]["entries"][0]["category"], "same")
         self.assertTrue(payload[0]["entries"][0]["label"].endswith(".main"))
+
+    def test_report_cli_can_skip_unsafe_embedded_python_tests(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_path = os.path.join(tmpdir, "test_embedded.py")
+            with open(test_path, "w") as f:
+                f.write(
+                    textwrap.dedent(
+                        """
+                        def test_positive():
+                            compile_source(\"\"\"
+                                def safe_value() -> int64:
+                                    return 1
+                            \"\"\")
+
+                        def test_returned_callable_unsafe():
+                            compile_source(\"\"\"
+                                def unsafe_value() -> int64:
+                                    return 2
+                            \"\"\")
+                        """
+                    ).lstrip()
+                )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            skipped_proc = subprocess.run(
+                [
+                    sys.executable,
+                    os.path.join(ROOT, "tools", "typeflow_report_semantic_hir.py"),
+                    "--json",
+                    "--python-test-corpus",
+                    test_path,
+                    "--skip-unsafe-python-tests",
+                ],
+                cwd=ROOT,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(skipped_proc.returncode, 0, skipped_proc.stderr)
+        payload = json.loads(proc.stdout)
+        skipped_payload = json.loads(skipped_proc.stdout)
+        labels = {entry["label"] for report in payload for entry in report["entries"]}
+        skipped_labels = {entry["label"] for report in skipped_payload for entry in report["entries"]}
+        self.assertTrue(any(label.endswith(".unsafe_value") for label in labels))
+        self.assertTrue(any(label.endswith(".safe_value") for label in skipped_labels))
+        self.assertFalse(any(label.endswith(".unsafe_value") for label in skipped_labels))
 
     def test_report_cli_extracts_embedded_python_test_corpus_directory(self):
         with tempfile.TemporaryDirectory() as tmpdir:

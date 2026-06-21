@@ -118,6 +118,9 @@ _MIN_MAX_DEFAULT_MARKER = object()
 _ZIP_STRICT_MARKER = object()
 _PRINT_SEP_MARKER = object()
 _PRINT_END_MARKER = object()
+_SET_MAYBE_PRESENT_ORIGIN = "set maybe-present dynamic member"
+_DICT_DYNAMIC_KEY_MARKER = "typeflow_dynamic_dict_key"
+_DICT_DYNAMIC_REMOVE_KEY_MARKER = "typeflow_dynamic_dict_remove_key"
 _WIDENED_ALLOC_GENERATION = 1_000_000_000
 _INTEGER_PRIMITIVES = frozenset(parse_type(name) for name in (
     "int8",
@@ -1294,6 +1297,7 @@ class TypeFlowEngine:
                 return self._infer_static_star_arg_literal_for_statement(literal_elements, env, expected)
             value, env = self._infer_expr_for_statement(arg_expr.value, env)
             expanded = self._expand_star_arg(value)
+            env = self._apply_iterable_consumption_effects(arg_expr.value, value, env)
             return expanded, self._star_arg_source_exprs(arg_expr.value, len(expanded)), env
         if self._is_potential_lvalue_expr(arg_expr):
             value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(arg_expr, env)
@@ -1483,8 +1487,21 @@ class TypeFlowEngine:
             return self._enumerate_call_expected_annotations(expr, expected_return)
         if expr.name in {"all", "any"}:
             return self._iterable_bool_reduction_call_expected_annotations(expr, expected_return)
+        if expr.name == "hasattr":
+            return self._hasattr_call_expected_annotations(expr, expected_return)
         if expr.name == "print":
             return self._print_call_expected_annotations(expr, expected_return)
+        if expr.name == "str":
+            return self._str_call_expected_annotations(expr, expected_return)
+        if expr.name in {"repr", "ascii"}:
+            if not self._expected_accepts_type(expected_return, "str"):
+                return None
+            return self._fixed_builtin_param_expected_annotations(
+                expr,
+                ("obj",),
+                {"obj": None},
+                required_count=1,
+            )
         if expr.name == "round":
             return self._round_call_expected_annotations(expr, expected_return)
         if expr.name == "pow":
@@ -1493,8 +1510,14 @@ class TypeFlowEngine:
             return self._divmod_call_expected_annotations(expr, expected_return)
         if expr.name == "alloc":
             return self._alloc_call_expected_annotations(expr, expected_return)
+        if expr.name == "dealloc":
+            return self._dealloc_call_expected_annotations(expr, expected_return)
         if expr.name == "abs":
             return self._abs_call_expected_annotations(expr, expected_return)
+        if expr.name == "hash":
+            return self._hash_call_expected_annotations(expr, expected_return)
+        if expr.name == "len":
+            return self._len_call_expected_annotations(expr, expected_return)
         if expr.name == "type":
             return self._type_call_expected_annotations(expr, expected_return)
         if expr.name in {"range", "slice", "ord", "chr"}:
@@ -2070,6 +2093,24 @@ class TypeFlowEngine:
             type_object_candidates.append(TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],)))
         return TypeSet.from_iterable(type_object_candidates).to_storage_type()
 
+    def _dealloc_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "NoneType"):
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("ptr",),
+            projected_args,
+            projected_kwargs,
+            {"ptr": "variant[ref[unknown], uref]"},
+        )
+
     def _abs_call_expected_annotations(
         self,
         expr: Call,
@@ -2111,12 +2152,150 @@ class TypeFlowEngine:
             candidates.append(parse_type(self._qualified_class_name(class_def)))
         return tuple(candidates)
 
+    def _hash_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "int64"):
+            return None
+        arg_expected = self._hash_argument_expected_annotation()
+        if arg_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("obj",),
+            projected_args,
+            projected_kwargs,
+            {"obj": arg_expected},
+        )
+
+    def _hash_argument_expected_annotation(self) -> str | None:
+        candidates: list[TypeKey] = [
+            *self._numeric_primitive_expected_candidates(),
+            parse_type("str"),
+            parse_type("NoneType"),
+        ]
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            if not self._class_has_hash_method(class_def) or not self._class_has_eq_method(class_def):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _len_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "int64"):
+            return None
+        obj_expected = self._len_argument_expected_annotation()
+        if obj_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("obj",),
+            projected_args,
+            projected_kwargs,
+            {"obj": obj_expected},
+        )
+
+    def _len_argument_expected_annotation(self) -> str | None:
+        candidates: list[TypeKey] = [
+            parse_type("array[unknown]"),
+            parse_type("dict[unknown, unknown]"),
+            parse_type("dict_items[unknown, unknown]"),
+            parse_type("dict_keys[unknown]"),
+            parse_type("dict_values[unknown]"),
+            parse_type("ilist[unknown]"),
+            parse_type("iter[unknown]"),
+            parse_type("list[unknown]"),
+            parse_type("range"),
+            parse_type("set[unknown]"),
+            parse_type("str"),
+        ]
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            if not self._class_has_len_method(class_def):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _class_has_len_method(self, class_def: ClassDef) -> bool:
+        receiver = AbstractValue.of_type(self._qualified_class_name(class_def), origin=f"{class_def.name} len receiver")
+        for method in self._lookup_methods(class_def, "__len__"):
+            if method.return_annotation is None or not self._type_set_assignable_to(TypeSet.of(method.return_annotation), "int64"):
+                continue
+            if self._narrow_args_for_params(method, [receiver]) is not None:
+                return True
+        return False
+
+    def _str_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "str"):
+            return None
+        value_expected = self._str_argument_expected_annotation()
+        if value_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if not projected_args and not projected_kwargs:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("value",),
+            projected_args,
+            projected_kwargs,
+            {"value": value_expected},
+        )
+
+    def _str_argument_expected_annotation(self) -> str | None:
+        candidates: list[TypeKey] = [
+            *self._numeric_primitive_expected_candidates(),
+            parse_type("NoneType"),
+            parse_type("str"),
+        ]
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            if not self._class_has_str_method(class_def):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _class_has_str_method(self, class_def: ClassDef) -> bool:
+        receiver = AbstractValue.of_type(self._qualified_class_name(class_def), origin=f"{class_def.name} str receiver")
+        for method in self._lookup_methods(class_def, "__str__"):
+            if method.return_annotation is None or not self._type_set_assignable_to(TypeSet.of(method.return_annotation), "str"):
+                continue
+            if self._narrow_args_for_params(method, [receiver]) is not None:
+                return True
+        return False
+
     def _method_return_annotation_accepts_expected(self, method: FunctionDef, expected_return: str) -> bool:
         if method.return_annotation is None:
             return False
         if method.type_params and self._annotation_contains_generic(method.return_annotation, set(method.type_params)):
             return False
-        resolved = self._resolve_annotation(method.return_annotation)
+        try:
+            resolved = self._resolve_annotation(method.return_annotation)
+        except TypeFlowError as exc:
+            if "cannot use type 'Self." in str(exc):
+                return False
+            raise
         if resolved is None:
             return False
         try:
@@ -2273,13 +2452,29 @@ class TypeFlowEngine:
         projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
+        value_expected = self._str_argument_expected_annotation()
         keyword_expected = {
             name: "variant[str, NoneType]" if name in {"sep", "end"} else None
             for name, _ in projected_kwargs
         }
-        if not any(expected is not None for expected in keyword_expected.values()):
+        positional_expected = tuple(value_expected for _ in projected_args)
+        if not any(expected is not None for expected in positional_expected) and not any(expected is not None for expected in keyword_expected.values()):
             return None
-        return tuple(None for _ in projected_args), keyword_expected
+        return positional_expected, keyword_expected
+
+    def _hasattr_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_bool(expected_return):
+            return None
+        return self._fixed_builtin_param_expected_annotations(
+            expr,
+            ("obj", "name"),
+            {"obj": None, "name": "str"},
+            required_count=2,
+        )
 
     def _fixed_builtin_param_expected_annotations(
         self,
@@ -3466,6 +3661,9 @@ class TypeFlowEngine:
         else:
             tuple_members = tuple(member for member in value.type_set.members if member.kind == TypeKind.TUPLE)
             if len(tuple_members) != len(value.type_set.members):
+                dynamic_entries = self._dynamic_tuple_entries_from_sized_iterable(value)
+                if dynamic_entries is not None:
+                    return [entry.with_type_set(entry.type_set, origin="*args") for entry in dynamic_entries]
                 raise TypeFlowError(f"*args expects tuple value, got {value.type_set.to_storage_type()}")
         arities = {len(member.args) for member in tuple_members}
         if len(arities) != 1:
@@ -3535,30 +3733,7 @@ class TypeFlowEngine:
             iterator_value = self.infer_expr(iterator_expr, env)
         else:
             return env
-        entries = self._static_iter_entries(iterator_value)
-        if not entries:
-            return env
-        remaining = tuple(entries[1:])
-        value = replace(
-            iterator_value,
-            const_value=("iter_static", remaining),
-            local_ref_targets=self._values_local_ref_targets(remaining),
-            contained_object_ids=self._values_contained_object_ids(remaining),
-            lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
-        )
-        if isinstance(iterator_expr, Name):
-            return env.assign(
-                iterator_expr.name,
-                value,
-                declared_type=binding.declared_type,
-                storage_type=binding.storage_type,
-                scope=binding.scope,
-            )
-        if isinstance(iterator_expr, FieldAccess):
-            return self._assign_field_value(iterator_expr.receiver, iterator_expr.field_name, value, env)
-        if isinstance(iterator_expr, Deref):
-            return self._assign_ref_value(iterator_expr.ref, value, env)
-        return self._assign_index_value(iterator_expr.receiver, iterator_expr.index, value, env)
+        return self._advance_static_iterator_expr_by_one(iterator_expr, iterator_value, env)
 
     def _exhaust_static_iterator_expr(
         self,
@@ -3603,6 +3778,17 @@ class TypeFlowEngine:
                 lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
             )
             return self._assign_static_iterator_expr(iterator_expr, advanced, env)
+        prefix_entries = self._static_iter_prefix_entries(iterator_value)
+        if prefix_entries is not None:
+            if not prefix_entries:
+                return env
+            remaining_prefix = prefix_entries[1:]
+            advanced = self._replace_iter_prefix_value(
+                iterator_value,
+                remaining_prefix,
+                lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
+            )
+            return self._assign_static_iterator_expr(iterator_expr, advanced, env)
         length = self._static_iter_len_value(iterator_value)
         if length is None or length <= 0:
             return env
@@ -3623,6 +3809,7 @@ class TypeFlowEngine:
             return False
         return (
             self._static_iter_entries(iterator_value) is not None
+            or self._static_iter_prefix_entries(iterator_value) is not None
             or self._static_iter_len_value(iterator_value) is not None
             or bool(iterator_value.lazy_iterator_effects)
         )
@@ -3666,7 +3853,7 @@ class TypeFlowEngine:
         ordered_args = self._normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
         if ordered_args is None or len(ordered_args) != 1:
             return False
-        return self._static_iter_entries(ordered_args[0]) == ()
+        return self._static_iter_entries(ordered_args[0]) == () or self._static_iter_len_value(ordered_args[0]) == 0
 
     def _advance_lazy_iterator_effects(
         self,
@@ -3677,9 +3864,13 @@ class TypeFlowEngine:
             updates: dict[str, object] = {}
             if effect.arg_groups:
                 drop = len(effect.arg_group_batches[0]) if effect.arg_group_batches else 1
+                if not effect.arg_group_batches and effect.pending_arg_groups:
+                    drop = len(effect.pending_arg_groups)
                 updates["arg_groups"] = effect.arg_groups[drop:]
             if effect.arg_group_batches:
                 updates["arg_group_batches"] = effect.arg_group_batches[1:]
+            elif effect.pending_arg_groups:
+                updates["pending_arg_groups"] = ()
             advanced.append(replace(effect, **updates) if updates else effect)
         return tuple(advanced)
 
@@ -3770,11 +3961,18 @@ class TypeFlowEngine:
             if (
                 not isinstance(item, tuple)
                 or len(item) != 2
-                or not isinstance(item[0], str)
                 or not isinstance(item[1], AbstractValue)
             ):
                 raise TypeFlowError("dynamic **kwargs requires a statically known string-key dict literal")
             name, arg = item
+            if _is_dynamic_dict_key_marker(name):
+                key_set = _dynamic_dict_key_type_set(name)
+                if not self._type_set_assignable_to(key_set, "str"):
+                    raise TypeFlowError("dynamic **kwargs requires a statically known string-key dict literal")
+                kwargs.append((_DYNAMIC_KWARGS_NAME, arg))
+                continue
+            if not isinstance(name, str):
+                raise TypeFlowError("dynamic **kwargs requires a statically known string-key dict literal")
             if name in seen:
                 raise TypeFlowError(f"duplicate **kwargs key '{name}'")
             seen.add(name)
@@ -4078,8 +4276,12 @@ class TypeFlowEngine:
                 out_new = env
 
             if iterations[block_id] > self.max_loop_iterations:
-                out_new = self._widen_env(out_new)
-                self.diagnostics.append(f"CFG block {block_id} reached widening limit")
+                widened = self._widen_env(out_new)
+                if self._widening_changes_user_visible_env(out_new, widened):
+                    message = f"CFG block {block_id} reached widening limit"
+                    if message not in self.diagnostics:
+                        self.diagnostics.append(message)
+                out_new = widened
 
             if out_new == out_envs[block_id]:
                 continue
@@ -4133,12 +4335,26 @@ class TypeFlowEngine:
             return env
         if isinstance(condition, ForIterableNonEmpty):
             iterable_value, effect_env = self._infer_expr_for_statement(condition.iterable, env)
-            if condition.after_first:
-                if truthy is True:
-                    return self._apply_for_iteration_repeat_success_effects(condition.iterable, iterable_value, effect_env)
-                return self._apply_for_iteration_repeat_stop_effects(condition.iterable, iterable_value, effect_env)
             length = self._static_iterable_len(iterable_value)
             nonempty = None if length is None else length > 0
+            if nonempty is None:
+                prefix_entries = self._static_iterable_prefix_entries(iterable_value)
+                if prefix_entries:
+                    nonempty = True
+            if condition.after_first:
+                cursor_nonempty = (
+                    nonempty
+                    if self._can_assign_static_iterator_expr(condition.iterable)
+                    and self._can_rewrite_static_iterator_cursor(iterable_value)
+                    else None
+                )
+                if truthy is True:
+                    if cursor_nonempty is False:
+                        return TypeEnv.unreachable()
+                    return self._apply_for_iteration_repeat_success_effects(condition.iterable, iterable_value, effect_env)
+                if cursor_nonempty is True and not self._for_iteration_may_stop(iterable_value, effect_env):
+                    return TypeEnv.unreachable()
+                return self._apply_for_iteration_repeat_stop_effects(condition.iterable, iterable_value, effect_env)
             if nonempty is True:
                 if truthy is True:
                     return self._apply_for_iteration_success_effects(condition.iterable, iterable_value, effect_env)
@@ -4561,7 +4777,7 @@ class TypeFlowEngine:
         if isinstance(expr, NewObject):
             expected_expr = self._new_object_expr_with_expected_class(expr, expected)
             if expected_expr is not None:
-                return self._infer_new_object_for_statement(expected_expr, env)
+                return self._infer_new_object_for_statement(expected_expr, env, allocation_site_key=expr)
         if isinstance(expr, RefOf) and not isinstance(expr.target, (Name, FieldAccess, IndexAccess)):
             target_expected = (
                 self._resolve_annotation(expr.target_type)
@@ -5040,6 +5256,8 @@ class TypeFlowEngine:
         self,
         expr: NewObject,
         env: TypeEnv,
+        *,
+        allocation_site_key: object | None = None,
     ) -> tuple[AbstractValue, TypeEnv]:
         positional_expected, keyword_expected = self._constructor_expected_annotations(expr, env)
         args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
@@ -5050,7 +5268,15 @@ class TypeFlowEngine:
             positional_expected=positional_expected,
             keyword_expected=keyword_expected,
         )
-        value = self._infer_new_object_with_values(expr, args, kwargs, current, arg_exprs, kwarg_exprs)
+        value = self._infer_new_object_with_values(
+            expr,
+            args,
+            kwargs,
+            current,
+            arg_exprs,
+            kwarg_exprs,
+            allocation_site_key=allocation_site_key,
+        )
         current = self._apply_constructor_effects(expr, value, arg_exprs, kwarg_exprs, args, kwargs, current)
         return value, current
 
@@ -5244,6 +5470,9 @@ class TypeFlowEngine:
         )
 
     def _method_call_receiver_expected_annotation(self, expr: MethodCall, env: TypeEnv, expected: str) -> str | None:
+        builtin_expected = self._builtin_method_receiver_expected_annotation(expr, env, expected)
+        if builtin_expected is not None:
+            return builtin_expected
         class_name = self._constructor_receiver_candidate_class_name(expr.receiver, env)
         if class_name is None:
             return None
@@ -5299,6 +5528,317 @@ class TypeFlowEngine:
             class_def,
             storage_bindings,
         )
+
+    def _builtin_method_receiver_expected_annotation(self, expr: MethodCall, env: TypeEnv, expected: str) -> str | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if self._class_method_return_may_match_expected(expr.method_name, expected):
+            return None
+        if expr.method_name == "fromkeys":
+            return self._dict_fromkeys_receiver_expected_annotation(expected)
+        if expr.method_name in {"keys", "values", "items"}:
+            if projected_args or projected_kwargs:
+                return None
+            return self._dict_view_receiver_expected_annotation(expr.method_name, expected)
+        if expr.method_name == "popitem":
+            if projected_args or projected_kwargs:
+                return None
+            return self._dict_popitem_receiver_expected_annotation(expected)
+        if expr.method_name == "copy":
+            if projected_args or projected_kwargs:
+                return None
+            return self._container_copy_receiver_expected_annotation(expected)
+        if expr.method_name == "pop":
+            return self._pop_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+        if expr.method_name in {"get", "setdefault"}:
+            return self._dict_value_method_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+        str_expected = self._str_method_receiver_expected_annotation(expr.method_name, expected)
+        if str_expected is not None:
+            return str_expected
+        if expr.method_name in {"issubset", "issuperset", "isdisjoint"}:
+            return self._set_relation_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+        if expr.method_name in {"intersection_update", "difference_update", "symmetric_difference_update"}:
+            return self._set_inplace_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+        if expr.method_name in {"union", "intersection", "difference", "symmetric_difference"}:
+            return self._set_result_receiver_expected_annotation(expected)
+        return None
+
+    def _class_method_return_may_match_expected(self, method_name: str, expected: str) -> bool:
+        for class_def in self._class_defs():
+            type_params = set(class_def.type_params)
+            for method in self._lookup_methods(class_def, method_name):
+                if method.return_annotation is None:
+                    return True
+                if method.type_params or self._annotation_contains_generic(method.return_annotation, type_params):
+                    return True
+                previous_module = self.current_module
+                if method.module is not None:
+                    self.current_module = method.module
+                elif class_def.module is not None:
+                    self.current_module = class_def.module
+                try:
+                    if self._method_return_annotation_accepts_expected(method, expected):
+                        return True
+                finally:
+                    self.current_module = previous_module
+        return False
+
+    def _dict_view_receiver_expected_annotation(self, method_name: str, expected: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
+        if not candidates:
+            return None
+        key_types: list[TypeKey] = []
+        value_types: list[TypeKey] = []
+        for candidate in candidates:
+            if method_name == "keys":
+                if candidate.kind != TypeKind.DICT_KEYS or len(candidate.args) != 1:
+                    return None
+                key_types.append(candidate.args[0])
+                value_types.append(parse_type("unknown"))
+            elif method_name == "values":
+                if candidate.kind != TypeKind.DICT_VALUES or len(candidate.args) != 1:
+                    return None
+                key_types.append(parse_type("unknown"))
+                value_types.append(candidate.args[0])
+            else:
+                if candidate.kind != TypeKind.DICT_ITEMS or len(candidate.args) != 2:
+                    return None
+                key_types.append(candidate.args[0])
+                value_types.append(candidate.args[1])
+        key_expected = TypeSet.from_iterable(key_types).to_storage_type()
+        value_expected = TypeSet.from_iterable(value_types).to_storage_type()
+        return f"dict[{key_expected}, {value_expected}]"
+
+    def _dict_fromkeys_receiver_expected_annotation(self, expected: str) -> str | None:
+        if self._expected_dict_entry_annotations(expected) is None:
+            return None
+        return "type[dict]"
+
+    def _dict_popitem_receiver_expected_annotation(self, expected: str) -> str | None:
+        element_expected = self._expected_tuple_element_annotations(expected, 2)
+        if element_expected is None:
+            return None
+        key_expected, value_expected = element_expected
+        return f"dict[{key_expected}, {value_expected}]"
+
+    def _set_result_receiver_expected_annotation(self, expected: str) -> str | None:
+        element_expected = self._expected_container_element_annotation(expected, {TypeKind.SET})
+        if element_expected is None:
+            return None
+        return f"set[{element_expected}]"
+
+    def _set_relation_receiver_expected_annotation(
+        self,
+        expected: str,
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        env: TypeEnv,
+    ) -> str | None:
+        if not self._expected_accepts_bool(expected):
+            return None
+        if len(projected_args) + len(projected_kwargs) != 1:
+            return None
+        if projected_args and projected_kwargs:
+            return None
+        source_expr: Expr
+        if projected_args:
+            source_expr = projected_args[0]
+        else:
+            name, source_expr = projected_kwargs[0]
+            if name != "iterable":
+                return None
+        source_value = self._static_expected_binding_value_for_expr(source_expr, env)
+        if source_value is None:
+            return None
+        try:
+            element_storage = self._iter_element_storage_type(source_value)
+        except TypeFlowError:
+            return None
+        return f"set[{element_storage}]"
+
+    def _set_inplace_receiver_expected_annotation(
+        self,
+        expected: str,
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        env: TypeEnv,
+    ) -> str | None:
+        if not self._expected_accepts_type(expected, "NoneType"):
+            return None
+        if projected_args and projected_kwargs:
+            return None
+        source_exprs: tuple[Expr, ...]
+        if projected_kwargs:
+            if len(projected_kwargs) != 1 or projected_kwargs[0][0] != "iterable":
+                return None
+            source_exprs = (projected_kwargs[0][1],)
+        else:
+            source_exprs = projected_args
+        if not source_exprs:
+            return None
+        element_types = TypeSet.bottom()
+        for source_expr in source_exprs:
+            source_value = self._static_expected_binding_value_for_expr(source_expr, env)
+            if source_value is None:
+                return None
+            try:
+                element_types = element_types.join(
+                    TypeSet.from_iterable(type_members_from_storage_type(self._iter_element_storage_type(source_value))),
+                    max_members=self.max_variant_members,
+                )
+            except (TypeFlowError, ValueError):
+                return None
+        if element_types.is_top or element_types.is_bottom:
+            return None
+        return f"set[{element_types.to_storage_type()}]"
+
+    def _container_copy_receiver_expected_annotation(self, expected: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
+        if not candidates:
+            return None
+        receiver_types: list[TypeKey] = []
+        for candidate in candidates:
+            if candidate.kind == TypeKind.LIST and len(candidate.args) == 1:
+                receiver_types.append(TypeKey(TypeKind.LIST, args=candidate.args))
+                receiver_types.append(TypeKey(TypeKind.ILIST, args=candidate.args))
+            elif candidate.kind in {TypeKind.DICT, TypeKind.SET} and candidate.args:
+                receiver_types.append(candidate)
+            else:
+                return None
+        return TypeSet.from_iterable(receiver_types).to_storage_type()
+
+    def _pop_receiver_expected_annotation(
+        self,
+        expected: str,
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        env: TypeEnv,
+    ) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        keyword_names = tuple(name for name, _ in projected_kwargs)
+        if len(set(keyword_names)) != len(keyword_names):
+            return None
+        if not projected_args and not projected_kwargs:
+            return TypeSet.from_iterable(
+                (
+                    TypeKey(TypeKind.LIST, args=(expected_type,)),
+                    TypeKey(TypeKind.SET, args=(expected_type,)),
+                )
+            ).to_storage_type()
+        if not projected_args and keyword_names == ("index",):
+            return str(TypeKey(TypeKind.LIST, args=(expected_type,)))
+        if any(name not in {"key", "default"} for name in keyword_names):
+            return None
+        if len(projected_args) == 2 or keyword_names or (len(projected_args) == 1 and "default" in keyword_names):
+            key_expected = self._pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
+            if key_expected is None:
+                return None
+            return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
+        return None
+
+    def _pop_dict_key_expected_annotation(
+        self,
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        env: TypeEnv,
+    ) -> str | None:
+        key_expr: Expr | None = projected_args[0] if projected_args else None
+        for name, value in projected_kwargs:
+            if name == "key":
+                if key_expr is not None:
+                    return None
+                key_expr = value
+        if key_expr is None:
+            return None
+        key_value = self._static_expected_binding_value_for_expr(key_expr, env)
+        if key_value is None or key_value.type_set.is_top or key_value.type_set.is_bottom:
+            return None
+        return key_value.type_set.to_storage_type()
+
+    def _dict_value_method_receiver_expected_annotation(
+        self,
+        expected: str,
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        env: TypeEnv,
+    ) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        keyword_names = tuple(name for name, _ in projected_kwargs)
+        if len(set(keyword_names)) != len(keyword_names):
+            return None
+        if len(projected_args) > 2 or any(name not in {"key", "default"} for name in keyword_names):
+            return None
+        supplied_default = len(projected_args) >= 2 or any(name == "default" for name in keyword_names)
+        if not supplied_default:
+            return None
+        key_expected = self._pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
+        if key_expected is None:
+            return None
+        return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
+
+    def _str_method_receiver_expected_annotation(self, method_name: str, expected: str) -> str | None:
+        if method_name in {
+            "startswith",
+            "endswith",
+            *_STR_PREDICATE_METHODS,
+        }:
+            return "str" if self._expected_accepts_bool(expected) else None
+        if method_name in {
+            "lower",
+            "upper",
+            "casefold",
+            "capitalize",
+            "title",
+            "swapcase",
+            "replace",
+            "center",
+            "ljust",
+            "rjust",
+            "zfill",
+            "expandtabs",
+            "strip",
+            "lstrip",
+            "rstrip",
+            "removeprefix",
+            "removesuffix",
+            "byte_slice",
+        }:
+            return "str" if self._expected_accepts_type(expected, "str") else None
+        if method_name in {"split", "rsplit", "splitlines"}:
+            element = self._expected_container_element_annotation(expected, {TypeKind.LIST})
+            return "str" if element == "str" else None
+        if method_name in {"partition", "rpartition"}:
+            elements = self._expected_tuple_element_annotations(expected, 3)
+            return "str" if elements == ("str", "str", "str") else None
+        if method_name == "byte_at":
+            return "str" if self._expected_accepts_type(expected, "uint8") else None
+        if method_name in {"find", "rfind", "rindex", "codepoint_at", "codepoint_len", "grapheme_len"}:
+            return "str" if self._expected_accepts_type(expected, "int64") else None
+        return None
 
     def _has_any_call_expected_annotation(
         self,
@@ -6201,6 +6741,8 @@ class TypeFlowEngine:
                 value,
                 current,
             )
+            if self._is_slice_value(index_value) and self._receiver_has_kind(receiver_value, TypeKind.LIST):
+                current = self._apply_iterable_consumption_effects(value_expr, value, current)
         current = self._record_param_index_write_fact(receiver_expr, index_expr, index_value, value, current)
         return self._update_static_index_fact(receiver_expr, receiver_value, index_value, value, current)
 
@@ -6241,6 +6783,33 @@ class TypeFlowEngine:
                 updated = self._static_list_slice_assignment(receiver, index.const_value, value)
                 if updated is not None:
                     return self._replace_static_container_facts(receiver_expr, receiver, updated, env)
+                prefix = self._static_list_prefix_entries(receiver)
+                if prefix is not None:
+                    updated_prefix = self._static_list_prefix_slice_assignment(prefix, index.const_value, value)
+                    if updated_prefix is not None:
+                        return self._replace_static_container_facts(
+                            receiver_expr,
+                            receiver,
+                            self._list_prefix_const_preserving_tail(receiver, updated_prefix),
+                            env,
+                        )
+                    if self._list_prefix_tail_slice_assignment_preserves_prefix(prefix, index.const_value):
+                        return self._replace_static_container_facts(
+                            receiver_expr,
+                            receiver,
+                            self._list_prefix_const_preserving_tail(receiver, prefix),
+                            env,
+                            extra_values=(value,),
+                        )
+                    safe_prefix = self._list_prefix_slice_assignment_safe_prefix_entries(prefix, index.const_value)
+                    if safe_prefix is not None:
+                        return self._replace_static_container_facts(
+                            receiver_expr,
+                            receiver,
+                            self._list_prefix_const_preserving_tail(receiver, safe_prefix),
+                            env,
+                            extra_values=(value,),
+                        )
             return self._clear_static_container_facts(receiver_expr, receiver, env, extra_values=(value,))
         if self._value_has_type_kind(receiver, TypeKind.TUPLE):
             tuple_entries = self._static_tuple_entries(receiver)
@@ -6286,12 +6855,39 @@ class TypeFlowEngine:
             if position < len(list_prefix):
                 updated = list(list_prefix)
                 updated[position] = value
-                return self._replace_static_container_facts(receiver_expr, receiver, self._list_prefix_const(updated), env)
+                return self._replace_static_container_facts(
+                    receiver_expr,
+                    receiver,
+                    self._list_prefix_const_preserving_tail(receiver, updated),
+                    env,
+                )
+            return self._replace_static_container_facts(
+                receiver_expr,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, list_prefix),
+                env,
+                extra_values=(value,),
+            )
+        if list_prefix is not None and isinstance(index.const_value, int) and index.const_value < 0:
+            keep = max(0, len(list_prefix) + index.const_value)
+            return self._replace_static_container_facts(
+                receiver_expr,
+                receiver,
+                self._list_prefix_const_preserving_tail(receiver, list_prefix[:keep]),
+                env,
+                extra_values=(value,),
+            )
         dict_entries = self._static_dict_entries(receiver)
         if dict_entries is not None and _is_static_dict_key(index.const_value):
             updated_dict = [(key, item) for key, item in dict_entries if key != index.const_value]
             updated_dict.append((index.const_value, value))
             return self._replace_static_container_facts(receiver_expr, receiver, tuple(updated_dict), env)
+        if dict_entries is not None and index.const_value is UNKNOWN_CONST and not index.type_set.is_bottom:
+            updated_dict = _normalize_static_dict_entries((*dict_entries, (_dynamic_dict_key_marker(index), value)))
+            return self._replace_static_container_facts(receiver_expr, receiver, updated_dict, env)
+        if dict_entries is not None and self._static_dict_dynamic_key_cannot_match(dict_entries, index):
+            updated_dict = _normalize_static_dict_entries((*dict_entries, (_dynamic_dict_key_marker(index), value)))
+            return self._replace_static_container_facts(receiver_expr, receiver, updated_dict, env)
         return self._clear_static_container_facts(receiver_expr, receiver, env, extra_values=(value,))
 
     def _static_list_slice_assignment(
@@ -6301,7 +6897,7 @@ class TypeFlowEngine:
         value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         entries = self._static_list_entries(receiver)
-        replacement = self._static_list_entries(value)
+        replacement = self._static_or_dynamic_sized_iterable_entries(value, "list slice assignment")
         if entries is None or replacement is None or not self._slice_has_constant_bounds(slice_expr):
             return None
         start = _slice_const(slice_expr.start)
@@ -6313,6 +6909,67 @@ class TypeFlowEngine:
             return None
         updated[selection] = list(replacement)
         return tuple(updated)
+
+    def _static_list_prefix_slice_assignment(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        slice_expr: SliceExpr,
+        value: AbstractValue,
+    ) -> tuple[AbstractValue, ...] | None:
+        replacement = self._static_or_dynamic_sized_iterable_entries(value, "list slice assignment")
+        if replacement is None or not self._slice_has_constant_bounds(slice_expr):
+            return None
+        start = _slice_const(slice_expr.start)
+        stop = _slice_const(slice_expr.stop)
+        step = _slice_const(slice_expr.step)
+        if (
+            (isinstance(start, int) and start < 0)
+            or not isinstance(stop, int)
+            or stop < 0
+            or stop > len(prefix)
+            or (step is not None and step <= 0)
+        ):
+            return None
+        if isinstance(start, int) and start > len(prefix):
+            return None
+        selected_indices = tuple(range(len(prefix))[slice(start, stop, step)])
+        if step is not None and step != 1 and len(selected_indices) != len(replacement):
+            return None
+        updated = list(prefix)
+        updated[slice(start, stop, step)] = list(replacement)
+        return tuple(updated)
+
+    def _list_prefix_tail_slice_assignment_preserves_prefix(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        slice_expr: SliceExpr,
+    ) -> bool:
+        if not self._slice_has_constant_bounds(slice_expr):
+            return False
+        start = _slice_const(slice_expr.start)
+        step = _slice_const(slice_expr.step)
+        return isinstance(start, int) and start >= len(prefix) and (step is None or step > 0)
+
+    def _list_prefix_slice_assignment_safe_prefix_entries(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        slice_expr: SliceExpr,
+    ) -> tuple[AbstractValue, ...] | None:
+        if not self._slice_has_constant_bounds(slice_expr):
+            return None
+        start = _slice_const(slice_expr.start)
+        step = _slice_const(slice_expr.step)
+        if start is None:
+            start = 0
+        if not isinstance(start, int):
+            return None
+        if start < 0:
+            start = max(0, len(prefix) + start)
+        if start <= 0 or start >= len(prefix):
+            return None
+        if step is not None and step <= 0:
+            return None
+        return prefix[:start]
 
     def _clear_static_container_facts(
         self,
@@ -6338,6 +6995,34 @@ class TypeFlowEngine:
             updated.append(possible)
         return tuple(updated)
 
+    def _dynamic_static_list_insert_entries(
+        self,
+        entries: tuple[AbstractValue, ...],
+        item: AbstractValue,
+    ) -> tuple[AbstractValue, ...]:
+        updated: list[AbstractValue] = []
+        for position in range(len(entries) + 1):
+            possible = item
+            if position < len(entries):
+                possible = possible.join(entries[position], max_members=self.max_variant_members)
+            if position > 0:
+                possible = possible.join(entries[position - 1], max_members=self.max_variant_members)
+            updated.append(possible)
+        return tuple(updated)
+
+    def _dynamic_list_prefix_insert_entries(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        item: AbstractValue,
+    ) -> tuple[AbstractValue, ...]:
+        updated: list[AbstractValue] = []
+        for position in range(len(prefix)):
+            possible = item.join(prefix[position], max_members=self.max_variant_members)
+            if position > 0:
+                possible = possible.join(prefix[position - 1], max_members=self.max_variant_members)
+            updated.append(possible)
+        return tuple(updated)
+
     def _dynamic_static_set_pop_entries(self, entries: tuple[AbstractValue, ...]) -> tuple[AbstractValue, ...]:
         if not entries:
             return ()
@@ -6360,9 +7045,16 @@ class TypeFlowEngine:
         self,
         entries: tuple[AbstractValue, ...],
         target: AbstractValue,
-    ) -> tuple[AbstractValue, ...] | None:
+    ) -> tuple[AbstractValue, ...] | tuple[str, tuple[AbstractValue, ...]] | None:
         if target.const_value is UNKNOWN_CONST:
-            return None
+            possible_match_indices = [
+                index
+                for index, entry in enumerate(entries)
+                if self._type_sets_may_overlap(entry.type_set, target.type_set)
+            ]
+            if not possible_match_indices:
+                return entries
+            return self._list_prefix_const(entries[: possible_match_indices[0]])
         all_entries_known = True
         for index, entry in enumerate(entries):
             if entry.const_value is UNKNOWN_CONST:
@@ -6429,7 +7121,54 @@ class TypeFlowEngine:
         target: AbstractValue,
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
-        return self._static_sequence_search_result(name, self._static_list_entries(receiver), target, bounds)
+        entries = self._static_list_entries(receiver)
+        if entries is not None:
+            return self._static_sequence_search_result(name, entries, target, bounds)
+        prefix = self._static_list_prefix_entries(receiver)
+        if prefix is None:
+            return None
+        return self._static_list_prefix_search_result(name, prefix, target, bounds)
+
+    def _static_list_prefix_search_result(
+        self,
+        name: str,
+        prefix: tuple[AbstractValue, ...],
+        target: AbstractValue,
+        bounds: tuple[int, ...] = (),
+    ) -> int | object | None:
+        if name != "index":
+            return None
+        if any(bound < 0 for bound in bounds):
+            return None
+        if self._list_prefix_search_bounds_within_prefix(prefix, bounds):
+            return self._static_sequence_search_result(name, prefix, target, bounds)
+        if target.const_value is UNKNOWN_CONST:
+            return None
+        indices = tuple(range(len(prefix)))
+        if bounds:
+            start = bounds[0]
+            stop = bounds[1] if len(bounds) > 1 else None
+            indices = indices[slice(start, stop)]
+        possible_prior_match = False
+        for index in indices:
+            entry = prefix[index]
+            if entry.const_value is not UNKNOWN_CONST:
+                if entry.const_value == target.const_value:
+                    return None if possible_prior_match else index
+                continue
+            if self._type_sets_may_overlap(entry.type_set, target.type_set):
+                possible_prior_match = True
+        return None
+
+    def _list_prefix_search_bounds_within_prefix(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        bounds: tuple[int, ...],
+    ) -> bool:
+        if len(bounds) < 2:
+            return False
+        start, stop = bounds[:2]
+        return start >= 0 and stop >= 0 and stop <= len(prefix)
 
     def _static_sequence_search_result(
         self,
@@ -6438,13 +7177,21 @@ class TypeFlowEngine:
         target: AbstractValue,
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
-        if entries is None or target.const_value is UNKNOWN_CONST:
+        if entries is None:
             return None
         indices = tuple(range(len(entries)))
         if name == "index" and bounds:
             start = bounds[0]
             stop = bounds[1] if len(bounds) > 1 else None
             indices = indices[slice(start, stop)]
+        if target.const_value is UNKNOWN_CONST:
+            possible_match = any(
+                self._type_sets_may_overlap(entries[index].type_set, target.type_set)
+                for index in indices
+            )
+            if possible_match:
+                return None
+            return 0 if name == "count" else _STATIC_SEARCH_MISSING
         matches = [
             index
             for index in indices
@@ -6469,6 +7216,11 @@ class TypeFlowEngine:
                     return None
             return len(matches)
         return None
+
+    def _static_sequence_missing_search_message(self, receiver_name: str, target: AbstractValue) -> str:
+        if target.const_value is UNKNOWN_CONST:
+            return f"{receiver_name}.index missing value type {target.type_set.to_storage_type()} in static {receiver_name}"
+        return f"{receiver_name}.index missing static value {target.const_value!r}"
 
     def _infer_str_method(
         self,
@@ -6754,6 +7506,9 @@ class TypeFlowEngine:
             return None
         entries = self._static_iterable_entries(iterable)
         if entries is None:
+            length = self._static_iterable_len(iterable)
+            if length == 0:
+                return ""
             return None
         parts: list[str] = []
         for entry in entries:
@@ -6813,16 +7568,30 @@ class TypeFlowEngine:
         base_entries: tuple[AbstractValue, ...],
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        updates = self._static_iterable_entries(update_value)
+        updates = self._static_or_dynamic_sized_iterable_entries(update_value, "set.update")
         if updates is None:
+            return self._static_set_prefix_update_entries(base_entries, update_value)
+        updates = tuple(
+            self._static_set_maybe_present_entry(item) if item.const_value is UNKNOWN_CONST else item
+            for item in updates
+        )
+        return _join_static_set_entries(base_entries, updates)
+
+    def _static_set_prefix_update_entries(
+        self,
+        base_entries: tuple[AbstractValue, ...],
+        update_value: AbstractValue,
+    ) -> tuple[AbstractValue, ...] | None:
+        prefix = self._static_iterable_prefix_entries(update_value)
+        if prefix is None:
             return None
-        combined = list(base_entries)
-        for item in updates:
-            if item.const_value is UNKNOWN_CONST:
-                return None
-            if not any(existing.const_value == item.const_value for existing in combined):
-                combined.append(item)
-        return tuple(combined)
+        updates: list[AbstractValue] = [
+            self._static_set_maybe_present_entry(item) if item.const_value is UNKNOWN_CONST else item
+            for item in prefix
+        ]
+        tail = self._iter_element_value_from_storage(update_value, "set prefix tail")
+        updates.append(self._static_set_maybe_present_entry(tail))
+        return _join_static_set_entries(base_entries, tuple(updates))
 
     def _static_set_binary_entries(
         self,
@@ -6831,19 +7600,21 @@ class TypeFlowEngine:
         right: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         left_entries = self._static_list_entries(left)
-        right_entries = self._static_iterable_entries(right)
-        if left_entries is None or right_entries is None:
-            return None
-        left_values = [entry.const_value for entry in left_entries]
-        right_values = [entry.const_value for entry in right_entries]
-        if any(value is UNKNOWN_CONST for value in (*left_values, *right_values)):
+        if left_entries is None:
             return None
         if name == "union":
             return self._static_set_update_entries(left_entries, right) or None
-        if name == "intersection":
-            return tuple(entry for entry in left_entries if entry.const_value in set(right_values))
-        if name == "difference":
-            return tuple(entry for entry in left_entries if entry.const_value not in set(right_values))
+        right_entries = self._static_or_dynamic_sized_iterable_entries(right, f"set.{name}")
+        if right_entries is None:
+            return None
+        left_values = [entry.const_value for entry in left_entries]
+        right_values = [entry.const_value for entry in right_entries]
+        if name in {"intersection", "difference"}:
+            return self._static_set_filter_entries(name, left_entries, right_entries)
+        if any(value is UNKNOWN_CONST for value in (*left_values, *right_values)):
+            if name == "symmetric_difference":
+                return self._static_set_symmetric_difference_dynamic_entries(left_entries, right_entries)
+            return None
         if name == "symmetric_difference":
             symmetric_values = set(left_values) ^ set(right_values)
             result: list[AbstractValue] = []
@@ -6854,6 +7625,60 @@ class TypeFlowEngine:
                     seen.add(entry.const_value)
             return tuple(result)
         return None
+
+    def _static_set_symmetric_difference_dynamic_entries(
+        self,
+        left_entries: tuple[AbstractValue, ...],
+        right_entries: tuple[AbstractValue, ...],
+    ) -> tuple[AbstractValue, ...] | None:
+        result = list(left_entries)
+        for right_entry in right_entries:
+            if right_entry.const_value is not UNKNOWN_CONST:
+                if any(left_entry.const_value == right_entry.const_value for left_entry in left_entries):
+                    return None
+                result.append(right_entry)
+                continue
+            if any(self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set) for left_entry in left_entries):
+                return None
+            result.append(self._static_set_maybe_present_entry(right_entry))
+        return _join_static_set_entries((), tuple(result))
+
+    def _static_set_filter_entries(
+        self,
+        name: str,
+        left_entries: tuple[AbstractValue, ...],
+        right_entries: tuple[AbstractValue, ...],
+    ) -> tuple[AbstractValue, ...] | None:
+        result: list[AbstractValue] = []
+        for left_entry in left_entries:
+            if left_entry.const_value is UNKNOWN_CONST:
+                return None
+            definite_match = False
+            possible_match = False
+            for right_entry in right_entries:
+                if right_entry.const_value is not UNKNOWN_CONST:
+                    if right_entry.const_value != left_entry.const_value:
+                        continue
+                    if self._static_set_entry_maybe_present(right_entry):
+                        possible_match = True
+                    else:
+                        definite_match = True
+                    continue
+                if self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set):
+                    possible_match = True
+            if name == "intersection":
+                if definite_match:
+                    result.append(left_entry)
+                elif possible_match:
+                    result.append(self._static_set_maybe_present_entry(left_entry))
+                continue
+            if name == "difference":
+                if definite_match:
+                    continue
+                result.append(self._static_set_maybe_present_entry(left_entry) if possible_match else left_entry)
+                continue
+            return None
+        return tuple(result)
 
     def _static_set_multi_entries(
         self,
@@ -6882,41 +7707,101 @@ class TypeFlowEngine:
         right: AbstractValue,
     ) -> bool | None:
         left_entries = self._static_list_entries(left)
-        right_entries = self._static_iterable_entries(right)
+        right_entries = self._static_or_dynamic_sized_iterable_entries(right, f"set.{name}")
         if left_entries is not None:
             left_values = [entry.const_value for entry in left_entries]
             if not left_values and name in {"issubset", "isdisjoint"}:
                 return True
-            if any(value is UNKNOWN_CONST for value in left_values):
-                return None
         if right_entries is not None:
             right_values = [entry.const_value for entry in right_entries]
             if not right_values and name in {"issuperset", "isdisjoint"}:
                 return True
-            if any(value is UNKNOWN_CONST for value in right_values):
-                return None
         if left_entries is None or right_entries is None:
             return None
-        left_values = [entry.const_value for entry in left_entries]
-        right_values = [entry.const_value for entry in right_entries]
-        left_set = set(left_values)
-        right_set = set(right_values)
-        if name == "issubset":
-            return left_set <= right_set
-        if name == "issuperset":
-            return left_set >= right_set
         if name == "isdisjoint":
-            return left_set.isdisjoint(right_set)
+            return self._static_set_disjoint_result(left_entries, right_entries)
+        if name == "issubset":
+            return self._static_set_subset_result(left_entries, right_entries)
+        if name == "issuperset":
+            return self._static_set_subset_result(right_entries, left_entries)
         return None
+
+    def _static_set_subset_result(
+        self,
+        left_entries: tuple[AbstractValue, ...],
+        right_entries: tuple[AbstractValue, ...],
+    ) -> bool | None:
+        unknown = False
+        for left_entry in left_entries:
+            if self._static_set_entry_maybe_present(left_entry):
+                unknown = True
+                continue
+            present = self._static_set_entries_value_present(right_entries, left_entry)
+            if present is False:
+                return False
+            if present is None:
+                unknown = True
+        return None if unknown else True
+
+    def _static_set_disjoint_result(
+        self,
+        left_entries: tuple[AbstractValue, ...],
+        right_entries: tuple[AbstractValue, ...],
+    ) -> bool | None:
+        possible_overlap = False
+        for left_entry in left_entries:
+            for right_entry in right_entries:
+                if left_entry.const_value is not UNKNOWN_CONST and right_entry.const_value is not UNKNOWN_CONST:
+                    if left_entry.const_value != right_entry.const_value:
+                        continue
+                    if self._static_set_entry_maybe_present(left_entry) or self._static_set_entry_maybe_present(right_entry):
+                        possible_overlap = True
+                        continue
+                    return False
+                if self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set):
+                    possible_overlap = True
+        return None if possible_overlap else True
 
     def _static_set_value_present(self, receiver: AbstractValue, item: AbstractValue) -> bool | None:
         entries = self._static_list_entries(receiver)
-        if entries is None or item.const_value is UNKNOWN_CONST:
+        if entries is None:
             return None
-        values = [entry.const_value for entry in entries]
-        if any(value is UNKNOWN_CONST for value in values):
-            return None
-        return item.const_value in values
+        return self._static_set_entries_value_present(entries, item)
+
+    def _static_set_entries_value_present(self, entries: tuple[AbstractValue, ...], item: AbstractValue) -> bool | None:
+        possible_match = False
+        for entry in entries:
+            if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
+                if entry.const_value != item.const_value:
+                    continue
+                if self._static_set_entry_maybe_present(entry):
+                    possible_match = True
+                    continue
+                return True
+            if self._type_sets_may_overlap(entry.type_set, item.type_set):
+                possible_match = True
+        return None if possible_match else False
+
+    def _static_set_remove_entries(
+        self,
+        entries: tuple[AbstractValue, ...],
+        item: AbstractValue,
+    ) -> tuple[AbstractValue, ...]:
+        if item.const_value is not UNKNOWN_CONST:
+            return tuple(entry for entry in entries if entry.const_value != item.const_value)
+        updated: list[AbstractValue] = []
+        for entry in entries:
+            if self._type_sets_may_overlap(entry.type_set, item.type_set):
+                updated.append(self._static_set_maybe_present_entry(entry))
+            else:
+                updated.append(entry)
+        return tuple(updated)
+
+    def _static_set_maybe_present_entry(self, value: AbstractValue) -> AbstractValue:
+        return value.with_type_set(value.type_set, origin=_SET_MAYBE_PRESENT_ORIGIN)
+
+    def _static_set_entry_maybe_present(self, value: AbstractValue) -> bool:
+        return any(origin.reason == _SET_MAYBE_PRESENT_ORIGIN for origin in value.origins)
 
     def _replace_static_container_facts(
         self,
@@ -9436,11 +10321,17 @@ class TypeFlowEngine:
         if len(params) != len(args):
             return None
         generic_bindings: dict[str, TypeSet] = {}
+        invariant_generic_bindings: set[str] = set()
         prepared_args: list[AbstractValue] = []
         for index, (param_type, arg) in enumerate(zip(params, args, strict=True)):
             candidate = arg
             if self._callable_type_contains_generic(param_type):
-                if not self._bind_callable_generic_annotation(param_type, candidate.type_set, generic_bindings):
+                if not self._bind_callable_generic_annotation(
+                    param_type,
+                    candidate.type_set,
+                    generic_bindings,
+                    invariant_generic_bindings,
+                ):
                     bound = self._autobind_cref_type_arg(
                         param_type,
                         candidate,
@@ -9450,9 +10341,16 @@ class TypeFlowEngine:
                     if bound is None:
                         return None
                     trial_bindings = dict(generic_bindings)
-                    if not self._bind_callable_generic_annotation(param_type, bound.type_set, trial_bindings):
+                    trial_invariant_bindings = set(invariant_generic_bindings)
+                    if not self._bind_callable_generic_annotation(
+                        param_type,
+                        bound.type_set,
+                        trial_bindings,
+                        trial_invariant_bindings,
+                    ):
                         return None
                     generic_bindings = trial_bindings
+                    invariant_generic_bindings = trial_invariant_bindings
                     candidate = bound
                 prepared_args.append(candidate)
                 continue
@@ -9581,12 +10479,33 @@ class TypeFlowEngine:
         pattern: TypeKey,
         actual: TypeSet,
         bindings: dict[str, TypeSet],
+        invariant_bindings: set[str] | None = None,
     ) -> bool:
         if actual.is_bottom or actual.is_top:
             return True
-        for actual_member in actual.members:
-            if not self._bind_callable_generic_member(pattern, actual_member, bindings):
+        merged = dict(bindings)
+        merged_invariant_bindings: set[str] = set(invariant_bindings or ())
+        for actual_member in self._generic_actual_members(actual):
+            trial = dict(bindings)
+            trial_invariant_bindings = set(invariant_bindings or ())
+            if not self._bind_callable_generic_member(
+                pattern,
+                actual_member,
+                trial,
+                invariant_context=False,
+                invariant_bindings=trial_invariant_bindings,
+            ):
                 return False
+            for name, value in trial.items():
+                merged[name] = (
+                    merged[name].join(value, max_members=self.max_variant_members)
+                    if name in merged
+                    else value
+                )
+            merged_invariant_bindings.update(trial_invariant_bindings)
+        bindings.update(merged)
+        if invariant_bindings is not None:
+            invariant_bindings.update(merged_invariant_bindings)
         return True
 
     def _bind_callable_generic_member(
@@ -9594,10 +10513,21 @@ class TypeFlowEngine:
         pattern: TypeKey,
         actual: TypeKey,
         bindings: dict[str, TypeSet],
+        *,
+        invariant_context: bool,
+        invariant_bindings: set[str] | None = None,
     ) -> bool:
         generic_name = self._callable_generic_name(pattern)
         if generic_name is not None:
             value = TypeSet.of(actual)
+            if (
+                (invariant_context or (invariant_bindings is not None and generic_name in invariant_bindings))
+                and generic_name in bindings
+                and bindings[generic_name] != value
+            ):
+                return False
+            if invariant_context and invariant_bindings is not None:
+                invariant_bindings.add(generic_name)
             bindings[generic_name] = (
                 bindings[generic_name].join(value, max_members=self.max_variant_members)
                 if generic_name in bindings
@@ -9607,15 +10537,39 @@ class TypeFlowEngine:
         if pattern.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
             for option in pattern.args:
                 trial = dict(bindings)
-                if self._bind_callable_generic_member(option, actual, trial):
+                trial_invariant_bindings = set(invariant_bindings or ())
+                if self._bind_callable_generic_member(
+                    option,
+                    actual,
+                    trial,
+                    invariant_context=invariant_context,
+                    invariant_bindings=trial_invariant_bindings,
+                ):
                     bindings.update(trial)
+                    if invariant_bindings is not None:
+                        invariant_bindings.update(trial_invariant_bindings)
                     return True
             return False
         if pattern.args:
             if pattern.kind != actual.kind or len(pattern.args) != len(actual.args):
                 return False
+            nested_invariant = invariant_context or pattern.kind in {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.DICT,
+                TypeKind.SET,
+                TypeKind.ARRAY,
+                TypeKind.REF,
+                TypeKind.UREF,
+            }
             for pattern_arg, actual_arg in zip(pattern.args, actual.args, strict=True):
-                if not self._bind_callable_generic_member(pattern_arg, actual_arg, bindings):
+                if not self._bind_callable_generic_member(
+                    pattern_arg,
+                    actual_arg,
+                    bindings,
+                    invariant_context=nested_invariant,
+                    invariant_bindings=invariant_bindings,
+                ):
                     return False
             return True
         return self._type_assignable_to(actual, pattern)
@@ -9771,15 +10725,7 @@ class TypeFlowEngine:
                 if precise is not None:
                     result = result.join(precise.with_type_set(precise.type_set, origin="index"), max_members=self.max_variant_members)
                 else:
-                    result = result.join(
-                        AbstractValue.from_type_set(
-                            TypeSet.from_iterable(type_members_from_storage_type(value_type)),
-                            object_ids=receiver.contained_object_ids,
-                            local_ref_targets=receiver.local_ref_targets,
-                            origin="index",
-                        ),
-                        max_members=self.max_variant_members,
-                    )
+                    result = result.join(self._dict_possible_read_value(receiver, value_type, "index", index), max_members=self.max_variant_members)
             else:
                 sequence_value = self._infer_sequence_getitem(receiver, typ, index, env)
                 if sequence_value is None:
@@ -9822,6 +10768,13 @@ class TypeFlowEngine:
         if not _is_static_dict_key(index.const_value):
             return None
         for key, value in reversed(entries):
+            if _is_dynamic_dict_key_marker(key):
+                if self._type_sets_may_overlap(
+                    _dynamic_dict_key_type_set(key),
+                    TypeSet.of(literal_type(index.const_value)),
+                ):
+                    return None
+                continue
             if key == index.const_value:
                 return value
         return None
@@ -9832,15 +10785,103 @@ class TypeFlowEngine:
             return None
         if not _is_static_dict_key(index.const_value):
             return None
-        return any(key == index.const_value for key, _ in entries)
+        state: bool | None = False
+        index_type = TypeSet.of(literal_type(index.const_value))
+        for key, _ in entries:
+            if _is_dynamic_dict_key_marker(key):
+                marker_static_key = _dynamic_dict_marker_static_key(key)
+                if marker_static_key is not UNKNOWN_CONST and marker_static_key != index.const_value:
+                    continue
+                if not self._type_sets_may_overlap(_dynamic_dict_key_type_set(key), index_type):
+                    continue
+                if _is_dynamic_dict_remove_key_marker(key):
+                    if state is True or state is None:
+                        state = None
+                else:
+                    if state is False:
+                        state = None
+                continue
+            if key == index.const_value:
+                state = True
+        return state
 
-    def _static_dict_possible_values(self, receiver: AbstractValue) -> AbstractValue | None:
+    def _static_dict_dynamic_key_cannot_match(self, entries: tuple[tuple[object, AbstractValue], ...], index: AbstractValue) -> bool:
+        if index.const_value is not UNKNOWN_CONST:
+            return False
+        if index.type_set.is_top or index.type_set.is_bottom:
+            return False
+        for key, _ in entries:
+            key_type = _dynamic_dict_key_type_set(key) if _is_dynamic_dict_key_marker(key) else TypeSet.of(literal_type(key))
+            if self._type_sets_may_overlap(key_type, index.type_set):
+                return False
+        return True
+
+    def _static_dict_dynamic_value_cannot_match(self, entries: tuple[tuple[object, AbstractValue], ...], value: AbstractValue) -> bool:
+        if value.const_value is not UNKNOWN_CONST:
+            return False
+        if value.type_set.is_top or value.type_set.is_bottom:
+            return False
+        for _, entry in entries:
+            if self._type_sets_may_overlap(entry.type_set, value.type_set):
+                return False
+        return True
+
+    def _static_dict_entry_key_may_match(self, key: object, key_value: AbstractValue) -> bool:
+        if key_value.const_value is not UNKNOWN_CONST:
+            if not _is_static_dict_key(key_value.const_value):
+                return False
+            if _is_dynamic_dict_key_marker(key):
+                marker_static_key = _dynamic_dict_marker_static_key(key)
+                if marker_static_key is not UNKNOWN_CONST:
+                    return marker_static_key == key_value.const_value
+                return self._type_sets_may_overlap(
+                    _dynamic_dict_key_type_set(key),
+                    TypeSet.of(literal_type(key_value.const_value)),
+                )
+            return key == key_value.const_value
+        if key_value.type_set.is_top or key_value.type_set.is_bottom:
+            return False
+        key_type = _dynamic_dict_key_type_set(key) if _is_dynamic_dict_key_marker(key) else TypeSet.of(literal_type(key))
+        return self._type_sets_may_overlap(key_type, key_value.type_set)
+
+    def _static_dict_dynamic_remove_entries(
+        self,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        key_value: AbstractValue,
+    ) -> tuple[tuple[object, AbstractValue], ...] | None:
+        if key_value.const_value is not UNKNOWN_CONST or key_value.type_set.is_top or key_value.type_set.is_bottom:
+            return None
+        possible = AbstractValue.bottom()
+        for key, value in entries:
+            key_type = _dynamic_dict_key_type_set(key) if _is_dynamic_dict_key_marker(key) else TypeSet.of(literal_type(key))
+            if self._type_sets_may_overlap(key_type, key_value.type_set):
+                possible = possible.join(value, max_members=self.max_variant_members)
+        if possible.type_set.is_bottom:
+            return entries
+        marker_value = possible.with_type_set(possible.type_set, origin="dict dynamic remove value")
+        return _normalize_static_dict_entries((*entries, (_dynamic_dict_remove_key_marker(key_value), marker_value)))
+
+    def _static_dict_possible_values(self, receiver: AbstractValue, key_value: AbstractValue | None = None) -> AbstractValue | None:
         entries = self._static_dict_entries(receiver)
         if entries is None:
             return None
-        latest_by_key: dict[object, AbstractValue] = {}
-        for key, value in entries:
-            latest_by_key[key] = value
+        if key_value is not None:
+            if (
+                (key_value.const_value is not UNKNOWN_CONST and not _is_static_dict_key(key_value.const_value))
+                or (key_value.const_value is UNKNOWN_CONST and (key_value.type_set.is_top or key_value.type_set.is_bottom))
+            ):
+                return None
+            latest_by_key = {}
+            for key, value in entries:
+                if not self._static_dict_entry_key_may_match(key, key_value):
+                    continue
+                if key_value.const_value is UNKNOWN_CONST or _is_dynamic_dict_key_marker(key):
+                    value = replace(value, const_value=UNKNOWN_CONST)
+                latest_by_key[key] = value
+        else:
+            latest_by_key = {}
+            for key, value in entries:
+                latest_by_key[key] = value
         result = AbstractValue.bottom()
         for value in latest_by_key.values():
             result = result.join(value, max_members=self.max_variant_members)
@@ -9856,6 +10897,13 @@ class TypeFlowEngine:
         entries = self._static_dict_entries(receiver)
         if entries:
             key, value = entries[-1]
+            if _is_dynamic_dict_key_marker(key):
+                return AbstractValue.from_type_set(
+                    TypeSet.from_iterable(type_members_from_storage_type(result_type)),
+                    local_ref_targets=receiver.local_ref_targets | value.local_ref_targets,
+                    contained_object_ids=receiver.contained_object_ids | value.contained_object_ids,
+                    origin="dict.popitem",
+                )
             key_value = AbstractValue.of_type(key_storage_type, const_value=key, origin="dict.popitem key")
             tuple_entries = (key_value, value.with_type_set(value.type_set, origin="dict.popitem value"))
             return AbstractValue.of_type(
@@ -9875,8 +10923,14 @@ class TypeFlowEngine:
             origin="dict.popitem",
         )
 
-    def _dict_possible_read_value(self, receiver: AbstractValue, value_storage_type: str, origin: str) -> AbstractValue:
-        possible = self._static_dict_possible_values(receiver)
+    def _dict_possible_read_value(
+        self,
+        receiver: AbstractValue,
+        value_storage_type: str,
+        origin: str,
+        key_value: AbstractValue | None = None,
+    ) -> AbstractValue:
+        possible = self._static_dict_possible_values(receiver, key_value)
         if possible is None:
             return AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(value_storage_type)),
@@ -9978,6 +11032,11 @@ class TypeFlowEngine:
                 return value.with_type_set(value.type_set, origin="list.pop")
         if entries == ():
             raise TypeFlowError("list.pop on statically empty list")
+        prefix = self._static_list_prefix_entries(receiver)
+        if prefix is not None and len(args) == 1 and isinstance(args[0].const_value, int):
+            position = args[0].const_value
+            if position >= 0 and position < len(prefix):
+                return prefix[position].with_type_set(prefix[position].type_set, origin="list.pop")
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_type)),
             object_ids=receiver.contained_object_ids,
@@ -10011,19 +11070,58 @@ class TypeFlowEngine:
             entries.append(item)
         return tuple(entries)
 
-    def _list_prefix_const(self, entries: Iterable[AbstractValue]) -> tuple[str, tuple[AbstractValue, ...]]:
-        return ("list_prefix", tuple(entries))
+    def _list_prefix_const(
+        self,
+        entries: Iterable[AbstractValue],
+        *,
+        tail_local_ref_targets: frozenset[str] = frozenset(),
+        tail_contained_object_ids: frozenset[str] = frozenset(),
+        tail_child_facts_known: bool = False,
+    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]:
+        prefix = tuple(entries)
+        if tail_child_facts_known or tail_local_ref_targets or tail_contained_object_ids:
+            return ("list_prefix", prefix, tail_local_ref_targets, tail_contained_object_ids)
+        return ("list_prefix", prefix)
 
     def _static_list_prefix_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None:
-        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) != 2:
+        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) not in {2, 4}:
             return None
-        marker, entries = receiver.const_value
+        marker, entries = receiver.const_value[:2]
         if marker != "list_prefix" or not isinstance(entries, tuple):
             return None
         for item in entries:
             if not isinstance(item, AbstractValue):
                 return None
         return entries
+
+    def _static_list_prefix_tail_child_facts(
+        self,
+        receiver: AbstractValue,
+    ) -> tuple[frozenset[str], frozenset[str]] | None:
+        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) != 4:
+            return None
+        marker, entries, local_ref_targets, contained_object_ids = receiver.const_value
+        if marker != "list_prefix" or not isinstance(entries, tuple):
+            return None
+        if not isinstance(local_ref_targets, frozenset) or not isinstance(contained_object_ids, frozenset):
+            return None
+        return local_ref_targets, contained_object_ids
+
+    def _list_prefix_const_preserving_tail(
+        self,
+        receiver: AbstractValue,
+        entries: Iterable[AbstractValue],
+    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]:
+        tail_facts = self._static_list_prefix_tail_child_facts(receiver)
+        if tail_facts is None:
+            return self._list_prefix_const(entries)
+        tail_local_ref_targets, tail_contained_object_ids = tail_facts
+        return self._list_prefix_const(
+            entries,
+            tail_local_ref_targets=tail_local_ref_targets,
+            tail_contained_object_ids=tail_contained_object_ids,
+            tail_child_facts_known=True,
+        )
 
     def _receiver_has_kind(self, receiver: AbstractValue, kind: TypeKind) -> bool:
         return any(member.kind == kind for member in receiver.type_set.members)
@@ -10036,7 +11134,7 @@ class TypeFlowEngine:
             if not isinstance(item, tuple) or len(item) != 2:
                 return None
             key, value = item
-            if not _is_static_dict_key(key) or not isinstance(value, AbstractValue):
+            if not (_is_static_dict_key(key) or _is_dynamic_dict_key_marker(key)) or not isinstance(value, AbstractValue):
                 return None
             entries.append((key, value))
         return _normalize_static_dict_entries(tuple(entries))
@@ -10652,6 +11750,39 @@ class TypeFlowEngine:
                         const_value=sliced_entries,
                         origin="index",
                     )
+                prefix = self._static_list_prefix_entries(receiver)
+                if prefix is not None:
+                    selected = self._list_prefix_static_slice_entries(prefix, slice_expr)
+                    if selected is not None:
+                        sliced_storage_type = storage_type
+                        if receiver.storage_type is None:
+                            sliced_element_set = TypeSet.bottom()
+                            for entry in selected:
+                                sliced_element_set = sliced_element_set.join(entry.type_set, max_members=self.max_variant_members)
+                            sliced_element_storage = (
+                                "unknown"
+                                if sliced_element_set.is_bottom or sliced_element_set.is_top
+                                else sliced_element_set.to_storage_type()
+                            )
+                            sliced_storage_type = f"list[{sliced_element_storage}]"
+                        return AbstractValue.of_type(
+                            sliced_storage_type,
+                            object_ids=(self._container_site_id(access_expr, "list"),),
+                            local_ref_targets=self._values_local_ref_targets(selected),
+                            contained_object_ids=self._values_contained_object_ids(selected),
+                            const_value=selected,
+                            origin="index",
+                        )
+                    selected_prefix = self._list_prefix_static_slice_prefix_entries(prefix, slice_expr)
+                    if selected_prefix is not None:
+                        return AbstractValue.of_type(
+                            storage_type,
+                            object_ids=(self._container_site_id(access_expr, "list"),),
+                            local_ref_targets=receiver.local_ref_targets | self._values_local_ref_targets(selected_prefix),
+                            contained_object_ids=receiver.contained_object_ids | self._values_contained_object_ids(selected_prefix),
+                            const_value=self._list_prefix_const_preserving_tail(receiver, selected_prefix),
+                            origin="index",
+                        )
             if typ.kind == TypeKind.TUPLE:
                 entries = self._static_tuple_entries(receiver)
                 if entries is not None:
@@ -10684,6 +11815,56 @@ class TypeFlowEngine:
 
     def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool:
         return all(part is None or isinstance(part, Literal) and isinstance(part.value, int) for part in (expr.start, expr.stop, expr.step))
+
+    def _list_prefix_static_slice_entries(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        slice_expr: SliceExpr,
+    ) -> tuple[AbstractValue, ...] | None:
+        if not self._slice_has_constant_bounds(slice_expr):
+            return None
+        start = _slice_const(slice_expr.start)
+        stop = _slice_const(slice_expr.stop)
+        step = _slice_const(slice_expr.step)
+        if (
+            (isinstance(start, int) and start < 0)
+            or not isinstance(stop, int)
+            or stop < 0
+            or stop > len(prefix)
+            or (step is not None and step <= 0)
+        ):
+            return None
+        if isinstance(start, int) and start > len(prefix):
+            return None
+        selected_indices = tuple(range(len(prefix))[slice(start, stop, step)])
+        return tuple(prefix[index] for index in selected_indices)
+
+    def _list_prefix_static_slice_prefix_entries(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        slice_expr: SliceExpr,
+    ) -> tuple[AbstractValue, ...] | None:
+        if not self._slice_has_constant_bounds(slice_expr):
+            return None
+        start = _slice_const(slice_expr.start)
+        stop = _slice_const(slice_expr.stop)
+        step = _slice_const(slice_expr.step)
+        if (
+            (isinstance(start, int) and start < 0)
+            or (step is not None and step <= 0)
+        ):
+            return None
+        safe_stop = stop
+        if isinstance(stop, int) and stop < 0:
+            safe_stop = max(0, len(prefix) + stop)
+        if isinstance(start, int) and start >= len(prefix):
+            return None
+        if isinstance(safe_stop, int) and safe_stop <= len(prefix) and not (isinstance(stop, int) and stop < 0):
+            return None
+        selected_indices = tuple(range(len(prefix))[slice(start, safe_stop, step)])
+        if not selected_indices:
+            return None
+        return tuple(prefix[index] for index in selected_indices)
 
     def _infer_ref_of(self, expr: RefOf, env: TypeEnv) -> AbstractValue:
         if isinstance(expr.target, FieldAccess):
@@ -11362,7 +12543,7 @@ class TypeFlowEngine:
             if ordered_tail is None or (positional_exprs is not None and ordered_tail_exprs is None):
                 continue
             saw_matching_arity = True
-            prepared = self._prepare_method_call(
+            prepared_candidates = self._prepare_method_call_candidates(
                 candidate,
                 value,
                 ordered_tail,
@@ -11370,10 +12551,10 @@ class TypeFlowEngine:
                 env,
                 class_def=class_def,
             )
-            if prepared is None:
+            if not prepared_candidates:
                 continue
-            specialized, narrowed_receiver, narrowed_tail = prepared
-            _ = self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_tail)
+            for specialized, narrowed_receiver, narrowed_tail in prepared_candidates:
+                _ = self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_tail)
             return value
         if not saw_matching_arity:
             raise TypeFlowError(f"constructor '{expr.class_name}' does not accept argument type(s)")
@@ -11814,13 +12995,14 @@ class TypeFlowEngine:
         methods = self._lookup_methods(class_def, "__init__")
         if not methods:
             return env
-        current = env
+        current = TypeEnv.unreachable()
+        matched = False
         for init in methods:
             ordered_tail = self._complete_call_args(init.params[1:], args, kwargs, env)
             ordered_tail_exprs = self._complete_call_exprs(init.params[1:], positional_exprs, kwarg_exprs)
             if ordered_tail is None or ordered_tail_exprs is None:
                 continue
-            prepared = self._prepare_method_call(
+            prepared_candidates = self._prepare_method_call_candidates(
                 init,
                 receiver,
                 ordered_tail,
@@ -11828,20 +13010,22 @@ class TypeFlowEngine:
                 env,
                 class_def=class_def,
             )
-            if prepared is None:
+            if not prepared_candidates:
                 continue
-            specialized, narrowed_receiver, narrowed_tail = prepared
-            call_args = [narrowed_receiver, *narrowed_tail]
-            key = self._method_key(class_def, specialized, call_args)
-            summary = self._summaries.get(key)
-            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
-                continue
-            if summary is None:
-                self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_tail)
+            for specialized, narrowed_receiver, narrowed_tail in prepared_candidates:
+                call_args = [narrowed_receiver, *narrowed_tail]
+                key = self._method_key(class_def, specialized, call_args)
                 summary = self._summaries.get(key)
-            if summary is not None:
-                current = self._apply_summary_effects(summary, (expr, *ordered_tail_exprs), call_args, current)
-        return current
+                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                    continue
+                if summary is None:
+                    self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_tail)
+                    summary = self._summaries.get(key)
+                if summary is not None:
+                    branch = self._apply_summary_effects(summary, (expr, *ordered_tail_exprs), call_args, env)
+                    current = current.join(branch, max_members=self.max_variant_members)
+                    matched = True
+        return current if matched else env
 
     def _infer_variant_cons(self, expr: VariantCons, value: AbstractValue) -> AbstractValue:
         variant_type = self._resolve_annotation(expr.variant_type)
@@ -13007,26 +14191,24 @@ class TypeFlowEngine:
                             )
                             if ordered is None:
                                 continue
-                            narrowed_args = self._narrow_or_bind_args_for_params(method, ordered, ordered_exprs, env)
-                            if narrowed_args is None:
-                                continue
-                            specialized = self._specialize_function(method, narrowed_args)
-                            self._record_generic_specialization(
-                                method,
-                                specialized,
-                                narrowed_args,
-                                owner_name=self._method_specialization_owner(method_owner, method),
-                            )
-                            summary_value = self._solve_static_method_summary(
-                                method_owner,
-                                specialized,
-                                narrowed_args,
-                                env=None if readonly_receiver else env,
-                                materialization_site=call_site,
-                            )
-                            dispatched = True
-                            layer_dispatched = True
-                            result = result.join(summary_value, max_members=self.max_variant_members)
+                            for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                                specialized = self._specialize_function(method, narrowed_args)
+                                self._record_generic_specialization(
+                                    method,
+                                    specialized,
+                                    narrowed_args,
+                                    owner_name=self._method_specialization_owner(method_owner, method),
+                                )
+                                summary_value = self._solve_static_method_summary(
+                                    method_owner,
+                                    specialized,
+                                    narrowed_args,
+                                    env=None if readonly_receiver else env,
+                                    materialization_site=call_site,
+                                )
+                                dispatched = True
+                                layer_dispatched = True
+                                result = result.join(summary_value, max_members=self.max_variant_members)
                             continue
                         ordered = self._complete_call_args(method.params[1:], args, (), env)
                         ordered_exprs = (
@@ -13039,7 +14221,7 @@ class TypeFlowEngine:
                         dispatch_receiver = receiver_value.with_type_set(TypeSet.of(typ), origin=f"method dispatch {typ}")
                         if self._is_interface_type(typ):
                             dispatch_receiver = receiver_value.with_type_set(TypeSet.of(class_def.name), origin=f"interface dispatch {typ}")
-                        prepared = self._prepare_method_call(
+                        prepared_candidates = self._prepare_method_call_candidates(
                             method,
                             dispatch_receiver,
                             ordered,
@@ -13047,28 +14229,26 @@ class TypeFlowEngine:
                             env,
                             class_def=method_owner,
                         )
-                        if prepared is None:
-                            continue
-                        specialized, narrowed_receiver, narrowed_args = prepared
-                        summary_value = self._solve_method_summary(
-                            method_owner,
-                            specialized,
-                            narrowed_receiver,
-                            narrowed_args,
-                            env=None if readonly_receiver else env,
-                            materialization_site=call_site,
-                        )
-                        if self._readonly_receiver_method_mutates(
-                            readonly_receiver,
-                            method_owner,
-                            specialized,
-                            [narrowed_receiver, *narrowed_args],
-                        ):
-                            readonly_blocked = True
-                            continue
-                        dispatched = True
-                        layer_dispatched = True
-                        result = result.join(summary_value, max_members=self.max_variant_members)
+                        for specialized, narrowed_receiver, narrowed_args in prepared_candidates:
+                            summary_value = self._solve_method_summary(
+                                method_owner,
+                                specialized,
+                                narrowed_receiver,
+                                narrowed_args,
+                                env=None if readonly_receiver else env,
+                                materialization_site=call_site,
+                            )
+                            if self._readonly_receiver_method_mutates(
+                                readonly_receiver,
+                                method_owner,
+                                specialized,
+                                [narrowed_receiver, *narrowed_args],
+                            ):
+                                readonly_blocked = True
+                                continue
+                            dispatched = True
+                            layer_dispatched = True
+                            result = result.join(summary_value, max_members=self.max_variant_members)
                     if layer_dispatched:
                         break
             if not dispatched:
@@ -13180,27 +14360,25 @@ class TypeFlowEngine:
                             )
                             if ordered is None:
                                 continue
-                            narrowed_args = self._narrow_or_bind_args_for_params(method, ordered, ordered_exprs, env)
-                            if narrowed_args is None:
-                                continue
-                            specialized = self._specialize_function(method, narrowed_args)
-                            self._record_generic_specialization(
-                                method,
-                                specialized,
-                                narrowed_args,
-                                owner_name=self._method_specialization_owner(method_owner, method),
-                            )
-                            summary_value = self._solve_static_method_summary(
-                                method_owner,
-                                specialized,
-                                narrowed_args,
-                                env=None if readonly_receiver else env,
-                                materialization_site=call_site,
-                            )
-                            dispatched = True
-                            matched = True
-                            layer_dispatched = True
-                            result = result.join(summary_value, max_members=self.max_variant_members)
+                            for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                                specialized = self._specialize_function(method, narrowed_args)
+                                self._record_generic_specialization(
+                                    method,
+                                    specialized,
+                                    narrowed_args,
+                                    owner_name=self._method_specialization_owner(method_owner, method),
+                                )
+                                summary_value = self._solve_static_method_summary(
+                                    method_owner,
+                                    specialized,
+                                    narrowed_args,
+                                    env=None if readonly_receiver else env,
+                                    materialization_site=call_site,
+                                )
+                                dispatched = True
+                                matched = True
+                                layer_dispatched = True
+                                result = result.join(summary_value, max_members=self.max_variant_members)
                             continue
                         ordered = self._complete_call_args(method.params[1:], args, kwargs, env)
                         ordered_exprs = (
@@ -13213,7 +14391,7 @@ class TypeFlowEngine:
                         dispatch_receiver = receiver_value.with_type_set(TypeSet.of(typ), origin=f"method dispatch {typ}")
                         if self._is_interface_type(typ):
                             dispatch_receiver = receiver_value.with_type_set(TypeSet.of(class_def.name), origin=f"interface dispatch {typ}")
-                        prepared = self._prepare_method_call(
+                        prepared_candidates = self._prepare_method_call_candidates(
                             method,
                             dispatch_receiver,
                             ordered,
@@ -13221,29 +14399,27 @@ class TypeFlowEngine:
                             env,
                             class_def=method_owner,
                         )
-                        if prepared is None:
-                            continue
-                        specialized, narrowed_receiver, narrowed_args = prepared
-                        summary_value = self._solve_method_summary(
-                            method_owner,
-                            specialized,
-                            narrowed_receiver,
-                            narrowed_args,
-                            env=None if readonly_receiver else env,
-                            materialization_site=call_site,
-                        )
-                        if self._readonly_receiver_method_mutates(
-                            readonly_receiver,
-                            method_owner,
-                            specialized,
-                            [narrowed_receiver, *narrowed_args],
-                        ):
-                            readonly_blocked = True
-                            continue
-                        dispatched = True
-                        matched = True
-                        layer_dispatched = True
-                        result = result.join(summary_value, max_members=self.max_variant_members)
+                        for specialized, narrowed_receiver, narrowed_args in prepared_candidates:
+                            summary_value = self._solve_method_summary(
+                                method_owner,
+                                specialized,
+                                narrowed_receiver,
+                                narrowed_args,
+                                env=None if readonly_receiver else env,
+                                materialization_site=call_site,
+                            )
+                            if self._readonly_receiver_method_mutates(
+                                readonly_receiver,
+                                method_owner,
+                                specialized,
+                                [narrowed_receiver, *narrowed_args],
+                            ):
+                                readonly_blocked = True
+                                continue
+                            dispatched = True
+                            matched = True
+                            layer_dispatched = True
+                            result = result.join(summary_value, max_members=self.max_variant_members)
                     if layer_dispatched:
                         break
             if not dispatched:
@@ -13327,26 +14503,24 @@ class TypeFlowEngine:
                         )
                         if ordered is None:
                             continue
-                        narrowed_args = self._narrow_or_bind_args_for_params(method, ordered, ordered_exprs, env)
-                        if narrowed_args is None:
-                            continue
-                        specialized = self._specialize_function(method, narrowed_args)
-                        self._record_generic_specialization(
-                            method,
-                            specialized,
-                            narrowed_args,
-                            owner_name=self._method_specialization_owner(method_owner, method),
-                        )
-                        summary_value = self._solve_static_method_summary(
-                            method_owner,
-                            specialized,
-                            narrowed_args,
-                            env=env,
-                            materialization_site=call_site,
-                        )
-                        dispatched = True
-                        layer_dispatched = True
-                        result = result.join(summary_value, max_members=self.max_variant_members)
+                        for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                            specialized = self._specialize_function(method, narrowed_args)
+                            self._record_generic_specialization(
+                                method,
+                                specialized,
+                                narrowed_args,
+                                owner_name=self._method_specialization_owner(method_owner, method),
+                            )
+                            summary_value = self._solve_static_method_summary(
+                                method_owner,
+                                specialized,
+                                narrowed_args,
+                                env=env,
+                                materialization_site=call_site,
+                            )
+                            dispatched = True
+                            layer_dispatched = True
+                            result = result.join(summary_value, max_members=self.max_variant_members)
                     if layer_dispatched:
                         break
             if not dispatched:
@@ -13390,20 +14564,20 @@ class TypeFlowEngine:
                 else None
             )
             check = replace(requirement, params=params)
-            narrowed = self._narrow_or_bind_args_for_params(check, ordered, ordered_exprs, env)
-            if narrowed is None:
-                continue
-            return_annotation = requirement.return_annotation or "NoneType"
-            return_type = self._resolve_annotation(return_annotation) or return_annotation
-            matched = True
-            result = result.join(
-                AbstractValue.from_type_set(
-                    TypeSet.from_iterable(self._annotation_members(return_type)),
-                    storage_type=return_type,
-                    origin=f"interface slot {receiver_type}.{method_name}",
-                ),
-                max_members=self.max_variant_members,
-            )
+            for narrowed in self._function_call_narrowed_candidates(check, ordered, ordered_exprs, env):
+                specialized = self._specialize_function(check, narrowed)
+                self._record_generic_specialization(check, specialized, narrowed)
+                return_annotation = specialized.return_annotation or "NoneType"
+                return_type = self._resolve_annotation(return_annotation) or return_annotation
+                matched = True
+                result = result.join(
+                    AbstractValue.from_type_set(
+                        TypeSet.from_iterable(self._annotation_members(return_type)),
+                        storage_type=return_type,
+                        origin=f"interface slot {receiver_type}.{method_name}",
+                    ),
+                    max_members=self.max_variant_members,
+                )
         return result if matched else None
 
     def _interface_slot_methods_for_type(self, receiver_type: TypeKey, method_name: str) -> tuple[FunctionDef, ...]:
@@ -14087,6 +15261,37 @@ class TypeFlowEngine:
             owner_name=self._method_specialization_owner(class_def, method) if class_def is not None else None,
         )
         return specialized, narrowed[0], narrowed[1:]
+
+    def _prepare_method_call_candidates(
+        self,
+        method: FunctionDef,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        arg_exprs: tuple[Expr, ...] | None = None,
+        env: TypeEnv | None = None,
+        *,
+        class_def: ClassDef | None = None,
+    ) -> tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]:
+        call_args = [receiver, *args]
+        branch_arg_lists = self._generic_invariant_variant_branch_args(method, call_args)
+        if not branch_arg_lists:
+            prepared = self._prepare_method_call(method, receiver, args, arg_exprs, env, class_def=class_def)
+            return (prepared,) if prepared is not None else ()
+        prepared_candidates: list[tuple[FunctionDef, AbstractValue, list[AbstractValue]]] = []
+        for branch_args in branch_arg_lists:
+            if not branch_args:
+                continue
+            prepared = self._prepare_method_call(
+                method,
+                branch_args[0],
+                branch_args[1:],
+                arg_exprs,
+                env,
+                class_def=class_def,
+            )
+            if prepared is not None:
+                prepared_candidates.append(prepared)
+        return tuple(prepared_candidates)
 
     def _transfer_if(self, stmt: If, env: TypeEnv) -> _BlockResult:
         cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, env)
@@ -16880,18 +18085,29 @@ class TypeFlowEngine:
         if not self._can_rewrite_static_iterator_cursor(iterator):
             return None
         entries = self._static_iter_entries(iterator)
+        prefix_mode = False
         if entries is None:
-            return None
+            entries = self._static_iter_prefix_entries(iterator)
+            if entries is None:
+                entries = self._dynamic_entries_from_sized_iterable(iterator, "membership iterator")
+                if entries is None:
+                    return None
+            else:
+                prefix_mode = True
         plans = self._lazy_iterator_static_membership_consumption_plans(item, entries, len(entries))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             consumed = len(entries) if include_exhaustion else count
             remaining = entries[consumed:]
-            updated = replace(
-                iterator,
-                const_value=("iter_static", remaining),
-                local_ref_targets=self._values_local_ref_targets(remaining),
-                contained_object_ids=self._values_contained_object_ids(remaining),
+            updated = (
+                self._replace_iter_prefix_value(iterator, remaining)
+                if prefix_mode
+                else replace(
+                    iterator,
+                    const_value=("iter_static", remaining),
+                    local_ref_targets=self._values_local_ref_targets(remaining),
+                    contained_object_ids=self._values_contained_object_ids(remaining),
+                )
             )
             branch = branch.join(
                 self._assign_static_iterator_expr(iterator_expr, updated, env),
@@ -16992,6 +18208,8 @@ class TypeFlowEngine:
             "bool": "__bool__",
             "str": "__str__",
             "hash": "__hash__",
+            "repr": "__repr__",
+            "ascii": "__repr__",
         }.get(name)
 
     def _dunder_backed_builtin_needs_method(self, name: str, typ: TypeKey) -> bool:
@@ -17002,6 +18220,8 @@ class TypeFlowEngine:
         if name == "str":
             return typ.kind != TypeKind.PRIMITIVE
         if name == "hash":
+            return typ.kind == TypeKind.CLASS
+        if name in {"repr", "ascii"}:
             return typ.kind == TypeKind.CLASS
         return False
 
@@ -17117,6 +18337,14 @@ class TypeFlowEngine:
             ) is not None:
                 const_results.append(False if op == "in" else True)
                 continue
+            if item.const_value is UNKNOWN_CONST:
+                hash_context = self._membership_hash_context(container_type)
+                if hash_context is not None:
+                    self._check_hashable_value(item, hash_context)
+                const_result = self._static_membership_result(item, container, container_type)
+                if const_result is not None:
+                    const_results.append(const_result if op == "in" else not const_result)
+                    continue
             invalid.append(f"{item.type_set.to_storage_type()} {op} {container_type}")
         if invalid:
             raise TypeFlowError(f"operator '{op}' is not valid for membership: {', '.join(invalid)}")
@@ -17137,9 +18365,21 @@ class TypeFlowEngine:
         container: AbstractValue,
         container_type: TypeKey,
     ) -> bool | None:
-        if item.const_value is UNKNOWN_CONST:
+        if item.const_value is UNKNOWN_CONST and container_type.kind not in {
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.SET,
+            TypeKind.ARRAY,
+            TypeKind.TUPLE,
+            TypeKind.DICT,
+            TypeKind.DICT_KEYS,
+            TypeKind.DICT_VALUES,
+            TypeKind.DICT_ITEMS,
+        }:
             return None
         if container_type == parse_type("str"):
+            if item.const_value is UNKNOWN_CONST:
+                return None
             if isinstance(item.const_value, str) and isinstance(container.const_value, str):
                 return item.const_value in container.const_value
             return None
@@ -17153,42 +18393,73 @@ class TypeFlowEngine:
                     AbstractValue.of_type(str(element_type), const_value=value, origin="tuple membership item")
                     for element_type, value in zip(container_type.args, runtime_const, strict=True)
                 )
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(entries):
+                return None
             return self._static_entries_membership_result(item, entries)
-        if container_type.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY}:
+        if container_type.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
+            entries = self._static_list_entries(container)
+            if entries is None:
+                prefix = self._static_list_prefix_entries(container)
+                if prefix is None:
+                    return None
+                if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(prefix):
+                    return None
+                return True if self._static_entries_membership_result(item, prefix) is True else None
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(entries):
+                return None
+            return self._static_entries_membership_result(item, entries)
+        if container_type.kind == TypeKind.SET:
             entries = self._static_list_entries(container)
             if entries is None:
                 return None
-            return self._static_entries_membership_result(item, entries)
+            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(entries):
+                return None
+            return self._static_set_entries_value_present(entries, item)
         if container_type.kind == TypeKind.DICT:
             entries = self._static_dict_entries(container)
             if entries is None:
                 return None
-            return item.const_value in {key for key, _ in entries}
+            if item.const_value is UNKNOWN_CONST:
+                return False if self._static_dict_dynamic_key_cannot_match(entries, item) else None
+            return self._static_dict_key_present(container, item)
         if container_type.kind == TypeKind.DICT_KEYS:
             entries = self._static_dict_view_entries(container)
             if entries is None:
                 return None
-            return item.const_value in {key for key, _ in entries}
+            if item.const_value is UNKNOWN_CONST:
+                return False if self._static_dict_dynamic_key_cannot_match(entries, item) else None
+            return self._static_dict_key_present(replace(container, const_value=entries), item)
         if container_type.kind == TypeKind.DICT_VALUES:
             entries = self._static_dict_view_entries(container)
             if entries is None:
                 return None
-            return self._static_entries_membership_result(item, tuple(value for _, value in entries))
+            if item.const_value is UNKNOWN_CONST:
+                return False if self._static_dict_dynamic_value_cannot_match(entries, item) else None
+            return self._static_dict_values_membership_result(item, entries)
         if container_type.kind == TypeKind.DICT_ITEMS:
             entries = self._static_dict_view_entries(container)
             if entries is None:
                 return None
             return self._static_dict_items_membership_result(item, entries)
         if container_type == parse_type("range"):
+            if item.const_value is UNKNOWN_CONST:
+                return None
             bounds = self._static_range_bounds(container)
             if bounds is None or not isinstance(item.const_value, int) or isinstance(item.const_value, bool):
                 return None
             return item.const_value in range(*bounds)
         if container_type.kind == TypeKind.ITER:
             entries = self._static_iter_entries(container)
-            if entries is None:
-                return None
-            return self._static_entries_membership_result(item, entries)
+            if entries is not None:
+                return self._static_entries_membership_result(item, entries)
+            prefix_entries = self._static_iter_prefix_entries(container)
+            if prefix_entries is None:
+                dynamic_entries = self._dynamic_entries_from_sized_iterable(container, "membership iterator")
+                if dynamic_entries is None:
+                    return None
+                return self._static_entries_membership_result(item, dynamic_entries)
+            prefix_result = self._static_entries_membership_result(item, prefix_entries)
+            return True if prefix_result is True else None
         return None
 
     def _static_entries_membership_result(
@@ -17208,6 +18479,13 @@ class TypeFlowEngine:
             return None
         return False
 
+    def _static_entries_contain_type_objects(self, entries: tuple[AbstractValue, ...]) -> bool:
+        return any(
+            any(member.kind == TypeKind.TYPE_OBJECT for member in entry.type_set.members)
+            for entry in entries
+            if not entry.type_set.is_top and not entry.type_set.is_bottom
+        )
+
     def _static_dict_items_membership_result(
         self,
         item: AbstractValue,
@@ -17218,28 +18496,169 @@ class TypeFlowEngine:
             key_value, value_value = item_entries
         else:
             pair = self._tuple_runtime_const(item)
-            if not isinstance(pair, tuple) or len(pair) != 2:
-                return None
-            key_value = AbstractValue.of_type(literal_type(pair[0]), const_value=pair[0], origin="dict items membership key")
-            value_value = AbstractValue.of_type(literal_type(pair[1]), const_value=pair[1], origin="dict items membership value")
-        target_key = key_value.const_value
-        if target_key is UNKNOWN_CONST:
-            return None
+            if isinstance(pair, tuple) and len(pair) == 2:
+                key_value = AbstractValue.of_type(literal_type(pair[0]), const_value=pair[0], origin="dict items membership key")
+                value_value = AbstractValue.of_type(literal_type(pair[1]), const_value=pair[1], origin="dict items membership value")
+            else:
+                dynamic_parts = self._dynamic_tuple_pair_membership_parts(item)
+                if dynamic_parts is None:
+                    return None
+                key_value, value_value = dynamic_parts
+        if key_value.const_value is not UNKNOWN_CONST:
+            return self._static_dict_static_key_item_membership_result(entries, key_value, value_value)
         possible_unknown_match = False
         for key, value in entries:
-            if key != target_key:
-                continue
-            if value_value.const_value is not UNKNOWN_CONST:
-                if value.const_value is not UNKNOWN_CONST and value.const_value == value_value.const_value:
+            key_exact = key_value.const_value is not UNKNOWN_CONST and key == key_value.const_value
+            if not key_exact:
+                entry_key_type = _dynamic_dict_key_type_set(key) if _is_dynamic_dict_key_marker(key) else TypeSet.of(literal_type(key))
+                key_possible = (
+                    (
+                        key_value.const_value is UNKNOWN_CONST
+                        and self._type_sets_may_overlap(entry_key_type, key_value.type_set)
+                    )
+                    or (
+                        _is_dynamic_dict_key_marker(key)
+                        and
+                        key_value.const_value is not UNKNOWN_CONST
+                        and self._type_sets_may_overlap(entry_key_type, TypeSet.of(literal_type(key_value.const_value)))
+                    )
+                )
+                if not key_possible:
+                    continue
+            if value_value.const_value is not UNKNOWN_CONST and value.const_value is not UNKNOWN_CONST:
+                if value.const_value != value_value.const_value:
+                    continue
+                if key_exact:
                     return True
-                if value.const_value is UNKNOWN_CONST and self._type_sets_may_overlap(value.type_set, value_value.type_set):
-                    possible_unknown_match = True
+                possible_unknown_match = True
                 continue
+            if (
+                value_value.const_value is not UNKNOWN_CONST
+                and value.const_value is UNKNOWN_CONST
+                and not self._type_sets_may_overlap(value.type_set, value_value.type_set)
+            ):
+                continue
+            if value_value.const_value is UNKNOWN_CONST and not self._type_sets_may_overlap(value.type_set, value_value.type_set):
+                continue
+            if key_exact and value_value.const_value is not UNKNOWN_CONST and value.const_value == value_value.const_value:
+                return True
             if self._type_sets_may_overlap(value.type_set, value_value.type_set):
                 possible_unknown_match = True
         if possible_unknown_match:
             return None
         return False
+
+    def _static_dict_values_membership_result(
+        self,
+        item: AbstractValue,
+        entries: tuple[tuple[object, AbstractValue], ...],
+    ) -> bool | None:
+        static_key_states: dict[object, bool | None] = {}
+        possible_dynamic_match = False
+        for key, value in entries:
+            if _is_dynamic_dict_key_marker(key):
+                key_set = _dynamic_dict_key_type_set(key)
+                marker_may_match = self._dict_item_value_may_match(value, item)
+                marker_definitely_matches = self._dict_item_value_definitely_matches(value, item)
+                for static_key, state in tuple(static_key_states.items()):
+                    marker_static_key = _dynamic_dict_marker_static_key(key)
+                    if marker_static_key is not UNKNOWN_CONST and marker_static_key != static_key:
+                        continue
+                    if not self._type_sets_may_overlap(TypeSet.of(literal_type(static_key)), key_set):
+                        continue
+                    if _is_dynamic_dict_remove_key_marker(key):
+                        if state is True or state is None:
+                            static_key_states[static_key] = None
+                        continue
+                    if state is True and not marker_definitely_matches:
+                        static_key_states[static_key] = None
+                    elif state is False and marker_may_match:
+                        static_key_states[static_key] = None
+                if not _is_dynamic_dict_remove_key_marker(key) and marker_may_match:
+                    possible_dynamic_match = True
+                continue
+            if self._dict_item_value_definitely_matches(value, item):
+                static_key_states[key] = True
+            elif self._dict_item_value_may_match(value, item):
+                static_key_states[key] = None
+            else:
+                static_key_states[key] = False
+        if any(state is True for state in static_key_states.values()):
+            return True
+        if possible_dynamic_match or any(state is None for state in static_key_states.values()):
+            return None
+        return False
+
+    def _static_dict_static_key_item_membership_result(
+        self,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        key_value: AbstractValue,
+        value_value: AbstractValue,
+    ) -> bool | None:
+        if not _is_static_dict_key(key_value.const_value):
+            return None
+        state: bool | None = False
+        key_type = TypeSet.of(literal_type(key_value.const_value))
+        for key, value in entries:
+            if _is_dynamic_dict_key_marker(key):
+                marker_static_key = _dynamic_dict_marker_static_key(key)
+                if marker_static_key is not UNKNOWN_CONST and marker_static_key != key_value.const_value:
+                    continue
+                if not self._type_sets_may_overlap(_dynamic_dict_key_type_set(key), key_type):
+                    continue
+                if _is_dynamic_dict_remove_key_marker(key):
+                    if state is True or state is None:
+                        state = None
+                    continue
+                if state is True:
+                    state = None
+                elif state is False and self._dict_item_value_may_match(value, value_value):
+                    state = None
+                continue
+            if key != key_value.const_value:
+                continue
+            if self._dict_item_value_definitely_matches(value, value_value):
+                state = True
+            elif self._dict_item_value_may_match(value, value_value):
+                state = None
+            else:
+                state = False
+        return state
+
+    def _dict_item_value_definitely_matches(self, value: AbstractValue, value_value: AbstractValue) -> bool:
+        return (
+            value.const_value is not UNKNOWN_CONST
+            and value_value.const_value is not UNKNOWN_CONST
+            and value.const_value == value_value.const_value
+        )
+
+    def _dict_item_value_may_match(self, value: AbstractValue, value_value: AbstractValue) -> bool:
+        if value.const_value is not UNKNOWN_CONST and value_value.const_value is not UNKNOWN_CONST:
+            return value.const_value == value_value.const_value
+        if value_value.const_value is not UNKNOWN_CONST and value.const_value is UNKNOWN_CONST:
+            return self._type_sets_may_overlap(value.type_set, value_value.type_set)
+        if value_value.const_value is UNKNOWN_CONST:
+            return self._type_sets_may_overlap(value.type_set, value_value.type_set)
+        return False
+
+    def _dynamic_tuple_pair_membership_parts(self, item: AbstractValue) -> tuple[AbstractValue, AbstractValue] | None:
+        if item.const_value is not UNKNOWN_CONST or item.type_set.is_top or item.type_set.is_bottom:
+            return None
+        key_set = TypeSet.bottom()
+        value_set = TypeSet.bottom()
+        matched = False
+        for member in item.type_set.members:
+            if member.kind != TypeKind.TUPLE or len(member.args) != 2:
+                return None
+            key_set = key_set.join(TypeSet.from_iterable(type_members_from_storage_type(member.args[0])), max_members=self.max_variant_members)
+            value_set = value_set.join(TypeSet.from_iterable(type_members_from_storage_type(member.args[1])), max_members=self.max_variant_members)
+            matched = True
+        if not matched:
+            return None
+        return (
+            AbstractValue.from_type_set(key_set, origin="dict items membership key"),
+            AbstractValue.from_type_set(value_set, origin="dict items membership value"),
+        )
 
     def _membership_item_type_set(self, container: AbstractValue, container_type: TypeKey) -> TypeSet | None:
         if container_type.kind in {
@@ -18266,7 +19685,7 @@ class TypeFlowEngine:
                     if entries is not None:
                         const_value = entries
                     elif prefix is not None:
-                        const_value = self._list_prefix_const(prefix)
+                        const_value = self._list_prefix_const_preserving_tail(receiver, prefix)
                 elif typ.kind == TypeKind.DICT:
                     entries = self._static_dict_entries(receiver)
                     if entries is not None:
@@ -18372,7 +19791,7 @@ class TypeFlowEngine:
                         raise TypeFlowError(f"range.{name} cannot accept {args[0].type_set.to_storage_type()} for range value")
                     const_result = self._static_range_search_result(name, receiver, args[0])
                     if const_result is _STATIC_SEARCH_MISSING:
-                        raise TypeFlowError(f"range.index missing static value {args[0].const_value!r}")
+                        raise TypeFlowError(self._static_sequence_missing_search_message("range", args[0]))
                     if const_result is not None:
                         result = result.join(AbstractValue.of_type("int64", const_value=const_result, origin=f"range.{name}"), max_members=self.max_variant_members)
                     else:
@@ -18398,7 +19817,7 @@ class TypeFlowEngine:
                         else None
                     )
                     if const_result is _STATIC_SEARCH_MISSING:
-                        raise TypeFlowError(f"tuple.index missing static value {args[0].const_value!r}")
+                        raise TypeFlowError(self._static_sequence_missing_search_message("tuple", args[0]))
                     if const_result is not None:
                         result = result.join(AbstractValue.of_type("int64", const_value=const_result, origin=f"tuple.{name}"), max_members=self.max_variant_members)
                     else:
@@ -18422,7 +19841,7 @@ class TypeFlowEngine:
                         else None
                     )
                     if const_result is _STATIC_SEARCH_MISSING:
-                        raise TypeFlowError(f"array.index missing static value {args[0].const_value!r}")
+                        raise TypeFlowError(self._static_sequence_missing_search_message("array", args[0]))
                     if const_result is not None:
                         result = result.join(AbstractValue.of_type("int64", const_value=const_result, origin=f"array.{name}"), max_members=self.max_variant_members)
                     else:
@@ -18443,7 +19862,7 @@ class TypeFlowEngine:
                     bounds = self._static_str_bounds(args[1:])
                 const_result = self._static_list_search_result(name, receiver, args[0], bounds or ()) if bounds is not None else None
                 if const_result is _STATIC_SEARCH_MISSING:
-                    raise TypeFlowError(f"list.index missing static value {args[0].const_value!r}")
+                    raise TypeFlowError(self._static_sequence_missing_search_message("list", args[0]))
                 if const_result is not None:
                     result = result.join(AbstractValue.of_type("int64", const_value=const_result, origin=f"list.{name}"), max_members=self.max_variant_members)
                 else:
@@ -18490,16 +19909,22 @@ class TypeFlowEngine:
                     precise = self._static_dict_key_value(receiver, args[0])
                     if precise is not None:
                         result = result.join(precise.with_type_set(precise.type_set, origin="dict.get"), max_members=self.max_variant_members)
-                    elif self._static_dict_entries(receiver) is not None and _is_static_dict_key(args[0].const_value):
-                        fallback = args[1] if len(args) == 2 else AbstractValue.of_type("NoneType", origin="dict.get")
-                        result = result.join(fallback.with_type_set(fallback.type_set, origin="dict.get"), max_members=self.max_variant_members)
                     else:
-                        possible = self._dict_possible_read_value(receiver, value_type, "dict.get")
-                        result = result.join(possible, max_members=self.max_variant_members)
-                        if len(args) == 2:
-                            result = result.join(args[1].with_type_set(args[1].type_set, origin="dict.get"), max_members=self.max_variant_members)
+                        dict_entries = self._static_dict_entries(receiver)
+                        present = self._static_dict_key_present(receiver, args[0]) if dict_entries is not None else None
+                        if dict_entries is not None and (
+                            present is False or self._static_dict_dynamic_key_cannot_match(dict_entries, args[0])
+                        ):
+                            fallback = args[1] if len(args) == 2 else AbstractValue.of_type("NoneType", origin="dict.get")
+                            result = result.join(fallback.with_type_set(fallback.type_set, origin="dict.get"), max_members=self.max_variant_members)
                         else:
-                            result = result.join(AbstractValue.of_type("NoneType", origin="dict.get"), max_members=self.max_variant_members)
+                            possible = self._dict_possible_read_value(receiver, value_type, "dict.get", args[0])
+                            result = result.join(possible, max_members=self.max_variant_members)
+                            if present is not True:
+                                if len(args) == 2:
+                                    result = result.join(args[1].with_type_set(args[1].type_set, origin="dict.get"), max_members=self.max_variant_members)
+                                else:
+                                    result = result.join(AbstractValue.of_type("NoneType", origin="dict.get"), max_members=self.max_variant_members)
                 elif name == "pop":
                     if len(args) not in {1, 2}:
                         raise TypeFlowError("dict.pop expects 1 or 2 arguments")
@@ -18509,16 +19934,23 @@ class TypeFlowEngine:
                     precise = self._static_dict_key_value(receiver, args[0])
                     if precise is not None:
                         result = result.join(precise.with_type_set(precise.type_set, origin="dict.pop"), max_members=self.max_variant_members)
-                    elif self._static_dict_entries(receiver) is not None and _is_static_dict_key(args[0].const_value):
-                        if len(args) == 2:
-                            result = result.join(args[1].with_type_set(args[1].type_set, origin="dict.pop"), max_members=self.max_variant_members)
-                        else:
-                            raise TypeFlowError(f"dict.pop missing static key {args[0].const_value!r}")
                     else:
-                        possible = self._dict_possible_read_value(receiver, value_type, "dict.pop")
-                        result = result.join(possible, max_members=self.max_variant_members)
-                        if len(args) == 2:
-                            result = result.join(args[1].with_type_set(args[1].type_set, origin="dict.pop"), max_members=self.max_variant_members)
+                        dict_entries = self._static_dict_entries(receiver)
+                        present = self._static_dict_key_present(receiver, args[0]) if dict_entries is not None else None
+                        if dict_entries is not None and (
+                            present is False or self._static_dict_dynamic_key_cannot_match(dict_entries, args[0])
+                        ):
+                            if len(args) == 2:
+                                result = result.join(args[1].with_type_set(args[1].type_set, origin="dict.pop"), max_members=self.max_variant_members)
+                            else:
+                                if _is_static_dict_key(args[0].const_value):
+                                    raise TypeFlowError(f"dict.pop missing static key {args[0].const_value!r}")
+                                raise TypeFlowError(f"dict.pop missing key type {args[0].type_set.to_storage_type()} in static dict")
+                        else:
+                            possible = self._dict_possible_read_value(receiver, value_type, "dict.pop", args[0])
+                            result = result.join(possible, max_members=self.max_variant_members)
+                            if len(args) == 2 and present is not True:
+                                result = result.join(args[1].with_type_set(args[1].type_set, origin="dict.pop"), max_members=self.max_variant_members)
                 elif name == "popitem":
                     if args:
                         raise TypeFlowError("dict.popitem expects 0 arguments")
@@ -18538,12 +19970,18 @@ class TypeFlowEngine:
                     precise = self._static_dict_key_value(receiver, args[0])
                     if precise is not None:
                         result = result.join(precise.with_type_set(precise.type_set, origin="dict.setdefault"), max_members=self.max_variant_members)
-                    elif self._static_dict_entries(receiver) is not None and _is_static_dict_key(args[0].const_value):
-                        result = result.join(default.with_type_set(default.type_set, origin="dict.setdefault"), max_members=self.max_variant_members)
                     else:
-                        possible = self._dict_possible_read_value(receiver, value_type, "dict.setdefault")
-                        result = result.join(possible, max_members=self.max_variant_members)
-                        result = result.join(default.with_type_set(default.type_set, origin="dict.setdefault"), max_members=self.max_variant_members)
+                        dict_entries = self._static_dict_entries(receiver)
+                        present = self._static_dict_key_present(receiver, args[0]) if dict_entries is not None else None
+                        if dict_entries is not None and (
+                            present is False or self._static_dict_dynamic_key_cannot_match(dict_entries, args[0])
+                        ):
+                            result = result.join(default.with_type_set(default.type_set, origin="dict.setdefault"), max_members=self.max_variant_members)
+                        else:
+                            possible = self._dict_possible_read_value(receiver, value_type, "dict.setdefault", args[0])
+                            result = result.join(possible, max_members=self.max_variant_members)
+                            if present is not True:
+                                result = result.join(default.with_type_set(default.type_set, origin="dict.setdefault"), max_members=self.max_variant_members)
                 elif name == "update":
                     if len(args) > 1 and not self._dict_update_has_keyword_source(args[1:]):
                         raise TypeFlowError("dict.update expects 0 or 1 arguments")
@@ -18681,6 +20119,9 @@ class TypeFlowEngine:
                         raise TypeFlowError(f"dict.remove cannot accept key type {args[0].type_set.to_storage_type()} for dict key type {key_type_key}")
                     self._check_hashable_value(args[0], "dict key")
                     const_result = self._static_dict_key_present(receiver, args[0])
+                    dict_entries = self._static_dict_entries(receiver)
+                    if const_result is None and dict_entries is not None and self._static_dict_dynamic_key_cannot_match(dict_entries, args[0]):
+                        const_result = False
                     value = (
                         AbstractValue.of_type("bool", const_value=const_result, origin="dict.remove")
                         if const_result is not None
@@ -18829,14 +20270,12 @@ class TypeFlowEngine:
         entries = self._static_dict_fromkeys_entries(keys, default)
         if entries is None:
             return result
+        local_ref_targets, contained_object_ids = self._dict_fromkeys_result_child_facts(keys, default, entries)
         return replace(
             result,
             const_value=entries,
-            local_ref_targets=keys.local_ref_targets | default.local_ref_targets | self._values_local_ref_targets(value for _, value in entries),
-            contained_object_ids=keys.contained_object_ids
-            | default.object_ids
-            | default.contained_object_ids
-            | self._values_contained_object_ids(value for _, value in entries),
+            local_ref_targets=local_ref_targets,
+            contained_object_ids=contained_object_ids,
         )
 
     def _is_dict_type_object_value(self, value: AbstractValue) -> bool:
@@ -18857,19 +20296,68 @@ class TypeFlowEngine:
     def _is_dict_type_object_target(self, target: TypeKey) -> bool:
         return target.kind == TypeKind.DICT or (target.kind == TypeKind.CLASS and target.name == "dict" and not target.args)
 
+    def _dict_fromkeys_result_child_facts(
+        self,
+        keys: AbstractValue,
+        default: AbstractValue,
+        entries: tuple[tuple[object, AbstractValue], ...],
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        if not entries:
+            return frozenset(), frozenset()
+        values = tuple(value for _, value in entries)
+        return (
+            keys.local_ref_targets | default.local_ref_targets | self._values_local_ref_targets(values),
+            keys.contained_object_ids
+            | default.object_ids
+            | default.contained_object_ids
+            | self._values_contained_object_ids(values),
+        )
+
     def _static_dict_fromkeys_entries(
         self,
         keys: AbstractValue,
         default: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
-        key_entries = self._static_iterable_entries(keys)
+        key_entries = self._static_or_dynamic_sized_iterable_entries(keys, "dict.fromkeys")
         if key_entries is None:
-            return None
+            return self._static_dict_fromkeys_prefix_entries(keys, default)
         entries: list[tuple[object, AbstractValue]] = []
         for key in key_entries:
+            value = default.with_type_set(default.type_set, origin="dict.fromkeys value")
             if not _is_static_dict_key(key.const_value):
+                if key.const_value is UNKNOWN_CONST:
+                    entries.append((_dynamic_dict_key_marker(key), value))
+                    continue
                 return None
-            entries.append((key.const_value, default.with_type_set(default.type_set, origin="dict.fromkeys value")))
+            entries.append((key.const_value, value))
+        return _normalize_static_dict_entries(tuple(entries))
+
+    def _static_dict_fromkeys_prefix_entries(
+        self,
+        keys: AbstractValue,
+        default: AbstractValue,
+    ) -> tuple[tuple[object, AbstractValue], ...] | None:
+        prefix = self._static_iterable_prefix_entries(keys)
+        if prefix is None:
+            return None
+        entries: list[tuple[object, AbstractValue]] = []
+        for key in prefix:
+            value = default.with_type_set(default.type_set, origin="dict.fromkeys value")
+            if _is_static_dict_key(key.const_value):
+                entries.append((key.const_value, value))
+                continue
+            if key.const_value is UNKNOWN_CONST:
+                entries.append((_dynamic_dict_key_marker(key), value))
+                continue
+            return None
+        key_set = self._iter_element_type_set(keys)
+        key_value = AbstractValue.from_type_set(
+            key_set,
+            storage_type=self._iter_element_storage_type(keys, key_set),
+            origin="dict.fromkeys prefix tail key",
+        )
+        value = default.with_type_set(default.type_set, origin="dict.fromkeys value")
+        entries.append((_dynamic_dict_key_marker(key_value), value))
         return _normalize_static_dict_entries(tuple(entries))
 
     def _infer_call(self, name: str, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None) -> AbstractValue:
@@ -18896,12 +20384,14 @@ class TypeFlowEngine:
                 return protocol_iter
             element_set = self._iter_element_type_set(args[0])
             item_type = self._iter_element_storage_type(args[0], element_set)
+            const_value = self._static_iter_const(args[0])
+            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(args[0], const_value)
             return AbstractValue.of_type(
                 f"iter[{item_type}]",
-                local_ref_targets=args[0].local_ref_targets,
-                contained_object_ids=self._iter_element_contained_object_ids(args[0]),
+                local_ref_targets=local_ref_targets,
+                contained_object_ids=contained_object_ids,
                 lazy_iterator_effects=args[0].lazy_iterator_effects,
-                const_value=self._static_iter_const(args[0]),
+                const_value=const_value,
                 origin="iter",
             )
         if name == "enumerate":
@@ -18912,12 +20402,14 @@ class TypeFlowEngine:
                 raise TypeFlowError(f"enumerate(...) start expects int64, got {start.type_set.to_storage_type()}")
             element_set = self._iter_element_type_set(args[0])
             item_type = self._iter_element_storage_type(args[0], element_set)
+            const_value = self._static_enumerate_iter_const(args[0], start)
+            local_ref_targets, contained_object_ids = self._iterator_result_child_facts(args[0], const_value)
             return AbstractValue.of_type(
                 f"iter[tuple[int64, {item_type}]]",
-                local_ref_targets=args[0].local_ref_targets,
-                contained_object_ids=self._iter_element_contained_object_ids(args[0]),
+                local_ref_targets=local_ref_targets,
+                contained_object_ids=contained_object_ids,
                 lazy_iterator_effects=args[0].lazy_iterator_effects,
-                const_value=self._static_enumerate_iter_const(args[0], start),
+                const_value=const_value,
                 origin="enumerate",
             )
         if name == "zip":
@@ -18930,16 +20422,14 @@ class TypeFlowEngine:
                     if len(known_lengths) == len(lengths) and len(set(known_lengths)) > 1:
                         raise TypeFlowError("zip(strict=True) static iterable lengths differ")
             item_types = tuple(self._iter_element_storage_type(arg, self._iter_element_type_set(arg)) for arg in args)
+            const_value = self._static_zip_iter_const(args, env)
+            local_ref_targets, contained_object_ids = self._zip_result_child_facts(args, const_value, env)
             return AbstractValue.of_type(
                 f"iter[tuple[{', '.join(item_types)}]]",
-                local_ref_targets=frozenset(target for arg in args for target in arg.local_ref_targets),
-                contained_object_ids=frozenset(
-                    object_id
-                    for arg in args
-                    for object_id in self._iter_element_contained_object_ids(arg)
-                ),
+                local_ref_targets=local_ref_targets,
+                contained_object_ids=contained_object_ids,
                 lazy_iterator_effects=self._zip_lazy_iterator_effects(args),
-                const_value=self._static_zip_iter_const(args),
+                const_value=const_value,
                 origin="zip",
             )
         if name == "next":
@@ -19245,6 +20735,8 @@ class TypeFlowEngine:
                 return self._infer_callable_builtin_call(args)
             if name == "hash":
                 return self._infer_hash_call(args, env)
+            if name in {"repr", "ascii"}:
+                return self._infer_repr_call(name, args)
             if name == "len" and len(args) == 1:
                 return self._infer_call(name, [self._read_ref_like_value(args[0], env)], env, call_site=call_site)
             if name == "map":
@@ -19271,7 +20763,7 @@ class TypeFlowEngine:
             return ("ptr",), 1
         if name == "sorted":
             return ("obj", "key", "reverse"), 1
-        if name in {"type", "callable", "hash", "len", "iter", "reversed", "all", "any", "abs", "ord", "chr"}:
+        if name in {"type", "callable", "hash", "len", "iter", "reversed", "all", "any", "abs", "ord", "chr", "repr", "ascii"}:
             return ("obj",), 1
         if name == "hasattr":
             return ("obj", "name"), 2
@@ -19806,6 +21298,14 @@ class TypeFlowEngine:
             self._check_orderable_candidates(f"{name} key", (key_value,))
         entries = self._static_iterable_entries(iterable)
         if entries is None:
+            dynamic_entries = self._dynamic_entries_from_sized_iterable(iterable, name)
+            if dynamic_entries is not None:
+                return replace(
+                    result,
+                    local_ref_targets=self._values_local_ref_targets(dynamic_entries),
+                    contained_object_ids=self._values_contained_object_ids(dynamic_entries),
+                    const_value=dynamic_entries,
+                )
             return result
         if name == "reversed":
             entries = tuple(reversed(entries))
@@ -19891,9 +21391,43 @@ class TypeFlowEngine:
             if default is not None:
                 return default.with_type_set(default.type_set, origin="next default")
             return AbstractValue.bottom()
+        prefix_entries = self._static_iter_prefix_entries(iterator)
+        if prefix_entries:
+            return prefix_entries[0].with_type_set(prefix_entries[0].type_set, origin="next")
+        length = self._static_iter_len_value(iterator)
+        if length == 0:
+            if default is not None:
+                return default.with_type_set(default.type_set, origin="next default")
+            return AbstractValue.bottom()
+        if length is not None and length > 0:
+            return result if not result.type_set.is_bottom else AbstractValue.bottom()
         if default is not None:
             result = result.join(default.with_type_set(default.type_set, origin="next default"), max_members=self.max_variant_members)
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _iterator_result_child_facts(
+        self,
+        source: AbstractValue,
+        const_value: object,
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
+            tag, entries = const_value[:2]
+            if tag == "iter_static" and isinstance(entries, tuple):
+                return self._values_local_ref_targets(entries), self._values_contained_object_ids(entries)
+            if tag == "iter_prefix" and isinstance(entries, tuple):
+                if len(const_value) == 4 and isinstance(const_value[2], frozenset) and isinstance(const_value[3], frozenset):
+                    tail_facts = (const_value[2], const_value[3])
+                else:
+                    tail_facts = self._static_iterable_prefix_tail_child_facts(source) or (
+                        self._iter_element_local_ref_targets(source),
+                        self._iter_element_contained_object_ids(source),
+                    )
+                tail_local_refs, tail_object_ids = tail_facts
+                return (
+                    self._values_local_ref_targets(entries) | tail_local_refs,
+                    self._values_contained_object_ids(entries) | tail_object_ids,
+                )
+        return self._iter_element_local_ref_targets(source), self._iter_element_contained_object_ids(source)
 
     def _infer_iterable_bool_reduction_call(
         self,
@@ -19922,6 +21456,19 @@ class TypeFlowEngine:
                 return AbstractValue.of_type("bool", origin=name)
             const_value = all(const_values) if name == "all" else any(const_values)
             return AbstractValue.of_type("bool", const_value=const_value, origin=name)
+        length = self._static_iterable_len(args[0])
+        if length == 0:
+            return AbstractValue.of_type("bool", const_value=(name == "all"), origin=name)
+        prefix_entries = self._static_iterable_prefix_entries(args[0])
+        if prefix_entries is not None:
+            for entry in prefix_entries:
+                self._check_bool_like(entry, f"{name}(...) item")
+                truth = self._static_bool_like_value_truth(entry)
+                if name == "all" and truth is False:
+                    return AbstractValue.of_type("bool", const_value=False, origin=name)
+                if name == "any" and truth is True:
+                    return AbstractValue.of_type("bool", const_value=True, origin=name)
+            return AbstractValue.of_type("bool", origin=name)
         if env is not None:
             items = self._dynamic_iterable_bool_reduction_items(name, args[0], env)
             if items:
@@ -19944,6 +21491,19 @@ class TypeFlowEngine:
                 self._check_numeric_like(entry, "sum(...) item")
                 result = self._infer_binop("+", result, entry)
             return result.with_type_set(result.type_set, origin="sum")
+        prefix_entries = self._static_iterable_prefix_entries(args[0])
+        if prefix_entries:
+            result = start
+            for entry in prefix_entries:
+                self._check_numeric_like(entry, "sum(...) item")
+                result = self._infer_binop("+", result, entry)
+            item = self._iter_element_value_from_storage(args[0], "sum item")
+            self._check_numeric_like(item, "sum(...) item")
+            added = self._infer_binop("+", result, item)
+            return result.with_type_set(result.type_set, origin="sum").join(
+                added.with_type_set(added.type_set, origin="sum"),
+                max_members=self.max_variant_members,
+            )
         item = self._iter_element_value_from_storage(args[0], "sum item")
         self._check_numeric_like(item, "sum(...) item")
         added = self._infer_binop("+", start, item)
@@ -19979,14 +21539,15 @@ class TypeFlowEngine:
             call_site=f"{call_site or 'map'}:item",
         )
         const_value = self._static_map_iter_const(callback, iterables, env, call_site=call_site)
+        local_ref_targets, contained_object_ids = self._map_result_child_facts(
+            const_value,
+            item,
+            env,
+        )
         return AbstractValue.of_type(
             f"iter[{item.type_set.to_storage_type()}]",
-            local_ref_targets=item.local_ref_targets | self._values_local_ref_targets(iterables),
-            contained_object_ids=(
-                item.object_ids
-                | item.contained_object_ids
-                | self._values_contained_object_ids(iterables)
-            ),
+            local_ref_targets=local_ref_targets,
+            contained_object_ids=contained_object_ids,
             lazy_iterator_effects=(
                 self._lazy_iterator_effect(
                     "map",
@@ -20002,6 +21563,30 @@ class TypeFlowEngine:
             origin="map",
         )
 
+    def _map_result_child_facts(
+        self,
+        const_value: object,
+        dynamic_item: AbstractValue,
+        env: TypeEnv,
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
+            tag, entries = const_value[:2]
+            if tag == "iter_static" and isinstance(entries, tuple):
+                return self._values_local_ref_targets(entries, env), self._values_contained_object_ids(entries, env)
+            if tag == "iter_prefix" and isinstance(entries, tuple):
+                tail_facts = self._iter_prefix_tail_child_facts_from_const(const_value)
+                if tail_facts is not None:
+                    tail_local_refs, tail_object_ids = tail_facts
+                    return (
+                        self._values_local_ref_targets(entries, env) | tail_local_refs,
+                        self._values_contained_object_ids(entries, env) | tail_object_ids,
+                    )
+                return (
+                    self._values_local_ref_targets(entries, env) | env.value_local_ref_targets(dynamic_item),
+                    self._values_contained_object_ids(entries, env) | env.value_contained_object_ids(dynamic_item),
+                )
+        return env.value_local_ref_targets(dynamic_item), env.value_contained_object_ids(dynamic_item)
+
     def _static_map_iter_const(
         self,
         callback: AbstractValue,
@@ -20014,15 +21599,100 @@ class TypeFlowEngine:
         if any(length == 0 for length in lengths if length is not None):
             return ("iter_static", ())
         entry_sets: list[tuple[AbstractValue, ...]] = []
+        prefix_sets: list[tuple[AbstractValue, ...]] = []
         for value in iterables:
             entries = self._static_iterable_entries(value)
             if entries is None:
+                prefix_entries = self._static_iterable_prefix_entries(value)
+                if prefix_entries is not None:
+                    prefix_sets.append(prefix_entries)
+                    continue
+                dynamic_entries = self._dynamic_entries_from_sized_iterable(value, "zip")
+                if dynamic_entries is not None:
+                    entry_sets.append(dynamic_entries)
+                    prefix_sets.append(dynamic_entries)
+                    continue
                 if all(length is not None for length in lengths):
                     return ("iter_len", min(lengths))
                 return UNKNOWN_CONST
             entry_sets.append(entries)
+            prefix_sets.append(entries)
+        if len(entry_sets) != len(iterables):
+            min_prefix = min((len(entries) for entries in prefix_sets), default=0)
+            if min_prefix <= 0:
+                if all(length is not None for length in lengths):
+                    return ("iter_len", min(lengths))
+                return UNKNOWN_CONST
+            known_lengths = [length for length in lengths if length is not None]
+            limit = min(known_lengths) if known_lengths and min(known_lengths) <= min_prefix else min_prefix
+            mapped = self._static_map_entries(callback, prefix_sets, env, call_site=call_site, limit=limit)
+            if known_lengths and min(known_lengths) <= min_prefix:
+                return ("iter_static", mapped)
+            tail_local_refs, tail_object_ids = self._static_map_tail_child_facts(
+                callback,
+                iterables,
+                prefix_sets,
+                limit,
+                env,
+                call_site=call_site,
+            )
+            return self._iter_prefix_const(
+                mapped,
+                tail_local_ref_targets=tail_local_refs,
+                tail_contained_object_ids=tail_object_ids,
+                tail_child_facts_known=True,
+            )
+        return ("iter_static", self._static_map_entries(callback, entry_sets, env, call_site=call_site, limit=None))
+
+    def _static_map_tail_child_facts(
+        self,
+        callback: AbstractValue,
+        iterables: list[AbstractValue],
+        prefix_sets: list[tuple[AbstractValue, ...]],
+        consumed_prefix_count: int,
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        tail_args: list[AbstractValue] = []
+        for iterable, prefix_entries in zip(iterables, prefix_sets, strict=True):
+            tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
+                iterable,
+                prefix_entries,
+                consumed_prefix_count,
+                env,
+            )
+            element_set = self._iter_element_type_set(iterable)
+            element_storage = self._iter_element_storage_type(iterable, element_set)
+            tail_args.append(
+                AbstractValue.from_type_set(
+                    TypeSet.from_iterable(type_members_from_storage_type(element_storage)),
+                    storage_type=element_storage,
+                    local_ref_targets=tail_local_refs,
+                    object_ids=tail_object_ids,
+                    origin="map tail item",
+                )
+            )
+        tail_item = self._infer_static_callable_item(
+            callback,
+            tail_args,
+            env,
+            call_site=f"{call_site or 'map'}:tail",
+        )
+        return env.value_local_ref_targets(tail_item), env.value_contained_object_ids(tail_item)
+
+    def _static_map_entries(
+        self,
+        callback: AbstractValue,
+        entry_sets: list[tuple[AbstractValue, ...]],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+        limit: int | None,
+    ) -> tuple[AbstractValue, ...]:
         mapped: list[AbstractValue] = []
-        for index, group in enumerate(zip(*entry_sets)):
+        groups = zip(*(entries[:limit] if limit is not None else entries for entries in entry_sets))
+        for index, group in enumerate(groups):
             item = self._infer_static_callable_item(
                 callback,
                 list(group),
@@ -20030,14 +21700,18 @@ class TypeFlowEngine:
                 call_site=f"{call_site or 'map'}:item{index}",
             )
             mapped.append(item.with_type_set(item.type_set, origin="map item"))
-        return ("iter_static", tuple(mapped))
+        return tuple(mapped)
 
     def _static_lazy_map_arg_groups(self, iterables: list[AbstractValue]) -> tuple[tuple[AbstractValue, ...], ...]:
         entry_sets: list[tuple[AbstractValue, ...]] = []
         for value in iterables:
             entries = self._static_iterable_entries(value)
             if entries is None:
-                return ()
+                prefix_entries = self._static_iterable_prefix_entries(value)
+                if prefix_entries is None:
+                    return ()
+                entry_sets.append(prefix_entries)
+                continue
             entry_sets.append(entries)
         return tuple(tuple(group) for group in zip(*entry_sets))
 
@@ -20070,16 +21744,17 @@ class TypeFlowEngine:
             if self._filter_predicate_is_none(predicate)
             else self._static_lazy_filter_arg_groups(iterable)
         )
-        filter_arg_group_batches, filter_stop_arg_groups = self._static_lazy_filter_arg_group_batches(
+        filter_arg_group_batches, filter_pending_arg_groups, filter_stop_arg_groups = self._static_lazy_filter_arg_group_batches(
             predicate,
             iterable,
             env,
             call_site=call_site,
         )
+        local_ref_targets, contained_object_ids = self._filter_result_child_facts(iterable, const_value, env)
         return AbstractValue.of_type(
             f"iter[{element_type}]",
-            local_ref_targets=iterable.local_ref_targets,
-            contained_object_ids=self._iter_element_contained_object_ids(iterable),
+            local_ref_targets=local_ref_targets,
+            contained_object_ids=contained_object_ids,
             lazy_iterator_effects=(
                 self._lazy_iterator_effect(
                     "filter_none" if self._filter_predicate_is_none(predicate) else "filter",
@@ -20089,6 +21764,7 @@ class TypeFlowEngine:
                     arg_exprs[1:] if arg_exprs is not None else (),
                     arg_groups=filter_arg_groups,
                     arg_group_batches=filter_arg_group_batches,
+                    pending_arg_groups=filter_pending_arg_groups,
                     stop_arg_groups=filter_stop_arg_groups,
                 ),
             ),
@@ -20096,10 +21772,38 @@ class TypeFlowEngine:
             origin="filter",
         )
 
+    def _filter_result_child_facts(
+        self,
+        iterable: AbstractValue,
+        const_value: object,
+        env: TypeEnv,
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
+            tag, entries = const_value[:2]
+            if tag == "iter_static" and isinstance(entries, tuple):
+                return self._values_local_ref_targets(entries, env), self._values_contained_object_ids(entries, env)
+            if tag == "iter_prefix" and isinstance(entries, tuple):
+                tail_facts = self._iter_prefix_tail_child_facts_from_const(const_value)
+                if tail_facts is None:
+                    tail_facts = self._static_iterable_prefix_tail_child_facts(iterable)
+                if tail_facts is None:
+                    tail_facts = (
+                        self._iter_element_local_ref_targets(iterable),
+                        self._iter_element_contained_object_ids(iterable),
+                    )
+                tail_local_refs, tail_object_ids = tail_facts
+                return (
+                    self._values_local_ref_targets(entries, env) | tail_local_refs,
+                    self._values_contained_object_ids(entries, env) | tail_object_ids,
+                )
+        return self._iter_element_local_ref_targets(iterable), self._iter_element_contained_object_ids(iterable)
+
     def _static_lazy_filter_arg_groups(self, iterable: AbstractValue) -> tuple[tuple[AbstractValue, ...], ...]:
         entries = self._static_iterable_entries(iterable)
         if entries is None:
-            return ()
+            entries = self._static_iterable_prefix_entries(iterable)
+            if entries is None:
+                return ()
         return tuple((entry,) for entry in entries)
 
     def _static_lazy_filter_arg_group_batches(
@@ -20112,11 +21816,17 @@ class TypeFlowEngine:
     ) -> tuple[
         tuple[tuple[tuple[AbstractValue, ...], ...], ...],
         tuple[tuple[AbstractValue, ...], ...],
+        tuple[tuple[AbstractValue, ...], ...],
     ]:
+        entries = self._static_iterable_entries(iterable)
+        exact_entries = entries is not None
+        if entries is None:
+            entries = self._static_iterable_prefix_entries(iterable)
+        if entries is None:
+            return (), (), ()
         if self._filter_predicate_is_none(predicate):
-            entries = self._static_iterable_entries(iterable)
             if entries is None:
-                return (), ()
+                return (), (), ()
             batches: list[tuple[tuple[AbstractValue, ...], ...]] = []
             current: list[tuple[AbstractValue, ...]] = []
             for entry in entries:
@@ -20124,14 +21834,11 @@ class TypeFlowEngine:
                 current.append(group)
                 truth = self._static_bool_like_value_truth(entry)
                 if truth is None:
-                    return (), ()
+                    return tuple(batches), tuple(current), ()
                 if truth:
                     batches.append(tuple(current))
                     current = []
-            return tuple(batches), tuple(current)
-        entries = self._static_iterable_entries(iterable)
-        if entries is None:
-            return (), ()
+            return tuple(batches), () if exact_entries else tuple(current), tuple(current) if exact_entries else ()
         batches: list[tuple[tuple[AbstractValue, ...], ...]] = []
         current: list[tuple[AbstractValue, ...]] = []
         for index, entry in enumerate(entries):
@@ -20145,11 +21852,11 @@ class TypeFlowEngine:
             )
             self._check_bool_like(result, "filter(...) predicate result")
             if not isinstance(result.const_value, bool):
-                return (), ()
+                return tuple(batches), tuple(current), ()
             if result.const_value:
                 batches.append(tuple(current))
                 current = []
-        return tuple(batches), tuple(current)
+        return tuple(batches), () if exact_entries else tuple(current), tuple(current) if exact_entries else ()
 
     def _lazy_iterator_effect(
         self,
@@ -20161,6 +21868,7 @@ class TypeFlowEngine:
         *,
         arg_groups: tuple[tuple[AbstractValue, ...], ...] = (),
         arg_group_batches: tuple[tuple[tuple[AbstractValue, ...], ...], ...] = (),
+        pending_arg_groups: tuple[tuple[AbstractValue, ...], ...] = (),
         stop_arg_groups: tuple[tuple[AbstractValue, ...], ...] = (),
     ) -> LazyIteratorEffect:
         return LazyIteratorEffect(
@@ -20170,6 +21878,7 @@ class TypeFlowEngine:
             arg_exprs=tuple(Literal(index) for index, _ in enumerate(args)),
             arg_groups=arg_groups,
             arg_group_batches=arg_group_batches,
+            pending_arg_groups=pending_arg_groups,
             stop_arg_groups=stop_arg_groups,
             source_values=tuple(source_values),
             source_exprs=tuple(
@@ -20212,15 +21921,31 @@ class TypeFlowEngine:
         call_site: str | None,
     ) -> object:
         entries = self._static_iterable_entries(iterable)
+        exact_entries = entries is not None
         if entries is None:
-            return UNKNOWN_CONST
+            entries = self._static_iterable_prefix_entries(iterable)
+            if entries is None:
+                return UNKNOWN_CONST
         filtered: list[AbstractValue] = []
         for index, entry in enumerate(entries):
             if self._filter_predicate_is_none(predicate):
                 self._check_bool_like(entry, "filter(...) item")
                 truth = self._static_bool_like_value_truth(entry)
                 if truth is None:
-                    return UNKNOWN_CONST
+                    if exact_entries:
+                        return UNKNOWN_CONST
+                    tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
+                        iterable,
+                        entries,
+                        index,
+                        env,
+                    )
+                    return self._iter_prefix_const(
+                        filtered,
+                        tail_local_ref_targets=tail_local_refs,
+                        tail_contained_object_ids=tail_object_ids,
+                        tail_child_facts_known=True,
+                    )
                 keep = truth
             else:
                 result = self._infer_static_callable_item(
@@ -20231,11 +21956,37 @@ class TypeFlowEngine:
                 )
                 self._check_bool_like(result, "filter(...) predicate result")
                 if not isinstance(result.const_value, bool):
-                    return UNKNOWN_CONST
+                    if exact_entries:
+                        return UNKNOWN_CONST
+                    tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
+                        iterable,
+                        entries,
+                        index,
+                        env,
+                    )
+                    return self._iter_prefix_const(
+                        filtered,
+                        tail_local_ref_targets=tail_local_refs,
+                        tail_contained_object_ids=tail_object_ids,
+                        tail_child_facts_known=True,
+                    )
                 keep = result.const_value
             if keep:
                 filtered.append(entry.with_type_set(entry.type_set, origin="filter item"))
-        return ("iter_static", tuple(filtered))
+        if exact_entries:
+            return ("iter_static", tuple(filtered))
+        tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
+            iterable,
+            entries,
+            len(entries),
+            env,
+        )
+        return self._iter_prefix_const(
+            filtered,
+            tail_local_ref_targets=tail_local_refs,
+            tail_contained_object_ids=tail_object_ids,
+            tail_child_facts_known=True,
+        )
 
     def _filter_predicate_is_none(self, predicate: AbstractValue) -> bool:
         return predicate.type_set == TypeSet.of("NoneType") and predicate.const_value is None
@@ -20361,6 +22112,43 @@ class TypeFlowEngine:
                         return default.with_type_set(default.type_set, origin=f"{name} default")
                     raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
                 return self._static_min_max_value(name, entries, key=key, env=TypeEnv())
+            prefix_entries = self._static_iterable_prefix_entries(iterable)
+            if prefix_entries:
+                item = self._iter_element_value_from_storage(iterable, f"{name} item")
+                if item.type_set.is_top:
+                    tail_result = AbstractValue.unknown(origin=name)
+                else:
+                    if key is not None:
+                        prefix_key_values = tuple(
+                            self._infer_static_callable_item(
+                                key,
+                                [candidate],
+                                TypeEnv(),
+                                call_site=f"{name}:key-prefix{index}",
+                            )
+                            for index, candidate in enumerate(prefix_entries)
+                        )
+                        self._check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+                        key_value = self._infer_invoke_with_values(
+                            key,
+                            [item],
+                            None,
+                            TypeEnv(),
+                            call_site=f"{name}:key",
+                        )
+                        self._check_orderable_candidates(f"{name} key", (*prefix_key_values, key_value))
+                    else:
+                        self._check_orderable_candidates(name, (*prefix_entries, item))
+                    tail_result = item.with_type_set(item.type_set, origin=name)
+                return self._static_min_max_value(name, prefix_entries, key=key, env=TypeEnv()).join(
+                    tail_result,
+                    max_members=self.max_variant_members,
+                )
+            length = self._static_iterable_len(iterable)
+            if length == 0:
+                if default is not None:
+                    return default.with_type_set(default.type_set, origin=f"{name} default")
+                raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
             item = self._iter_element_value_from_storage(iterable, f"{name} item")
             if item.type_set.is_top:
                 return AbstractValue.unknown(origin=name)
@@ -20377,7 +22165,7 @@ class TypeFlowEngine:
             else:
                 self._check_orderable_candidates(name, (item,))
             result = item.with_type_set(item.type_set, origin=name)
-            if default is not None:
+            if default is not None and length is None:
                 result = result.join(default.with_type_set(default.type_set, origin=f"{name} default"), max_members=self.max_variant_members)
             return result
         return self._static_min_max_value(name, tuple(candidates), key=key, env=TypeEnv())
@@ -20668,6 +22456,42 @@ class TypeFlowEngine:
             raise TypeFlowError(f"str(...) is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
+    def _infer_repr_call(self, name: str, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) != 1:
+            raise TypeFlowError(f"{name}(...) expects 1 argument")
+        value = args[0]
+        if value.type_set.is_bottom:
+            return AbstractValue.bottom()
+        if value.type_set.is_top:
+            return AbstractValue.of_type("str", origin=name)
+        result = AbstractValue.bottom()
+        for member in value.type_set.members:
+            narrowed = value.with_type_set(TypeSet.of(member), origin=f"{name} receiver")
+            if member.kind == TypeKind.CLASS:
+                overloaded = self._infer_class_str_like_overload(name, "__repr__", narrowed, member)
+                if overloaded is None:
+                    raise TypeFlowError(f"{name}(...) is not valid for class {member}; missing __repr__(self) -> str")
+                if name == "ascii" and isinstance(overloaded.const_value, str):
+                    overloaded = replace(overloaded, const_value=overloaded.const_value.encode("ascii", "backslashreplace").decode("ascii"))
+                result = result.join(overloaded.with_type_set(overloaded.type_set, origin=name), max_members=self.max_variant_members)
+                continue
+            result = result.join(
+                AbstractValue.of_type(
+                    "str",
+                    const_value=self._static_repr_const(name, narrowed),
+                    origin=name,
+                ),
+                max_members=self.max_variant_members,
+            )
+        return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _static_repr_const(self, name: str, value: AbstractValue) -> object:
+        if value.const_value is UNKNOWN_CONST:
+            return UNKNOWN_CONST
+        if isinstance(value.const_value, (int, float, str, bool)) or value.const_value is None:
+            return ascii(value.const_value) if name == "ascii" else repr(value.const_value)
+        return UNKNOWN_CONST
+
     def _infer_container_constructor_call(
         self,
         name: str,
@@ -20689,6 +22513,9 @@ class TypeFlowEngine:
                 typ = next(iter(args[0].type_set.members))
                 if typ.kind == TypeKind.TUPLE:
                     return args[0].with_type_set(args[0].type_set, origin="tuple constructor")
+            dynamic_entries = self._dynamic_tuple_entries_from_sized_iterable(args[0])
+            if dynamic_entries is not None:
+                return self._tuple_literal_from_values(list(dynamic_entries))
             raise TypeFlowError("tuple(...) requires a statically sized iterable")
         if not args:
             return AbstractValue.of_type(
@@ -20710,6 +22537,50 @@ class TypeFlowEngine:
         )
         entries = self._static_iterable_entries(args[0])
         if entries is None:
+            if name == "list":
+                dynamic_entries = self._dynamic_entries_from_sized_iterable(args[0], "list constructor")
+                if dynamic_entries is not None:
+                    return replace(
+                        result,
+                        local_ref_targets=self._values_local_ref_targets(dynamic_entries),
+                        contained_object_ids=self._values_contained_object_ids(dynamic_entries),
+                        const_value=dynamic_entries,
+                    )
+                prefix = self._static_iterable_prefix_entries(args[0])
+                if prefix is not None:
+                    return replace(
+                        result,
+                        local_ref_targets=args[0].local_ref_targets | self._values_local_ref_targets(prefix),
+                        contained_object_ids=args[0].contained_object_ids | self._values_contained_object_ids(prefix),
+                        const_value=self._list_prefix_const_preserving_tail(args[0], prefix),
+                    )
+            if name == "set":
+                dynamic_entries = self._dynamic_entries_from_sized_iterable(args[0], "set constructor")
+                if dynamic_entries is not None:
+                    set_entries = _join_static_set_entries(
+                        (),
+                        tuple(
+                            self._static_set_maybe_present_entry(item)
+                            if item.const_value is UNKNOWN_CONST
+                            else item
+                            for item in dynamic_entries
+                        ),
+                    )
+                    return replace(
+                        result,
+                        local_ref_targets=args[0].local_ref_targets | self._values_local_ref_targets(set_entries),
+                        contained_object_ids=args[0].contained_object_ids | self._values_contained_object_ids(set_entries),
+                        const_value=set_entries,
+                    )
+                set_prefix_entries = self._static_set_prefix_update_entries((), args[0])
+                if set_prefix_entries is None:
+                    return result
+                return replace(
+                    result,
+                    local_ref_targets=args[0].local_ref_targets | self._values_local_ref_targets(set_prefix_entries),
+                    contained_object_ids=args[0].contained_object_ids | self._values_contained_object_ids(set_prefix_entries),
+                    const_value=set_prefix_entries,
+                )
             return result
         if name == "set":
             entries = _join_static_set_entries((), entries)
@@ -20719,6 +22590,56 @@ class TypeFlowEngine:
             contained_object_ids=self._values_contained_object_ids(entries),
             const_value=entries,
         )
+
+    def _dynamic_tuple_entries_from_sized_iterable(
+        self,
+        source: AbstractValue,
+    ) -> tuple[AbstractValue, ...] | None:
+        return self._dynamic_entries_from_sized_iterable(source, "tuple constructor")
+
+    def _dynamic_entries_from_sized_iterable(
+        self,
+        source: AbstractValue,
+        origin: str,
+    ) -> tuple[AbstractValue, ...] | None:
+        length = self._static_iterable_len(source)
+        if length is None or length > self.max_static_iter_entries:
+            return None
+        if not self._can_expand_dynamic_sized_iterable(source):
+            return None
+        element_set = self._iter_element_type_set(source)
+        element_storage_type = self._iter_element_storage_type(source, element_set)
+        return tuple(
+            self._iter_element_value_from_storage(
+                source,
+                f"{origin} item {index}",
+                element_storage_type,
+            )
+            for index in range(length)
+        )
+
+    def _static_or_dynamic_sized_iterable_entries(
+        self,
+        source: AbstractValue,
+        origin: str,
+    ) -> tuple[AbstractValue, ...] | None:
+        entries = self._static_iterable_entries(source)
+        if entries is not None:
+            return entries
+        return self._dynamic_entries_from_sized_iterable(source, origin)
+
+    def _can_expand_dynamic_sized_iterable(self, source: AbstractValue) -> bool:
+        if source.type_set.is_top or source.type_set.is_bottom:
+            return False
+        for member in source.type_set.members:
+            if member.kind == TypeKind.TUPLE:
+                continue
+            if member.kind == TypeKind.ARRAY and self._static_len_value(source, member) is not None:
+                continue
+            if member.kind == TypeKind.ITER and self._static_iter_len_value(source) is not None:
+                continue
+            return False
+        return True
 
     def _container_constructor_element_storage(
         self,
@@ -20799,6 +22720,8 @@ class TypeFlowEngine:
                 origin="dict constructor",
             )
             entries = self._static_dict_constructor_entries(source)
+            if entries is None:
+                entries = self._static_dict_prefix_update_entries((), source)
             if entries is not None:
                 value = replace(
                     value,
@@ -20857,13 +22780,36 @@ class TypeFlowEngine:
             if entries is None:
                 entries = self._static_dict_constructor_entries(source)
             if entries is None:
-                static_known = False
-                continue
+                prefix_entries = self._static_dict_prefix_update_entries(static_entries, source)
+                if prefix_entries is not None:
+                    local_ref_targets = local_ref_targets | self._values_local_ref_targets(value for _, value in prefix_entries)
+                    contained_object_ids = contained_object_ids | self._values_contained_object_ids(value for _, value in prefix_entries)
+                    static_entries = prefix_entries
+                    continue
+            if entries is None:
+                dynamic_entry = self._static_dict_dynamic_update_entry(static_entries, source)
+                if dynamic_entry is None:
+                    static_known = False
+                    continue
+                entries = (dynamic_entry,)
             local_ref_targets = local_ref_targets | self._values_local_ref_targets(value for _, value in entries)
             contained_object_ids = contained_object_ids | self._values_contained_object_ids(value for _, value in entries)
-            replaced_keys = {key for key, _ in entries}
-            static_entries = tuple((key, value) for key, value in static_entries if key not in replaced_keys)
-            static_entries = (*static_entries, *entries)
+            merged_entries: tuple[tuple[object, AbstractValue], ...] = static_entries
+            merge_failed = False
+            for key, value in entries:
+                if _is_dynamic_dict_key_marker(key):
+                    key_value = AbstractValue.from_type_set(_dynamic_dict_key_type_set(key), origin="dict constructor dynamic key")
+                    if not self._static_dict_dynamic_key_cannot_match(merged_entries, key_value):
+                        merge_failed = True
+                        break
+                    merged_entries = _normalize_static_dict_entries((*merged_entries, (key, value)))
+                    continue
+                merged_entries = tuple((existing_key, existing_value) for existing_key, existing_value in merged_entries if existing_key != key)
+                merged_entries = (*merged_entries, (key, value))
+            if merge_failed:
+                static_known = False
+                continue
+            static_entries = merged_entries
         key_type = key_set.to_storage_type() if not key_set.is_bottom else "unknown"
         value_type = value_set.to_storage_type() if not value_set.is_bottom else "unknown"
         return AbstractValue.of_type(
@@ -20928,7 +22874,7 @@ class TypeFlowEngine:
         return parse_type(key_set.to_storage_type()), parse_type(value_set.to_storage_type())
 
     def _static_dict_constructor_entries(self, source: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None:
-        entries = self._static_iterable_entries(source)
+        entries = self._static_or_dynamic_sized_iterable_entries(source, "dict constructor")
         if entries is None:
             return None
         dict_entries: list[tuple[object, AbstractValue]] = []
@@ -20938,6 +22884,9 @@ class TypeFlowEngine:
                 return None
             key_value, item_value = pair
             if not _is_static_dict_key(key_value.const_value):
+                if key_value.const_value is UNKNOWN_CONST:
+                    dict_entries.append((_dynamic_dict_key_marker(key_value), item_value))
+                    continue
                 return None
             dict_entries.append((key_value.const_value, item_value))
         return _normalize_static_dict_entries(tuple(dict_entries))
@@ -20948,6 +22897,13 @@ class TypeFlowEngine:
             if len(entries) != 2:
                 return None
             return entries[0], entries[1]
+        if value.const_value is UNKNOWN_CONST and not value.type_set.is_top and len(value.type_set.members) == 1:
+            typ = next(iter(value.type_set.members))
+            if typ.kind == TypeKind.TUPLE and len(typ.args) == 2:
+                return (
+                    AbstractValue.of_type(str(typ.args[0]), origin="dict constructor key"),
+                    AbstractValue.of_type(str(typ.args[1]), origin="dict constructor value"),
+                )
         runtime_const = self._tuple_runtime_const(value)
         if not isinstance(runtime_const, tuple) or len(runtime_const) != 2:
             return None
@@ -20968,11 +22924,20 @@ class TypeFlowEngine:
         )
 
     def _infer_class_str_overload(self, value: AbstractValue, value_type: TypeKey) -> AbstractValue | None:
-        receiver = value.with_type_set(TypeSet.of(value_type), origin="str receiver")
+        return self._infer_class_str_like_overload("str", "__str__", value, value_type)
+
+    def _infer_class_str_like_overload(
+        self,
+        builtin_name: str,
+        method_name: str,
+        value: AbstractValue,
+        value_type: TypeKey,
+    ) -> AbstractValue | None:
+        receiver = value.with_type_set(TypeSet.of(value_type), origin=f"{builtin_name} receiver")
         result = AbstractValue.bottom()
         matched = False
         for class_def in self._dispatch_classes_for_type(value_type):
-            methods = self._lookup_methods(class_def, "__str__")
+            methods = self._lookup_methods(class_def, method_name)
             if not methods:
                 continue
             for method in methods:
@@ -20982,7 +22947,7 @@ class TypeFlowEngine:
                 matched = True
                 str_value = self._solve_method_summary(class_def, method, narrowed[0], [])
                 if not self._type_set_assignable_to(str_value.type_set, "str"):
-                    raise TypeFlowError(f"str(...) method '__str__' must return str, got {str_value.type_set.to_storage_type()}")
+                    raise TypeFlowError(f"{builtin_name}(...) method '{method_name}' must return str, got {str_value.type_set.to_storage_type()}")
                 result = result.join(str_value, max_members=self.max_variant_members)
         return result if matched else None
 
@@ -21124,7 +23089,9 @@ class TypeFlowEngine:
             return None if entries is None else len(entries)
         if typ.kind == TypeKind.SET:
             entries = self._static_list_entries(value)
-            return None if entries is None else len(entries)
+            if entries is None or any(self._static_set_entry_maybe_present(entry) for entry in entries):
+                return None
+            return len(entries)
         if typ.kind == TypeKind.ARRAY:
             entries = self._static_list_entries(value)
             if entries is not None:
@@ -21134,10 +23101,14 @@ class TypeFlowEngine:
             return None
         if typ.kind == TypeKind.DICT:
             entries = self._static_dict_entries(value)
-            return None if entries is None else len({key for key, _ in entries})
+            if entries is None or any(_is_dynamic_dict_key_marker(key) for key, _ in entries):
+                return None
+            return len({key for key, _ in entries})
         if typ.kind in {TypeKind.DICT_KEYS, TypeKind.DICT_VALUES, TypeKind.DICT_ITEMS}:
             entries = self._static_dict_view_entries(value)
-            return None if entries is None else len({key for key, _ in entries})
+            if entries is None or any(_is_dynamic_dict_key_marker(key) for key, _ in entries):
+                return None
+            return len({key for key, _ in entries})
         if typ.kind == TypeKind.ITER:
             return self._static_iter_len_value(value)
         if typ == parse_type("range"):
@@ -21167,14 +23138,49 @@ class TypeFlowEngine:
         entries = self._static_iterable_entries(value)
         if entries is not None:
             return ("iter_static", entries)
+        prefix_entries = self._static_iterable_prefix_entries(value)
+        if prefix_entries is not None:
+            tail_facts = self._static_iterable_prefix_tail_child_facts(value)
+            if tail_facts is None:
+                return self._iter_prefix_const(prefix_entries)
+            tail_local_ref_targets, tail_contained_object_ids = tail_facts
+            return self._iter_prefix_const(
+                prefix_entries,
+                tail_local_ref_targets=tail_local_ref_targets,
+                tail_contained_object_ids=tail_contained_object_ids,
+                tail_child_facts_known=True,
+            )
         length = self._static_iterable_len(value)
         return ("iter_len", length) if length is not None else UNKNOWN_CONST
 
     def _static_enumerate_iter_const(self, value: AbstractValue, start: AbstractValue) -> object:
+        static_start = start.const_value if isinstance(start.const_value, int) and not isinstance(start.const_value, bool) else None
         entries = self._static_iterable_entries(value)
         if entries is not None:
-            static_start = start.const_value if isinstance(start.const_value, int) and not isinstance(start.const_value, bool) else None
             enumerated = tuple(self._static_enumerate_entry(index, entry, static_start) for index, entry in enumerate(entries))
+            return ("iter_static", enumerated)
+        prefix_entries = self._static_iterable_prefix_entries(value)
+        if prefix_entries is not None:
+            enumerated_prefix = tuple(
+                self._static_enumerate_entry(index, entry, static_start)
+                for index, entry in enumerate(prefix_entries)
+            )
+            tail_facts = self._static_iterable_prefix_tail_child_facts(value)
+            if tail_facts is None:
+                return self._iter_prefix_const(enumerated_prefix)
+            tail_local_ref_targets, tail_contained_object_ids = tail_facts
+            return self._iter_prefix_const(
+                enumerated_prefix,
+                tail_local_ref_targets=tail_local_ref_targets,
+                tail_contained_object_ids=tail_contained_object_ids,
+                tail_child_facts_known=True,
+            )
+        dynamic_entries = self._dynamic_entries_from_sized_iterable(value, "enumerate")
+        if dynamic_entries is not None:
+            enumerated = tuple(
+                self._static_enumerate_entry(index, entry, static_start)
+                for index, entry in enumerate(dynamic_entries)
+            )
             return ("iter_static", enumerated)
         length = self._static_iterable_len(value)
         return ("iter_len", length) if length is not None else UNKNOWN_CONST
@@ -21202,20 +23208,107 @@ class TypeFlowEngine:
             origin="enumerate item",
         )
 
-    def _static_zip_iter_const(self, values: list[AbstractValue]) -> object:
+    def _static_zip_iter_const(self, values: list[AbstractValue], env: TypeEnv) -> object:
         if not values:
             return ("iter_static", ())
         lengths = [self._static_iterable_len(value) for value in values]
         if any(length == 0 for length in lengths if length is not None):
             return ("iter_static", ())
         entry_sets: list[tuple[AbstractValue, ...]] = []
+        prefix_sets: list[tuple[AbstractValue, ...]] = []
         for value in values:
             entries = self._static_iterable_entries(value)
             if entries is None:
+                prefix_entries = self._static_iterable_prefix_entries(value)
+                if prefix_entries is not None:
+                    prefix_sets.append(prefix_entries)
+                    continue
                 if all(length is not None for length in lengths):
                     return ("iter_len", min(lengths))
                 return UNKNOWN_CONST
             entry_sets.append(entries)
+            prefix_sets.append(entries)
+        if len(entry_sets) != len(values):
+            min_prefix = min((len(entries) for entries in prefix_sets), default=0)
+            if min_prefix <= 0:
+                if all(length is not None for length in lengths):
+                    return ("iter_len", min(lengths))
+                return UNKNOWN_CONST
+            known_lengths = [length for length in lengths if length is not None]
+            if known_lengths and min(known_lengths) <= min_prefix:
+                return ("iter_static", self._static_zip_entries(prefix_sets, min(known_lengths)))
+            tail_local_refs, tail_object_ids = self._static_zip_tail_child_facts(values, prefix_sets, min_prefix, env)
+            return self._iter_prefix_const(
+                self._static_zip_entries(prefix_sets, min_prefix),
+                tail_local_ref_targets=tail_local_refs,
+                tail_contained_object_ids=tail_object_ids,
+                tail_child_facts_known=True,
+            )
+        return ("iter_static", self._static_zip_entries(entry_sets, None))
+
+    def _static_zip_tail_child_facts(
+        self,
+        values: list[AbstractValue],
+        prefix_sets: list[tuple[AbstractValue, ...]],
+        consumed_prefix_count: int,
+        env: TypeEnv,
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        local_refs: set[str] = set()
+        object_ids: set[str] = set()
+        for value, prefix_entries in zip(values, prefix_sets, strict=True):
+            tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
+                value,
+                prefix_entries,
+                consumed_prefix_count,
+                env,
+            )
+            local_refs.update(tail_local_refs)
+            object_ids.update(tail_object_ids)
+        return frozenset(local_refs), frozenset(object_ids)
+
+    def _zip_result_child_facts(
+        self,
+        values: list[AbstractValue],
+        const_value: object,
+        env: TypeEnv,
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        if isinstance(const_value, tuple) and len(const_value) in {2, 4}:
+            tag, entries = const_value[:2]
+            if tag == "iter_static" and isinstance(entries, tuple):
+                return self._values_local_ref_targets(entries, env), self._values_contained_object_ids(entries, env)
+            if tag == "iter_prefix" and isinstance(entries, tuple):
+                tail_facts = self._iter_prefix_tail_child_facts_from_const(const_value)
+                if tail_facts is not None:
+                    tail_local_refs, tail_object_ids = tail_facts
+                    return (
+                        self._values_local_ref_targets(entries, env) | tail_local_refs,
+                        self._values_contained_object_ids(entries, env) | tail_object_ids,
+                    )
+                return (
+                    self._values_local_ref_targets(entries, env)
+                    | frozenset(target for value in values for target in self._iter_element_local_ref_targets(value)),
+                    self._values_contained_object_ids(entries, env)
+                    | frozenset(
+                        object_id
+                        for value in values
+                        for object_id in self._iter_element_contained_object_ids(value)
+                    ),
+                )
+        return (
+            frozenset(target for value in values for target in self._iter_element_local_ref_targets(value)),
+            frozenset(
+                object_id
+                for value in values
+                for object_id in self._iter_element_contained_object_ids(value)
+            ),
+        )
+
+    def _static_zip_entries(
+        self,
+        entry_sets: list[tuple[AbstractValue, ...]],
+        limit: int | None,
+    ) -> tuple[AbstractValue, ...]:
+        groups = zip(*(entries[:limit] if limit is not None else entries for entries in entry_sets))
         zipped_entries = tuple(
             AbstractValue.of_type(
                 f"tuple[{', '.join(entry.type_set.to_storage_type() for entry in group)}]",
@@ -21224,18 +23317,25 @@ class TypeFlowEngine:
                 const_value=self._tuple_const_from_values(group),
                 origin="zip item",
             )
-            for group in zip(*entry_sets)
+            for group in groups
         )
-        return ("iter_static", zipped_entries)
+        return zipped_entries
 
     def _zip_lazy_iterator_effects(self, values: list[AbstractValue]) -> tuple[LazyIteratorEffect, ...]:
         if not values:
             return ()
         lengths = [self._static_iterable_len(value) for value in values]
-        if any(length is None for length in lengths):
+        known_lengths = [length for length in lengths if length is not None]
+        if not known_lengths:
             return ()
-        output_len = min(lengths)
-        first_stop_index = lengths.index(output_len)
+        output_len = min(known_lengths)
+        for value, length in zip(values, lengths, strict=True):
+            if length is not None:
+                continue
+            prefix = self._static_iterable_prefix_entries(value)
+            if prefix is None or len(prefix) < output_len:
+                return ()
+        first_stop_index = next(index for index, length in enumerate(lengths) if length == output_len)
         effects: list[LazyIteratorEffect] = []
         for index, value in enumerate(values):
             effects.extend(
@@ -21243,7 +23343,10 @@ class TypeFlowEngine:
                     value.lazy_iterator_effects,
                     output_len,
                     include_stop_arg_groups=index == first_stop_index,
-                    include_next_batch_as_stop=index < first_stop_index and lengths[index] > output_len,
+                    include_next_batch_as_stop=(
+                        index < first_stop_index
+                        and (lengths[index] is None or lengths[index] > output_len)
+                    ),
                 )
             )
         return tuple(effects)
@@ -21261,16 +23364,20 @@ class TypeFlowEngine:
         limited: list[LazyIteratorEffect] = []
         for effect in effects:
             stop_arg_groups = effect.stop_arg_groups if include_stop_arg_groups else ()
+            pending_arg_groups: tuple[tuple[AbstractValue, ...], ...] = ()
             if effect.arg_group_batches:
                 batches = effect.arg_group_batches[:limit]
                 arg_group_count = sum(len(batch) for batch in batches)
                 if include_next_batch_as_stop and len(effect.arg_group_batches) > limit:
                     stop_arg_groups = tuple(effect.arg_group_batches[limit])
+                elif include_next_batch_as_stop and len(effect.arg_group_batches) <= limit:
+                    pending_arg_groups = effect.pending_arg_groups
                 limited.append(
                     replace(
                         effect,
                         arg_groups=effect.arg_groups[:arg_group_count],
                         arg_group_batches=batches,
+                        pending_arg_groups=pending_arg_groups,
                         stop_arg_groups=stop_arg_groups,
                     )
                 )
@@ -21286,7 +23393,9 @@ class TypeFlowEngine:
                     )
                 )
                 continue
-            limited.append(replace(effect, stop_arg_groups=stop_arg_groups))
+            if include_next_batch_as_stop:
+                pending_arg_groups = effect.pending_arg_groups
+            limited.append(replace(effect, pending_arg_groups=pending_arg_groups, stop_arg_groups=stop_arg_groups))
         return tuple(limited)
 
     def _static_iter_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
@@ -21298,6 +23407,114 @@ class TypeFlowEngine:
         if not all(isinstance(entry, AbstractValue) for entry in entries):
             return None
         return entries
+
+    def _static_iter_prefix_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+        if not isinstance(value.const_value, tuple) or len(value.const_value) not in {2, 4}:
+            return None
+        marker, entries = value.const_value[:2]
+        if marker != "iter_prefix" or not isinstance(entries, tuple):
+            return None
+        if not all(isinstance(entry, AbstractValue) for entry in entries):
+            return None
+        return entries
+
+    def _iter_prefix_const(
+        self,
+        entries: Iterable[AbstractValue],
+        *,
+        tail_local_ref_targets: frozenset[str] = frozenset(),
+        tail_contained_object_ids: frozenset[str] = frozenset(),
+        tail_child_facts_known: bool = False,
+    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]:
+        prefix = tuple(entries)
+        if tail_child_facts_known or tail_local_ref_targets or tail_contained_object_ids:
+            return ("iter_prefix", prefix, tail_local_ref_targets, tail_contained_object_ids)
+        return ("iter_prefix", prefix)
+
+    def _static_iter_prefix_tail_child_facts(
+        self,
+        value: AbstractValue,
+    ) -> tuple[frozenset[str], frozenset[str]] | None:
+        return self._iter_prefix_tail_child_facts_from_const(value.const_value)
+
+    def _iter_prefix_tail_child_facts_from_const(
+        self,
+        const_value: object,
+    ) -> tuple[frozenset[str], frozenset[str]] | None:
+        if not isinstance(const_value, tuple) or len(const_value) != 4:
+            return None
+        marker, entries, local_ref_targets, contained_object_ids = const_value
+        if marker != "iter_prefix" or not isinstance(entries, tuple):
+            return None
+        if not isinstance(local_ref_targets, frozenset) or not isinstance(contained_object_ids, frozenset):
+            return None
+        return local_ref_targets, contained_object_ids
+
+    def _replace_iter_prefix_value(
+        self,
+        iterator: AbstractValue,
+        entries: Iterable[AbstractValue],
+        *,
+        lazy_iterator_effects: tuple[LazyIteratorEffect, ...] | None = None,
+    ) -> AbstractValue:
+        prefix = tuple(entries)
+        tail_facts = self._static_iter_prefix_tail_child_facts(iterator)
+        if tail_facts is None:
+            tail_facts = (
+                iterator.local_ref_targets,
+                iterator.contained_object_ids,
+            )
+        tail_local_ref_targets, tail_contained_object_ids = tail_facts
+        return replace(
+            iterator,
+            const_value=self._iter_prefix_const(
+                prefix,
+                tail_local_ref_targets=tail_local_ref_targets,
+                tail_contained_object_ids=tail_contained_object_ids,
+                tail_child_facts_known=True,
+            ),
+            local_ref_targets=self._values_local_ref_targets(prefix) | tail_local_ref_targets,
+            contained_object_ids=self._values_contained_object_ids(prefix) | tail_contained_object_ids,
+            lazy_iterator_effects=iterator.lazy_iterator_effects if lazy_iterator_effects is None else lazy_iterator_effects,
+        )
+
+    def _static_iterable_prefix_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+        entries = self._static_iterable_entries(value)
+        if entries is not None:
+            return entries
+        iter_prefix = self._static_iter_prefix_entries(value)
+        if iter_prefix is not None:
+            return iter_prefix
+        return self._static_list_prefix_entries(value)
+
+    def _static_iterable_prefix_tail_child_facts(
+        self,
+        value: AbstractValue,
+    ) -> tuple[frozenset[str], frozenset[str]] | None:
+        return self._static_iter_prefix_tail_child_facts(value) or self._static_list_prefix_tail_child_facts(value)
+
+    def _static_iterable_child_facts_after_prefix(
+        self,
+        value: AbstractValue,
+        prefix_entries: tuple[AbstractValue, ...],
+        consumed_prefix_count: int,
+        env: TypeEnv | None = None,
+    ) -> tuple[frozenset[str], frozenset[str]]:
+        tail_entries = prefix_entries[consumed_prefix_count:]
+        local_refs = set(self._values_local_ref_targets(tail_entries, env))
+        object_ids = set(self._values_contained_object_ids(tail_entries, env))
+        if self._static_iterable_entries(value) is not None:
+            return frozenset(local_refs), frozenset(object_ids)
+        tail_facts = self._static_iterable_prefix_tail_child_facts(value)
+        if tail_facts is None:
+            tail_facts = (
+                self._iter_element_local_ref_targets(value),
+                self._iter_element_contained_object_ids(value),
+            )
+        tail_local_refs, tail_object_ids = tail_facts
+        local_refs.update(tail_local_refs)
+        object_ids.update(tail_object_ids)
+        return frozenset(local_refs), frozenset(object_ids)
 
     def _static_iterable_len(self, value: AbstractValue) -> int | None:
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -21342,29 +23559,45 @@ class TypeFlowEngine:
                 )
         if typ.kind == TypeKind.DICT:
             entries = self._static_dict_entries(value)
-            if entries is not None and self._static_entries_within_limit(entries):
+            if (
+                entries is not None
+                and not self._static_dict_entries_have_dynamic_remove_marker(entries)
+                and self._static_entries_within_limit(entries)
+            ):
                 key_type = str(typ.args[0])
-                return tuple(AbstractValue.of_type(key_type, const_value=key, origin="dict iter key") for key, _ in entries)
+                return tuple(self._static_dict_entry_key_value(key, key_type, origin="dict iter key") for key, _ in entries)
         if typ.kind == TypeKind.DICT_KEYS:
             entries = self._static_dict_view_entries(value)
-            if entries is not None and self._static_entries_within_limit(entries):
+            if (
+                entries is not None
+                and not self._static_dict_entries_have_dynamic_remove_marker(entries)
+                and self._static_entries_within_limit(entries)
+            ):
                 key_type = str(typ.args[0])
-                return tuple(AbstractValue.of_type(key_type, const_value=key, origin="dict keys iter item") for key, _ in entries)
+                return tuple(self._static_dict_entry_key_value(key, key_type, origin="dict keys iter item") for key, _ in entries)
         if typ.kind == TypeKind.DICT_VALUES:
             entries = self._static_dict_view_entries(value)
-            if entries is not None and self._static_entries_within_limit(entries):
+            if (
+                entries is not None
+                and not self._static_dict_entries_have_dynamic_remove_marker(entries)
+                and self._static_entries_within_limit(entries)
+            ):
                 return tuple(item for _, item in entries)
         if typ.kind == TypeKind.DICT_ITEMS:
             entries = self._static_dict_view_entries(value)
-            if entries is not None and self._static_entries_within_limit(entries):
+            if (
+                entries is not None
+                and not self._static_dict_entries_have_dynamic_remove_marker(entries)
+                and self._static_entries_within_limit(entries)
+            ):
                 key_type = str(typ.args[0])
                 value_type = str(typ.args[1])
                 return tuple(
                     AbstractValue.of_type(
                         f"tuple[{key_type}, {value_type}]",
-                        const_value=self._tuple_const_from_values(
-                            (AbstractValue.of_type(key_type, const_value=key, origin="dict item key"), item)
-                        ),
+                        local_ref_targets=item.local_ref_targets,
+                        contained_object_ids=item.object_ids | item.contained_object_ids,
+                        const_value=self._tuple_const_from_values((self._static_dict_entry_key_value(key, key_type, origin="dict item key"), item)),
                         origin="dict items iter item",
                     )
                     for key, item in entries
@@ -21377,6 +23610,148 @@ class TypeFlowEngine:
                     return None
                 return tuple(AbstractValue.of_type("int64", const_value=item, origin="range iter item") for item in range(*bounds))
         return None
+
+    def _static_dict_entry_key_value(self, key: object, key_storage_type: str, *, origin: str) -> AbstractValue:
+        if _is_dynamic_dict_key_marker(key):
+            key_set = _dynamic_dict_key_type_set(key)
+            if key_set.is_top or key_set.is_bottom:
+                key_set = TypeSet.from_iterable(type_members_from_storage_type(key_storage_type))
+            return AbstractValue.from_type_set(key_set, storage_type=key_storage_type, origin=origin)
+        return AbstractValue.of_type(key_storage_type, const_value=key, origin=origin)
+
+    def _static_dict_entries_have_dynamic_remove_marker(self, entries: tuple[tuple[object, AbstractValue], ...]) -> bool:
+        return any(_is_dynamic_dict_remove_key_marker(key) for key, _ in entries)
+
+    def _static_dict_remove_marker_may_affect_entry(self, marker_key: object, entry_key: object) -> bool:
+        if not _is_dynamic_dict_remove_key_marker(marker_key):
+            return False
+        marker_static_key = _dynamic_dict_marker_static_key(marker_key)
+        if marker_static_key is not UNKNOWN_CONST:
+            marker_type = TypeSet.of(literal_type(marker_static_key))
+            if _is_dynamic_dict_key_marker(entry_key):
+                return self._type_sets_may_overlap(_dynamic_dict_key_type_set(entry_key), marker_type)
+            return entry_key == marker_static_key
+        entry_type = _dynamic_dict_key_type_set(entry_key) if _is_dynamic_dict_key_marker(entry_key) else TypeSet.of(literal_type(entry_key))
+        return self._type_sets_may_overlap(_dynamic_dict_key_type_set(marker_key), entry_type)
+
+    def _static_dict_remove_marker_may_affect_any_entry(
+        self,
+        marker_key: object,
+        entries: tuple[tuple[object, AbstractValue], ...],
+    ) -> bool:
+        return any(
+            not _is_dynamic_dict_remove_key_marker(entry_key)
+            and self._static_dict_remove_marker_may_affect_entry(marker_key, entry_key)
+            for entry_key, _ in entries
+        )
+
+    def _static_dict_entry_may_be_absent_from_remove_markers(
+        self,
+        entry_key: object,
+        remove_entries: tuple[tuple[object, AbstractValue], ...],
+    ) -> bool:
+        return any(self._static_dict_remove_marker_may_affect_entry(marker_key, entry_key) for marker_key, _ in remove_entries)
+
+    def _static_dict_popitem_updated_entries(
+        self,
+        entries: tuple[tuple[object, AbstractValue], ...],
+    ) -> tuple[tuple[object, AbstractValue], ...]:
+        if not entries:
+            return entries
+        trailing_start = len(entries)
+        while trailing_start > 0 and _is_dynamic_dict_remove_key_marker(entries[trailing_start - 1][0]):
+            trailing_start -= 1
+        if trailing_start == len(entries):
+            return entries[:-1]
+        base_entries = entries[:trailing_start]
+        trailing_remove_entries = entries[trailing_start:]
+        if not base_entries:
+            return ()
+
+        updated_base = base_entries[:-1]
+        retained_remove_entries = tuple(
+            (marker_key, marker_value)
+            for marker_key, marker_value in trailing_remove_entries
+            if self._static_dict_remove_marker_may_affect_any_entry(marker_key, updated_base)
+        )
+
+        maybe_popped_entries: list[tuple[object, AbstractValue]] = []
+        later_entries_may_be_absent = self._static_dict_entry_may_be_absent_from_remove_markers(
+            base_entries[-1][0],
+            trailing_remove_entries,
+        )
+        for entry_key, entry_value in reversed(updated_base):
+            if not later_entries_may_be_absent:
+                break
+            if not _is_dynamic_dict_key_marker(entry_key) and _is_static_dict_key(entry_key):
+                maybe_popped_entries.append((_dynamic_dict_remove_key_marker(entry_value, entry_key), entry_value))
+            later_entries_may_be_absent = self._static_dict_entry_may_be_absent_from_remove_markers(
+                entry_key,
+                trailing_remove_entries,
+            )
+
+        return _normalize_static_dict_entries((*updated_base, *retained_remove_entries, *reversed(maybe_popped_entries)))
+
+    def _apply_static_dict_update_entries(
+        self,
+        target_entries: tuple[tuple[object, AbstractValue], ...],
+        update_entries: tuple[tuple[object, AbstractValue], ...],
+    ) -> tuple[tuple[object, AbstractValue], ...]:
+        if not self._static_dict_entries_have_dynamic_remove_marker(update_entries):
+            updated = target_entries
+            for update_key, update_value in update_entries:
+                if _is_dynamic_dict_key_marker(update_key):
+                    updated = _normalize_static_dict_entries((*updated, (update_key, update_value)))
+                    continue
+                updated = tuple((key, item) for key, item in updated if key != update_key)
+                updated = (*updated, (update_key, update_value))
+            return updated
+
+        updated = target_entries
+        remove_types = tuple(
+            _dynamic_dict_key_type_set(key)
+            for key, _ in update_entries
+            if _is_dynamic_dict_remove_key_marker(key)
+        )
+        dynamic_possible_writes: list[tuple[object, AbstractValue]] = []
+        for update_key, update_value in update_entries:
+            if _is_dynamic_dict_remove_key_marker(update_key):
+                continue
+            if _is_dynamic_dict_key_marker(update_key):
+                updated = _normalize_static_dict_entries((*updated, (update_key, update_value)))
+                continue
+            update_key_type = TypeSet.of(literal_type(update_key))
+            maybe_absent = any(self._type_sets_may_overlap(update_key_type, remove_type) for remove_type in remove_types)
+            if not maybe_absent:
+                updated = tuple((key, item) for key, item in updated if key != update_key)
+                updated = (*updated, (update_key, update_value))
+                continue
+            existing_value = None
+            for key, item in reversed(updated):
+                if key == update_key:
+                    existing_value = item
+                    break
+            if existing_value is not None:
+                joined = existing_value.join(update_value, max_members=self.max_variant_members)
+                updated = tuple((key, item) for key, item in updated if key != update_key)
+                updated = (*updated, (update_key, joined.with_type_set(joined.type_set, origin="dict.update maybe overwrite value")))
+            else:
+                updated = (*updated, (update_key, update_value))
+                updated = _normalize_static_dict_entries(
+                    (
+                        *updated,
+                        (
+                            _dynamic_dict_remove_key_marker(
+                                AbstractValue.of_type(literal_type(update_key), origin="dict.update maybe source key"),
+                                static_key=update_key,
+                            ),
+                            update_value,
+                        ),
+                    )
+                )
+        if dynamic_possible_writes:
+            updated = _normalize_static_dict_entries((*updated, *dynamic_possible_writes))
+        return updated
 
     def _static_entries_within_limit(self, entries: tuple[object, ...] | None) -> bool:
         return entries is not None and len(entries) <= self.max_static_iter_entries
@@ -21408,7 +23783,16 @@ class TypeFlowEngine:
 
     def _static_range_search_result(self, name: str, receiver: AbstractValue, target: AbstractValue) -> int | object | None:
         bounds = self._static_range_bounds(receiver)
-        if bounds is None or not isinstance(target.const_value, int) or isinstance(target.const_value, bool):
+        if bounds is None:
+            return None
+        if target.const_value is UNKNOWN_CONST:
+            if not self._type_set_assignable_to(target.type_set, "int64"):
+                return None
+            empty = len(range(*bounds)) == 0
+            if not empty:
+                return None
+            return 0 if name == "count" else _STATIC_SEARCH_MISSING
+        if not isinstance(target.const_value, int) or isinstance(target.const_value, bool):
             return None
         value = target.const_value
         if value not in range(*bounds):
@@ -21494,28 +23878,26 @@ class TypeFlowEngine:
             ordered_exprs = self._complete_call_exprs(function.params, arg_exprs, ())
             if ordered is None:
                 continue
-            narrowed_args = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
-            if narrowed_args is None:
-                continue
-            specialized = self._specialize_function(function, narrowed_args)
-            self._record_generic_specialization(function, specialized, narrowed_args)
-            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
-                continue
-            key = self._function_key(specialized, narrowed_args)
-            summary = self._summaries.get(key)
-            if summary is None:
-                self._infer_function_candidate(function, narrowed_args)
+            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, env):
+                specialized = self._specialize_function(function, narrowed_args)
+                self._record_generic_specialization(function, specialized, narrowed_args)
+                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                    continue
+                key = self._function_key(specialized, narrowed_args)
                 summary = self._summaries.get(key)
-            if summary is not None:
-                branch = self._apply_summary_effects(
-                    summary,
-                    ordered_exprs or arg_exprs,
-                    narrowed_args,
-                    env,
-                    materialization_site=call_site,
-                )
-                current = current.join(branch, max_members=self.max_variant_members)
-                matched = True
+                if summary is None:
+                    self._infer_function_candidate(function, narrowed_args)
+                    summary = self._summaries.get(key)
+                if summary is not None:
+                    branch = self._apply_summary_effects(
+                        summary,
+                        ordered_exprs or arg_exprs,
+                        narrowed_args,
+                        env,
+                        materialization_site=call_site,
+                    )
+                    current = current.join(branch, max_members=self.max_variant_members)
+                    matched = True
         return current if matched else env
 
     def _apply_builtin_call_effects(
@@ -21919,28 +24301,26 @@ class TypeFlowEngine:
             ordered_exprs = self._complete_call_exprs(function.params, positional_exprs, kwarg_exprs)
             if ordered is None or ordered_exprs is None:
                 continue
-            narrowed_args = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
-            if narrowed_args is None:
-                continue
-            specialized = self._specialize_function(function, narrowed_args)
-            self._record_generic_specialization(function, specialized, narrowed_args)
-            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
-                continue
-            key = self._function_key(specialized, narrowed_args)
-            summary = self._summaries.get(key)
-            if summary is None:
-                self._infer_function_candidate(function, narrowed_args)
+            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, env):
+                specialized = self._specialize_function(function, narrowed_args)
+                self._record_generic_specialization(function, specialized, narrowed_args)
+                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                    continue
+                key = self._function_key(specialized, narrowed_args)
                 summary = self._summaries.get(key)
-            if summary is not None:
-                branch = self._apply_summary_effects(
-                    summary,
-                    ordered_exprs,
-                    narrowed_args,
-                    env,
-                    materialization_site=call_site,
-                )
-                current = current.join(branch, max_members=self.max_variant_members)
-                matched = True
+                if summary is None:
+                    self._infer_function_candidate(function, narrowed_args)
+                    summary = self._summaries.get(key)
+                if summary is not None:
+                    branch = self._apply_summary_effects(
+                        summary,
+                        ordered_exprs,
+                        narrowed_args,
+                        env,
+                        materialization_site=call_site,
+                    )
+                    current = current.join(branch, max_members=self.max_variant_members)
+                    matched = True
         return current if matched else env
 
     def _apply_unknown_external_call_effects(
@@ -22054,35 +24434,33 @@ class TypeFlowEngine:
                         ordered_exprs = self._complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
                         if ordered is None or ordered_exprs is None:
                             continue
-                        narrowed_args = self._narrow_or_bind_args_for_params(method, ordered, ordered_exprs, env)
-                        if narrowed_args is None:
-                            continue
-                        specialized = self._specialize_function(method, narrowed_args)
-                        self._record_generic_specialization(
-                            method,
-                            specialized,
-                            narrowed_args,
-                            owner_name=self._method_specialization_owner(method_owner, method),
-                        )
-                        key = self._method_key(method_owner, specialized, narrowed_args)
-                        summary = self._summaries.get(key)
-                        if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
-                            continue
-                        if summary is None:
-                            self._solve_static_method_summary(method_owner, specialized, narrowed_args)
+                        for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                            specialized = self._specialize_function(method, narrowed_args)
+                            self._record_generic_specialization(
+                                method,
+                                specialized,
+                                narrowed_args,
+                                owner_name=self._method_specialization_owner(method_owner, method),
+                            )
+                            key = self._method_key(method_owner, specialized, narrowed_args)
                             summary = self._summaries.get(key)
-                        if summary is None:
-                            continue
-                        branch = self._apply_summary_effects(
-                            summary,
-                            ordered_exprs,
-                            narrowed_args,
-                            env,
-                            materialization_site=call_site,
-                        )
-                        current = current.join(branch, max_members=self.max_variant_members)
-                        matched = True
-                        layer_matched = True
+                            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                                continue
+                            if summary is None:
+                                self._solve_static_method_summary(method_owner, specialized, narrowed_args)
+                                summary = self._summaries.get(key)
+                            if summary is None:
+                                continue
+                            branch = self._apply_summary_effects(
+                                summary,
+                                ordered_exprs,
+                                narrowed_args,
+                                env,
+                                materialization_site=call_site,
+                            )
+                            current = current.join(branch, max_members=self.max_variant_members)
+                            matched = True
+                            layer_matched = True
                     if layer_matched:
                         break
         return current if matched else env
@@ -22272,34 +24650,32 @@ class TypeFlowEngine:
                             ordered_exprs = self._complete_call_exprs(method.params, arg_exprs[1:], ())
                             if ordered is None or ordered_exprs is None:
                                 continue
-                            narrowed_args = self._narrow_or_bind_args_for_params(method, ordered, ordered_exprs, env)
-                            if narrowed_args is None:
-                                continue
-                            specialized = self._specialize_function(method, narrowed_args)
-                            self._record_generic_specialization(
-                                method,
-                                specialized,
-                                narrowed_args,
-                                owner_name=self._method_specialization_owner(method_owner, method),
-                            )
-                            key = self._method_key(method_owner, specialized, narrowed_args)
-                            summary = self._summaries.get(key)
-                            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
-                                continue
-                            if summary is None:
-                                self._solve_static_method_summary(method_owner, specialized, narrowed_args)
-                                summary = self._summaries.get(key)
-                            if summary is not None:
-                                branch = self._apply_summary_effects(
-                                    summary,
-                                    ordered_exprs,
+                            for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                                specialized = self._specialize_function(method, narrowed_args)
+                                self._record_generic_specialization(
+                                    method,
+                                    specialized,
                                     narrowed_args,
-                                    env,
-                                    materialization_site=call_site,
+                                    owner_name=self._method_specialization_owner(method_owner, method),
                                 )
-                                current = current.join(branch, max_members=self.max_variant_members)
-                                matched = True
-                                layer_matched = True
+                                key = self._method_key(method_owner, specialized, narrowed_args)
+                                summary = self._summaries.get(key)
+                                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                                    continue
+                                if summary is None:
+                                    self._solve_static_method_summary(method_owner, specialized, narrowed_args)
+                                    summary = self._summaries.get(key)
+                                if summary is not None:
+                                    branch = self._apply_summary_effects(
+                                        summary,
+                                        ordered_exprs,
+                                        narrowed_args,
+                                        env,
+                                        materialization_site=call_site,
+                                    )
+                                    current = current.join(branch, max_members=self.max_variant_members)
+                                    matched = True
+                                    layer_matched = True
                             continue
                         ordered_tail = self._complete_call_args(method.params[1:], args[1:], (), env)
                         ordered_tail_exprs = self._complete_call_exprs(method.params[1:], arg_exprs[1:], ())
@@ -22308,7 +24684,7 @@ class TypeFlowEngine:
                         dispatch_receiver = receiver.with_type_set(TypeSet.of(typ), origin=f"method effects {typ}")
                         if self._is_interface_type(typ):
                             dispatch_receiver = receiver.with_type_set(TypeSet.of(class_def.name), origin=f"interface method effects {typ}")
-                        prepared = self._prepare_method_call(
+                        prepared_candidates = self._prepare_method_call_candidates(
                             method,
                             dispatch_receiver,
                             ordered_tail,
@@ -22316,34 +24692,32 @@ class TypeFlowEngine:
                             env,
                             class_def=method_owner,
                         )
-                        if prepared is None:
-                            continue
-                        specialized, narrowed_receiver, narrowed_tail = prepared
-                        call_args = [narrowed_receiver, *narrowed_tail]
-                        call_exprs = (arg_exprs[0], *ordered_tail_exprs)
-                        key = FunctionKey(
-                            name=f"{method_owner.name}.{specialized.name}",
-                            arg_storage_types=self._arg_storage_signature(call_args),
-                            module=specialized.module,
-                            param_signature=tuple(param.annotation for param in specialized.params),
-                        )
-                        summary = self._summaries.get(key)
-                        if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
-                            continue
-                        if summary is None:
-                            self._solve_method_summary(method_owner, specialized, narrowed_receiver, narrowed_tail)
-                            summary = self._summaries.get(key)
-                        if summary is not None:
-                            branch = self._apply_summary_effects(
-                                summary,
-                                call_exprs,
-                                call_args,
-                                env,
-                                materialization_site=call_site,
+                        for specialized, narrowed_receiver, narrowed_tail in prepared_candidates:
+                            call_args = [narrowed_receiver, *narrowed_tail]
+                            call_exprs = (arg_exprs[0], *ordered_tail_exprs)
+                            key = FunctionKey(
+                                name=f"{method_owner.name}.{specialized.name}",
+                                arg_storage_types=self._arg_storage_signature(call_args),
+                                module=specialized.module,
+                                param_signature=tuple(param.annotation for param in specialized.params),
                             )
-                            current = current.join(branch, max_members=self.max_variant_members)
-                            matched = True
-                            layer_matched = True
+                            summary = self._summaries.get(key)
+                            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                                continue
+                            if summary is None:
+                                self._solve_method_summary(method_owner, specialized, narrowed_receiver, narrowed_tail)
+                                summary = self._summaries.get(key)
+                            if summary is not None:
+                                branch = self._apply_summary_effects(
+                                    summary,
+                                    call_exprs,
+                                    call_args,
+                                    env,
+                                    materialization_site=call_site,
+                                )
+                                current = current.join(branch, max_members=self.max_variant_members)
+                                matched = True
+                                layer_matched = True
                     if layer_matched:
                         break
         return current if matched else env
@@ -22498,6 +24872,12 @@ class TypeFlowEngine:
                         branch,
                         extra_values=self._builtin_mutation_written_values(expr.method_name, member_builtin_args),
                     )
+                    branch = self._update_static_builtin_method_fact(
+                        expr,
+                        member_receiver,
+                        member_builtin_args,
+                        branch,
+                    )
                 else:
                     branch = self._apply_builtin_readonly_method_effects(
                         expr.method_name,
@@ -22521,34 +24901,32 @@ class TypeFlowEngine:
                             ordered_exprs = self._complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
                             if ordered is None or ordered_exprs is None:
                                 continue
-                            narrowed_args = self._narrow_or_bind_args_for_params(method, ordered, ordered_exprs, env)
-                            if narrowed_args is None:
-                                continue
-                            specialized = self._specialize_function(method, narrowed_args)
-                            self._record_generic_specialization(
-                                method,
-                                specialized,
-                                narrowed_args,
-                                owner_name=self._method_specialization_owner(method_owner, method),
-                            )
-                            key = self._method_key(method_owner, specialized, narrowed_args)
-                            summary = self._summaries.get(key)
-                            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
-                                continue
-                            if summary is None:
-                                self._solve_static_method_summary(method_owner, specialized, narrowed_args)
-                                summary = self._summaries.get(key)
-                            if summary is not None:
-                                branch = self._apply_summary_effects(
-                                    summary,
-                                    ordered_exprs,
+                            for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                                specialized = self._specialize_function(method, narrowed_args)
+                                self._record_generic_specialization(
+                                    method,
+                                    specialized,
                                     narrowed_args,
-                                    env,
-                                    materialization_site=call_site,
+                                    owner_name=self._method_specialization_owner(method_owner, method),
                                 )
-                                current = current.join(branch, max_members=self.max_variant_members)
-                                matched = True
-                                layer_matched = True
+                                key = self._method_key(method_owner, specialized, narrowed_args)
+                                summary = self._summaries.get(key)
+                                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                                    continue
+                                if summary is None:
+                                    self._solve_static_method_summary(method_owner, specialized, narrowed_args)
+                                    summary = self._summaries.get(key)
+                                if summary is not None:
+                                    branch = self._apply_summary_effects(
+                                        summary,
+                                        ordered_exprs,
+                                        narrowed_args,
+                                        env,
+                                        materialization_site=call_site,
+                                    )
+                                    current = current.join(branch, max_members=self.max_variant_members)
+                                    matched = True
+                                    layer_matched = True
                             continue
                         ordered_tail = self._complete_call_args(method.params[1:], args[1:], kwargs, env)
                         ordered_tail_exprs = self._complete_call_exprs(method.params[1:], positional_exprs, kwarg_exprs)
@@ -22557,7 +24935,7 @@ class TypeFlowEngine:
                         dispatch_receiver = receiver.with_type_set(TypeSet.of(typ), origin=f"method effects {typ}")
                         if self._is_interface_type(typ):
                             dispatch_receiver = receiver.with_type_set(TypeSet.of(class_def.name), origin=f"interface method effects {typ}")
-                        prepared = self._prepare_method_call(
+                        prepared_candidates = self._prepare_method_call_candidates(
                             method,
                             dispatch_receiver,
                             ordered_tail,
@@ -22565,34 +24943,32 @@ class TypeFlowEngine:
                             env,
                             class_def=method_owner,
                         )
-                        if prepared is None:
-                            continue
-                        specialized, narrowed_receiver, narrowed_tail = prepared
-                        call_args = [narrowed_receiver, *narrowed_tail]
-                        call_exprs = (expr.receiver, *ordered_tail_exprs)
-                        key = FunctionKey(
-                            name=f"{method_owner.name}.{specialized.name}",
-                            arg_storage_types=self._arg_storage_signature(call_args),
-                            module=specialized.module,
-                            param_signature=tuple(param.annotation for param in specialized.params),
-                        )
-                        summary = self._summaries.get(key)
-                        if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
-                            continue
-                        if summary is None:
-                            self._solve_method_summary(method_owner, specialized, narrowed_receiver, narrowed_tail)
-                            summary = self._summaries.get(key)
-                        if summary is not None:
-                            branch = self._apply_summary_effects(
-                                summary,
-                                call_exprs,
-                                call_args,
-                                env,
-                                materialization_site=call_site,
+                        for specialized, narrowed_receiver, narrowed_tail in prepared_candidates:
+                            call_args = [narrowed_receiver, *narrowed_tail]
+                            call_exprs = (expr.receiver, *ordered_tail_exprs)
+                            key = FunctionKey(
+                                name=f"{method_owner.name}.{specialized.name}",
+                                arg_storage_types=self._arg_storage_signature(call_args),
+                                module=specialized.module,
+                                param_signature=tuple(param.annotation for param in specialized.params),
                             )
-                            current = current.join(branch, max_members=self.max_variant_members)
-                            matched = True
-                            layer_matched = True
+                            summary = self._summaries.get(key)
+                            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                                continue
+                            if summary is None:
+                                self._solve_method_summary(method_owner, specialized, narrowed_receiver, narrowed_tail)
+                                summary = self._summaries.get(key)
+                            if summary is not None:
+                                branch = self._apply_summary_effects(
+                                    summary,
+                                    call_exprs,
+                                    call_args,
+                                    env,
+                                    materialization_site=call_site,
+                                )
+                                current = current.join(branch, max_members=self.max_variant_members)
+                                matched = True
+                                layer_matched = True
                     if layer_matched:
                         break
         return current if matched else env
@@ -22655,6 +25031,70 @@ class TypeFlowEngine:
         if member.kind == TypeKind.DICT and len(member.args) == 2:
             return member.args[0], member.args[1]
         return self._dict_constructor_pair_type(member)
+
+    def _static_dict_dynamic_update_entry(
+        self,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        source: AbstractValue,
+        *,
+        require_disjoint: bool = True,
+    ) -> tuple[object, AbstractValue] | None:
+        if source.type_set.is_top or source.type_set.is_bottom:
+            return None
+        key_set = TypeSet.bottom()
+        value_set = TypeSet.bottom()
+        for member in source.type_set.members:
+            update_types = self._dict_update_source_key_value_types(source, member)
+            if update_types is None:
+                return None
+            key_type, value_type = update_types
+            key_set = key_set.join(TypeSet.of(key_type), max_members=self.max_variant_members)
+            value_set = value_set.join(TypeSet.of(value_type), max_members=self.max_variant_members)
+        if key_set.is_bottom or value_set.is_bottom:
+            return None
+        key_value = AbstractValue.from_type_set(
+            key_set,
+            storage_type=key_set.to_storage_type(),
+            origin="dict.update dynamic key",
+        )
+        if require_disjoint and not self._static_dict_dynamic_key_cannot_match(entries, key_value):
+            return None
+        value = AbstractValue.from_type_set(
+            value_set,
+            storage_type=value_set.to_storage_type(),
+            object_ids=source.contained_object_ids,
+            contained_object_ids=source.contained_object_ids,
+            local_ref_targets=source.local_ref_targets,
+            origin="dict.update dynamic value",
+        )
+        return _dynamic_dict_key_marker(key_value), value
+
+    def _static_dict_prefix_update_entries(
+        self,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        source: AbstractValue,
+    ) -> tuple[tuple[object, AbstractValue], ...] | None:
+        prefix = self._static_iterable_prefix_entries(source)
+        if prefix is None:
+            return None
+        updated = entries
+        for entry in prefix:
+            pair = self._static_pair_values(entry)
+            if pair is None:
+                return None
+            key_value, item_value = pair
+            if _is_static_dict_key(key_value.const_value):
+                updated = tuple((key, value) for key, value in updated if key != key_value.const_value)
+                updated = (*updated, (key_value.const_value, item_value))
+                continue
+            if key_value.const_value is UNKNOWN_CONST:
+                updated = _normalize_static_dict_entries((*updated, (_dynamic_dict_key_marker(key_value), item_value)))
+                continue
+            return None
+        dynamic_tail = self._static_dict_dynamic_update_entry(updated, source, require_disjoint=False)
+        if dynamic_tail is None:
+            return None
+        return _normalize_static_dict_entries((*updated, dynamic_tail))
 
     def _dict_update_has_keyword_source(self, args: Sequence[AbstractValue]) -> bool:
         keyword_origins = {"dict.update keyword arguments", "dict.update dynamic keyword arguments"}
@@ -22787,17 +25227,34 @@ class TypeFlowEngine:
         args: list[AbstractValue],
     ) -> None:
         type_params = set(function.type_params)
-        for param, arg in zip(function.params, args, strict=True):
-            param_annotation = self._effective_param_annotation(param, arg)
-            if param_annotation is None:
-                continue
-            if type_params and self._annotation_contains_generic(param_annotation, type_params):
-                continue
-            if not self._value_assignable_to_storage(arg, param_annotation):
+        generic_bindings: dict[str, TypeSet] = {}
+        invariant_generic_bindings: set[str] = set()
+        previous_module = self.current_module
+        if function.module is not None:
+            self.current_module = function.module
+        try:
+            for param, arg in zip(function.params, args, strict=True):
+                param_annotation = self._effective_param_annotation(param, arg)
+                if param_annotation is None:
+                    continue
+                if type_params and self._annotation_contains_generic(param_annotation, type_params):
+                    pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+                    if self._bind_generic_annotation(
+                        pattern,
+                        self._accept_all_arg_type_set(arg),
+                        type_params,
+                        generic_bindings,
+                        invariant_generic_bindings,
+                    ):
+                        continue
+                elif self._value_assignable_to_storage(arg, param_annotation):
+                    continue
                 actual = arg.storage_type or arg.type_set.to_storage_type()
                 raise TypeFlowError(
                     f"{name}(...) callback may receive {actual} but parameter '{param.name}' expects {param_annotation}"
                 )
+        finally:
+            self.current_module = previous_module
 
     def _callable_signature_accepts_all_args(self, typ: TypeKey, args: list[AbstractValue]) -> bool:
         if typ.kind != TypeKind.CALLABLE or not typ.args:
@@ -22805,12 +25262,29 @@ class TypeFlowEngine:
         params = typ.args[:-1]
         if len(params) != len(args):
             return False
+        generic_bindings: dict[str, TypeSet] = {}
+        invariant_generic_bindings: set[str] = set()
         for param_type, arg in zip(params, args, strict=True):
             if self._callable_type_contains_generic(param_type):
-                continue
+                if self._bind_callable_generic_annotation(
+                    param_type,
+                    self._accept_all_arg_type_set(arg),
+                    generic_bindings,
+                    invariant_generic_bindings,
+                ):
+                    continue
+                return False
             if not self._value_assignable_to_storage(arg, str(param_type)):
                 return False
         return True
+
+    def _accept_all_arg_type_set(self, value: AbstractValue) -> TypeSet:
+        if value.storage_type is None:
+            return value.type_set
+        try:
+            return TypeSet.from_iterable(type_members_from_storage_type(value.storage_type))
+        except ValueError:
+            return value.type_set
 
     def _coerce_value_for_static_container_storage(
         self,
@@ -22849,19 +25323,69 @@ class TypeFlowEngine:
                             for item in extension
                         )
                     return self._replace_static_container_facts(expr.receiver, receiver, (*list_entries, *extension), env)
+                dynamic_extension = self._dynamic_entries_from_sized_iterable(args[0], "list.extend")
+                if dynamic_extension is not None:
+                    if list_element_type is not None:
+                        dynamic_extension = tuple(
+                            self._coerce_value_for_static_container_storage(item, list_element_type)
+                            for item in dynamic_extension
+                        )
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        (*list_entries, *dynamic_extension),
+                        env,
+                    )
+                prefix_extension = self._static_iterable_prefix_entries(args[0])
+                if prefix_extension is not None:
+                    if list_element_type is not None:
+                        prefix_extension = tuple(
+                            self._coerce_value_for_static_container_storage(item, list_element_type)
+                            for item in prefix_extension
+                        )
+                    tail_facts = self._static_iterable_prefix_tail_child_facts(args[0])
+                    tail_local_ref_targets, tail_contained_object_ids = tail_facts if tail_facts is not None else (
+                        self._iter_element_local_ref_targets(args[0]),
+                        self._iter_element_contained_object_ids(args[0]),
+                    )
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const(
+                            (*list_entries, *prefix_extension),
+                            tail_local_ref_targets=tail_local_ref_targets,
+                            tail_contained_object_ids=tail_contained_object_ids,
+                            tail_child_facts_known=True,
+                        ),
+                        env,
+                        extra_values=(args[0],),
+                    )
+                tail_local_ref_targets = self._values_local_ref_targets((args[0],), env)
+                tail_contained_object_ids = self._values_contained_object_ids((args[0],), env)
                 return self._replace_static_container_facts(
                     expr.receiver,
                     receiver,
-                    self._list_prefix_const(list_entries),
+                    self._list_prefix_const(
+                        list_entries,
+                        tail_local_ref_targets=tail_local_ref_targets,
+                        tail_contained_object_ids=tail_contained_object_ids,
+                        tail_child_facts_known=True,
+                    ),
                     env,
                     extra_values=(args[0],),
                 )
             if expr.method_name == "insert" and len(args) == 2:
+                item = self._coerce_value_for_static_container_storage(args[1], list_element_type)
                 if not isinstance(args[0].const_value, int):
-                    return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=(args[1],))
+                    if not list_entries and self._type_set_assignable_to(args[0].type_set, "int64"):
+                        return self._replace_static_container_facts(expr.receiver, receiver, (item,), env)
+                    if self._type_set_assignable_to(args[0].type_set, "int64"):
+                        updated = self._dynamic_static_list_insert_entries(list_entries, item)
+                        return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                    return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=(item,))
                 position = self._normalize_list_insert_index(args[0].const_value, len(list_entries))
                 updated = list(list_entries)
-                updated.insert(position, self._coerce_value_for_static_container_storage(args[1], list_element_type))
+                updated.insert(position, item)
                 return self._replace_static_container_facts(expr.receiver, receiver, tuple(updated), env)
             if expr.method_name == "pop":
                 if not list_entries:
@@ -22916,23 +25440,100 @@ class TypeFlowEngine:
                 return self._replace_static_container_facts(
                     expr.receiver,
                     receiver,
-                    self._list_prefix_const(list_prefix),
+                    self._list_prefix_const_preserving_tail(receiver, list_prefix),
                     env,
                     extra_values=(args[0],),
                 )
             if expr.method_name == "pop":
                 if not args:
-                    return self._replace_static_container_facts(expr.receiver, receiver, self._list_prefix_const(list_prefix[:-1]), env)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix[:-1]),
+                        env,
+                    )
                 if len(args) == 1 and isinstance(args[0].const_value, int) and args[0].const_value >= 0:
                     position = args[0].const_value
                     if position < len(list_prefix):
                         updated = list(list_prefix)
                         updated.pop(position)
-                        return self._replace_static_container_facts(expr.receiver, receiver, self._list_prefix_const(updated), env)
+                        return self._replace_static_container_facts(
+                            expr.receiver,
+                            receiver,
+                            self._list_prefix_const_preserving_tail(receiver, updated),
+                            env,
+                        )
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix),
+                        env,
+                    )
+                if len(args) == 1 and isinstance(args[0].const_value, int) and args[0].const_value < 0:
+                    keep = max(0, len(list_prefix) + args[0].const_value)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix[:keep]),
+                        env,
+                    )
+                if len(args) == 1 and self._type_set_assignable_to(args[0].type_set, "int64"):
+                    updated = self._dynamic_static_list_pop_entries(list_prefix)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, updated),
+                        env,
+                    )
                 return self._clear_static_container_facts(expr.receiver, receiver, env)
             if expr.method_name == "insert" and len(args) == 2:
-                return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=(args[1],))
-            if expr.method_name in {"remove", "reverse", "sort"}:
+                list_element_type = self._single_container_element_storage(receiver, TypeKind.LIST)
+                item = self._coerce_value_for_static_container_storage(args[1], list_element_type)
+                if isinstance(args[0].const_value, int) and args[0].const_value >= 0:
+                    position = args[0].const_value
+                    if position <= len(list_prefix):
+                        updated = list(list_prefix)
+                        updated.insert(position, item)
+                        return self._replace_static_container_facts(
+                            expr.receiver,
+                            receiver,
+                            self._list_prefix_const_preserving_tail(receiver, updated),
+                            env,
+                        )
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix),
+                        env,
+                        extra_values=(item,),
+                    )
+                if isinstance(args[0].const_value, int) and args[0].const_value < 0:
+                    keep = max(0, len(list_prefix) + args[0].const_value)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix[:keep]),
+                        env,
+                        extra_values=(item,),
+                    )
+                if self._type_set_assignable_to(args[0].type_set, "int64"):
+                    updated = self._dynamic_list_prefix_insert_entries(list_prefix, item)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, updated),
+                        env,
+                        extra_values=(item,),
+                    )
+                return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=(item,))
+            if expr.method_name == "remove" and len(args) == 1:
+                updated = self._static_list_remove_entries(list_prefix, args[0])
+                if updated is not None:
+                    if not (isinstance(updated, tuple) and len(updated) == 2 and updated[0] == "list_prefix"):
+                        updated = self._list_prefix_const_preserving_tail(receiver, updated)
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                return self._clear_static_container_facts(expr.receiver, receiver, env)
+            if expr.method_name in {"reverse", "sort"}:
                 return self._clear_static_container_facts(expr.receiver, receiver, env)
             if expr.method_name == "clear" and not args:
                 return self._replace_static_container_facts(expr.receiver, receiver, (), env)
@@ -22943,7 +25544,8 @@ class TypeFlowEngine:
                 if expr.method_name == "add" and len(args) == 1:
                     item = self._coerce_value_for_static_container_storage(args[0], set_element_type)
                     if item.const_value is UNKNOWN_CONST:
-                        return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=(item,))
+                        maybe_item = self._static_set_maybe_present_entry(item)
+                        return self._replace_static_container_facts(expr.receiver, receiver, (*set_entries, maybe_item), env)
                     if any(entry.const_value == item.const_value for entry in set_entries):
                         return self._replace_static_container_facts(expr.receiver, receiver, set_entries, env)
                     return self._replace_static_container_facts(expr.receiver, receiver, (*set_entries, item), env)
@@ -22962,9 +25564,7 @@ class TypeFlowEngine:
                         return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=extra_values)
                     return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
                 if expr.method_name in {"remove", "discard"} and len(args) == 1:
-                    if args[0].const_value is UNKNOWN_CONST:
-                        return self._clear_static_container_facts(expr.receiver, receiver, env)
-                    updated = tuple(entry for entry in set_entries if entry.const_value != args[0].const_value)
+                    updated = self._static_set_remove_entries(set_entries, args[0])
                     return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
                 if expr.method_name == "pop" and not args:
                     return self._replace_static_container_facts(
@@ -22986,27 +25586,45 @@ class TypeFlowEngine:
                     if updates is None:
                         updates = self._static_dict_constructor_entries(source)
                     if updates is None:
+                        prefix_updates = self._static_dict_prefix_update_entries(updated, source)
+                        if prefix_updates is not None:
+                            updated = prefix_updates
+                            continue
+                    if updates is None:
+                        dynamic_update = self._static_dict_dynamic_update_entry(updated, source, require_disjoint=False)
+                        if dynamic_update is not None:
+                            updated = _normalize_static_dict_entries((*updated, dynamic_update))
+                            continue
                         return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=args)
-                    replaced_keys = {update_key for update_key, _ in updates}
-                    next_entries = [(key, item) for key, item in updated if key not in replaced_keys]
-                    next_entries.extend(updates)
-                    updated = tuple(next_entries)
+                    updated = self._apply_static_dict_update_entries(updated, updates)
                 return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
             if expr.method_name == "remove" and len(args) == 1 and _is_static_dict_key(args[0].const_value):
                 updated = tuple((key, item) for key, item in dict_entries if key != args[0].const_value)
                 return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "remove" and len(args) == 1 and self._static_dict_dynamic_key_cannot_match(dict_entries, args[0]):
+                return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+            if expr.method_name == "remove" and len(args) == 1:
+                updated = self._static_dict_dynamic_remove_entries(dict_entries, args[0])
+                if updated is not None:
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
             if expr.method_name == "pop" and len(args) in {1, 2}:
                 if not _is_static_dict_key(args[0].const_value):
+                    if self._static_dict_dynamic_key_cannot_match(dict_entries, args[0]):
+                        return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+                    updated = self._static_dict_dynamic_remove_entries(dict_entries, args[0])
+                    if updated is not None:
+                        return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
                     return self._clear_static_container_facts(expr.receiver, receiver, env)
                 updated = tuple((key, item) for key, item in dict_entries if key != args[0].const_value)
                 return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
             if expr.method_name == "popitem" and not args:
-                updated = dict_entries[:-1] if dict_entries else dict_entries
+                updated = self._static_dict_popitem_updated_entries(dict_entries)
                 return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
             if expr.method_name == "setdefault" and len(args) in {1, 2}:
                 default = args[1] if len(args) == 2 else AbstractValue.of_type("NoneType", const_value=None, origin="dict.setdefault default")
                 if not _is_static_dict_key(args[0].const_value):
-                    return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=(default,))
+                    updated = _normalize_static_dict_entries((*dict_entries, (_dynamic_dict_key_marker(args[0]), default)))
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
                 if any(key == args[0].const_value for key, _ in dict_entries):
                     return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
                 return self._replace_static_container_facts(expr.receiver, receiver, (*dict_entries, (args[0].const_value, default)), env)
@@ -23829,8 +26447,7 @@ class TypeFlowEngine:
             ordered = self._complete_call_args(function.params, args, (), env)
             if ordered is None:
                 continue
-            narrowed_args = self._narrow_or_bind_args_for_params(function, ordered, None, None)
-            if narrowed_args is not None:
+            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, None, None):
                 candidates.append((function, narrowed_args))
         if not candidates:
             arg_types = ", ".join(arg.type_set.to_storage_type() for arg in args)
@@ -23866,8 +26483,7 @@ class TypeFlowEngine:
             )
             if ordered is None:
                 continue
-            narrowed_args = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
-            if narrowed_args is not None:
+            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, env):
                 candidates.append((function, narrowed_args))
         if not candidates:
             arg_types = ", ".join(
@@ -23885,6 +26501,117 @@ class TypeFlowEngine:
                 max_members=self.max_variant_members,
             )
         return result
+
+    def _function_call_narrowed_candidates(
+        self,
+        function: FunctionDef,
+        ordered: list[AbstractValue],
+        ordered_exprs: tuple[Expr | None, ...] | None,
+        env: TypeEnv | None,
+    ) -> tuple[list[AbstractValue], ...]:
+        branch_arg_lists = self._generic_invariant_variant_branch_args(function, ordered)
+        if branch_arg_lists:
+            narrowed: list[list[AbstractValue]] = []
+            for branch_args in branch_arg_lists:
+                branch_narrowed = self._narrow_or_bind_args_for_params(function, branch_args, ordered_exprs, env)
+                if branch_narrowed is not None:
+                    narrowed.append(branch_narrowed)
+            return tuple(narrowed)
+        narrowed = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
+        return (narrowed,) if narrowed is not None else ()
+
+    def _generic_invariant_variant_branch_args(
+        self,
+        function: FunctionDef,
+        ordered: list[AbstractValue],
+    ) -> tuple[list[AbstractValue], ...]:
+        if not function.type_params or len(function.params) != len(ordered):
+            return ()
+        type_params = set(function.type_params)
+        previous_module = self.current_module
+        if function.module is not None:
+            self.current_module = function.module
+        try:
+            candidate_sets: list[tuple[AbstractValue, ...]] = []
+            saw_branch = False
+            for param, arg in zip(function.params, ordered, strict=True):
+                param_annotation = self._effective_param_annotation(param, arg)
+                candidates = self._generic_invariant_variant_arg_candidates(
+                    param_annotation,
+                    arg,
+                    type_params,
+                )
+                if candidates is None:
+                    candidate_sets.append((arg,))
+                    continue
+                candidate_sets.append(candidates)
+                saw_branch = saw_branch or len(candidates) > 1
+            if not saw_branch:
+                return ()
+            branch_count = 1
+            for candidates in candidate_sets:
+                branch_count *= len(candidates)
+                if branch_count > self.max_variant_members:
+                    return ()
+            branches: list[list[AbstractValue]] = [[]]
+            for candidates in candidate_sets:
+                branches = [(*prefix, candidate) for prefix in branches for candidate in candidates]
+            return tuple([*branch] for branch in branches)
+        except (TypeFlowError, ValueError):
+            return ()
+        finally:
+            self.current_module = previous_module
+
+    def _generic_invariant_variant_arg_candidates(
+        self,
+        param_annotation: str | None,
+        arg: AbstractValue,
+        type_params: set[str],
+    ) -> tuple[AbstractValue, ...] | None:
+        if param_annotation is None or arg.type_set.is_top or arg.type_set.is_bottom:
+            return None
+        if not self._annotation_contains_generic(param_annotation, type_params):
+            return None
+        pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+        if not self._type_contains_generic_in_invariant_position(pattern, type_params):
+            return None
+        actual_members = self._generic_actual_members(arg.type_set)
+        if len(actual_members) <= 1:
+            return None
+        candidates: list[AbstractValue] = []
+        for member in actual_members:
+            if not self._bind_generic_member(pattern, member, type_params, {}, invariant_context=False):
+                return None
+            candidates.append(
+                replace(
+                    arg.with_type_set(TypeSet.of(member), origin="generic variant branch"),
+                    storage_type=str(member),
+                )
+            )
+        return tuple(candidates)
+
+    def _type_contains_generic_in_invariant_position(
+        self,
+        typ: TypeKey,
+        type_params: set[str],
+        *,
+        invariant_context: bool = False,
+    ) -> bool:
+        if self._generic_name_for_type(typ, type_params) is not None:
+            return invariant_context
+        nested_invariant = invariant_context or typ.kind in {
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.DICT,
+            TypeKind.SET,
+            TypeKind.ARRAY,
+            TypeKind.REF,
+            TypeKind.UREF,
+        }
+        return any(
+            self._type_contains_generic_in_invariant_position(arg, type_params, invariant_context=nested_invariant)
+            for arg in typ.args
+        )
 
     def _complete_call_args(
         self,
@@ -25442,7 +28169,7 @@ class TypeFlowEngine:
             return self._replace_static_container_facts(
                 receiver_expr,
                 receiver,
-                self._list_prefix_const(updated),
+                self._list_prefix_const_preserving_tail(receiver, updated),
                 env,
                 extra_values=(value,),
             )
@@ -25773,6 +28500,19 @@ class TypeFlowEngine:
                 materialization_site=materialization_site,
             )
         if isinstance(const_value, tuple):
+            if len(const_value) in {2, 4} and const_value[0] == "list_prefix" and isinstance(const_value[1], tuple):
+                materialized_entries = self._materialize_summary_const_value(
+                    const_value[1],
+                    key,
+                    args,
+                    env=env,
+                    materialization_site=materialization_site,
+                )
+                if materialized_entries is const_value[1]:
+                    return const_value
+                if len(const_value) == 4:
+                    return (const_value[0], materialized_entries, const_value[2], const_value[3])
+                return (const_value[0], materialized_entries)
             changed = False
             items: list[object] = []
             for item in const_value:
@@ -27528,6 +30268,7 @@ class TypeFlowEngine:
             return None
         type_params = set(function.type_params)
         generic_bindings: dict[str, TypeSet] = {}
+        invariant_generic_bindings: set[str] = set()
         narrowed: list[AbstractValue] = []
         for param, arg in zip(function.params, args, strict=True):
             param_annotation = self._effective_param_annotation(param, arg)
@@ -27536,7 +30277,13 @@ class TypeFlowEngine:
                 continue
             if type_params and self._annotation_contains_generic(param_annotation, type_params):
                 pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
-                if not self._bind_generic_annotation(pattern, arg.type_set, type_params, generic_bindings):
+                if not self._bind_generic_annotation(
+                    pattern,
+                    arg.type_set,
+                    type_params,
+                    generic_bindings,
+                    invariant_generic_bindings,
+                ):
                     return None
                 narrowed.append(arg)
                 continue
@@ -27905,15 +30652,46 @@ class TypeFlowEngine:
         actual: TypeSet,
         type_params: set[str],
         bindings: dict[str, TypeSet],
+        invariant_bindings: set[str] | None = None,
     ) -> bool:
         if actual.is_bottom:
             return True
         if actual.is_top:
             return True
-        for actual_member in actual.members:
-            if not self._bind_generic_member(pattern, actual_member, type_params, bindings, invariant_context=False):
+        merged = dict(bindings)
+        merged_invariant_bindings: set[str] = set(invariant_bindings or ())
+        for actual_member in self._generic_actual_members(actual):
+            trial = dict(bindings)
+            trial_invariant_bindings = set(invariant_bindings or ())
+            if not self._bind_generic_member(
+                pattern,
+                actual_member,
+                type_params,
+                trial,
+                invariant_context=False,
+                invariant_bindings=trial_invariant_bindings,
+            ):
                 return False
+            for name, value in trial.items():
+                merged[name] = (
+                    merged[name].join(value, max_members=self.max_variant_members)
+                    if name in merged
+                    else value
+                )
+            merged_invariant_bindings.update(trial_invariant_bindings)
+        bindings.update(merged)
+        if invariant_bindings is not None:
+            invariant_bindings.update(merged_invariant_bindings)
         return True
+
+    def _generic_actual_members(self, actual: TypeSet) -> tuple[TypeKey, ...]:
+        members: list[TypeKey] = []
+        for member in actual.members:
+            if member.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+                members.extend(member.args)
+            else:
+                members.append(member)
+        return tuple(members)
 
     def _bind_generic_member(
         self,
@@ -27923,14 +30701,21 @@ class TypeFlowEngine:
         bindings: dict[str, TypeSet],
         *,
         invariant_context: bool,
+        invariant_bindings: set[str] | None = None,
     ) -> bool:
         generic_name = self._generic_name_for_type(pattern, type_params)
         if generic_name is not None:
             if self._callable_generic_name(actual) is not None:
                 return True
             value = TypeSet.of(actual)
-            if invariant_context and generic_name in bindings and bindings[generic_name] != value:
+            if (
+                (invariant_context or (invariant_bindings is not None and generic_name in invariant_bindings))
+                and generic_name in bindings
+                and bindings[generic_name] != value
+            ):
                 return False
+            if invariant_context and invariant_bindings is not None:
+                invariant_bindings.add(generic_name)
             bindings[generic_name] = (
                 bindings[generic_name].join(value, max_members=self.max_variant_members)
                 if generic_name in bindings
@@ -27940,8 +30725,18 @@ class TypeFlowEngine:
         if pattern.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
             for option in pattern.args:
                 trial = dict(bindings)
-                if self._bind_generic_member(option, actual, type_params, trial, invariant_context=invariant_context):
+                trial_invariant_bindings = set(invariant_bindings or ())
+                if self._bind_generic_member(
+                    option,
+                    actual,
+                    type_params,
+                    trial,
+                    invariant_context=invariant_context,
+                    invariant_bindings=trial_invariant_bindings,
+                ):
                     bindings.update(trial)
+                    if invariant_bindings is not None:
+                        invariant_bindings.update(trial_invariant_bindings)
                     return True
             return False
         if pattern.args:
@@ -27963,6 +30758,7 @@ class TypeFlowEngine:
                     type_params,
                     bindings,
                     invariant_context=nested_invariant,
+                    invariant_bindings=invariant_bindings,
                 ):
                     return False
             return True
@@ -28782,7 +31578,7 @@ class TypeFlowEngine:
         expected_params = expected_type.args[:-1]
         bindings: dict[str, TypeSet] = {}
         for actual_param, expected_param in zip(actual_params, expected_params, strict=True):
-            if not self._bind_callable_generic_member(actual_param, expected_param, bindings):
+            if not self._bind_callable_generic_member(actual_param, expected_param, bindings, invariant_context=False):
                 return False
         actual_return = actual_type.args[-1]
         if self._callable_type_contains_generic(actual_return):
@@ -28867,6 +31663,18 @@ class TypeFlowEngine:
                     initialized=binding.initialized,
                 )
         return widened
+
+    def _widening_changes_user_visible_env(self, before: TypeEnv, after: TypeEnv) -> bool:
+        return self._env_without_binding_versions(before) != self._env_without_binding_versions(after)
+
+    def _env_without_binding_versions(self, env: TypeEnv) -> TypeEnv:
+        if not env.reachable:
+            return env
+        bindings = {
+            name: replace(binding, version=0) if binding.version else binding
+            for name, binding in env.bindings.items()
+        }
+        return replace(env, bindings=bindings)
 
     def _widen_bound_for_binding(self, binding: BindingFact) -> TypeKey | None:
         storage_type = binding.declared_type or binding.storage_type
@@ -29440,10 +32248,24 @@ class TypeFlowEngine:
         for typ in iterator.type_set.members:
             if typ.kind == TypeKind.ITER and typ.args:
                 entries = self._static_iter_entries(iterator)
-                if entries is None or not entries:
-                    return True
-                saw_applicable = True
-                continue
+                if entries is not None:
+                    if not entries:
+                        return True
+                    saw_applicable = True
+                    continue
+                prefix_entries = self._static_iter_prefix_entries(iterator)
+                if prefix_entries is not None:
+                    if not prefix_entries:
+                        return True
+                    saw_applicable = True
+                    continue
+                length = self._static_iter_len_value(iterator)
+                if length is not None:
+                    if length <= 0:
+                        return True
+                    saw_applicable = True
+                    continue
+                return True
             narrowed_iterator = iterator.with_type_set(TypeSet.of(typ), origin="iterator __next__ receiver")
             dispatch_receiver = self._read_ref_like_value(narrowed_iterator)
             for dispatch_type in dispatch_receiver.type_set.members:
@@ -29515,8 +32337,36 @@ class TypeFlowEngine:
 
     def _lazy_iterator_next_may_raise_stop_iteration(self, iterator: AbstractValue, env: TypeEnv | None) -> bool:
         entries = self._static_iter_entries(iterator)
+        if entries is None:
+            entries = self._static_iter_prefix_entries(iterator)
         if entries is None or not entries:
             return True
+        if iterator.lazy_iterator_effects:
+            current = env or TypeEnv()
+            for effect in iterator.lazy_iterator_effects:
+                batch = self._lazy_iterator_current_arg_group_batch(effect)
+                if effect.arg_group_batches:
+                    if self._apply_lazy_iterator_effect_batch(
+                        Literal(0),
+                        effect,
+                        current,
+                        batch,
+                        next_source=True,
+                        stop_iteration_only=True,
+                    ).reachable:
+                        return True
+                    continue
+                callback_args = effect.arg_groups[0] if effect.arg_groups else None
+                if self._apply_lazy_iterator_effect(
+                    Literal(0),
+                    effect,
+                    current,
+                    callback_args=callback_args,
+                    next_source=True,
+                    stop_iteration_only=True,
+                ).reachable:
+                    return True
+            return False
         return self._iterable_consumption_may_raise_stop_iteration(iterator, env)
 
     def _apply_lazy_iterator_next_effects(
@@ -29558,6 +32408,20 @@ class TypeFlowEngine:
                     batch,
                     next_source=True,
                 )
+            if effect.pending_arg_groups:
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    env,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                return self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                )
             entries = self._lazy_iterator_current_arg_groups(effect)
             if effect.arg_groups and not entries:
                 return env
@@ -29580,6 +32444,31 @@ class TypeFlowEngine:
                 next_source=True,
                 stop_iteration_only=True,
             )
+            return branch if branch.reachable else env
+        if effect.pending_arg_groups:
+            branch = self._apply_lazy_iterator_effect_batch(
+                iterator_expr,
+                effect,
+                env,
+                effect.pending_arg_groups,
+                next_source=True,
+                stop_iteration_only=True,
+            )
+            prefix = self._apply_lazy_iterator_effect_batch(
+                iterator_expr,
+                effect,
+                env,
+                effect.pending_arg_groups,
+                next_source=True,
+            )
+            tail_branch = self._apply_lazy_iterator_effect(
+                iterator_expr,
+                self._lazy_iterator_effect_after_pending_groups(effect),
+                prefix,
+                next_source=True,
+                stop_iteration_only=True,
+            )
+            branch = branch.join(tail_branch, max_members=self.max_variant_members)
             return branch if branch.reachable else env
         if effect.stop_arg_groups:
             branch = self._apply_lazy_iterator_effect_batch(
@@ -29616,6 +32505,16 @@ class TypeFlowEngine:
                 branch = branch.join(effect_branch, max_members=self.max_variant_members)
         return branch if branch.reachable else env
 
+    def _lazy_iterator_effect_after_pending_groups(self, effect: LazyIteratorEffect) -> LazyIteratorEffect:
+        if not effect.pending_arg_groups:
+            return effect
+        drop = len(effect.pending_arg_groups)
+        return replace(
+            effect,
+            arg_groups=effect.arg_groups[drop:] if effect.arg_groups else (),
+            pending_arg_groups=(),
+        )
+
     def _lazy_iterator_current_arg_groups(self, effect: LazyIteratorEffect) -> tuple[tuple[AbstractValue, ...], ...]:
         return effect.arg_groups
 
@@ -29644,7 +32543,7 @@ class TypeFlowEngine:
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
-            if effect.arg_group_batches or effect.arg_groups:
+            if effect.arg_group_batches or effect.arg_groups or effect.pending_arg_groups:
                 saw_static_cursor = True
             prefix = env
             for batch in self._lazy_iterator_remaining_arg_group_batches(effect):
@@ -29656,6 +32555,21 @@ class TypeFlowEngine:
                     next_source=True,
                 )
                 branch = branch.join(prefix, max_members=self.max_variant_members)
+            if effect.pending_arg_groups:
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                tail = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                )
+                branch = branch.join(tail, max_members=self.max_variant_members)
         if not saw_static_cursor:
             return self._apply_lazy_iterator_next_effects(iterator_expr, iterator, env)
         return branch
@@ -29670,7 +32584,7 @@ class TypeFlowEngine:
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
             batches = self._lazy_iterator_all_arg_group_batches(effect)
-            if batches:
+            if batches or effect.pending_arg_groups:
                 saw_static_cursor = True
             prefix = env
             for batch in batches:
@@ -29682,6 +32596,21 @@ class TypeFlowEngine:
                     next_source=True,
                 )
                 branch = branch.join(prefix, max_members=self.max_variant_members)
+            if effect.pending_arg_groups:
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                tail = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                )
+                branch = branch.join(tail, max_members=self.max_variant_members)
         if not saw_static_cursor:
             return self._apply_lazy_iterator_next_effects(iterator_expr, iterator, env)
         return branch
@@ -29695,7 +32624,7 @@ class TypeFlowEngine:
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
-            if effect.arg_group_batches or effect.arg_groups or effect.stop_arg_groups:
+            if effect.arg_group_batches or effect.arg_groups or effect.pending_arg_groups or effect.stop_arg_groups:
                 saw_static_cursor = True
             prefix = env
             for batch in self._lazy_iterator_remaining_arg_group_batches(effect):
@@ -29716,6 +32645,33 @@ class TypeFlowEngine:
                     batch,
                     next_source=True,
                 )
+            if effect.pending_arg_groups:
+                stopped = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if stopped.reachable:
+                    branch = branch.join(stopped, max_members=self.max_variant_members)
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                tail_stopped = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if tail_stopped.reachable:
+                    branch = branch.join(tail_stopped, max_members=self.max_variant_members)
             if effect.stop_arg_groups:
                 stopped = self._apply_lazy_iterator_effect_batch(
                     iterator_expr,
@@ -29754,7 +32710,7 @@ class TypeFlowEngine:
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
             batches = self._lazy_iterator_all_arg_group_batches(effect)
-            if batches or effect.stop_arg_groups:
+            if batches or effect.pending_arg_groups or effect.stop_arg_groups:
                 saw_static_cursor = True
             prefix = env
             for batch in batches:
@@ -29775,6 +32731,33 @@ class TypeFlowEngine:
                     batch,
                     next_source=True,
                 )
+            if effect.pending_arg_groups:
+                stopped = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if stopped.reachable:
+                    branch = branch.join(stopped, max_members=self.max_variant_members)
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                tail_stopped = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if tail_stopped.reachable:
+                    branch = branch.join(tail_stopped, max_members=self.max_variant_members)
             if effect.stop_arg_groups:
                 stopped = self._apply_lazy_iterator_effect_batch(
                     iterator_expr,
@@ -30348,8 +33331,12 @@ class TypeFlowEngine:
         if not self._can_rewrite_static_iterator_cursor(iterator):
             return None
         entries = self._static_iter_entries(iterator)
+        prefix_mode = False
         if entries is None:
-            return None
+            entries = self._static_iter_prefix_entries(iterator)
+            if entries is None:
+                return None
+            prefix_mode = True
         plans = self._lazy_iterator_static_bool_reduction_plans(name, entries, len(entries))
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
@@ -30360,11 +33347,15 @@ class TypeFlowEngine:
             current = self._apply_bool_like_value_sequence_effects(entries[:count], env)
             consumed = len(entries) if include_exhaustion else count
             remaining = entries[consumed:]
-            updated = replace(
-                iterator,
-                const_value=("iter_static", remaining),
-                local_ref_targets=self._values_local_ref_targets(remaining),
-                contained_object_ids=self._values_contained_object_ids(remaining),
+            updated = (
+                self._replace_iter_prefix_value(iterator, remaining)
+                if prefix_mode
+                else replace(
+                    iterator,
+                    const_value=("iter_static", remaining),
+                    local_ref_targets=self._values_local_ref_targets(remaining),
+                    contained_object_ids=self._values_contained_object_ids(remaining),
+                )
             )
             branch = branch.join(
                 self._assign_static_iterator_expr(iterator_expr, updated, current),
@@ -30473,6 +33464,10 @@ class TypeFlowEngine:
         if not iterator.lazy_iterator_effects:
             return env
         entries = self._static_iter_entries(iterator)
+        prefix_mode = False
+        if entries is None:
+            entries = self._static_iter_prefix_entries(iterator)
+            prefix_mode = entries is not None
         current = TypeEnv.unreachable()
         for effect in iterator.lazy_iterator_effects:
             branch = self._apply_lazy_iterator_static_bool_reduction_effect(
@@ -30482,6 +33477,7 @@ class TypeFlowEngine:
                 effect,
                 env,
                 entries,
+                prefix_mode=prefix_mode,
                 stop_iteration_only=stop_iteration_only,
             )
             if not branch.reachable:
@@ -30503,6 +33499,7 @@ class TypeFlowEngine:
         env: TypeEnv,
         entries: tuple[AbstractValue, ...] | None,
         *,
+        prefix_mode: bool = False,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         batches = self._lazy_iterator_all_arg_group_batches(effect)
@@ -30545,26 +33542,57 @@ class TypeFlowEngine:
                     effect.stop_arg_groups,
                     next_source=True,
                 )
+            if include_exhaustion and prefix_mode and effect.pending_arg_groups:
+                current = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    current,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                current = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    current,
+                    next_source=True,
+                )
+                dynamic_item = AbstractValue.from_type_set(
+                    self._iter_element_type_set(iterator),
+                    origin=f"{name} dynamic tail item",
+                )
+                current = self._apply_bool_like_value_effects(
+                    Literal(len(entries)),
+                    dynamic_item,
+                    current,
+                    call_site=f"lazy:{effect.kind}:bool-reduction-dynamic",
+                )
             consumed = len(entries) if include_exhaustion else count
             remaining = entries[consumed:]
-            current = self._assign_static_iterator_expr(
-                iterator_expr,
-                replace(
+            lazy_iterator_effects = self._advance_lazy_iterator_effects_by_count(
+                iterator.lazy_iterator_effects,
+                consumed,
+            )
+            if include_exhaustion and prefix_mode:
+                lazy_iterator_effects = tuple(
+                    self._lazy_iterator_effect_after_pending_groups(lazy_effect)
+                    for lazy_effect in lazy_iterator_effects
+                )
+            updated_iterator = (
+                self._replace_iter_prefix_value(
+                    iterator,
+                    remaining,
+                    lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
+                )
+                if prefix_mode
+                else replace(
                     iterator,
                     const_value=("iter_static", remaining),
                     local_ref_targets=self._values_local_ref_targets(remaining),
                     contained_object_ids=self._values_contained_object_ids(remaining),
-                    lazy_iterator_effects=(
-                        ()
-                        if not remaining
-                        else self._advance_lazy_iterator_effects_by_count(
-                            iterator.lazy_iterator_effects,
-                            consumed,
-                        )
-                    ),
-                ),
-                current,
+                    lazy_iterator_effects=lazy_iterator_effects if remaining else (),
+                )
             )
+            current = self._assign_static_iterator_expr(iterator_expr, updated_iterator, current)
             branch = branch.join(current, max_members=self.max_variant_members)
         return branch
 
@@ -30694,6 +33722,10 @@ class TypeFlowEngine:
                 current = current.join(branch, max_members=self.max_variant_members)
             return current if current.reachable else env
         entries = self._static_iter_entries(iterator)
+        prefix_mode = False
+        if entries is None:
+            entries = self._static_iter_prefix_entries(iterator)
+            prefix_mode = entries is not None
         current = TypeEnv.unreachable()
         for effect in iterator.lazy_iterator_effects:
             branch = self._apply_lazy_iterator_static_membership_effect(
@@ -30703,6 +33735,7 @@ class TypeFlowEngine:
                 effect,
                 env,
                 entries,
+                prefix_mode=prefix_mode,
             )
             if not branch.reachable:
                 branch = self._apply_lazy_iterator_next_effects(iterator_expr, iterator, env)
@@ -30717,6 +33750,8 @@ class TypeFlowEngine:
         effect: LazyIteratorEffect,
         env: TypeEnv,
         entries: tuple[AbstractValue, ...] | None,
+        *,
+        prefix_mode: bool = False,
     ) -> TypeEnv:
         batches = self._lazy_iterator_all_arg_group_batches(effect)
         if entries is None or not batches:
@@ -30741,26 +33776,47 @@ class TypeFlowEngine:
                     effect.stop_arg_groups,
                     next_source=True,
                 )
+            if include_exhaustion and prefix_mode and effect.pending_arg_groups:
+                current = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    current,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                current = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    current,
+                    next_source=True,
+                )
             consumed = len(entries) if include_exhaustion else count
             remaining = entries[consumed:]
-            current = self._assign_static_iterator_expr(
-                iterator_expr,
-                replace(
+            lazy_iterator_effects = self._advance_lazy_iterator_effects_by_count(
+                iterator.lazy_iterator_effects,
+                consumed,
+            )
+            if include_exhaustion and prefix_mode:
+                lazy_iterator_effects = tuple(
+                    self._lazy_iterator_effect_after_pending_groups(lazy_effect)
+                    for lazy_effect in lazy_iterator_effects
+                )
+            updated_iterator = (
+                self._replace_iter_prefix_value(
+                    iterator,
+                    remaining,
+                    lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
+                )
+                if prefix_mode
+                else replace(
                     iterator,
                     const_value=("iter_static", remaining),
                     local_ref_targets=self._values_local_ref_targets(remaining),
                     contained_object_ids=self._values_contained_object_ids(remaining),
-                    lazy_iterator_effects=(
-                        ()
-                        if not remaining
-                        else self._advance_lazy_iterator_effects_by_count(
-                            iterator.lazy_iterator_effects,
-                            consumed,
-                        )
-                    ),
-                ),
-                current,
+                    lazy_iterator_effects=lazy_iterator_effects if remaining else (),
+                )
             )
+            current = self._assign_static_iterator_expr(iterator_expr, updated_iterator, current)
             branch = branch.join(current, max_members=self.max_variant_members)
         return branch
 
@@ -30799,7 +33855,7 @@ class TypeFlowEngine:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         batches = self._lazy_iterator_all_arg_group_batches(effect)
-        if not batches and not effect.stop_arg_groups:
+        if not batches and not effect.pending_arg_groups and not effect.stop_arg_groups:
             return TypeEnv.unreachable()
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
@@ -30822,6 +33878,32 @@ class TypeFlowEngine:
                     batch,
                     next_source=True,
                 )
+            if effect.pending_arg_groups:
+                stopped = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if stopped.reachable:
+                    branch = branch.join(stopped, max_members=self.max_variant_members)
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                tail_stopped = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    stop_iteration_only=True,
+                )
+                if tail_stopped.reachable:
+                    branch = branch.join(tail_stopped, max_members=self.max_variant_members)
             if effect.stop_arg_groups:
                 stopped = self._apply_lazy_iterator_effect_batch(
                     iterator_expr,
@@ -30842,6 +33924,19 @@ class TypeFlowEngine:
                 current,
                 batch,
                 next_source=True,
+            )
+        if effect.pending_arg_groups:
+            current = self._apply_lazy_iterator_effect_batch(
+                iterator_expr,
+                effect,
+                current,
+                effect.pending_arg_groups,
+                next_source=True,
+            )
+            current = self._apply_lazy_iterator_effect(
+                iterator_expr,
+                self._lazy_iterator_effect_after_pending_groups(effect),
+                current,
             )
         if effect.stop_arg_groups:
             current = self._apply_lazy_iterator_effect_batch(
@@ -31052,13 +34147,18 @@ class TypeFlowEngine:
             ordered_exprs = self._complete_call_exprs(candidate.params[1:], tuple(arg_exprs), kwarg_exprs)
             if ordered is None or ordered_exprs is None:
                 continue
-            narrowed = self._narrow_or_bind_args_for_params(candidate, [receiver, *ordered], (None, *ordered_exprs), current)
-            if narrowed is None:
-                continue
-            saw_applicable = True
-            specialized = self._specialize_function(candidate, narrowed)
-            if self._function_may_raise_stop_iteration(specialized):
-                return True
+            prepared_candidates = self._prepare_method_call_candidates(
+                candidate,
+                receiver,
+                ordered,
+                ordered_exprs,
+                current,
+                class_def=class_def,
+            )
+            for specialized, _, _ in prepared_candidates:
+                saw_applicable = True
+                if self._function_may_raise_stop_iteration(specialized):
+                    return True
         return env is None and not saw_applicable
 
     def _function_call_may_raise_stop_iteration(self, lookup_name: str, expr: Call, env: TypeEnv | None) -> bool:
@@ -31078,13 +34178,11 @@ class TypeFlowEngine:
             ordered_exprs = self._complete_call_exprs(function.params, tuple(arg_exprs), kwarg_exprs)
             if ordered is None or ordered_exprs is None:
                 continue
-            narrowed_args = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, current)
-            if narrowed_args is None:
-                continue
-            saw_applicable = True
-            specialized = self._specialize_function(function, narrowed_args)
-            if self._function_may_raise_stop_iteration(specialized):
-                return True
+            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, current):
+                saw_applicable = True
+                specialized = self._specialize_function(function, narrowed_args)
+                if self._function_may_raise_stop_iteration(specialized):
+                    return True
         return env is None and not saw_applicable
 
     def _type_object_call_may_raise_stop_iteration(self, expr: Call, env: TypeEnv | None) -> bool:
@@ -31802,13 +34900,11 @@ class TypeFlowEngine:
                             ordered_exprs = self._complete_call_exprs(method.params, tuple(arg_exprs), kwarg_exprs)
                             if ordered is None or ordered_exprs is None:
                                 continue
-                            narrowed_args = self._narrow_or_bind_args_for_params(method, ordered, ordered_exprs, current)
-                            if narrowed_args is None:
-                                continue
-                            saw_applicable = True
-                            specialized = self._specialize_function(method, narrowed_args)
-                            if self._function_may_raise_stop_iteration(specialized):
-                                return True
+                            for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, current):
+                                saw_applicable = True
+                                specialized = self._specialize_function(method, narrowed_args)
+                                if self._function_may_raise_stop_iteration(specialized):
+                                    return True
                             continue
                         ordered = self._complete_call_args(method.params[1:], args, kwargs, current)
                         ordered_exprs = self._complete_call_exprs(method.params[1:], tuple(arg_exprs), kwarg_exprs)
@@ -31817,7 +34913,7 @@ class TypeFlowEngine:
                         dispatch_receiver = receiver_value.with_type_set(TypeSet.of(typ), origin=f"method dispatch {typ}")
                         if self._is_interface_type(typ):
                             dispatch_receiver = receiver_value.with_type_set(TypeSet.of(class_def.name), origin=f"interface dispatch {typ}")
-                        prepared = self._prepare_method_call(
+                        prepared_candidates = self._prepare_method_call_candidates(
                             method,
                             dispatch_receiver,
                             ordered,
@@ -31825,12 +34921,10 @@ class TypeFlowEngine:
                             current,
                             class_def=method_owner,
                         )
-                        if prepared is None:
-                            continue
-                        saw_applicable = True
-                        specialized, _, _ = prepared
-                        if self._function_may_raise_stop_iteration(specialized):
-                            return True
+                        for specialized, _, _ in prepared_candidates:
+                            saw_applicable = True
+                            if self._function_may_raise_stop_iteration(specialized):
+                                return True
         return env is None and not saw_applicable
 
     def _type_object_method_call_may_raise_stop_iteration(
@@ -31879,13 +34973,11 @@ class TypeFlowEngine:
                         ordered_exprs = self._complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
                         if ordered is None or ordered_exprs is None:
                             continue
-                        narrowed_args = self._narrow_or_bind_args_for_params(method, ordered, ordered_exprs, current)
-                        if narrowed_args is None:
-                            continue
-                        saw_applicable = True
-                        specialized = self._specialize_function(method, narrowed_args)
-                        if self._function_may_raise_stop_iteration(specialized):
-                            return True
+                        for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, current):
+                            saw_applicable = True
+                            specialized = self._specialize_function(method, narrowed_args)
+                            if self._function_may_raise_stop_iteration(specialized):
+                                return True
         return original_env is None and not saw_applicable
 
     def _invoke_may_raise_stop_iteration(self, expr: Invoke, env: TypeEnv | None = None) -> bool:
@@ -32002,13 +35094,18 @@ class TypeFlowEngine:
                 ordered_exprs = self._complete_call_exprs(candidate.params[1:], arg_exprs, kwarg_exprs)
                 if ordered is None or ordered_exprs is None:
                     continue
-                narrowed = self._narrow_or_bind_args_for_params(candidate, [receiver, *ordered], (None, *ordered_exprs), env)
-                if narrowed is None:
-                    continue
-                saw_applicable = True
-                specialized = self._specialize_function(candidate, narrowed)
-                if self._function_may_raise_stop_iteration(specialized):
-                    return True
+                prepared_candidates = self._prepare_method_call_candidates(
+                    candidate,
+                    receiver,
+                    ordered,
+                    ordered_exprs,
+                    env,
+                    class_def=class_def,
+                )
+                for specialized, _, _ in prepared_candidates:
+                    saw_applicable = True
+                    if self._function_may_raise_stop_iteration(specialized):
+                        return True
         return original_env is None and not saw_applicable
 
     def _function_may_raise_stop_iteration(self, function: FunctionDef) -> bool:
@@ -32205,6 +35302,46 @@ def _is_static_dict_key(value: object) -> bool:
     if isinstance(value, float) and value != value:
         return False
     return isinstance(value, (str, int, bool, float))
+
+
+def _dynamic_dict_key_marker(value: AbstractValue) -> tuple[str, tuple[TypeKey, ...]]:
+    members = () if value.type_set.is_top or value.type_set.is_bottom else tuple(sorted(value.type_set.members))
+    return (_DICT_DYNAMIC_KEY_MARKER, members)
+
+
+def _dynamic_dict_remove_key_marker(value: AbstractValue, static_key: object = UNKNOWN_CONST) -> tuple[object, ...]:
+    members = () if value.type_set.is_top or value.type_set.is_bottom else tuple(sorted(value.type_set.members))
+    if _is_static_dict_key(static_key):
+        return (_DICT_DYNAMIC_REMOVE_KEY_MARKER, members, static_key)
+    return (_DICT_DYNAMIC_REMOVE_KEY_MARKER, members)
+
+
+def _is_dynamic_dict_key_marker(value: object) -> bool:
+    return (
+        isinstance(value, tuple)
+        and len(value) in {2, 3}
+        and value[0] in {_DICT_DYNAMIC_KEY_MARKER, _DICT_DYNAMIC_REMOVE_KEY_MARKER}
+        and isinstance(value[1], tuple)
+        and all(isinstance(member, TypeKey) for member in value[1])
+        and (len(value) == 2 or _is_static_dict_key(value[2]))
+    )
+
+
+def _is_dynamic_dict_remove_key_marker(value: object) -> bool:
+    return _is_dynamic_dict_key_marker(value) and value[0] == _DICT_DYNAMIC_REMOVE_KEY_MARKER
+
+
+def _dynamic_dict_key_type_set(value: object) -> TypeSet:
+    if not _is_dynamic_dict_key_marker(value):
+        return TypeSet.bottom()
+    members = value[1]
+    return TypeSet.from_iterable(members) if members else TypeSet.top()
+
+
+def _dynamic_dict_marker_static_key(value: object) -> object:
+    if not _is_dynamic_dict_key_marker(value) or len(value) != 3:
+        return UNKNOWN_CONST
+    return value[2]
 
 
 def _summary_param_object_id(key: FunctionKey, index: int) -> str:

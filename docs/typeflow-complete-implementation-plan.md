@@ -23,18 +23,35 @@
 - `tests/unit/test_typeflow_cy_bridge.py`
 - `tests/unit/test_typeflow_gate.py`
 
+完成性审计入口见 `docs/typeflow-completion-audit.md`。该审计按本文第 2 节的
+11 条完整性标准逐项区分：独立算法模块已满足的证据、仍需复跑的 gate、以及
+不应混入当前阶段完成条件的后续 Cy 接入/compiler-layer 工作。
+
 截至当前实现，核心单测/fixture/semantic-HIR adapter/gate-runner 套件为
-`2074 tests OK`。`tests/unit` 的 Python embedded Cy corpus 已达到
+`2369 tests OK`。`tests/unit` 的 Python embedded Cy corpus 已达到
 `755 files / 2012 reports / 0 failures / 2006 same / 6 typeflow_more_precise`；
 其中异常/cleanup 压力最大的 `tests/unit/test_codegen_eh.py` 为
 `744 files / 1998 reports / 0 failures / 1994 same / 4 typeflow_more_precise`。
+最近一次实际运行的完整 `ci` preset 通过：56 个 gate 全部 returncode=0，
+覆盖 `unit-core`、HIR adapter coverage、source report/suggest/enforce、
+focused integration corpus、integration stable chunks、selected enforcement
+和 annotation apply validation；`unit-core` 为 `2369 tests OK`，真实语料
+report/enforcement/apply gates 均为 0 failures / 0 diagnostics /
+0 lowering issues。
 本轮补齐了模块初始化期同模块函数调用、空 dict 上下文类型化、模块 namespace
 函数值调用真实 function summary/effects、裸函数名函数值解析及泛型函数值
 callable storage pinning、higher-rank-style callable storage / 泛型函数值在
 `apply(f: callable[[T], T], value: T)` 这类外层泛型上下文中可等普通参数绑定后再实例化到具体 callable
 signature，`use(f: callable[[], T], fallback: T)` 这类返回侧上下文以及
 `def use(f: callable[[], T]) -> int64: return f()` 这类函数返回注解上下文
-都可具体化 callable-local generic，且该 expected return 可穿过条件表达式和定长
+都可具体化 callable-local generic，actual-side variant/union 会展开为运行候选并合并
+callable-local binding，普通 generic binding 也共享该 actual-side 候选展开以支持
+higher-order visible generic callback 检查；direct mutable-container generic call
+会对 `variant[list[A], list[B]] -> list[T]` 这类 actual-side variant 做受控 branch summary，
+且 ordinary function、instance method、interface slot method fallback、
+type-object static method、direct constructor、name-bound type-object constructor call 与 type-object invoke constructor surface
+会复用同一 concrete branch 求解后 join 返回/effects；同一次调用中 `list[T]` / `dict[K, V]`
+这类不变容器内绑定出的同名 generic 必须约束后续 scalar `T` 保持一致，且该 expected return 可穿过条件表达式和定长
 tuple/list/set/dict/array 返回结构、静态 tuple/list/dict index access、静态 tuple/list slice access、literal/tuple/class pattern-match subject、专用 `IsInstance` / `TypeIs`、builtin `isinstance(...)` value predicate subject 与 builtin `issubclass(...)` type-object predicate subject、type-of / `type(...)` comparison subject、`type(...)` keyword / 静态 `**kwargs` subject、泛型构造 field/method access、一等 type-object 泛型构造 `Call` / `Invoke` member access、variant constructor、unsafe-cast、deref、rvalue-ref、type-of / `type(...)`、primitive unary wrapper、primitive binary wrapper、普通泛型函数 `Call`、单一可解析的泛型实例 `MethodCall`、expected concrete class 驱动的泛型构造 `NewObject` 和一等 type-object 泛型构造 `Call` / `Invoke` 下发到嵌套 `Invoke`；`x: int64 = f()` 这类声明初始化接收类型也能
 反向绑定 `callable[[], T]` 的返回泛型，已声明局部变量、字段、list/dict
 索引赋值和 tuple/destructuring target 上下文也会把目标 storage 传给 RHS
@@ -441,29 +458,52 @@ effect environment 推导 definite/maybe facts：所有可达路径都删除时�
 裸借用 ref 仍不被误标为堆 ownership。
 迭代表面方面，`zip(...)` 现在返回
 `iter[tuple[...]]`，对静态可知输入保留 shortest-length 和 tuple entry facts，
+fixed-length dynamic source 会生成带 unknown 元素常量的 tuple entries，
 任一输入静态为空时即使其他输入动态也会折叠为空 zip，可驱动
 `len(zip(...))`、空循环剪枝、tuple-target 分布以及返回静态 zip 迭代器时的
-local-ref lifetime 诊断；`zip(strict=...)` 会校验 strict 的 bool 语义，
+local-ref lifetime 诊断；exact 静态 `zip(...)` 输出会按实际 tuple entries
+计算返回 iterator 的 child local-ref / allocation-region facts，静态 shortest
+为空时不会把未消费输入的 freed-region 风险误带到 lazy zip result；
+`zip(strict=...)` 会校验 strict 的 bool 语义，
 在 statement context 物料化 class `__bool__` effects，并把 strict `__bool__`
 的 StopIteration 前缀效果路由到 handler/for-break；
 在 `strict=True` 且所有输入静态长度可知但不一致时给出确定性诊断，动态 strict
 则保守复用 shortest-length facts；`zip(...)` 包装 lazy `map(...)` / `filter(...)` 时，
 若输出长度可静态确定，会按 zip 参数顺序保留有界 lazy provenance，包括前置
-长 iterator 在 stop-attempt 中多推进一次的 callback/predicate effects；
+长 iterator 在 stop-attempt 中多推进一次的 callback/predicate effects；当完整最短
+输入前有 prefix-lazy `filter(...)` 时，也会保留 limit 后的 pending rejected batch，
+用于进入后续静态短输入 Stop 前的取值尝试；
 `enumerate(...)` 支持可选 `start`，静态 start 会折叠
-index 常量，动态 start 保留 iterator 长度和 item facts 但把 index 标为 unknown；
+index 常量，fixed-length dynamic source 会生成带静态 index / unknown item 的
+entries，动态 start 保留 iterator 长度和 item facts 但把 index 标为 unknown；
 `map(...)` 支持 callable/lambda over one or more iterables，单 iterable
 `map(function=..., iterable=...)` keyword layout 会复用同一推断路径，并按 shortest-length
 生成 iterator item 类型和静态 entries，在静态 item 调用中保留标量参数常量，
+也会对 preserved-prefix iterable 生成 mapped prefix facts，保留未知尾部为动态候选，
 并用 iterable declared storage 检查动态元素是否都可被回调接受；构造
 `map(...)` 本身保持惰性，不会把 callback effects 物料化到当前环境，消费
 返回 iterator 的 `list(...)` / reduction / 显式 `next(...)` 等路径才会先消费
 source iterable，再物料化 callback summary effects；对静态 `map(...)`
 cursor，`list(...)` / reduction 等 consuming built-ins 会按全部静态参数组逐项
-物料化 callback effects；
+物料化 callback effects；exact 静态 `map(...)` 输出会按实际 mapped entries
+计算返回 iterator 的 child local-ref / allocation-region facts，callback
+不返回 source item 时不会把 source container 的 freed-region 风险误带到
+lazy map result 上，而 identity/field-return callback 仍会保留实际返回值风险；
 `filter(...)` 支持 callable/lambda 或 `None` 谓词，检查 bool 结果并在谓词静态时
 保留过滤后的 entries，非 `None` 谓词同样按 iterable declared storage 验证
-所有可能元素；非 `None` predicate 的 callback effects 同样在 iterator 被消费时
+所有可能元素；preserved-prefix source 会保留已知 kept output prefix，并在消费
+这些输出时扫描对应 rejected-before-kept predicate batch，prefix 末尾已知 rejected
+项会作为 pending batch 在进入动态尾部前物料化，未知尾部不会被误当作耗尽；
+exact 静态过滤结果会按实际输出 entries 计算 child local-ref / allocation-region
+facts，preserved-prefix source 也会从返回 iterator 的 child facts 中移除已知
+rejected prefix 的对象/字段风险，同时保留 unresolved tail 的保守 facts；当
+unresolved tail 可能别名同一个 rejected prefix 对象时，该 tail 风险仍会保留，
+且 prefix-preserving list method mutations 与 index/slice assignment 写回会继续携带
+tail child-fact 摘要；`list(...)` constructor 和 `.copy()` 生成的 fresh prefix
+container、以及 tail-reaching slice access 生成的 fresh prefix result 也会继承
+source tail 摘要，
+因此被静态 predicate 排除且不会从 tail 流出的 freed region 不会污染返回 iterator；
+非 `None` predicate 的 callback effects 同样在 iterator 被消费时
 物料化，`None` predicate 则只消费 source iterable；对静态 `filter(...)`
 cursor，consuming built-ins 会按输出项扫描 batch 物料化 kept/rejected predicate
 effects，并在正常耗尽前执行尾部 rejected predicate effects；`map(...)` / `filter(...)`
@@ -489,7 +529,12 @@ StopIteration break-edge joining；`sorted(...)` /
 `iter(...)` 和
 `enumerate(...)` 包装 lazy `map(...)` / `filter(...)` 时会保留 lazy provenance，
 所以构造 wrapper 仍保持惰性，而后续 `next(...)` / consuming built-in / `for`
-继续物料化原 iterator 的 callback/predicate effects；
+继续物料化原 iterator 的 callback/predicate effects；exact 静态 `iter(...)` /
+`enumerate(...)` 输出会按实际 entries 计算返回 iterator 的 child local-ref /
+allocation-region facts，静态空 source 不会把 source 上残留但不会产出的
+lifetime/region 风险带到返回 iterator；fixed-length dynamic source 的
+`enumerate(...)` 也会保留静态 index facts，并让 saved enumerate cursor 继续按
+entry facts 推进；
 `list(...)` / `set(...)` / `tuple(...)` / `sorted(...)` / `reversed(...)` /
 `all(...)` / `any(...)` / `sum(...)` 以及单 iterable 形式的 `min(...)` /
 `max(...)` 在 statement context 中会把自定义 sequence/iterator protocol 的
@@ -507,9 +552,11 @@ callback/protocol effects；
 `list.extend(...)` 与 list slice assignment 共享的 iterable assignability
 检查也会按 source iterable declared storage 验证所有动态元素；
 `next(...)` 可读取 iterator / iterator protocol 的 item
-类型，静态 iterator 首元素和空 iterator default 会折叠为常量；一参
-`next(...)` 参与 StopIteration CFG split，静态空 iterator 会剪掉普通路径并走
-handler 或 loop-break 边，静态非空 iterator 不会制造虚假 StopIteration 边；
+类型，静态 iterator 首元素、空 iterator default、以及 `iter_len` 这类
+fixed-length dynamic cursor 的 default 可达性会折叠为常量或精确 item 上界；一参
+`next(...)` 参与 StopIteration CFG split，静态空 iterator / `iter_len == 0`
+会剪掉普通路径并走 handler 或 loop-break 边，静态非空 iterator / `iter_len > 0`
+不会制造虚假 StopIteration 边；
 `next(map(...))` / `next(filter(...))` 会按 lazy provenance 消费一个抽象元素，
 对非空 source 物料化 source/callback effects，对静态空 source 的 StopIteration
 前缀不会误执行 callback；callback 自身可能 raise `StopIteration` 时，handler/break
@@ -522,22 +569,50 @@ StopIteration 前缀中保留尾部 rejected predicate effects，因此连续 `n
 变量前物料化 lazy source/callback effects；直接或已保存的 lazy iterator 的
 after-first repeat 边会把剩余成功 batch 暴露给后续 body，并在 after-loop
 边物料化剩余成功 batch 与静态 `filter(...)` 尾部 rejected predicate effects；
+prefix-lazy `filter(...)` 的 after-loop 路径也会物料化 trailing rejected pending
+batch，保存的 prefix-lazy `filter(...)` 在正常 after-loop 后会写回 exhausted，
+因此后续 `next(filtered, default)` 不会重新暴露已消费 prefix/pending 项；非空
+prefix lazy iterator 的首次 StopIteration false edge 会被剪掉，避免把零次循环环境
+join 到 after-loop；
 saved static/lazy iterator 在 loop target 绑定后推进 cursor，正常 after-loop
-stop 边会把 cursor 写回 exhausted；保存的 `iter(...)` / `enumerate(...)` /
+stop 边会把 cursor 写回 exhausted；`iter_len` 这类 fixed-length dynamic
+saved cursor 会在 after-first repeat 边按当前长度剪枝，避免 exhausted cursor
+虚假进入下一轮 body，同时普通 list/range/dict-view 这类不可写回 iterable
+仍保持隐式 loop cursor 的保守 stop edge；保存的 `iter(...)` / `enumerate(...)` /
 `zip(...)` 静态游标在 `next(...)`、全量消费、membership 和 `for` body 前推进路径
-上共享同一写回契约；
+上共享同一写回契约；`iter_prefix` cursor 会携带 unresolved tail child-fact
+metadata，推进已知 prefix 后重算剩余 iterator facts，因此已消费 prefix item 的
+lifetime/region 风险不会继续污染返回的剩余 iterator，而 tail 风险仍会保留；
+lazy wrapper 生成的 prefix iterator 也共享该契约，`map(...)` 会把 callback
+应用到 tail element facts 后记录 output-tail facts，`filter(...)` 会按 source
+tail / 未扫描 prefix facts 记录 output-tail facts，`zip(...)` 会按各输入
+tail facts 记录 tuple-tail facts，因此消费掉 wrapper 的 known prefix 后返回剩余
+iterator 不再携带已消费 prefix 的 local-ref/region 风险；同一事实也会穿过
+`list(...)` / `set(...)` 等 consuming constructor 复制剩余 iterator 时的结果
+child facts，避免已消费 wrapper prefix 在 fresh container 返回值中重新出现；
+当 `enumerate(...)` / `iter(...)` 再包装这些 lazy wrapper 时，nested prefix
+iterator 也会继承同一 tail metadata，已消费 prefix 对象字段里的 freed-region
+风险不会污染剩余 enumerated iterator；在两个分支都推进同一个 saved prefix
+wrapper iterator 后，branch join 后的剩余 iterator 也不会重新携带已消费 prefix
+风险；保存的 prefix-lazy `filter(...)` 经过正常 `for` after-loop 耗尽后同样不会在
+后续返回值中保留已消费 prefix 风险；
 若静态非空 lazy iterator 的 callback
 可能 raise `StopIteration`，for-loop 的 stop/after-loop 边不会被静态非空长度误剪掉，
 而是携带 callback 的 raising-only prefix effects；
-keyword/static-`**kwargs` `next` 布局也会推进保存的 static iterator cursor
+keyword/static-`**kwargs` `next` 布局也会推进保存的 static / `iter_len` iterator cursor
 并参与同一 StopIteration route；全量消费型 built-ins/built-in methods 会把保存的
 static iterator cursor 写回 exhausted，`all(...)` / `any(...)` 则按静态 bool
-短路结果只推进已消费前缀并保留 saved lazy iterator tail；`str.join(...)`、`list.extend(...)` 以及
+短路结果只推进已消费前缀并保留 saved lazy iterator tail；对 prefix-lazy
+`filter(...)` 的非短路路径，`all(...)` / `any(...)` 会先物料化 trailing rejected
+pending batch，再用无具体对象身份的动态 tail item 进入保守尾部检查，避免把动态尾部
+effects 误写回已知 prefix 对象；`str.join(...)`、`list.extend(...)` 以及
 type-object `dict.fromkeys(...)` 这类消费 iterable 参数的 built-in method
 也会在 statement context 中物料化 lazy iterator callback/predicate effects，
 并复用同一 StopIteration prefix 路径；`value in lazy_iterator` / `not in`
 会按静态 membership 结果短路物料化前缀 callback effects，确定缺失时消费到
-耗尽，不确定时 join 可能前缀，并同步推进 saved static/lazy iterator cursor；
+耗尽，不确定时 join 可能前缀；`iter_len` 这类 fixed-length dynamic cursor
+会以 unknown entries 参与同一 membership plan，join 可能剩余 cursor 或
+exhausted 状态，并同步推进 saved static/lazy iterator cursor；
 `.contains(...)` 复用同一 membership effects
 路径，因此 lazy receiver 的 callback/predicate effects 和 StopIteration prefix
 也会一致推进；membership / `.contains(...)` 条件在实际 membership 分支上会把左侧 item
@@ -547,15 +622,21 @@ type-object `dict.fromkeys(...)` 这类消费 iterable 参数的 built-in method
 再分支，全真/全假时才耗尽，并保留同一
 StopIteration prefix route；set literal
 和 `set(...)` constructor 会按已知常量元素归一化重复项，`list(...)` / `set(...)` 可从 iterable 构造同质容器并保留
-静态 entries，`dict(...)` 可从 existing dict、`dict.items()` view、key/value
-pair iterable、显式关键字、静态字典 `**kwargs` 和 unknown-shape
+静态 entries，`list(...)` 还会把 array / `iter_len` / tuple 这类静态长度但元素值动态的
+iterable 构造成固定长度 list facts；`dict(...)` 可从 existing dict、`dict.items()` view、key/value
+pair iterable、array / `iter_len` 这类静态长度但 pair 值动态的 source、显式关键字、静态字典 `**kwargs` 和 unknown-shape
 `dict[str, T]` 动态 `**kwargs` 构造并保留静态 key/value facts；`dict(pair_iterable)` 在
 statement context 中会消费 pair iterable，因此 lazy `map(...)` 生成 pair 的
 callback effects 会被物料化；重复静态 dict key 会归一化为
 live key/value entries 并使用最后写入值，`dict.fromkeys(...)` 可从
 iterable 构造 key/value facts、支持 type-object method keyword layout、
-消费 lazy key iterator effects，并保留显式 value 的 lifetime，`tuple(...)` 支持空构造和静态定长
-iterable 构造，动态长度路径继续保守拒绝；固定 tuple 的 `index(...)` / `count(...)`
+消费 lazy key iterator effects，并保留实际写入 entry 的显式 value lifetime；
+array / `iter_len` 这类静态长度但 key 值动态的 source 会生成 dynamic-key marker，
+因此可保留 value type、可能 key membership 和 saved iterator exhaustion；
+静态 key source 为空时返回 dict 不会携带未写入 default value 的 freed-region 风险；
+`tuple(...)` 支持空构造、静态 entries 构造，以及 array / `iter_len` 这类
+静态长度但元素值动态的 iterable 构造成保守定长 tuple，未知长度路径继续保守拒绝；
+固定 tuple 的 `index(...)` / `count(...)`
 会复用静态 sequence facts、支持 `index` 可选 start/end 边界，并在目标与边界静态时折叠结果。
 静态 list/tuple/set/dict、`dict.keys()` 和 `dict.items()` equality/inequality
 会复用静态 entries 折叠 bool；tuple 字典序比较可在静态前缀已经决定大小时
@@ -597,7 +678,8 @@ source 后 keyword 的顺序更新静态 facts；sequence `count(value=...)` key
 positional count transfer，而 `start`/`end` 这类非 count 参数会在 keyword
 归一化阶段拒绝；set relation methods 会在两侧静态可见时折叠 bool facts，
 并对空 set 的 `issubset`/`isdisjoint`、以及空右侧 iterable 的
-`issuperset`/`isdisjoint` 做单侧确定性折叠；`hasattr` 也会暴露可静态调用的 type-object builtin/static method surface。独立类型身份方面，`ilist[T]`
+`issuperset`/`isdisjoint` 做单侧确定性折叠，空 fixed-length dynamic 右侧同样参与
+该折叠且 saved iterator cursor 会被耗尽；`hasattr` 也会暴露可静态调用的 type-object builtin/static method surface。独立类型身份方面，`ilist[T]`
 现在不再塌缩为 `list[T]`：TypeFlow parser、Cy HIR adapter、differential
 reporting、函数 summary 参数 check/coercion、只读索引/迭代/len/membership
 和 `contains`/`index`/`count` 方法表面均保留 `ilist` 语义；`ilist.copy()`
@@ -610,6 +692,9 @@ type parser 中规范化为 `variant[..., NoneType]`，多参数 optional、嵌�
 `is_args` / `is_kwargs` 标记；`*args: T` 在函数体内绑定为固定 arity
 `tuple[...]` 参数，`**kwargs: T` 绑定为 string-key `dict[...]` facts，调用点
 的静态 tuple/list-like `*args`、declared tuple storage 上界的 dynamic `*args`、
+array / `iter_len` 这类静态长度但元素值动态的 iterable `*args`、
+且非 literal `*args` source 会在展开后物料化 iterable consumption effects 并写回
+saved iterator exhausted cursor，避免后续 `next(it, default)` 重放已作为实参消费的元素；
 显式实参与关键字会按签名规整后进入 ordinary function、method、
 constructor 和 callable/lambda summary cache、泛型绑定、类型检查和函数体
 静态 index/len 分析；直接 string-key `dict` 字面量 `**kwargs` 还会保留每个
@@ -786,7 +871,8 @@ transitive import dependent 重算、`module_summary(...)` 刷新 dirty dependen
 cache、revision-vector 失配时拒绝 stale cached summary、模块删除后的 importer
 invalidation、dirty tombstone 清理和 revision 视图、先注册 importer 后新增
 previously-missing imported module 时 reverse-import dirty 唤醒、external
-sidecar summary metadata 变更后 importer 重算、以及无关模块不被误重算。
+sidecar summary metadata 变更后 importer 重算、跨模块 generic actual-side
+variant branch summary 的 concrete specialization replay、以及无关模块不被误重算。
 semantic-HIR report-mode batch 现在会为同一组 report modules 复用
 `TypeFlowIncrementalSession`；Cy HIR adapter 会过滤 entry module 中
 `_imported_dependency` synthetic function aliases，并把这类 call 解析为
@@ -877,7 +963,73 @@ expression 时会按 HIR/TypeFlow return 语句顺序映射到对应 return site
   `Pair__int64_int64`, and storage-variant container index assignment checks
   declared storage rather than only the current element fact; dynamic
   list/dict index reads and direct `dict` membership fall back to declared
-  storage when no static key/index fact is decisive; dynamic `list.pop`, list search/remove checks,
+  storage when no static key/index fact is decisive; static nonnegative index
+  assignment into preserved dynamic list tails, negative index assignment
+  tail-safe prefix facts over preserved list prefixes, tail slice assignment
+  into preserved dynamic list tails, static slice assignment inside preserved
+  list prefixes, positive/negative-start slice assignment safe-prefix
+  preservation from preserved-prefix interiors, dynamic `list.pop`,
+  dynamic-index `list.pop` shortened-prefix facts over preserved list prefixes,
+  `list.pop(-k)` tail-safe prefix facts, static nonnegative `list.pop` into
+  those same tails, static `list.pop(index)` return values inside preserved list
+  prefixes, empty-list dynamic `list.insert`, full-static dynamic-index
+  `list.insert` length/position variants, preserved-prefix dynamic-index
+  `list.insert` position variants, static nonnegative
+  `list.insert` over preserved list prefixes, `list.insert(-k, ...)`
+  tail-safe prefix facts over preserved list prefixes, prefix-preserving
+  `list.remove` over those same dynamic tails, known-hit membership/`.contains(...)`
+  over preserved list prefixes, known-first-hit `list.index(...)` over preserved
+  list prefixes, bounded `list.index(...)` definite-missing diagnostics inside
+  preserved list prefixes, `list(...)` constructor fresh prefix facts from preserved list
+  prefixes and prefix iterators, static slice access and tail-reaching /
+  negative-stop fresh prefix slice results inside preserved list prefixes,
+  `iter(...)` / `enumerate(...)` / `zip(...)` over preserved list prefixes carry
+  independent prefix iterator facts so `next(...)` and `list(...)` can read or
+  copy known prefix items, `map(...)` over preserved prefix sources carries mapped
+  prefix facts while keeping callback effects lazy until consumption, `filter(...)`
+  over preserved prefix sources carries known kept prefix items, scans
+  rejected-before-kept predicate batches, and materializes trailing rejected
+  pending batches before entering unresolved tails without treating those tails
+  as exhausted; `zip(...)` keeps those pending batches for prefix-lazy sources
+  before a later complete shortest input stops, membership / `.contains(...)`
+  scans known prefix and pending batches before falling into dynamic tails, and
+  `all(...)` / `any(...)` do the same on non-short-circuit prefix-lazy reduction
+  paths while keeping dynamic tail item effects detached from known prefix objects,
+  full-consuming built-ins such as `list(...)`, `set(...)`,
+  `sorted(...)`, and `sum(...)` plus consuming methods such as `str.join(...)`
+  exhaust saved prefix-iterator source cursors after materializing any fresh result facts,
+  and `str.join(...)` folds empty fixed-length dynamic sources to the static
+  empty string while leaving non-empty dynamic strings conservative,
+  exact-list `list.extend(...)` with a prefix source appends the known prefix and
+  preserves the unresolved tail conservatively，array / tuple / `iter_len` 这类
+  fixed-length dynamic source 在 `list(...)`、`sorted(...)` 和 `reversed(...)`
+  中生成 exact list facts 并保留 unknown 元素常量，并让单 iterable
+  `min(...)` / `max(...)` 按静态长度裁剪 unreachable `default` 或报告静态空输入，
+  saved iterator source 仍由 consumption effect 写回 exhausted cursor；`set(...)` / `set.update(...)` /
+  `set.union(...)` over prefix sources keep known-present prefix members while
+  modeling the unresolved tail as maybe-present，fixed-length dynamic source
+  也会生成 maybe-present entries，使 known members、disjoint difference/intersection
+  facts 和 dynamic membership 风险可继续保留，saved static-length iterator source
+  会在 `set.update(...)` / `set.intersection_update(...)` / `set.difference_update(...)` /
+  `set.union(...)` / `set.difference(...)` / `set.intersection(...)` /
+  `set.symmetric_difference(...)` / `set.symmetric_difference_update(...)` 后耗尽；
+  `dict(...)` / `dict.update(...)`
+  over fixed-length dynamic pair sources split `tuple[K, V]` storage into dynamic-key
+  markers and value facts, saved static-length pair iterator updates also exhaust
+  the source cursor, and over prefix pair sources keep known prefix keys present while treating unresolved
+  tail writes as possible value overwrites, `dict.fromkeys(...)` over prefix key
+  sources keeps known keys present while modeling unresolved tail keys dynamically,
+  membership / `.contains(...)` can fold known prefix hits and saved
+  membership / `.contains(...)` checks consume the scanned prefix without treating the unknown dynamic tail as statically
+  exhausted, `all(...)` / `any(...)` can short-circuit on known prefix truthiness
+  and fold empty fixed-length dynamic sources to static bool constants,
+  `sum(...)` folds known prefix items before joining unresolved tail additions,
+  uses fixed-length dynamic source length to prune empty-source starts or
+  non-empty dynamic additions, exhausts saved static-length iterator sources,
+  and `min(...)` / `max(...)` over non-empty prefix or fixed-length dynamic
+  sources prune unreachable `default` returns while still joining unresolved tail candidates,
+  while leaving unresolved tails conservative; mixed static-shortest `zip(...)` still collapses to exact static
+  exhaustion when the complete shortest input is known, list search/remove checks,
   `dict.popitem`, `dict.remove`, and dict view item/value types now use
   declared storage on non-static paths; `dict.update` source dict / pair
   iterable key-value checks and set update/relation hashability checks also
@@ -887,8 +1039,46 @@ expression 时会按 HIR/TypeFlow return 语句顺序映射到对应 return site
   `map`, `filter`, `all`, `any`, `sum`, `min`, and `max` derive dynamic
   item/result upper bounds from iterable declared storage, with higher-order
   callbacks rejected when they would only accept a narrowed subset of those
-  possible elements; `list.extend` and list slice assignment validate source
+  possible elements, including structural generic callback parameters such as
+  `callable[[list[T]], T]` / `def f(x: list[T])` when declared dynamic item
+  storage may also produce non-list elements; `list.extend` and list slice assignment validate source
   iterable declared storage through the shared iterable assignability path;
+  list slice assignment accepts fixed-length dynamic replacement iterables for
+  static position facts and consumes non-literal replacement iterables so saved
+  iterator cursors are written back exhausted;
+  dynamic-key dict index assignment preserves static entries whose key type is
+  disjoint from the dynamic key while appending a dynamic-key marker for possible
+  same-key lookups; `dict.update(...)` dynamic source possible-overwrite paths
+  use the same marker-preserving model so disjoint static entries remain precise;
+  dynamic possible-match `dict.pop(...)` / `dict.remove(...)` delete effects
+  also preserve disjoint static entries while marking same-key-type lookups
+  conservative via a separate dynamic-remove marker, so membership of a possibly
+  deleted existing key is unknown while absent same-key-type probes are not
+  fabricated as present; `dict.items()` membership uses the same ordered
+  trivalent state for static-key pairs, so dynamic removals do not create
+  absent pairs and dynamic writes make overwritten pairs possible instead of
+  definite; `dict.values()` membership also uses ordered trivalent value-state
+  simulation so dynamic removals do not create removed values and dynamic writes
+  degrade overwritten values instead of leaving them definite; dict and
+  dict-view iteration/list construction fall back to declared
+  dynamic storage when a dynamic-remove marker is present, avoiding exact view
+  entries that would either enumerate a remove marker or treat a possibly
+  deleted key as definite; `dict.update(...)` from a dynamic-remove-marked
+  source preserves the target's previous value as a possible result when the
+  source key may be absent, and exact remove markers keep possible writes
+  limited to actual static source keys rather than inventing absent same-type
+  keys; `dict.copy()` and `dict(source)` preserve the same dynamic-remove
+  marker semantics so actual copied keys remain possible while absent same-type
+  keys stay definitely absent; `dict.popitem()` after broad or exact
+  dynamic-remove markers removes the last definitely popped key and preserves
+  prior keys as maybe-absent when the preceding dynamic delete could have made
+  the last key unavailable; dynamic-key `dict.get(...)` / `dict.pop(...)` /
+  `dict.setdefault(...)` possible result values now filter static entries by the
+  dynamic key type, static-key reads after a dynamic-key marker exclude
+  unrelated static keys with the same primitive key type, and default values are
+  not joined when key presence is still definite; direct dynamic
+  `dict` index reads reuse the same key-aware filtering while still falling
+  back to declared value storage when no static facts are available;
   list/dict/set copy,
   list/set/dict constructor results, and list/ilist slice results carry
   declared storage forward for later mutation checks.
@@ -927,6 +1117,9 @@ expression 时会按 HIR/TypeFlow return 语句顺序映射到对应 return site
   `integration-enforce`、`integration-apply` 和完整 `ci` preset。
 
 缺口：
+
+以下缺口均属于后续 Cy 接入、compiler-layer 或未来语言 surface 扩展，不阻塞当前
+独立 TypeFlow 算法模块作为研究用、可接入模块继续使用。
 
 - 还需要根据运行时长和稳定性继续扩大常规 CI 默认 preset，并在已落地的第一批
   `integration-enforce` 接入点基础上逐步扩大 enforcement-mode 覆盖。
@@ -1852,7 +2045,8 @@ Use `x: variant[int64, str]` before the branch, or narrow before use.
 - `match`
 - `try/except/finally`
 
-当前状态：已完成主干。CFG/worklist、循环不动点、异常边、`finally` abrupt-flow、`match`、静态分支剪枝、嵌套控制流 stress/property-style coverage 已落地。
+当前状态：已完成主干。CFG/worklist、循环不动点、异常边、`finally` abrupt-flow、`match`、静态分支剪枝、嵌套控制流 stress/property-style coverage 已落地；summary-backed 嵌套独立分支 stress 也覆盖
+nested branch exponential path 不爆炸。
 - bool short-circuit
 - ternary
 
@@ -2117,6 +2311,8 @@ sidecar metadata、更大范围默认编译 mutation 策略、以及用 TypeFlow
   `integration-chunk-400`、`integration-chunk-500`、`integration-chunk-600`
   `integration-chunk-700`、`integration-chunk-800`、`integration-chunk-900`、
   `integration-chunk-1000`、`integration-chunk-1100` 和 `integration-chunk-1200`。
+  最近一次实际运行的完整 `ci` preset 覆盖 56 个 gate 且全部通过；其中
+  unit-core 为 `2369` tests OK。
 - progressively route selected inference tasks through TypeFlow：已开始。第一条
   真实消费路径是 `apply` 模式下的 missing function return type bootstrap，
   它在当前 `TypeInferrer` 之前用 TypeFlow 给无显式返回类型的函数补

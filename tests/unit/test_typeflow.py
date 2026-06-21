@@ -1,4 +1,6 @@
 import unittest
+from dataclasses import fields
+from dataclasses import replace
 
 from typeflow import (
     Assign,
@@ -93,9 +95,9 @@ from typeflow import (
     semantic_hir_return_enforcement_plan,
     semantic_hir_return_annotation_suggestions,
 )
-from typeflow.domain import AbstractValue, UNKNOWN_CONST
+from typeflow.domain import AbstractValue, BindingFact, LazyIteratorEffect, TypeCertainty, UNKNOWN_CONST
 from typeflow.adapters.cy_hir import CyHIRAdapter
-from typeflow.functions import EffectSet, SummaryStatus
+from typeflow.functions import EffectSet, FunctionKey, FunctionSummary, SummaryStatus
 from typeflow.reporting import _local_module_type_view
 from typeflow.types import parse_type
 from cyc.hir import nodes as hir
@@ -1863,6 +1865,32 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "variant[int64, str]")
         self.assertEqual(result.diagnostics, [])
 
+    def test_summary_nested_independent_branches_do_not_enumerate_runtime_paths(self):
+        body: list[Stmt] = [VarDecl("x", Literal(0))]
+        for _ in range(24):
+            body.append(
+                If(
+                    Name("cond"),
+                    [Assign("x", Literal(1))],
+                    [Assign("x", Literal("s"))],
+                )
+            )
+        body.append(Return(Name("x")))
+        choose = FunctionDef(
+            name="choose",
+            params=(FunctionParam("cond", "bool"),),
+            body=tuple(body),
+        )
+        engine = TypeFlowEngine(functions=(choose,))
+
+        result = engine.analyze_cfg([Return(Call("choose", (Name("cond"),)))], initial_env=TypeEnv().assign("cond", AbstractValue.of_type("bool")))
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+        self.assertEqual(result.diagnostics, [])
+        summary = next(summary for summary in engine._summaries.values() if summary.key.name == "choose")
+        self.assertEqual(summary.status, SummaryStatus.SOLVED)
+        self.assertEqual(summary.iterations, 2)
+
     def test_cfg_tracks_individual_return_site_values(self):
         first = Return(Literal(1))
         second = Return(Literal("done"))
@@ -3139,6 +3167,87 @@ class TypeFlowEngineTests(unittest.TestCase):
         )
 
         self.assertEqual(result.return_type, "tuple[int64, str]")
+
+    def test_function_call_expands_static_length_dynamic_iterable_starargs(self):
+        choose_numbers = FunctionDef(
+            name="choose_numbers",
+            params=(FunctionParam("left", "int64"), FunctionParam("right", "int64")),
+            body=(Return(TupleLiteral((Name("left"), Name("right")))),),
+            return_annotation="tuple[int64, int64]",
+        )
+        array_result = TypeFlowEngine(functions=(choose_numbers,)).analyze_cfg(
+            [Return(Call("choose_numbers", (StarArg(Name("args")),)))],
+            initial_env=TypeEnv().assign(
+                "args",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+
+        self.assertEqual(array_result.return_type, "tuple[int64, int64]")
+        self.assertIs(array_result.return_value.const_value[1], UNKNOWN_CONST)
+
+        choose_pairs = FunctionDef(
+            name="choose_pairs",
+            params=(
+                FunctionParam("left", "tuple[int64, str]"),
+                FunctionParam("right", "tuple[int64, str]"),
+            ),
+            body=(Return(TupleLiteral((Name("left"), Name("right")))),),
+            return_annotation="tuple[tuple[int64, str], tuple[int64, str]]",
+        )
+        zip_result = TypeFlowEngine(functions=(choose_pairs,)).analyze_cfg(
+            [Return(Call("choose_pairs", (StarArg(Call("zip", (Name("left"), Name("right")))),)))],
+            initial_env=TypeEnv()
+            .assign("left", AbstractValue.of_type("array[int64, 2]"), storage_type="array[int64, 2]")
+            .assign("right", AbstractValue.of_type("array[str, 2]"), storage_type="array[str, 2]"),
+        )
+
+        self.assertEqual(zip_result.return_type, "tuple[tuple[int64, str], tuple[int64, str]]")
+        self.assertIs(zip_result.return_value.const_value[1], UNKNOWN_CONST)
+
+    def test_function_call_static_length_starargs_exhaust_saved_iterator(self):
+        choose_numbers = FunctionDef(
+            name="choose_numbers",
+            params=(FunctionParam("left", "int64"), FunctionParam("right", "int64")),
+            body=(Return(TupleLiteral((Name("left"), Name("right")))),),
+            return_annotation="tuple[int64, int64]",
+        )
+        result = TypeFlowEngine(functions=(choose_numbers,)).analyze_cfg(
+            [
+                VarDecl("it", Call("iter", (Name("args"),))),
+                VarDecl("picked", Call("choose_numbers", (StarArg(Name("it")),))),
+                Return(Call("next", (Name("it"), Literal(99)))),
+            ],
+            initial_env=TypeEnv().assign(
+                "args",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 99)
+
+    def test_tuple_constructor_from_static_length_saved_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("it", Call("iter", (Name("args"),))),
+                VarDecl("items", Call("tuple", (Name("it"),))),
+                Return(Call("next", (Name("it"), Literal(99)))),
+            ],
+            initial_env=TypeEnv().assign(
+                "args",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 99)
 
     def test_function_call_rejects_dynamic_list_starargs(self):
         choose = FunctionDef(
@@ -7626,6 +7735,597 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(second.reused_modules, ("app", "lib"))
         self.assertIs(session.module_summary("lib"), cached_lib)
 
+    def test_incremental_session_reuses_importer_when_changed_dependency_summary_is_stable(self):
+        lib_v1 = ModuleDef(
+            name="lib",
+            functions=(FunctionDef(name="read", params=(), body=(Return(Literal(1)),)),),
+        )
+        lib_v2 = ModuleDef(
+            name="lib",
+            functions=(
+                FunctionDef(
+                    name="read",
+                    params=(),
+                    body=(VarDecl("tmp", Literal(1)), Return(Name("tmp"))),
+                ),
+            ),
+        )
+        app = ModuleDef(name="app", imports=("lib",))
+        session = TypeFlowIncrementalSession(modules=(lib_v1, app))
+
+        first = session.analyze_module("app", [Return(Call("lib.read", ()))])
+        cached_app = session.module_summary("app")
+        self.assertEqual(first.result.return_type, "int64")
+        self.assertEqual(first.recomputed_modules, ("app", "lib"))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(lib_v2)
+        self.assertEqual(session.dirty_modules, ("app", "lib"))
+
+        updated = session.analyze_module("app", [Return(Call("lib.read", ()))])
+
+        self.assertEqual(updated.result.return_type, "int64")
+        self.assertEqual(updated.recomputed_modules, ("lib",))
+        self.assertEqual(updated.reused_modules, ("app",))
+        self.assertEqual(updated.revisions, {"app": 1, "lib": 2})
+        self.assertEqual(session.dirty_modules, ())
+        self.assertIs(session.module_summary("app").summary, cached_app.summary)
+
+    def test_incremental_session_replays_static_arg_specialized_summaries(self):
+        def choose_module(zero_value: str, *, stable_shape: bool = False) -> ModuleDef:
+            zero_branch = (
+                [VarDecl("tmp", Literal(zero_value)), Return(Name("tmp"))]
+                if stable_shape
+                else [Return(Literal(zero_value))]
+            )
+            return ModuleDef(
+                name="lib",
+                type_aliases={"Num": "variant[int64, str]"},
+                functions=(
+                    FunctionDef(
+                        name="choose",
+                        params=(FunctionParam("value", "Num"),),
+                        body=(
+                            If(
+                                BinOp("==", Name("value"), Literal(0)),
+                                zero_branch,
+                                [Return(Literal("other"))],
+                            ),
+                        ),
+                        return_annotation="str",
+                    ),
+                ),
+            )
+
+        app = ModuleDef(name="app", imports=("lib",))
+        session = TypeFlowIncrementalSession(modules=(choose_module("zero"), app))
+
+        first = session.analyze_module("app", [Return(Call("lib.choose", (Literal(0),)))])
+        self.assertEqual(first.result.return_type, "str")
+        self.assertEqual(first.result.return_value.const_value, "zero")
+        self.assertEqual(first.recomputed_modules, ("app", "lib"))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(choose_module("zero", stable_shape=True))
+        stable = session.analyze_module("app", [Return(Call("lib.choose", (Literal(0),)))])
+
+        self.assertEqual(stable.result.return_value.const_value, "zero")
+        self.assertEqual(stable.recomputed_modules, ("lib",))
+        self.assertEqual(stable.reused_modules, ("app",))
+        self.assertEqual(stable.revisions, {"app": 1, "lib": 2})
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(choose_module("nil"))
+        changed = session.analyze_module("app", [Return(Call("lib.choose", (Literal(0),)))])
+
+        self.assertEqual(changed.result.return_value.const_value, "nil")
+        self.assertEqual(changed.recomputed_modules, ("app", "lib"))
+        self.assertEqual(changed.reused_modules, ())
+        self.assertEqual(changed.revisions, {"app": 1, "lib": 3})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_replays_generic_variant_branch_summaries(self):
+        def first_module(*, with_unused_alias: bool = False) -> ModuleDef:
+            return ModuleDef(
+                name="lib",
+                type_aliases={"Unused": "int64"} if with_unused_alias else {},
+                functions=(
+                    FunctionDef(
+                        name="first",
+                        params=(FunctionParam("items", "list[T]"),),
+                        body=(Return(IndexAccess(Name("items"), Literal(0))),),
+                        return_annotation="T",
+                        type_params=("T",),
+                    ),
+                ),
+            )
+
+        app = ModuleDef(name="app", imports=("lib",))
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("variant[list[int64], list[str]]"),
+            storage_type="variant[list[int64], list[str]]",
+        )
+        session = TypeFlowIncrementalSession(modules=(first_module(), app))
+
+        first = session.analyze_module("app", [Return(Call("lib.first", (Name("items"),)))], initial_env=env)
+        self.assertEqual(first.result.return_type, "variant[int64, str]")
+        self.assertEqual(first.recomputed_modules, ("app", "lib"))
+        self.assertEqual(
+            sorted(summary.key.arg_storage_types for summary in session.module_summary("lib").summary.function_summaries),
+            [("list[int64]",), ("list[str]",)],
+        )
+
+        session.update_module(first_module(with_unused_alias=True))
+        stable = session.analyze_module("app", [Return(Call("lib.first", (Name("items"),)))], initial_env=env)
+
+        self.assertEqual(stable.result.return_type, "variant[int64, str]")
+        self.assertEqual(stable.recomputed_modules, ("lib",))
+        self.assertEqual(stable.reused_modules, ("app",))
+        self.assertEqual(stable.revisions, {"app": 1, "lib": 2})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_replays_static_varargs_specialized_summaries(self):
+        def picker_module(selected_value: int, *, stable_shape: bool = False) -> ModuleDef:
+            selected_branch = (
+                [VarDecl("tmp", Literal(selected_value)), Return(Name("tmp"))]
+                if stable_shape
+                else [Return(Literal(selected_value))]
+            )
+            return ModuleDef(
+                name="lib",
+                functions=(
+                    FunctionDef(
+                        name="pick",
+                        params=(FunctionParam("items", "int64", is_args=True),),
+                        body=(
+                            If(
+                                BinOp("==", IndexAccess(Name("items"), Literal(0)), Literal(1)),
+                                selected_branch,
+                                [Return(IndexAccess(Name("items"), Literal(1)))],
+                            ),
+                        ),
+                        return_annotation="int64",
+                    ),
+                ),
+            )
+
+        app = ModuleDef(name="app", imports=("lib",))
+        session = TypeFlowIncrementalSession(modules=(picker_module(2), app))
+
+        first = session.analyze_module("app", [Return(Call("lib.pick", (Literal(1), Literal(9))))])
+        self.assertEqual(first.result.return_value.const_value, 2)
+        self.assertEqual(first.recomputed_modules, ("app", "lib"))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(picker_module(2, stable_shape=True))
+        stable = session.analyze_module("app", [Return(Call("lib.pick", (Literal(1), Literal(9))))])
+
+        self.assertEqual(stable.result.return_value.const_value, 2)
+        self.assertEqual(stable.recomputed_modules, ("lib",))
+        self.assertEqual(stable.reused_modules, ("app",))
+        self.assertEqual(stable.revisions, {"app": 1, "lib": 2})
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(picker_module(5))
+        changed = session.analyze_module("app", [Return(Call("lib.pick", (Literal(1), Literal(9))))])
+
+        self.assertEqual(changed.result.return_value.const_value, 5)
+        self.assertEqual(changed.recomputed_modules, ("app", "lib"))
+        self.assertEqual(changed.reused_modules, ())
+        self.assertEqual(changed.revisions, {"app": 1, "lib": 3})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_replays_static_kwargs_specialized_summaries(self):
+        def picker_module(selected_value: int, *, stable_shape: bool = False) -> ModuleDef:
+            selected_branch = (
+                [VarDecl("tmp", Literal(selected_value)), Return(Name("tmp"))]
+                if stable_shape
+                else [Return(Literal(selected_value))]
+            )
+            return ModuleDef(
+                name="lib",
+                functions=(
+                    FunctionDef(
+                        name="pick",
+                        params=(FunctionParam("kwargs", "int64", is_kwargs=True),),
+                        body=(
+                            If(
+                                BinOp("==", IndexAccess(Name("kwargs"), Literal("a")), Literal(1)),
+                                selected_branch,
+                                [Return(IndexAccess(Name("kwargs"), Literal("b")))],
+                            ),
+                        ),
+                        return_annotation="int64",
+                    ),
+                ),
+            )
+
+        app = ModuleDef(name="app", imports=("lib",))
+        session = TypeFlowIncrementalSession(modules=(picker_module(2), app))
+
+        first = session.analyze_module(
+            "app",
+            [Return(Call("lib.pick", kwargs=(("a", Literal(1)), ("b", Literal(9)))))],
+        )
+        self.assertEqual(first.result.return_value.const_value, 2)
+        self.assertEqual(first.recomputed_modules, ("app", "lib"))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(picker_module(2, stable_shape=True))
+        stable = session.analyze_module(
+            "app",
+            [Return(Call("lib.pick", kwargs=(("a", Literal(1)), ("b", Literal(9)))))],
+        )
+
+        self.assertEqual(stable.result.return_value.const_value, 2)
+        self.assertEqual(stable.recomputed_modules, ("lib",))
+        self.assertEqual(stable.reused_modules, ("app",))
+        self.assertEqual(stable.revisions, {"app": 1, "lib": 2})
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(picker_module(5))
+        changed = session.analyze_module(
+            "app",
+            [Return(Call("lib.pick", kwargs=(("a", Literal(1)), ("b", Literal(9)))))],
+        )
+
+        self.assertEqual(changed.result.return_value.const_value, 5)
+        self.assertEqual(changed.recomputed_modules, ("app", "lib"))
+        self.assertEqual(changed.reused_modules, ())
+        self.assertEqual(changed.revisions, {"app": 1, "lib": 3})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_updates_top_level_function_definitions(self):
+        read_v1 = FunctionDef(name="read", params=(), body=(Return(Literal(1)),))
+        read_v2 = FunctionDef(name="read", params=(), body=(Return(Literal("ready")),))
+        app = ModuleDef(name="app")
+        session = TypeFlowIncrementalSession(modules=(app,), functions=(read_v1,))
+
+        first = session.analyze_module("app", [Return(Call("read"))])
+        self.assertEqual(first.result.return_type, "int64")
+        self.assertEqual(first.recomputed_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_definitions(functions=(read_v1,))
+        no_op = session.analyze_module("app", [Return(Call("read"))])
+        self.assertEqual(no_op.result.return_type, "int64")
+        self.assertEqual(no_op.recomputed_modules, ())
+        self.assertEqual(no_op.reused_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_definitions(functions=(read_v2,))
+        self.assertEqual(session.dirty_modules, ("app",))
+
+        updated = session.analyze_module("app", [Return(Call("read"))])
+
+        self.assertEqual(updated.result.return_type, "str")
+        self.assertEqual(updated.recomputed_modules, ("app",))
+        self.assertEqual(updated.reused_modules, ())
+        self.assertEqual(updated.revisions, {"app": 1})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_updates_class_definitions(self):
+        box_v1 = ClassDef(
+            name="Box",
+            methods=(FunctionDef(name="read", params=(FunctionParam("self", "Box"),), body=(Return(Literal(1)),)),),
+        )
+        box_v2 = ClassDef(
+            name="Box",
+            methods=(
+                FunctionDef(name="read", params=(FunctionParam("self", "Box"),), body=(Return(Literal("ready")),),),
+            ),
+        )
+        app = ModuleDef(name="app")
+        session = TypeFlowIncrementalSession(modules=(app,), classes=(box_v1,))
+        statements = [
+            VarDecl("box", NewObject("Box")),
+            Return(MethodCall(Name("box"), "read")),
+        ]
+
+        first = session.analyze_module("app", statements)
+        self.assertEqual(first.result.return_type, "int64")
+        self.assertEqual(first.recomputed_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_definitions(classes=(box_v2,))
+        self.assertEqual(session.dirty_modules, ("app",))
+
+        updated = session.analyze_module("app", statements)
+
+        self.assertEqual(updated.result.return_type, "str")
+        self.assertEqual(updated.recomputed_modules, ("app",))
+        self.assertEqual(updated.reused_modules, ())
+        self.assertEqual(updated.revisions, {"app": 1})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_updates_interface_definitions(self):
+        readable = InterfaceDef(name="Readable")
+        seekable_v1 = InterfaceDef(name="Seekable", bases=("Readable",))
+        seekable_v2 = InterfaceDef(name="Seekable")
+        app = ModuleDef(name="app")
+        statements = [Return(Call("issubclass", (TypeLiteral("Seekable"), TypeLiteral("Readable"))))]
+        session = TypeFlowIncrementalSession(modules=(app,), interfaces=(readable, seekable_v1))
+
+        first = session.analyze_module("app", statements)
+        self.assertEqual(first.result.return_type, "bool")
+        self.assertIs(first.result.return_value.const_value, True)
+        self.assertEqual(first.recomputed_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_definitions(interfaces=(readable, seekable_v2))
+        self.assertEqual(session.dirty_modules, ("app",))
+
+        updated = session.analyze_module("app", statements)
+
+        self.assertEqual(updated.result.return_type, "bool")
+        self.assertIs(updated.result.return_value.const_value, False)
+        self.assertEqual(updated.recomputed_modules, ("app",))
+        self.assertEqual(updated.reused_modules, ())
+        self.assertEqual(updated.revisions, {"app": 1})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_updates_type_alias_definitions(self):
+        read = FunctionDef(
+            name="read",
+            params=(),
+            body=(),
+            return_annotation="Value",
+            external=True,
+        )
+        app = ModuleDef(name="app")
+        session = TypeFlowIncrementalSession(modules=(app,), functions=(read,), type_aliases={"Value": "int64"})
+
+        first = session.analyze_module("app", [Return(Call("read"))])
+        self.assertEqual(first.result.return_type, "int64")
+        self.assertEqual(first.recomputed_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_definitions(type_aliases={"Value": "str"})
+        self.assertEqual(session.dirty_modules, ("app",))
+
+        updated = session.analyze_module("app", [Return(Call("read"))])
+
+        self.assertEqual(updated.result.return_type, "str")
+        self.assertEqual(updated.recomputed_modules, ("app",))
+        self.assertEqual(updated.reused_modules, ())
+        self.assertEqual(updated.revisions, {"app": 1})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_updates_policy_options(self):
+        app = ModuleDef(name="app")
+        statements = [
+            If(
+                Name("flag"),
+                [Return(Literal(1))],
+                [Return(Literal("done"))],
+            )
+        ]
+        session = TypeFlowIncrementalSession(modules=(app,), policy=TypeFlowPolicy.research())
+
+        first = session.analyze_module(
+            "app",
+            statements,
+            initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+        )
+        self.assertEqual(first.result.return_type, "variant[int64, str]")
+        self.assertEqual(first.recomputed_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_options(policy=TypeFlowPolicy.research())
+        no_op = session.analyze_module(
+            "app",
+            statements,
+            initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+        )
+        self.assertEqual(no_op.recomputed_modules, ())
+        self.assertEqual(no_op.reused_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_options(policy=TypeFlowPolicy.cy_strict())
+        self.assertEqual(session.dirty_modules, ("app",))
+
+        with self.assertRaisesRegex(TypeFlowError, "implicit return variant"):
+            session.analyze_module(
+                "app",
+                statements,
+                initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+            )
+
+        session.update_options(max_summary_iterations=16)
+        self.assertEqual(session.dirty_modules, ("app",))
+
+        with self.assertRaisesRegex(TypeFlowError, "implicit return variant"):
+            session.analyze_module(
+                "app",
+                statements,
+                initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+            )
+
+        session.update_options(policy=None)
+        reset = session.analyze_module(
+            "app",
+            statements,
+            initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+        )
+        self.assertEqual(reset.result.return_type, "variant[int64, str]")
+        self.assertEqual(reset.recomputed_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_updates_max_summary_iterations_option(self):
+        loopish = FunctionDef(
+            name="loopish",
+            params=(FunctionParam("cond", "bool"),),
+            body=(
+                If(
+                    Name("cond"),
+                    [Return(Literal(1))],
+                    [Return(Call("loopish", (Name("cond"),)))],
+                ),
+            ),
+        )
+        app = ModuleDef(name="app")
+        session = TypeFlowIncrementalSession(
+            modules=(app,),
+            functions=(loopish,),
+            max_summary_iterations=32,
+        )
+
+        first = session.analyze_module("app", [Return(Call("loopish", (Literal(True),)))])
+        self.assertEqual(first.result.return_type, "int64")
+        self.assertEqual(first.recomputed_modules, ("app",))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_options(max_summary_iterations=1)
+        self.assertEqual(session.dirty_modules, ("app",))
+
+        with self.assertRaisesRegex(TypeFlowError, "function summary 'loopish' did not converge"):
+            session.analyze_module("app", [Return(Call("loopish", (Literal(True),)))])
+
+    def test_incremental_session_reuses_importer_when_recursive_scc_summary_is_stable(self):
+        left_v1 = ModuleDef(
+            name="left",
+            imports=("right",),
+            functions=(
+                FunctionDef(
+                    name="f",
+                    params=(FunctionParam("cond", "bool"),),
+                    body=(
+                        If(
+                            Name("cond"),
+                            [Return(Call("right.g", (Name("cond"),)))],
+                            [Return(Literal(1))],
+                        ),
+                    ),
+                ),
+            ),
+        )
+        left_v2 = ModuleDef(
+            name="left",
+            imports=("right",),
+            functions=(
+                FunctionDef(
+                    name="f",
+                    params=(FunctionParam("cond", "bool"),),
+                    body=(
+                        If(
+                            Name("cond"),
+                            [Return(Call("right.g", (Name("cond"),)))],
+                            [VarDecl("tmp", Literal(1)), Return(Name("tmp"))],
+                        ),
+                    ),
+                ),
+            ),
+        )
+        right = ModuleDef(
+            name="right",
+            imports=("left",),
+            functions=(
+                FunctionDef(
+                    name="g",
+                    params=(FunctionParam("cond", "bool"),),
+                    body=(
+                        If(
+                            Name("cond"),
+                            [Return(Call("left.f", (Name("cond"),)))],
+                            [Return(Literal("done"))],
+                        ),
+                    ),
+                ),
+            ),
+        )
+        app = ModuleDef(name="app", imports=("left",))
+        session = TypeFlowIncrementalSession(modules=(left_v1, right, app))
+
+        first = session.analyze_module("app", [Return(Call("left.f", (Literal(True),)))])
+        self.assertEqual(first.result.return_type, "variant[int64, str]")
+        self.assertEqual(first.recomputed_modules, ("app", "left", "right"))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(left_v2)
+        self.assertEqual(session.dirty_modules, ("app", "left", "right"))
+
+        updated = session.analyze_module("app", [Return(Call("left.f", (Literal(True),)))])
+
+        self.assertEqual(updated.result.return_type, "variant[int64, str]")
+        self.assertIn("left", updated.recomputed_modules)
+        self.assertLessEqual(set(updated.recomputed_modules), {"left", "right"})
+        self.assertNotIn("app", updated.recomputed_modules)
+        self.assertIn("app", updated.reused_modules)
+        self.assertEqual(updated.revisions, {"app": 1, "left": 2, "right": 1})
+        self.assertEqual(session.dirty_modules, ())
+
+    def test_incremental_session_recomputes_importer_when_recursive_scc_summary_changes(self):
+        left = ModuleDef(
+            name="left",
+            imports=("right",),
+            functions=(
+                FunctionDef(
+                    name="f",
+                    params=(FunctionParam("cond", "bool"),),
+                    body=(
+                        If(
+                            Name("cond"),
+                            [Return(Call("right.g", (Name("cond"),)))],
+                            [Return(Literal(1))],
+                        ),
+                    ),
+                ),
+            ),
+        )
+        right_v1 = ModuleDef(
+            name="right",
+            imports=("left",),
+            functions=(
+                FunctionDef(
+                    name="g",
+                    params=(FunctionParam("cond", "bool"),),
+                    body=(
+                        If(
+                            Name("cond"),
+                            [Return(Call("left.f", (Name("cond"),)))],
+                            [Return(Literal("done"))],
+                        ),
+                    ),
+                ),
+            ),
+        )
+        right_v2 = ModuleDef(
+            name="right",
+            imports=("left",),
+            functions=(
+                FunctionDef(
+                    name="g",
+                    params=(FunctionParam("cond", "bool"),),
+                    body=(
+                        If(
+                            Name("cond"),
+                            [Return(Call("left.f", (Name("cond"),)))],
+                            [Return(BoolLiteral(False))],
+                        ),
+                    ),
+                ),
+            ),
+        )
+        app = ModuleDef(name="app", imports=("left",))
+        session = TypeFlowIncrementalSession(modules=(left, right_v1, app))
+
+        first = session.analyze_module("app", [Return(Call("left.f", (Literal(True),)))])
+        self.assertEqual(first.result.return_type, "variant[int64, str]")
+        self.assertEqual(first.recomputed_modules, ("app", "left", "right"))
+        self.assertEqual(session.dirty_modules, ())
+
+        session.update_module(right_v2)
+        self.assertEqual(session.dirty_modules, ("app", "left", "right"))
+
+        updated = session.analyze_module("app", [Return(Call("left.f", (Literal(True),)))])
+
+        self.assertEqual(updated.result.return_type, "variant[bool, int64]")
+        self.assertEqual(updated.recomputed_modules, ("app", "left", "right"))
+        self.assertEqual(updated.reused_modules, ())
+        self.assertEqual(updated.revisions, {"app": 1, "left": 1, "right": 2})
+        self.assertEqual(session.dirty_modules, ())
+
     def test_incremental_module_summary_refreshes_dirty_dependency_cache(self):
         lib_v1 = ModuleDef(name="lib", globals=(VarDecl("seed", Literal(1)),))
         lib_v2 = ModuleDef(name="lib", globals=(VarDecl("seed", Literal("ready")),))
@@ -7674,6 +8374,298 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(updated.reused_modules, ())
         self.assertEqual(updated.revisions, {"app": 1, "lib": 2})
         self.assertEqual(session.module_summary("lib").revisions, {"lib": 2})
+
+    def test_incremental_function_summary_signature_tracks_all_fields(self):
+        def binding(name: str, value_type: str):
+            return TypeEnv().assign(name, AbstractValue.of_type(value_type)).lookup(name)
+
+        base_key = FunctionKey("read", ("int64",), module="lib")
+        base = FunctionSummary(key=base_key)
+        value = AbstractValue.of_type("str")
+        changed_fields = {
+            "key": FunctionKey("other", ("str",), module="lib", param_signature=("str",), arg_static_values=("1",)),
+            "return_value": value,
+            "return_param": 0,
+            "return_param_contained": 0,
+            "return_param_field": (0, "slot"),
+            "return_param_field_path": (0, ("inner", "slot")),
+            "return_param_field_index": (0, ("items",), 0),
+            "return_param_field_index_param": (0, ("items",), 1),
+            "return_param_field_index_param_field": (0, ("items",), 1, ("value",)),
+            "return_param_field_index_field": (0, ("items",), 0, ("value",)),
+            "return_param_contained_field": (0, "value"),
+            "return_param_index": (0, 0),
+            "return_param_index_param": (0, 1),
+            "return_param_index_param_field": (0, 1, ("value",)),
+            "return_param_index_field": (0, 0, ("value",)),
+            "return_deref_param": 0,
+            "param_names": ("box", "index"),
+            "effects": EffectSet(mutates_params=frozenset({0}), raises_stop_iteration=True),
+            "global_writes": {"global_value": binding("global_value", "int64")},
+            "maybe_global_writes": {"global_value": binding("global_value", "str")},
+            "captured_writes": {"captured_value": binding("captured_value", "bool")},
+            "param_field_writes": {(0, "slot"): value},
+            "maybe_param_field_writes": {(0, "slot"): value},
+            "param_index_writes": {(0, 0): value},
+            "maybe_param_index_writes": {(0, 0): value},
+            "param_field_index_writes": {(0, ("items",), 0): value},
+            "maybe_param_field_index_writes": {(0, ("items",), 0): value},
+            "param_index_field_writes": {(0, 0, ("slot",)): value},
+            "maybe_param_index_field_writes": {(0, 0, ("slot",)): value},
+            "param_field_index_field_writes": {(0, ("items",), 0, ("slot",)): value},
+            "maybe_param_field_index_field_writes": {(0, ("items",), 0, ("slot",)): value},
+            "param_contained_field_writes": {(0, "slot"): value},
+            "maybe_param_contained_field_writes": {(0, "slot"): value},
+            "return_field_writes": {("return", "slot"): value},
+            "maybe_return_field_writes": {("return", "slot"): value},
+            "param_deletes": frozenset({0}),
+            "maybe_param_deletes": frozenset({0}),
+            "param_field_deletes": frozenset({(0, ("slot",))}),
+            "param_index_deletes": frozenset({(0, 0)}),
+            "param_field_index_deletes": frozenset({(0, ("items",), 0)}),
+            "param_index_field_deletes": frozenset({(0, 0, ("slot",))}),
+            "param_field_index_field_deletes": frozenset({(0, ("items",), 0, ("slot",))}),
+            "maybe_param_field_deletes": frozenset({(0, ("slot",))}),
+            "maybe_param_index_deletes": frozenset({(0, 0)}),
+            "maybe_param_field_index_deletes": frozenset({(0, ("items",), 0)}),
+            "maybe_param_index_field_deletes": frozenset({(0, 0, ("slot",))}),
+            "maybe_param_field_index_field_deletes": frozenset({(0, ("items",), 0, ("slot",))}),
+            "status": SummaryStatus.SOLVED,
+            "iterations": 1,
+        }
+        self.assertEqual({field.name for field in fields(FunctionSummary)}, set(changed_fields))
+        session = TypeFlowIncrementalSession()
+        base_signature = session._function_summary_signature(base)
+
+        for field_name, changed_value in changed_fields.items():
+            with self.subTest(field=field_name):
+                changed = replace(base, **{field_name: changed_value})
+                self.assertNotEqual(base_signature, session._function_summary_signature(changed))
+
+    def test_incremental_value_signature_tracks_all_fields(self):
+        base = AbstractValue.of_type("int64")
+        variant = AbstractValue.from_type_set(
+            TypeSet.from_iterable(("int64", "str")),
+            storage_type="variant[int64, str]",
+        ).variant
+        changed_fields = {
+            "type_set": TypeSet.of("str"),
+            "storage_type": "str",
+            "current_type": parse_type("str"),
+            "object_ids": frozenset({"object0"}),
+            "contained_object_ids": frozenset({"child0"}),
+            "ref_targets": frozenset({"target"}),
+            "borrow_targets": frozenset({"borrowed"}),
+            "lvalue_targets": frozenset({("field", "box", "slot")}),
+            "local_ref_targets": frozenset({"local"}),
+            "param_ref_targets": frozenset({"param"}),
+            "callable_ids": frozenset({"callable0"}),
+            "lazy_iterator_effects": (LazyIteratorEffect("map", "callback"),),
+            "const_value": 1,
+            "variant": variant,
+            "certainty": TypeCertainty.UNKNOWN,
+        }
+        ignored_fields = {"origins"}
+        self.assertEqual({field.name for field in fields(AbstractValue)}, set(changed_fields) | ignored_fields)
+        session = TypeFlowIncrementalSession()
+        base_signature = session._value_signature(base)
+
+        for field_name, changed_value in changed_fields.items():
+            with self.subTest(field=field_name):
+                changed = replace(base, **{field_name: changed_value})
+                self.assertNotEqual(base_signature, session._value_signature(changed))
+        self.assertEqual(
+            base_signature,
+            session._value_signature(replace(base, origins=AbstractValue.of_type("int64", origin="changed origin").origins)),
+        )
+
+    def test_incremental_binding_signature_tracks_all_fields(self):
+        base = BindingFact(
+            name="value",
+            declared_type="int64",
+            storage_type="int64",
+            value=AbstractValue.of_type("int64"),
+        )
+        changed_fields = {
+            "name": "other",
+            "declared_type": "str",
+            "storage_type": "str",
+            "value": AbstractValue.of_type("str"),
+            "scope": "global",
+            "initialized": False,
+            "escaped": True,
+            "value_escaped": True,
+            "escaped_local_ref_targets": frozenset({"local"}),
+            "deleted": True,
+            "moved": True,
+            "version": 1,
+        }
+        self.assertEqual({field.name for field in fields(BindingFact)}, set(changed_fields))
+        session = TypeFlowIncrementalSession()
+        base_signature = session._binding_signature(base)
+
+        for field_name, changed_value in changed_fields.items():
+            with self.subTest(field=field_name):
+                changed = replace(base, **{field_name: changed_value})
+                self.assertNotEqual(base_signature, session._binding_signature(changed))
+
+    def test_incremental_env_signature_tracks_all_fields(self):
+        value = AbstractValue.of_type("int64")
+        binding = BindingFact(
+            name="value",
+            declared_type="int64",
+            storage_type="int64",
+            value=value,
+        )
+        changed_fields = {
+            "bindings": {"value": binding},
+            "field_facts": {("object0", "slot"): value},
+            "maybe_field_facts": {("object0", "slot"): value},
+            "param_index_write_facts": {("param", 0): value},
+            "maybe_param_index_write_facts": {("param", 0): value},
+            "param_field_index_write_facts": {("param", ("items",), 0): value},
+            "maybe_param_field_index_write_facts": {("param", ("items",), 0): value},
+            "param_index_field_write_facts": {("param", 0, ("slot",)): value},
+            "maybe_param_index_field_write_facts": {("param", 0, ("slot",)): value},
+            "param_field_index_field_write_facts": {("param", ("items",), 0, ("slot",)): value},
+            "maybe_param_field_index_field_write_facts": {("param", ("items",), 0, ("slot",)): value},
+            "global_declarations": frozenset({"global_value"}),
+            "nonlocal_declarations": frozenset({"captured_value"}),
+            "deleted_object_ids": frozenset({"object0"}),
+            "maybe_deleted_object_ids": frozenset({"object0"}),
+            "deleted_param_child_paths": frozenset({("field", "param", ("slot",))}),
+            "maybe_deleted_param_child_paths": frozenset({("index", "param", 0)}),
+            "allocation_generations": {"site": 1},
+            "reachable": False,
+        }
+        self.assertEqual({field.name for field in fields(TypeEnv)}, set(changed_fields))
+        session = TypeFlowIncrementalSession()
+        base = TypeEnv()
+        base_signature = session._env_signature(base)
+
+        for field_name, changed_value in changed_fields.items():
+            with self.subTest(field=field_name):
+                changed = replace(base, **{field_name: changed_value})
+                self.assertNotEqual(base_signature, session._env_signature(changed))
+
+    def test_incremental_module_summary_signature_tracks_all_fields(self):
+        value = AbstractValue.of_type("int64")
+        binding = BindingFact(
+            name="global_value",
+            declared_type="int64",
+            storage_type="int64",
+            value=value,
+            scope="global",
+        )
+        summary = FunctionSummary(
+            key=FunctionKey("read", (), module="lib"),
+            return_value=value,
+            status=SummaryStatus.SOLVED,
+        )
+        changed_fields = {
+            "name": "other",
+            "env": TypeEnv(bindings={"global_value": binding}),
+            "imports": ("dep",),
+            "globals": {"global_value": binding},
+            "function_summaries": (summary,),
+        }
+        self.assertEqual({field.name for field in fields(ModuleSummary)}, set(changed_fields))
+        session = TypeFlowIncrementalSession()
+        base = ModuleSummary(name="lib", env=TypeEnv())
+        base_signature = session._module_summary_signature(base)
+
+        for field_name, changed_value in changed_fields.items():
+            with self.subTest(field=field_name):
+                changed = replace(base, **{field_name: changed_value})
+                self.assertNotEqual(base_signature, session._module_summary_signature(changed))
+
+    def test_incremental_signatures_stably_sort_mixed_static_dynamic_keys(self):
+        session = TypeFlowIncrementalSession()
+        marker = Name("index")
+        int_value = AbstractValue.of_type("int64")
+        str_value = AbstractValue.of_type("str")
+        value_a = replace(
+            int_value,
+            lvalue_targets=frozenset({("index", "items", 0), ("index", "items", marker)}),
+        )
+        value_b = replace(
+            int_value,
+            lvalue_targets=frozenset({("index", "items", marker), ("index", "items", 0)}),
+        )
+        env_a = TypeEnv(
+            param_index_write_facts={("param", 0): int_value, ("param", marker): str_value},
+            maybe_param_field_index_write_facts={
+                ("param", ("items",), 0): int_value,
+                ("param", ("items",), marker): str_value,
+            },
+            param_index_field_write_facts={
+                ("param", 0, ("slot",)): int_value,
+                ("param", marker, ("slot",)): str_value,
+            },
+            maybe_param_field_index_field_write_facts={
+                ("param", ("items",), 0, ("slot",)): int_value,
+                ("param", ("items",), marker, ("slot",)): str_value,
+            },
+            deleted_param_child_paths=frozenset({("index", "param", 0), ("index", "param", marker)}),
+        )
+        env_b = TypeEnv(
+            param_index_write_facts={("param", marker): str_value, ("param", 0): int_value},
+            maybe_param_field_index_write_facts={
+                ("param", ("items",), marker): str_value,
+                ("param", ("items",), 0): int_value,
+            },
+            param_index_field_write_facts={
+                ("param", marker, ("slot",)): str_value,
+                ("param", 0, ("slot",)): int_value,
+            },
+            maybe_param_field_index_field_write_facts={
+                ("param", ("items",), marker, ("slot",)): str_value,
+                ("param", ("items",), 0, ("slot",)): int_value,
+            },
+            deleted_param_child_paths=frozenset({("index", "param", marker), ("index", "param", 0)}),
+        )
+        summary_a = FunctionSummary(
+            key=FunctionKey("write", ("list[int64]", "int64"), module="lib"),
+            param_index_writes={(0, 0): int_value, (0, marker): str_value},
+            maybe_param_field_index_writes={
+                (0, ("items",), 0): int_value,
+                (0, ("items",), marker): str_value,
+            },
+            param_index_field_writes={
+                (0, 0, ("slot",)): int_value,
+                (0, marker, ("slot",)): str_value,
+            },
+            maybe_param_field_index_field_writes={
+                (0, ("items",), 0, ("slot",)): int_value,
+                (0, ("items",), marker, ("slot",)): str_value,
+            },
+            param_index_deletes=frozenset({(0, 0), (0, marker)}),
+            maybe_param_field_index_deletes=frozenset({(0, ("items",), 0), (0, ("items",), marker)}),
+            maybe_param_index_field_deletes=frozenset({(0, 0, ("slot",)), (0, marker, ("slot",))}),
+        )
+        summary_b = FunctionSummary(
+            key=FunctionKey("write", ("list[int64]", "int64"), module="lib"),
+            param_index_writes={(0, marker): str_value, (0, 0): int_value},
+            maybe_param_field_index_writes={
+                (0, ("items",), marker): str_value,
+                (0, ("items",), 0): int_value,
+            },
+            param_index_field_writes={
+                (0, marker, ("slot",)): str_value,
+                (0, 0, ("slot",)): int_value,
+            },
+            maybe_param_field_index_field_writes={
+                (0, ("items",), marker, ("slot",)): str_value,
+                (0, ("items",), 0, ("slot",)): int_value,
+            },
+            param_index_deletes=frozenset({(0, marker), (0, 0)}),
+            maybe_param_field_index_deletes=frozenset({(0, ("items",), marker), (0, ("items",), 0)}),
+            maybe_param_index_field_deletes=frozenset({(0, marker, ("slot",)), (0, 0, ("slot",))}),
+        )
+
+        self.assertEqual(session._value_signature(value_a), session._value_signature(value_b))
+        self.assertEqual(session._env_signature(env_a), session._env_signature(env_b))
+        self.assertEqual(session._function_summary_signature(summary_a), session._function_summary_signature(summary_b))
 
     def test_incremental_session_recomputes_importer_after_sidecar_summary_change(self):
         inner = ClassDef(
@@ -7789,7 +8781,8 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(session.dirty_modules, ("app", "lib"))
 
         updated = session.analyze_module("app", [Return(Literal(None))])
-        self.assertEqual(updated.recomputed_modules, ("app", "lib"))
+        self.assertEqual(updated.recomputed_modules, ("lib",))
+        self.assertEqual(updated.reused_modules, ("app",))
         self.assertEqual(updated.revisions, {"app": 1, "lib": 2})
         self.assertEqual(session.dirty_modules, ())
 
@@ -7834,14 +8827,14 @@ class TypeFlowEngineTests(unittest.TestCase):
         session.update_module(lib_v2)
         self.assertEqual(session.dirty_modules, ("app", "lib"))
         updated_lib = session.analyze_module("app", [Return(Literal(None))])
-        self.assertEqual(updated_lib.recomputed_modules, ("app", "lib"))
+        self.assertEqual(updated_lib.recomputed_modules, ("lib",))
         self.assertEqual(updated_lib.revisions, {"app": 1, "lib": 2, "util": 1})
         self.assertEqual(session.dirty_modules, ())
 
         session.update_module(util_v2)
         self.assertEqual(session.dirty_modules, ("app", "util"))
         updated_util = session.analyze_module("app", [Return(Literal(None))])
-        self.assertEqual(updated_util.recomputed_modules, ("app", "util"))
+        self.assertEqual(updated_util.recomputed_modules, ("util",))
         self.assertEqual(updated_util.revisions, {"app": 1, "lib": 2, "util": 2})
         self.assertEqual(session.dirty_modules, ())
 
@@ -9225,6 +10218,97 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "int64")
 
+    def test_generic_constructor_splits_actual_side_variant_mutable_container_summary(self):
+        box = ClassDef(
+            "Box",
+            fields=(FieldDef("value", "variant[int64, str]"),),
+            methods=(
+                FunctionDef(
+                    "__init__",
+                    params=(FunctionParam("self", "Box"), FunctionParam("items", "list[T]")),
+                    body=(FieldAssign(Name("self"), "value", IndexAccess(Name("items"), Literal(0))),),
+                    return_annotation="NoneType",
+                    type_params=("T",),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("variant[list[int64], list[str]]"),
+            storage_type="variant[list[int64], list[str]]",
+        )
+
+        result = TypeFlowEngine(classes=(box,)).analyze_cfg(
+            [
+                VarDecl("box", NewObject("Box", (Name("items"),))),
+                Return(FieldAccess(Name("box"), "value")),
+            ],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_type_object_generic_constructor_splits_actual_side_variant_mutable_container_summary(self):
+        box = ClassDef(
+            "Box",
+            fields=(FieldDef("value", "variant[int64, str]"),),
+            methods=(
+                FunctionDef(
+                    "__init__",
+                    params=(FunctionParam("self", "Box"), FunctionParam("items", "list[T]")),
+                    body=(FieldAssign(Name("self"), "value", IndexAccess(Name("items"), Literal(0))),),
+                    return_annotation="NoneType",
+                    type_params=("T",),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("variant[list[int64], list[str]]"),
+            storage_type="variant[list[int64], list[str]]",
+        )
+
+        result = TypeFlowEngine(classes=(box,)).analyze_cfg(
+            [
+                VarDecl("ctor", TypeLiteral("Box"), annotation="type[Box]"),
+                VarDecl("box", Call("ctor", (Name("items"),))),
+                Return(FieldAccess(Name("box"), "value")),
+            ],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_generic_constructor_rejects_scalar_mismatch_after_invariant_binding(self):
+        box = ClassDef(
+            "Box",
+            fields=(FieldDef("value", "variant[int64, str]"),),
+            methods=(
+                FunctionDef(
+                    "__init__",
+                    params=(
+                        FunctionParam("self", "Box"),
+                        FunctionParam("items", "list[T]"),
+                        FunctionParam("value", "T"),
+                    ),
+                    body=(FieldAssign(Name("self"), "value", Name("value")),),
+                    return_annotation="NoneType",
+                    type_params=("T",),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("list[str]"),
+            storage_type="list[str]",
+        )
+
+        with self.assertRaisesRegex(TypeFlowError, "constructor 'Box' does not accept argument type\\(s\\): list\\[str\\], int64"):
+            TypeFlowEngine(classes=(box,)).analyze_cfg(
+                [VarDecl("box", NewObject("Box", (Name("items"), Literal(1))))],
+                initial_env=env,
+            )
+
     def test_constructor_call_tries_all_overloaded_init_candidates(self):
         error_class = ClassDef(
             "MyError",
@@ -10075,6 +11159,39 @@ class TypeFlowEngineTests(unittest.TestCase):
                 ]
             )
 
+    def test_tuple_index_and_count_dynamic_disjoint_target_use_static_facts(self):
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type(
+                "tuple[variant[int64, str], variant[int64, str]]",
+                const_value=(
+                    "tuple_static",
+                    UNKNOWN_CONST,
+                    (
+                        AbstractValue.of_type("int64", const_value=1),
+                        AbstractValue.of_type("int64", const_value=2),
+                    ),
+                ),
+            ),
+        ).assign("needle", AbstractValue.of_type("str"))
+        count_result = TypeFlowEngine().analyze_cfg(
+            [
+                Return(MethodCall(Name("items"), "count", (Name("needle"),))),
+            ],
+            initial_env=env,
+        )
+
+        self.assertEqual(count_result.return_type, "int64")
+        self.assertIs(count_result.return_value.const_value, 0)
+
+        with self.assertRaisesRegex(TypeFlowError, "tuple.index missing value type str in static tuple"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    Return(MethodCall(Name("items"), "index", (Name("needle"),))),
+                ],
+                initial_env=env,
+            )
+
     def test_tuple_index_and_count_validate_arity_and_element_type(self):
         with self.assertRaisesRegex(TypeFlowError, "tuple.index cannot accept int64"):
             TypeFlowEngine().analyze_cfg(
@@ -10235,6 +11352,1472 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, str]")
 
+    def test_static_insert_into_dynamic_list_extend_prefix_updates_position_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old")))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                ExprStmt(MethodCall(Name("xs"), "insert", (Literal(1), Literal("mid")))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            IndexAccess(Name("xs"), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, str, str]")
+        self.assertEqual(result.return_value.const_value, (1, "mid", "old"))
+
+    def test_static_insert_after_dynamic_list_extend_prefix_preserves_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                ExprStmt(MethodCall(Name("xs"), "insert", (Literal(5), Literal(9)))),
+                Return(TupleLiteral((IndexAccess(Name("xs"), Literal(0)), IndexAccess(Name("xs"), Literal(1))))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        self.assertEqual(result.return_value.const_value, (1, 2))
+
+    def test_negative_insert_after_dynamic_list_extend_preserves_only_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(False))), annotation="list[variant[int64, str, bool]]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                ExprStmt(MethodCall(Name("xs"), "insert", (Literal(-2), Literal("new")))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(4)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, variant[bool, int64, str], bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_dynamic_insert_after_dynamic_list_extend_preserves_prefix_variants(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "xs",
+                    ListLiteral((Literal(1), Literal("old"))),
+                    annotation="list[variant[bool, int64, str]]",
+                ),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                ExprStmt(MethodCall(Name("xs"), "insert", (Name("index"), Literal(False)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(3)),
+                            BinOp("in", Literal(False), Name("xs")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("ys", AbstractValue.of_type("list[int64]"))
+            .assign("index", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(
+            result.return_type,
+            "tuple[variant[bool, int64], variant[bool, int64, str], bool, bool]",
+        )
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_static_remove_after_dynamic_list_extend_preserves_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                ExprStmt(MethodCall(Name("xs"), "remove", (Literal(9),))),
+                Return(TupleLiteral((IndexAccess(Name("xs"), Literal(0)), IndexAccess(Name("xs"), Literal(1))))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        self.assertEqual(result.return_value.const_value, (1, 2))
+
+    def test_dynamic_remove_after_dynamic_list_extend_preserves_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(2))), annotation="list[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                ExprStmt(MethodCall(Name("xs"), "remove", (Name("needle"),))),
+                Return(TupleLiteral((IndexAccess(Name("xs"), Literal(0)), BinOp("==", Call("len", (Name("xs"),)), Literal(3))))),
+            ],
+            initial_env=TypeEnv()
+            .assign("ys", AbstractValue.of_type("list[int64]"))
+            .assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_static_pop_after_dynamic_list_extend_tail_preserves_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                ExprStmt(MethodCall(Name("xs"), "pop", (Literal(5),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_static_pop_inside_dynamic_list_extend_prefix_returns_precise_value(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("removed", MethodCall(Name("xs"), "pop", (Literal(0),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_static_pop_in_dynamic_list_extend_tail_keeps_return_unknown(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("removed", MethodCall(Name("xs"), "pop", (Literal(5),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, 1)
+        self.assertEqual(entries[2].const_value, 2)
+
+    def test_negative_one_pop_after_dynamic_list_extend_preserves_tail_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(False))), annotation="list[variant[int64, str, bool]]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("removed", MethodCall(Name("xs"), "pop", (Literal(-1),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[variant[bool, int64, str], int64, str, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, 1)
+        self.assertEqual(entries[2].const_value, "old")
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_negative_pop_after_dynamic_list_extend_preserves_only_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(False))), annotation="list[variant[int64, str, bool]]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("removed", MethodCall(Name("xs"), "pop", (Literal(-2),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(
+            result.return_type,
+            "tuple[variant[bool, int64, str], int64, variant[bool, int64, str], bool]",
+        )
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, 1)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_dynamic_pop_after_dynamic_list_extend_preserves_shortened_prefix_variants(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(False))), annotation="list[variant[int64, str, bool]]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("removed", MethodCall(Name("xs"), "pop", (Name("i"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("i", AbstractValue.of_type("int64"))
+            .assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(
+            result.return_type,
+            "tuple[variant[bool, int64, str], variant[int64, str], variant[bool, str], bool]",
+        )
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_static_tail_index_assign_after_dynamic_list_extend_preserves_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                IndexAssign(Name("xs"), Literal(5), Literal(9)),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_negative_index_assign_after_dynamic_list_extend_preserves_only_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(False))), annotation="list[variant[int64, str, bool]]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                IndexAssign(Name("xs"), Literal(-2), Literal("new")),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(3)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, variant[bool, int64, str], bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_tail_slice_assign_after_dynamic_list_extend_preserves_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                IndexAssign(Name("xs"), SliceExpr(Literal(5), Literal(7)), ListLiteral((Literal(9),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_static_slice_assign_inside_dynamic_list_extend_prefix_updates_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                IndexAssign(Name("xs"), SliceExpr(Literal(1), Literal(3)), ListLiteral((Literal(8), Literal(9)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            IndexAccess(Name("xs"), Literal(2)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(3)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 8)
+        self.assertEqual(entries[2].const_value, 9)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_static_slice_assign_inside_dynamic_list_extend_prefix_can_resize_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                IndexAssign(Name("xs"), SliceExpr(Literal(1), Literal(2)), ListLiteral((Literal(8), Literal(9)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            IndexAccess(Name("xs"), Literal(2)),
+                            IndexAccess(Name("xs"), Literal(3)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(4)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 8)
+        self.assertEqual(entries[2].const_value, 9)
+        self.assertEqual(entries[3].const_value, 3)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_negative_stop_slice_assign_after_dynamic_list_extend_preserves_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(False))), annotation="list[variant[int64, str, bool]]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                IndexAssign(Name("xs"), SliceExpr(Literal(1), Literal(-1)), Name("items")),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(3)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("ys", AbstractValue.of_type("list[int64]"))
+            .assign("items", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, variant[bool, int64, str], bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_tail_reaching_slice_assign_after_dynamic_list_extend_preserves_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3))), annotation="list[int64]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                IndexAssign(Name("xs"), SliceExpr(Literal(2), Literal(99)), Name("items")),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            IndexAccess(Name("xs"), Literal(2)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(3)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("ys", AbstractValue.of_type("list[int64]"))
+            .assign("items", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_negative_start_slice_assign_after_dynamic_list_extend_preserves_tail_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(False))), annotation="list[variant[int64, str, bool]]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                IndexAssign(Name("xs"), SliceExpr(Literal(-2), Literal(99)), Name("items")),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(3)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("ys", AbstractValue.of_type("list[int64]"))
+            .assign("items", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, variant[bool, int64, str], bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_dynamic_list_extend_prefix_membership_folds_known_hits_only(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(2), Name("xs")),
+                            MethodCall(Name("xs"), "contains", kwargs=(("value", Literal(1)),)),
+                            BinOp("in", Literal(9), Name("xs")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_dynamic_list_extend_prefix_index_folds_known_first_hits_only(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal("a"), Literal("b")))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("xs"), "index", (Literal("b"),)),
+                            MethodCall(Name("xs"), "index", (Literal("missing"),)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_dynamic_list_extend_prefix_index_bounded_missing_is_definite(self):
+        with self.assertRaisesRegex(TypeFlowError, "list.index missing static value 'missing'"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    VarDecl("xs", ListLiteral((Literal("a"), Literal("b")))),
+                    ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                    Return(MethodCall(Name("xs"), "index", (Literal("missing"), Literal(0), Literal(2)))),
+                ],
+                initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[str]")),
+            )
+
+    def test_dynamic_list_extend_prefix_index_bounded_dynamic_disjoint_missing_is_definite(self):
+        with self.assertRaisesRegex(TypeFlowError, "list.index missing value type str"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    VarDecl("xs", ListLiteral((Literal(1), Literal(2))), annotation="list[variant[int64, str]]"),
+                    ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                    Return(MethodCall(Name("xs"), "index", (Name("needle"), Literal(0), Literal(2)))),
+                ],
+                initial_env=TypeEnv()
+                .assign("needle", AbstractValue.of_type("str"))
+                .assign("ys", AbstractValue.of_type("list[str]")),
+            )
+
+    def test_dynamic_list_extend_prefix_index_keeps_possible_prior_match_unknown(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Name("text"), Literal("b"))), annotation="list[str]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                Return(MethodCall(Name("xs"), "index", (Literal("b"),))),
+            ],
+            initial_env=TypeEnv()
+            .assign("text", AbstractValue.of_type("str"))
+            .assign("ys", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertIs(result.return_value.const_value, UNKNOWN_CONST)
+
+    def test_list_constructor_from_dynamic_extend_preserves_fresh_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("copied", Call("list", (Name("xs"),))),
+                IndexAssign(Name("xs"), Literal(0), Literal(9)),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("copied"), Literal(0)),
+                            IndexAccess(Name("copied"), Literal(1)),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            BinOp("==", Call("len", (Name("copied"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertEqual(entries[2].const_value, 9)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_static_slice_inside_dynamic_extend_prefix_returns_fresh_precise_list(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("window", IndexAccess(Name("xs"), SliceExpr(Literal(0), Literal(2)))),
+                IndexAssign(Name("xs"), Literal(0), Literal(9)),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("window"), Literal(0)),
+                            IndexAccess(Name("window"), Literal(1)),
+                            IndexAccess(Name("xs"), Literal(0)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        self.assertEqual(result.return_value.const_value, (1, 2, 9))
+
+    def test_static_slice_may_include_dynamic_extend_tail_preserves_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("window", IndexAccess(Name("xs"), SliceExpr(None, Literal(5)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("window"), Literal(0)),
+                            IndexAccess(Name("window"), Literal(1)),
+                            IndexAccess(Name("window"), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_static_step_slice_may_include_dynamic_extend_tail_preserves_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("window", IndexAccess(Name("xs"), SliceExpr(Literal(0), Literal(6), Literal(2)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("window"), Literal(0)),
+                            IndexAccess(Name("window"), Literal(1)),
+                            IndexAccess(Name("window"), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 3)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_static_negative_stop_slice_after_dynamic_extend_preserves_tail_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("window", IndexAccess(Name("xs"), SliceExpr(None, Literal(-1)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("window"), Literal(0)),
+                            IndexAccess(Name("window"), Literal(1)),
+                            IndexAccess(Name("window"), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_static_negative_stop_slice_with_start_after_dynamic_extend_preserves_tail_safe_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3), Literal(4)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("window", IndexAccess(Name("xs"), SliceExpr(Literal(1), Literal(-1)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("window"), Literal(0)),
+                            IndexAccess(Name("window"), Literal(1)),
+                            IndexAccess(Name("window"), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 2)
+        self.assertEqual(entries[1].const_value, 3)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_iter_over_dynamic_list_extend_prefix_returns_first_known_item(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                Return(Call("next", (Call("iter", (Name("xs"),)),))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_saved_iter_over_dynamic_list_extend_prefix_advances_known_items_then_tail(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("first", Call("next", (Name("it"),))),
+                VarDecl("second", Call("next", (Name("it"),))),
+                VarDecl("third", Call("next", (Name("it"), Literal("fallback")))),
+                Return(TupleLiteral((Name("first"), Name("second"), Name("third")))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, variant[int64, str]]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_iter_over_dynamic_list_extend_prefix_does_not_create_static_len_fact(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                If(
+                    BinOp("==", Call("len", (Call("iter", (Name("xs"),)),)), Literal(2)),
+                    [Return(Literal("maybe"))],
+                    [Return(Literal(0))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_enumerate_over_dynamic_list_extend_prefix_returns_first_known_pair(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal("a"), Literal("b")))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("pair", Call("next", (Call("enumerate", (Name("xs"), Literal(10))),))),
+                Return(TupleLiteral((IndexAccess(Name("pair"), Literal(0)), IndexAccess(Name("pair"), Literal(1))))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, str]")
+        self.assertEqual(result.return_value.const_value, (10, "a"))
+
+    def test_saved_enumerate_over_dynamic_list_extend_prefix_advances_then_tail(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal("a"), Literal("b")))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("enumerate", (Name("xs"), Literal(3)))),
+                VarDecl("first", Call("next", (Name("it"),))),
+                VarDecl("second", Call("next", (Name("it"),))),
+                VarDecl("third", Call("next", (Name("it"), TupleLiteral((Literal(99), Literal("fallback")))))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("first"), Literal(0)),
+                            IndexAccess(Name("first"), Literal(1)),
+                            IndexAccess(Name("second"), Literal(0)),
+                            IndexAccess(Name("second"), Literal(1)),
+                            IndexAccess(Name("third"), Literal(0)),
+                            IndexAccess(Name("third"), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, str, int64, str, int64, str]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 3)
+        self.assertEqual(entries[1].const_value, "a")
+        self.assertEqual(entries[2].const_value, 4)
+        self.assertEqual(entries[3].const_value, "b")
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[5].const_value, UNKNOWN_CONST)
+
+    def test_enumerate_over_dynamic_list_extend_prefix_keeps_dynamic_start_index_unknown(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal("a"),))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("pair", Call("next", (Call("enumerate", (Name("xs"), Name("start"))),))),
+                Return(TupleLiteral((IndexAccess(Name("pair"), Literal(0)), IndexAccess(Name("pair"), Literal(1))))),
+            ],
+            initial_env=TypeEnv()
+            .assign("ys", AbstractValue.of_type("list[str]"))
+            .assign("start", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, str]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, "a")
+
+    def test_enumerate_over_dynamic_list_extend_prefix_does_not_create_static_len_fact(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal("a"), Literal("b")))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                If(
+                    BinOp("==", Call("len", (Call("enumerate", (Name("xs"),)),)), Literal(2)),
+                    [Return(Literal("maybe"))],
+                    [Return(Literal(0))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_zip_over_dynamic_list_extend_prefix_returns_first_known_pair(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("left", ListLiteral((Literal("a"), Literal("b")))),
+                VarDecl("right", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("left"), "extend", (Name("left_tail"),))),
+                ExprStmt(MethodCall(Name("right"), "extend", (Name("right_tail"),))),
+                VarDecl("pair", Call("next", (Call("zip", (Name("left"), Name("right"))),))),
+                Return(TupleLiteral((IndexAccess(Name("pair"), Literal(0)), IndexAccess(Name("pair"), Literal(1))))),
+            ],
+            initial_env=TypeEnv()
+            .assign("left_tail", AbstractValue.of_type("list[str]"))
+            .assign("right_tail", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, int64]")
+        self.assertEqual(result.return_value.const_value, ("a", 1))
+
+    def test_saved_zip_over_dynamic_list_extend_prefix_advances_then_tail(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("left", ListLiteral((Literal("a"), Literal("b")))),
+                VarDecl("right", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("left"), "extend", (Name("left_tail"),))),
+                ExprStmt(MethodCall(Name("right"), "extend", (Name("right_tail"),))),
+                VarDecl("it", Call("zip", (Name("left"), Name("right")))),
+                VarDecl("first", Call("next", (Name("it"),))),
+                VarDecl("second", Call("next", (Name("it"),))),
+                VarDecl("third", Call("next", (Name("it"), TupleLiteral((Literal("fallback"), Literal(99)))))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("first"), Literal(0)),
+                            IndexAccess(Name("first"), Literal(1)),
+                            IndexAccess(Name("second"), Literal(0)),
+                            IndexAccess(Name("second"), Literal(1)),
+                            IndexAccess(Name("third"), Literal(0)),
+                            IndexAccess(Name("third"), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("left_tail", AbstractValue.of_type("list[str]"))
+            .assign("right_tail", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, int64, str, int64, str, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, "a")
+        self.assertEqual(entries[1].const_value, 1)
+        self.assertEqual(entries[2].const_value, "b")
+        self.assertEqual(entries[3].const_value, 2)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[5].const_value, UNKNOWN_CONST)
+
+    def test_zip_over_dynamic_list_extend_prefix_with_static_shortest_exhausts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("left", ListLiteral((Literal("a"), Literal("b")))),
+                ExprStmt(MethodCall(Name("left"), "extend", (Name("left_tail"),))),
+                VarDecl("it", Call("zip", (Name("left"), ListLiteral((Literal(1),))))),
+                VarDecl("first", Call("next", (Name("it"),))),
+                VarDecl("second", Call("next", (Name("it"), Literal("done")))),
+                Return(TupleLiteral((IndexAccess(Name("first"), Literal(0)), IndexAccess(Name("first"), Literal(1)), Name("second")))),
+            ],
+            initial_env=TypeEnv().assign("left_tail", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, int64, str]")
+        self.assertEqual(result.return_value.const_value, ("a", 1, "done"))
+
+    def test_zip_over_dynamic_list_extend_prefix_does_not_create_static_len_fact(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("left", ListLiteral((Literal("a"), Literal("b")))),
+                VarDecl("right", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("left"), "extend", (Name("left_tail"),))),
+                ExprStmt(MethodCall(Name("right"), "extend", (Name("right_tail"),))),
+                If(
+                    BinOp("==", Call("len", (Call("zip", (Name("left"), Name("right"))),)), Literal(2)),
+                    [Return(Literal("maybe"))],
+                    [Return(Literal(0))],
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("left_tail", AbstractValue.of_type("list[str]"))
+            .assign("right_tail", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_list_constructor_from_iter_prefix_preserves_fresh_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("copied", Call("list", (Call("iter", (Name("xs"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("copied"), Literal(0)),
+                            IndexAccess(Name("copied"), Literal(1)),
+                            BinOp("==", Call("len", (Name("copied"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_list_constructor_exhausts_saved_iter_prefix_after_copying_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("copied", Call("list", (Name("it"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("copied"), Literal(0)),
+                            IndexAccess(Name("copied"), Literal(1)),
+                            BinOp("==", Call("len", (Name("copied"),)), Literal(2)),
+                            Call("next", (Name("it"), Literal(99))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertEqual(entries[1].const_value, 2)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[3].const_value, 99)
+
+    def test_full_consuming_builtins_exhaust_saved_iter_prefix(self):
+        for builtin_name in ("set", "sorted", "sum"):
+            with self.subTest(builtin_name=builtin_name):
+                result = TypeFlowEngine().analyze_cfg(
+                    [
+                        VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                        ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                        VarDecl("it", Call("iter", (Name("xs"),))),
+                        VarDecl("consumed", Call(builtin_name, (Name("it"),))),
+                        Return(Call("next", (Name("it"), Literal(99)))),
+                    ],
+                    initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+                )
+
+                self.assertEqual(result.return_type, "int64")
+                self.assertEqual(result.return_value.const_value, 99)
+
+    def test_set_constructor_from_iter_prefix_preserves_known_membership_not_len(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("s", Call("set", (Call("iter", (Name("xs"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(1), Name("s")),
+                            BinOp("in", Literal(2), Name("s")),
+                            BinOp("in", Literal(3), Name("s")),
+                            BinOp("==", Call("len", (Name("s"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_list_extend_with_saved_iter_prefix_appends_known_prefix_and_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("out", ListLiteral((Literal(0),))),
+                ExprStmt(MethodCall(Name("out"), "extend", (Name("it"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("out"), Literal(0)),
+                            IndexAccess(Name("out"), Literal(1)),
+                            IndexAccess(Name("out"), Literal(2)),
+                            BinOp("==", Call("len", (Name("out"),)), Literal(3)),
+                            Call("next", (Name("it"), Literal(99))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 0)
+        self.assertEqual(entries[1].const_value, 1)
+        self.assertEqual(entries[2].const_value, 2)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[4].const_value, 99)
+
+    def test_consuming_builtin_method_exhausts_saved_iter_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal("a"), Literal("b")))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("joined", MethodCall(Literal(","), "join", (Name("it"),))),
+                Return(Call("next", (Name("it"), Literal("done")))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "str")
+        self.assertEqual(result.return_value.const_value, "done")
+
+    def test_set_update_with_saved_iter_prefix_preserves_known_membership_and_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("s", SetLiteral((Literal(0),))),
+                ExprStmt(MethodCall(Name("s"), "update", (Name("it"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(0), Name("s")),
+                            BinOp("in", Literal(1), Name("s")),
+                            BinOp("in", Literal(2), Name("s")),
+                            BinOp("in", Literal(3), Name("s")),
+                            BinOp("==", Call("len", (Name("s"),)), Literal(3)),
+                            Call("next", (Name("it"), Literal(99))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool, bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, True)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[5].const_value, 99)
+
+    def test_set_union_with_iter_prefix_preserves_known_membership_not_len(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("s", SetLiteral((Literal(0),))),
+                VarDecl("u", MethodCall(Name("s"), "union", (Call("iter", (Name("xs"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(0), Name("u")),
+                            BinOp("in", Literal(1), Name("u")),
+                            BinOp("in", Literal(2), Name("u")),
+                            BinOp("in", Literal(3), Name("u")),
+                            BinOp("==", Call("len", (Name("u"),)), Literal(3)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, True)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_list_constructor_from_enumerate_prefix_preserves_fresh_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal("a"), Literal("b")))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("copied", Call("list", (Call("enumerate", (Name("xs"), Literal(4))),))),
+                VarDecl("first", IndexAccess(Name("copied"), Literal(0))),
+                VarDecl("second", IndexAccess(Name("copied"), Literal(1))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("first"), Literal(0)),
+                            IndexAccess(Name("first"), Literal(1)),
+                            IndexAccess(Name("second"), Literal(0)),
+                            IndexAccess(Name("second"), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, str, int64, str]")
+        self.assertEqual(result.return_value.const_value, (4, "a", 5, "b"))
+
+    def test_list_constructor_from_zip_prefix_preserves_fresh_prefix_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("left", ListLiteral((Literal("a"), Literal("b")))),
+                VarDecl("right", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("left"), "extend", (Name("left_tail"),))),
+                ExprStmt(MethodCall(Name("right"), "extend", (Name("right_tail"),))),
+                VarDecl("copied", Call("list", (Call("zip", (Name("left"), Name("right"))),))),
+                VarDecl("first", IndexAccess(Name("copied"), Literal(0))),
+                VarDecl("second", IndexAccess(Name("copied"), Literal(1))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("first"), Literal(0)),
+                            IndexAccess(Name("first"), Literal(1)),
+                            IndexAccess(Name("second"), Literal(0)),
+                            IndexAccess(Name("second"), Literal(1)),
+                            BinOp("==", Call("len", (Name("copied"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("left_tail", AbstractValue.of_type("list[str]"))
+            .assign("right_tail", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, int64, str, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, "a")
+        self.assertEqual(entries[1].const_value, 1)
+        self.assertEqual(entries[2].const_value, "b")
+        self.assertEqual(entries[3].const_value, 2)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_tuple_constructor_from_iter_prefix_stays_rejected_as_not_statically_sized(self):
+        with self.assertRaisesRegex(TypeFlowError, r"tuple\(\.\.\.\) requires a statically sized iterable"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                    ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                    Return(Call("tuple", (Call("iter", (Name("xs"),)),))),
+                ],
+                initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+            )
+
+    def test_tuple_constructor_static_length_saved_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("out", Call("tuple", (Name("it"),))),
+                Return(TupleLiteral((Name("out"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[tuple[int64, int64], int64]")
+        entries = result.return_value.const_value
+        self.assertIsInstance(entries, tuple)
+        tuple_marker, tuple_runtime_const, tuple_entries = entries[0]
+        self.assertEqual(tuple_marker, "tuple_static")
+        self.assertIs(tuple_runtime_const, UNKNOWN_CONST)
+        self.assertEqual(len(tuple_entries), 2)
+        self.assertIs(tuple_entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(tuple_entries[1].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1], 99)
+
+    def test_iter_prefix_membership_folds_known_hits_only(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(2), Call("iter", (Name("xs"),))),
+                            BinOp("in", Literal(9), Call("iter", (Name("xs"),))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_saved_iter_prefix_membership_advances_until_known_match(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("has", BinOp("in", Literal(2), Name("it"))),
+                Return(TupleLiteral((Name("has"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, int64]")
+        self.assertEqual(result.return_value.const_value, (True, 3))
+
+    def test_saved_iter_prefix_membership_miss_does_not_exhaust_unknown_tail(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("has", BinOp("in", Literal(9), Name("it"))),
+                Return(TupleLiteral((Name("has"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_enumerate_and_zip_prefix_membership_fold_known_hits(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("left", ListLiteral((Literal("a"), Literal("b")))),
+                VarDecl("right", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("left"), "extend", (Name("left_tail"),))),
+                ExprStmt(MethodCall(Name("right"), "extend", (Name("right_tail"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", TupleLiteral((Literal(1), Literal("b"))), Call("enumerate", (Name("left"),))),
+                            BinOp("in", TupleLiteral((Literal("b"), Literal(2))), Call("zip", (Name("left"), Name("right")))),
+                            BinOp("in", TupleLiteral((Literal("missing"), Literal(9))), Call("zip", (Name("left"), Name("right")))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("left_tail", AbstractValue.of_type("list[str]"))
+            .assign("right_tail", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_iter_prefix_contains_folds_known_hits_only(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Call("iter", (Name("xs"),)), "contains", (Literal(2),)),
+                            MethodCall(Call("iter", (Name("xs"),)), "contains", kwargs=(("value", Literal(9)),)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_saved_iter_prefix_contains_advances_until_known_match(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("has", MethodCall(Name("it"), "contains", (Literal(2),))),
+                Return(TupleLiteral((Name("has"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, int64]")
+        self.assertEqual(result.return_value.const_value, (True, 3))
+
+    def test_saved_iter_prefix_contains_miss_does_not_exhaust_unknown_tail(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("ys"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("has", MethodCall(Name("it"), "contains", kwargs=(("value", Literal(9)),))),
+                Return(TupleLiteral((Name("has"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign("ys", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_all_any_over_iter_prefix_fold_short_circuit_hits_only(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("all_values", ListLiteral((BoolLiteral(True), BoolLiteral(False)))),
+                VarDecl("any_values", ListLiteral((BoolLiteral(False), BoolLiteral(True)))),
+                VarDecl("unknown_all", ListLiteral((BoolLiteral(True), BoolLiteral(True)))),
+                VarDecl("unknown_any", ListLiteral((BoolLiteral(False), BoolLiteral(False)))),
+                ExprStmt(MethodCall(Name("all_values"), "extend", (Name("tail"),))),
+                ExprStmt(MethodCall(Name("any_values"), "extend", (Name("tail"),))),
+                ExprStmt(MethodCall(Name("unknown_all"), "extend", (Name("tail"),))),
+                ExprStmt(MethodCall(Name("unknown_any"), "extend", (Name("tail"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("all", (Call("iter", (Name("all_values"),)),)),
+                            Call("any", (Call("iter", (Name("any_values"),)),)),
+                            Call("all", (Call("iter", (Name("unknown_all"),)),)),
+                            Call("any", (Call("iter", (Name("unknown_any"),)),)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[bool]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, False)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_all_over_saved_iter_prefix_short_circuit_consumes_scanned_prefix_only(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((BoolLiteral(True), BoolLiteral(False), BoolLiteral(True)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("tail"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("result", Call("all", (Name("it"),))),
+                Return(TupleLiteral((Name("result"), Call("next", (Name("it"), Literal(False)))))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[bool]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        self.assertEqual(result.return_value.const_value, (False, True))
+
+    def test_any_over_saved_iter_prefix_without_short_circuit_consumes_prefix_but_not_tail(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((BoolLiteral(False), BoolLiteral(False)))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("tail"),))),
+                VarDecl("it", Call("iter", (Name("xs"),))),
+                VarDecl("result", Call("any", (Name("it"),))),
+                Return(TupleLiteral((Name("result"), Call("next", (Name("it"), BoolLiteral(False)))))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[bool]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
     def test_dynamic_list_extend_does_not_create_static_len_fact(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -10384,6 +12967,29 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, int64]")
 
+    def test_array_index_and_count_dynamic_disjoint_target_use_static_facts(self):
+        arr = AbstractValue.of_type(
+            "array[variant[int64, str], 2]",
+            const_value=(
+                AbstractValue.of_type("int64", const_value=1),
+                AbstractValue.of_type("int64", const_value=2),
+            ),
+        )
+        env = TypeEnv().assign("arr", arr).assign("needle", AbstractValue.of_type("str"))
+        count_result = TypeFlowEngine().analyze_cfg(
+            [Return(MethodCall(Name("arr"), "count", (Name("needle"),)))],
+            initial_env=env,
+        )
+
+        self.assertEqual(count_result.return_type, "int64")
+        self.assertIs(count_result.return_value.const_value, 0)
+
+        with self.assertRaisesRegex(TypeFlowError, "array.index missing value type str in static array"):
+            TypeFlowEngine().analyze_cfg(
+                [Return(MethodCall(Name("arr"), "index", (Name("needle"),)))],
+                initial_env=env,
+            )
+
     def test_array_literal_checks_initializer_length_and_size_assignability(self):
         with self.assertRaisesRegex(TypeFlowError, "array initializer length 2 does not match size 3"):
             TypeFlowEngine().analyze_cfg(
@@ -10505,13 +13111,31 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "variant[int64, str]")
 
-    def test_dynamic_dict_index_read_uses_declared_storage(self):
+    def test_dynamic_dict_index_read_filters_static_values_by_key_type(self):
         result = TypeFlowEngine().analyze_cfg(
             [
-                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[str, variant[int64, str]]"),
+                VarDecl(
+                    "d",
+                    DictLiteral(((Literal(1), Literal(10)), (Literal("a"), Literal("old")))),
+                    annotation="dict[variant[int64, str], variant[int64, str]]",
+                ),
                 Return(IndexAccess(Name("d"), Name("key"))),
             ],
             initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_dynamic_dict_index_read_uses_declared_storage_without_static_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [Return(IndexAccess(Name("d"), Name("key")))],
+            initial_env=TypeEnv()
+            .assign(
+                "d",
+                AbstractValue.of_type("dict[str, int64]"),
+                storage_type="dict[str, variant[int64, str]]",
+            )
+            .assign("key", AbstractValue.of_type("str")),
         )
 
         self.assertEqual(result.return_type, "variant[int64, str]")
@@ -12045,6 +14669,28 @@ class TypeFlowEngineTests(unittest.TestCase):
                 ]
             )
 
+    def test_empty_range_index_and_count_dynamic_target_use_static_facts(self):
+        env = TypeEnv().assign("needle", AbstractValue.of_type("int64"))
+        count_result = TypeFlowEngine().analyze_cfg(
+            [Return(MethodCall(Call("range", (Literal(5), Literal(5))), "count", (Name("needle"),)))],
+            initial_env=env,
+        )
+        unknown_result = TypeFlowEngine().analyze_cfg(
+            [Return(MethodCall(Call("range", (Literal(0), Literal(5))), "count", (Name("needle"),)))],
+            initial_env=env,
+        )
+
+        self.assertEqual(count_result.return_type, "int64")
+        self.assertIs(count_result.return_value.const_value, 0)
+        self.assertEqual(unknown_result.return_type, "int64")
+        self.assertIs(unknown_result.return_value.const_value, UNKNOWN_CONST)
+
+        with self.assertRaisesRegex(TypeFlowError, "range.index missing value type int64 in static range"):
+            TypeFlowEngine().analyze_cfg(
+                [Return(MethodCall(Call("range", (Literal(5), Literal(5))), "index", (Name("needle"),)))],
+                initial_env=env,
+            )
+
     def test_range_dynamic_bound_keeps_static_facts_unknown(self):
         dynamic_env = TypeEnv().assign("n", AbstractValue.of_type("int64"))
         dynamic = TypeFlowEngine().analyze_cfg(
@@ -12155,6 +14801,65 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(no_args.return_value.const_value, 0)
         self.assertEqual(dynamic_other.return_type, "tuple[int64, int64]")
         self.assertEqual(dynamic_other.return_value.const_value, (0, 1))
+
+    def test_zip_static_length_dynamic_iterables_preserve_tuple_entries(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("items", Call("list", (Call("zip", (Name("left"), Name("right"))),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("items"),)),
+                            IndexAccess(IndexAccess(Name("items"), Literal(1)), Literal(0)),
+                            IndexAccess(IndexAccess(Name("items"), Literal(1)), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("left", AbstractValue.of_type("array[int64, 2]"), declared_type="array[int64, 2]", storage_type="array[int64, 2]")
+            .assign("right", AbstractValue.of_type("array[str, 2]"), declared_type="array[str, 2]", storage_type="array[str, 2]"),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, str]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 2)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_next_zip_static_length_dynamic_iterables_advances_tuple_entries(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("it", Call("zip", (Name("left"), Name("right")))),
+                VarDecl("first", Call("next", (Name("it"),))),
+                VarDecl("second", Call("next", (Name("it"),))),
+                VarDecl("third", Call("next", (Name("it"), TupleLiteral((Literal(99), Literal("done")))))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("first"), Literal(0)),
+                            IndexAccess(Name("first"), Literal(1)),
+                            IndexAccess(Name("second"), Literal(0)),
+                            IndexAccess(Name("second"), Literal(1)),
+                            IndexAccess(Name("third"), Literal(0)),
+                            IndexAccess(Name("third"), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("left", AbstractValue.of_type("array[int64, 2]"), declared_type="array[int64, 2]", storage_type="array[int64, 2]")
+            .assign("right", AbstractValue.of_type("array[str, 2]"), declared_type="array[str, 2]", storage_type="array[str, 2]"),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, str, int64, str, int64, str]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[4].const_value, 99)
+        self.assertEqual(entries[5].const_value, "done")
 
     def test_zip_rejects_non_iterable_arguments(self):
         with self.assertRaisesRegex(TypeFlowError, "non-iterable"):
@@ -12712,6 +15417,47 @@ class TypeFlowEngineTests(unittest.TestCase):
                 [Return(MethodCall(Literal(","), "join", (Name("parts"),)))],
                 initial_env=env,
             )
+
+    def test_str_join_static_length_dynamic_iterable_folds_empty_and_exhausts_source(self):
+        empty = TypeFlowEngine().analyze_cfg(
+            [Return(MethodCall(Literal(","), "join", (Name("parts"),)))],
+            initial_env=TypeEnv().assign(
+                "parts",
+                AbstractValue.of_type("array[str, 0]"),
+                declared_type="array[str, 0]",
+                storage_type="array[str, 0]",
+            ),
+        )
+        nonempty = TypeFlowEngine().analyze_cfg(
+            [Return(MethodCall(Literal(","), "join", (Name("parts"),)))],
+            initial_env=TypeEnv().assign(
+                "parts",
+                AbstractValue.of_type("array[str, 2]"),
+                declared_type="array[str, 2]",
+                storage_type="array[str, 2]",
+            ),
+        )
+        saved = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("joined", MethodCall(Literal(","), "join", (Name("it"),))),
+                Return(TupleLiteral((Name("joined"), Call("next", (Name("it"), Literal("done")))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[str]", const_value=("iter_len", 2)),
+                declared_type="iter[str]",
+                storage_type="iter[str]",
+            ),
+        )
+
+        self.assertEqual(empty.return_type, "str")
+        self.assertEqual(empty.return_value.const_value, "")
+        self.assertEqual(nonempty.return_type, "str")
+        self.assertIs(nonempty.return_value.const_value, UNKNOWN_CONST)
+        self.assertEqual(saved.return_type, "tuple[str, str]")
+        saved_entries = self.assertTupleRuntimeConstUnknown(saved.return_value)
+        self.assertIs(saved_entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(saved_entries[1].const_value, "done")
 
     def test_str_byte_and_codepoint_methods_produce_static_results(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -14955,6 +17701,57 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertIsNotNone(result.return_env)
         self.assertTrue(any(generation >= 1_000_000 for generation in result.return_env.allocation_generations.values()))
 
+    def test_loop_method_field_updates_do_not_report_version_only_widening(self):
+        score_book = ClassDef(
+            "ScoreBook",
+            fields=(FieldDef("total", "int64"), FieldDef("count", "int64")),
+            methods=(
+                FunctionDef(
+                    "__init__",
+                    params=(FunctionParam("self", "ScoreBook"),),
+                    body=(
+                        FieldAssign(Name("self"), "total", Literal(0)),
+                        FieldAssign(Name("self"), "count", Literal(0)),
+                        Return(Literal(None)),
+                    ),
+                    return_annotation="NoneType",
+                ),
+                FunctionDef(
+                    "add",
+                    params=(FunctionParam("self", "ScoreBook"), FunctionParam("score", "int64")),
+                    body=(
+                        FieldAssign(Name("self"), "total", BinOp("+", FieldAccess(Name("self"), "total"), Name("score"))),
+                        FieldAssign(Name("self"), "count", BinOp("+", FieldAccess(Name("self"), "count"), Literal(1))),
+                        Return(Literal(None)),
+                    ),
+                    return_annotation="NoneType",
+                ),
+                FunctionDef(
+                    "average",
+                    params=(FunctionParam("self", "ScoreBook"),),
+                    body=(Return(BinOp("//", FieldAccess(Name("self"), "total"), FieldAccess(Name("self"), "count"))),),
+                    return_annotation="int64",
+                ),
+            ),
+        )
+        average = FunctionDef(
+            "average",
+            params=(FunctionParam("scores", "list[int64]"),),
+            body=(
+                VarDecl("book", NewObject("ScoreBook")),
+                For("score", Name("scores"), [ExprStmt(MethodCall(Name("book"), "add", (Name("score"),)))]),
+                Return(MethodCall(Name("book"), "average")),
+            ),
+            return_annotation="int64",
+        )
+        result = TypeFlowEngine(classes=(score_book,), functions=(average,)).analyze_cfg(
+            [Return(Call("average", (Name("scores"),)))],
+            initial_env=TypeEnv().assign("scores", AbstractValue.of_type("list[int64]"), declared_type="list[int64]"),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertFalse(any("CFG block" in diagnostic for diagnostic in result.diagnostics))
+
     def test_structured_while_fallback_preserves_escape_sites(self):
         engine = TypeFlowEngine()
         result = engine._analyze_block(
@@ -15334,6 +18131,19 @@ class TypeFlowEngineTests(unittest.TestCase):
             [(issue.subject, issue.message) for issue in result.lowering_issues()],
         )
 
+    def test_dealloc_region_zip_empty_shortest_drops_other_source_freed_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Call("zip", (ListLiteral(()), Name("items")))),
+            ]
+        )
+
+        self.assertEqual(result.return_type, "iter[tuple[unknown, ref[int64]]]")
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
     def test_dealloc_region_map_result_keeps_possible_freed_member_after_unknown_mutation(self):
         env = (
             TypeEnv()
@@ -15362,6 +18172,343 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertIn(
             ("return", "value references deallocated allocation region(s): alloc0"),
+            [(issue.subject, issue.message) for issue in result.lowering_issues()],
+        )
+
+    def test_dealloc_region_map_constant_result_drops_source_freed_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "ignore",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(Literal(0)),),
+                        return_annotation="int64",
+                    ),
+                ),
+                Return(Call("map", (Name("ignore"), Name("items")))),
+            ]
+        )
+
+        self.assertEqual(result.return_type, "iter[int64]")
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_map_identity_static_result_keeps_returned_freed_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "identity",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(Name("item")),),
+                        return_annotation="ref[int64]",
+                    ),
+                ),
+                Return(Call("map", (Name("identity"), Name("items")))),
+            ]
+        )
+
+        self.assertIn(
+            ("return", "value references deallocated allocation region(s): alloc0"),
+            [(issue.subject, issue.message) for issue in result.lowering_issues()],
+        )
+
+    def test_dealloc_region_filter_result_keeps_possible_freed_member_after_unknown_mutation(self):
+        env = (
+            TypeEnv()
+            .assign("index", AbstractValue.of_type("int64"))
+            .assign("candidate", AbstractValue.of_type("ref[int64]"))
+        )
+
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                ExprStmt(MethodCall(Name("items"), "insert", (Name("index"), Name("candidate")))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(BoolLiteral(True)),),
+                        return_annotation="bool",
+                    ),
+                ),
+                Return(Call("filter", (Name("keep"), Name("items")))),
+            ],
+            initial_env=env,
+        )
+
+        self.assertIn(
+            ("return", "value references deallocated allocation region(s): alloc0"),
+            [(issue.subject, issue.message) for issue in result.lowering_issues()],
+        )
+
+    def test_dealloc_region_filter_false_static_result_drops_rejected_freed_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "reject",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(BoolLiteral(False)),),
+                        return_annotation="bool",
+                    ),
+                ),
+                Return(Call("filter", (Name("reject"), Name("items")))),
+            ]
+        )
+
+        self.assertEqual(result.return_type, "iter[ref[int64]]")
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_filter_prefix_drops_rejected_prefix_object_field(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("slot", "ref[int64]"),))
+        keep_box = ClassDef(name="KeepBox", fields=())
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("rejected"), "slot", Name("ptr")),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(Return(IsInstance(Name("item"), "KeepBox")),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                Return(Call("filter", (Name("keep"), Name("items")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "iter[variant[RejectBox, KeepBox]]")
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_filter_prefix_keeps_tail_alias_of_rejected_object(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("slot", "ref[int64]"),))
+        keep_box = ClassDef(name="KeepBox", fields=())
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("rejected"), "slot", Name("ptr")),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(Return(IsInstance(Name("item"), "KeepBox")),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                VarDecl("tail", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                ExprStmt(MethodCall(Name("tail"), "sort", kwargs=(("reverse", Name("flag")),))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                Return(Call("filter", (Name("keep"), Name("items")))),
+            ],
+            initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+        )
+
+        self.assertIn(
+            ("return[*].slot", "value references deallocated allocation region(s): alloc0"),
+            [(issue.subject, issue.message) for issue in result.lowering_issues()],
+        )
+
+    def test_dealloc_region_filter_prefix_keeps_tail_alias_after_prefix_pop(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("slot", "ref[int64]"),))
+        keep_box = ClassDef(name="KeepBox", fields=())
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("rejected"), "slot", Name("ptr")),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(Return(IsInstance(Name("item"), "KeepBox")),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                VarDecl("tail", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                ExprStmt(MethodCall(Name("tail"), "sort", kwargs=(("reverse", Name("flag")),))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                ExprStmt(MethodCall(Name("items"), "pop", (Literal(0),))),
+                Return(Call("filter", (Name("keep"), Name("items")))),
+            ],
+            initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+        )
+
+        self.assertIn(
+            ("return[*].slot", "value references deallocated allocation region(s): alloc0"),
+            [(issue.subject, issue.message) for issue in result.lowering_issues()],
+        )
+
+    def test_dealloc_region_filter_prefix_keeps_tail_alias_after_prefix_index_assign(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("slot", "ref[int64]"),))
+        keep_box = ClassDef(name="KeepBox", fields=())
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("rejected", NewObject("RejectBox")),
+                VarDecl("kept", NewObject("KeepBox")),
+                FieldAssign(Name("rejected"), "slot", Name("ptr")),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(Return(IsInstance(Name("item"), "KeepBox")),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                VarDecl("tail", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                ExprStmt(MethodCall(Name("tail"), "sort", kwargs=(("reverse", Name("flag")),))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                IndexAssign(Name("items"), Literal(0), Name("kept")),
+                Return(Call("filter", (Name("keep"), Name("items")))),
+            ],
+            initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+        )
+
+        self.assertIn(
+            ("return[*].slot", "value references deallocated allocation region(s): alloc0"),
+            [(issue.subject, issue.message) for issue in result.lowering_issues()],
+        )
+
+    def test_dealloc_region_filter_prefix_list_constructor_drops_rejected_prefix_field(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("slot", "ref[int64]"),))
+        keep_box = ClassDef(name="KeepBox", fields=())
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("rejected"), "slot", Name("ptr")),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(Return(IsInstance(Name("item"), "KeepBox")),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("copied", Call("list", (Name("items"),))),
+                Return(Call("filter", (Name("keep"), Name("copied")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_filter_prefix_copy_keeps_tail_alias_of_rejected_object(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("slot", "ref[int64]"),))
+        keep_box = ClassDef(name="KeepBox", fields=())
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("rejected"), "slot", Name("ptr")),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(Return(IsInstance(Name("item"), "KeepBox")),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                VarDecl("tail", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                ExprStmt(MethodCall(Name("tail"), "sort", kwargs=(("reverse", Name("flag")),))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("copied", MethodCall(Name("items"), "copy")),
+                Return(Call("filter", (Name("keep"), Name("copied")))),
+            ],
+            initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+        )
+
+        self.assertIn(
+            ("return[*].slot", "value references deallocated allocation region(s): alloc0"),
+            [(issue.subject, issue.message) for issue in result.lowering_issues()],
+        )
+
+    def test_dealloc_region_filter_prefix_slice_drops_rejected_prefix_field(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("slot", "ref[int64]"),))
+        keep_box = ClassDef(name="KeepBox", fields=())
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("rejected"), "slot", Name("ptr")),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(Return(IsInstance(Name("item"), "KeepBox")),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("sliced", IndexAccess(Name("items"), SliceExpr(Literal(0), None, None))),
+                Return(Call("filter", (Name("keep"), Name("sliced")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_filter_prefix_slice_keeps_tail_alias_of_rejected_object(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("slot", "ref[int64]"),))
+        keep_box = ClassDef(name="KeepBox", fields=())
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("rejected"), "slot", Name("ptr")),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(Return(IsInstance(Name("item"), "KeepBox")),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                VarDecl("tail", ListLiteral((Name("rejected"),)), annotation="list[variant[RejectBox, KeepBox]]"),
+                ExprStmt(MethodCall(Name("tail"), "sort", kwargs=(("reverse", Name("flag")),))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("sliced", IndexAccess(Name("items"), SliceExpr(Literal(0), None, None))),
+                Return(Call("filter", (Name("keep"), Name("sliced")))),
+            ],
+            initial_env=TypeEnv().assign("flag", AbstractValue.of_type("bool")),
+        )
+
+        self.assertIn(
+            ("return[*].slot", "value references deallocated allocation region(s): alloc0"),
             [(issue.subject, issue.message) for issue in result.lowering_issues()],
         )
 
@@ -15414,6 +18561,29 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertIn(("return", "value references deallocated allocation region(s): alloc0"), issues)
         self.assertIn(("return[0]", "value references deallocated allocation region(s): alloc0"), issues)
 
+    def test_dealloc_region_next_filter_static_entry_keeps_freed_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(BoolLiteral(True)),),
+                        return_annotation="bool",
+                    ),
+                ),
+                Return(Call("next", (Call("filter", (Name("keep"), Name("items"))),))),
+            ]
+        )
+
+        self.assertIn(
+            ("return", "value references deallocated allocation region(s): alloc0"),
+            [(issue.subject, issue.message) for issue in result.lowering_issues()],
+        )
+
     def test_dealloc_region_dict_fromkeys_keeps_freed_default_value(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -15445,6 +18615,341 @@ class TypeFlowEngineTests(unittest.TestCase):
             ("return", "value references deallocated allocation region(s): alloc1"),
             [(issue.subject, issue.message) for issue in result.lowering_issues()],
         )
+
+    def test_dealloc_region_advanced_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("it", Call("iter", (Name("items"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_advanced_map_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "identity",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(Name("item")),),
+                        return_annotation="ref[int64]",
+                    ),
+                ),
+                VarDecl("mapped", Call("map", (Name("identity"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("mapped"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_advanced_filter_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(BoolLiteral(True)),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("filtered"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_advanced_zip_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("zipped", Call("zip", (Call("iter", (Name("items"),)),))),
+                VarDecl("it", Call("iter", (Name("zipped"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_list_after_map_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "identity",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(Name("item")),),
+                        return_annotation="ref[int64]",
+                    ),
+                ),
+                VarDecl("mapped", Call("map", (Name("identity"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("mapped"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Call("list", (Name("it"),))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_set_after_filter_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(BoolLiteral(True)),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("filtered"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Call("set", (Name("it"),))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_list_after_zip_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("zipped", Call("zip", (Call("iter", (Name("items"),)),))),
+                VarDecl("it", Call("iter", (Name("zipped"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Call("list", (Name("it"),))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_enumerate_map_iter_prefix_drops_consumed_prefix_field(self):
+        box = ClassDef(name="Box", fields=(FieldDef("slot", "ref[int64]"),))
+        result = TypeFlowEngine(classes=(box,)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("box", NewObject("Box")),
+                FieldAssign(Name("box"), "slot", Name("ptr")),
+                VarDecl("items", ListLiteral((Name("box"),)), annotation="list[Box]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "identity",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "Box"),),
+                        body=(Return(Name("item")),),
+                        return_annotation="Box",
+                    ),
+                ),
+                VarDecl("mapped", Call("map", (Name("identity"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Call("enumerate", (Name("mapped"),)),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[Box]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_enumerate_filter_iter_prefix_drops_consumed_prefix_field(self):
+        box = ClassDef(name="Box", fields=(FieldDef("slot", "ref[int64]"),))
+        result = TypeFlowEngine(classes=(box,)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("box", NewObject("Box")),
+                FieldAssign(Name("box"), "slot", Name("ptr")),
+                VarDecl("items", ListLiteral((Name("box"),)), annotation="list[Box]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "Box"),),
+                        body=(Return(BoolLiteral(True)),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Call("enumerate", (Name("filtered"),)),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[Box]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_enumerate_zip_iter_prefix_drops_consumed_prefix_field(self):
+        box = ClassDef(name="Box", fields=(FieldDef("slot", "ref[int64]"),))
+        result = TypeFlowEngine(classes=(box,)).analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("box", NewObject("Box")),
+                FieldAssign(Name("box"), "slot", Name("ptr")),
+                VarDecl("items", ListLiteral((Name("box"),)), annotation="list[Box]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("zipped", Call("zip", (Call("iter", (Name("items"),)),))),
+                VarDecl("it", Call("iter", (Call("enumerate", (Name("zipped"),)),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[Box]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_branch_join_map_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "identity",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(Name("item")),),
+                        return_annotation="ref[int64]",
+                    ),
+                ),
+                VarDecl("mapped", Call("map", (Name("identity"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("mapped"),))),
+                If(
+                    Name("flag"),
+                    [ExprStmt(Call("next", (Name("it"),)))],
+                    [ExprStmt(Call("next", (Name("it"),)))],
+                ),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv()
+            .assign("flag", AbstractValue.of_type("bool"))
+            .assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_branch_join_filter_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(BoolLiteral(True)),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("filtered"),))),
+                If(
+                    Name("flag"),
+                    [ExprStmt(Call("next", (Name("it"),)))],
+                    [ExprStmt(Call("next", (Name("it"),)))],
+                ),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv()
+            .assign("flag", AbstractValue.of_type("bool"))
+            .assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_branch_join_zip_iter_prefix_drops_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("zipped", Call("zip", (Call("iter", (Name("items"),)),))),
+                VarDecl("it", Call("iter", (Name("zipped"),))),
+                If(
+                    Name("flag"),
+                    [ExprStmt(Call("next", (Name("it"),)))],
+                    [ExprStmt(Call("next", (Name("it"),)))],
+                ),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("it")),
+            ],
+            initial_env=TypeEnv()
+            .assign("flag", AbstractValue.of_type("bool"))
+            .assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
+    def test_dealloc_region_for_saved_filter_iter_prefix_exhausts_consumed_prefix_member(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("items", ListLiteral((Name("ptr"),)), annotation="list[ref[int64]]"),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "ref[int64]"),),
+                        body=(Return(BoolLiteral(True)),),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                For("item", Name("filtered"), []),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("filtered")),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[ref[int64]]")),
+        )
+
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
 
     def test_dealloc_region_list_concat_keeps_possible_freed_member_after_unknown_mutation(self):
         env = (
@@ -16619,6 +20124,59 @@ class TypeFlowEngineTests(unittest.TestCase):
                 VarDecl("r", RefOf(Name("x"), kind="vref"), annotation="vref[Readable]"),
                 Return(MethodCall(Name("r"), "read")),
             ]
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_soft_interface_self_associated_return_does_not_break_summary_expected_context(self):
+        module = ModuleDef(
+            name="app",
+            functions=(
+                FunctionDef(
+                    name="read_dyn",
+                    params=(FunctionParam("reader", "vref[Readable[Item = int64]]"),),
+                    body=(Return(MethodCall(Name("reader"), "get")),),
+                    return_annotation="int64",
+                    module="app",
+                ),
+            ),
+        )
+        readable = ClassDef(
+            name="Readable",
+            module="app",
+            associated_types={"Item": None},
+            methods=(
+                FunctionDef(
+                    name="get",
+                    params=(FunctionParam("self", "Readable"),),
+                    body=(),
+                    return_annotation="Self.Item",
+                    external=True,
+                    module="app",
+                ),
+            ),
+        )
+        box = ClassDef(
+            name="Box",
+            module="app",
+            associated_types={"Item": "int64"},
+            methods=(
+                FunctionDef(
+                    name="get",
+                    params=(FunctionParam("self", "Box"),),
+                    body=(Return(Literal(7)),),
+                    return_annotation="int64",
+                    module="app",
+                ),
+            ),
+        )
+
+        result = TypeFlowEngine(modules=(module,), classes=(readable, box)).analyze_module(
+            "app",
+            [
+                VarDecl("box", NewObject("Box")),
+                Return(Call("read_dyn", (RefOf(Name("box"), kind="vref", target_type="Readable[Item = int64]"),))),
+            ],
         )
 
         self.assertEqual(result.return_type, "int64")
@@ -22571,6 +26129,47 @@ class TypeFlowEngineTests(unittest.TestCase):
                 initial_env=TypeEnv().assign("cond", AbstractValue.of_type("bool")),
             )
 
+    def test_generic_function_splits_actual_side_variant_mutable_container_summary(self):
+        first = FunctionDef(
+            name="first",
+            params=(FunctionParam("items", "list[T]"),),
+            body=(Return(IndexAccess(Name("items"), Literal(0))),),
+            return_annotation="T",
+            type_params=("T",),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("variant[list[int64], list[str]]"),
+            storage_type="variant[list[int64], list[str]]",
+        )
+
+        result = TypeFlowEngine(functions=(first,)).analyze_cfg(
+            [Return(Call("first", (Name("items"),)))],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_generic_function_rejects_scalar_mismatch_after_invariant_binding(self):
+        push = FunctionDef(
+            name="push",
+            params=(FunctionParam("items", "list[T]"), FunctionParam("value", "T")),
+            body=(Return(Name("value")),),
+            return_annotation="T",
+            type_params=("T",),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("list[str]"),
+            storage_type="list[str]",
+        )
+
+        with self.assertRaisesRegex(TypeFlowError, "no overload of function 'push' accepts argument type\\(s\\): list\\[str\\], int64"):
+            TypeFlowEngine(functions=(push,)).analyze_cfg(
+                [Return(Call("push", (Name("items"), Literal(1))))],
+                initial_env=env,
+            )
+
     def test_generic_method_is_specialized_by_argument_type(self):
         box = ClassDef(
             name="Box",
@@ -22594,6 +26193,87 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(int_result.return_type, "int64")
         self.assertEqual(str_result.return_type, "str")
+
+    def test_generic_method_splits_actual_side_variant_mutable_container_summary(self):
+        box = ClassDef(
+            name="Box",
+            methods=(
+                FunctionDef(
+                    name="first",
+                    params=(FunctionParam("self", "Box"), FunctionParam("items", "list[T]")),
+                    body=(Return(IndexAccess(Name("items"), Literal(0))),),
+                    return_annotation="T",
+                    type_params=("T",),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("variant[list[int64], list[str]]"),
+            storage_type="variant[list[int64], list[str]]",
+        )
+
+        result = TypeFlowEngine(classes=(box,)).analyze_cfg(
+            [Return(MethodCall(NewObject("Box"), "first", (Name("items"),)))],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_type_object_static_generic_method_splits_actual_side_variant_mutable_container_summary(self):
+        factory = ClassDef(
+            name="Factory",
+            methods=(
+                FunctionDef(
+                    name="first",
+                    params=(FunctionParam("items", "list[T]"),),
+                    body=(Return(IndexAccess(Name("items"), Literal(0))),),
+                    return_annotation="T",
+                    type_params=("T",),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("variant[list[int64], list[str]]"),
+            storage_type="variant[list[int64], list[str]]",
+        )
+
+        result = TypeFlowEngine(classes=(factory,)).analyze_cfg(
+            [Return(MethodCall(TypeLiteral("Factory"), "first", (Name("items"),)))],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_generic_method_rejects_scalar_mismatch_after_invariant_binding(self):
+        box = ClassDef(
+            name="Box",
+            methods=(
+                FunctionDef(
+                    name="push",
+                    params=(
+                        FunctionParam("self", "Box"),
+                        FunctionParam("items", "list[T]"),
+                        FunctionParam("value", "T"),
+                    ),
+                    body=(Return(Name("value")),),
+                    return_annotation="T",
+                    type_params=("T",),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("list[str]"),
+            storage_type="list[str]",
+        )
+
+        with self.assertRaisesRegex(TypeFlowError, "method 'push' is not available for possible type\\(s\\): Box"):
+            TypeFlowEngine(classes=(box,)).analyze_cfg(
+                [Return(MethodCall(NewObject("Box"), "push", (Name("items"), Literal(1))))],
+                initial_env=env,
+            )
 
     def test_generic_method_specialization_limit_is_enforced_incrementally(self):
         box = ClassDef(
@@ -22656,6 +26336,66 @@ class TypeFlowEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(TypeFlowError, "method 'require_readable' is not available"):
             TypeFlowEngine(classes=(file_class, token_class, box), interfaces=(readable,)).analyze_cfg(
                 [Return(MethodCall(NewObject("Box"), "require_readable", (NewObject("Token"),)))]
+            )
+
+    def test_generic_interface_slot_splits_actual_side_variant_mutable_container_summary(self):
+        readable = InterfaceDef(
+            name="Readable",
+            methods=(
+                FunctionDef(
+                    name="first",
+                    params=(FunctionParam("self", "Readable"), FunctionParam("items", "list[T]")),
+                    body=(),
+                    return_annotation="T",
+                    type_params=("T",),
+                ),
+            ),
+        )
+        env = (
+            TypeEnv()
+            .assign("reader", AbstractValue.of_type("Readable"), storage_type="Readable")
+            .assign(
+                "items",
+                AbstractValue.of_type("variant[list[int64], list[str]]"),
+                storage_type="variant[list[int64], list[str]]",
+            )
+        )
+
+        result = TypeFlowEngine(interfaces=(readable,)).analyze_cfg(
+            [Return(MethodCall(Name("reader"), "first", (Name("items"),)))],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+        self.assertNotIn("T", result.return_value.type_set.member_names())
+
+    def test_generic_interface_slot_rejects_scalar_mismatch_after_invariant_binding(self):
+        readable = InterfaceDef(
+            name="Readable",
+            methods=(
+                FunctionDef(
+                    name="push",
+                    params=(
+                        FunctionParam("self", "Readable"),
+                        FunctionParam("items", "list[T]"),
+                        FunctionParam("value", "T"),
+                    ),
+                    body=(),
+                    return_annotation="T",
+                    type_params=("T",),
+                ),
+            ),
+        )
+        env = (
+            TypeEnv()
+            .assign("reader", AbstractValue.of_type("Readable"), storage_type="Readable")
+            .assign("items", AbstractValue.of_type("list[str]"), storage_type="list[str]")
+        )
+
+        with self.assertRaisesRegex(TypeFlowError, "method 'push' is not available"):
+            TypeFlowEngine(interfaces=(readable,)).analyze_cfg(
+                [Return(MethodCall(Name("reader"), "push", (Name("items"), Literal(1))))],
+                initial_env=env,
             )
 
     def test_generic_type_parameter_bound_accepts_assignable_argument(self):
@@ -27268,6 +31008,72 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "int64")
 
+    def test_generic_callable_annotation_allows_variant_nested_list_argument(self):
+        callable_type = "callable[[list[T]], T]"
+        result = TypeFlowEngine().analyze_cfg(
+            [Return(Invoke(Name("f"), (Name("items"),)))],
+            initial_env=TypeEnv().assign(
+                "f",
+                AbstractValue.of_type(callable_type),
+                declared_type=callable_type,
+                storage_type=callable_type,
+            ).assign(
+                "items",
+                AbstractValue.of_type("variant[list[int64], list[str]]"),
+                storage_type="variant[list[int64], list[str]]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_generic_callable_annotation_rejects_conflicting_invariant_nested_bindings(self):
+        callable_type = "callable[[list[T], list[T]], T]"
+
+        with self.assertRaisesRegex(TypeFlowError, "callable invoke is not valid"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    Return(
+                        Invoke(
+                            Name("f"),
+                            (
+                                ListLiteral((Literal(1),)),
+                                ListLiteral((Literal("s"),)),
+                            ),
+                        )
+                    )
+                ],
+                initial_env=TypeEnv().assign(
+                    "f",
+                    AbstractValue.of_type(callable_type),
+                    declared_type=callable_type,
+                    storage_type=callable_type,
+                ),
+            )
+
+    def test_generic_callable_annotation_rejects_scalar_mismatch_after_invariant_binding(self):
+        callable_type = "callable[[list[T], T], T]"
+
+        with self.assertRaisesRegex(TypeFlowError, "callable invoke is not valid"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    Return(
+                        Invoke(
+                            Name("f"),
+                            (
+                                ListLiteral((Literal("s"),)),
+                                Literal(1),
+                            ),
+                        )
+                    )
+                ],
+                initial_env=TypeEnv().assign(
+                    "f",
+                    AbstractValue.of_type(callable_type),
+                    declared_type=callable_type,
+                    storage_type=callable_type,
+                ),
+            )
+
     def test_generic_callable_annotation_binds_nested_dict_value_type(self):
         callable_type = "callable[[dict[K, V]], V]"
         result = TypeFlowEngine().analyze_cfg(
@@ -27798,6 +31604,27 @@ class TypeFlowEngineTests(unittest.TestCase):
                 "bool",
             ),
             (
+                "dict_keys_receiver_return_context",
+                (
+                    Return(MethodCall(Invoke(Name("f")), "keys")),
+                ),
+                "dict_keys[str]",
+            ),
+            (
+                "dict_values_receiver_return_context",
+                (
+                    Return(MethodCall(Invoke(Name("f")), "values")),
+                ),
+                "dict_values[int64]",
+            ),
+            (
+                "dict_items_receiver_return_context",
+                (
+                    Return(MethodCall(Invoke(Name("f")), "items")),
+                ),
+                "dict_items[str, int64]",
+            ),
+            (
                 "contains_keyword",
                 (
                     VarDecl("xs", ListLiteral((Literal(1),)), annotation="list[int64]"),
@@ -28066,6 +31893,385 @@ class TypeFlowEngineTests(unittest.TestCase):
                 self.assertEqual(result.return_type, expected_return)
                 self.assertFalse(result.lowering_issues())
 
+    def test_dict_view_receiver_expected_context_defers_to_possible_class_method(self):
+        bag = ClassDef(
+            "Bag",
+            methods=(
+                FunctionDef(
+                    name="keys",
+                    params=(FunctionParam("self", "Bag"),),
+                    body=(Return(MethodCall(DictLiteral(((Literal("slot"), Literal(1)),)), "keys")),),
+                    return_annotation="dict_keys[str]",
+                ),
+            ),
+        )
+        engine = TypeFlowEngine(classes=(bag,))
+
+        expected = engine._builtin_method_receiver_expected_annotation(
+            MethodCall(Invoke(Name("f")), "keys"),
+            TypeEnv(),
+            "dict_keys[str]",
+        )
+
+        self.assertIsNone(expected)
+
+    def test_set_result_receiver_expected_context_flows_to_receiver_and_sources(self):
+        callable_type = "callable[[], T]"
+        use = FunctionDef(
+            name="use_set_union_receiver_context",
+            params=(FunctionParam("receiver", callable_type), FunctionParam("item", callable_type)),
+            body=(
+                Return(MethodCall(Invoke(Name("receiver")), "union", (ListLiteral((Invoke(Name("item")),)),))),
+            ),
+            return_annotation="set[int64]",
+        )
+        env = TypeEnv()
+        for name in ("receiver", "item"):
+            env = env.assign(
+                name,
+                AbstractValue.of_type(callable_type),
+                declared_type=callable_type,
+                storage_type=callable_type,
+            )
+
+        result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+            [Return(Call("use_set_union_receiver_context", (Name("receiver"), Name("item"))))],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "set[int64]")
+        self.assertFalse(result.lowering_issues())
+
+    def test_dict_popitem_receiver_expected_context_flows_from_tuple_return(self):
+        callable_type = "callable[[], T]"
+        use = FunctionDef(
+            name="use_dict_popitem_receiver_context",
+            params=(FunctionParam("factory", callable_type),),
+            body=(Return(MethodCall(Invoke(Name("factory")), "popitem")),),
+            return_annotation="tuple[str, int64]",
+        )
+        env = TypeEnv().assign(
+            "factory",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+            [Return(Call("use_dict_popitem_receiver_context", (Name("factory"),)))],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, int64]")
+        self.assertFalse(result.lowering_issues())
+
+    def test_container_copy_receiver_expected_context_flows_from_return_shape(self):
+        callable_type = "callable[[], T]"
+        cases = (
+            ("list", "list[int64]"),
+            ("dict", "dict[str, int64]"),
+            ("set", "set[int64]"),
+        )
+        env = TypeEnv().assign(
+            "factory",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        for name, expected_return in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_{name}_copy_receiver_context",
+                    params=(FunctionParam("factory", callable_type),),
+                    body=(Return(MethodCall(Invoke(Name("factory")), "copy")),),
+                    return_annotation=expected_return,
+                )
+                result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+                    [Return(Call(f"use_{name}_copy_receiver_context", (Name("factory"),)))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, expected_return)
+                self.assertFalse(result.lowering_issues())
+
+    def test_pop_receiver_expected_context_flows_from_return_shape_and_layout(self):
+        callable_type = "callable[[], T]"
+        cases = (
+            (
+                "no_arg_list_or_set",
+                (
+                    Return(MethodCall(Invoke(Name("factory")), "pop")),
+                ),
+            ),
+            (
+                "list_index_keyword",
+                (
+                    Return(MethodCall(Invoke(Name("factory")), "pop", kwargs=(("index", Invoke(Name("arg"))),))),
+                ),
+            ),
+            (
+                "dict_default_keyword",
+                (
+                    Return(
+                        MethodCall(
+                            Invoke(Name("factory")),
+                            "pop",
+                            (Literal("slot"),),
+                            kwargs=(("default", Invoke(Name("arg"))),),
+                        )
+                    ),
+                ),
+            ),
+        )
+        env = TypeEnv()
+        for name in ("factory", "arg"):
+            env = env.assign(
+                name,
+                AbstractValue.of_type(callable_type),
+                declared_type=callable_type,
+                storage_type=callable_type,
+            )
+
+        for name, body in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_pop_receiver_context_{name}",
+                    params=(FunctionParam("factory", callable_type), FunctionParam("arg", callable_type)),
+                    body=body,
+                    return_annotation="int64",
+                )
+                result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+                    [Return(Call(f"use_pop_receiver_context_{name}", (Name("factory"), Name("arg"))))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "int64")
+                self.assertFalse(result.lowering_issues())
+
+    def test_dict_value_method_receiver_expected_context_flows_from_return_shape(self):
+        callable_type = "callable[[], T]"
+        cases = (
+            (
+                "get_default_positional",
+                Return(MethodCall(Invoke(Name("factory")), "get", (Literal("slot"), Invoke(Name("default"))))),
+            ),
+            (
+                "get_default_keyword",
+                Return(MethodCall(Invoke(Name("factory")), "get", (Literal("slot"),), kwargs=(("default", Invoke(Name("default"))),))),
+            ),
+            (
+                "get_key_and_default_keywords",
+                Return(
+                    MethodCall(
+                        Invoke(Name("factory")),
+                        "get",
+                        kwargs=(("key", Literal("slot")), ("default", Invoke(Name("default")))),
+                    )
+                ),
+            ),
+            (
+                "setdefault_default_keyword",
+                Return(MethodCall(Invoke(Name("factory")), "setdefault", (Literal("slot"),), kwargs=(("default", Invoke(Name("default"))),))),
+            ),
+        )
+        env = TypeEnv()
+        for name in ("factory", "default"):
+            env = env.assign(
+                name,
+                AbstractValue.of_type(callable_type),
+                declared_type=callable_type,
+                storage_type=callable_type,
+            )
+
+        for name, body in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_dict_value_method_receiver_context_{name}",
+                    params=(FunctionParam("factory", callable_type), FunctionParam("default", callable_type)),
+                    body=(body,),
+                    return_annotation="int64",
+                )
+                result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+                    [Return(Call(f"use_dict_value_method_receiver_context_{name}", (Name("factory"), Name("default"))))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "int64")
+                self.assertFalse(result.lowering_issues())
+
+    def test_str_method_receiver_expected_context_flows_from_return_shape(self):
+        callable_type = "callable[[], T]"
+        cases = (
+            (
+                "split",
+                Return(MethodCall(Invoke(Name("receiver")), "split", (Invoke(Name("arg")),))),
+                "list[str]",
+            ),
+            (
+                "partition",
+                Return(MethodCall(Invoke(Name("receiver")), "partition", (Invoke(Name("arg")),))),
+                "tuple[str, str, str]",
+            ),
+            (
+                "startswith",
+                Return(MethodCall(Invoke(Name("receiver")), "startswith", (Invoke(Name("arg")),))),
+                "bool",
+            ),
+            (
+                "byte_at",
+                Return(MethodCall(Invoke(Name("receiver")), "byte_at", (Invoke(Name("arg")),))),
+                "uint8",
+            ),
+            (
+                "find",
+                Return(MethodCall(Invoke(Name("receiver")), "find", (Invoke(Name("arg")),))),
+                "int64",
+            ),
+        )
+        env = TypeEnv()
+        for name in ("receiver", "arg"):
+            env = env.assign(
+                name,
+                AbstractValue.of_type(callable_type),
+                declared_type=callable_type,
+                storage_type=callable_type,
+            )
+
+        for name, body, expected_return in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_str_method_receiver_context_{name}",
+                    params=(FunctionParam("receiver", callable_type), FunctionParam("arg", callable_type)),
+                    body=(body,),
+                    return_annotation=expected_return,
+                )
+                result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+                    [Return(Call(f"use_str_method_receiver_context_{name}", (Name("receiver"), Name("arg"))))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, expected_return)
+                self.assertFalse(result.lowering_issues())
+
+    def test_dict_fromkeys_receiver_expected_context_flows_from_return_shape(self):
+        callable_type = "callable[[], T]"
+        use = FunctionDef(
+            name="use_dict_fromkeys_receiver_context",
+            params=(
+                FunctionParam("ctor", callable_type),
+                FunctionParam("key", callable_type),
+                FunctionParam("value", callable_type),
+            ),
+            body=(
+                Return(
+                    MethodCall(
+                        Invoke(Name("ctor")),
+                        "fromkeys",
+                        (TupleLiteral((Invoke(Name("key")),)), Invoke(Name("value"))),
+                    )
+                ),
+            ),
+            return_annotation="dict[str, int64]",
+        )
+        env = TypeEnv()
+        for name in ("ctor", "key", "value"):
+            env = env.assign(
+                name,
+                AbstractValue.of_type(callable_type),
+                declared_type=callable_type,
+                storage_type=callable_type,
+            )
+
+        result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+            [Return(Call("use_dict_fromkeys_receiver_context", (Name("ctor"), Name("key"), Name("value"))))],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "dict[str, int64]")
+        self.assertFalse(result.lowering_issues())
+
+    def test_set_relation_receiver_expected_context_flows_from_static_source_shape(self):
+        callable_type = "callable[[], T]"
+        cases = (
+            (
+                "positional",
+                Return(MethodCall(Invoke(Name("factory")), "issubset", (Name("items"),))),
+            ),
+            (
+                "keyword",
+                Return(MethodCall(Invoke(Name("factory")), "isdisjoint", kwargs=(("iterable", Name("items")),))),
+            ),
+        )
+        env = TypeEnv().assign(
+            "factory",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        for name, body in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_set_relation_receiver_context_{name}",
+                    params=(FunctionParam("factory", callable_type),),
+                    body=(
+                        VarDecl("items", ListLiteral((Literal(1),)), annotation="list[int64]"),
+                        body,
+                    ),
+                    return_annotation="bool",
+                )
+                result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+                    [Return(Call(f"use_set_relation_receiver_context_{name}", (Name("factory"),)))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "bool")
+                self.assertFalse(result.lowering_issues())
+
+    def test_set_inplace_receiver_expected_context_flows_from_static_source_shape(self):
+        callable_type = "callable[[], T]"
+        cases = (
+            (
+                "intersection_update",
+                Return(MethodCall(Invoke(Name("factory")), "intersection_update", (Name("items"),))),
+            ),
+            (
+                "difference_update_multiple",
+                Return(MethodCall(Invoke(Name("factory")), "difference_update", (Name("items"), Name("more")))),
+            ),
+            (
+                "symmetric_difference_update_keyword",
+                Return(MethodCall(Invoke(Name("factory")), "symmetric_difference_update", kwargs=(("iterable", Name("items")),))),
+            ),
+        )
+        env = TypeEnv().assign(
+            "factory",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        for name, body in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_set_inplace_receiver_context_{name}",
+                    params=(FunctionParam("factory", callable_type),),
+                    body=(
+                        VarDecl("items", ListLiteral((Literal(1),)), annotation="list[int64]"),
+                        VarDecl("more", SetLiteral((Literal(2),)), annotation="set[int64]"),
+                        body,
+                    ),
+                    return_annotation="NoneType",
+                )
+                result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+                    [Return(Call(f"use_set_inplace_receiver_context_{name}", (Name("factory"),)))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "NoneType")
+                self.assertFalse(result.lowering_issues())
+
     def test_generic_callable_return_context_flows_through_print_sep_end_keywords(self):
         callable_type = "callable[[], T]"
         cases = (
@@ -28103,6 +32309,202 @@ class TypeFlowEngineTests(unittest.TestCase):
                 )
                 result = TypeFlowEngine(functions=(use,)).analyze_cfg(
                     [Return(Call(f"use_print_keyword_{name}", (Name("f"),)))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "NoneType")
+                self.assertFalse(result.lowering_issues())
+
+    def test_print_expected_context_flows_to_output_arguments(self):
+        printable = ClassDef(
+            name="Printable",
+            methods=(
+                FunctionDef(
+                    name="__str__",
+                    params=(FunctionParam("self", "Printable"),),
+                    body=(Return(Literal("printable")),),
+                    return_annotation="str",
+                ),
+            ),
+        )
+        expected = (
+            "variant[NoneType, Printable, bool, float32, float64, int16, int32, int64, "
+            "int8, str, uint16, uint32, uint64, uint8]"
+        )
+
+        self.assertEqual(
+            TypeFlowEngine(classes=(printable,))._builtin_call_expected_annotations(
+                Call("print", (Invoke(Name("f")), Literal("x"))),
+                TypeEnv(),
+                "NoneType",
+            ),
+            ((expected, expected), {}),
+        )
+        self.assertEqual(
+            TypeFlowEngine(classes=(printable,))._builtin_call_expected_annotations(
+                Call("print", (Invoke(Name("f")),), kwargs=(("sep", Invoke(Name("sep"))),)),
+                TypeEnv(),
+                "NoneType",
+            ),
+            ((expected,), {"sep": "variant[str, NoneType]"}),
+        )
+
+    def test_generic_callable_return_context_flows_through_print_output_arguments(self):
+        callable_type = "callable[[], T]"
+        printable = ClassDef(
+            name="Printable",
+            methods=(
+                FunctionDef(
+                    name="__str__",
+                    params=(FunctionParam("self", "Printable"),),
+                    body=(Return(Literal("printable")),),
+                    return_annotation="str",
+                ),
+            ),
+        )
+        cases = (
+            (
+                "positional_output",
+                Call("print", (Invoke(Name("f")),)),
+            ),
+            (
+                "star_tuple_output",
+                Call("print", (StarArg(TupleLiteral((Invoke(Name("f")),))),)),
+            ),
+            (
+                "mixed_output_and_sep",
+                Call("print", (Invoke(Name("f")),), kwargs=(("sep", Literal(",")),)),
+            ),
+        )
+        env = TypeEnv().assign(
+            "f",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        for name, expr in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_print_output_{name}",
+                    params=(FunctionParam("f", callable_type),),
+                    body=(Return(expr),),
+                    return_annotation="NoneType",
+                )
+                result = TypeFlowEngine(functions=(use,), classes=(printable,), max_variant_members=16).analyze_cfg(
+                    [Return(Call(f"use_print_output_{name}", (Name("f"),)))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "NoneType")
+                self.assertFalse(result.lowering_issues())
+
+    def test_hasattr_expected_context_flows_to_attribute_name(self):
+        self.assertEqual(
+            TypeFlowEngine()._builtin_call_expected_annotations(
+                Call("hasattr", (Literal(1), Invoke(Name("f")))),
+                TypeEnv(),
+                "bool",
+            ),
+            ((None, "str"), {}),
+        )
+        self.assertEqual(
+            TypeFlowEngine()._builtin_call_expected_annotations(
+                Call("hasattr", kwargs=(("obj", Literal(1)), ("name", Invoke(Name("f"))))),
+                TypeEnv(),
+                "variant[bool, int64]",
+            ),
+            ((), {"obj": None, "name": "str"}),
+        )
+        self.assertEqual(
+            TypeFlowEngine()._builtin_call_expected_annotations(
+                Call("hasattr", (StarArg(TupleLiteral((Literal(1), Invoke(Name("f"))))),)),
+                TypeEnv(),
+                "bool",
+            ),
+            ((None, "str"), {}),
+        )
+        self.assertEqual(
+            TypeFlowEngine()._builtin_call_expected_annotations(
+                Call(
+                    "hasattr",
+                    kwarg_unpacks=(
+                        KwStarArg(
+                            DictLiteral(
+                                (
+                                    (Literal("obj"), Literal(1)),
+                                    (Literal("name"), Invoke(Name("f"))),
+                                )
+                            )
+                        ),
+                    ),
+                ),
+                TypeEnv(),
+                "bool",
+            ),
+            ((), {"obj": None, "name": "str"}),
+        )
+
+    def test_dealloc_expected_context_layouts(self):
+        expected = "variant[ref[unknown], uref]"
+
+        self.assertEqual(
+            TypeFlowEngine()._builtin_call_expected_annotations(
+                Call("dealloc", (Invoke(Name("f")),)),
+                TypeEnv(),
+                "NoneType",
+            ),
+            ((expected,), {}),
+        )
+        self.assertEqual(
+            TypeFlowEngine()._builtin_call_expected_annotations(
+                Call("dealloc", kwargs=(("ptr", Invoke(Name("f"))),)),
+                TypeEnv(),
+                "variant[int64, NoneType]",
+            ),
+            ((), {"ptr": expected}),
+        )
+
+    def test_generic_callable_return_context_flows_through_dealloc_builtin(self):
+        callable_type = "callable[[], T]"
+        cases = (
+            (
+                "positional_ptr",
+                Call("dealloc", (Invoke(Name("f")),)),
+            ),
+            (
+                "keyword_ptr",
+                Call("dealloc", kwargs=(("ptr", Invoke(Name("f"))),)),
+            ),
+            (
+                "star_tuple_ptr",
+                Call("dealloc", (StarArg(TupleLiteral((Invoke(Name("f")),))),)),
+            ),
+            (
+                "kwstar_ptr",
+                Call(
+                    "dealloc",
+                    kwarg_unpacks=(KwStarArg(DictLiteral(((Literal("ptr"), Invoke(Name("f"))),))),),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "f",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        for name, expr in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_dealloc_builtin_{name}",
+                    params=(FunctionParam("f", callable_type),),
+                    body=(Return(expr),),
+                    return_annotation="NoneType",
+                )
+                result = TypeFlowEngine(functions=(use,)).analyze_cfg(
+                    [Return(Call(f"use_dealloc_builtin_{name}", (Name("f"),)))],
                     initial_env=env,
                 )
 
@@ -28181,6 +32583,109 @@ class TypeFlowEngineTests(unittest.TestCase):
                 "Magnitude",
             ),
             ((), {"obj": "Magnitude"}),
+        )
+
+    def test_hash_expected_context_includes_hashable_class_overloads(self):
+        key = self.hashable_holder_class("Key")
+        missing_hash = ClassDef(name="MissingHash")
+        expected = "variant[Key, NoneType, bool, float32, float64, int16, int32, int64, int8, str, uint16, uint32, uint64, uint8]"
+
+        self.assertEqual(
+            TypeFlowEngine(classes=(key, missing_hash))._builtin_call_expected_annotations(
+                Call("hash", (Invoke(Name("f")),)),
+                TypeEnv(),
+                "int64",
+            ),
+            ((expected,), {}),
+        )
+        self.assertEqual(
+            TypeFlowEngine(classes=(key, missing_hash))._builtin_call_expected_annotations(
+                Call("hash", kwargs=(("obj", Invoke(Name("f"))),)),
+                TypeEnv(),
+                "variant[int64, str]",
+            ),
+            ((), {"obj": expected}),
+        )
+
+    def test_len_expected_context_includes_sized_class_overloads(self):
+        sized = ClassDef(
+            name="Sized",
+            methods=(
+                FunctionDef(
+                    name="__len__",
+                    params=(FunctionParam("self", "Sized"),),
+                    body=(Return(Literal(3)),),
+                    return_annotation="int64",
+                ),
+            ),
+        )
+        missing_len = ClassDef(name="MissingLen")
+        expected = (
+            "variant[Sized, array[unknown], dict[unknown, unknown], dict_items[unknown, unknown], "
+            "dict_keys[unknown], dict_values[unknown], ilist[unknown], iter[unknown], list[unknown], "
+            "range, set[unknown], str]"
+        )
+
+        self.assertEqual(
+            TypeFlowEngine(classes=(sized, missing_len))._builtin_call_expected_annotations(
+                Call("len", (Invoke(Name("f")),)),
+                TypeEnv(),
+                "int64",
+            ),
+            ((expected,), {}),
+        )
+        self.assertEqual(
+            TypeFlowEngine(classes=(sized, missing_len))._builtin_call_expected_annotations(
+                Call("len", kwargs=(("obj", Invoke(Name("f"))),)),
+                TypeEnv(),
+                "variant[int64, str]",
+            ),
+            ((), {"obj": expected}),
+        )
+
+    def test_str_expected_context_includes_printable_class_overloads(self):
+        printable = ClassDef(
+            name="Printable",
+            methods=(
+                FunctionDef(
+                    name="__str__",
+                    params=(FunctionParam("self", "Printable"),),
+                    body=(Return(Literal("printable")),),
+                    return_annotation="str",
+                ),
+            ),
+        )
+        bad_str = ClassDef(
+            name="BadStr",
+            methods=(
+                FunctionDef(
+                    name="__str__",
+                    params=(FunctionParam("self", "BadStr"),),
+                    body=(Return(Literal(1)),),
+                    return_annotation="int64",
+                ),
+            ),
+        )
+        expected = (
+            "variant[NoneType, Printable, bool, float32, float64, int16, int32, int64, "
+            "int8, str, uint16, uint32, uint64, uint8]"
+        )
+
+        self.assertEqual(
+            TypeFlowEngine(classes=(printable, bad_str))._builtin_call_expected_annotations(
+                Call("str", (Invoke(Name("f")),)),
+                TypeEnv(),
+                "str",
+            ),
+            ((expected,), {}),
+        )
+        self.assertEqual(
+            TypeFlowEngine(classes=(printable, bad_str))._builtin_call_expected_annotations(
+                Call("str", kwargs=(("value", Invoke(Name("f"))),)),
+                TypeEnv(),
+                "variant[int64, str]",
+            ),
+            ((), {"value": expected}),
         )
 
     def test_generic_callable_return_context_flows_through_numeric_builtins(self):
@@ -28279,6 +32784,163 @@ class TypeFlowEngineTests(unittest.TestCase):
                 )
 
                 self.assertEqual(result.return_type, expected_return)
+                self.assertFalse(result.lowering_issues())
+
+    def test_generic_callable_return_context_flows_through_hash_builtin(self):
+        callable_type = "callable[[], T]"
+        key = self.hashable_holder_class("Key")
+        cases = (
+            (
+                "positional_obj",
+                Call("hash", (Invoke(Name("f")),)),
+            ),
+            (
+                "keyword_obj",
+                Call("hash", kwargs=(("obj", Invoke(Name("f"))),)),
+            ),
+            (
+                "kwstar_obj",
+                Call(
+                    "hash",
+                    kwarg_unpacks=(KwStarArg(DictLiteral(((Literal("obj"), Invoke(Name("f"))),))),),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "f",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        for name, expr in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_hash_builtin_{name}",
+                    params=(FunctionParam("f", callable_type),),
+                    body=(Return(expr),),
+                    return_annotation="int64",
+                )
+                result = TypeFlowEngine(functions=(use,), classes=(key,), max_variant_members=16).analyze_cfg(
+                    [Return(Call(f"use_hash_builtin_{name}", (Name("f"),)))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "int64")
+                self.assertFalse(result.lowering_issues())
+
+    def test_generic_callable_return_context_flows_through_len_builtin(self):
+        callable_type = "callable[[], T]"
+        sized = ClassDef(
+            name="Sized",
+            methods=(
+                FunctionDef(
+                    name="__len__",
+                    params=(FunctionParam("self", "Sized"),),
+                    body=(Return(Literal(3)),),
+                    return_annotation="int64",
+                ),
+            ),
+        )
+        cases = (
+            (
+                "positional_obj",
+                Call("len", (Invoke(Name("f")),)),
+            ),
+            (
+                "keyword_obj",
+                Call("len", kwargs=(("obj", Invoke(Name("f"))),)),
+            ),
+            (
+                "star_tuple_obj",
+                Call("len", (StarArg(TupleLiteral((Invoke(Name("f")),))),)),
+            ),
+            (
+                "kwstar_obj",
+                Call(
+                    "len",
+                    kwarg_unpacks=(KwStarArg(DictLiteral(((Literal("obj"), Invoke(Name("f"))),))),),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "f",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        for name, expr in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_len_builtin_{name}",
+                    params=(FunctionParam("f", callable_type),),
+                    body=(Return(expr),),
+                    return_annotation="int64",
+                )
+                result = TypeFlowEngine(functions=(use,), classes=(sized,), max_variant_members=16).analyze_cfg(
+                    [Return(Call(f"use_len_builtin_{name}", (Name("f"),)))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "int64")
+                self.assertFalse(result.lowering_issues())
+
+    def test_generic_callable_return_context_flows_through_str_builtin(self):
+        callable_type = "callable[[], T]"
+        printable = ClassDef(
+            name="Printable",
+            methods=(
+                FunctionDef(
+                    name="__str__",
+                    params=(FunctionParam("self", "Printable"),),
+                    body=(Return(Literal("printable")),),
+                    return_annotation="str",
+                ),
+            ),
+        )
+        cases = (
+            (
+                "positional_value",
+                Call("str", (Invoke(Name("f")),)),
+            ),
+            (
+                "keyword_value",
+                Call("str", kwargs=(("value", Invoke(Name("f"))),)),
+            ),
+            (
+                "star_tuple_value",
+                Call("str", (StarArg(TupleLiteral((Invoke(Name("f")),))),)),
+            ),
+            (
+                "kwstar_value",
+                Call(
+                    "str",
+                    kwarg_unpacks=(KwStarArg(DictLiteral(((Literal("value"), Invoke(Name("f"))),))),),
+                ),
+            ),
+        )
+        env = TypeEnv().assign(
+            "f",
+            AbstractValue.of_type(callable_type),
+            declared_type=callable_type,
+            storage_type=callable_type,
+        )
+
+        for name, expr in cases:
+            with self.subTest(name=name):
+                use = FunctionDef(
+                    name=f"use_str_builtin_{name}",
+                    params=(FunctionParam("f", callable_type),),
+                    body=(Return(expr),),
+                    return_annotation="str",
+                )
+                result = TypeFlowEngine(functions=(use,), classes=(printable,), max_variant_members=16).analyze_cfg(
+                    [Return(Call(f"use_str_builtin_{name}", (Name("f"),)))],
+                    initial_env=env,
+                )
+
+                self.assertEqual(result.return_type, "str")
                 self.assertFalse(result.lowering_issues())
 
     def test_primitive_constructor_expected_context_layouts(self):
@@ -29836,13 +34498,17 @@ class TypeFlowEngineTests(unittest.TestCase):
             storage_type=callable_type,
         )
 
-        result = TypeFlowEngine(functions=(use,), classes=(box,)).analyze_cfg(
+        engine = TypeFlowEngine(functions=(use,), classes=(box,))
+        result = engine.analyze_cfg(
             [Return(Call("use", (Name("f"),)))],
             initial_env=env,
         )
+        summary = next(summary for key, summary in engine._summaries.items() if key.name == "use")
 
         self.assertEqual(result.return_type, "Box[int64]")
         self.assertFalse(result.lowering_issues())
+        self.assertLessEqual(summary.iterations, 2)
+        self.assertEqual(len(summary.return_value.object_ids), 1)
 
     def test_generic_callable_return_context_flows_through_type_object_constructor_call(self):
         callable_type = "callable[[], T]"
@@ -33856,6 +38522,24 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertIn(("return", "value may outlive local reference/capture target(s): x"), issues)
         self.assertIn(("return[0]", "value may outlive local reference/capture target(s): x"), issues)
 
+    def test_returned_static_empty_iter_drops_source_local_ref_lifetime(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("x", Literal(1)),
+                Return(Call("iter", (Name("items"),))),
+            ],
+            initial_env=TypeEnv().assign(
+                "items",
+                AbstractValue.of_type(
+                    "list[ref[int64]]",
+                    local_ref_targets=frozenset({"x"}),
+                    const_value=(),
+                ),
+            ),
+        )
+
+        self.assertFalse(any("local reference/capture target" in issue.message for issue in result.lowering_issues()))
+
     def test_returned_static_enumerate_preserves_ref_to_local_lifetime(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -33868,6 +38552,24 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertIn(("return", "value may outlive local reference/capture target(s): x"), issues)
         self.assertIn(("return[0]", "value may outlive local reference/capture target(s): x"), issues)
         self.assertIn(("return[0][1]", "value may outlive local reference/capture target(s): x"), issues)
+
+    def test_returned_static_empty_enumerate_drops_source_local_ref_lifetime(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("x", Literal(1)),
+                Return(Call("enumerate", (Name("items"),))),
+            ],
+            initial_env=TypeEnv().assign(
+                "items",
+                AbstractValue.of_type(
+                    "list[ref[int64]]",
+                    local_ref_targets=frozenset({"x"}),
+                    const_value=(),
+                ),
+            ),
+        )
+
+        self.assertFalse(any("local reference/capture target" in issue.message for issue in result.lowering_issues()))
 
     def test_returned_static_zip_preserves_ref_to_local_lifetime(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -38652,6 +43354,8 @@ class TypeFlowEngineTests(unittest.TestCase):
             ("bool", "__bool__", BoolLiteral(True), "bool", "BoolBox"),
             ("str", "__str__", Literal("value"), "str", "StrBox"),
             ("hash", "__hash__", Literal(7), "int64", "HashBox"),
+            ("repr", "__repr__", Literal("value"), "str", "ReprBox"),
+            ("ascii", "__repr__", Literal("value"), "str", "AsciiBox"),
         )
 
         for call_name, method_name, return_expr, return_annotation, class_name in cases:
@@ -38699,6 +43403,8 @@ class TypeFlowEngineTests(unittest.TestCase):
             ("bool", "__bool__", "bool", "BoolStopBox"),
             ("str", "__str__", "str", "StrStopBox"),
             ("hash", "__hash__", "int64", "HashStopBox"),
+            ("repr", "__repr__", "str", "ReprStopBox"),
+            ("ascii", "__repr__", "str", "AsciiStopBox"),
         )
 
         for call_name, method_name, return_annotation, class_name in cases:
@@ -38913,6 +43619,62 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[str, int64]")
 
+    def test_list_insert_dynamic_index_into_empty_list_preserves_exact_fact(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral(()), annotation="list[int64]"),
+                ExprStmt(MethodCall(Name("xs"), "insert", (Name("index"), Literal(7)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("xs"),)),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            BinOp("in", Literal(7), Name("xs")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("index", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, bool]")
+        self.assertEqual(result.return_value.const_value, (1, 7, True))
+
+    def test_list_insert_dynamic_index_preserves_length_and_position_variants(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "xs",
+                    ListLiteral((Literal(1), Literal("old"))),
+                    annotation="list[variant[bool, int64, str]]",
+                ),
+                ExprStmt(MethodCall(Name("xs"), "insert", (Name("index"), Literal(False)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("xs"),)),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                            IndexAccess(Name("xs"), Literal(2)),
+                            BinOp("in", Literal(False), Name("xs")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("index", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(
+            result.return_type,
+            "tuple[int64, variant[bool, int64], variant[bool, int64, str], variant[bool, str], bool]",
+        )
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 3)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
     def test_list_remove_missing_static_value_preserves_position_facts(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -38932,6 +43694,49 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
         self.assertEqual(result.return_value.const_value, (2, 1, 2))
+
+    def test_dynamic_list_remove_with_disjoint_target_preserves_position_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2))), annotation="list[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("xs"), "remove", (Name("needle"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("xs"),)),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        self.assertEqual(result.return_value.const_value, (2, 1, 2))
+
+    def test_dynamic_list_remove_preserves_safe_static_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal("old"), Literal(2))), annotation="list[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("xs"), "remove", (Name("needle"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            BinOp("==", Call("len", (Name("xs"),)), Literal(3)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
 
     def test_list_sort_updates_static_position_facts_when_constants_are_orderable(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -39519,6 +44324,55 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
         self.assertEqual(result.return_value.const_value, (2, 2, 1))
 
+    def test_sorted_and_reversed_static_length_dynamic_iterable_preserve_length(self):
+        sorted_result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", Call("sorted", (Name("arr"),))),
+                Return(TupleLiteral((Call("len", (Name("xs"),)), IndexAccess(Name("xs"), Literal(1))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "arr",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+        reversed_result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", Call("reversed", (Name("arr"),))),
+                Return(TupleLiteral((Call("len", (Name("xs"),)), IndexAccess(Name("xs"), Literal(1))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "arr",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+
+        for result in (sorted_result, reversed_result):
+            self.assertEqual(result.return_type, "tuple[int64, int64]")
+            entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+            self.assertIs(entries[0].const_value, 2)
+            self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_sorted_static_length_saved_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", Call("sorted", (Name("it"),))),
+                Return(TupleLiteral((Call("len", (Name("xs"),)), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        self.assertEqual(result.return_value.const_value, (2, 99))
+
     def test_sorted_and_reversed_use_declared_iterable_storage_for_dynamic_results(self):
         env = TypeEnv().assign(
             "xs",
@@ -39690,6 +44544,46 @@ class TypeFlowEngineTests(unittest.TestCase):
         )
 
         self.assertEqual(result.return_type, "str")
+
+    def test_all_and_any_empty_static_length_dynamic_iterables_return_constant_bool(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                If(
+                    BinOp(
+                        "and",
+                        Call("all", (Name("arr"),)),
+                        UnaryOp("not", Call("any", (Name("arr"),))),
+                    ),
+                    [Return(Literal("empty"))],
+                    [Return(Literal(0))],
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "arr",
+                AbstractValue.of_type("array[bool, 0]"),
+                declared_type="array[bool, 0]",
+                storage_type="array[bool, 0]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_all_empty_static_length_saved_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ok", Call("all", (Name("it"),))),
+                Return(TupleLiteral((Name("ok"), Call("next", (Name("it"), Literal("done")))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[bool]", const_value=("iter_len", 0)),
+                declared_type="iter[bool]",
+                storage_type="iter[bool]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, str]")
+        self.assertEqual(result.return_value.const_value, (True, "done"))
 
     def test_all_static_false_short_circuits_unreachable_invalid_items(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -40054,6 +44948,67 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "variant[float64, int64]")
 
+    def test_sum_over_iter_prefix_folds_prefix_before_unknown_tail(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("items", ListLiteral((Literal(1.5),))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("it", Call("iter", (Name("items"),))),
+                VarDecl("total", Call("sum", (Name("it"), Literal(0)))),
+                Return(TupleLiteral((Name("total"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[float64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, 99)
+
+    def test_sum_static_length_dynamic_iterable_prunes_empty_start(self):
+        nonempty = TypeFlowEngine().analyze_cfg(
+            [Return(Call("sum", (Name("items"), Literal(10))))],
+            initial_env=TypeEnv().assign(
+                "items",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+        empty = TypeFlowEngine().analyze_cfg(
+            [Return(Call("sum", (Name("items"), Literal(10))))],
+            initial_env=TypeEnv().assign(
+                "items",
+                AbstractValue.of_type("array[int64, 0]"),
+                declared_type="array[int64, 0]",
+                storage_type="array[int64, 0]",
+            ),
+        )
+
+        self.assertEqual(nonempty.return_type, "int64")
+        self.assertIs(nonempty.return_value.const_value, UNKNOWN_CONST)
+        self.assertEqual(empty.return_type, "int64")
+        self.assertEqual(empty.return_value.const_value, 10)
+
+    def test_sum_static_length_saved_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("total", Call("sum", (Name("it"), Literal(10)))),
+                Return(TupleLiteral((Name("total"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, 99)
+
     def test_sum_checks_declared_iterable_storage_for_dynamic_items(self):
         env = TypeEnv().assign(
             "items",
@@ -40167,6 +45122,87 @@ class TypeFlowEngineTests(unittest.TestCase):
         )
 
         self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_min_and_max_default_is_unreachable_for_nonempty_iter_prefix(self):
+        for builtin_name in ("min", "max"):
+            with self.subTest(builtin_name=builtin_name):
+                result = TypeFlowEngine().analyze_cfg(
+                    [
+                        VarDecl("xs", ListLiteral((Literal(2), Literal(1)))),
+                        ExprStmt(MethodCall(Name("xs"), "extend", (Name("tail"),))),
+                        VarDecl("it", Call("iter", (Name("xs"),))),
+                        VarDecl("chosen", Call(builtin_name, (Name("it"),), kwargs=(("default", Literal("empty")),))),
+                        Return(TupleLiteral((Name("chosen"), Call("next", (Name("it"), Literal(99)))))),
+                    ],
+                    initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[int64]")),
+                )
+
+                self.assertEqual(result.return_type, "tuple[int64, int64]")
+                entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+                self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+                self.assertEqual(entries[1].const_value, 99)
+
+    def test_min_and_max_default_is_unreachable_for_static_length_dynamic_iterable(self):
+        for builtin_name in ("min", "max"):
+            with self.subTest(builtin_name=builtin_name):
+                result = TypeFlowEngine().analyze_cfg(
+                    [Return(Call(builtin_name, (Name("arr"),), kwargs=(("default", Literal("empty")),)))],
+                    initial_env=TypeEnv().assign(
+                        "arr",
+                        AbstractValue.of_type("array[int64, 2]"),
+                        declared_type="array[int64, 2]",
+                        storage_type="array[int64, 2]",
+                    ),
+                )
+
+                self.assertEqual(result.return_type, "int64")
+                self.assertIs(result.return_value.const_value, UNKNOWN_CONST)
+
+    def test_min_and_max_static_length_empty_dynamic_iterable_uses_default_or_errors(self):
+        env = TypeEnv().assign(
+            "arr",
+            AbstractValue.of_type("array[int64, 0]"),
+            declared_type="array[int64, 0]",
+            storage_type="array[int64, 0]",
+        )
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("min", (Name("arr"),), kwargs=(("default", Literal("empty")),)),
+                            Call("max", (Name("arr"),), kwargs=(("default", Literal(0)),)),
+                        )
+                    )
+                )
+            ],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, int64]")
+        self.assertEqual(result.return_value.const_value, ("empty", 0))
+
+        with self.assertRaisesRegex(TypeFlowError, r"min\(\.\.\.\) cannot accept a statically empty iterable"):
+            TypeFlowEngine().analyze_cfg([Return(Call("min", (Name("arr"),)))], initial_env=env)
+
+    def test_min_static_length_saved_iterator_prunes_default_and_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("chosen", Call("min", (Name("it"),), kwargs=(("default", Literal("empty")),))),
+                Return(TupleLiteral((Name("chosen"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, 99)
 
     def test_min_key_callback_effects_update_statement_environment(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -40431,6 +45467,69 @@ class TypeFlowEngineTests(unittest.TestCase):
                 initial_env=env,
             )
 
+    def test_map_rejects_structural_generic_callable_storage_for_incompatible_items(self):
+        callback_type = "callable[[list[T]], T]"
+        env = TypeEnv().assign(
+            "f",
+            AbstractValue.of_type(callback_type),
+            declared_type=callback_type,
+            storage_type=callback_type,
+        ).assign(
+            "items",
+            AbstractValue.of_type("list[variant[list[int64], str]]"),
+            storage_type="list[variant[list[int64], str]]",
+        )
+
+        with self.assertRaisesRegex(TypeFlowError, r"map\(\.\.\.\) callback may receive argument type\(s\): variant\[list\[int64\], str\]"):
+            TypeFlowEngine().analyze_cfg(
+                [Return(Call("map", (Name("f"), Name("items"))))],
+                initial_env=env,
+            )
+
+    def test_map_rejects_structural_generic_callable_storage_conflicting_invariant_items(self):
+        callback_type = "callable[[list[T], list[T]], T]"
+        env = TypeEnv().assign(
+            "f",
+            AbstractValue.of_type(callback_type),
+            declared_type=callback_type,
+            storage_type=callback_type,
+        ).assign(
+            "left",
+            AbstractValue.of_type("list[list[int64]]"),
+            storage_type="list[list[int64]]",
+        ).assign(
+            "right",
+            AbstractValue.of_type("list[list[str]]"),
+            storage_type="list[list[str]]",
+        )
+
+        with self.assertRaisesRegex(TypeFlowError, r"map\(\.\.\.\) callback may receive argument type\(s\): list\[int64\], list\[str\]"):
+            TypeFlowEngine().analyze_cfg(
+                [Return(Call("map", (Name("f"), Name("left"), Name("right"))))],
+                initial_env=env,
+            )
+
+    def test_map_visible_generic_callback_binds_actual_side_variant_nested_list_candidates(self):
+        first = FunctionDef(
+            name="first",
+            params=(FunctionParam("items", "list[T]"),),
+            body=(Return(IndexAccess(Name("items"), Literal(0))),),
+            return_annotation="T",
+            type_params=("T",),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("list[variant[list[int64], list[str]]]"),
+            storage_type="list[variant[list[int64], list[str]]]",
+        )
+
+        result = TypeFlowEngine(functions=(first,)).analyze_cfg(
+            [Return(Call("list", (Call("map", (Name("first"), Name("items"))),)))],
+            initial_env=env,
+        )
+
+        self.assertEqual(result.return_type, "list[variant[int64, str]]")
+
     def test_map_callback_effect_is_lazy_until_iterator_consumption(self):
         box = ClassDef(name="Box", fields=(FieldDef("value", "variant[int64, str]"),))
         result = TypeFlowEngine(classes=(box,)).analyze_cfg(
@@ -40536,6 +45635,29 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "int64")
         self.assertEqual(result.return_value.const_value, 0)
 
+    def test_map_over_iter_prefix_returns_known_prefix_items(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "inc",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "int64"),),
+                        body=(Return(BinOp("+", Name("item"), Literal(10))),),
+                        return_annotation="int64",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Literal(1), Literal(2)))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("mapped", Call("map", (Name("inc"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("mapped"),))),
+                Return(TupleLiteral((Call("next", (Name("it"), Literal(99))), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        self.assertEqual(result.return_value.const_value, (11, 12))
+
     def test_next_iter_map_applies_current_callback_entry(self):
         box = ClassDef(name="Box", fields=(FieldDef("value", "variant[int64, str]"),))
         result = TypeFlowEngine(classes=(box,)).analyze_cfg(
@@ -40560,6 +45682,38 @@ class TypeFlowEngineTests(unittest.TestCase):
                 ExprStmt(Call("next", (Name("it"),))),
                 Return(TupleLiteral((FieldAccess(Name("first"), "value"), FieldAccess(Name("second"), "value")))),
             ]
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, int64]")
+        self.assertEqual(result.return_value.const_value, ("mapped", 0))
+
+    def test_next_iter_prefix_map_applies_only_current_callback_entry(self):
+        box = ClassDef(name="Box", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(box,)).analyze_cfg(
+            [
+                VarDecl("first", NewObject("Box")),
+                VarDecl("second", NewObject("Box")),
+                FieldAssign(Name("first"), "value", Literal(0)),
+                FieldAssign(Name("second"), "value", Literal(0)),
+                VarDecl(
+                    "touch",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "Box"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("mapped")),
+                            Return(Literal(1)),
+                        ),
+                        return_annotation="int64",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("first"), Name("second")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("mapped", Call("map", (Name("touch"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("mapped"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                Return(TupleLiteral((FieldAccess(Name("first"), "value"), FieldAccess(Name("second"), "value")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[Box]")),
         )
 
         self.assertEqual(result.return_type, "tuple[str, int64]")
@@ -41517,6 +46671,116 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[str, str]")
         self.assertEqual(result.return_value.const_value, ("scanned", "scanned"))
 
+    def test_list_zip_filter_iter_prefix_applies_pending_rejected_before_later_stop(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("kept", NewObject("KeepBox")),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                FieldAssign(Name("rejected"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("zipped")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("kept"), Name("rejected")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                ExprStmt(Call("list", (Call("zip", (Name("filtered"), ListLiteral((Literal(0),)))),))),
+                Return(TupleLiteral((FieldAccess(Name("kept"), "value"), FieldAccess(Name("rejected"), "value")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str]")
+        self.assertEqual(result.return_value.const_value, ("zipped", "zipped"))
+
+    def test_contains_filter_iter_prefix_scans_pending_rejected_before_dynamic_tail(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("kept", NewObject("KeepBox")),
+                VarDecl("rejected", NewObject("RejectBox")),
+                VarDecl("needle", NewObject("KeepBox")),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                FieldAssign(Name("rejected"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("checked")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("kept"), Name("rejected")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                ExprStmt(MethodCall(Name("filtered"), "contains", (Name("needle"),))),
+                Return(TupleLiteral((FieldAccess(Name("kept"), "value"), FieldAccess(Name("rejected"), "value")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, variant[int64, str]]")
+
+    def test_all_filter_iter_prefix_scans_pending_rejected_before_dynamic_tail(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(
+            name="KeepBox",
+            fields=(FieldDef("value", "variant[int64, str]"),),
+            methods=(
+                FunctionDef(
+                    name="__bool__",
+                    params=(FunctionParam("self", "KeepBox"),),
+                    body=(
+                        FieldAssign(Name("self"), "value", Literal("truth")),
+                        Return(BoolLiteral(True)),
+                    ),
+                    return_annotation="bool",
+                ),
+            ),
+        )
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("kept", NewObject("KeepBox")),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                FieldAssign(Name("rejected"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("checked")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("kept"), Name("rejected")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                ExprStmt(Call("all", (Name("filtered"),))),
+                Return(TupleLiteral((FieldAccess(Name("kept"), "value"), FieldAccess(Name("rejected"), "value")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str]")
+        self.assertEqual(result.return_value.const_value, ("checked", "checked"))
+
     def test_next_filter_static_cursor_applies_callback_to_current_entry_only(self):
         box = ClassDef(name="Box", fields=(FieldDef("value", "variant[int64, str]"),))
         result = TypeFlowEngine(classes=(box,)).analyze_cfg(
@@ -41616,6 +46880,129 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[str, str]")
         self.assertEqual(result.return_value.const_value, ("seen", "seen"))
+
+    def test_next_filter_iter_prefix_scans_rejected_prefix_before_kept_entry(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("rejected", NewObject("RejectBox")),
+                VarDecl("kept", NewObject("KeepBox")),
+                FieldAssign(Name("rejected"), "value", Literal(0)),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("seen")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("rejected"), Name("kept")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("filtered"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                Return(TupleLiteral((FieldAccess(Name("rejected"), "value"), FieldAccess(Name("kept"), "value")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str]")
+        self.assertEqual(result.return_value.const_value, ("seen", "seen"))
+
+    def test_filter_none_iter_prefix_returns_known_truthy_prefix_item(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("items", ListLiteral((BoolLiteral(False), BoolLiteral(True)))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("filtered", Call("filter", (Literal(None), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("filtered"),))),
+                Return(Call("next", (Name("it"), BoolLiteral(False)))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[bool]")),
+        )
+
+        self.assertEqual(result.return_type, "bool")
+        self.assertEqual(result.return_value.const_value, True)
+
+    def test_next_filter_iter_prefix_scans_trailing_rejected_before_dynamic_tail(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("kept", NewObject("KeepBox")),
+                VarDecl("first_rejected", NewObject("RejectBox")),
+                VarDecl("second_rejected", NewObject("RejectBox")),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                FieldAssign(Name("first_rejected"), "value", Literal(0)),
+                FieldAssign(Name("second_rejected"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("seen")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("kept"), Name("first_rejected"), Name("second_rejected")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                VarDecl("it", Call("iter", (Name("filtered"),))),
+                ExprStmt(Call("next", (Name("it"),))),
+                ExprStmt(Call("next", (Name("it"), Literal(None)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            FieldAccess(Name("kept"), "value"),
+                            FieldAccess(Name("first_rejected"), "value"),
+                            FieldAccess(Name("second_rejected"), "value"),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str, str]")
+        self.assertEqual(result.return_value.const_value, ("seen", "seen", "seen"))
+
+    def test_list_filter_iter_prefix_scans_trailing_rejected_before_dynamic_tail(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("kept", NewObject("KeepBox")),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                FieldAssign(Name("rejected"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("listed")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("kept"), Name("rejected")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                ExprStmt(Call("list", (Call("filter", (Name("keep"), Call("iter", (Name("items"),)))),))),
+                Return(TupleLiteral((FieldAccess(Name("kept"), "value"), FieldAccess(Name("rejected"), "value")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str]")
+        self.assertEqual(result.return_value.const_value, ("listed", "listed"))
 
     def test_next_filter_static_cursor_advances_by_output_batch(self):
         reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
@@ -42174,6 +47561,41 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[str, str]")
         self.assertEqual(result.return_value.const_value, ("seen", "seen"))
 
+    def test_for_filter_iter_prefix_after_loop_applies_pending_rejected_batch(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("kept", NewObject("KeepBox")),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                FieldAssign(Name("rejected"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("seen")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("kept"), Name("rejected")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                For(
+                    "item",
+                    Call("filter", (Name("keep"), Call("iter", (Name("items"),)))),
+                    [],
+                ),
+                Return(TupleLiteral((FieldAccess(Name("kept"), "value"), FieldAccess(Name("rejected"), "value")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str]")
+        self.assertEqual(result.return_value.const_value, ("seen", "seen"))
+
     def test_for_saved_filter_static_after_loop_applies_trailing_rejected_predicate_effects(self):
         reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
         keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
@@ -42202,6 +47624,78 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[str, str]")
         self.assertEqual(result.return_value.const_value, ("seen", "seen"))
+
+    def test_for_saved_filter_iter_prefix_after_loop_applies_pending_rejected_batch(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("kept", NewObject("KeepBox")),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                FieldAssign(Name("rejected"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("seen")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("kept"), Name("rejected")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                For("item", Name("filtered"), []),
+                Return(TupleLiteral((FieldAccess(Name("kept"), "value"), FieldAccess(Name("rejected"), "value")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str]")
+        self.assertEqual(result.return_value.const_value, ("seen", "seen"))
+
+    def test_for_saved_filter_iter_prefix_exhausts_iterator_after_loop(self):
+        reject_box = ClassDef(name="RejectBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        keep_box = ClassDef(name="KeepBox", fields=(FieldDef("value", "variant[int64, str]"),))
+        result = TypeFlowEngine(classes=(reject_box, keep_box)).analyze_cfg(
+            [
+                VarDecl("kept", NewObject("KeepBox")),
+                VarDecl("rejected", NewObject("RejectBox")),
+                FieldAssign(Name("kept"), "value", Literal(0)),
+                FieldAssign(Name("rejected"), "value", Literal(0)),
+                VarDecl(
+                    "keep",
+                    LambdaExpr(
+                        params=(FunctionParam("item", "variant[RejectBox, KeepBox]"),),
+                        body=(
+                            FieldAssign(Name("item"), "value", Literal("seen")),
+                            Return(IsInstance(Name("item"), "KeepBox")),
+                        ),
+                        return_annotation="bool",
+                    ),
+                ),
+                VarDecl("items", ListLiteral((Name("kept"), Name("rejected")))),
+                ExprStmt(MethodCall(Name("items"), "extend", (Name("tail"),))),
+                VarDecl("filtered", Call("filter", (Name("keep"), Call("iter", (Name("items"),))))),
+                For("item", Name("filtered"), []),
+                Return(
+                    TupleLiteral(
+                        (
+                            FieldAccess(Name("kept"), "value"),
+                            FieldAccess(Name("rejected"), "value"),
+                            Call("next", (Name("filtered"), Literal("fallback"))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[variant[RejectBox, KeepBox]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str, str]")
+        self.assertEqual(result.return_value.const_value, ("seen", "seen", "fallback"))
 
     def test_filter_builtin_static_predicate_filters_iterator_facts(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -42348,6 +47842,26 @@ class TypeFlowEngineTests(unittest.TestCase):
                     ),
                     Return(Call("filter", (Name("keep_int"), Name("items")))),
                 ],
+                initial_env=env,
+            )
+
+    def test_filter_rejects_structural_generic_function_for_incompatible_items(self):
+        keep_list = FunctionDef(
+            name="keep_list",
+            params=(FunctionParam("item", "list[T]"),),
+            body=(Return(BoolLiteral(True)),),
+            return_annotation="bool",
+            type_params=("T",),
+        )
+        env = TypeEnv().assign(
+            "items",
+            AbstractValue.of_type("list[variant[list[int64], str]]"),
+            storage_type="list[variant[list[int64], str]]",
+        )
+
+        with self.assertRaisesRegex(TypeFlowError, r"filter\(\.\.\.\) callback may receive variant\[list\[int64\], str\]"):
+            TypeFlowEngine(functions=(keep_list,)).analyze_cfg(
+                [Return(Call("filter", (Name("keep_list"), Name("items"))))],
                 initial_env=env,
             )
 
@@ -42603,6 +48117,92 @@ class TypeFlowEngineTests(unittest.TestCase):
                 [
                     VarDecl("item", NewObject("Opaque")),
                     Return(Call("print", (Name("item"),))),
+                ]
+            )
+
+    def test_repr_and_ascii_builtins_fold_static_primitives(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("repr", (Literal("é"),)),
+                            Call("ascii", (Literal("é"),)),
+                            Call("repr", (Literal(42),)),
+                            Call("repr", (Literal(None),)),
+                        )
+                    )
+                )
+            ]
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str, str, str]")
+        self.assertEqual(result.return_value.const_value, ("'é'", "'\\xe9'", "42", "None"))
+
+    def test_repr_and_ascii_builtins_use_class_repr_summary(self):
+        printable = ClassDef(
+            name="Printable",
+            methods=(
+                FunctionDef(
+                    "__repr__",
+                    params=(FunctionParam("self", "Printable"),),
+                    body=(Return(Literal("Café()")),),
+                    return_annotation="str",
+                ),
+            ),
+        )
+        result = TypeFlowEngine(classes=(printable,)).analyze_cfg(
+            [
+                VarDecl("item", NewObject("Printable")),
+                Return(TupleLiteral((Call("repr", (Name("item"),)), Call("ascii", kwargs=(("obj", Name("item")),))))),
+            ]
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str]")
+        self.assertEqual(result.return_value.const_value, ("Café()", "Caf\\xe9()"))
+
+    def test_repr_builtin_rejects_missing_or_invalid_class_repr(self):
+        with self.assertRaisesRegex(TypeFlowError, r"repr\(\.\.\.\) is not valid for class Opaque"):
+            TypeFlowEngine(classes=(ClassDef(name="Opaque"),)).analyze_cfg(
+                [
+                    VarDecl("item", NewObject("Opaque")),
+                    Return(Call("repr", (Name("item"),))),
+                ]
+            )
+
+        bad = ClassDef(
+            name="Bad",
+            methods=(
+                FunctionDef(
+                    "__repr__",
+                    params=(FunctionParam("self", "Bad"),),
+                    body=(Return(Literal(1)),),
+                    return_annotation="int64",
+                ),
+            ),
+        )
+        with self.assertRaisesRegex(TypeFlowError, r"ascii\(\.\.\.\) method '__repr__' must return str"):
+            TypeFlowEngine(classes=(bad,)).analyze_cfg(
+                [
+                    VarDecl("item", NewObject("Bad")),
+                    Return(Call("ascii", (Name("item"),))),
+                ]
+            )
+
+    def test_repr_builtin_rejects_wrong_arity_and_keyword_layout(self):
+        with self.assertRaisesRegex(TypeFlowError, r"repr\(\.\.\.\) expects 1 argument"):
+            TypeFlowEngine().analyze_cfg([Return(Call("repr"))])
+
+        with self.assertRaisesRegex(TypeFlowError, "repr got multiple values for argument 'obj'"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    Return(
+                        Call(
+                            "repr",
+                            (Literal(1),),
+                            kwargs=(("obj", Literal(2)),),
+                        )
+                    )
                 ]
             )
 
@@ -42870,6 +48470,58 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[int64, tuple[int64, str], int64, bool]")
         self.assertEqual(result.return_value.const_value, (2, (2, "b"), 2, True))
 
+    def test_set_constructor_from_static_length_dynamic_iterable_preserves_maybe_membership(self):
+        nonempty = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("items", Call("set", (Name("source"),))),
+                Return(TupleLiteral((Call("len", (Name("items"),)), BinOp("in", Literal("x"), Name("items"))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "source",
+                AbstractValue.of_type("array[str, 2]"),
+                declared_type="array[str, 2]",
+                storage_type="array[str, 2]",
+            ),
+        )
+        empty = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("items", Call("set", (Name("source"),))),
+                Return(TupleLiteral((Call("len", (Name("items"),)), BinOp("in", Literal("x"), Name("items"))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "source",
+                AbstractValue.of_type("array[str, 0]"),
+                declared_type="array[str, 0]",
+                storage_type="array[str, 0]",
+            ),
+        )
+
+        self.assertEqual(nonempty.return_type, "tuple[int64, bool]")
+        nonempty_entries = self.assertTupleRuntimeConstUnknown(nonempty.return_value)
+        self.assertIs(nonempty_entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(nonempty_entries[1].const_value, UNKNOWN_CONST)
+        self.assertEqual(empty.return_type, "tuple[int64, bool]")
+        self.assertEqual(empty.return_value.const_value, (0, False))
+
+    def test_set_constructor_static_length_saved_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("items", Call("set", (Name("it"),))),
+                Return(TupleLiteral((Call("len", (Name("items"),)), Call("next", (Name("it"), Literal("done")))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[str]", const_value=("iter_len", 2)),
+                declared_type="iter[str]",
+                storage_type="iter[str]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, str]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, "done")
+
     def test_list_constructor_preserves_declared_storage_for_later_mutation(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -43080,6 +48732,165 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[int64, int64]")
         self.assertEqual(result.return_value.const_value, (2, 2))
 
+    def test_dict_constructor_pair_iterable_dynamic_disjoint_key_preserves_static_fact(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    Call(
+                        "dict",
+                        (
+                            TupleLiteral(
+                                (
+                                    TupleLiteral((Literal(1), Literal(1))),
+                                    TupleLiteral((Name("key"), Literal(7))),
+                                )
+                            ),
+                        ),
+                    ),
+                    annotation="dict[variant[int64, str], int64]",
+                ),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_dict_constructor_static_length_dynamic_pair_iterable_preserves_marker(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", Call("dict", (Name("pairs"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("d"),)),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            BinOp("in", Literal("x"), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "pairs",
+                AbstractValue.of_type("array[tuple[str, int64], 2]"),
+                declared_type="array[tuple[str, int64], 2]",
+                storage_type="array[tuple[str, int64], 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_dict_constructor_static_length_saved_pair_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", Call("dict", (Name("pairs"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("next", (Name("pairs"), TupleLiteral((Literal("done"), Literal(99))))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "pairs",
+                AbstractValue.of_type("iter[tuple[str, int64]]", const_value=("iter_len", 2)),
+                declared_type="iter[tuple[str, int64]]",
+                storage_type="iter[tuple[str, int64]]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, tuple[str, int64]]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, ("done", 99))
+
+    def test_dict_constructor_dynamic_kwarg_disjoint_source_preserves_static_fact(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    Call(
+                        "dict",
+                        (DictLiteral(((Literal(1), Literal(1)),)),),
+                        kwarg_unpacks=(KwStarArg(Name("updates")),),
+                    ),
+                    annotation="dict[variant[int64, str], int64]",
+                ),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("updates", AbstractValue.of_type("dict[str, int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_dict_constructor_from_iter_prefix_preserves_known_keys_not_values_or_len(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("pairs", ListLiteral((TupleLiteral((Literal(1), Literal("a"))), TupleLiteral((Literal(2), Literal("b")))))),
+                ExprStmt(MethodCall(Name("pairs"), "extend", (Name("tail"),))),
+                VarDecl("d", Call("dict", (Call("iter", (Name("pairs"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal(2), Name("d")),
+                            BinOp("in", Literal(3), Name("d")),
+                            MethodCall(Name("d"), "get", (Literal(1), Literal("missing"))),
+                            BinOp("==", Call("len", (Name("d"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[tuple[int64, str]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, str, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
     def test_dict_constructor_kwarg_unpack_creates_static_facts(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -43217,6 +49028,158 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual([key for key, _ in entries], ["a", "b"])
         self.assertEqual(result.return_type, "tuple[int64, int64, bool]")
         self.assertEqual(result.return_value.const_value, (2, 7, True))
+
+    def test_dict_fromkeys_dynamic_disjoint_key_preserves_static_fact(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    MethodCall(
+                        TypeLiteral("dict"),
+                        "fromkeys",
+                        (TupleLiteral((Literal(1), Name("key"))), Literal(7)),
+                    ),
+                    annotation="dict[variant[int64, str], int64]",
+                ),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 7)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_dict_fromkeys_dynamic_possible_key_stays_unknown(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    MethodCall(
+                        TypeLiteral("dict"),
+                        "fromkeys",
+                        (TupleLiteral((Literal(1), Name("key"))), Literal(7)),
+                    ),
+                ),
+                Return(MethodCall(Name("d"), "get", (Literal(1), Literal(0)))),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertIs(result.return_value.const_value, UNKNOWN_CONST)
+
+    def test_dict_fromkeys_from_static_length_dynamic_iterable_preserves_dynamic_key_marker(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", MethodCall(TypeLiteral("dict"), "fromkeys", (Name("keys"), Literal(7)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("d"),)),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "keys",
+                AbstractValue.of_type("array[str, 2]"),
+                declared_type="array[str, 2]",
+                storage_type="array[str, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_dict_fromkeys_static_length_saved_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", MethodCall(TypeLiteral("dict"), "fromkeys", (Name("keys"), Literal(7)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("d"),)),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("next", (Name("keys"), Literal("done"))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "keys",
+                AbstractValue.of_type("iter[str]", const_value=("iter_len", 2)),
+                declared_type="iter[str]",
+                storage_type="iter[str]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, str]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, "done")
+
+    def test_dict_fromkeys_from_iter_prefix_preserves_known_keys_not_values_or_len(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("keys", ListLiteral((Literal(1), Literal(2))), annotation="list[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("keys"), "extend", (Name("tail"),))),
+                VarDecl("d", MethodCall(TypeLiteral("dict"), "fromkeys", (Call("iter", (Name("keys"),)), Literal(7)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal(2), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            BinOp("==", Call("len", (Name("d"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_dict_fromkeys_exhausts_saved_iter_prefix(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("keys", ListLiteral((Literal(1), Literal(2))), annotation="list[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("keys"), "extend", (Name("tail"),))),
+                VarDecl("it", Call("iter", (Name("keys"),))),
+                VarDecl("d", MethodCall(TypeLiteral("dict"), "fromkeys", (Name("it"), Literal(7)))),
+                Return(Call("next", (Name("it"), Literal("done")))),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[str]")),
+        )
+
+        self.assertEqual(result.return_type, "str")
+        self.assertEqual(result.return_value.const_value, "done")
 
     def test_dict_fromkeys_accepts_keyword_arguments(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -43406,6 +49369,19 @@ class TypeFlowEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(TypeFlowError, "for-loop iterable has non-iterable possible type"):
             TypeFlowEngine().analyze_cfg([Return(MethodCall(TypeLiteral("dict"), "fromkeys", (Literal(1),)))])
 
+    def test_dict_fromkeys_empty_keys_drop_default_value_freed_region(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("ptr", Call("alloc", (TypeLiteral("int64"), Literal(1))), annotation="ref[int64]"),
+                VarDecl("d", MethodCall(TypeLiteral("dict"), "fromkeys", (ListLiteral(()), Name("ptr")))),
+                ExprStmt(Call("dealloc", (Name("ptr"),))),
+                Return(Name("d")),
+            ]
+        )
+
+        self.assertEqual(result.return_type, "dict[unknown, ref[int64]]")
+        self.assertFalse(any("deallocated allocation region" in issue.message for issue in result.lowering_issues()))
+
     def test_dict_fromkeys_preserves_value_ref_lifetime(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -43440,6 +49416,96 @@ class TypeFlowEngineTests(unittest.TestCase):
                 [Return(Call("tuple", (Name("xs"),)))],
                 initial_env=TypeEnv().assign("xs", AbstractValue.of_type("list[int64]")),
             )
+
+    def test_tuple_constructor_from_static_length_dynamic_iterable(self):
+        array_result = TypeFlowEngine().analyze_cfg(
+            [Return(Call("tuple", (Name("arr"),)))],
+            initial_env=TypeEnv().assign(
+                "arr",
+                AbstractValue.of_type("array[int64, 3]"),
+                declared_type="array[int64, 3]",
+                storage_type="array[int64, 3]",
+            ),
+        )
+
+        self.assertEqual(array_result.return_type, "tuple[int64, int64, int64]")
+        self.assertIs(array_result.return_value.const_value[1], UNKNOWN_CONST)
+
+        zip_result = TypeFlowEngine().analyze_cfg(
+            [Return(Call("tuple", (Call("zip", (Name("left"), Name("right"))),)))],
+            initial_env=TypeEnv()
+            .assign("left", AbstractValue.of_type("array[int64, 2]"), storage_type="array[int64, 2]")
+            .assign("right", AbstractValue.of_type("array[str, 2]"), storage_type="array[str, 2]"),
+        )
+
+        self.assertEqual(zip_result.return_type, "tuple[tuple[int64, str], tuple[int64, str]]")
+        self.assertIs(zip_result.return_value.const_value[1], UNKNOWN_CONST)
+
+    def test_list_constructor_from_static_length_dynamic_iterable_preserves_length(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", Call("list", (Name("arr"),))),
+                Return(TupleLiteral((Call("len", (Name("xs"),)), IndexAccess(Name("xs"), Literal(1))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "arr",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 2)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_list_extend_from_static_length_dynamic_iterable_preserves_length(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(10),))),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("arr"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("xs"),)),
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "arr",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 3)
+        self.assertIs(entries[1].const_value, 10)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_list_extend_static_length_saved_iterator_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral(()), annotation="list[int64]"),
+                ExprStmt(MethodCall(Name("xs"), "extend", (Name("it"),))),
+                Return(TupleLiteral((Call("len", (Name("xs"),)), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64]")
+        self.assertEqual(result.return_value.const_value, (2, 99))
 
     def test_container_constructors_reject_wrong_arity_and_non_iterable_inputs(self):
         with self.assertRaisesRegex(TypeFlowError, r"list\(\.\.\.\) expects 0 or 1 arguments"):
@@ -43563,6 +49629,27 @@ class TypeFlowEngineTests(unittest.TestCase):
                 ]
             )
 
+    def test_list_index_and_count_dynamic_disjoint_target_use_static_facts(self):
+        count_result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2))), annotation="list[variant[int64, str]]"),
+                Return(MethodCall(Name("xs"), "count", (Name("needle"),))),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(count_result.return_type, "int64")
+        self.assertIs(count_result.return_value.const_value, 0)
+
+        with self.assertRaisesRegex(TypeFlowError, "list.index missing value type str in static list"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    VarDecl("xs", ListLiteral((Literal(1), Literal(2))), annotation="list[variant[int64, str]]"),
+                    Return(MethodCall(Name("xs"), "index", (Name("needle"),))),
+                ],
+                initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+            )
+
     def test_list_mixed_static_and_dynamic_entries_preserve_membership_facts(self):
         hit = TypeFlowEngine().analyze_cfg(
             [
@@ -43596,6 +49683,29 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertIs(possible.return_value.const_value, UNKNOWN_CONST)
         self.assertEqual(impossible.return_type, "bool")
         self.assertIs(impossible.return_value.const_value, False)
+
+    def test_static_container_dynamic_disjoint_item_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2))), annotation="list[variant[int64, str]]"),
+                VarDecl("ts", TupleLiteral((Literal(1), Literal(2)))),
+                VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Name("needle"), Name("xs")),
+                            MethodCall(Name("xs"), "contains", kwargs=(("value", Name("needle")),)),
+                            BinOp("in", Name("needle"), Name("ts")),
+                            BinOp("in", Name("needle"), Name("s")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool]")
+        self.assertEqual(result.return_value.const_value, (False, False, False, False))
 
     def test_static_container_equality_uses_static_facts(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -43814,6 +49924,69 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "NoneType")
 
+    def test_dict_get_dynamic_disjoint_key_returns_default_or_none(self):
+        with_default = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                Return(MethodCall(Name("d"), "get", (Name("key"), Literal(False)))),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+        without_default = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                Return(MethodCall(Name("d"), "get", (Name("key"),))),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(with_default.return_type, "bool")
+        self.assertIs(with_default.return_value.const_value, False)
+        self.assertEqual(without_default.return_type, "NoneType")
+
+    def test_dict_dynamic_key_read_filters_possible_values_by_key_type(self):
+        env = TypeEnv().assign("key", AbstractValue.of_type("str"))
+        statements = [
+            VarDecl(
+                "d",
+                DictLiteral(((Literal(1), Literal(10)), (Literal("a"), Literal("old")))),
+                annotation="dict[variant[int64, str], variant[bool, int64, str]]",
+            )
+        ]
+
+        get_result = TypeFlowEngine().analyze_cfg(
+            [*statements, Return(MethodCall(Name("d"), "get", (Name("key"), Literal(False))))],
+            initial_env=env,
+        )
+        pop_result = TypeFlowEngine().analyze_cfg(
+            [*statements, Return(MethodCall(Name("d"), "pop", (Name("key"), Literal(False))))],
+            initial_env=env,
+        )
+        setdefault_result = TypeFlowEngine().analyze_cfg(
+            [*statements, Return(MethodCall(Name("d"), "setdefault", (Name("key"), Literal("new"))))],
+            initial_env=env,
+        )
+
+        self.assertEqual(get_result.return_type, "variant[bool, str]")
+        self.assertEqual(pop_result.return_type, "variant[bool, str]")
+        self.assertEqual(setdefault_result.return_type, "str")
+
+    def test_dict_static_key_read_after_dynamic_key_write_ignores_unrelated_static_values(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    DictLiteral(((Literal("a"), Literal("old")), (Literal("b"), Literal(10)))),
+                    annotation="dict[str, variant[int64, str]]",
+                ),
+                IndexAssign(Name("d"), Name("key"), Literal("new")),
+                Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(False)))),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
     def test_dict_dynamic_key_returns_preserve_static_value_lifetimes(self):
         env = TypeEnv().assign("key", AbstractValue.of_type("str"))
         expressions = (
@@ -43881,6 +50054,60 @@ class TypeFlowEngineTests(unittest.TestCase):
             [(issue.subject, issue.message) for issue in result.lowering_issues()],
         )
 
+    def test_dict_copy_after_dynamic_remove_preserves_absent_key_precision(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("source", DictLiteral(((Literal("a"), Literal("source")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("source"), "pop", (Name("key"), Literal("fallback")))),
+                VarDecl("copied", MethodCall(Name("source"), "copy")),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("copied"), "get", (Literal("a"), Literal(False))),
+                            MethodCall(Name("copied"), "get", (Literal("z"), Literal(False))),
+                            BinOp("in", Literal("a"), Name("copied")),
+                            BinOp("in", Literal("z"), Name("copied")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[variant[bool, str], bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, False)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, False)
+
+    def test_dict_constructor_after_dynamic_remove_preserves_absent_key_precision(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("source", DictLiteral(((Literal("a"), Literal("source")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("source"), "pop", (Name("key"), Literal("fallback")))),
+                VarDecl("copied", Call("dict", (Name("source"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("copied"), "get", (Literal("a"), Literal(False))),
+                            MethodCall(Name("copied"), "get", (Literal("z"), Literal(False))),
+                            BinOp("in", Literal("a"), Name("copied")),
+                            BinOp("in", Literal("z"), Name("copied")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[variant[bool, str], bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, False)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, False)
+
     def test_dict_views_use_declared_storage_for_dynamic_entries(self):
         env = TypeEnv().assign(
             "d",
@@ -43929,6 +50156,65 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[bool, str]")
 
+    def test_dict_pop_dynamic_disjoint_key_returns_default_and_preserves_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                VarDecl("missing", MethodCall(Name("d"), "pop", (Name("key"), Literal(False)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("missing"),
+                            Call("len", (Name("d"),)),
+                            MethodCall(Name("d"), "get", (Literal("a"), Literal(0))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, int64, int64]")
+        self.assertEqual(result.return_value.const_value, (False, 1, 1))
+
+    def test_dict_pop_dynamic_possible_key_preserves_disjoint_static_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    DictLiteral(((Literal(1), Literal("one")), (Literal("a"), Literal("old")))),
+                    annotation="dict[variant[int64, str], str]",
+                ),
+                VarDecl("out", MethodCall(Name("d"), "pop", (Name("key"), Literal("fallback")))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("out"),
+                            IndexAccess(Name("d"), Literal(1)),
+                            IndexAccess(Name("d"), Literal("a")),
+                            IndexAccess(Name("d"), Literal("z")),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("a"), Name("d")),
+                            BinOp("in", Literal("z"), Name("d")),
+                            Call("len", (Name("d"),)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str, str, str, bool, bool, bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, "one")
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, True)
+        self.assertIs(entries[5].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[6].const_value, False)
+        self.assertIs(entries[7].const_value, UNKNOWN_CONST)
+
     def test_dict_pop_missing_static_key_without_default_is_compile_time_error(self):
         with self.assertRaisesRegex(TypeFlowError, "dict.pop missing static key 'missing'"):
             TypeFlowEngine().analyze_cfg(
@@ -43936,6 +50222,16 @@ class TypeFlowEngineTests(unittest.TestCase):
                     VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),))),
                     Return(MethodCall(Name("d"), "pop", (Literal("missing"),))),
                 ]
+            )
+
+    def test_dict_pop_dynamic_disjoint_key_without_default_is_compile_time_error(self):
+        with self.assertRaisesRegex(TypeFlowError, "dict.pop missing key type int64 in static dict"):
+            TypeFlowEngine().analyze_cfg(
+                [
+                    VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                    Return(MethodCall(Name("d"), "pop", (Name("key"),))),
+                ],
+                initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
             )
 
     def test_dict_popitem_returns_last_item_and_removes_static_fact(self):
@@ -43968,6 +50264,79 @@ class TypeFlowEngineTests(unittest.TestCase):
         result = TypeFlowEngine().analyze_cfg([Return(MethodCall(Name("d"), "popitem"))], initial_env=env)
 
         self.assertEqual(result.return_type, "tuple[str, variant[int64, str]]")
+
+    def test_dict_popitem_after_dynamic_remove_does_not_restore_maybe_absent_key(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal("source")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("d"), "pop", (Name("key"), Literal("fallback")))),
+                VarDecl("item", MethodCall(Name("d"), "popitem")),
+                Return(TupleLiteral((Name("item"), BinOp("in", Literal("a"), Name("d")), MethodCall(Name("d"), "get", (Literal("a"), Literal(False)))))),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[tuple[str, str], bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, False)
+        self.assertIs(entries[2].const_value, False)
+
+    def test_dict_popitem_after_broad_dynamic_remove_marks_prior_key_maybe_absent(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal("first")), (Literal("b"), Literal("second")))), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("d"), "pop", (Name("key"), Literal("fallback")))),
+                ExprStmt(MethodCall(Name("d"), "popitem")),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal("a"), Name("d")),
+                            MethodCall(Name("d"), "get", (Literal("a"), Literal(False))),
+                            BinOp("in", Literal("b"), Name("d")),
+                            MethodCall(Name("d"), "get", (Literal("b"), Literal(False))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, variant[bool, str], bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, False)
+        self.assertIs(entries[3].const_value, False)
+
+    def test_dict_popitem_after_exact_dynamic_remove_marks_previous_key_maybe_absent(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("source", DictLiteral(((Literal("b"), Literal("source")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("source"), "pop", (Name("key"), Literal("fallback")))),
+                VarDecl("d", DictLiteral(((Literal("a"), Literal("target")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("d"), "update", (Name("source"),))),
+                ExprStmt(MethodCall(Name("d"), "popitem")),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal("a"), Name("d")),
+                            MethodCall(Name("d"), "get", (Literal("a"), Literal(False))),
+                            BinOp("in", Literal("b"), Name("d")),
+                            MethodCall(Name("d"), "get", (Literal("b"), Literal(False))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, variant[bool, str], bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, False)
+        self.assertIs(entries[3].const_value, False)
 
     def test_dict_popitem_empty_static_dict_is_compile_time_error(self):
         with self.assertRaisesRegex(TypeFlowError, "dict.popitem on statically empty dict"):
@@ -44023,6 +50392,65 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[bool, bool, bool, str]")
         self.assertEqual(result.return_value.const_value, (True, False, False, "fallback"))
 
+    def test_dict_remove_dynamic_disjoint_key_returns_false_and_preserves_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                VarDecl("removed", MethodCall(Name("d"), "remove", (Name("key"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            Call("len", (Name("d"),)),
+                            MethodCall(Name("d"), "get", (Literal("a"), Literal(0))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, int64, int64]")
+        self.assertEqual(result.return_value.const_value, (False, 1, 1))
+
+    def test_dict_remove_dynamic_possible_key_preserves_disjoint_static_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    DictLiteral(((Literal(1), Literal("one")), (Literal("a"), Literal("old")))),
+                    annotation="dict[variant[int64, str], str]",
+                ),
+                VarDecl("removed", MethodCall(Name("d"), "remove", (Name("key"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            IndexAccess(Name("d"), Literal(1)),
+                            IndexAccess(Name("d"), Literal("a")),
+                            IndexAccess(Name("d"), Literal("z")),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("a"), Name("d")),
+                            BinOp("in", Literal("z"), Name("d")),
+                            Call("len", (Name("d"),)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, str, str, str, bool, bool, bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[1].const_value, "one")
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, True)
+        self.assertIs(entries[5].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[6].const_value, False)
+        self.assertIs(entries[7].const_value, UNKNOWN_CONST)
+
     def test_list_search_and_remove_use_declared_storage(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -44054,6 +50482,22 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "bool")
 
+    def test_dict_membership_dynamic_disjoint_key_prunes_branches(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                If(
+                    BinOp("in", Name("key"), Name("d")),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
     def test_dict_setdefault_preserves_existing_or_inserts_default_fact(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -44065,6 +50509,117 @@ class TypeFlowEngineTests(unittest.TestCase):
         )
 
         self.assertEqual(result.return_type, "tuple[int64, str, str]")
+
+    def test_dict_setdefault_dynamic_disjoint_key_returns_default_and_preserves_known_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                VarDecl("inserted", MethodCall(Name("d"), "setdefault", (Name("key"), Literal(7)))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("inserted"),
+                            MethodCall(Name("d"), "get", (Literal("a"), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal(2), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal("a"), Name("d")),
+                            BinOp("in", Literal(2), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 7)
+        self.assertIs(entries[1].const_value, 1)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, True)
+        self.assertIs(entries[5].const_value, UNKNOWN_CONST)
+
+    def test_dict_index_assignment_dynamic_disjoint_key_preserves_known_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                IndexAssign(Name("d"), Name("key"), Literal(7)),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal("a"), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal(2), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal("a"), Name("d")),
+                            BinOp("in", Literal(2), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_dict_index_assignment_dynamic_key_preserves_disjoint_static_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    DictLiteral(((Literal(1), Literal("one")), (Literal("a"), Literal("old")))),
+                    annotation="dict[variant[int64, str], str]",
+                ),
+                IndexAssign(Name("d"), Name("key"), Literal("new")),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("d"), Literal(1)),
+                            IndexAccess(Name("d"), Literal("a")),
+                            IndexAccess(Name("d"), Literal("z")),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("z"), Name("d")),
+                            Call("len", (Name("d"),)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str, str, bool, bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, "one")
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[5].const_value, UNKNOWN_CONST)
+
+    def test_dict_index_assignment_dynamic_key_keeps_existing_same_type_key_present(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    DictLiteral(((Literal("a"), Literal("old")),)),
+                    annotation="dict[str, str]",
+                ),
+                IndexAssign(Name("d"), Name("key"), Literal("new")),
+                Return(TupleLiteral((BinOp("in", Literal("a"), Name("d")), BinOp("in", Literal("z"), Name("d"))))),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
 
     def test_dict_setdefault_one_argument_inserts_none_when_value_storage_allows_it(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -44298,6 +50853,285 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "int64")
         self.assertIs(result.return_value.const_value, UNKNOWN_CONST)
+
+    def test_dict_update_dynamic_disjoint_source_preserves_known_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal(1), Literal(1)),)), annotation="dict[variant[int64, str], int64]"),
+                ExprStmt(MethodCall(Name("d"), "update", (Name("updates"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("updates", AbstractValue.of_type("dict[str, int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_dict_update_dynamic_possible_overwrite_preserves_disjoint_static_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl(
+                    "d",
+                    DictLiteral(((Literal(1), Literal("one")), (Literal("a"), Literal("old")))),
+                    annotation="dict[variant[int64, str], str]",
+                ),
+                ExprStmt(MethodCall(Name("d"), "update", (Name("updates"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("d"), Literal(1)),
+                            IndexAccess(Name("d"), Literal("a")),
+                            IndexAccess(Name("d"), Literal("z")),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("z"), Name("d")),
+                            Call("len", (Name("d"),)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("updates", AbstractValue.of_type("dict[str, str]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, str, str, bool, bool, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, "one")
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[5].const_value, UNKNOWN_CONST)
+
+    def test_dict_update_from_dynamic_remove_source_preserves_target_old_value(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("target", DictLiteral(((Literal("a"), Literal("target")),)), annotation="dict[str, str]"),
+                VarDecl("source", DictLiteral(((Literal("a"), Literal("source")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("source"), "pop", (Name("key"), Literal("fallback")))),
+                ExprStmt(MethodCall(Name("target"), "update", (Name("source"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("target"), "get", (Literal("a"), Literal(False))),
+                            BinOp("in", Literal("a"), Name("target")),
+                            BinOp("in", Literal("target"), MethodCall(Name("target"), "values")),
+                            BinOp("in", Literal("source"), MethodCall(Name("target"), "values")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_dict_update_from_dynamic_remove_source_does_not_create_absent_source_key(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("target", DictLiteral(()), annotation="dict[str, str]"),
+                VarDecl("source", DictLiteral(((Literal("a"), Literal("source")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("source"), "pop", (Name("key"), Literal("fallback")))),
+                ExprStmt(MethodCall(Name("target"), "update", (Name("source"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("target"), "get", (Literal("a"), Literal(False))),
+                            MethodCall(Name("target"), "get", (Literal("z"), Literal(False))),
+                            BinOp("in", Literal("a"), Name("target")),
+                            BinOp("in", Literal("z"), Name("target")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[variant[bool, str], bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, False)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, False)
+
+    def test_dict_update_static_length_dynamic_pair_iterable_preserves_known_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal(1), Literal(1)),)), annotation="dict[variant[int64, str], int64]"),
+                ExprStmt(MethodCall(Name("d"), "update", (Name("pairs"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "pairs",
+                AbstractValue.of_type("array[tuple[str, int64], 2]"),
+                declared_type="array[tuple[str, int64], 2]",
+                storage_type="array[tuple[str, int64], 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_dict_update_static_length_saved_pair_iterator_preserves_known_facts_and_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal(1), Literal(1)),)), annotation="dict[variant[int64, str], int64]"),
+                ExprStmt(MethodCall(Name("d"), "update", (Name("it"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                            Call("next", (Name("it"), TupleLiteral((Literal("done"), Literal(99))))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[tuple[str, int64]]", const_value=("iter_len", 2)),
+                declared_type="iter[tuple[str, int64]]",
+                storage_type="iter[tuple[str, int64]]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool, tuple[str, int64]]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[5].const_value, ("done", 99))
+
+    def test_dict_update_with_saved_iter_prefix_preserves_known_keys_and_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("pairs", ListLiteral((TupleLiteral((Literal(1), Literal("a"))), TupleLiteral((Literal(2), Literal("b")))))),
+                ExprStmt(MethodCall(Name("pairs"), "extend", (Name("tail"),))),
+                VarDecl("it", Call("iter", (Name("pairs"),))),
+                VarDecl("d", DictLiteral(((Literal(0), Literal("zero")),))),
+                ExprStmt(MethodCall(Name("d"), "update", (Name("it"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(0), Name("d")),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal(2), Name("d")),
+                            BinOp("in", Literal(3), Name("d")),
+                            MethodCall(Name("d"), "get", (Literal(1), Literal("missing"))),
+                            BinOp("==", Call("len", (Name("d"),)), Literal(3)),
+                            Call("next", (Name("it"), TupleLiteral((Literal(99), Literal("done"))))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("tail", AbstractValue.of_type("list[tuple[int64, str]]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool, str, bool, tuple[int64, str]]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, True)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[5].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[6].const_value, (99, "done"))
+
+    def test_dict_update_marker_source_disjoint_key_preserves_known_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("source", DictLiteral(()), annotation="dict[str, int64]"),
+                IndexAssign(Name("source"), Name("key"), Literal(7)),
+                VarDecl("d", DictLiteral(((Literal(1), Literal(1)),)), annotation="dict[variant[int64, str], int64]"),
+                ExprStmt(MethodCall(Name("d"), "update", (Name("source"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
+
+    def test_dict_update_dynamic_kwarg_disjoint_source_preserves_known_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal(1), Literal(1)),)), annotation="dict[variant[int64, str], int64]"),
+                ExprStmt(MethodCall(Name("d"), "update", kwarg_unpacks=(KwStarArg(Name("updates")),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("d"), "get", (Literal(1), Literal(0))),
+                            MethodCall(Name("d"), "get", (Literal("x"), Literal(0))),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal("x"), Name("d")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("updates", AbstractValue.of_type("dict[str, int64]")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, 1)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, UNKNOWN_CONST)
 
     def test_builtin_method_keyword_arguments_reuse_static_container_facts(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -44541,6 +51375,82 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "str")
 
+    def test_dict_values_view_dynamic_disjoint_value_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[str, variant[int64, str]]"),
+                If(
+                    BinOp("in", Name("needle"), MethodCall(Name("d"), "values")),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_dict_values_membership_after_dynamic_remove_does_not_create_removed_value(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal("old")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("d"), "pop", (Name("key"), Literal("fallback")))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal("old"), MethodCall(Name("d"), "values")),
+                            BinOp("in", Literal("missing"), MethodCall(Name("d"), "values")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, False)
+
+    def test_dict_values_membership_after_dynamic_write_degrades_overwritten_value(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal("old")),)), annotation="dict[str, str]"),
+                IndexAssign(Name("d"), Name("key"), Literal("new")),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal("old"), MethodCall(Name("d"), "values")),
+                            BinOp("in", Literal("missing"), MethodCall(Name("d"), "values")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, False)
+
+    def test_dict_values_contains_dynamic_disjoint_value_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[str, variant[int64, str]]"),
+                If(
+                    MethodCall(MethodCall(Name("d"), "values"), "contains", kwargs=(("value", Name("needle")),)),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
     def test_dict_saved_items_view_iterates_key_value_tuples(self):
         env_result = TypeFlowEngine().analyze_cfg(
             [
@@ -44608,6 +51518,53 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[int64, bool]")
 
+    def test_dict_views_after_dynamic_remove_do_not_expose_remove_marker_as_static_entry(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal("old")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("d"), "pop", (Name("key"), Literal("fallback")))),
+                Return(TupleLiteral((Call("list", (MethodCall(Name("d"), "keys"),)), Call("list", (MethodCall(Name("d"), "items"),))))),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[list[str], list[tuple[str, str]]]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
+    def test_dict_keys_view_dynamic_disjoint_key_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                If(
+                    BinOp("in", Name("key"), MethodCall(Name("d"), "keys")),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_dict_keys_contains_dynamic_disjoint_key_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                If(
+                    MethodCall(MethodCall(Name("d"), "keys"), "contains", kwargs=(("value", Name("key")),)),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
     def test_dict_keys_view_rejects_arguments(self):
         with self.assertRaisesRegex(TypeFlowError, "dict.keys expects 0 arguments"):
             TypeFlowEngine().analyze_cfg(
@@ -44616,6 +51573,152 @@ class TypeFlowEngineTests(unittest.TestCase):
                     Return(MethodCall(Name("d"), "keys", (Literal(1),))),
                 ]
             )
+
+    def test_dict_items_view_dynamic_disjoint_key_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], int64]"),
+                If(
+                    BinOp("in", TupleLiteral((Name("key"), Literal(1))), MethodCall(Name("d"), "items")),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_dict_items_view_dynamic_disjoint_value_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[str, variant[int64, str]]"),
+                If(
+                    BinOp("in", TupleLiteral((Literal("a"), Name("needle"))), MethodCall(Name("d"), "items")),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_dict_items_contains_dynamic_disjoint_tuple_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[variant[str, int64], variant[int64, str]]"),
+                If(
+                    MethodCall(
+                        MethodCall(Name("d"), "items"),
+                        "contains",
+                        kwargs=(("value", TupleLiteral((Name("key"), Name("needle")))),),
+                    ),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv()
+            .assign("key", AbstractValue.of_type("int64"))
+            .assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_dict_items_dynamic_tuple_storage_disjoint_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[str, int64]"),
+                If(
+                    BinOp("in", Name("pair"), MethodCall(Name("d"), "items")),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("pair", AbstractValue.of_type("tuple[int64, str]")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_dict_items_contains_dynamic_tuple_storage_disjoint_prunes_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[str, int64]"),
+                If(
+                    MethodCall(MethodCall(Name("d"), "items"), "contains", kwargs=(("value", Name("pair")),)),
+                    [Return(Literal(0))],
+                    [Return(MethodCall(Name("d"), "get", (Literal("a"), Literal(0))))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("pair", AbstractValue.of_type("tuple[int64, str]")),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_dict_items_dynamic_tuple_storage_possible_match_stays_unknown(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal(1)),)), annotation="dict[str, int64]"),
+                If(
+                    BinOp("in", Name("pair"), MethodCall(Name("d"), "items")),
+                    [Return(Literal("possible"))],
+                    [Return(Literal(1))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("pair", AbstractValue.of_type("tuple[variant[str, int64], int64]")),
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+        self.assertIs(result.return_value.const_value, UNKNOWN_CONST)
+
+    def test_dict_items_membership_after_dynamic_remove_does_not_create_absent_key(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal("old")),)), annotation="dict[str, str]"),
+                ExprStmt(MethodCall(Name("d"), "pop", (Name("key"), Literal("fallback")))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", TupleLiteral((Literal("a"), Literal("old"))), MethodCall(Name("d"), "items")),
+                            BinOp("in", TupleLiteral((Literal("z"), Literal("old"))), MethodCall(Name("d"), "items")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, False)
+
+    def test_dict_items_membership_after_dynamic_write_keeps_existing_key_possible(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("d", DictLiteral(((Literal("a"), Literal("old")),)), annotation="dict[str, str]"),
+                IndexAssign(Name("d"), Name("key"), Literal("new")),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", TupleLiteral((Literal("a"), Literal("old"))), MethodCall(Name("d"), "items")),
+                            BinOp("in", TupleLiteral((Literal("z"), Literal("new"))), MethodCall(Name("d"), "items")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("key", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
 
     def test_dict_items_view_iterates_key_value_tuples(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -44843,6 +51946,42 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[bool, int64]")
         self.assertEqual(result.return_value.const_value, (False, 99))
 
+    def test_membership_empty_static_length_dynamic_iterator_is_false_and_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("has", BinOp("in", Literal(9), Name("it"))),
+                Return(TupleLiteral((Name("has"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 0)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, int64]")
+        self.assertEqual(result.return_value.const_value, (False, 99))
+
+    def test_membership_static_length_dynamic_iterator_advances_possible_scan(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("has", BinOp("in", Literal(9), Name("it"))),
+                Return(TupleLiteral((Name("has"), Call("next", (Name("it"), Literal("done")))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, variant[int64, str]]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
     def test_contains_advances_saved_static_iterator_until_match(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -44854,6 +51993,25 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[bool, int64]")
         self.assertEqual(result.return_value.const_value, (True, 3))
+
+    def test_contains_static_length_dynamic_iterator_advances_possible_scan(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("has", MethodCall(Name("it"), "contains", (Literal(9),))),
+                Return(TupleLiteral((Name("has"), Call("next", (Name("it"), Literal("done")))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, variant[int64, str]]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
 
     def test_all_short_circuit_advances_saved_static_iterator_prefix(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -44906,6 +52064,126 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "int64")
         self.assertEqual(result.return_value.const_value, 99)
+
+    def test_for_loop_empty_static_length_dynamic_iterator_prunes_body(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("out", Literal("empty")),
+                For("item", Name("it"), [Assign("out", Literal("body"))]),
+                Return(Name("out")),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 0)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+        self.assertEqual(result.return_value.const_value, "empty")
+
+    def test_for_loop_static_length_dynamic_iterator_does_not_repeat_after_exhaustion(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("out", Literal(0), annotation="variant[int64, str]"),
+                For(
+                    "item",
+                    Name("it"),
+                    [
+                        If(
+                            BinOp("==", Name("out"), Literal(0)),
+                            [Assign("out", Literal(1))],
+                            [Assign("out", Literal("second"))],
+                        )
+                    ],
+                ),
+                Return(Name("out")),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 1)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertEqual(result.return_value.const_value, 1)
+
+    def test_for_loop_exhausts_saved_static_length_dynamic_iterator_after_loop(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                For("item", Name("it"), []),
+                Return(Call("next", (Name("it"), Literal("done")))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+        self.assertEqual(result.return_value.const_value, "done")
+
+    def test_enumerate_static_length_dynamic_iterable_preserves_index_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("items", Call("list", (Call("enumerate", (Name("arr"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("items"),)),
+                            IndexAccess(IndexAccess(Name("items"), Literal(1)), Literal(0)),
+                            IndexAccess(IndexAccess(Name("items"), Literal(1)), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "arr",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, 2)
+        self.assertEqual(entries[1].const_value, 1)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_next_enumerate_static_length_dynamic_iterable_advances_index_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("it", Call("enumerate", (Name("arr"), Literal(5)))),
+                VarDecl("first", Call("next", (Name("it"),))),
+                VarDecl("second", Call("next", (Name("it"),))),
+                VarDecl("third", Call("next", (Name("it"), TupleLiteral((Literal(99), Literal("done")))))),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("first"), Literal(0)),
+                            IndexAccess(Name("second"), Literal(0)),
+                            IndexAccess(Name("third"), Literal(0)),
+                            IndexAccess(Name("third"), Literal(1)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "arr",
+                AbstractValue.of_type("array[int64, 2]"),
+                declared_type="array[int64, 2]",
+                storage_type="array[int64, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, str]")
+        self.assertEqual(result.return_value.const_value, (5, 6, 99, "done"))
 
     def test_for_loop_advances_saved_static_zip_iterator_before_body(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -45182,6 +52460,102 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "variant[int64, str]")
 
+    def test_next_builtin_static_length_dynamic_iterator_prunes_default(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [Return(Call("next", (Name("it"), Literal("done"))))],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "int64")
+        self.assertIs(result.return_value.const_value, UNKNOWN_CONST)
+
+    def test_next_builtin_static_length_dynamic_iterator_advances_to_default(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("first", Call("next", (Name("it"), Literal("done")))),
+                VarDecl("second", Call("next", (Name("it"), Literal("done")))),
+                VarDecl("third", Call("next", (Name("it"), Literal("done")))),
+                Return(TupleLiteral((Name("first"), Name("second"), Name("third")))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, str]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[2].const_value, "done")
+
+    def test_next_builtin_empty_static_length_dynamic_iterator_uses_default(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [Return(Call("next", (Name("it"), Literal("done"))))],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 0)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+        self.assertEqual(result.return_value.const_value, "done")
+
+    def test_next_builtin_empty_static_length_dynamic_iterator_routes_stop_iteration(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                Try(
+                    try_body=[
+                        ExprStmt(Call("next", (Name("it"),))),
+                        Return(Literal(1)),
+                    ],
+                    handlers=[ExceptHandler(type_name="StopIteration", body=[Return(Literal("caught"))])],
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 0)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "str")
+        self.assertEqual(result.return_value.const_value, "caught")
+
+    def test_next_builtin_nonempty_static_length_dynamic_iterator_does_not_add_handler_edge(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                Try(
+                    try_body=[
+                        ExprStmt(Call("next", (Name("it"),))),
+                        Return(TupleLiteral((Literal("after"), Call("next", (Name("it"), Literal("done")))))),
+                    ],
+                    handlers=[ExceptHandler(type_name="StopIteration", body=[Return(TupleLiteral((Literal(0), Literal("caught"))))])],
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[str, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertEqual(entries[0].const_value, "after")
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+
     def test_next_builtin_rejects_non_iterator_and_wrong_arity(self):
         with self.assertRaisesRegex(TypeFlowError, r"next\(\.\.\.\) expects iterator"):
             TypeFlowEngine().analyze_cfg([Return(Call("next", (ListLiteral((Literal(1),)),)))])
@@ -45325,6 +52699,144 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(tuple_result.return_value.const_value, (3, True))
         self.assertEqual(view_result.return_type, "tuple[int64, bool]")
         self.assertEqual(view_result.return_value.const_value, (3, True))
+
+    def test_set_update_static_length_dynamic_iterable_preserves_known_membership(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),)), annotation="set[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("s"), "update", (Name("items"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("s"),)),
+                            BinOp("in", Literal(1), Name("s")),
+                            BinOp("in", Literal("x"), Name("s")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "items",
+                AbstractValue.of_type("array[str, 2]"),
+                declared_type="array[str, 2]",
+                storage_type="array[str, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
+    def test_set_in_place_methods_static_length_saved_iterator_exhaust_source(self):
+        for method_name in ("update", "intersection_update", "difference_update"):
+            with self.subTest(method_name=method_name):
+                result = TypeFlowEngine().analyze_cfg(
+                    [
+                        VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                        ExprStmt(MethodCall(Name("s"), method_name, (Name("it"),))),
+                        Return(
+                            TupleLiteral(
+                                (
+                                    Call("len", (Name("s"),)),
+                                    BinOp("in", Literal(1), Name("s")),
+                                    BinOp("in", Literal("x"), Name("s")),
+                                    Call("next", (Name("it"), Literal("done"))),
+                                )
+                            )
+                        ),
+                    ],
+                    initial_env=TypeEnv().assign(
+                        "it",
+                        AbstractValue.of_type("iter[str]", const_value=("iter_len", 2)),
+                        declared_type="iter[str]",
+                        storage_type="iter[str]",
+                    ),
+                )
+
+                self.assertEqual(result.return_type, "tuple[int64, bool, bool, str]")
+                if method_name == "update":
+                    entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+                    self.assertEqual(entries[3].const_value, "done")
+                    self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+                    self.assertIs(entries[1].const_value, True)
+                    self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+                elif method_name == "intersection_update":
+                    self.assertEqual(result.return_value.const_value, (0, False, False, "done"))
+                else:
+                    self.assertEqual(result.return_value.const_value, (2, True, False, "done"))
+
+    def test_set_union_and_difference_static_length_dynamic_iterable_preserve_safe_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                VarDecl("u", MethodCall(Name("s"), "union", (Name("items"),))),
+                VarDecl("d", MethodCall(Name("s"), "difference", (Name("items"),))),
+                VarDecl("i", MethodCall(Name("s"), "intersection", (Name("items"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(1), Name("u")),
+                            BinOp("in", Literal("x"), Name("u")),
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            Call("len", (Name("i"),)),
+                            BinOp("in", Literal(1), Name("i")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "items",
+                AbstractValue.of_type("array[str, 2]"),
+                declared_type="array[str, 2]",
+                storage_type="array[str, 2]",
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, int64, bool, int64, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, 2)
+        self.assertIs(entries[3].const_value, True)
+        self.assertIs(entries[4].const_value, 0)
+        self.assertIs(entries[5].const_value, False)
+
+    def test_set_result_methods_static_length_saved_iterator_exhaust_source(self):
+        for method_name in ("union", "difference", "intersection"):
+            with self.subTest(method_name=method_name):
+                result = TypeFlowEngine().analyze_cfg(
+                    [
+                        VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[int64]"),
+                        VarDecl("out", MethodCall(Name("s"), method_name, (Name("it"),))),
+                        Return(
+                            TupleLiteral(
+                                (
+                                    Call("len", (Name("out"),)),
+                                    BinOp("in", Literal(1), Name("out")),
+                                    Call("next", (Name("it"), Literal(99))),
+                                )
+                            )
+                        ),
+                    ],
+                    initial_env=TypeEnv().assign(
+                        "it",
+                        AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+                        declared_type="iter[int64]",
+                        storage_type="iter[int64]",
+                    ),
+                )
+
+                self.assertEqual(result.return_type, "tuple[int64, bool, int64]")
+                entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+                self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+                self.assertEqual(entries[2].const_value, 99)
+                if method_name == "union":
+                    self.assertIs(entries[1].const_value, True)
+                else:
+                    self.assertIs(entries[1].const_value, UNKNOWN_CONST)
 
     def test_set_in_place_binary_updates_preserve_static_facts(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -45496,6 +53008,97 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertIs(entries[1].const_value, UNKNOWN_CONST)
         self.assertIs(entries[2].const_value, UNKNOWN_CONST)
 
+    def test_set_difference_and_intersection_dynamic_disjoint_operand_use_static_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                VarDecl("d", MethodCall(Name("s"), "difference", (TupleLiteral((Name("x"),)),))),
+                VarDecl("i", MethodCall(Name("s"), "intersection", (TupleLiteral((Name("x"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("d"),)),
+                            BinOp("in", Literal(1), Name("d")),
+                            BinOp("in", Literal(2), Name("d")),
+                            Call("len", (Name("i"),)),
+                            BinOp("in", Literal(1), Name("i")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, bool, bool, int64, bool]")
+        self.assertEqual(result.return_value.const_value, (2, True, True, 0, False))
+
+    def test_set_symmetric_difference_dynamic_disjoint_operand_preserves_known_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                VarDecl("changed", MethodCall(Name("s"), "symmetric_difference", (TupleLiteral((Name("x"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("changed"),)),
+                            BinOp("in", Literal(1), Name("changed")),
+                            BinOp("in", Literal(2), Name("changed")),
+                            BinOp("in", Literal("x"), Name("changed")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, True)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
+    def test_set_symmetric_difference_static_length_saved_iterator_exhausts_source(self):
+        for method_name in ("symmetric_difference", "symmetric_difference_update"):
+            with self.subTest(method_name=method_name):
+                setup: list[Stmt] = [
+                    VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                ]
+                if method_name == "symmetric_difference":
+                    setup.append(VarDecl("changed", MethodCall(Name("s"), method_name, (Name("it"),))))
+                    target = Name("changed")
+                else:
+                    setup.append(ExprStmt(MethodCall(Name("s"), method_name, (Name("it"),))))
+                    target = Name("s")
+                result = TypeFlowEngine().analyze_cfg(
+                    [
+                        *setup,
+                        Return(
+                            TupleLiteral(
+                                (
+                                    Call("len", (target,)),
+                                    BinOp("in", Literal(1), target),
+                                    BinOp("in", Literal("x"), target),
+                                    Call("next", (Name("it"), Literal("done"))),
+                                )
+                            )
+                        ),
+                    ],
+                    initial_env=TypeEnv().assign(
+                        "it",
+                        AbstractValue.of_type("iter[str]", const_value=("iter_len", 2)),
+                        declared_type="iter[str]",
+                        storage_type="iter[str]",
+                    ),
+                )
+
+                self.assertEqual(result.return_type, "tuple[int64, bool, bool, str]")
+                entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+                self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+                self.assertIs(entries[1].const_value, True)
+                self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+                self.assertEqual(entries[3].const_value, "done")
+
     def test_set_difference_update_with_unknown_static_operand_clears_precise_membership(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -45511,6 +53114,58 @@ class TypeFlowEngineTests(unittest.TestCase):
         )
 
         self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_set_difference_update_dynamic_disjoint_operand_preserves_static_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("s"), "difference_update", (TupleLiteral((Name("x"),)),))),
+                Return(TupleLiteral((Call("len", (Name("s"),)), BinOp("in", Literal(1), Name("s")), BinOp("in", Literal(2), Name("s"))))),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, bool, bool]")
+        self.assertEqual(result.return_value.const_value, (2, True, True))
+
+    def test_set_intersection_update_dynamic_disjoint_operand_becomes_empty(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("s"), "intersection_update", (TupleLiteral((Name("x"),)),))),
+                Return(TupleLiteral((Call("len", (Name("s"),)), BinOp("in", Literal(1), Name("s"))))),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, bool]")
+        self.assertEqual(result.return_value.const_value, (0, False))
+
+    def test_set_symmetric_difference_update_dynamic_disjoint_operand_preserves_known_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                ExprStmt(MethodCall(Name("s"), "symmetric_difference_update", (TupleLiteral((Name("x"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Call("len", (Name("s"),)),
+                            BinOp("in", Literal(1), Name("s")),
+                            BinOp("in", Literal(2), Name("s")),
+                            BinOp("in", Literal("x"), Name("s")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, True)
+        self.assertIs(entries[2].const_value, True)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
 
     def test_set_update_and_difference_update_fold_multiple_iterables(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -45739,6 +53394,117 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool]")
         self.assertEqual(result.return_value.const_value, (True, True, True, True))
 
+    def test_set_relation_empty_static_length_dynamic_operand_folds_and_exhausts_source(self):
+        array_result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            MethodCall(Name("s"), "issuperset", (Name("items"),)),
+                            MethodCall(Name("s"), "isdisjoint", (Name("items"),)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "items",
+                AbstractValue.of_type("array[int64, 0]"),
+                declared_type="array[int64, 0]",
+                storage_type="array[int64, 0]",
+            ),
+        )
+        saved = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),))),
+                VarDecl("ok", MethodCall(Name("s"), "isdisjoint", (Name("it"),))),
+                Return(TupleLiteral((Name("ok"), Call("next", (Name("it"), Literal(99)))))),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 0)),
+                declared_type="iter[int64]",
+                storage_type="iter[int64]",
+            ),
+        )
+
+        self.assertEqual(array_result.return_type, "tuple[bool, bool]")
+        self.assertEqual(array_result.return_value.const_value, (True, True))
+        self.assertEqual(saved.return_type, "tuple[bool, int64]")
+        self.assertEqual(saved.return_value.const_value, (True, 99))
+
+    def test_set_isdisjoint_dynamic_disjoint_operand_prunes_branch(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal(2))), annotation="set[variant[int64, str]]"),
+                If(
+                    MethodCall(Name("s"), "isdisjoint", (TupleLiteral((Name("x"),)),)),
+                    [Return(Literal("known"))],
+                    [Return(Literal(0))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "str")
+
+    def test_set_isdisjoint_dynamic_possible_operand_stays_unknown(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal(2)))),
+                If(
+                    MethodCall(Name("s"), "isdisjoint", (TupleLiteral((Name("x"),)),)),
+                    [Return(Literal("maybe"))],
+                    [Return(Literal(0))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
+    def test_set_subset_superset_dynamic_disjoint_operand_prunes_false_branch(self):
+        subset = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),)), annotation="set[variant[int64, str]]"),
+                If(
+                    MethodCall(Name("s"), "issubset", (TupleLiteral((Name("x"),)),)),
+                    [Return(Literal(0))],
+                    [Return(Literal("known"))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("str")),
+        )
+        superset = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),)), annotation="set[variant[int64, str]]"),
+                If(
+                    MethodCall(Name("s"), "issuperset", (TupleLiteral((Name("x"),)),)),
+                    [Return(Literal(0))],
+                    [Return(Literal("known"))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(subset.return_type, "str")
+        self.assertEqual(superset.return_type, "str")
+
+    def test_set_subset_superset_dynamic_possible_operand_stays_unknown(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),))),
+                If(
+                    MethodCall(Name("s"), "issuperset", (TupleLiteral((Name("x"),)),)),
+                    [Return(Literal("maybe"))],
+                    [Return(Literal(0))],
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "variant[int64, str]")
+
     def test_set_update_and_relation_methods_check_element_types(self):
         with self.assertRaisesRegex(TypeFlowError, "set.update cannot accept element type str"):
             TypeFlowEngine().analyze_cfg(
@@ -45840,6 +53606,55 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool]")
         self.assertEqual(result.return_value.const_value, (True, False, False, True))
 
+    def test_set_remove_and_discard_dynamic_disjoint_preserve_static_facts(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),)), annotation="set[variant[int64, str]]"),
+                VarDecl("removed", MethodCall(Name("s"), "remove", (Name("needle"),))),
+                VarDecl("discarded", MethodCall(Name("s"), "discard", (Name("needle"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            Name("discarded"),
+                            Call("len", (Name("s"),)),
+                            BinOp("in", Literal(1), Name("s")),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("str")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, int64, bool]")
+        self.assertEqual(result.return_value.const_value, (False, False, 1, True))
+
+    def test_set_remove_dynamic_possible_match_marks_member_maybe_present(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1), Literal("safe"))), annotation="set[variant[int64, str]]"),
+                VarDecl("removed", MethodCall(Name("s"), "remove", (Name("needle"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            Name("removed"),
+                            BinOp("in", Literal(1), Name("s")),
+                            BinOp("in", Literal("safe"), Name("s")),
+                            BinOp("==", Call("len", (Name("s"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("needle", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, True)
+        self.assertIs(entries[3].const_value, UNKNOWN_CONST)
+
     def test_set_add_preserves_static_membership_fact(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -45868,6 +53683,30 @@ class TypeFlowEngineTests(unittest.TestCase):
         self.assertEqual(result.return_type, "tuple[int64, bool]")
         self.assertEqual(result.return_value.const_value, (3, True))
 
+    def test_set_add_dynamic_member_preserves_known_membership_but_not_len(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),))),
+                ExprStmt(MethodCall(Name("s"), "add", (Name("x"),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(1), Name("s")),
+                            BinOp("in", Literal(2), Name("s")),
+                            BinOp("==", Call("len", (Name("s"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
+
     def test_set_discard_updates_static_membership_fact(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -45882,6 +53721,30 @@ class TypeFlowEngineTests(unittest.TestCase):
         )
 
         self.assertEqual(result.return_type, "str")
+
+    def test_set_update_dynamic_iterable_preserves_known_membership_but_not_len(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("s", SetLiteral((Literal(1),))),
+                ExprStmt(MethodCall(Name("s"), "update", (TupleLiteral((Name("x"),)),))),
+                Return(
+                    TupleLiteral(
+                        (
+                            BinOp("in", Literal(1), Name("s")),
+                            BinOp("in", Literal(2), Name("s")),
+                            BinOp("==", Call("len", (Name("s"),)), Literal(2)),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign("x", AbstractValue.of_type("int64")),
+        )
+
+        self.assertEqual(result.return_type, "tuple[bool, bool, bool]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, True)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[2].const_value, UNKNOWN_CONST)
 
     def test_set_clear_preserves_static_len_fact(self):
         result = TypeFlowEngine().analyze_cfg(
@@ -45974,6 +53837,35 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "tuple[str, bool]")
 
+    def test_list_slice_assignment_static_length_saved_iterator_updates_facts_and_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3)))),
+                IndexAssign(Name("xs"), SliceExpr(Literal(1), Literal(2)), Name("it")),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(1)),
+                            IndexAccess(Name("xs"), Literal(2)),
+                            IndexAccess(Name("xs"), Literal(3)),
+                            Call("next", (Name("it"), Literal(99))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[2].const_value, 3)
+        self.assertEqual(entries[3].const_value, 99)
+
     def test_list_extended_slice_assignment_updates_precise_position_facts(self):
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -45984,6 +53876,33 @@ class TypeFlowEngineTests(unittest.TestCase):
         )
 
         self.assertEqual(result.return_type, "tuple[str, str]")
+
+    def test_list_extended_slice_assignment_static_length_saved_iterator_updates_facts_and_exhausts_source(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                VarDecl("xs", ListLiteral((Literal(1), Literal(2), Literal(3)))),
+                IndexAssign(Name("xs"), SliceExpr(Literal(0), Literal(3), Literal(2)), Name("it")),
+                Return(
+                    TupleLiteral(
+                        (
+                            IndexAccess(Name("xs"), Literal(0)),
+                            IndexAccess(Name("xs"), Literal(2)),
+                            Call("next", (Name("it"), Literal(99))),
+                        )
+                    )
+                ),
+            ],
+            initial_env=TypeEnv().assign(
+                "it",
+                AbstractValue.of_type("iter[int64]", const_value=("iter_len", 2)),
+            ),
+        )
+
+        self.assertEqual(result.return_type, "tuple[int64, int64, int64]")
+        entries = self.assertTupleRuntimeConstUnknown(result.return_value)
+        self.assertIs(entries[0].const_value, UNKNOWN_CONST)
+        self.assertIs(entries[1].const_value, UNKNOWN_CONST)
+        self.assertEqual(entries[2].const_value, 99)
 
     def test_list_extended_slice_assignment_length_mismatch_clears_static_facts(self):
         result = TypeFlowEngine().analyze_cfg(

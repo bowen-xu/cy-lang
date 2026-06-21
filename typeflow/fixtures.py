@@ -151,7 +151,11 @@ def _fixture_const(value: Any) -> Any:
     if isinstance(value, tuple):
         if len(value) == 3 and value[0] == "tuple_static" and isinstance(value[2], tuple):
             return [_fixture_const(item) for item in value[2]]
-        if len(value) == 2 and value[0] in {"list_prefix", "iter_static"} and isinstance(value[1], tuple):
+        if (
+            (len(value) == 2 or (len(value) == 4 and value[0] in {"list_prefix", "iter_prefix"}))
+            and value[0] in {"list_prefix", "iter_static", "iter_prefix"}
+            and isinstance(value[1], tuple)
+        ):
             return [_fixture_const(item) for item in value[1]]
         if len(value) == 3 and value[0] == "dict_view" and isinstance(value[2], tuple):
             return [_fixture_const(item) for item in value[2]]

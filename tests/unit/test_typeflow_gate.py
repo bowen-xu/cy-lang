@@ -13,6 +13,7 @@ class TypeFlowGateTests(unittest.TestCase):
         names = {gate.name for gate in gates}
 
         self.assertIn("unit-core", names)
+        self.assertIn("hir-coverage", names)
         self.assertIn("integration-chunk-0", names)
         self.assertIn("integration-chunk-1200", names)
         self.assertIn("report-integration-container-corpus", names)
@@ -57,7 +58,10 @@ class TypeFlowGateTests(unittest.TestCase):
     def test_select_gates_by_preset(self):
         selected = typeflow_gate.select_gates(names=(), categories=(), presets=("smoke",))
 
-        self.assertEqual(tuple(gate.name for gate in selected), ("unit-core", "report-builtins", "report-root-cy"))
+        self.assertEqual(
+            tuple(gate.name for gate in selected),
+            ("hir-coverage", "unit-core", "report-builtins", "report-root-cy"),
+        )
 
     def test_select_gates_by_smoke_plus_preset(self):
         selected = typeflow_gate.select_gates(names=(), categories=(), presets=("smoke-plus",))
@@ -65,6 +69,7 @@ class TypeFlowGateTests(unittest.TestCase):
         self.assertEqual(
             tuple(gate.name for gate in selected),
             (
+                "hir-coverage",
                 "unit-core",
                 "report-builtins",
                 "report-root-cy",
@@ -161,8 +166,9 @@ class TypeFlowGateTests(unittest.TestCase):
         )
 
         selected_names = tuple(gate.name for gate in selected)
-        self.assertEqual(selected_names[:3], ("unit-core", "report-builtins", "report-root-cy"))
+        self.assertEqual(selected_names[:4], ("hir-coverage", "unit-core", "report-builtins", "report-root-cy"))
         self.assertEqual(selected_names.count("unit-core"), 1)
+        self.assertEqual(selected_names.count("hir-coverage"), 1)
         self.assertIn("report-examples", selected_names)
 
     def test_select_gates_rejects_unknown_name(self):
@@ -185,6 +191,15 @@ class TypeFlowGateTests(unittest.TestCase):
         self.assertIn("--all-return-sites", gates["suggest-root-cy"].command)
         self.assertIn("--all-return-sites", gates["enforce-root-cy"].command)
 
+    def test_strict_integration_report_gates_skip_unsafe_python_tests(self):
+        gates = typeflow_gate.gate_map()
+
+        self.assertIn("--skip-unsafe-python-tests", gates["integration-chunk-600"].command)
+        self.assertIn("--skip-unsafe-python-tests", gates["report-integration-container-corpus"].command)
+        self.assertIn("--skip-unsafe-python-tests", gates["enforce-integration-chunk-500"].command)
+        self.assertIn("--skip-unsafe-python-tests", gates["apply-validate-integration-chunk-600"].command)
+        self.assertNotIn("--skip-unsafe-python-tests", gates["report-optimization-cli-corpus"].command)
+
     def test_list_presets_includes_ci_inventory(self):
         stdout = io.StringIO()
 
@@ -192,9 +207,9 @@ class TypeFlowGateTests(unittest.TestCase):
             typeflow_gate.list_presets(typeflow_gate.default_presets())
 
         output = stdout.getvalue()
-        self.assertIn("smoke\tunit-core,report-builtins,report-root-cy", output)
+        self.assertIn("smoke\thir-coverage,unit-core,report-builtins,report-root-cy", output)
         self.assertIn(
-            "smoke-plus\tunit-core,report-builtins,report-root-cy,report-optimization-cli-corpus,"
+            "smoke-plus\thir-coverage,unit-core,report-builtins,report-root-cy,report-optimization-cli-corpus,"
             "integration-chunk-0,integration-chunk-100,integration-chunk-200,integration-chunk-300,"
             "integration-chunk-400,integration-chunk-500,integration-chunk-600,integration-chunk-700,"
             "integration-chunk-800,integration-chunk-900,integration-chunk-1000,integration-chunk-1100,"
@@ -223,7 +238,7 @@ class TypeFlowGateTests(unittest.TestCase):
             "report-integration-vref-corpus",
             output,
         )
-        self.assertIn("ci\tunit-core", output)
+        self.assertIn("ci\tunit-core,hir-coverage", output)
         self.assertIn(
             "apply-validate-integration-chunk-400,apply-validate-integration-chunk-600,"
             "apply-validate-integration-chunk-900,apply-validate-integration-chunk-1000,"

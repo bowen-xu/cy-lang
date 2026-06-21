@@ -7,6 +7,7 @@ This document tracks the independent `typeflow/` implementation against
 
 ```text
 python -m unittest tests.unit.test_typeflow tests.unit.test_typeflow_fixtures tests.unit.test_typeflow_cy_hir_adapter tests.unit.test_typeflow_cy_bridge tests.unit.test_typeflow_gate
+python tools/typeflow_gate.py hir-coverage
 python tools/typeflow_gate.py --list
 python tools/typeflow_gate.py --list-presets
 python tools/typeflow_gate.py --preset smoke --dry-run
@@ -17,12 +18,18 @@ python tools/typeflow_gate.py unit-core integration-chunk-600 --dry-run
 python tools/typeflow_gate.py integration-chunk-600 --dry-run --json
 ```
 
-Current focused coverage: 1442 unit and golden fixture tests, plus
+Current focused coverage: 2369 TypeFlow unit/golden/gate tests, plus
 `tools/typeflow_gate.py` as the pinned pre-integration gate runner for the
 documented source and `tests/integration` stable chunk gates. The runner also
 supports named gate presets (`smoke`, `smoke-plus`, `source`, `integration`,
 `integration-corpus`, `integration-enforce`, `integration-apply`, `ci`) and
-structured `--json` output for CI/archive consumers. Module-level incremental
+structured `--json` output for CI/archive consumers. The lightweight
+`hir-coverage` gate checks Cy HIR adapter node-surface classification and is
+included in `smoke` / `smoke-plus`, so default CI catches new unclassified HIR
+nodes before broader semantic corpus gates run. Strict Python integration
+corpus gates use `--skip-unsafe-python-tests` so tests explicitly named
+`unsafe` remain available for full corpus enumeration but are not counted as
+lowering-ready positive samples. Module-level incremental
 coverage now includes `TypeFlowIncrementalSession`, which tracks import reverse
 dependencies, module revisions, dirty modules, and summary cache reuse;
 module initialization, visibility checks, module summaries, and the reverse
@@ -41,6 +48,16 @@ and wildcard imports also wake existing importers when the referenced module is
 added after the importer;
 `TypeFlowEngine.seed_module_summary(...)` seeds clean solved summaries into fresh
 engines, and semantic-HIR report batches reuse a session per report-module set.
+Non-module inputs can be replaced through `TypeFlowIncrementalSession.update_definitions(...)`;
+no-op definition updates preserve the clean cache, while changed top-level
+function/class/interface/type-alias inputs increment a definitions revision and
+dirty all current modules before analysis.
+Policy and summary-iteration inputs can be replaced through
+`TypeFlowIncrementalSession.update_options(...)`; no-op option updates preserve
+the clean cache, while changed options increment an options revision and dirty
+all current modules before analysis. Omitting `policy` while updating another
+option preserves the existing policy; passing `policy=None` explicitly resets to
+the default engine policy.
 Unchanged `ModuleDef` updates short-circuit without incrementing revision
 numbers or marking import dependents dirty, so clean cached summaries remain
 reusable when the scheduler observes a no-op edit.
@@ -52,8 +69,23 @@ modules invalidate old importers without leaving dirty tombstones after the
 importer no longer imports them, public `module_revisions` omits removed modules
 while re-added module names keep monotonically increasing revisions, direct
 `module_summary(...)` requests refresh reachable dirty dependency summaries in
-the session cache, and that semantic-HIR imported
-entry-declaration aliases do not hide an updated imported module summary.
+the session cache, dependency modules whose source revision changes but whose
+exported `ModuleSummary` signature remains stable do not force importer
+recomputation, cross-module recursive import-cycle SCCs stop at the importer
+boundary when their exported summary remains stable and continue recomputing
+the importer when the SCC summary changes, static-argument-specialized summaries
+can be replayed from scalar, static tuple/`*args`, static `**kwargs`, and generic
+actual-side variant branch key signatures so stable rewrites reuse the importer
+while changed specialized returns recompute it, top-level function/class/interface/type-alias definition
+updates recompute affected modules, policy / max-summary-iterations updates
+recompute affected modules, dependency signatures cover the current
+`ModuleSummary`, `FunctionSummary`, `AbstractValue`, `BindingFact`, and `TypeEnv` dataclass
+semantic state fields including status/iteration metadata, lazy iterator
+effects, binding versions, declaration sets, and allocation generation metadata
+while ignoring diagnostic-only origins, mixed static/dynamic marker keys in
+summary/env/value signatures sort stably without comparing raw key objects, and
+semantic-HIR imported entry-declaration aliases
+do not hide an updated imported module summary.
 External sidecar summary metadata changes also recompute importers while
 unrelated dirty modules remain pending. The
 Cy compiler-entry return gate now explicitly creates and passes the same
@@ -70,10 +102,10 @@ The report CLI also exposes `--all-return-sites`, and the pinned
 source/integration suggestion and enforcement gates use it so TypeFlow
 annotation audits cover every resolved return expression instead of only the
 historical selected last return. Incremental module summary reuse is guarded
-by reachable import-closure revision vectors, so a cached summary is rejected
-when its dependency revisions no longer match the current graph even if the
-dirty set was not populated; no-op module updates keep revision vectors stable
-and reuse the existing clean cache.
+by the module's own revision and reachable dependency summary signatures. A
+cached importer is rejected when dependency signatures change even if the dirty
+set was not populated; no-op module updates keep revision vectors stable and
+reuse the existing clean cache.
 Returned summary heap-field graphs also include object roots reachable through
 static child values, so a function returning a static container of objects
 preserves those child objects' field lifetime/region facts at call sites.
@@ -105,7 +137,10 @@ escape semantics.
 runs the `smoke-plus` preset for push/pull-request checks and allows manual
 `workflow_dispatch` runs of `smoke`, `source`, `integration`,
 `integration-corpus`, `integration-enforce`, `integration-apply`, or the full `ci` preset. The current `unit-core` gate
-passes with `2074 tests OK`, `builtins/` at `3 files / 1 report / 0 failures /
+passes with `2369 tests OK`; the current `hir-coverage` gate passes as a
+single-test adapter surface audit; the current `smoke` preset passes with
+`hir-coverage`, `unit-core`, `report-builtins`, and `report-root-cy` all green;
+`builtins/` is at `3 files / 1 report / 0 failures /
 1 same`, and repository-root `.cy` at `2 files / 5 reports / 0 failures / 5 same`.
 The current `tests/unit` Python embedded Cy corpus passes report mode with
 `755 files / 2012 reports / 0 failures / 2006 same / 6 typeflow_more_precise`;
@@ -196,44 +231,45 @@ plus `integration-chunk-0` at `100 files / 116 reports / 0 failures / 116 same`,
 `integration-chunk-100` at `100 files / 115 reports / 0 failures / 115 same`,
 and `integration-chunk-200` at
 `100 files / 112 reports / 0 failures / 111 same / 1 typeflow_more_precise`,
-plus `integration-chunk-300` at `100 files / 164 reports / 0 failures / 164 same`
-and `integration-chunk-400` at `100 files / 212 reports / 0 failures /
-207 same / 5 typeflow_more_precise`, plus `integration-chunk-500` at
-`100 files / 157 reports / 0 failures / 157 same`, plus `integration-chunk-600`
-at `100 files / 155 reports / 0 failures / 154 same / 1 typeflow_more_precise`,
-plus `integration-chunk-700` at `100 files / 162 reports / 0 failures / 162 same`,
-plus `integration-chunk-800` at `100 files / 151 reports / 0 failures / 151 same`,
+plus `integration-chunk-300` at `100 files / 159 reports / 0 failures / 159 same`
+and `integration-chunk-400` at `100 files / 219 reports / 0 failures /
+214 same / 5 typeflow_more_precise`, plus `integration-chunk-500` at
+`100 files / 153 reports / 0 failures / 153 same`, plus `integration-chunk-600`
+at `100 files / 159 reports / 0 failures / 158 same / 1 typeflow_more_precise`,
+plus `integration-chunk-700` at `100 files / 158 reports / 0 failures / 158 same`,
+plus `integration-chunk-800` at `100 files / 162 reports / 0 failures / 162 same`,
 plus `integration-chunk-900` at `100 files / 112 reports / 0 failures /
 108 same / 4 typeflow_more_precise`, plus `integration-chunk-1000` at
 `100 files / 117 reports / 0 failures / 116 same / 1 typeflow_more_precise`,
 plus `integration-chunk-1100` at
-`100 files / 182 reports / 0 failures / 181 same / 1 typeflow_more_precise`,
-plus `integration-chunk-1200` at `74 files / 135 reports / 0 failures / 135 same`.
+`100 files / 169 reports / 0 failures / 168 same / 1 typeflow_more_precise`,
+plus `integration-chunk-1200` at `79 files / 151 reports / 0 failures / 151 same`.
 The current `integration-enforce` preset also passes as the first selected
 TypeFlow-authoritative integration migration gate under all-return-site
-coverage: offset `0` accepts 139 entries, `100` accepts 121, `200` accepts
-139, `300` accepts 213, `500` accepts 166, `700` accepts 180, `800` accepts
-203, and `1200` accepts 158, all with 0 violations, 0 pending writes, 0 manual
-reviews, and 0 blocked decisions. Offset `200` includes one TypeFlow `never`
-refinement; because current Cy HIR has no bottom-type return annotation to
-write, TypeFlow records the refinement fact but keeps the existing annotation
-as accepted.
+coverage. These selected Python embedded chunks count successfully loaded
+report entries for enforcement; historical unloadable embedded snippets remain
+outside TypeFlow accepted/violation decisions. Offset `0` accepts 96 entries,
+`100` accepts 103, `200` accepts 97, `300` accepts 150, `500` accepts 164,
+`700` accepts 101, `800` accepts 173, and `1200` accepts 143, all with 0
+violations, 0 pending writes, 0 manual reviews, and 0 blocked decisions.
 Offsets `400`, `600`, `900`, `1000`, and `1100` are intentionally outside that
 stable preset for now: all-return-site enforcement exposes 6, 1, 4, 2, and 1
 pending TypeFlow-more-precise return writes respectively, making them
 apply/annotation candidates rather than green authoritative gates.
 The current `integration-apply` preset validates those candidates with
 in-memory annotation application: offset `400` applies 6 pending writes and
-rechecks 249 accepted entries with 0 after-violations; offset `600` applies 1
-pending write and rechecks 167 accepted entries with 0 after-violations; offset
-`900` applies 4 pending writes and rechecks 172 accepted entries with 0
-after-violations; offset `1000` applies 2 pending writes and rechecks 157
+rechecks 259 accepted entries with 0 after-violations; offset `600` applies 1
+pending write and rechecks 168 accepted entries with 0 after-violations; offset
+`900` applies 4 pending writes and rechecks 179 accepted entries with 0
+after-violations; offset `1000` applies 2 pending writes and rechecks 151
 accepted entries with 0 after-violations; offset `1100` applies 1 pending write
-and rechecks 193 accepted entries with 0 after-violations.
+and rechecks 178 accepted entries with 0 after-violations. All five apply
+validation chunks now run with the same skip-unsafe Python corpus boundary as
+strict report/enforcement gates and report 0 diagnostics / 0 lowering issues.
 The current `integration-corpus` preset also passes with per-file timeout,
 diagnostic, and lowering-readiness failure gates enabled across 12 focused
-integration test files: 872 embedded Cy files, 1179 reports, 0 failures, 0
-diagnostics, 0 lowering issues, 1173 `same`, and 6 `typeflow_more_precise`.
+integration test files: 879 embedded Cy files, 1193 reports, 0 failures, 0
+diagnostics, 0 lowering issues, 1187 `same`, and 6 `typeflow_more_precise`.
 
 The Cy compiler-entry bridge is covered by
 `tests/unit/test_typeflow_cy_bridge.py`: `compile_file(...,
@@ -446,7 +482,13 @@ Additional integration suites currently pass through `unittest`:
   mutations such as `list.extend`, `list.insert`, list slice assignment,
   dynamic-key dict assignment, `dict.update`, `dict.setdefault`, `set.add`, and
   `set.update` also retain possible element local-ref risks when precise
-  element facts are no longer available, including through function summary
+  element facts are no longer available; dynamic `set.add` / `set.update`
+  over static sets additionally preserve known-present membership facts and
+  only mark the dynamic addition as maybe-present, so known prior members can
+  still prune branches while length and absent-member membership stay
+  conservative; dynamic `set.remove` / `set.discard` over static sets preserve
+  disjoint no-op facts and mark possible matches as maybe-present instead of
+  clearing unrelated members, including through function summary
   field-held list/dict/set mutations, so containers, iterator values, and
   dynamic index reads, tuple destructuring assignment, tuple/rest pattern
   binding, class-pattern field matching/binding through object-valued subjects,
@@ -600,6 +642,9 @@ Additional integration suites currently pass through `unittest`:
   range, and string containers, including static membership facts that can prune
   control-flow branches, item-side branch narrowing for variables, static index slots,
   field facts, and unique deref targets on the actual membership branch,
+  dynamic item disjoint-false folding for ordinary static list/set/tuple/array
+  facts while preserving type-object static-container narrowing, preserved-list-prefix
+  membership / `.contains(...)` known-hit true folding without absent-value false folding,
   lazy `map(...)` / `filter(...)` iterator callback
   effects with static short-circuit prefixes and full-exhaustion effects for
   definite missing targets, top/unknown membership containers treated as
@@ -609,25 +654,49 @@ Additional integration suites currently pass through `unittest`:
   arity/type checks, static zero-step rejection, static length/membership facts,
   and `range.index` / `range.count` result facts for constant positive and
   negative-step bounds, with definite diagnostics for missing static
-  `range.index` targets, plus Cy HIR loop adaptation coverage.
+  `range.index` targets and empty-range dynamic int targets, plus Cy HIR loop
+  adaptation coverage.
 - `iter(...)`, `enumerate(...)`, and `next(...)` abstract iterator calls using
   `iter[T]` / `iter[tuple[int64, T]]`, including optional `enumerate` start
   offsets, tuple-target loop binding, policy-bounded static length and
   membership facts for statically sized inputs, for-loop variable binding from static iterator entries where
   available, static empty-iterable body pruning, static non-empty iterable
-  zero-iteration pruning, static `next(...)` first-item/default facts,
+  zero-iteration pruning, static `next(...)` first-item/default facts and
+  fixed-length dynamic `iter_len` default pruning,
   StopIteration CFG split for one-argument `next(...)` with static-empty
-  ordinary-path pruning and static-nonempty false-edge pruning, plus
+  ordinary-path pruning and static-nonempty / nonzero-`iter_len` false-edge pruning, plus
   protocol-iterator `__next__` summary pruning/effects for explicit
   `next(obj)` calls and for-loop protocol body/stop edges, lazy
   `map(...)` / `filter(...)` callback effects for explicit `next(...)`
   advancement, consuming built-ins, and for-loop body/stop edges without
   applying callbacks on statically empty sources, `iter(...)` / `enumerate(...)` lazy provenance preservation,
+  exact static `iter(...)` / `enumerate(...)` result child-fact computation from
+  actual entries so static-empty sources prune unwritten local-ref/region risks,
+  and fixed-length dynamic `enumerate(...)` entries preserving static index
+  facts with unknown item constants,
   `zip(...)` bounded lazy provenance preservation with argument-order stop-attempt effects,
-  saved static iterator cursor advancement for statement-context `next(it)`,
+  fixed-length dynamic `zip(...)` entries preserving tuple shape with unknown
+  element constants,
+  saved static and fixed-length dynamic iterator cursor advancement for statement-context `next(it)`,
+  saved prefix iterator cursor advancement for `iter(...)` / `enumerate(...)` / `zip(...)`
+  over preserved dynamic list-prefix tails where known prefix items are returned
+  before falling back to the unknown tail/default join, preserving unresolved tail
+  child-fact metadata while pruning consumed-prefix item risks, plus `map(...)` /
+  `filter(...)` / `zip(...)` prefix-wrapper tail metadata so consumed mapped,
+  filtered, or zipped prefix entries do not keep polluting returned remaining
+  iterator lifetime/region facts or fresh `list(...)` / `set(...)` containers
+  copied from that remaining iterator, plus nested `enumerate(...)` / `iter(...)`
+  wrappers over those prefix wrappers preserving object-field child facts after
+  prefix consumption, branch joins where both sides advance the same saved prefix
+  wrapper pruning consumed-prefix risks after the join, and saved prefix-lazy
+  `filter(...)` normal `for` after-loop exhaustion dropping consumed-prefix risks,
+  while mixed
+  static-shortest `zip(...)` remains exactly exhausted when the complete shortest
+  input is known,
   including saved `iter(...)` / `enumerate(...)` / `zip(...)` static cursor coverage,
   for-loop target binding advancing saved static/lazy iterator cursors and
-  normal after-loop stop edges exhausting them,
+  normal after-loop stop edges exhausting them, plus fixed-length dynamic
+  `iter_len` after-first repeat-edge pruning for saved iterator lvalues,
   full-consuming built-ins/methods exhausting saved static iterator cursors,
   and `all(...)` / `any(...)` plus membership / `.contains(...)` preserving saved
   static/lazy iterator tails after short-circuit prefix consumption,
@@ -881,18 +950,27 @@ Additional integration suites currently pass through `unittest`:
   limit is exhausted. Recursive summaries check explicit return annotations
   without widening away more precise inferred returns, reject incompatible
   recursive branches, and top-level recursive generic functions specialize by
-  call-site argument type.
+  call-site argument type. Expected-return generic `NewObject` rewrites keep the
+  original constructor expression as the allocation-site key, so summary fixed
+  points converge on stable heap object identity instead of accumulating fresh
+  internal object ids across iterations.
 - Small generated function-call soundness checks enumerate concrete boolean
   inputs for summary-backed calls, nested calls, bounded loops inside callees,
   and finite recursion, then assert runtime return type sets are covered by
   TypeFlow summary results.
+- Summary-backed nested independent branch stress checks keep exponential path
+  growth collapsed to a fixed-point summary result instead of enumerating
+  concrete branch paths.
 - Function summary parameter binding erases ordinary value-level const facts at
   the type-only summary boundary, preventing literal call values from
   unsoundly specializing cached recursive/module summaries. Variant and union
   constraint scalar parameters preserve statically compatible literal facts so
   selected tags and constructor-written field constants remain visible across
   method/constructor summaries without value-specializing ordinary primitive
-  recursion. Summary cache keys and unannotated parameter binding preserve the
+  recursion. Incremental module replay restores those scalar, static
+  tuple/`*args`, static `**kwargs`, and generic actual-side variant branch
+  summary keys for previously solved cross-module call shapes.
+  Summary cache keys and unannotated parameter binding preserve the
   call-site argument's declared storage upper bound, so calls with the same
   current narrow fact but different writable/container storage do not reuse an
   over-narrow summary.
@@ -958,8 +1036,10 @@ Additional integration suites currently pass through `unittest`:
   boundary.
   fallback is preserved for partially known object identities.
 - Function and method keyword argument reordering plus static/dynamic tuple
-  `*args` using declared tuple storage for dynamic element bounds, statically
-  known string-key dict-backed `**kwargs`, and target-aware unknown-shape
+  `*args` using declared tuple storage for dynamic element bounds,
+  fixed-length dynamic iterable `*args` with source consumption effects,
+  statically known string-key
+  dict-backed `**kwargs`, and target-aware unknown-shape
   `dict[str, T]` dynamic `**kwargs` expansion using declared key/value storage
   for dynamic value bounds and string-key validation, including unknown-shape
   unpacks mixed with explicit positional/keyword arguments to fill remaining
@@ -1011,7 +1091,9 @@ Additional integration suites currently pass through `unittest`:
   lookup inside module function bodies, import visibility checks, and
   same-short-name function isolation across modules, including summary-only
   import cycles for cross-module recursive function summaries with
-  module-scoped solved summary keys for each side of the cycle.
+  module-scoped solved summary keys for each side of the cycle; incremental
+  sessions cover both stable recursive-SCC edits that reuse importers and
+  recursive-SCC return changes that recompute importers.
 - Module global initialization in import order, with cyclic module initialization
   detection for cycles that require global initializer execution.
 - Module function access to module global storage, explicit `global`
@@ -1169,7 +1251,10 @@ Additional integration suites currently pass through `unittest`:
 - Soft-interface method effect inference performs associated annotation
   substitution for `class`/`@interface` surfaces as well as hard Protocol
   interfaces, so structural vref dispatch validation can reach method surface
-  checks instead of stopping at `unknown interface`.
+  checks instead of stopping at `unknown interface`; soft-interface `Self.Item`
+  associated returns are also ignored by generic expected-return prefilters
+  until slot substitution can bind the associated type from defaults or vref
+  constraints.
 - Constructor-written field recovery from Cy HIR direct `self.field = value`
   assignments feeds generic class field summaries even when semantic HIR does
   not expose `_field_types`.
@@ -1189,8 +1274,19 @@ Additional integration suites currently pass through `unittest`:
   annotation check-mode for empty list/set/dict literals, precise constant
   tuple indexing, alias-aware static list position facts for constant index
   assignment, static slice assignment, dynamic-index `list.pop` position
-  variant/length facts, `list.extend` precision for static iterables including
-  tuple and dict values views, dynamic `list.extend` prefix-position preservation,
+  variant/length facts including shortened preserved-prefix facts, `list.extend` precision for static iterables including
+  tuple and dict values views plus fixed-length dynamic iterable sources,
+  dynamic `list.extend` prefix-position preservation
+  plus static nonnegative index assignment and tail slice assignment prefix
+  preservation plus negative index assignment tail-safe prefix facts,
+  static slice assignment inside preserved list prefixes plus fixed-length
+  dynamic replacement facts and saved iterator exhaustion, positive/negative-start
+  slice assignment safe-prefix preservation,
+  static nonnegative `list.insert` updates, full-static dynamic-index
+  `list.insert` length/position variant facts, preserved-prefix dynamic-index
+  `list.insert` position variant facts, static nonnegative
+  `list.pop` tail-prefix preservation and preserved-prefix return values,
+  and `list.remove` safe-prefix preservation over those preserved prefixes,
   declared-storage source element validation for dynamic `list.extend`,
   static `list.insert` / `list.remove` / `list.reverse` / `list.sort` fact
   updates, including `list.sort(key=..., reverse=...)` keyword layout with key callable
@@ -1198,10 +1294,73 @@ Additional integration suites currently pass through `unittest`:
   callback and reverse class `__bool__` statement effects/StopIteration break
   edges, and mixed variant receiver keyword dispatch preserving those key/reverse
   effects, plus fact preservation when a fully static `list.remove`
-  target is absent, `list.index` and fixed `tuple.index` constant-result facts
-  with optional start/end bounds plus definite missing-target diagnostics, and
-  `list.count` / fixed `tuple.count` constant-result facts, while
-  dynamic/unknown `list.extend`, `list.insert`, and slice assignment preserve
+  target is absent, empty-list dynamic `list.insert` exact single-element fact
+  preservation, list-prefix static index assignment including negative-index
+  tail-safe prefix facts, tail slice assignment
+  prefix preservation, and static slice assignment inside preserved prefixes,
+  list-prefix static `list.insert` update/preservation including negative-index
+  tail-safe prefix facts, list-prefix
+  dynamic-index `list.pop` shortened-prefix facts, `list.pop(-k)` tail-safe
+  prefix facts, static nonnegative `list.pop`
+  tail-prefix preservation and return-value precision, list-prefix
+  `list.remove` safe-prefix preservation, list-prefix membership / `.contains(...)`
+  known-hit true folding, list-prefix `list.index(...)` known-first-hit folding,
+  bounded list-prefix `list.index(...)` definite-missing diagnostics,
+  `list(...)` constructor fresh prefix facts from preserved list prefixes and
+  prefix iterators produced by `iter(...)` / `enumerate(...)` / `zip(...)`, including
+  saved prefix-iterator source exhaustion after the fresh result facts are copied
+  by `list(...)` and after other full-consuming built-ins such as `set(...)`,
+  `sorted(...)`, and `sum(...)`, consuming method exhaustion through
+  `str.join(...)`, empty fixed-length dynamic `str.join(...)` source folding
+  plus saved iterator exhaustion, and exact-list `list.extend(...)` appending known prefix
+  source facts while preserving the unresolved tail, plus `set(...)` /
+  `set.update(...)` / `set.union(...)` preserving known-present prefix members
+  and representing the unresolved tail or fixed-length dynamic source entries
+  as maybe-present, saved static-length set result-method and
+  in-place update-method iterator source exhaustion, including
+  symmetric-difference, plus `dict(...)` /
+  `dict.update(...)` over prefix pair sources preserving known key membership
+  while treating unresolved tail writes as possible value overwrites, and saved
+  static-length pair iterator updates preserving dynamic-key/value facts while
+  exhausting the source cursor, plus
+  `dict.fromkeys(...)` over prefix key sources preserving known key membership
+  and modeling unresolved tail keys dynamically, plus `sum(...)` folding known
+  prefix items before joining unresolved tail additions, plus non-empty prefix
+  `min(...)` / `max(...)` pruning unreachable default returns while joining
+  unresolved tail candidates, plus `map(...)` over prefix sources carrying mapped
+  prefix facts, preserving callback-derived unresolved output-tail child facts,
+  and advancing lazy callback effects one consumed entry at a time,
+  plus `filter(...)` over prefix sources carrying known kept prefix items,
+  scanning rejected-before-kept predicate batches, and materializing trailing
+  rejected pending batches before entering unresolved tails without treating
+  those tails as exhausted while keeping output-tail child facts separate from
+  consumed kept prefix facts, plus `zip(...)` preserving those pending batches
+  for prefix-lazy sources before a later complete shortest input stops and
+  carrying tuple-tail child facts separately from consumed prefix tuple facts, and
+  membership / `.contains(...)` scanning known prefix and pending batches before
+  dynamic tails, plus `all(...)` / `any(...)` scanning those pending batches on
+  non-short-circuit prefix-lazy reductions without applying dynamic tail item
+  effects to known prefix objects, plus saved prefix-lazy `filter(...)`
+  iterators writing back exhausted on normal `for` after-loop so later
+  `next(filtered, default)` cannot replay consumed prefix/pending entries,
+  static slice access inside preserved list prefixes, and tail-reaching static
+  / negative-stop slice access returning fresh preserved-prefix facts,
+  `iter(...)` / `enumerate(...)` / `zip(...)` over preserved list prefixes returning and
+  advancing known prefix items without manufacturing static length/exhaustion
+  facts for the unknown tail, plus exact exhaustion for mixed static-shortest
+  zip inputs, and prefix-iterator membership / `.contains(...)` known-hit true
+  folding with saved cursor advancement through the scanned prefix, plus
+  `all(...)` / `any(...)` prefix truthiness short-circuit facts and saved cursor
+  advancement through the scanned prefix without exhausting unresolved tails,
+  dynamic `list.remove` full-fact preservation when the target
+  type is disjoint from all static slots, dynamic `list.remove` safe-prefix
+  preservation before the first possibly matching slot, `list.index`, fixed
+  `tuple.index`, and static `array.index` constant-result facts
+  with optional start/end bounds plus definite missing-target diagnostics,
+  dynamic disjoint-target `index(...)` definite missing diagnostics, and
+  `list.count` / fixed `tuple.count` / static `array.count` constant-result
+  facts including dynamic disjoint-target `count(...) -> 0`, while
+  dynamic/unknown `list.extend` and slice assignments that may touch known prefixes preserve
   possible written element lifetime risks; dict key and set element declared
   storage/check-mode, literal, constructor, subscript read/write/ref,
   membership / `contains`, and built-in method paths reject runtime callable
@@ -1213,22 +1372,81 @@ Additional integration suites currently pass through `unittest`:
   boolean result facts, conservative non-empty `set.pop` length/fact updates
   without false membership constants, static empty `list.pop` / `set.pop`
   diagnostics, and fresh alias identity for set binary result containers, with
-  unknown-element set binary operands conservatively drop precise membership/length
-  facts instead of claiming definite presence or removal, with unknown-element
-  `add`/`update` and dynamic set binary results preserving
-  possible element lifetime risks; and static primitive-key dict lookup /
+  unknown-element set binary operands preserve precise disjoint facts for
+  `difference(...)`, `intersection(...)`, `symmetric_difference(...)`,
+  in-place `intersection_update(...)`, in-place `difference_update(...)`, and
+  in-place `symmetric_difference_update(...)`
+  while degrading only possible matches to maybe-present, with dynamic
+  `set.add`/`set.update` preserving known-present members but treating dynamic
+  additions as maybe-present, dynamic `set.remove` / `set.discard` preserving
+  exact facts on disjoint targets and degrading only possible matches to
+  maybe-present, and dynamic set binary results preserving possible
+  element lifetime risks; and static primitive-key dict lookup /
   `dict.get` / `dict.pop` / `dict.popitem` / `dict.setdefault` / `dict.remove` / membership
   precision across index assignment and common mutating methods, including
   `dict.remove` boolean result facts, definite static missing-key `pop` /
   empty `popitem` diagnostics, and `dict.clear()` static empty facts,
+  dynamic disjoint-key `dict.pop` / `dict.remove` no-op fact preservation with
+  `dict.pop(key, default)` returning the default and no-default pop reported as
+  a definite miss, dynamic possible-match `dict.pop` / `dict.remove` effects
+  preserving disjoint static entries while marking same-key-type lookups
+  conservative through a separate dynamic-remove marker, with possibly deleted
+  existing-key membership unknown and absent same-key-type probes still false,
+  `dict.items()` static-key pair membership using the same ordered trivalent
+  state so dynamic removals do not create absent pairs and dynamic writes make
+  overwritten pairs possible rather than definite,
+  `dict.values()` membership using ordered trivalent value-state simulation so
+  dynamic removals do not create removed values and dynamic writes degrade
+  overwritten values instead of leaving them definite,
+  dict and dict-view iteration/list construction falling back to declared
+  dynamic storage when a dynamic-remove marker is present instead of exposing
+  the marker as an exact static entry,
+  `dict.update(...)` from a dynamic-remove-marked source preserving the target
+  old value as possible when the source key may be absent,
+  exact dynamic-remove markers keeping those possible writes limited to actual
+  static source keys instead of inventing absent same-type keys,
+  `dict.copy()` and `dict(source)` preserving dynamic-remove marker semantics
+  so copied actual keys stay possible while absent same-type keys stay false,
+  `dict.popitem()` after broad/exact dynamic-remove markers removing the last
+  definitely popped key and keeping prior keys maybe-absent when an earlier
+  dynamic delete could have made the last key unavailable,
+  dynamic-key `dict.get` / `dict.pop` / `dict.setdefault`
+  possible result values filtered by matching static entry key types and
+  static-key reads after dynamic-key markers excluding unrelated same-primitive-type
+  static keys, direct dynamic `dict` index reads using the same key-aware
+  filtering before falling back to declared value storage, dynamic disjoint-key `dict.setdefault` returning the default
+  and dynamic disjoint-key index assignment preserving known static keys while
+  recording a dynamic-key marker for conservative length / same-key-type
+  lookups, and dynamic disjoint-key `dict.get` / direct membership
+  / `dict.keys()` membership folding to default / `NoneType` and false
+  membership respectively, dynamic disjoint-value `dict.values()` membership
+  folding to false, dynamic disjoint-pair `dict.items()` membership folding to
+  false when no static key/value pair can match, with `.contains(value=...)`
+  sharing those paths,
   with `dict.update(...)` accepting static dicts, `dict.items()` views, and
-  key/value pair iterables while preserving primitive-key facts and value
-  lifetime risks where possible, and `dict.fromkeys(...)` over type objects
-  constructing typed/static primitive-key dict facts with explicit-value lifetime preservation;
+  key/value pair iterables including fixed-length dynamic pair sources while preserving primitive-key facts and value
+  lifetime risks where possible; dynamic source dicts, dynamic `**kwargs`, and
+  marker-bearing source dicts also preserve known receiver facts when their key
+  type is disjoint from every current receiver key and append a dynamic update
+  marker, and possible-overwrite dynamic source paths preserve receiver entries
+  whose key type is disjoint from the dynamic source key type while appending a
+  marker; dynamic-key index assignment preserves static receiver entries whose
+  key type is disjoint from the dynamic key while appending a marker for
+  possible same-key lookups; and
+  `dict.fromkeys(...)` over type objects
+  constructing typed/static primitive-key dict facts with explicit-value lifetime preservation
+  and dynamic key markers for disjoint dynamic key iterable elements;
   dynamic-key assignment, unknown-shape `update`, and
-  dynamic-key `setdefault` preserving written value lifetime risks; `**kwargs` expansion supports
-  statically known string-key dict shapes and unknown-shape `dict[str, T]`
-  values in conservative target-aware calls.
+  dynamic-key `setdefault` preserving written value lifetime risks and static
+  facts through dynamic-key markers; `dict.fromkeys(...)`, `dict(...)` pair-iterable constructors including fixed-length
+  dynamic pair sources and
+  positional-source-plus-dynamic-`**kwargs` constructors emit dynamic key
+  markers when pair/source key types are disjoint from prior static keys; dict iteration / `dict.keys()` /
+  `dict.items()` expose dynamic key markers as unknown key values of the
+  recorded key type rather than leaking internal marker objects; `**kwargs`
+  expansion supports statically known string-key dict shapes, unknown-shape
+  `dict[str, T]` values, and mixed static/dynamic string-key facts in
+  conservative target-aware calls.
 - Variadic function parameters preserve Cy HIR `is_args` / `is_kwargs` markers
   across ordinary functions, methods, constructors, and callable/lambda invokes:
   `*args: T` is bound as a fixed tuple fact and `**kwargs: T` as a string-key
@@ -1236,6 +1454,9 @@ Additional integration suites currently pass through `unittest`:
   declared value type and summary keys distinguishing variadic parameter shapes
   from ordinary parameters. JSON golden fixtures can express those markers and
   cover static `*args` tuple/list-like values, dynamic declared-storage tuple `*args`,
+  and fixed-length dynamic iterable `*args` from sources such as sized arrays
+  and `iter_len`, with non-literal `*args` sources materializing iterable
+  consumption effects and exhausting saved iterator cursors,
   plus `**kwargs` dict binding through
   the independent fixture runner and unit suite; static `*args` entries reuse
   tuple/list/array static-entry facts, so expanded arguments preserve known
@@ -1255,8 +1476,10 @@ Additional integration suites currently pass through `unittest`:
   the same alloc site after deletion advances to a fresh generation, so newly
   allocated refs are not polluted by old tombstones while old aliases remain
   deallocated; loop widening folds growing allocation generations into a stable
-  widened generation so CFG fixed points still converge. Static tuple/list/dict/set
-  entries, static enumerate/zip entries, tuple rest/constant-index/assignment projections, copied/sliced/view/constructor/list-concat/tuple-concat/set-binary/map-derived containers and
+  widened generation so CFG fixed points still converge, while version-only
+  binding metadata widening is treated as an internal convergence step and does
+  not emit user-facing TypeFlow diagnostics. Static tuple/list/dict/set
+  entries, static enumerate/zip/filter entries, tuple rest/constant-index/assignment projections, copied/sliced/view/constructor/list-concat/tuple-concat/set-binary/map/filter-derived containers and
   iterators, advanced saved-iterator cursors, `dict.fromkeys(...)` default-value containers,
   variadic argument containers, dynamic container reads,
   dynamic iteration/iterator reads after unknown mutations, and object-field facts that later yield a definitely-deleted region
@@ -1353,7 +1576,25 @@ Additional integration suites currently pass through `unittest`:
   `unknown` instead of a phantom concrete `T` type, and known class/interface
   names plus global/module-scoped type alias names inside callable signatures
   are no longer mistaken for callable-local generics, including invocation,
-  assignment/check-mode, and function-parameter compatibility paths.
+  assignment/check-mode, and function-parameter compatibility paths. Actual
+  `variant[...]` / `union_constraint[...]` argument members are expanded as
+  runtime candidates for callable-local binding, while invariant nested
+  container/ref positions such as `list[T]` require same-call repeated generic
+  bindings to stay equivalent instead of widening silently, and invariant-sourced
+  bindings also constrain later scalar `T` parameters.
+- Higher-order callback validation for callable storage and visible generic
+  function callbacks binds structural generic parameters against all possible
+  declared source item types, so `callable[[list[T]], T]` and
+  `def f(x: list[T])` are rejected for `map(...)` / `filter(...)` sources that
+  may also yield non-list elements. Visible generic callbacks also expand
+  actual-side variant source candidates before binding nested `list[T]`
+  parameters.
+- Direct generic function calls, instance method calls, interface slot method
+  fallbacks, type-object static method calls, direct constructors, name-bound
+  type-object constructor calls, and type-object invoke constructors with actual-side variant mutable
+  containers, such as `variant[list[A], list[B]]` passed to `list[T]`, now split
+  into concrete branch summaries and join the branch return/effect values
+  instead of unsafely coercing the argument to `list[variant[A, B]]`.
 - Callable/lambda summaries preserve return-parameter alias identity through
   call-site materialization, matching function and method summary behavior.
 - Callable storage effect annotations using
@@ -1386,12 +1627,15 @@ Additional integration suites currently pass through `unittest`:
   constructors/casts with parameter expected-context from constructor returns, direct `NoneType()` construction, direct `bool(...)`
   construction through numeric primitive coercion or class `__bool__`, direct
   `str(...)` constructor/`__str__` calls, dunder-backed `abs(...)`,
-  `bool(...)`, `str(...)`, and `hash(...)` calls with class return/effect
+  `bool(...)`, `str(...)`, `hash(...)`, `repr(...)`, and `ascii(...)` calls with class return/effect
   summaries plus StopIteration handler/break prefix effects,
   `round(...)`, two-argument `pow(...)`, three-argument integer modulo `pow(...)`
   with `mod=` keyword layout and modulo-by-zero diagnostics, `divmod(...)`
   through Cy trunc-division/modulo inference with static integer divide-by-zero diagnostics,
   `hash(...)` over hashable values with class `__hash__` summary facts,
+  `repr(...)` / `ascii(...)` over primitive/static constants and class
+  `__repr__(self) -> str` summaries, including `obj=` keyword layout and
+  static ASCII backslash escaping for `ascii(class_value)`,
   `ord(...)` / `chr(...)` Unicode-scalar conversion with static invalid-scalar
   diagnostics,
   `is` / `is not` identity comparisons with static facts for `NoneType`,
@@ -1403,11 +1647,12 @@ Additional integration suites currently pass through `unittest`:
   and lazy callback/predicate effects materialized only through static short-circuit prefixes,
   including condition-control-flow evaluation,
   `iterable=` aliases, and declared-storage dynamic item validation,
-  `sum(...)` numeric iterable reduction with static numeric facts and
-  declared-storage dynamic item typing,
+  `sum(...)` numeric iterable reduction with static numeric facts,
+  non-empty prefix accumulator folding, fixed-length dynamic empty/non-empty
+  source pruning with saved iterator exhaustion, and declared-storage dynamic item typing,
   `min(...)` / `max(...)` ordered primitive iterable/value reductions with
   static candidate facts, single-iterable keyword layout, `key`/`default`
-  expected-return propagation,
+  expected-return propagation, non-empty prefix iterable default pruning,
   support, key callback statement effects/StopIteration break edges, and declared-storage dynamic item typing, `map(...)` callable iterator transformation with single-iterable keyword layout and
   lazy source/callback effect provenance that runs only when the returned
   iterator is consumed, `filter(...)` predicate iterator filtering with declared-storage dynamic
@@ -1429,19 +1674,39 @@ Additional integration suites currently pass through `unittest`:
   `iter(...)` / `enumerate(...)` wrapper preservation of lazy callback/predicate provenance,
   `zip(...)` shortest-length bounded lazy provenance with prefix stop-attempt effects,
   direct and saved lazy iterator `for` after-first repeat/after-loop batch materialization,
+  including prefix-lazy `filter(...)` trailing pending rejected batches and
+  first-iteration StopIteration false-edge pruning for non-empty prefix lazy
+  iterators,
   saved name/field/index/deref static iterator cursor advancement, including
   saved `iter(...)` / `enumerate(...)` / `zip(...)` static cursor coverage, full-consuming
   built-ins/methods exhausting saved static iterator cursors, for-loop target binding
-  advancing saved static/lazy iterator cursors with after-loop exhaustion, and `all(...)` /
+  advancing saved static/lazy/fixed-length dynamic iterator cursors with after-loop exhaustion, and `all(...)` /
   `any(...)` plus membership / `.contains(...)` preserving saved static/lazy iterator tails
-  after short-circuit prefix consumption,
+  after short-circuit prefix consumption, with fixed-length dynamic `iter_len`
+  membership scans joining possible remaining cursors or exhausted state,
   including keyword and static `**kwargs` layouts plus static-empty/static-nonempty
   StopIteration routing,
   `list(...)` / `set(...)` / `dict(...)` / statically sized `tuple(...)`
   container constructors, including static `dict(...)` facts from existing
   dict values, `dict.items()` views, key/value pair iterables, explicit
-  keywords, static/dynamic `**kwargs`, and expected-return value context for
-  explicit keyword/static `**kwargs` entries, plus
+  keywords, static/dynamic `**kwargs`, expected-return value context for
+  explicit keyword/static `**kwargs` entries, fixed-length dynamic iterable
+  `tuple(...)` construction from sources such as sized arrays and `iter_len`,
+  fixed-length dynamic `enumerate(...)` list/next results preserving static
+  index facts over unknown items,
+  fixed-length dynamic `zip(...)` list/next results preserving tuple entry
+  shape,
+  fixed-length dynamic iterable `list(...)` construction that preserves
+  exact list length with unknown element constants, fixed-length dynamic
+  iterable `set(...)` construction that preserves maybe-present member facts
+  and saved iterator exhaustion, fixed-length dynamic
+  iterable `sorted(...)` / `reversed(...)` fresh-list construction with the
+  same exact length / unknown element constants and saved iterator exhaustion,
+  fixed-length dynamic
+  pair-source `dict(...)` construction that preserves dynamic-key markers and
+  value storage facts, saved static-length pair iterator `dict.update(...)`
+  preserving dynamic-key markers and exhausting the source cursor, and `dict.fromkeys(...)`
+  over fixed-length dynamic key sources that preserves dynamic-key markers, plus
   statement-context consumption effects for lazy pair iterators passed to
   `dict(...)`,
   `sorted(...)` / `reversed(...)` iterable-to-list calls with static facts,
@@ -1454,10 +1719,13 @@ Additional integration suites currently pass through `unittest`:
   `all(...)` / `any(...)` / `sum(...)` plus single-iterable `min(...)` /
   `max(...)`, including raising-candidate-only StopIteration prefix effects,
   statement-context consumption effects for lazy/protocol iterable arguments to
-  built-in methods such as `str.join(...)`, `list.extend(...)`,
+  built-in methods such as `str.join(...)`, including empty fixed-length
+  dynamic source folding and saved iterator exhaustion, `list.extend(...)`,
   type-object `dict.fromkeys(...)`, `dict.update(...)`, and set
   update/binary/relation methods, including left-to-right prefix preservation
   across multiple consumed iterable arguments when a later iterable raises
+  and saved static-length iterator source exhaustion including update,
+  intersection/difference update, and symmetric-difference paths,
   StopIteration,
   update/query/result methods,
   list append/extend/insert/remove/pop/reverse/index/count,
@@ -1472,7 +1740,7 @@ Additional integration suites currently pass through `unittest`:
   splitlines with optional keepends, partition/rpartition with static empty-separator diagnostics,
   string predicates such as isalpha/isdigit/isspace/isascii/isidentifier/isprintable/istitle, join plus UTF-8
   byte/codepoint/grapheme method surface,
-  container contains/copy including `.contains(value=...)` keyword layout, sequence `count(value=...)` keyword layout, type-object `dict.fromkeys(...)` including keyword layout and expected-return source-shaped key/value context from `dict[K, V]`, builtin method argument expected-context from receiver storage for list/set/dict/contains direct, keyword, static `*args`, and static `**kwargs` arguments, string search/replace/split/partition/padding/UTF-8 index method parameter expected-context, `list.sort(key=..., reverse=...)` key callable element-parameter and bool reverse expected-context, fixed builtin `range(...)` / `slice(...)` / `ord(...)` / `chr(...)` parameter expected-context, direct primitive constructor numeric/bool parameter expected-context, `type(...)` expected `type[T]` to subject `T` context including keyword/static `**kwargs`, `print(...)` sep/end keyword expected-context, `abs(...)` numeric/class-overload expected-context, `round(...)` number/ndigits expected-context, three-argument `pow(...)` modulo expected-context, `divmod(...)` tuple-return operand expected-context, `alloc(...)` expected `ref[T]` to `type[T]` / `int64` argument context, `str.join(...)`, `list.extend(...)`, and set update/union/intersection/difference-family source iterable expected-context from receiver storage, builtin `list(...)` / `set(...)` / `tuple(...)` constructor source expected-context from outer container returns, `sorted(...)` / `reversed(...)` source expected-context from expected `list[T]`, `sorted(key=..., reverse=...)` key callable element-parameter and bool reverse expected-context, `sum(...)` source/start expected-context from expected numeric returns, `min(...)` / `max(...)` source/candidate/default expected-context from expected returns plus `key=` callable candidate/element-parameter expected-context, `map(...)` callback-return/source-parameter expected-context from expected `iter[T]`, `filter(...)` source/predicate expected-context from expected `iter[T]` including `filter(None, ...)` source-only context, `zip(...)` source iterable expected-context from expected `iter[tuple[...]]` including keyword alias/strict/static `*args` layouts, `iter(...)` source expected-context from expected `iter[T]`, `enumerate(...)` source/start expected-context from expected `iter[tuple[int64, T]]`, `all(...)` / `any(...)` source expected-context from expected `bool`, `dict(...)` source dict/pair-iterable expected-context from expected `dict[K, V]`, expected-return propagation into `dict.get(...)` / `dict.pop(...)` defaults, dict get/update/remove/pop/popitem/setdefault/keys/values/items with `dict.update(...)` supporting `source=...`, explicit keyword updates, static/dynamic `**kwargs`, receiver-storage value expected-context for explicit keyword/static `**kwargs` entries, and receiver-storage `dict[K, V]` / `iter[tuple[K, V]]` expected-context for source dicts/pair iterables, and
+  container contains/copy including `.contains(value=...)` keyword layout, sequence `count(value=...)` keyword layout, type-object `dict.fromkeys(...)` including keyword layout, receiver `type[dict]` expected-context, and expected-return source-shaped key/value context from `dict[K, V]`, builtin method argument expected-context from receiver storage for list/set/dict/contains direct, keyword, static `*args`, and static `**kwargs` arguments, dict view receiver expected-context from expected `dict_keys[K]` / `dict_values[V]` / `dict_items[K, V]` returns, `dict.popitem()` receiver expected-context from expected `tuple[K, V]` returns, list/ilist/dict/set `copy()` receiver expected-context from expected container returns, layout-sensitive `pop()` receiver expected-context from expected element/value returns, `dict.get(...)` / `dict.setdefault(...)` receiver expected-context from expected value returns when default/key shape is statically visible, string-method receiver expected-context from string/list/tuple/bool/index-shaped returns, set relation receiver expected-context from statically visible source iterable element storage plus expected `bool` returns, set in-place mutation receiver expected-context from statically visible source iterable element storage plus expected `NoneType` returns, set result-method receiver expected-context from expected `set[T]` returns with source iterable element context propagation, string search/replace/split/partition/padding/UTF-8 index method parameter expected-context, `list.sort(key=..., reverse=...)` key callable element-parameter and bool reverse expected-context, fixed builtin `range(...)` / `slice(...)` / `ord(...)` / `chr(...)` parameter expected-context, direct primitive constructor numeric/bool parameter expected-context, `type(...)` expected `type[T]` to subject `T` context including keyword/static `**kwargs`, `print(...)` output argument printable expected-context plus sep/end keyword expected-context, `hasattr(...)` attribute-name expected-context from expected `bool`, `abs(...)` numeric/class-overload expected-context, `str(...)` primitive/class-overload argument expected-context from expected `str`, `hash(...)` hashable primitive/class argument expected-context from expected `int64`, `len(...)` sized primitive/container/view/class argument expected-context from expected `int64`, `dealloc(...)` ptr ref/uref expected-context from expected `NoneType`, `round(...)` number/ndigits expected-context, three-argument `pow(...)` modulo expected-context, `divmod(...)` tuple-return operand expected-context, `alloc(...)` expected `ref[T]` to `type[T]` / `int64` argument context, `str.join(...)`, `list.extend(...)`, and set update/union/intersection/difference-family source iterable expected-context from receiver storage, builtin `list(...)` / `set(...)` / `tuple(...)` constructor source expected-context from outer container returns, `sorted(...)` / `reversed(...)` source expected-context from expected `list[T]`, `sorted(key=..., reverse=...)` key callable element-parameter and bool reverse expected-context, `sum(...)` source/start expected-context from expected numeric returns, `min(...)` / `max(...)` source/candidate/default expected-context from expected returns plus `key=` callable candidate/element-parameter expected-context, `map(...)` callback-return/source-parameter expected-context from expected `iter[T]`, `filter(...)` source/predicate expected-context from expected `iter[T]` including `filter(None, ...)` source-only context, `zip(...)` source iterable expected-context from expected `iter[tuple[...]]` including keyword alias/strict/static `*args` layouts, `iter(...)` source expected-context from expected `iter[T]`, `enumerate(...)` source/start expected-context from expected `iter[tuple[int64, T]]`, `all(...)` / `any(...)` source expected-context from expected `bool`, `dict(...)` source dict/pair-iterable expected-context from expected `dict[K, V]`, expected-return propagation into `dict.get(...)` / `dict.pop(...)` defaults, dict get/update/remove/pop/popitem/setdefault/keys/values/items with `dict.update(...)` supporting `source=...`, explicit keyword updates, static/dynamic `**kwargs`, receiver-storage value expected-context for explicit keyword/static `**kwargs` entries, and receiver-storage `dict[K, V]` / `iter[tuple[K, V]]` expected-context for source dicts/pair iterables, and
   set add/update/remove/discard/pop/union/intersection/difference/symmetric_difference/issubset/issuperset/isdisjoint.
   Static keyword layouts for modeled built-in calls and methods are normalized
   before dispatch, so keyword calls reuse the same folding, region effects, and
@@ -1625,8 +1893,13 @@ Additional integration suites currently pass through `unittest`:
   TypeFlow tuple/list destructuring targets and
   Cy HIR tuple/list literal destructuring assignment/for targets are adapted into
   the independent `TupleAssign` / `For` lvalue target surfaces, including attr,
-  subscript, and no-argument ref-call targets; future HIR expression forms and richer runtime
-  sidecar metadata remain explicit unsupported nodes.
+  subscript, and no-argument ref-call targets; `cy_hir_node_coverage()`
+  classifies all current `cyc.hir.nodes` `Hir*` classes into direct
+  statement/expression/type coverage, call-argument unpack surface, module
+  surface, or metadata, and the adapter unit suite fails if a future HIR node is
+  unclassified or a declared node becomes stale. Future HIR expression forms
+  still require concrete transfer rules once the coverage audit exposes them,
+  and richer runtime sidecar metadata remains to be expanded.
 - Differential testing:
   direct TypeFlow IR and Cy HIR-adapted TypeFlow are compared on a small corpus
   that includes control flow, narrowing, summary calls, module imports with
@@ -1834,6 +2107,9 @@ Additional integration suites currently pass through `unittest`:
   precise constant tuple indexing, mixed static/dynamic tuple slot facts for
   indexing, membership, and `index`/`count`,
   mixed static/dynamic list/set/array/iterator and dict-view membership facts,
+  preserved-list-prefix membership known-hit true facts, `list.index(...)`
+  known-first-hit and bounded definite-missing facts, `list(...)` constructor fresh prefix facts, and static
+  slice access facts including tail-reaching and negative-stop preserved-prefix results,
   duplicate known constants in set literals and `set(...)` constructors are
   normalized for static cardinality and membership facts, duplicate static dict
   keys are normalized to live key/value entries with the last written value,
@@ -1846,42 +2122,79 @@ Additional integration suites currently pass through `unittest`:
   including field-held list/dict/set fact write-back for index and mutating
   method updates across direct execution and function summary boundaries,
   including conservative position/length preservation for dynamic-index
-  `list.pop`, prefix-position preservation for dynamic `list.extend`, fully
-  static missing-target `list.remove` fact preservation, static `list.index`
-  and fixed `tuple.index` constant-result facts with optional start/end bounds,
-  and static `list.count` / fixed `tuple.count` constant-result facts, with
+  `list.pop` including shortened preserved-prefix facts and `pop(-k)` tail-safe
+  prefix facts, prefix-position preservation for dynamic `list.extend`, fixed-length
+  dynamic iterable `list.extend` length preservation, static
+  nonnegative index assignment, negative index assignment tail-safe prefix facts,
+  and tail slice assignment prefix preservation,
+  static slice assignment inside preserved list prefixes and positive/negative-start
+  slice assignment safe-prefix preservation,
+  static nonnegative `list.insert` update/preservation, dynamic-index
+  `list.insert` position variants over preserved prefixes, negative-index
+  `list.insert` tail-safe prefix facts, static nonnegative `list.pop` tail-prefix
+  preservation and return-value precision, and `list.remove` safe-prefix preservation over those prefixes, fully
+  static missing-target `list.remove` fact preservation, dynamic `list.remove`
+  disjoint-target full-fact preservation and possible-target safe-prefix facts,
+  static `list.index`, fixed `tuple.index`, and static `array.index`
+  constant-result facts with optional start/end bounds, dynamic disjoint-target
+  `index(...)` definite missing diagnostics, and static `list.count` /
+  fixed `tuple.count` / static `array.count` constant-result facts including
+  dynamic disjoint-target `count(...) -> 0`, with
   direct dict membership and dynamic list pop/search/remove paths using declared storage when static facts
   are not decisive;
   `sorted(...)` and
   `reversed(...)` accept `iterable=` aliases and return fresh list values using declared iterable storage for
   dynamic result element bounds while retaining static iterable position facts,
-  exhausted saved-iterator write-back, and freed-region child facts
-  where inputs are known; `map(...)` preserves shortest static lengths, supports
+  fixed-length dynamic source length facts, exhausted saved-iterator write-back, and freed-region child facts
+  where inputs are known; exact static `zip(...)` output child facts are computed
+  from actual tuple entries, so an empty static shortest input prunes freed-region
+  risks from inputs that zip will not consume; `map(...)` preserves shortest static lengths and prefix
+  facts for preserved-prefix sources, supports
   the single-iterable `function`/`iterable` keyword layout, rejects
   callbacks that accept only a narrowed subset of declared dynamic item storage,
   folds static lambda/callable item results, and delays callback effects until
   iterator consumption, including StopIteration prefix effects through consuming
-  built-ins, explicit `next(...)` advancement, and for-loop body/stop edges; `filter(...)` keeps filtered
-  static entries when predicate results are known and applies the same
+  built-ins, explicit `next(...)` advancement, and for-loop body/stop edges;
+  static `map(...)` output child facts are computed from mapped entries so
+  ignored source-item freed-region facts are pruned while identity/field-return
+  callbacks still preserve returned risks; `filter(...)` keeps filtered
+  prefix facts for preserved-prefix sources when predicate results are statically
+  known before the unresolved tail, scans rejected-before-kept predicate batches
+  and trailing rejected pending batches before dynamic tails,
+  keeps static entries when predicate results are known, and applies the same
   declared-storage callback validation for non-`None` predicates while also
-  delaying predicate effects until iterator consumption; `all(...)` / `any(...)` consume bool-like iterables,
+  preserving freed-region child facts on the lazy result and on `next(filter(...))`
+  static entries, pruning rejected child facts from exact static and known
+  preserved-prefix filter outputs while leaving unresolved tails conservative,
+  including tail aliases of rejected prefix objects across prefix-preserving
+  list method mutations, index/slice assignment writes, `list(...)` constructors,
+  `.copy()` fresh prefix containers, and tail-reaching slice-access fresh prefix results,
+  and delaying predicate effects until iterator consumption; `all(...)` / `any(...)` consume bool-like iterables,
   fold definite static short-circuit results without checking unreachable tail items,
   while unknown static prefixes keep later reachable tail items validated,
   validate declared dynamic item storage, materialize sequence/iterator-protocol
   item `__bool__` effects, and produce static bool facts for
-  known entries; `sum(...)` consumes numeric iterables, validates declared
-  dynamic item storage, and folds known entries with existing numeric promotion
+  known entries and empty fixed-length dynamic iterables; `sum(...)` consumes numeric iterables, validates declared
+  dynamic item storage, uses fixed-length dynamic source length to prune
+  empty-source starts or non-empty dynamic additions, exhausts saved static-length
+  iterator sources, and folds known entries with existing numeric promotion
   rules; `min(...)` / `max(...)` consume ordered primitive candidates, validate
-  declared dynamic item storage, and select known static extrema; these
+  declared dynamic item storage, select known static extrema, and use
+  fixed-length dynamic iterable lengths to prune unreachable defaults or reject
+  statically empty inputs; these
   consuming built-ins also materialize selected sequence/iterator protocol
   effects in statement context and route StopIteration handler/break edges
   through only the raising-capable protocol summaries; dynamic `for`
   binding and nested tuple/list target distribution use declared iterable storage while
   dict key iteration avoids value-lifetime false positives; `list.extend` and
-  list slice assignment validate declared dynamic source element storage;
+  list slice assignment validate declared dynamic source element storage; list
+  slice assignment also consumes non-literal replacement iterables and supports
+  fixed-length dynamic replacement facts;
   static set membership and length
   facts across add/update/remove/discard/clear plus static `remove`/`discard`
-  bool-result facts, static set union/intersection/
+  bool-result facts, dynamic disjoint `set.remove` / `set.discard`
+  false-result/no-op facts, dynamic possible-match remove degrading only
+  affected members to maybe-present, static set union/intersection/
   difference result facts over zero or more static iterable arguments,
   symmetric_difference result facts over one static iterable argument when all
   participating constants are known, including duplicate input de-duplication
@@ -1892,8 +2205,11 @@ Additional integration suites currently pass through `unittest`:
   static iterable arguments, symmetric-difference update precision over one
   static iterable argument, and argument-storage hashability
   validation, conservative static `set.pop` length/fact updates,
-  issubset/issuperset/isdisjoint bool facts over static iterable arguments, and
-  one-sided empty-set relation folding when the opposite iterable side is dynamic;
+  issubset/issuperset/isdisjoint bool facts over static iterable arguments,
+  one-sided empty-set relation folding when the opposite iterable side is dynamic,
+  empty fixed-length dynamic relation operands with saved iterator exhaustion,
+  dynamic disjoint-element `isdisjoint` folding, and dynamic definitely-missing
+  member `issubset` / `issuperset` false folding;
   static primitive-key dict lookup /
   `dict.get` / membership precision across index assignment and dict
   update/remove/pop/popitem/setdefault/clear, including storage-aware
@@ -1902,16 +2218,37 @@ Additional integration suites currently pass through `unittest`:
   `dict(...)` and `dict.update` source dict / pair iterable key-value checks, explicit keyword
   updates and static/dynamic `**kwargs`, no-argument
   `dict.update()` no-op facts, static `dict.update`
-  facts from dict, keyword, `**kwargs`, and key/value pair iterable arguments, storage-aware
-  `dict.fromkeys(...)` key iterable checks and duplicate-normalized facts from static key iterables, static `dict.remove`
-  bool-result facts, and static `dict.popitem` tuple/result-removal facts; explicit empty list/set/dict literals can
+  facts from dict, keyword, `**kwargs`, key/value pair iterable arguments, and
+  prefix pair iterables whose unknown tail can conservatively overwrite prefix values, storage-aware
+  `dict.fromkeys(...)` key iterable checks and duplicate-normalized facts from static
+  keys, including static-empty key sources that prune unwritten default-value
+  freed-region facts from the result,
+  and prefix key iterables, static `dict.remove`
+  bool-result facts, dynamic disjoint-key `dict.remove` false-result/no-op facts,
+  dynamic disjoint-key `dict.pop` default-result/no-op facts and no-default
+  missing-key diagnostics, dynamic possible-match `dict.pop` / `dict.remove`
+  dynamic-remove marker facts for disjoint static keys and membership trivalence,
+  dynamic-remove-aware `dict.items()` pair membership,
+  dynamic-remove-aware `dict.values()` membership,
+  dynamic-remove-aware dict view iteration fallback,
+  dynamic-remove-aware `dict.popitem()` side effects for broad and exact
+  maybe-absent tail entries,
+  dynamic key-type-filtered
+  direct `dict` index reads and `dict.get` / `dict.pop` / `dict.setdefault`
+  result values without joining defaults when static key presence is definite,
+  dynamic disjoint-key `dict.get` default/`NoneType`
+  facts, direct dict / `dict.keys()` membership false facts, `.contains(value=...)`
+  keyword membership false facts, dynamic disjoint-value `dict.values()`
+  membership false facts, dynamic disjoint-pair `dict.items()` membership false
+  facts, and static `dict.popitem`
+  tuple/result-removal facts; explicit empty list/set/dict literals can
   be checked against declared container annotations; built-in call/method keyword
   calls for modeled ordinary built-ins and string/list/dict/set/range/tuple
   methods share the same static folding, region effect, and container mutation
   write-back paths; list/dict/set `copy()` preserve shallow element
   lifetime/region risks across the fresh container identity,
-  list/set/dict constructors, and list/ilist slice results preserve declared storage
-  and static facts while allocating a fresh abstract container identity,
+  list/set/dict constructors, including `list(...)` over preserved list prefixes,
+  and list/ilist slice results preserve declared storage and static facts while allocating a fresh abstract container identity,
   and `ilist.copy()` returns a fresh mutable `list[T]` with static facts,
   while dynamic `**kwargs` expansion supports both statically known string-key
   dict shapes and unknown-shape `dict[str, T]` values using declared
@@ -1946,7 +2283,9 @@ Additional integration suites currently pass through `unittest`:
   deliberately limited to ASCII/CRLF cases so TypeFlow does not diverge from the
   compiler runtime's full Unicode grapheme implementation;
   dict keys/values/items have saved view typing for iteration, `len`, and
-  membership; dict view lifetime facts distinguish `keys()` from value-carrying
+  membership, including disjoint-false pruning for dynamic `dict.items()`
+  candidates whose whole `tuple[K, V]` storage cannot match any static item;
+  dict view lifetime facts distinguish `keys()` from value-carrying
   `values()` / `items()` views; static `len(...)` facts feed branch pruning, but
   complete Cy built-in container API coverage is not yet implemented.
 - Sequence protocol:

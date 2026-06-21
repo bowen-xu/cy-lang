@@ -80,6 +80,150 @@ else:
     _IMPORT_ERROR = None
 
 
+CY_HIR_DIRECT_STATEMENT_NODES = frozenset(
+    {
+        "HirAssign",
+        "HirBreak",
+        "HirContinue",
+        "HirDel",
+        "HirExprStmt",
+        "HirFor",
+        "HirGlobal",
+        "HirIf",
+        "HirMatch",
+        "HirNonlocal",
+        "HirPass",
+        "HirRaise",
+        "HirReturn",
+        "HirTry",
+        "HirTypeAlias",
+        "HirVarDecl",
+        "HirWhile",
+    }
+)
+
+CY_HIR_DIRECT_EXPRESSION_NODES = frozenset(
+    {
+        "HirArrayConsExpr",
+        "HirAttr",
+        "HirBinOp",
+        "HirCall",
+        "HirCrefExpr",
+        "HirCrefLoadExpr",
+        "HirDictLiteral",
+        "HirGenericClassConsExpr",
+        "HirGenericClassTypeObjectExpr",
+        "HirHasattr",
+        "HirIsinstance",
+        "HirListLiteral",
+        "HirLiteral",
+        "HirNameRef",
+        "HirNewExpr",
+        "HirRefExpr",
+        "HirSetLiteral",
+        "HirSlice",
+        "HirSubscript",
+        "HirTernary",
+        "HirTupleLiteral",
+        "HirTypeExpr",
+        "HirUnaryOp",
+        "HirUnsafeCastExpr",
+        "HirVariantConsExpr",
+        "HirVarDecl",
+        "HirVrefExpr",
+    }
+)
+
+CY_HIR_DIRECT_TYPE_NODES = frozenset(
+    {
+        "HirArrayType",
+        "HirAssociatedTypeRef",
+        "HirConstrainedProtocolType",
+        "HirConstType",
+        "HirCrefType",
+        "HirDictType",
+        "HirFuncType",
+        "HirGenericClassType",
+        "HirIListType",
+        "HirListType",
+        "HirPrimitiveType",
+        "HirRefType",
+        "HirSetType",
+        "HirTupleType",
+        "HirTypeObjectType",
+        "HirUnionType",
+        "HirUnresolvedType",
+        "HirUrefType",
+        "HirVariantType",
+        "HirVrefType",
+    }
+)
+
+CY_HIR_MODULE_SURFACE_NODES = frozenset(
+    {
+        "HirAssociatedTypeDecl",
+        "HirClass",
+        "HirFunction",
+        "HirGenericParam",
+        "HirImport",
+        "HirMatchCase",
+        "HirModule",
+        "HirParam",
+        "HirProtocol",
+        "HirProtocolMethod",
+        "HirResolvedImport",
+    }
+)
+
+CY_HIR_CALL_ARGUMENT_NODES = frozenset(
+    {
+        "HirKwStarArg",
+        "HirStarArg",
+    }
+)
+
+CY_HIR_METADATA_NODES = frozenset(
+    {
+        "HirDecorator",
+        "HirExpression",
+        "HirNode",
+        "HirScope",
+        "HirStatement",
+        "HirType",
+    }
+)
+
+
+def cy_hir_node_coverage() -> dict[str, tuple[str, ...]]:
+    """Return the adapter's declared coverage over concrete Cy HIR node classes."""
+    if cy is None:
+        raise RuntimeError("cyc.hir.nodes is not importable") from _IMPORT_ERROR
+    all_nodes = frozenset(
+        name
+        for name, value in vars(cy).items()
+        if name.startswith("Hir") and isinstance(value, type)
+    )
+    covered = (
+        CY_HIR_DIRECT_STATEMENT_NODES
+        | CY_HIR_DIRECT_EXPRESSION_NODES
+        | CY_HIR_DIRECT_TYPE_NODES
+        | CY_HIR_CALL_ARGUMENT_NODES
+        | CY_HIR_MODULE_SURFACE_NODES
+        | CY_HIR_METADATA_NODES
+    )
+    return {
+        "all": tuple(sorted(all_nodes)),
+        "direct_statement": tuple(sorted(CY_HIR_DIRECT_STATEMENT_NODES)),
+        "direct_expression": tuple(sorted(CY_HIR_DIRECT_EXPRESSION_NODES)),
+        "direct_type": tuple(sorted(CY_HIR_DIRECT_TYPE_NODES)),
+        "call_argument": tuple(sorted(CY_HIR_CALL_ARGUMENT_NODES)),
+        "module_surface": tuple(sorted(CY_HIR_MODULE_SURFACE_NODES)),
+        "metadata": tuple(sorted(CY_HIR_METADATA_NODES)),
+        "unclassified": tuple(sorted(all_nodes - covered)),
+        "stale": tuple(sorted(covered - all_nodes)),
+    }
+
+
 class CyHIRAdapter:
     """Adapt the supported Cy HIR subset without coupling TypeFlow's core to Cy."""
 

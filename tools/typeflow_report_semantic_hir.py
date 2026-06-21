@@ -442,13 +442,26 @@ def _has_unmaterialized_cy_import(source: str) -> bool:
 
 
 class _EmbeddedCySourceExtractor(ast.NodeVisitor):
-    def __init__(self) -> None:
+    def __init__(self, *, skip_unsafe_tests: bool = False) -> None:
         self.sources: list[EmbeddedCySourceCase] = []
+        self._skip_unsafe_tests = skip_unsafe_tests
+        self._unsafe_test_depth = 0
         self._assert_raises_depth = 0
         self._string_vars: dict[str, str] = {}
         self._path_vars: dict[str, str] = {}
         self._path_sources: dict[str, str] = {}
         self._file_alias_scopes: list[dict[str, str]] = []
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        if self._skip_unsafe_tests and node.name.startswith("test_") and "unsafe" in node.name:
+            self._unsafe_test_depth += 1
+            try:
+                for stmt in node.body:
+                    self.visit(stmt)
+            finally:
+                self._unsafe_test_depth -= 1
+            return
+        self.generic_visit(node)
 
     def visit_With(self, node: ast.With) -> None:
         if any(_is_assert_raises_context(item.context_expr) for item in node.items):
@@ -506,13 +519,22 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
-        if self._assert_raises_depth == 0 and _call_name(node.func) in _EMBEDDED_CY_SOURCE_CALLS:
+        if (
+            self._assert_raises_depth == 0
+            and self._unsafe_test_depth == 0
+            and _call_name(node.func) in _EMBEDDED_CY_SOURCE_CALLS
+        ):
             if node.args:
                 source_value = _string_expr_value(node.args[0], self._string_vars)
                 source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
                 if source:
                     self.sources.append(EmbeddedCySourceCase(node.lineno, source))
-        if self._assert_raises_depth == 0 and isinstance(node.func, ast.Attribute) and node.func.attr == "write":
+        if (
+            self._assert_raises_depth == 0
+            and self._unsafe_test_depth == 0
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "write"
+        ):
             file_obj = node.func.value
             if isinstance(file_obj, ast.Name) and node.args:
                 path_key = self._file_path_for_alias(file_obj.id)
@@ -520,7 +542,11 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
                 relpath = self._path_vars.get(path_key or "")
                 if path_key is not None and relpath is not None and relpath.endswith(".cy") and source_value is not None:
                     self._path_sources[path_key] = source_value
-        if self._assert_raises_depth == 0 and _call_name(node.func) in _EMBEDDED_CY_PATH_LOAD_CALLS:
+        if (
+            self._assert_raises_depth == 0
+            and self._unsafe_test_depth == 0
+            and _call_name(node.func) in _EMBEDDED_CY_PATH_LOAD_CALLS
+        ):
             if node.args:
                 path_key = _path_expr_key(node.args[0])
                 source_value = self._path_sources.get(path_key or "")
@@ -559,16 +585,27 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
         return companions
 
 
-def extract_embedded_cy_source_cases_from_python_test(path: str) -> tuple[EmbeddedCySourceCase, ...]:
+def extract_embedded_cy_source_cases_from_python_test(
+    path: str,
+    *,
+    skip_unsafe_tests: bool = False,
+) -> tuple[EmbeddedCySourceCase, ...]:
     with open(path) as f:
         tree = ast.parse(f.read(), filename=path)
-    extractor = _EmbeddedCySourceExtractor()
+    extractor = _EmbeddedCySourceExtractor(skip_unsafe_tests=skip_unsafe_tests)
     extractor.visit(tree)
     return tuple(extractor.sources)
 
 
-def extract_embedded_cy_sources_from_python_test(path: str) -> tuple[tuple[int, str], ...]:
-    return tuple((case.lineno, case.source) for case in extract_embedded_cy_source_cases_from_python_test(path))
+def extract_embedded_cy_sources_from_python_test(
+    path: str,
+    *,
+    skip_unsafe_tests: bool = False,
+) -> tuple[tuple[int, str], ...]:
+    return tuple(
+        (case.lineno, case.source)
+        for case in extract_embedded_cy_source_cases_from_python_test(path, skip_unsafe_tests=skip_unsafe_tests)
+    )
 
 
 def expand_python_test_corpus_paths(paths: Iterable[str]) -> tuple[str, ...]:
@@ -586,14 +623,25 @@ def expand_python_test_corpus_paths(paths: Iterable[str]) -> tuple[str, ...]:
     return tuple(result)
 
 
-def materialize_embedded_cy_sources(paths: Iterable[str], root: str) -> tuple[str, ...]:
+def materialize_embedded_cy_sources(
+    paths: Iterable[str],
+    root: str,
+    *,
+    skip_unsafe_tests: bool = False,
+) -> tuple[str, ...]:
     result: list[str] = []
     for abs_path in expand_python_test_corpus_paths(paths):
         rel = os.path.relpath(abs_path, ROOT)
         if rel == os.pardir or rel.startswith(os.pardir + os.sep):
             rel = os.path.basename(abs_path)
         stem = os.path.splitext(rel.replace(os.sep, "__"))[0]
-        for index, case in enumerate(extract_embedded_cy_source_cases_from_python_test(abs_path), 1):
+        for index, case in enumerate(
+            extract_embedded_cy_source_cases_from_python_test(
+                abs_path,
+                skip_unsafe_tests=skip_unsafe_tests,
+            ),
+            1,
+        ):
             if case.root_path is None and not case.companions:
                 out_path = os.path.join(root, f"{stem}__L{case.lineno}__{index}.cy")
                 with open(out_path, "w") as f:
@@ -1193,6 +1241,15 @@ def main(argv: list[str] | None = None) -> int:
             "May be repeated; calls inside unittest assertRaises/assertRaisesRegex blocks are skipped."
         ),
     )
+    parser.add_argument(
+        "--skip-unsafe-python-tests",
+        action="store_true",
+        help=(
+            "When extracting --python-test-corpus, skip embedded Cy sources inside Python "
+            "test functions whose name contains 'unsafe'. This is intended for strict "
+            "lowering-readiness gates, not for complete corpus enumeration."
+        ),
+    )
     parser.add_argument("--offset", type=int, default=0, help="Skip the first N expanded Cy source paths before applying --limit.")
     parser.add_argument("--limit", type=int, help="Only analyze the first N expanded Cy source paths after --offset.")
     parser.add_argument(
@@ -1307,7 +1364,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.python_test_corpus:
         tempdir = tempfile.TemporaryDirectory(prefix="typeflow_embedded_cy_")
         tempdirs.append(tempdir)
-        requested_paths.extend(materialize_embedded_cy_sources(flatten_path_groups(args.python_test_corpus), tempdir.name))
+        requested_paths.extend(
+            materialize_embedded_cy_sources(
+                flatten_path_groups(args.python_test_corpus),
+                tempdir.name,
+                skip_unsafe_tests=args.skip_unsafe_python_tests,
+            )
+        )
     paths = expand_cy_paths(requested_paths)
     if args.offset < 0:
         parser.error("--offset must be non-negative")

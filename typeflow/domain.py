@@ -188,6 +188,7 @@ class LazyIteratorEffect:
     arg_exprs: tuple[Any, ...] = ()
     arg_groups: tuple[tuple[Any, ...], ...] = ()
     arg_group_batches: tuple[tuple[tuple[Any, ...], ...], ...] = ()
+    pending_arg_groups: tuple[tuple[Any, ...], ...] = ()
     stop_arg_groups: tuple[tuple[Any, ...], ...] = ()
     source_values: tuple[Any, ...] = ()
     source_exprs: tuple[Any, ...] = ()
@@ -1498,7 +1499,7 @@ def _static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVa
     const_value = value.const_value
     if not isinstance(const_value, tuple):
         return
-    if len(const_value) == 2 and const_value[0] == "list_prefix" and isinstance(const_value[1], tuple):
+    if len(const_value) in {2, 4} and const_value[0] == "list_prefix" and isinstance(const_value[1], tuple):
         for index, child in enumerate(const_value[1]):
             if isinstance(child, AbstractValue):
                 yield f"[{index}]", child

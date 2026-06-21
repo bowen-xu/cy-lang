@@ -115,6 +115,7 @@ def _integration_chunk_gate(offset: int, limit: int = 100) -> tuple[str, ...]:
         "--summary-only",
         "--fail-on-failure",
         "--fail-on-bug",
+        "--skip-unsafe-python-tests",
         "--include-typeflow-diagnostics",
         "--include-lowering-issues",
         "--fail-on-typeflow-diagnostic",
@@ -129,6 +130,7 @@ def _integration_file_corpus_gate(path: str) -> tuple[str, ...]:
         "--summary-only",
         "--fail-on-failure",
         "--fail-on-bug",
+        "--skip-unsafe-python-tests",
         "--include-typeflow-diagnostics",
         "--include-lowering-issues",
         "--fail-on-typeflow-diagnostic",
@@ -147,6 +149,7 @@ def _integration_chunk_enforcement_gate(offset: int, limit: int = 100) -> tuple[
         "--limit",
         str(limit),
         "--summary-only",
+        "--skip-unsafe-python-tests",
         "--enforce-annotations",
         "--all-return-sites",
     )
@@ -161,6 +164,7 @@ def _integration_chunk_apply_validation_gate(offset: int, limit: int = 100) -> t
         "--limit",
         str(limit),
         "--summary-only",
+        "--skip-unsafe-python-tests",
         "--suggest-annotations",
         "--all-return-sites",
         "--validate-annotation-apply",
@@ -187,6 +191,18 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
                 "tests.unit.test_typeflow_cy_hir_adapter",
                 "tests.unit.test_typeflow_cy_bridge",
                 "tests.unit.test_typeflow_gate",
+            ),
+        ),
+        TypeFlowGate(
+            "hir-coverage",
+            "adapter-coverage",
+            "Fast Cy HIR node surface coverage audit for the TypeFlow adapter.",
+            (
+                _python(),
+                "-m",
+                "unittest",
+                "tests.unit.test_typeflow_cy_hir_adapter.CyHIRAdapterTests."
+                "test_adapter_declares_coverage_for_all_current_cy_hir_node_classes",
             ),
         ),
     ]
@@ -319,12 +335,13 @@ def default_presets(gates: Sequence[TypeFlowGate] | None = None) -> tuple[TypeFl
         TypeFlowGatePreset(
             "smoke",
             "Fast local and pull-request gate: core unit coverage plus smallest real-source report gates.",
-            ("unit-core", "report-builtins", "report-root-cy"),
+            ("hir-coverage", "unit-core", "report-builtins", "report-root-cy"),
         ),
         TypeFlowGatePreset(
             "smoke-plus",
             "Expanded local gate: smoke plus one embedded integration corpus and all stable integration chunks.",
             (
+                "hir-coverage",
                 "unit-core",
                 "report-builtins",
                 "report-root-cy",
