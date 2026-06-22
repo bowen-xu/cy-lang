@@ -39,6 +39,7 @@ from tools.audit_exception_abi_residuals import (
     scan_remaining_legacy_callable_adapter_inventory,
     source_residual_budget_violations,
     uncategorized_residuals,
+    user_exception_payload_escape_guard_summary,
 )
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS, ExceptionLoweringMode
 from cyc.mir.ir import MirFunction, MirModule, MirVar
@@ -433,6 +434,36 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
             sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS),
         )
         self.assertEqual(data["allowed_reasons"], [])
+
+    def test_user_exception_payload_escape_guard_reports_current_scanner_shape(self):
+        root = Path(__file__).resolve().parents[2]
+
+        data = user_exception_payload_escape_guard_summary(root)
+
+        self.assertTrue(data["passed"])
+        self.assertEqual(data["source_path"], "cyc/mir/exceptions.py")
+        for check in (
+            "persistent_storage",
+            "helper_call_arguments",
+            "read_only_helper_arguments",
+            "read_only_helper_borrowed_return",
+            "read_only_helper_borrowed_return_alias",
+            "read_only_helper_borrowed_return_alias_chain",
+            "read_only_helper_borrowed_return_branch",
+            "read_only_helper_borrowed_return_call_alias",
+            "read_only_helper_borrowed_return_chain",
+            "read_only_helper_borrowed_return_keyword_chain",
+            "read_only_helper_borrowed_return_method_chain",
+            "read_only_helper_keyword_arguments",
+            "read_only_method_receivers",
+            "exception_record_container_read_only_helper",
+            "local_container_mutation",
+            "local_alias_groups",
+            "recursive_return_types",
+            "function_level_gate",
+        ):
+            self.assertIs(data["checks"][check], True)
+        self.assertEqual(data["missing_patterns"], {})
 
     def test_format_legacy_api_usage_violations(self):
         formatted = format_legacy_api_usage_violations(
@@ -889,6 +920,8 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertEqual(data["compiler_source"]["uncategorized"], [])
         self.assertEqual(data["legacy_exception_abi_api_usage"]["total"], 0)
         self.assertEqual(data["legacy_exception_abi_api_usage"]["violations"], [])
+        self.assertTrue(data["user_exception_payload_escape_guard"]["passed"])
+        self.assertEqual(data["user_exception_payload_escape_guard"]["missing_patterns"], {})
         self.assertEqual(data["source_residual_budget_violations"], [])
         self.assertEqual(data["cy_sources"]["totals"]["files"], 1)
         self.assertEqual(data["cy_sources"]["totals"]["explicit_files"], 0)

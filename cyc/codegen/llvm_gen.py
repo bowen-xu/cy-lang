@@ -65,6 +65,7 @@ class LLVMCodeGen(
         self._type_object_static_witness_table_descriptors: dict[str, ll.GlobalVariable] = {}
         self._type_object_constructor_table_descriptors: dict[str, ll.GlobalVariable] = {}
         self._type_object_result_layout_descriptors: dict[str, ll.GlobalVariable] = {}
+        self._external_dependency_value_type_origins: dict[str, str] = {}
         self._builder: ll.IRBuilder | None = None
         self._global_strs: list = []
         self._unsigned_values: set[str] = set()
@@ -150,6 +151,9 @@ class LLVMCodeGen(
     
     def generate(self, mir: MirModule) -> ll.Module:
         """Generate LLVM IR for entire MIR module."""
+        self._external_dependency_value_type_origins = dict(
+            getattr(mir, "external_dependency_value_type_origins", ()) or ()
+        )
         self._mir_function_cache = {func.name: func for func in mir.functions}
         # First pass: declare all struct types
         for cls in self._hir_classes:
@@ -239,6 +243,9 @@ class LLVMCodeGen(
 
         elif instr.opcode == Opcode.VARIANT_MEMBER_ADDR:
             self._emit_variant_member_addr(instr)
+
+        elif instr.opcode == Opcode.VARIANT_COPY:
+            self._emit_variant_copy(instr)
 
         elif instr.opcode == Opcode.VARIANT_DESTROY:
             self._emit_variant_destroy(instr)

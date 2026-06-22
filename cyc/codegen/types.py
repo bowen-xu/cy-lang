@@ -22,6 +22,9 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.codegen.values import LLVMValueCodegenMixin
+from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
+from cyc.codegen.callable_storage_meta import ref_inner_callable_storage_abi
+from cyc.codegen.callable_storage_meta import tuple_child_callable_storage_metadata
 from cyc.hir.type_normalization import is_variant_family_type, normalize_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
@@ -33,15 +36,17 @@ from cyc.mir.exception_abi import (
 )
 
 
-_LEGACY_EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
-
-
-def _legacy_exception_state_param_type() -> HirRefType:
-    return HirRefType(HirUnresolvedType(name=_LEGACY_EXCEPTION_STATE_TYPE_NAME))
-
-
 class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
     """Shared helpers for mapping Cy/HIR types onto LLVM IR types."""
+
+    def _llvm_legacy_exception_state_type(self) -> ll.LiteralStructType:
+        return ll.LiteralStructType([
+            self._int64,
+            self._llvm_type(HirUnresolvedType(name=EXCEPTION_OBJECT_TYPE_NAME)),
+        ])
+
+    def _llvm_legacy_exception_state_param_type(self) -> ll.Type:
+        return ll.PointerType(self._llvm_legacy_exception_state_type())
 
     def _llvm_legacy_callable_function_type(self, hir_type: HirFuncType) -> ll.FunctionType:
         ret_type = self._llvm_legacy_signature_type(hir_type.return_type)
@@ -49,7 +54,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             ret_type = ll.VoidType()
         arg_types = [ll.PointerType(self._int8)]
         arg_types.extend(self._llvm_legacy_signature_type(param) for param in hir_type.params)
-        arg_types.append(self._llvm_type(_legacy_exception_state_param_type()))
+        arg_types.append(self._llvm_legacy_exception_state_param_type())
         return ll.FunctionType(ret_type, arg_types)
 
     def _llvm_clean_function_type(self, hir_type: HirFuncType) -> ll.FunctionType:
@@ -100,11 +105,22 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         code_ptr = ll.PointerType(self._llvm_clean_function_type(hir_type))
         return ll.LiteralStructType([code_ptr, ll.PointerType(self._int8)])
 
-    def _llvm_callable_type_for_abi(self, hir_type: HirFuncType, *, clean: bool) -> ll.Type:
-        return self._llvm_clean_callable_type(hir_type) if clean else self._llvm_legacy_callable_type(hir_type)
+    def _callable_metadata_uses_clean_abi(
+        self,
+        *,
+        callable_abi: str | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> bool:
+        return (
+            callable_abi == "clean"
+            or (callable_storage_abi is not None and callable_storage_abi.kind == "callable")
+        )
 
     def _callable_value_uses_clean_abi(self, value) -> bool:
-        return getattr(value, "callable_abi", None) == "clean"
+        return self._callable_metadata_uses_clean_abi(
+            callable_abi=getattr(value, "callable_abi", None),
+            callable_storage_abi=getattr(value, "callable_storage_abi", None),
+        )
 
     def _llvm_type_for_callable_storage_abi(
         self,
@@ -114,16 +130,17 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if callable_storage_abi is None:
             return self._llvm_type(hir_type)
         if isinstance(hir_type, HirFuncType) and callable_storage_abi.kind == "callable":
-            return self._llvm_callable_type_for_abi(hir_type, clean=True)
+            return self._llvm_clean_callable_type(hir_type)
         if (
             isinstance(hir_type, (HirRefType, HirCrefType))
             and callable_storage_abi.kind == "ref"
-            and bool(callable_storage_abi.children)
-            and callable_storage_abi.children[0] is not None
         ):
+            child_abi = ref_inner_callable_storage_abi(callable_storage_abi)
+            if child_abi is None:
+                return self._llvm_type(hir_type)
             inner_type = self._llvm_type_for_callable_storage_abi(
                 hir_type.inner,
-                callable_storage_abi.children[0],
+                child_abi,
             )
             if isinstance(inner_type, ll.VoidType):
                 inner_type = self._int8
@@ -131,16 +148,17 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if (
             isinstance(hir_type, HirArrayType)
             and callable_storage_abi.kind == "array"
-            and bool(callable_storage_abi.children)
-            and callable_storage_abi.children[0] is not None
         ):
+            child_abi = array_element_callable_storage_abi(hir_type, callable_storage_abi)
+            if child_abi is None:
+                return self._llvm_type(hir_type)
             size = hir_type.size
             if size == "..." or size is None:
                 raise TypeError(f"Cannot lower array type without concrete size: {hir_type}")
             if hasattr(size, "value"):
                 size = size.value
             return ll.ArrayType(
-                self._llvm_type_for_callable_storage_abi(hir_type.inner, callable_storage_abi.children[0]),
+                self._llvm_type_for_callable_storage_abi(hir_type.inner, child_abi),
                 int(size),
             )
         if isinstance(hir_type, HirTupleType) and callable_storage_abi.kind == "tuple":
@@ -172,29 +190,22 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
     ) -> ll.Type:
         elem_types = []
         for index, elem_type in enumerate(hir_type.elements):
-            elem_storage_abi = (
-                callable_storage_abi.children[index]
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "tuple"
-                and index < len(callable_storage_abi.children)
-                else None
+            elem_meta = tuple_child_callable_storage_metadata(
+                index,
+                callable_storage_abi=callable_storage_abi,
+                elem_callable_abis=elem_callable_abis,
+                elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+                elem_ref_inner_callable_abis=elem_ref_inner_callable_abis,
             )
-            elem_abi = elem_callable_abis[index] if elem_callable_abis and index < len(elem_callable_abis) else None
-            elem_tuple_abis = (
-                elem_tuple_elem_callable_abis[index]
-                if elem_tuple_elem_callable_abis and index < len(elem_tuple_elem_callable_abis)
-                else None
-            )
-            elem_ref_inner_abi = (
-                elem_ref_inner_callable_abis[index]
-                if elem_ref_inner_callable_abis and index < len(elem_ref_inner_callable_abis)
-                else None
-            )
+            elem_storage_abi = elem_meta.get("callable_storage_abi")
+            elem_abi = elem_meta.get("callable_abi")
+            elem_tuple_abis = elem_meta.get("tuple_elem_callable_abis")
+            elem_ref_inner_abi = elem_meta.get("ref_inner_callable_abi")
             if isinstance(elem_type, HirFuncType) and (
                 elem_abi == "clean"
                 or (elem_storage_abi is not None and elem_storage_abi.kind == "callable")
             ):
-                elem_types.append(self._llvm_callable_type_for_abi(elem_type, clean=True))
+                elem_types.append(self._llvm_clean_callable_type(elem_type))
             elif (
                 isinstance(elem_type, (HirRefType, HirCrefType))
                 and elem_storage_abi is not None
@@ -447,7 +458,9 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
 
     def _llvm_type_for_mir_var(self, var) -> ll.Type:
         if isinstance(getattr(var, "type", None), HirFuncType):
-            return self._llvm_callable_type_for_abi(var.type, clean=self._callable_value_uses_clean_abi(var))
+            if not self._callable_value_uses_clean_abi(var):
+                self._reject_legacy_callable_value_generation("MIR callable value layout")
+            return self._llvm_clean_callable_type(var.type)
         if (
             isinstance(getattr(var, "type", None), (HirRefType, HirCrefType))
             and isinstance(getattr(var.type, "inner", None), HirFuncType)
@@ -465,6 +478,14 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             if isinstance(inner_type, ll.VoidType):
                 inner_type = self._int8
             return ll.PointerType(inner_type)
+        if (
+            getattr(var, "callable_storage_abi", None) is not None
+            and not isinstance(getattr(var, "type", None), HirUnresolvedType)
+        ):
+            return self._llvm_type_for_callable_storage_abi(
+                var.type,
+                getattr(var, "callable_storage_abi", None),
+            )
         if isinstance(getattr(var, "type", None), HirTupleType):
             return self._llvm_tuple_type_for_abi(
                 var.type,
@@ -538,14 +559,12 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             self._int1,
         ])
 
-    def _llvm_param_type(self, hir_type, *, clean_callable: bool | None = None) -> ll.Type:
+    def _llvm_param_type(self, hir_type) -> ll.Type:
         if isinstance(hir_type, HirFuncType):
-            if clean_callable is None:
-                raise TypeError(
-                    "callable parameter type requires explicit callable ABI; "
-                    "use _llvm_callable_type_for_abi(..., clean=...)"
-                )
-            llvm_type = self._llvm_callable_type_for_abi(hir_type, clean=clean_callable)
+            raise TypeError(
+                "callable parameter type requires an explicit named callable ABI helper; "
+                "use _llvm_clean_callable_type(...) or _llvm_legacy_callable_type(...)"
+            )
         else:
             llvm_type = self._llvm_type(hir_type)
         if isinstance(llvm_type, ll.VoidType):
@@ -601,7 +620,7 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
         if isinstance(hir_type, HirFuncType):
             raise TypeError(
                 "callable type requires explicit callable ABI; "
-                "use _llvm_callable_type_for_abi(..., clean=...)"
+                "use _llvm_clean_callable_type(...) or _llvm_legacy_callable_type(...)"
             )
         if isinstance(hir_type, HirTupleType):
             return self._llvm_tuple_type_for_abi(hir_type)
@@ -645,11 +664,6 @@ class LLVMTypeCodegenMixin(LLVMValueCodegenMixin):
             return ll.PointerType(self._llvm_type(HirUnresolvedType(name="dict.items.iterator.storage")))
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {"dict.values.view.storage", "dict.items.view.storage"}:
             return ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == _LEGACY_EXCEPTION_STATE_TYPE_NAME:
-            return ll.LiteralStructType([
-                self._int64,
-                self._llvm_type(HirUnresolvedType(name=EXCEPTION_OBJECT_TYPE_NAME)),
-            ])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_OBJECT_TYPE_NAME:
             return ll.LiteralStructType([self._llvm_type(field.type) for field in EXCEPTION_OBJECT_FIELDS])
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == EXCEPTION_RECORD_TYPE_NAME:

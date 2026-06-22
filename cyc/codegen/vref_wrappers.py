@@ -80,9 +80,21 @@ class VrefWrapperCodegenMixin:
         return (
             method.source_name or method.name,
             self._vref_receiver_key(method),
-            tuple(self._vref_type_key(param.type_annotation) for param in value_params),
+            tuple(self._vref_type_key(self._vref_param_declared_type(param)) for param in value_params),
             self._vref_type_key(method.return_type),
         )
+
+    def _vref_symbol_slot_key(self, method: HirFunction) -> tuple | None:
+        owner_name = self._method_owner_name(method)
+        source_name = method.source_name or method.name
+        matching_slots = [
+            candidate
+            for candidate in self._vref_protocol_interface_methods(owner_name)
+            if (candidate.source_name or candidate.name) == source_name
+        ]
+        if len(matching_slots) <= 1:
+            return None
+        return self._vref_interface_slot_key(method)
 
     def _vref_receiver_key(self, method: HirFunction) -> str:
         if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
@@ -197,6 +209,7 @@ class VrefWrapperCodegenMixin:
             owner_name=self._method_owner_name(interface_method),
             method_name=interface_method.name,
             clean=True,
+            slot_key=self._vref_symbol_slot_key(interface_method),
         )
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
@@ -234,7 +247,11 @@ class VrefWrapperCodegenMixin:
         args = [typed_obj]
         for idx, arg in enumerate(wrapper.args[1:1 + value_params]):
             target_type = real_fn.function_type.args[idx + 1]
-            source_type = interface_method.params[idx + 1].type_annotation if idx + 1 < len(interface_method.params) else None
+            source_type = (
+                self._vref_param_declared_type(interface_method.params[idx + 1])
+                if idx + 1 < len(interface_method.params)
+                else None
+            )
             args.append(self._coerce_vref_wrapper_arg(arg, source_type, target_type, f"{wrapper_name}_arg{idx}"))
         if len(args) < 1 + real_value_param_count:
             missing_params = actual_method.params[len(args):1 + real_value_param_count]
@@ -280,14 +297,11 @@ class VrefWrapperCodegenMixin:
     def _coerce_vref_wrapper_return(self, result: ll.Value, hir_type, target_type: ll.Type, name: str) -> ll.Value:
         if result.type == target_type:
             return result
-        if isinstance(hir_type, HirFuncType):
-            legacy_type = self._llvm_callable_type_for_abi(hir_type, clean=False)
-            clean_type = self._llvm_callable_type_for_abi(hir_type, clean=True)
-            if str(result.type) == str(legacy_type) and str(target_type) == str(clean_type):
-                raise TypeError(
-                    "legacy callable return value cannot be exposed through a clean vref wrapper; "
-                    "migrate the actual method return ABI to clean callable or reject this vref slot during lowering"
-                )
+        if self._is_legacy_callable_layout_to_clean_vref_boundary(result.type, hir_type, target_type):
+            raise TypeError(
+                "legacy callable return value cannot be exposed through a clean vref wrapper; "
+                "migrate the actual method return ABI to clean callable or reject this vref slot during lowering"
+            )
         return self._coerce_value_to_type(result, target_type)
 
     def _coerce_vref_wrapper_arg(self, arg: ll.Value, hir_type, target_type: ll.Type, name: str) -> ll.Value:
@@ -303,14 +317,11 @@ class VrefWrapperCodegenMixin:
             slot = self._builder.alloca(value_type, name=f"{name}_slot")
             self._builder.store(value, slot)
             return slot
-        if isinstance(hir_type, HirFuncType):
-            legacy_type = self._llvm_callable_type_for_abi(hir_type, clean=False)
-            clean_type = self._llvm_callable_type_for_abi(hir_type, clean=True)
-            if str(arg.type) == str(legacy_type) and str(target_type) == str(clean_type):
-                raise TypeError(
-                    "legacy callable argument cannot be passed through a clean vref wrapper to a clean actual method; "
-                    "migrate the vref caller/slot to clean ABI or reject this boundary during lowering"
-                )
+        if self._is_legacy_callable_layout_to_clean_vref_boundary(arg.type, hir_type, target_type):
+            raise TypeError(
+                "legacy callable argument cannot be passed through a clean vref wrapper to a clean actual method; "
+                "migrate the vref caller/slot to clean ABI or reject this boundary during lowering"
+            )
         if isinstance(hir_type, HirTupleType):
             converted = self._coerce_vref_tuple_wrapper_arg(arg, hir_type, target_type, name)
             if converted is not None:
@@ -334,15 +345,16 @@ class VrefWrapperCodegenMixin:
             elem_value = self._builder.extract_value(arg, index, name=f"{name}_tuple_elem{index}")
             target_elem_type = target_type.elements[index]
             converted = elem_value
-            if isinstance(elem_hir_type, HirFuncType):
-                legacy_type = self._llvm_callable_type_for_abi(elem_hir_type, clean=False)
-                clean_type = self._llvm_callable_type_for_abi(elem_hir_type, clean=True)
-                if str(elem_value.type) == str(legacy_type) and str(target_elem_type) == str(clean_type):
-                    raise TypeError(
-                        "legacy callable tuple element cannot be passed through a clean vref wrapper to a clean actual method; "
-                        "migrate the vref caller/slot to clean ABI or reject this boundary during lowering"
-                    )
-            elif isinstance(elem_hir_type, HirTupleType):
+            if self._is_legacy_callable_layout_to_clean_vref_boundary(
+                elem_value.type,
+                elem_hir_type,
+                target_elem_type,
+            ):
+                raise TypeError(
+                    "legacy callable tuple element cannot be passed through a clean vref wrapper to a clean actual method; "
+                    "migrate the vref caller/slot to clean ABI or reject this boundary during lowering"
+                )
+            if isinstance(elem_hir_type, HirTupleType):
                 nested = self._coerce_vref_tuple_wrapper_arg(
                     elem_value,
                     elem_hir_type,
@@ -358,6 +370,21 @@ class VrefWrapperCodegenMixin:
             value = self._builder.insert_value(value, converted, index, name=f"{name}_tuple_coerced{index}")
         return value if changed else None
 
+    def _is_legacy_callable_layout_to_clean_vref_boundary(
+        self,
+        value_type: ll.Type,
+        hir_type,
+        target_type: ll.Type,
+    ) -> bool:
+        if not isinstance(hir_type, HirFuncType):
+            return False
+        legacy_type = self._legacy_callable_type_for_clean_vref_rejection(hir_type)
+        clean_type = self._llvm_clean_callable_type(hir_type)
+        return str(value_type) == str(legacy_type) and str(target_type) == str(clean_type)
+
+    def _legacy_callable_type_for_clean_vref_rejection(self, hir_type: HirFuncType) -> ll.Type:
+        return self._llvm_legacy_callable_type(hir_type)
+
     def _vref_unimplemented_stub(self, actual_name: str, interface_method: HirFunction) -> ll.Value:
         owner = self._method_owner_name(interface_method)
         source = interface_method.source_name or interface_method.name
@@ -367,6 +394,7 @@ class VrefWrapperCodegenMixin:
             source_name=source,
             method_name=interface_method.name,
             clean=True,
+            slot_key=self._vref_symbol_slot_key(interface_method),
         )
         existing = self._func_cache.get(name)
         if existing is not None:
@@ -417,7 +445,12 @@ class VrefWrapperCodegenMixin:
             ret_type = self._llvm_clean_signature_type(method.return_type)
         params = [ll.PointerType(self._int8)]
         for index, param in enumerate(method.params[1:], start=1):
-            params.append(self._vref_wrapper_param_type(method, param.type_annotation, clean=True, param_index=index))
+            params.append(self._vref_wrapper_param_type(
+                method,
+                self._vref_param_declared_type(param),
+                clean=True,
+                param_index=index,
+            ))
         return ll.FunctionType(ret_type, params)
 
     def _vref_wrapper_param_type(
@@ -433,7 +466,7 @@ class VrefWrapperCodegenMixin:
             and isinstance(param_type, HirFuncType)
             and param_index in (getattr(method, "_vref_clean_callable_param_indices", None) or set())
         ):
-            return self._llvm_callable_type_for_abi(param_type, clean=True)
+            return self._llvm_clean_callable_type(param_type)
         if clean:
             storage_abi = clean_callable_storage_abi_for_type(param_type)
             if storage_abi is not None:
@@ -502,7 +535,9 @@ class VrefWrapperCodegenMixin:
         runtime_params = runtime_method.params[1:] if runtime_method.params and runtime_method.params[0].name == "self" else runtime_method.params
         interface_params = interface_method.params[1:] if interface_method.params and interface_method.params[0].name == "self" else interface_method.params
         for runtime_param, interface_param in zip(runtime_params, interface_params):
-            if self._vref_type_key(runtime_param.type_annotation) != self._vref_type_key(interface_param.type_annotation):
+            if self._vref_type_key(self._vref_param_declared_type(runtime_param)) != self._vref_type_key(
+                self._vref_param_declared_type(interface_param)
+            ):
                 return False
         return self._vref_type_key(runtime_method.return_type) == self._vref_type_key(interface_method.return_type)
 
@@ -546,7 +581,10 @@ class VrefWrapperCodegenMixin:
         if len(interface_params) > len(actual_params):
             return False
         for actual, expected in zip(actual_params, interface_params):
-            if not self._vref_param_type_matches(actual.type_annotation, expected.type_annotation):
+            if not self._vref_param_type_matches(
+                self._vref_param_declared_type(actual),
+                self._vref_param_declared_type(expected),
+            ):
                 return False
         for actual in actual_params[len(interface_params):]:
             if actual.default is None:
@@ -557,6 +595,9 @@ class VrefWrapperCodegenMixin:
         if method.params and method.params[0].name == "self":
             return method.params[1:]
         return method.params
+
+    def _vref_param_declared_type(self, param):
+        return param.type_annotation or getattr(param, "resolved_type", None)
 
     def _vref_param_type_matches(self, actual, expected) -> bool:
         if actual is None or expected is None:

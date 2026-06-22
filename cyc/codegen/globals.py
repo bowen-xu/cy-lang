@@ -21,10 +21,12 @@ class GlobalCodegenMixin:
             return
 
         if isinstance(global_var.type, HirFuncType):
-            llvm_type = self._llvm_callable_type_for_abi(
-                global_var.type,
-                clean=global_var.callable_abi == "clean",
-            )
+            if not self._callable_metadata_uses_clean_abi(
+                callable_abi=global_var.callable_abi,
+                callable_storage_abi=getattr(global_var, "callable_storage_abi", None),
+            ):
+                self._reject_legacy_callable_value_generation("global callable declaration")
+            llvm_type = self._llvm_clean_callable_type(global_var.type)
         elif getattr(global_var, "callable_storage_abi", None) is not None:
             llvm_type = self._llvm_type_for_callable_storage_abi(
                 global_var.type,

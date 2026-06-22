@@ -9,7 +9,7 @@ from cyc.codegen.callable_storage_meta import bind_set_metadata_from_meta
 from cyc.codegen.callable_storage_meta import projected_set_element_fields
 from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
-from cyc.hir.nodes import HirFuncType, HirSetType, HirTupleType
+from cyc.hir.nodes import HirArrayType, HirFuncType, HirSetType, HirTupleType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
@@ -38,13 +38,7 @@ class SetContainerCodegenMixin:
             elem_storage_abi = set_element_callable_storage_abi(meta)
             elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_callable_abis")
             elem_tuple_elem_tuple_elem_callable_abis = meta.get("elem_tuple_elem_tuple_elem_callable_abis")
-            elem_type = self._llvm_set_elem_type(
-                meta.get("elem_type"),
-                callable_storage_abi=elem_storage_abi,
-                clean_callable=elem_callable_clean,
-                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-            )
+            elem_type = self._llvm_set_elem_type_from_meta(meta)
             create = self._llvm_module.get_global("cy_set_create")
             hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(
                 meta.get("elem_type"),
@@ -143,13 +137,7 @@ class SetContainerCodegenMixin:
             self._emit_set_add(
                 set_ptr,
                 value,
-                self._llvm_set_elem_type(
-                    meta.get("elem_type"),
-                    callable_storage_abi=elem_storage_abi,
-                    clean_callable=elem_callable_clean,
-                    tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                    tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-                ),
+                self._llvm_set_elem_type_from_meta(meta),
             )
             return True
 
@@ -159,13 +147,7 @@ class SetContainerCodegenMixin:
             fn = self._llvm_module.get_global("cy_set_elem_ref")
             raw = self._builder.call(fn, [set_ptr, idx], name="set_elem_raw")
             elem_storage_abi = set_element_callable_storage_abi(meta)
-            elem_ptr_type = ll.PointerType(self._llvm_set_elem_type(
-                meta.get("elem_type"),
-                callable_storage_abi=elem_storage_abi,
-                clean_callable=meta.get("elem_callable_abi") == "clean",
-                tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
-                tuple_elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
-            ))
+            elem_ptr_type = ll.PointerType(self._llvm_set_elem_type_from_meta(meta))
             self._bind_set_element_metadata_from_meta(instr.dest, meta, elem_storage_abi)
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, elem_ptr_type, name=instr.dest.name.strip("%")))
             return True
@@ -175,13 +157,7 @@ class SetContainerCodegenMixin:
             value = self._get_operand(MirOperand(kind="var", value=meta.get("value")))
             value_ptr = self._emit_temp_ptr(
                 value,
-                self._llvm_set_elem_type(
-                    meta.get("elem_type"),
-                    callable_storage_abi=set_element_callable_storage_abi(meta),
-                    clean_callable=meta.get("elem_callable_abi") == "clean",
-                    tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
-                    tuple_elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
-                ),
+                self._llvm_set_elem_type_from_meta(meta),
                 "set_contains_value",
             )
             fn = self._llvm_module.get_global("cy_set_contains")
@@ -194,13 +170,7 @@ class SetContainerCodegenMixin:
             value = self._get_operand(MirOperand(kind="var", value=meta.get("value")))
             value_ptr = self._emit_temp_ptr(
                 value,
-                self._llvm_set_elem_type(
-                    meta.get("elem_type"),
-                    callable_storage_abi=set_element_callable_storage_abi(meta),
-                    clean_callable=meta.get("elem_callable_abi") == "clean",
-                    tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
-                    tuple_elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
-                ),
+                self._llvm_set_elem_type_from_meta(meta),
                 "set_remove_value",
             )
             fn = self._llvm_module.get_global("cy_set_remove")
@@ -238,9 +208,9 @@ class SetContainerCodegenMixin:
     ) -> ll.Type:
         if isinstance(hir_type, HirFuncType) and (
             clean_callable
-            or (callable_storage_abi is not None and callable_storage_abi.kind == "callable")
+            or self._callable_metadata_uses_clean_abi(callable_storage_abi=callable_storage_abi)
         ):
-            return self._llvm_callable_type_for_abi(hir_type, clean=True)
+            return self._llvm_clean_callable_type(hir_type)
         if isinstance(hir_type, HirTupleType) and (
             tuple_elem_callable_abis is not None
             or tuple_elem_tuple_elem_callable_abis is not None
@@ -253,7 +223,27 @@ class SetContainerCodegenMixin:
                 elem_callable_abis=tuple_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             )
+        if (
+            isinstance(hir_type, HirArrayType)
+            and callable_storage_abi is not None
+            and callable_storage_abi.kind == "array"
+        ):
+            return self._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
         return self._llvm_type(hir_type)
+
+    def _set_element_type_metadata(self, meta: dict) -> dict[str, object]:
+        return {
+            "callable_storage_abi": set_element_callable_storage_abi(meta),
+            "clean_callable": meta.get("elem_callable_abi") == "clean",
+            "tuple_elem_callable_abis": meta.get("elem_tuple_elem_callable_abis"),
+            "tuple_elem_tuple_elem_callable_abis": meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
+        }
+
+    def _llvm_set_elem_type_from_meta(self, meta: dict) -> ll.Type:
+        return self._llvm_set_elem_type(
+            meta.get("elem_type"),
+            **self._set_element_type_metadata(meta),
+        )
 
     def _emit_set_add(self, set_ptr: ll.Value, value: ll.Value, elem_type: ll.Type) -> None:
         value_ptr = self._emit_temp_ptr(value, elem_type, "set_add_value")

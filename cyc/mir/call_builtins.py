@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import *
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
 
@@ -212,7 +213,7 @@ class BuiltinCallLoweringMixin:
         ))
 
         array_expr = expr.args[0]
-        if self._is_lowerable_lvalue_expr(array_expr):
+        if self._is_lowerable_lvalue_expr(array_expr) or self._is_ref_array_iterator_source_expr(array_expr):
             array_var = self._lower_lvalue_addr(array_expr)
         else:
             array_var, _ = self._lower_expr(array_expr)
@@ -221,10 +222,11 @@ class BuiltinCallLoweringMixin:
                 self._array_iterator_array_type(expr.resolved_type),
                 "array_iter_source",
             )
-        self._copy_callable_storage_abi(iterator_var, array_var)
+        array_type = self._array_iterator_array_type(expr.resolved_type)
+        self._apply_array_iterator_source_callable_storage_abi(iterator_var, array_var, array_type)
 
         array_slot = self._array_iterator_array_slot(iterator_var, expr.resolved_type)
-        self._copy_callable_storage_abi(array_slot, array_var)
+        self._apply_array_iterator_source_callable_storage_abi(array_slot, array_var, array_type)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind='var', value=array_var),
@@ -239,6 +241,34 @@ class BuiltinCallLoweringMixin:
             rhs=MirOperand(kind='var', value=index_slot),
         ))
         return iterator_var, expr.resolved_type
+
+    def _is_ref_array_iterator_source_expr(self, expr: HirExpression) -> bool:
+        if not isinstance(expr, HirCall) or expr.args or expr.kwargs:
+            return False
+        callee_type = self._canonical_type(getattr(expr.callee, "resolved_type", None))
+        result_type = self._canonical_type(getattr(expr, "resolved_type", None))
+        return (
+            isinstance(callee_type, (HirRefType, HirCrefType))
+            and isinstance(result_type, HirArrayType)
+        )
+
+    def _apply_array_iterator_source_callable_storage_abi(self, target: MirVar, source: MirVar, array_type) -> None:
+        source_type = self._canonical_type(getattr(source, "type", None))
+        ref_inner_abi = getattr(source, "ref_inner_callable_storage_abi", None)
+        callable_storage_abi = (
+            ref_inner_abi
+            if isinstance(source_type, (HirRefType, HirCrefType)) and ref_inner_abi is not None
+            else getattr(source, "callable_storage_abi", None) or ref_inner_abi
+        )
+        if callable_storage_abi is None:
+            self._copy_callable_storage_abi(target, source)
+            return
+        target.callable_storage_abi = callable_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            target,
+            array_type,
+            project_callable_storage_fields_for_abi(callable_storage_abi),
+        )
 
     def _array_iterator_storage_type(self, iterator_type):
         storage_type = HirUnresolvedType(name="array.iterator.storage")

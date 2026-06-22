@@ -45,6 +45,7 @@ class VariableInferenceMixin:
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
         self._mark_destructor_local_constructor_receiver(decl)
+        self._mark_destructor_self_ref_receiver(decl)
         self._invalidate_match_narrowing_for_var_redefinition(decl)
 
     def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl) -> None:
@@ -125,6 +126,7 @@ class VariableInferenceMixin:
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
         self._mark_destructor_local_constructor_receiver(decl)
+        self._mark_destructor_self_ref_receiver(decl)
 
     def _mark_destructor_local_constructor_receiver(self, decl: HirVarDecl) -> None:
         receivers = getattr(self, "_destructor_local_constructor_receivers", set())
@@ -133,6 +135,13 @@ class VariableInferenceMixin:
         if not self._current_function_is_destructor():
             return
         initializer = decl.initializer
+        if isinstance(initializer, HirNameRef):
+            if initializer.name in receivers:
+                receivers.add(decl.name)
+                return
+        if self._destructor_expr_is_safe_local_constructor_field_receiver(initializer, receivers):
+            receivers.add(decl.name)
+            return
         if not isinstance(initializer, HirCall):
             return
         ctor = getattr(initializer, "resolved_ctor", None)
@@ -144,6 +153,23 @@ class VariableInferenceMixin:
                 receivers.add(decl.name)
             return
         if self._destructor_constructor_call_is_static_no_unwind(target_class, ctor):
+            receivers.add(decl.name)
+
+    def _mark_destructor_self_ref_receiver(self, decl: HirVarDecl) -> None:
+        receivers = getattr(self, "_destructor_self_ref_receivers", set())
+        receivers.discard(decl.name)
+        self._destructor_self_ref_receivers = receivers
+        if not self._current_function_is_destructor():
+            return
+        initializer = decl.initializer
+        if isinstance(initializer, HirNameRef) and initializer.name in receivers:
+            receivers.add(decl.name)
+            return
+        if (
+            isinstance(initializer, (HirRefExpr, HirCrefExpr))
+            and isinstance(initializer.target, HirNameRef)
+            and initializer.target.name == "self"
+        ):
             receivers.add(decl.name)
 
     def _check_untyped_empty_container_initializer(self, decl: HirVarDecl) -> None:

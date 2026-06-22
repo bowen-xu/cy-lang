@@ -51,8 +51,8 @@ class ContainsCallLoweringMixin:
             meta = {
                 "elem_type": collection_type.inner,
                 "value": needle_var,
-                "callable_storage_abi": set_callable_storage_abi,
                 **self._project_set_element_callable_metadata(obj_var, set_callable_storage_abi),
+                "callable_storage_abi": set_callable_storage_abi,
             }
 
         self._current_block.instructions.append(MirInstr(

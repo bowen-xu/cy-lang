@@ -10,6 +10,7 @@ from cyc.codegen.callable_storage_meta import bind_list_element_metadata_from_me
 from cyc.codegen.callable_storage_meta import bind_list_metadata_from_meta
 from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import projected_list_element_fields
+from cyc.codegen.callable_storage_meta import ref_inner_callable_storage_abi
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.hir.nodes import HirArrayType, HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType
 from cyc.hir.type_normalization import is_variant_family_type
@@ -52,13 +53,7 @@ class ListContainerCodegenMixin:
             elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
             elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
             elem_storage_abi = list_element_callable_storage_abi(meta)
-            llvm_elem_type = self._llvm_list_elem_type(
-                elem_type,
-                callable_storage_abi=elem_storage_abi,
-                clean_callable=elem_callable_clean,
-                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-            )
+            llvm_elem_type = self._llvm_list_elem_type_from_meta(meta)
             create = self._llvm_module.get_global("cy_list_create")
             list_ptr = self._builder.call(create, [
                 ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
@@ -135,13 +130,7 @@ class ListContainerCodegenMixin:
             elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
             elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
             elem_storage_abi = list_element_callable_storage_abi(meta)
-            llvm_elem_type = self._llvm_list_elem_type(
-                elem_type,
-                callable_storage_abi=elem_storage_abi,
-                clean_callable=elem_callable_clean,
-                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-            )
+            llvm_elem_type = self._llvm_list_elem_type_from_meta(meta)
             value = self._retain_value_for_container_boundary(
                 value,
                 elem_type,
@@ -169,13 +158,7 @@ class ListContainerCodegenMixin:
             fn = self._llvm_module.get_global("cy_list_get_ref")
             raw = self._builder.call(fn, [list_ptr, idx], name="list_elem_raw")
             elem_ptr_type = ll.PointerType(
-                self._llvm_list_elem_type(
-                    meta.get("elem_type"),
-                    callable_storage_abi=list_element_callable_storage_abi(meta),
-                    clean_callable=meta.get("elem_callable_abi") == "clean",
-                    tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
-                    tuple_elem_tuple_elem_callable_abis=meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
-                )
+                self._llvm_list_elem_type_from_meta(meta)
             )
             self._bind_list_element_metadata_from_meta(instr.dest, meta)
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, elem_ptr_type, name=instr.dest.name.strip("%")))
@@ -202,13 +185,7 @@ class ListContainerCodegenMixin:
             elem_dict_value_tuple_elem_tuple_elem_callable_abis = meta.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
             elem_dict_value_tuple_elem_dict_value_callable_abis = meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
             elem_storage_abi = list_element_callable_storage_abi(meta)
-            llvm_elem_type = self._llvm_list_elem_type(
-                elem_type,
-                callable_storage_abi=elem_storage_abi,
-                clean_callable=elem_callable_clean,
-                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-            )
+            llvm_elem_type = self._llvm_list_elem_type_from_meta(meta)
             create = self._llvm_module.get_global("cy_list_create")
             result = self._builder.call(create, [
                 ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
@@ -410,22 +387,26 @@ class ListContainerCodegenMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
+        ref_inner_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
     ) -> ll.Type:
+        ref_child_abi = ref_inner_callable_storage_abi(callable_storage_abi)
         if isinstance(hir_type, HirFuncType) and (
             clean_callable
-            or (callable_storage_abi is not None and callable_storage_abi.kind == "callable")
+            or self._callable_metadata_uses_clean_abi(callable_storage_abi=callable_storage_abi)
         ):
             return self._llvm_clean_callable_type(hir_type)
         if (
             isinstance(hir_type, (HirRefType, HirCrefType))
             and isinstance(getattr(hir_type, "inner", None), HirFuncType)
-            and callable_storage_abi is not None
-            and callable_storage_abi.kind == "ref"
-            and bool(callable_storage_abi.children)
-            and callable_storage_abi.children[0] is not None
-            and callable_storage_abi.children[0].kind == "callable"
+            and (
+                ref_inner_callable_abi == "clean"
+                or (
+                    ref_child_abi is not None
+                    and ref_child_abi.kind == "callable"
+                )
+            )
         ):
             return ll.PointerType(self._llvm_clean_callable_type(hir_type.inner))
         if isinstance(hir_type, HirTupleType) and (
@@ -439,7 +420,28 @@ class ListContainerCodegenMixin:
                 elem_callable_abis=tuple_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             )
+        if (
+            isinstance(hir_type, HirArrayType)
+            and callable_storage_abi is not None
+            and callable_storage_abi.kind == "array"
+        ):
+            return self._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
         return self._llvm_type(hir_type)
+
+    def _list_element_type_metadata(self, meta: dict) -> dict[str, object]:
+        return {
+            "callable_storage_abi": list_element_callable_storage_abi(meta),
+            "clean_callable": meta.get("elem_callable_abi") == "clean",
+            "ref_inner_callable_abi": meta.get("elem_ref_inner_callable_abi"),
+            "tuple_elem_callable_abis": meta.get("elem_tuple_elem_callable_abis"),
+            "tuple_elem_tuple_elem_callable_abis": meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
+        }
+
+    def _llvm_list_elem_type_from_meta(self, meta: dict) -> ll.Type:
+        return self._llvm_list_elem_type(
+            meta.get("elem_type"),
+            **self._list_element_type_metadata(meta),
+        )
 
     def _retain_value_for_container_boundary(
         self,
@@ -466,15 +468,19 @@ class ListContainerCodegenMixin:
             {"callable_storage_abi": callable_storage_abi}
         ) if callable_storage_abi is not None else {}
         if isinstance(hir_type, HirFuncType):
+            clean = clean_callable or self._callable_metadata_uses_clean_abi(
+                callable_abi=projected.get("callable_abi"),
+                callable_storage_abi=callable_storage_abi,
+            )
+            if not clean:
+                self._reject_legacy_callable_value_generation("list callable element retain")
             if bool(getattr(source_var, "_callable_env_owned", False)):
                 source_var._callable_env_moved = True
                 return value
             return self._emit_callable_copy_value(
                 value,
                 hir_type,
-                clean=clean_callable
-                or projected.get("callable_abi") == "clean"
-                or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
+                clean=True,
             )
         if isinstance(hir_type, HirListType):
             nested_elem_callable_abi = None
@@ -653,6 +659,8 @@ class ListContainerCodegenMixin:
             size = size.value
         child_abi = array_element_callable_storage_abi(array_type, callable_storage_abi)
         llvm_array_type = self._llvm_type_for_callable_storage_abi(array_type, callable_storage_abi) if callable_storage_abi is not None else self._llvm_type(array_type)
+        if getattr(getattr(value, "type", None), "pointee", None) == llvm_array_type:
+            value = self._builder.load(value, name="array_retain_load")
         result = ll.Constant(llvm_array_type, None)
         for index in range(int(size)):
             element = self._builder.extract_value(value, index, name=f"array_retain_elem_{index}")

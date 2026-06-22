@@ -2842,6 +2842,210 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
+    def test_dependency_source_import_module_global_init_runs_before_main(self):
+        source = textwrap.dedent("""
+            from dep import released
+
+            def main() -> int64:
+                return released
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            released: int64 = 0
+
+            class Box:
+                def __init__(self):
+                    global released
+                    released = 17
+
+                def __del__(self):
+                    global released
+                    released = released + 1
+
+            global_box: Box = Box()
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            main_ir = compile_file(
+                path,
+                search_paths=[tmpdir, ROOT],
+                externalize_imported_dependencies=True,
+            )
+            dep_ir = compile_file(
+                dep_path,
+                search_paths=[tmpdir, ROOT],
+            )
+
+        self.assertEqual(run_result.returncode, 17, run_result.stderr)
+        dep_init_ir = ir_function(dep_ir, "__cy_module_init")
+        dep_fini_ir = ir_function(dep_ir, "__cy_module_fini")
+        self.assertIn('@"dep__released" = external global i64', main_ir)
+        self.assertIn('define void @"__cy_module_init"() personality', dep_init_ir)
+        self.assertIn('invoke void @"Box____init__"', dep_init_ir)
+        self.assertIn("module_global_ctor_cleanup_landing", dep_init_ir)
+        self.assertIn("resume {i8*, i32}", dep_init_ir)
+        self.assertIn('define void @"__cy_module_fini"()', dep_fini_ir)
+        self.assertIn('call void @"Box____del__"', dep_fini_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", dep_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertNotIn("call_exc_flag", dep_ir)
+
+    def test_dependency_source_import_module_global_fini_exception_uses_clean_abi(self):
+        source = textwrap.dedent("""
+            from dep import Box
+
+            def main() -> int64:
+                return 0
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            class Box:
+                def __init__(self):
+                    pass
+
+                def __del__(self):
+                    raise RuntimeError("module fini ran")
+
+            global_box: Box = Box()
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            main_ir = compile_file(
+                path,
+                search_paths=[tmpdir, ROOT],
+                externalize_imported_dependencies=True,
+            )
+            dep_ir = compile_file(
+                dep_path,
+                search_paths=[tmpdir, ROOT],
+            )
+
+        self.assertNotEqual(run_result.returncode, 0)
+        dep_fini_ir = ir_function(dep_ir, "__cy_module_fini")
+        self.assertIn('define void @"__cy_module_fini"()', dep_fini_ir)
+        self.assertIn('call void @"Box____del__"', dep_fini_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", dep_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertNotIn("call_exc_flag", dep_ir)
+
+    def test_dependency_source_import_module_global_init_rolls_back_constructed_globals(self):
+        source = textwrap.dedent("""
+            from dep import released
+
+            def main() -> int64:
+                return released
+        """).lstrip()
+        dependency_source = textwrap.dedent("""
+            released: int64 = 0
+
+            class Box:
+                value: int64
+
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global released
+                    released = released + self.value
+
+            class Fails:
+                def __init__(self):
+                    raise RuntimeError("boom")
+
+            first: Box = Box(41)
+            second: Fails = Fails()
+        """).lstrip()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            dep_path = os.path.join(tmpdir, "dep.cy")
+            output = os.path.join(tmpdir, "case")
+            with open(path, "w") as f:
+                f.write(source)
+            with open(dep_path, "w") as f:
+                f.write(dependency_source)
+
+            build_result = subprocess.run(
+                [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(build_result.returncode, 0, build_result.stderr)
+            run_result = subprocess.run(
+                [output],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            main_ir = compile_file(
+                path,
+                search_paths=[tmpdir, ROOT],
+                externalize_imported_dependencies=True,
+            )
+            dep_ir = compile_file(
+                dep_path,
+                search_paths=[tmpdir, ROOT],
+            )
+
+        self.assertNotEqual(run_result.returncode, 0)
+        dep_init_ir = ir_function(dep_ir, "__cy_module_init")
+        self.assertIn('define void @"__cy_module_init"() personality', dep_init_ir)
+        self.assertIn('invoke void @"Box____init__"', dep_init_ir)
+        self.assertIn('invoke void @"Fails____init__"', dep_init_ir)
+        self.assertIn("module_global_ctor_cleanup_landing", dep_init_ir)
+        self.assertIn('call void @"Box____del__"', dep_init_ir)
+        self.assertIn("resume {i8*, i32}", dep_init_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", dep_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertNotIn("call_exc_flag", dep_ir)
+
     def test_externalized_import_class_return_runs_dependency_destructor_cleanup(self):
         source = textwrap.dedent("""
             from dep import Box, make, released
@@ -3264,6 +3468,279 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
+    def test_externalized_import_list_tuple_class_parameter_runs_dependency_value_destructor_cleanup(self):
+        modes = [
+            ("normal", "return 0", "consume(make_list(41))\nreturn released", False),
+            (
+                "unwind",
+                "fail()\nreturn 0",
+                "try:\n    consume(make_list(41))\nexcept RuntimeError:\n    return released\nreturn 0",
+                True,
+            ),
+        ]
+        dependency_source = textwrap.dedent("""
+            released: int64 = 0
+
+            class Box:
+                value: int64
+
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global released
+                    released = released + self.value
+
+            def make_list(value: int64) -> list[tuple[Box]]:
+                return [(Box(value),)]
+        """).lstrip()
+
+        for mode_name, consume_body, main_body, expect_cleanup_landing in modes:
+            with self.subTest(mode=mode_name):
+                source = (
+                    "from dep import Box, make_list, released\n\n"
+                    "def fail() -> int64:\n"
+                    "    raise RuntimeError(\"boom\")\n"
+                    "    return 0\n\n"
+                    "def consume(values: list[tuple[Box]]) -> int64:\n"
+                    f"{textwrap.indent(consume_body, '    ')}\n\n"
+                    "def main() -> int64:\n"
+                    f"{textwrap.indent(main_body, '    ')}\n"
+                )
+
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    path = os.path.join(tmpdir, "case.cy")
+                    dep_path = os.path.join(tmpdir, "dep.cy")
+                    output = os.path.join(tmpdir, "case")
+                    with open(path, "w") as f:
+                        f.write(source)
+                    with open(dep_path, "w") as f:
+                        f.write(dependency_source)
+
+                    build_result = subprocess.run(
+                        [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(build_result.returncode, 0, build_result.stderr)
+                    run_result = subprocess.run(
+                        [output],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    main_ir = compile_file(
+                        path,
+                        search_paths=[tmpdir, ROOT],
+                        externalize_imported_dependencies=True,
+                    )
+
+                self.assertEqual(run_result.returncode, 82, run_result.stderr)
+                consume_ir = ir_function(main_ir, "consume")
+                main_function_ir = ir_function(main_ir, "main")
+                self.assertIn('declare i8* @"dep__make_list"', main_ir)
+                self.assertIn('declare void @"dep__Box____del__"', main_ir)
+                self.assertNotIn('define i8* @"dep__make_list"', main_ir)
+                self.assertNotIn('define void @"dep__Box____del__"', main_ir)
+                self.assertIn('__cy_tuple_dtor_', consume_ir)
+                self.assertIn('call void @"cy_list_free"', consume_ir)
+                self.assertIn('call void @"dep__Box____del__"', main_ir)
+                if expect_cleanup_landing:
+                    self.assertIn('invoke i64 @"fail"', consume_ir)
+                    self.assertIn("function_cleanup_landing", consume_ir)
+                self.assertNotIn("call_exception_cleanup", main_function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", main_ir)
+                self.assertNotIn("call_exc_flag", main_ir)
+
+    def test_externalized_import_array_list_class_return_runs_dependency_value_destructor_cleanup(self):
+        modes = [
+            (
+                "normal",
+                """
+                    def scope() -> int64:
+                        values = make_array(41)
+                        return 0
+
+                    def main() -> int64:
+                        scope()
+                        return released
+                """,
+                False,
+            ),
+            (
+                "unwind",
+                """
+                    def fail() -> int64:
+                        raise RuntimeError("boom")
+                        return 0
+
+                    def scope() -> int64:
+                        values = make_array(41)
+                        fail()
+                        return 0
+
+                    def main() -> int64:
+                        try:
+                            scope()
+                        except RuntimeError:
+                            return released
+                        return 0
+                """,
+                True,
+            ),
+        ]
+        dependency_source = textwrap.dedent("""
+            released: int64 = 0
+
+            class Box:
+                value: int64
+
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global released
+                    released = released + self.value
+
+            def make_array(value: int64) -> array[list[Box], 1]:
+                return array[list[Box], 1]([[Box(value)]])
+        """).lstrip()
+
+        for mode_name, mode_source, expects_unwind_cleanup in modes:
+            with self.subTest(mode=mode_name):
+                source = "from dep import Box, make_array, released\n\n" + textwrap.dedent(mode_source).lstrip()
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    path = os.path.join(tmpdir, "case.cy")
+                    dep_path = os.path.join(tmpdir, "dep.cy")
+                    output = os.path.join(tmpdir, "case")
+                    with open(path, "w") as f:
+                        f.write(source)
+                    with open(dep_path, "w") as f:
+                        f.write(dependency_source)
+
+                    build_result = subprocess.run(
+                        [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(build_result.returncode, 0, build_result.stderr)
+                    run_result = subprocess.run(
+                        [output],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    main_ir = compile_file(
+                        path,
+                        search_paths=[tmpdir, ROOT],
+                        externalize_imported_dependencies=True,
+                    )
+
+                self.assertEqual(run_result.returncode, 82, run_result.stderr)
+                scope_ir = ir_function(main_ir, "scope")
+                self.assertIn('declare [1 x i8*] @"dep__make_array"', main_ir)
+                self.assertIn('declare void @"dep__Box____del__"', main_ir)
+                self.assertNotIn('define [1 x i8*] @"dep__make_array"', main_ir)
+                self.assertNotIn('define void @"dep__Box____del__"', main_ir)
+                self.assertIn('call void @"cy_list_free"', scope_ir)
+                self.assertIn('call void @"dep__Box____del__"', main_ir)
+                if expects_unwind_cleanup:
+                    self.assertIn('invoke i64 @"fail"', scope_ir)
+                    self.assertIn("function_cleanup_landing", scope_ir)
+                self.assertNotIn("__cy_legacy_exc_state", main_ir)
+                self.assertNotIn("call_exc_flag", main_ir)
+
+    def test_externalized_import_array_list_class_parameter_runs_dependency_value_destructor_cleanup(self):
+        modes = [
+            ("normal", "return 0", "consume(make_array(41))\nreturn released", False),
+            (
+                "unwind",
+                "fail()\nreturn 0",
+                "try:\n    consume(make_array(41))\nexcept RuntimeError:\n    return released\nreturn 0",
+                True,
+            ),
+        ]
+        dependency_source = textwrap.dedent("""
+            released: int64 = 0
+
+            class Box:
+                value: int64
+
+                def __init__(self, value: int64):
+                    self.value = value
+
+                def __del__(self):
+                    global released
+                    released = released + self.value
+
+            def make_array(value: int64) -> array[list[Box], 1]:
+                return array[list[Box], 1]([[Box(value)]])
+        """).lstrip()
+
+        for mode_name, consume_body, main_body, expect_cleanup_landing in modes:
+            with self.subTest(mode=mode_name):
+                consume_body_src = textwrap.indent(consume_body, "    ")
+                main_body_src = textwrap.indent(main_body, "    ")
+                source = (
+                    "from dep import Box, make_array, released\n\n"
+                    "def fail() -> int64:\n"
+                    "    raise RuntimeError(\"boom\")\n"
+                    "    return 0\n\n"
+                    "def consume(value: array[list[Box], 1]) -> int64:\n"
+                    f"{consume_body_src}\n\n"
+                    "def main() -> int64:\n"
+                    f"{main_body_src}\n"
+                )
+
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    path = os.path.join(tmpdir, "case.cy")
+                    dep_path = os.path.join(tmpdir, "dep.cy")
+                    output = os.path.join(tmpdir, "case")
+                    with open(path, "w") as f:
+                        f.write(source)
+                    with open(dep_path, "w") as f:
+                        f.write(dependency_source)
+
+                    build_result = subprocess.run(
+                        [CY, "build", "-O0", "--dependency-source-imports", path, "-o", output],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(build_result.returncode, 0, build_result.stderr)
+                    run_result = subprocess.run(
+                        [output],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    main_ir = compile_file(
+                        path,
+                        search_paths=[tmpdir, ROOT],
+                        externalize_imported_dependencies=True,
+                    )
+
+                self.assertEqual(run_result.returncode, 82, run_result.stderr)
+                consume_ir = ir_function(main_ir, "consume")
+                main_function_ir = ir_function(main_ir, "main")
+                self.assertIn('declare [1 x i8*] @"dep__make_array"', main_ir)
+                self.assertIn('declare void @"dep__Box____del__"', main_ir)
+                self.assertNotIn('define [1 x i8*] @"dep__make_array"', main_ir)
+                self.assertNotIn('define void @"dep__Box____del__"', main_ir)
+                self.assertIn('call void @"cy_list_free"', consume_ir)
+                self.assertIn('call void @"dep__Box____del__"', main_ir)
+                if expect_cleanup_landing:
+                    self.assertIn('invoke i64 @"fail"', consume_ir)
+                    self.assertIn("function_cleanup_landing", consume_ir)
+                self.assertNotIn("call_exception_cleanup", main_function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", main_ir)
+                self.assertNotIn("call_exc_flag", main_ir)
+
     def test_externalized_import_tuple_class_return_runs_dependency_value_destructor_cleanup(self):
         cases = [
             ("tuple_class", "tuple[Box]", "(Box(value),)"),
@@ -3684,18 +4161,12 @@ class OptimizationCliTests(unittest.TestCase):
                             externalize_imported_dependencies=True,
                         )
 
-                    expected = expected_exit_code
-                    if mode_name == "unwind" and case_name in {"list_variant", "dict_variant", "set_variant"}:
-                        expected = 82
-                    self.assertEqual(run_result.returncode, expected, run_result.stderr)
+                    self.assertEqual(run_result.returncode, expected_exit_code, run_result.stderr)
                     consume_ir = ir_function(main_ir, "consume")
                     if expect_cleanup_landing:
                         self.assertIn("function_cleanup_landing", consume_ir)
                         main_function_ir = ir_function(main_ir, "main")
-                        if mode_name == "unwind" and case_name in {"list_variant", "dict_variant", "set_variant"}:
-                            self.assertIn("call_exception_cleanup", main_function_ir)
-                        else:
-                            self.assertNotIn("call_exception_cleanup", main_function_ir)
+                        self.assertNotIn("call_exception_cleanup", main_function_ir)
                     if case_name == "list_variant":
                         self.assertIn('call void @"cy_list_free"', consume_ir)
                     elif case_name == "dict_variant":

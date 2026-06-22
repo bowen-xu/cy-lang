@@ -7,6 +7,7 @@ import llvmlite.ir as ll
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
 from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
+from cyc.codegen.callable_storage_meta import tuple_child_callable_storage_metadata
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.codegen.unicode_grapheme_data import (
     EXTENDED_PICTOGRAPHIC_RANGES,
@@ -44,6 +45,7 @@ from cyc.hir.type_normalization import normalize_variant_family_type
 from cyc.grounding.grounded import is_supported_inline_primitive
 from cyc.mir.callable_storage_abi import CallableStorageAbi, clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand, MirVar, Opcode
+from cyc.vref_abi import abi_identity_hash
 
 
 class CallCodegenMixin:
@@ -583,13 +585,15 @@ class CallCodegenMixin:
                         "migrate the callable storage to clean ABI or reject this boundary during lowering"
                     )
                 if isinstance(getattr(arg, "type", None), HirFuncType):
+                    if not self._callable_value_uses_clean_abi(arg):
+                        self._reject_legacy_callable_value_generation("direct callable argument")
                     if bool(getattr(arg, "_callable_env_owned", False)):
                         arg._callable_env_moved = True
                     else:
                         value = self._emit_callable_copy_value(
                             value,
                             arg.type,
-                            clean=self._callable_value_uses_clean_abi(arg),
+                            clean=True,
                         )
                 elif isinstance(getattr(arg, "type", None), HirListType):
                     value = self._retain_list_for_value_boundary(value, arg.type, arg)
@@ -639,7 +643,7 @@ class CallCodegenMixin:
             return False
         if self._callable_value_uses_clean_abi(arg):
             return False
-        clean_type = self._llvm_callable_type_for_abi(hir_type, clean=True)
+        clean_type = self._llvm_clean_callable_type(hir_type)
         return str(target_type) == str(clean_type)
 
     def _emit_function_ptr_value(self, instr, args_raw: list) -> None:
@@ -650,9 +654,10 @@ class CallCodegenMixin:
         target_type = instr.dest.type
         if not isinstance(target_type, HirFuncType):
             raise TypeError("_function_ptr destination must be callable type")
-        clean = self._callable_value_uses_clean_abi(instr.dest)
-        thunk = self._callable_clean_thunk(fn_name, hir_func, target_type) if clean else self._callable_thunk(fn_name, hir_func, target_type)
-        callable_type = self._llvm_callable_type_for_abi(target_type, clean=clean)
+        if not self._callable_value_uses_clean_abi(instr.dest):
+            self._reject_legacy_callable_value_generation("function pointer value")
+        thunk = self._callable_clean_thunk(fn_name, hir_func, target_type)
+        callable_type = self._llvm_clean_callable_type(target_type)
         value = ll.Constant(callable_type, None)
         value = self._builder.insert_value(value, thunk, 0, name=f"{instr.dest.name.strip('%')}_code")
         value = self._builder.insert_value(value, ll.Constant(ll.PointerType(self._int8), None), 1, name=instr.dest.name.strip("%"))
@@ -668,6 +673,8 @@ class CallCodegenMixin:
         target_type = instr.dest.type
         if not isinstance(target_type, HirFuncType):
             raise TypeError("_closure_value destination must be callable type")
+        if not self._callable_value_uses_clean_abi(instr.dest):
+            self._reject_legacy_callable_value_generation("closure value")
         capture_sources = args_raw[2:]
         self._record_closure_capture_abi_metadata(hir_func, capture_sources)
         captured_values = [
@@ -675,27 +682,34 @@ class CallCodegenMixin:
             for arg in capture_sources
         ]
         env_ptr = self._allocate_closure_env(hir_func, captured_values)
-        clean = self._callable_value_uses_clean_abi(instr.dest)
-        thunk = self._callable_clean_thunk(fn_name, hir_func, target_type) if clean else self._callable_thunk(fn_name, hir_func, target_type)
-        callable_type = self._llvm_callable_type_for_abi(target_type, clean=clean)
+        thunk = self._callable_clean_thunk(fn_name, hir_func, target_type)
+        callable_type = self._llvm_clean_callable_type(target_type)
         value = ll.Constant(callable_type, None)
         value = self._builder.insert_value(value, thunk, 0, name=f"{instr.dest.name.strip('%')}_code")
         value = self._builder.insert_value(value, env_ptr, 1, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, value)
         instr.dest._callable_env_owned = bool(captured_values)
 
-    def _callable_thunk(self, fn_name: str, hir_func, func_type: HirFuncType) -> ll.Value:
-        return self._callable_thunk_for_abi(fn_name, hir_func, func_type, clean=False)
+    def _legacy_callable_thunk(self, fn_name: str, hir_func, func_type: HirFuncType) -> ll.Value:
+        raise TypeError(
+            "legacy callable thunk generation is disabled; "
+            "migrate the source/storage to clean callable ABI or reject this boundary before codegen"
+        )
+
+    def _reject_legacy_callable_value_generation(self, context: str) -> None:
+        raise TypeError(
+            f"legacy callable value generation is disabled for {context}; "
+            "migrate the destination/storage to clean callable ABI before codegen"
+        )
 
     def _callable_clean_thunk(self, fn_name: str, hir_func, func_type: HirFuncType) -> ll.Value:
-        return self._callable_thunk_for_abi(fn_name, hir_func, func_type, clean=True)
+        return self._callable_clean_thunk_for_target(fn_name, hir_func, func_type)
 
-    def _callable_thunk_for_abi(self, fn_name: str, hir_func, func_type: HirFuncType, *, clean: bool) -> ll.Value:
-        type_key = abs(hash(repr(func_type))) & 0xffffffff
-        if clean:
-            thunk_name = f"__cy_callable_clean_thunk_{fn_name}_{type_key:x}"
-        else:
-            thunk_name = f"__cy_callable_thunk_{fn_name}_{type_key:x}"
+    def _callable_clean_thunk_for_target(self, fn_name: str, hir_func, func_type: HirFuncType) -> ll.Value:
+        type_key = abi_identity_hash(repr(func_type))
+        capture_types = self._closure_capture_types(hir_func)
+        capture_suffix = self._closure_capture_lifecycle_suffix(hir_func, capture_types) if capture_types else ""
+        thunk_name = f"__cy_callable_clean_thunk_{fn_name}_{type_key:016x}{capture_suffix}"
         existing = self._func_cache.get(thunk_name)
         if existing is not None:
             return existing
@@ -703,11 +717,7 @@ class CallCodegenMixin:
         dispatch = self._callable_union_dispatch(hir_func, func_type)
         if dispatch is None and not isinstance(real_fn, ll.Function):
             raise NameError(f"Unknown function for function value: {fn_name}")
-        thunk_type = (
-            self._llvm_clean_function_type(func_type)
-            if clean
-            else self._llvm_legacy_callable_function_type(func_type)
-        )
+        thunk_type = self._llvm_clean_function_type(func_type)
         thunk = ll.Function(self._llvm_module, thunk_type, thunk_name)
         thunk.linkage = "internal"
         self._func_cache[thunk_name] = thunk
@@ -727,7 +737,6 @@ class CallCodegenMixin:
         for idx, arg in enumerate(thunk.args[1:1 + user_arg_count]):
             if idx < len(real_fn.function_type.args):
                 real_args.append(self._coerce_value_to_type(arg, real_fn.function_type.args[idx]))
-        capture_types = self._closure_capture_types(hir_func)
         if capture_types:
             env_typed = self._builder.bitcast(env, ll.PointerType(self._closure_env_type(capture_types)), name="env_typed")
             zero = ll.Constant(self._int32, 0)
@@ -753,11 +762,7 @@ class CallCodegenMixin:
             if param_idx < len(real_fn.function_type.args):
                 arg = self._coerce_value_to_type(arg, real_fn.function_type.args[param_idx])
             real_args.append(arg)
-        if not clean and len(real_fn.function_type.args) == len(real_args) - 1:
-            raise TypeError(
-                f"legacy callable thunk {thunk_name} cannot target clean exception ABI function {fn_name}"
-            )
-        if clean and len(real_fn.function_type.args) == len(real_args) + 1:
+        if len(real_fn.function_type.args) == len(real_args) + 1:
             raise TypeError(
                 f"clean callable thunk {thunk_name} cannot target legacy explicit exception ABI function {fn_name}"
             )
@@ -1089,6 +1094,25 @@ class CallCodegenMixin:
         abis = getattr(hir_func, "_capture_callable_storage_abis", ()) or ()
         return abis[index] if index < len(abis) else None
 
+    def _closure_capture_lifecycle_suffix(self, hir_func, capture_types: list[ll.Type]) -> str:
+        captured_vars = tuple(getattr(hir_func, "captured_vars", ()) or ())
+        by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
+        storage_abis = tuple(
+            abi.describe() if abi is not None else None
+            for abi in (getattr(hir_func, "_capture_callable_storage_abis", ()) or ())
+        )
+        key = (
+            tuple(str(capture_type) for capture_type in capture_types),
+            tuple(id(captured) in by_ref_ids for captured in captured_vars),
+            storage_abis,
+            tuple(getattr(hir_func, "_capture_callable_abis", ()) or ()),
+            tuple(getattr(hir_func, "_capture_tuple_elem_callable_abis", ()) or ()),
+            tuple(getattr(hir_func, "_capture_tuple_elem_list_elem_callable_abis", ()) or ()),
+            tuple(getattr(hir_func, "_capture_tuple_elem_tuple_elem_callable_abis", ()) or ()),
+            tuple(getattr(hir_func, "_capture_tuple_elem_dict_value_callable_abis", ()) or ()),
+        )
+        return f"_{abi_identity_hash(repr(key)):016x}"
+
     def _closure_capture_types(self, hir_func) -> list[ll.Type]:
         if not isinstance(hir_func, HirFunction):
             return []
@@ -1107,7 +1131,7 @@ class CallCodegenMixin:
                 self._closure_capture_callable_abi(hir_func, index) == "clean"
                 or (storage_abi is not None and storage_abi.kind == "callable")
             ):
-                types.append(self._llvm_callable_type_for_abi(captured_type, clean=True))
+                types.append(self._llvm_clean_callable_type(captured_type))
             elif isinstance(captured_type, HirTupleType):
                 elem_abis = self._closure_capture_tuple_elem_callable_abis(hir_func, index)
                 if elem_abis is not None or (storage_abi is not None and storage_abi.kind == "tuple"):
@@ -1191,8 +1215,10 @@ class CallCodegenMixin:
             return self._emit_callable_copy_value(
                 value,
                 hir_type,
-                clean=callable_abi == "clean"
-                or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
+                clean=self._callable_metadata_uses_clean_abi(
+                    callable_abi=callable_abi,
+                    callable_storage_abi=callable_storage_abi,
+                ),
             )
         if (
             isinstance(hir_type, HirUnresolvedType)
@@ -1253,12 +1279,14 @@ class CallCodegenMixin:
         callable_value: ll.Value,
         callable_type: HirFuncType | None = None,
         *,
-        clean: bool = False,
+        clean: bool,
     ) -> ll.Value:
+        if not clean:
+            self._reject_legacy_callable_value_generation("callable copy helper")
         if isinstance(callable_type, HirFuncType):
             callable_value = self._coerce_value_to_type(
                 callable_value,
-                self._llvm_callable_type_for_abi(callable_type, clean=clean),
+                self._llvm_clean_callable_type(callable_type),
             )
         env_ptr = self._builder.extract_value(callable_value, 1, name="callable_copy_env")
         is_null = self._builder.icmp_unsigned("==", env_ptr, ll.Constant(env_ptr.type, None), name="callable_copy_is_null")
@@ -1279,12 +1307,13 @@ class CallCodegenMixin:
         return self._builder.insert_value(callable_value, phi, 1, name="callable_copy_value")
 
     def _emit_indirect_function_call(self, instr, args_raw: list) -> None:
-        callable_value = self._get_operand(instr.lhs)
         func_type = instr.lhs.type
         if not isinstance(func_type, HirFuncType):
             raise TypeError("indirect function call requires callable type")
-        clean = self._callable_value_uses_clean_abi(instr.lhs.value)
-        callable_value = self._coerce_value_to_type(callable_value, self._llvm_callable_type_for_abi(func_type, clean=clean))
+        if not self._callable_value_uses_clean_abi(instr.lhs.value):
+            self._reject_legacy_callable_value_generation("indirect callable call")
+        callable_value = self._get_operand(instr.lhs)
+        callable_value = self._coerce_value_to_type(callable_value, self._llvm_clean_callable_type(func_type))
         fn_ptr = self._builder.extract_value(callable_value, 0, name="callable_code")
         env_ptr = self._builder.extract_value(callable_value, 1, name="callable_env")
         args = []
@@ -1312,33 +1341,39 @@ class CallCodegenMixin:
                 instr.dest._callable_env_owned = True
 
     def _emit_callable_free(self, instr) -> None:
+        if not self._callable_value_uses_clean_abi(instr.lhs.value if instr.lhs else None):
+            self._reject_legacy_callable_value_generation("top-level callable free")
         callable_value = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         callable_type = meta.get("type") or getattr(instr.lhs, "type", None)
         self._emit_callable_free_value(
             callable_value,
             callable_type,
-            clean=self._callable_value_uses_clean_abi(instr.lhs.value if instr.lhs else None),
+            clean=True,
         )
 
     def _emit_callable_copy(self, instr) -> None:
+        clean = self._callable_value_uses_clean_abi(instr.lhs.value if instr.lhs else None) or self._callable_value_uses_clean_abi(instr.dest)
+        if not clean:
+            self._reject_legacy_callable_value_generation("top-level callable copy")
         callable_value = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         callable_type = meta.get("type") or getattr(instr.lhs, "type", None)
         copied = self._emit_callable_copy_value(
             callable_value,
             callable_type,
-            clean=self._callable_value_uses_clean_abi(instr.lhs.value if instr.lhs else None)
-            or self._callable_value_uses_clean_abi(instr.dest),
+            clean=True,
         )
         self._bind_mir_var(instr.dest, copied)
         instr.dest._callable_env_owned = isinstance(callable_type, HirFuncType)
 
-    def _emit_callable_free_value(self, callable_value: ll.Value, callable_type=None, *, clean: bool = False) -> None:
+    def _emit_callable_free_value(self, callable_value: ll.Value, callable_type=None, *, clean: bool) -> None:
+        if not clean:
+            self._reject_legacy_callable_value_generation("callable free helper")
         if isinstance(callable_type, HirFuncType):
             callable_value = self._coerce_value_to_type(
                 callable_value,
-                self._llvm_callable_type_for_abi(callable_type, clean=clean),
+                self._llvm_clean_callable_type(callable_type),
             )
         env_ptr = self._builder.extract_value(callable_value, 1, name="callable_free_env")
         self._emit_closure_env_destroy(env_ptr, "callable_free")
@@ -1393,7 +1428,7 @@ class CallCodegenMixin:
         if not releasable_captures:
             return None
         releasable_ids = {id(captured) for captured in releasable_captures}
-        fn_name = f"__cy_closure_release_{hir_func.name}"
+        fn_name = f"__cy_closure_release_{hir_func.name}{self._closure_capture_lifecycle_suffix(hir_func, capture_types)}"
         existing = self._func_cache.get(fn_name)
         if existing is not None:
             return existing
@@ -1460,8 +1495,10 @@ class CallCodegenMixin:
             self._emit_callable_free_value(
                 captured,
                 hir_type,
-                clean=callable_abi == "clean"
-                or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
+                clean=self._callable_metadata_uses_clean_abi(
+                    callable_abi=callable_abi,
+                    callable_storage_abi=callable_storage_abi,
+                ),
             )
             return
         if isinstance(hir_type, HirListType):
@@ -1522,7 +1559,7 @@ class CallCodegenMixin:
                 self._builder.call(dtor, [slot])
 
     def _closure_capture_copy_fn(self, hir_func: HirFunction, capture_types: list[ll.Type]):
-        fn_name = f"__cy_closure_copy_{hir_func.name}"
+        fn_name = f"__cy_closure_copy_{hir_func.name}{self._closure_capture_lifecycle_suffix(hir_func, capture_types)}"
         existing = self._func_cache.get(fn_name)
         if existing is not None:
             return existing
@@ -1593,8 +1630,10 @@ class CallCodegenMixin:
             return self._emit_callable_copy_value(
                 captured,
                 hir_type,
-                clean=callable_abi == "clean"
-                or (callable_storage_abi is not None and callable_storage_abi.kind == "callable"),
+                clean=self._callable_metadata_uses_clean_abi(
+                    callable_abi=callable_abi,
+                    callable_storage_abi=callable_storage_abi,
+                ),
             )
         if isinstance(hir_type, HirListType):
             return self._clone_list_with_retained_values(
@@ -1657,27 +1696,13 @@ class CallCodegenMixin:
     ) -> ll.Value:
         copied = tuple_value
         for index, element_type in enumerate(tuple_type.elements):
-            elem_storage_abi = (
-                callable_storage_abi.children[index]
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "tuple"
-                and index < len(callable_storage_abi.children)
-                else None
-            )
-            elem_list_abi = (
-                elem_list_elem_callable_abis[index]
-                if elem_list_elem_callable_abis is not None and index < len(elem_list_elem_callable_abis)
-                else None
-            )
-            elem_tuple_abis = (
-                elem_tuple_elem_callable_abis[index]
-                if elem_tuple_elem_callable_abis is not None and index < len(elem_tuple_elem_callable_abis)
-                else None
-            )
-            elem_dict_abi = (
-                elem_dict_value_callable_abis[index]
-                if elem_dict_value_callable_abis is not None and index < len(elem_dict_value_callable_abis)
-                else None
+            elem_meta = tuple_child_callable_storage_metadata(
+                index,
+                callable_storage_abi=callable_storage_abi,
+                elem_callable_abis=elem_callable_abis,
+                elem_list_elem_callable_abis=elem_list_elem_callable_abis,
+                elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+                elem_dict_value_callable_abis=elem_dict_value_callable_abis,
             )
             if not self._closure_capture_needs_release(element_type):
                 continue
@@ -1686,11 +1711,11 @@ class CallCodegenMixin:
                 element,
                 element_type,
                 f"{name}_elem_{index}",
-                callable_storage_abi=elem_storage_abi,
-                callable_abi=elem_callable_abis[index] if elem_callable_abis is not None and index < len(elem_callable_abis) else None,
-                list_elem_callable_abi=elem_list_abi,
-                tuple_elem_callable_abis=elem_tuple_abis,
-                dict_value_callable_abi=elem_dict_abi,
+                callable_storage_abi=elem_meta.get("callable_storage_abi"),
+                callable_abi=elem_meta.get("callable_abi"),
+                list_elem_callable_abi=elem_meta.get("list_elem_callable_abi"),
+                tuple_elem_callable_abis=elem_meta.get("tuple_elem_callable_abis"),
+                dict_value_callable_abi=elem_meta.get("dict_value_callable_abi"),
             )
             copied = self._builder.insert_value(copied, retained, index, name=f"{name}_value")
         return copied
@@ -1707,27 +1732,13 @@ class CallCodegenMixin:
         elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         for index, element_type in reversed(list(enumerate(tuple_type.elements))):
-            elem_storage_abi = (
-                callable_storage_abi.children[index]
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "tuple"
-                and index < len(callable_storage_abi.children)
-                else None
-            )
-            elem_list_abi = (
-                elem_list_elem_callable_abis[index]
-                if elem_list_elem_callable_abis is not None and index < len(elem_list_elem_callable_abis)
-                else None
-            )
-            elem_tuple_abis = (
-                elem_tuple_elem_callable_abis[index]
-                if elem_tuple_elem_callable_abis is not None and index < len(elem_tuple_elem_callable_abis)
-                else None
-            )
-            elem_dict_abi = (
-                elem_dict_value_callable_abis[index]
-                if elem_dict_value_callable_abis is not None and index < len(elem_dict_value_callable_abis)
-                else None
+            elem_meta = tuple_child_callable_storage_metadata(
+                index,
+                callable_storage_abi=callable_storage_abi,
+                elem_callable_abis=elem_callable_abis,
+                elem_list_elem_callable_abis=elem_list_elem_callable_abis,
+                elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
+                elem_dict_value_callable_abis=elem_dict_value_callable_abis,
             )
             if not self._closure_capture_needs_release(element_type):
                 continue
@@ -1739,9 +1750,9 @@ class CallCodegenMixin:
             self._emit_closure_capture_release_from_slot(
                 elem_ptr,
                 element_type,
-                callable_storage_abi=elem_storage_abi,
-                callable_abi=elem_callable_abis[index] if elem_callable_abis is not None and index < len(elem_callable_abis) else None,
-                list_elem_callable_abi=elem_list_abi,
-                tuple_elem_callable_abis=elem_tuple_abis,
-                dict_value_callable_abi=elem_dict_abi,
+                callable_storage_abi=elem_meta.get("callable_storage_abi"),
+                callable_abi=elem_meta.get("callable_abi"),
+                list_elem_callable_abi=elem_meta.get("list_elem_callable_abi"),
+                tuple_elem_callable_abis=elem_meta.get("tuple_elem_callable_abis"),
+                dict_value_callable_abi=elem_meta.get("dict_value_callable_abi"),
             )

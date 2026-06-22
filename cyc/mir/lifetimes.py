@@ -92,6 +92,7 @@ class LifetimeLoweringMixin:
         var = self._current_func.new_var("newarray")
         var.type = expr.resolved_type
         var.callable_storage_abi = meta.get("callable_storage_abi")
+        self._mark_ref_inner_clean_callable_storage_abi(var, expr.resolved_type)
         if self._array_default_ctors_use_zero_cost(meta):
             allocation_meta = dict(meta)
             allocation_meta["elem_ctor"] = None
@@ -131,10 +132,12 @@ class LifetimeLoweringMixin:
             self._emit_zero_cost_array_default_ctors(place_var, meta, owns_storage=False)
             if isinstance(placement_type, HirRefType):
                 place_var.callable_storage_abi = meta.get("callable_storage_abi")
+                self._mark_ref_inner_clean_callable_storage_abi(place_var, expr.resolved_type)
                 return place_var, expr.resolved_type
             result = self._current_func.new_var("placement_array")
             result.type = expr.resolved_type
             result.callable_storage_abi = meta.get("callable_storage_abi")
+            self._mark_ref_inner_clean_callable_storage_abi(result, expr.resolved_type)
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.PTR_ADD,
                 dest=result,
@@ -149,10 +152,12 @@ class LifetimeLoweringMixin:
         ))
         if isinstance(placement_type, HirRefType):
             place_var.callable_storage_abi = meta.get("callable_storage_abi")
+            self._mark_ref_inner_clean_callable_storage_abi(place_var, expr.resolved_type)
             return place_var, expr.resolved_type
         result = self._current_func.new_var("placement_array")
         result.type = expr.resolved_type
         result.callable_storage_abi = meta.get("callable_storage_abi")
+        self._mark_ref_inner_clean_callable_storage_abi(result, expr.resolved_type)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.PTR_ADD,
             dest=result,
@@ -165,11 +170,12 @@ class LifetimeLoweringMixin:
         values = []
         if expr.args:
             initializer = expr.args[0]
+            allow_clean_elem = self._type_can_use_clean_callable_storage_context(target_type.inner)
             for element in initializer.elements:
                 element_var, _ = self._lower_expr_with_callable_abi_context(
                     element,
                     expected_type=target_type.inner,
-                    allow_clean_callable=False,
+                    allow_clean_callable=allow_clean_elem,
                 )
                 values.append(element_var)
         elem_class_name = self._class_name_from_type(target_type.inner)

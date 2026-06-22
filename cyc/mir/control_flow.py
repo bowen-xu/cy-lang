@@ -144,6 +144,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         self._match_narrowing_stack.append(self._if_isinstance_narrowing(cond, truthy=truthy) or {})
 
     def _if_isinstance_narrowing(self, cond, *, truthy: bool) -> dict[str, MirVar] | None:
+        if isinstance(cond, HirUnaryOp) and cond.op == "not":
+            return self._if_isinstance_narrowing(cond.operand, truthy=not truthy)
         if not isinstance(cond, HirIsinstance):
             return None
         key = match_narrowing_key(cond.expr)
@@ -189,6 +191,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             narrowed_value = self._lower_variant_subset_binding_value(subject_type, subject_value, narrowed_type)
             narrowed_slot = self._current_func.new_var("if_isinstance_bind_addr")
             narrowed_slot.type = narrowed_type
+            self._mark_clean_callable_storage_abi(narrowed_slot, narrowed_type)
             self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=narrowed_slot))
             self._current_block.instructions.append(MirInstr(
                 opcode=Opcode.STORE,
@@ -232,10 +235,15 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 "variant_type": subject_type,
                 "member_index": member_index,
                 "member_type": member_type,
+                **self._match_binding_callable_storage_metadata(member_type),
             }),
         ))
+        self._mark_clean_callable_storage_abi(narrowed_value, member_type)
+        self._mark_match_binding_clean_callable_value(narrowed_value, member_type)
         narrowed_slot = self._current_func.new_var("if_isinstance_bind_addr")
         narrowed_slot.type = member_type
+        self._mark_clean_callable_storage_abi(narrowed_slot, member_type)
+        self._mark_match_binding_clean_callable_value(narrowed_slot, member_type)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=narrowed_slot))
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,

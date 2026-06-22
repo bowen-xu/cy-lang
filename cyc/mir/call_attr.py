@@ -174,6 +174,7 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
                 returns_clean_set=isinstance(result_type, HirSetType),
                 returns_clean_tuple=isinstance(result_type, HirTupleType),
             )
+            self._mark_ref_inner_clean_callable_storage_abi(v, result_type)
         else:
             self._mark_callable_result_storage_abi_from_function(
                 v,
@@ -324,8 +325,8 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "value": value_var,
-                    "callable_storage_abi": list_callable_storage_abi,
                     **elem_metadata,
+                    "callable_storage_abi": list_callable_storage_abi,
                 }),
             ))
             v = self._current_func.new_var("list_append")
@@ -350,8 +351,8 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "value": value_var,
-                    "callable_storage_abi": set_callable_storage_abi,
                     **elem_metadata,
+                    "callable_storage_abi": set_callable_storage_abi,
                 }),
             ))
             v = self._current_func.new_var("set_add")
@@ -381,8 +382,8 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
                 meta = {
                     "elem_type": obj_type.inner,
                     "value": key_var,
-                    "callable_storage_abi": getattr(obj_var, "callable_storage_abi", None),
                     **self._project_set_element_callable_metadata(obj_var),
+                    "callable_storage_abi": getattr(obj_var, "callable_storage_abi", None),
                 }
             self._current_block.instructions.append(MirInstr(
                 opcode=opcode,
@@ -476,8 +477,8 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
                 if len(member_params) != len(method_params):
                     continue
                 if all(
-                    repr(self._canonical_type(getattr(left, "type_annotation", None)))
-                    == repr(self._canonical_type(getattr(right, "type_annotation", None)))
+                    repr(self._canonical_type(getattr(left, "type_annotation", None) or getattr(left, "resolved_type", None)))
+                    == repr(self._canonical_type(getattr(right, "type_annotation", None) or getattr(right, "resolved_type", None)))
                     for left, right in zip(member_params, method_params)
                 ):
                     return cls.name
@@ -503,7 +504,7 @@ class AttributeCallLoweringMixin(ExceptionAbiContextMixin):
             else:
                 param_index = index + param_offset
                 expected_type = (
-                    params[param_index].type_annotation
+                    params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)
                     if param_index < len(params)
                     else getattr(arg, "resolved_type", None)
                 )

@@ -338,8 +338,8 @@ class DictViewLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 "value_type": value_type,
                 "index": idx_val,
-                "callable_storage_abi": dict_callable_storage_abi,
                 **value_metadata,
+                "callable_storage_abi": dict_callable_storage_abi,
             }),
         ))
         value_var = self._current_func.new_var("dict_view_value")

@@ -12,6 +12,7 @@ web/.tmp-profiler-build/
 *.log
 *.tmp
 *.bak
+docs/*.pdf
 
 # Generated artifacts
 runtime/*.o

@@ -1134,8 +1134,12 @@ class CallExpressionInferenceMixin:
         self,
         target: HirClass,
         ctor: HirFunction | None,
+        *,
+        require_current_destructor: bool = True,
     ) -> bool:
-        if not self._current_function_is_destructor() or ctor is None:
+        if ctor is None:
+            return False
+        if require_current_destructor and not self._current_function_is_destructor():
             return False
         if self._destructor_class_has_cleanup_risk(target, set()):
             return False
@@ -1507,71 +1511,329 @@ class CallExpressionInferenceMixin:
         finally:
             visiting.remove(target_id)
 
-    def _destructor_body_uses_restricted_exception_boundary(self, body, visiting: set[int]) -> bool:
-        return any(self._destructor_stmt_uses_restricted_exception_boundary(stmt, visiting) for stmt in body)
-
-    def _destructor_stmt_uses_restricted_exception_boundary(self, stmt, visiting: set[int]) -> bool:
-        if isinstance(stmt, HirRaise):
-            return self._destructor_raise_expr_uses_restricted_exception_boundary(stmt.expr, visiting)
-        if isinstance(stmt, HirVarDecl):
-            return stmt.initializer is not None and self._destructor_expr_uses_restricted_exception_boundary(stmt.initializer, visiting)
-        if isinstance(stmt, HirAssign):
-            return (
-                self._destructor_expr_uses_restricted_exception_boundary(stmt.target, visiting)
-                or self._destructor_expr_uses_restricted_exception_boundary(stmt.value, visiting)
-            )
-        if isinstance(stmt, HirReturn):
-            return stmt.value is not None and self._destructor_expr_uses_restricted_exception_boundary(stmt.value, visiting)
-        if isinstance(stmt, HirExprStmt):
-            return self._destructor_expr_uses_restricted_exception_boundary(stmt.expr, visiting)
-        if isinstance(stmt, HirIf):
-            if self._destructor_expr_uses_restricted_exception_boundary(stmt.cond, visiting):
+    def _destructor_body_uses_restricted_exception_boundary(
+        self,
+        body,
+        visiting: set[int],
+        local_receivers: set[str] | None = None,
+        self_ref_receivers: set[str] | None = None,
+    ) -> bool:
+        local_receivers = set(local_receivers or set())
+        self_ref_receivers = set(self_ref_receivers or set())
+        for stmt in body:
+            if self._destructor_stmt_uses_restricted_exception_boundary(
+                stmt,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ):
                 return True
-            if self._destructor_body_uses_restricted_exception_boundary(stmt.then_body, visiting):
+        return False
+
+    def _destructor_stmt_uses_restricted_exception_boundary(
+        self,
+        stmt,
+        visiting: set[int],
+        local_receivers: set[str],
+        self_ref_receivers: set[str],
+    ) -> bool:
+        if isinstance(stmt, HirRaise):
+            return self._destructor_raise_expr_uses_restricted_exception_boundary(
+                stmt.expr,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            )
+        if isinstance(stmt, HirVarDecl):
+            if stmt.initializer is not None and self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.initializer,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ):
+                return True
+            self._destructor_update_scanned_local_constructor_receiver(
+                stmt.name,
+                stmt.initializer,
+                local_receivers,
+            )
+            self._destructor_update_scanned_self_ref_receiver(
+                stmt.name,
+                stmt.initializer,
+                self_ref_receivers,
+            )
+            return False
+        if isinstance(stmt, HirAssign):
+            if (
+                self._destructor_expr_uses_restricted_exception_boundary(
+                    stmt.target,
+                    visiting,
+                    local_receivers,
+                    self_ref_receivers,
+                )
+                or self._destructor_expr_uses_restricted_exception_boundary(
+                    stmt.value,
+                    visiting,
+                    local_receivers,
+                    self_ref_receivers,
+                )
+            ):
+                return True
+            if isinstance(stmt.target, HirNameRef):
+                self._destructor_update_scanned_local_constructor_receiver(
+                    stmt.target.name,
+                    stmt.value,
+                    local_receivers,
+                )
+                self._destructor_update_scanned_self_ref_receiver(
+                    stmt.target.name,
+                    stmt.value,
+                    self_ref_receivers,
+                )
+            return False
+        if isinstance(stmt, HirReturn):
+            return stmt.value is not None and self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.value,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            )
+        if isinstance(stmt, HirExprStmt):
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.expr,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            )
+        if isinstance(stmt, HirIf):
+            if self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.cond,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ):
+                return True
+            assigned_names = self._destructor_assigned_names_in_body(stmt.then_body)
+            if self._destructor_body_uses_restricted_exception_boundary(
+                stmt.then_body,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ):
                 return True
             for cond, body in stmt.elif_clauses:
+                assigned_names.update(self._destructor_assigned_names_in_body(body))
                 if (
-                    self._destructor_expr_uses_restricted_exception_boundary(cond, visiting)
-                    or self._destructor_body_uses_restricted_exception_boundary(body, visiting)
+                    self._destructor_expr_uses_restricted_exception_boundary(
+                        cond,
+                        visiting,
+                        local_receivers,
+                        self_ref_receivers,
+                    )
+                    or self._destructor_body_uses_restricted_exception_boundary(
+                        body,
+                        visiting,
+                        local_receivers,
+                        self_ref_receivers,
+                    )
                 ):
                     return True
-            return bool(stmt.else_body) and self._destructor_body_uses_restricted_exception_boundary(stmt.else_body, visiting)
+            if stmt.else_body:
+                assigned_names.update(self._destructor_assigned_names_in_body(stmt.else_body))
+                if self._destructor_body_uses_restricted_exception_boundary(
+                    stmt.else_body,
+                    visiting,
+                    local_receivers,
+                    self_ref_receivers,
+                ):
+                    return True
+            self._destructor_invalidate_receiver_proofs(assigned_names, local_receivers, self_ref_receivers)
+            return False
         if isinstance(stmt, HirWhile):
-            return (
-                self._destructor_expr_uses_restricted_exception_boundary(stmt.cond, visiting)
-                or self._destructor_body_uses_restricted_exception_boundary(stmt.body, visiting)
-            )
-        if isinstance(stmt, HirFor):
-            return (
-                self._destructor_expr_uses_restricted_exception_boundary(stmt.iterable, visiting)
-                or self._destructor_body_uses_restricted_exception_boundary(stmt.body, visiting)
-            )
-        if isinstance(stmt, HirMatch):
-            if self._destructor_expr_uses_restricted_exception_boundary(stmt.subject, visiting):
+            if self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.cond,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ):
                 return True
+            if self._destructor_body_uses_restricted_exception_boundary(
+                stmt.body,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ):
+                return True
+            self._destructor_invalidate_receiver_proofs(
+                self._destructor_assigned_names_in_body(stmt.body),
+                local_receivers,
+                self_ref_receivers,
+            )
+            return False
+        if isinstance(stmt, HirFor):
+            if self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.iterable,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ):
+                return True
+            body_local_receivers = set(local_receivers)
+            body_self_ref_receivers = set(self_ref_receivers)
+            for_target_names = self._destructor_assigned_names_in_for_target(stmt)
+            self._destructor_invalidate_receiver_proofs(
+                for_target_names,
+                body_local_receivers,
+                body_self_ref_receivers,
+            )
+            prev_flow_local_receivers = set(getattr(self, "_destructor_local_constructor_receivers", set()))
+            prev_flow_self_ref_receivers = set(getattr(self, "_destructor_self_ref_receivers", set()))
+            self._destructor_local_constructor_receivers = prev_flow_local_receivers - for_target_names
+            self._destructor_self_ref_receivers = prev_flow_self_ref_receivers - for_target_names
+            try:
+                if self._destructor_body_uses_restricted_exception_boundary(
+                    stmt.body,
+                    visiting,
+                    body_local_receivers,
+                    body_self_ref_receivers,
+                ):
+                    return True
+            finally:
+                self._destructor_local_constructor_receivers = prev_flow_local_receivers
+                self._destructor_self_ref_receivers = prev_flow_self_ref_receivers
+            assigned_names = self._destructor_assigned_names_in_body(stmt.body)
+            self._destructor_invalidate_receiver_proofs(assigned_names, local_receivers, self_ref_receivers)
+            return False
+        if isinstance(stmt, HirMatch):
+            if self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.subject,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ):
+                return True
+            assigned_names: set[str] = set()
             for case in stmt.cases:
-                if case.guard is not None and self._destructor_expr_uses_restricted_exception_boundary(case.guard, visiting):
+                case_local_receivers = set(local_receivers)
+                case_self_ref_receivers = set(self_ref_receivers)
+                case_bind_names = self._destructor_bound_names_in_match_case(case)
+                assigned_names.update(case_bind_names)
+                self._destructor_invalidate_receiver_proofs(
+                    case_bind_names,
+                    case_local_receivers,
+                    case_self_ref_receivers,
+                )
+                assigned_names.update(self._destructor_assigned_names_in_body(case.body))
+                if case.guard is not None and self._destructor_expr_uses_restricted_exception_boundary(
+                    case.guard,
+                    visiting,
+                    case_local_receivers,
+                    case_self_ref_receivers,
+                ):
                     return True
-                if self._destructor_body_uses_restricted_exception_boundary(case.body, visiting):
+                if self._destructor_body_uses_restricted_exception_boundary(
+                    case.body,
+                    visiting,
+                    case_local_receivers,
+                    case_self_ref_receivers,
+                ):
                     return True
+            self._destructor_invalidate_receiver_proofs(assigned_names, local_receivers, self_ref_receivers)
             return False
         if isinstance(stmt, (HirBreak, HirContinue, HirPass, HirNonlocal, HirGlobal)):
             return False
         return True
 
-    def _destructor_raise_expr_uses_restricted_exception_boundary(self, expr, visiting: set[int]) -> bool:
+    def _destructor_invalidate_receiver_proofs(
+        self,
+        names: set[str],
+        local_receivers: set[str],
+        self_ref_receivers: set[str],
+    ) -> None:
+        if not names:
+            return
+        local_receivers.difference_update(names)
+        self_ref_receivers.difference_update(names)
+
+    def _destructor_assigned_names_in_body(self, body) -> set[str]:
+        names: set[str] = set()
+        for stmt in body or []:
+            names.update(self._destructor_assigned_names_in_stmt(stmt))
+        return names
+
+    def _destructor_assigned_names_in_stmt(self, stmt) -> set[str]:
+        if isinstance(stmt, HirVarDecl):
+            return {stmt.name}
+        if isinstance(stmt, HirAssign):
+            return self._destructor_assigned_names_in_target(stmt.target)
+        if isinstance(stmt, HirIf):
+            names = self._destructor_assigned_names_in_body(stmt.then_body)
+            for _, body in stmt.elif_clauses:
+                names.update(self._destructor_assigned_names_in_body(body))
+            names.update(self._destructor_assigned_names_in_body(stmt.else_body))
+            return names
+        if isinstance(stmt, (HirWhile, HirFor)):
+            names = self._destructor_assigned_names_in_body(stmt.body)
+            if isinstance(stmt, HirFor):
+                names.update(self._destructor_assigned_names_in_for_target(stmt))
+            return names
+        if isinstance(stmt, HirMatch):
+            names: set[str] = set()
+            for case in stmt.cases:
+                names.update(self._destructor_bound_names_in_match_case(case))
+                names.update(self._destructor_assigned_names_in_body(case.body))
+            return names
+        return set()
+
+    def _destructor_bound_names_in_match_case(self, case) -> set[str]:
+        names: set[str] = set()
+        bind_name = getattr(case, "bind_name", None)
+        if bind_name:
+            names.add(bind_name)
+        for element in getattr(case, "pattern_elements", []) or []:
+            names.update(self._destructor_bound_names_in_match_case(element))
+        for field in getattr(case, "pattern_fields", []) or []:
+            names.update(self._destructor_bound_names_in_match_case(field))
+        return names
+
+    def _destructor_assigned_names_in_for_target(self, stmt: HirFor) -> set[str]:
+        names = set(getattr(stmt, "targets", []) or [])
+        names.update(self._destructor_assigned_names_in_target(getattr(stmt, "target", None)))
+        return names
+
+    def _destructor_assigned_names_in_target(self, target) -> set[str]:
+        if isinstance(target, str):
+            return {target}
+        if isinstance(target, HirNameRef):
+            return {target.name}
+        if isinstance(target, (HirTupleLiteral, HirListLiteral)):
+            names: set[str] = set()
+            for element in target.elements:
+                names.update(self._destructor_assigned_names_in_target(element))
+            return names
+        return set()
+
+    def _destructor_raise_expr_uses_restricted_exception_boundary(
+        self,
+        expr,
+        visiting: set[int],
+        local_receivers: set[str] | None = None,
+        self_ref_receivers: set[str] | None = None,
+    ) -> bool:
         if expr is None:
             return False
+        local_receivers = local_receivers or set()
+        self_ref_receivers = self_ref_receivers or set()
         if (
             isinstance(expr, HirCall)
             and isinstance(expr.callee, HirNameRef)
             and expr.callee.name in BUILTIN_EXCEPTIONS
         ):
             return any(
-                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting)
+                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
                 for arg in expr.args
             ) or any(
-                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting)
+                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
                 for arg in expr.kwargs.values()
             ) or bool(expr.kw_unpack_args)
         if (
@@ -1580,9 +1842,15 @@ class CallExpressionInferenceMixin:
             and isinstance(getattr(expr.callee, "resolved_def", None), HirClass)
             and self._is_exception_class(expr.callee.resolved_def)
         ):
-            if any(self._destructor_expr_uses_restricted_exception_boundary(arg, visiting) for arg in expr.args):
+            if any(
+                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
+                for arg in expr.args
+            ):
                 return True
-            if any(self._destructor_expr_uses_restricted_exception_boundary(arg, visiting) for arg in expr.kwargs.values()):
+            if any(
+                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
+                for arg in expr.kwargs.values()
+            ):
                 return True
             if expr.kw_unpack_args:
                 return True
@@ -1590,7 +1858,12 @@ class CallExpressionInferenceMixin:
                 getattr(expr, "resolved_ctor", None),
                 visiting,
             )
-        return self._destructor_expr_uses_restricted_exception_boundary(expr, visiting)
+        return self._destructor_expr_uses_restricted_exception_boundary(
+            expr,
+            visiting,
+            local_receivers,
+            self_ref_receivers,
+        )
 
     def _destructor_user_exception_constructor_uses_restricted_boundary(
         self,
@@ -1611,21 +1884,52 @@ class CallExpressionInferenceMixin:
         finally:
             visiting.remove(ctor_id)
 
-    def _destructor_expr_uses_restricted_exception_boundary(self, expr, visiting: set[int]) -> bool:
+    def _destructor_expr_uses_restricted_exception_boundary(
+        self,
+        expr,
+        visiting: set[int],
+        local_receivers: set[str] | None = None,
+        self_ref_receivers: set[str] | None = None,
+    ) -> bool:
         if expr is None or isinstance(expr, (HirLiteral, HirNameRef)):
             return False
+        local_receivers = local_receivers or set()
+        self_ref_receivers = self_ref_receivers or set()
         if isinstance(expr, HirCall):
-            if any(self._destructor_expr_uses_restricted_exception_boundary(arg, visiting) for arg in expr.args):
+            if any(
+                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
+                for arg in expr.args
+            ):
                 return True
-            if any(self._destructor_expr_uses_restricted_exception_boundary(arg, visiting) for arg in expr.kwargs.values()):
+            if any(
+                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
+                for arg in expr.kwargs.values()
+            ):
                 return True
-            if any(self._destructor_expr_uses_restricted_exception_boundary(arg, visiting) for arg in expr.kw_unpack_args):
+            if any(
+                self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
+                for arg in expr.kw_unpack_args
+            ):
                 return True
             ctor = getattr(expr, "resolved_ctor", None)
             if ctor is not None:
                 target_class = self._destructor_constructor_expr_class(expr)
-                if target_class is None or not self._destructor_constructor_call_is_static_no_unwind(target_class, ctor):
+                if target_class is None or not self._destructor_constructor_call_is_static_no_unwind(
+                    target_class,
+                    ctor,
+                    require_current_destructor=False,
+                ):
                     return True
+                return any(
+                    self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
+                    for arg in expr.args
+                ) or any(
+                    self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
+                    for arg in expr.kwargs.values()
+                ) or any(
+                    self._destructor_expr_uses_restricted_exception_boundary(arg, visiting, local_receivers, self_ref_receivers)
+                    for arg in expr.kw_unpack_args
+                )
             else:
                 target_class = self._destructor_constructor_expr_class(expr)
                 if target_class is not None:
@@ -1639,6 +1943,22 @@ class CallExpressionInferenceMixin:
                 or getattr(expr, "_variant_type_object_constructor_cases", None)
             ):
                 return True
+            staticmethod_target = self._destructor_staticmethod_call_target(expr)
+            if staticmethod_target is not None:
+                return not self._destructor_exception_propagating_target_is_supported(
+                    staticmethod_target,
+                    visiting,
+                )
+            method_target = self._destructor_instance_method_call_target(expr, local_receivers, self_ref_receivers)
+            if method_target is not None:
+                target, allow_self_method, allow_self_field_method, allow_local_constructor_method = method_target
+                return not self._destructor_exception_propagating_target_is_supported(
+                    target,
+                    visiting,
+                    allow_self_method=allow_self_method,
+                    allow_self_field_method=allow_self_field_method,
+                    allow_local_constructor_method=allow_local_constructor_method,
+                )
             if not isinstance(expr.callee, HirNameRef):
                 return True
             target = getattr(expr, "resolved_func", None)
@@ -1651,54 +1971,195 @@ class CallExpressionInferenceMixin:
             return True
         if isinstance(expr, HirBinOp):
             return (
-                self._destructor_expr_uses_restricted_exception_boundary(expr.left, visiting)
-                or self._destructor_expr_uses_restricted_exception_boundary(expr.right, visiting)
+                self._destructor_expr_uses_restricted_exception_boundary(
+                    expr.left,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
+                or self._destructor_expr_uses_restricted_exception_boundary(
+                    expr.right,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
             )
         if isinstance(expr, HirUnaryOp):
-            return self._destructor_expr_uses_restricted_exception_boundary(expr.operand, visiting)
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.operand,
+                visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
+            )
         if isinstance(expr, HirTernary):
             return (
-                self._destructor_expr_uses_restricted_exception_boundary(expr.cond, visiting)
-                or self._destructor_expr_uses_restricted_exception_boundary(expr.true_val, visiting)
-                or self._destructor_expr_uses_restricted_exception_boundary(expr.false_val, visiting)
+                self._destructor_expr_uses_restricted_exception_boundary(
+                    expr.cond,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
+                or self._destructor_expr_uses_restricted_exception_boundary(
+                    expr.true_val,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
+                or self._destructor_expr_uses_restricted_exception_boundary(
+                    expr.false_val,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
             )
         if isinstance(expr, HirSubscript):
             return (
-                self._destructor_expr_uses_restricted_exception_boundary(expr.obj, visiting)
-                or self._destructor_expr_uses_restricted_exception_boundary(expr.index, visiting)
+                self._destructor_expr_uses_restricted_exception_boundary(
+                    expr.obj,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
+                or self._destructor_expr_uses_restricted_exception_boundary(
+                    expr.index,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
             )
         if isinstance(expr, HirAttr):
-            return self._destructor_expr_uses_restricted_exception_boundary(expr.obj, visiting)
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.obj,
+                visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
+            )
         if isinstance(expr, HirSlice):
             return any(
-                part is not None and self._destructor_expr_uses_restricted_exception_boundary(part, visiting)
+                part is not None
+                and self._destructor_expr_uses_restricted_exception_boundary(
+                    part,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
                 for part in (expr.start, expr.stop, expr.step)
             )
         if isinstance(expr, (HirListLiteral, HirTupleLiteral, HirSetLiteral)):
-            return any(self._destructor_expr_uses_restricted_exception_boundary(element, visiting) for element in expr.elements)
+            return any(
+                self._destructor_expr_uses_restricted_exception_boundary(
+                    element,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
+                for element in expr.elements
+            )
         if isinstance(expr, HirDictLiteral):
             return any(
-                self._destructor_expr_uses_restricted_exception_boundary(key, visiting)
-                or self._destructor_expr_uses_restricted_exception_boundary(value, visiting)
+                self._destructor_expr_uses_restricted_exception_boundary(
+                    key,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
+                or self._destructor_expr_uses_restricted_exception_boundary(
+                    value,
+                    visiting,
+                    local_receivers
+,
+                    self_ref_receivers
+,
+                )
                 for key, value in expr.entries
             )
         if isinstance(expr, (HirRefExpr, HirCrefExpr, HirCrefLoadExpr)):
             return self._destructor_expr_uses_restricted_exception_boundary(
                 getattr(expr, "target", None) or getattr(expr, "source", None),
                 visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
             )
         if isinstance(expr, HirUnsafeCastExpr):
-            return self._destructor_expr_uses_restricted_exception_boundary(expr.value, visiting)
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.value,
+                visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
+            )
         if isinstance(expr, (HirIsinstance, HirTypeExpr)):
-            return self._destructor_expr_uses_restricted_exception_boundary(expr.expr, visiting)
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.expr,
+                visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
+            )
         if isinstance(expr, HirHasattr):
-            return self._destructor_expr_uses_restricted_exception_boundary(expr.obj, visiting)
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.obj,
+                visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
+            )
         if isinstance(expr, HirVariantConsExpr):
-            return self._destructor_expr_uses_restricted_exception_boundary(expr.value, visiting)
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.value,
+                visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
+            )
         if isinstance(expr, HirStarArg):
-            return self._destructor_expr_uses_restricted_exception_boundary(expr.value, visiting)
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.value,
+                visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
+            )
         if isinstance(expr, HirKwStarArg):
-            return self._destructor_expr_uses_restricted_exception_boundary(expr.value, visiting)
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.value,
+                visiting,
+                local_receivers
+,
+                self_ref_receivers
+,
+            )
         return True
 
     def _destructor_call_uses_self_receiver(self, expr: HirCall, target: HirFunction | None) -> bool:
@@ -1713,7 +2174,10 @@ class CallExpressionInferenceMixin:
         receiver = getattr(expr, "_cref_method_receiver", None) or expr.callee.obj
         if isinstance(receiver, HirCrefLoadExpr):
             receiver = receiver.source
-        return isinstance(receiver, HirNameRef) and receiver.name == "self"
+        return (
+            (isinstance(receiver, HirNameRef) and receiver.name == "self")
+            or self._destructor_receiver_is_self_ref_receiver(receiver)
+        )
 
     def _destructor_call_uses_self_field_receiver(self, expr: HirCall, target: HirFunction | None) -> bool:
         if not self._current_function_is_destructor() or target is None:
@@ -1759,6 +2223,140 @@ class CallExpressionInferenceMixin:
             isinstance(current, HirNameRef)
             and current.name in getattr(self, "_destructor_local_constructor_receivers", set())
         )
+
+    def _destructor_receiver_is_self_ref_receiver(self, expr) -> bool:
+        return (
+            isinstance(expr, HirNameRef)
+            and expr.name in getattr(self, "_destructor_self_ref_receivers", set())
+        )
+
+    def _destructor_receiver_is_scanned_local_constructor_chain(self, expr, local_receivers: set[str]) -> bool:
+        current = expr
+        while isinstance(current, HirAttr):
+            current = current.obj
+        return isinstance(current, HirNameRef) and current.name in local_receivers
+
+    def _destructor_receiver_is_scanned_self_ref_receiver(self, expr, self_ref_receivers: set[str]) -> bool:
+        return isinstance(expr, HirNameRef) and expr.name in self_ref_receivers
+
+    def _destructor_expr_is_safe_local_constructor_field_receiver(
+        self,
+        expr,
+        local_receivers: set[str],
+    ) -> bool:
+        current = expr
+        saw_field = False
+        while isinstance(current, HirAttr):
+            saw_field = True
+            current = current.obj
+        if not saw_field:
+            return False
+        if not isinstance(current, HirNameRef) or current.name not in local_receivers:
+            return False
+        typ = self._resolve_type(getattr(expr, "resolved_type", None))
+        if not isinstance(typ, HirUnresolvedType):
+            return False
+        cls = self._classes.get(typ.name)
+        return cls is not None and not self._destructor_class_has_cleanup_risk(cls, set())
+
+    def _destructor_update_scanned_local_constructor_receiver(
+        self,
+        name: str,
+        initializer: HirExpression | None,
+        local_receivers: set[str],
+    ) -> None:
+        local_receivers.discard(name)
+        if isinstance(initializer, HirNameRef):
+            if initializer.name in local_receivers:
+                local_receivers.add(name)
+                return
+        if self._destructor_expr_is_safe_local_constructor_field_receiver(initializer, local_receivers):
+            local_receivers.add(name)
+            return
+        if not isinstance(initializer, HirCall):
+            return
+        ctor = getattr(initializer, "resolved_ctor", None)
+        target_class = self._destructor_constructor_expr_class(initializer)
+        if target_class is None:
+            return
+        if ctor is None:
+            if (
+                not initializer.args
+                and not initializer.kwargs
+                and not initializer.kw_unpack_args
+                and not self._destructor_class_has_cleanup_risk(target_class, set())
+            ):
+                local_receivers.add(name)
+            return
+        if self._destructor_constructor_call_is_static_no_unwind(
+            target_class,
+            ctor,
+            require_current_destructor=False,
+        ):
+            local_receivers.add(name)
+
+    def _destructor_update_scanned_self_ref_receiver(
+        self,
+        name: str,
+        initializer: HirExpression | None,
+        self_ref_receivers: set[str],
+    ) -> None:
+        self_ref_receivers.discard(name)
+        if isinstance(initializer, HirNameRef) and initializer.name in self_ref_receivers:
+            self_ref_receivers.add(name)
+            return
+        if (
+            isinstance(initializer, (HirRefExpr, HirCrefExpr))
+            and isinstance(initializer.target, HirNameRef)
+            and initializer.target.name == "self"
+        ):
+            self_ref_receivers.add(name)
+
+    def _destructor_staticmethod_call_target(self, expr: HirCall) -> HirFunction | None:
+        if not getattr(expr, "_class_staticmethod_call", False):
+            return None
+        target = getattr(expr, "resolved_func", None)
+        if not isinstance(target, HirFunction):
+            return None
+        if not decorators_mark_staticmethod(getattr(target, "decorator_calls", [])):
+            return None
+        return target
+
+    def _destructor_instance_method_call_target(
+        self,
+        expr: HirCall,
+        local_receivers: set[str] | None = None,
+        self_ref_receivers: set[str] | None = None,
+    ) -> tuple[HirFunction, bool, bool, bool] | None:
+        target = getattr(expr, "resolved_func", None)
+        if not isinstance(target, HirFunction):
+            return None
+        if decorators_mark_staticmethod(getattr(target, "decorator_calls", [])):
+            return None
+        if not target.params or target.params[0].name != "self":
+            return None
+        if not isinstance(expr.callee, HirAttr):
+            return None
+        receiver = getattr(expr, "_cref_method_receiver", None) or expr.callee.obj
+        if isinstance(receiver, HirCrefLoadExpr):
+            receiver = receiver.source
+        if (
+            isinstance(receiver, HirNameRef)
+            and receiver.name == "self"
+        ):
+            return target, True, False, False
+        if self._destructor_receiver_is_self_ref_receiver(receiver):
+            return target, True, False, False
+        if self_ref_receivers is not None and self._destructor_receiver_is_scanned_self_ref_receiver(
+            receiver,
+            self_ref_receivers,
+        ):
+            return target, True, False, False
+        if self._destructor_receiver_is_self_field_chain(receiver):
+            return target, False, True, False
+        if local_receivers is not None and self._destructor_receiver_is_scanned_local_constructor_chain(receiver, local_receivers):
+            return target, False, False, True
+        return None
 
     def _destructor_constructor_expr_class(self, expr: HirCall) -> HirClass | None:
         if isinstance(expr.callee, HirNameRef) and isinstance(getattr(expr.callee, "resolved_def", None), HirClass):
@@ -1868,7 +2466,11 @@ class CallExpressionInferenceMixin:
             ctor = getattr(expr, "resolved_ctor", None)
             if ctor is not None:
                 target_class = self._destructor_constructor_expr_class(expr)
-                if target_class is None or not self._destructor_constructor_call_is_static_no_unwind(target_class, ctor):
+                if target_class is None or not self._destructor_constructor_call_is_static_no_unwind(
+                    target_class,
+                    ctor,
+                    require_current_destructor=False,
+                ):
                     return True
                 return any(self._destructor_expr_may_unwind(arg, visiting) for arg in expr.args) or any(
                     self._destructor_expr_may_unwind(arg, visiting) for arg in expr.kwargs.values()
@@ -1879,6 +2481,21 @@ class CallExpressionInferenceMixin:
                     target_class,
                     set(),
                 )
+            staticmethod_target = self._destructor_staticmethod_call_target(expr)
+            if staticmethod_target is not None:
+                if not self._destructor_target_is_static_no_unwind(staticmethod_target, visiting):
+                    return True
+                return any(self._destructor_expr_may_unwind(arg, visiting) for arg in expr.args) or any(
+                    self._destructor_expr_may_unwind(arg, visiting) for arg in expr.kwargs.values()
+            ) or any(self._destructor_expr_may_unwind(arg, visiting) for arg in expr.kw_unpack_args)
+            method_target = self._destructor_instance_method_call_target(expr)
+            if method_target is not None:
+                target = method_target[0]
+                if not self._destructor_target_is_static_no_unwind(target, visiting):
+                    return True
+                return any(self._destructor_expr_may_unwind(arg, visiting) for arg in expr.args) or any(
+                    self._destructor_expr_may_unwind(arg, visiting) for arg in expr.kwargs.values()
+                ) or any(self._destructor_expr_may_unwind(arg, visiting) for arg in expr.kw_unpack_args)
             if not isinstance(expr.callee, HirNameRef):
                 return True
             target = getattr(expr, "resolved_func", None)

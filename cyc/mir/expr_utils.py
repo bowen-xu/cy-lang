@@ -71,6 +71,7 @@ class ExpressionHelperMixin:
         returns_clean_dict: bool = False,
         returns_clean_set: bool = False,
         returns_clean_tuple: bool = False,
+        returns_clean_array: bool = False,
     ) -> None:
         result_type = self._canonical_type(result_type)
         if isinstance(result_type, HirFuncType):
@@ -99,6 +100,10 @@ class ExpressionHelperMixin:
             if self._tuple_needs_cleanup(result_type):
                 result._tuple_env_owned = True
             return
+        if isinstance(result_type, HirArrayType):
+            if returns_clean_array:
+                self._mark_clean_callable_storage_abi(result, result_type)
+            return
         if self._tuple_needs_cleanup(result_type):
             result._tuple_env_owned = True
 
@@ -124,6 +129,8 @@ class ExpressionHelperMixin:
             and self._function_returns_clean_callable_set_value(func),
             returns_clean_tuple=isinstance(result_type, HirTupleType)
             and self._function_returns_clean_callable_tuple_value(func),
+            returns_clean_array=isinstance(result_type, HirArrayType)
+            and self._function_returns_clean_callable_array_value(func),
         )
         self._mark_ref_inner_callable_result_storage_abi_from_functions(result, result_type, [func])
 
@@ -153,6 +160,9 @@ class ExpressionHelperMixin:
             returns_clean_tuple=isinstance(result_type, HirTupleType)
             and has_funcs
             and all(self._function_returns_clean_callable_tuple_value(func) for func in funcs),
+            returns_clean_array=isinstance(result_type, HirArrayType)
+            and has_funcs
+            and all(self._function_returns_clean_callable_array_value(func) for func in funcs),
         )
         self._mark_ref_inner_callable_result_storage_abi_from_functions(result, result_type, funcs)
 
@@ -299,13 +309,17 @@ class ExpressionHelperMixin:
         return any(name == var_name for _kind, name, _metadata in getattr(self, "_cleanup_vars", []))
 
     def _callable_storage_child_abi(self, abi, expected_kind: str):
-        if (
-            abi is not None
-            and getattr(abi, "kind", None) == expected_kind
-            and bool(getattr(abi, "children", ()))
-        ):
-            return abi.children[0]
-        return None
+        if abi is None or not hasattr(abi, "child"):
+            return None
+        return abi.child(expected_kind)
+
+    def _callable_storage_children_for(self, abi, expected_kind: str):
+        if abi is None or not hasattr(abi, "children_for"):
+            return ()
+        return abi.children_for(expected_kind)
+
+    def _callable_storage_has_child_coverage(self, abi, expected_kind: str, count: int) -> bool:
+        return len(self._callable_storage_children_for(abi, expected_kind)) >= count
 
     def _list_element_callable_storage_abi(self, list_var: MirVar | None, list_callable_storage_abi=None):
         if list_callable_storage_abi is None and list_var is not None:
@@ -321,6 +335,11 @@ class ExpressionHelperMixin:
         if set_callable_storage_abi is None and set_var is not None:
             set_callable_storage_abi = getattr(set_var, "callable_storage_abi", None)
         return self._callable_storage_child_abi(set_callable_storage_abi, "set")
+
+    def _ref_inner_callable_storage_abi(self, ref_var: MirVar | None, ref_callable_storage_abi=None):
+        if ref_callable_storage_abi is None and ref_var is not None:
+            ref_callable_storage_abi = getattr(ref_var, "callable_storage_abi", None)
+        return self._callable_storage_child_abi(ref_callable_storage_abi, "ref")
 
     def _callable_storage_legacy_field(
         self,
@@ -369,6 +388,7 @@ class ExpressionHelperMixin:
             key: self._callable_storage_legacy_field(projected, key, list_var, source_key)
             for key, source_key in field_map
         }
+        metadata["callable_storage_abi"] = elem_storage_abi
         metadata["elem_ref_inner_callable_abi"] = self._ref_inner_callable_abi_for_storage_abi(elem_storage_abi)
         return metadata
 
@@ -389,16 +409,15 @@ class ExpressionHelperMixin:
             key: self._callable_storage_legacy_field(projected, key, dict_var, source_key)
             for key, source_key in field_map
         }
+        metadata["callable_storage_abi"] = value_storage_abi
         metadata["value_ref_inner_callable_abi"] = self._ref_inner_callable_abi_for_storage_abi(value_storage_abi)
         return metadata
 
     def _ref_inner_callable_abi_for_storage_abi(self, abi) -> str | None:
+        child = self._ref_inner_callable_storage_abi(None, abi)
         if (
-            abi is not None
-            and getattr(abi, "kind", None) == "ref"
-            and bool(getattr(abi, "children", ()))
-            and abi.children[0] is not None
-            and getattr(abi.children[0], "kind", None) == "callable"
+            child is not None
+            and getattr(child, "kind", None) == "callable"
         ):
             return "clean"
         return None
@@ -426,12 +445,19 @@ class ExpressionHelperMixin:
             for key, source_key in field_map
         }
         elem_storage_abi = self._set_element_callable_storage_abi(set_var, set_callable_storage_abi)
+        metadata["callable_storage_abi"] = elem_storage_abi
         metadata["elem_ref_inner_callable_abi"] = self._ref_inner_callable_abi_for_storage_abi(elem_storage_abi)
         return metadata
 
     def _array_element_callable_storage_abi(self, array_var: MirVar | None, array_callable_storage_abi=None):
         if array_callable_storage_abi is None and array_var is not None:
-            array_callable_storage_abi = getattr(array_var, "callable_storage_abi", None)
+            array_callable_storage_abi = (
+                getattr(array_var, "ref_inner_callable_storage_abi", None)
+                or getattr(array_var, "callable_storage_abi", None)
+            )
+        ref_inner_abi = self._ref_inner_callable_storage_abi(None, array_callable_storage_abi)
+        if ref_inner_abi is not None:
+            array_callable_storage_abi = ref_inner_abi
         return self._callable_storage_child_abi(array_callable_storage_abi, "array")
 
     def _apply_array_element_callable_storage_metadata(
@@ -461,9 +487,33 @@ class ExpressionHelperMixin:
         else:
             metadata = {}
         return {
-            "callable_storage_abi": callable_storage_abi,
             **metadata,
+            "callable_storage_abi": callable_storage_abi,
         }
+
+    def _tuple_child_callable_storage_abi(
+        self,
+        tuple_callable_storage_abi,
+        index: int,
+    ):
+        if tuple_callable_storage_abi is None:
+            return None
+        return tuple_callable_storage_abi.child_at("tuple", index)
+
+    def _tuple_child_callable_storage_abis(self, tuple_callable_storage_abi):
+        return self._callable_storage_children_for(tuple_callable_storage_abi, "tuple")
+
+    def _variant_member_callable_storage_abi(
+        self,
+        variant_callable_storage_abi,
+        index: int,
+    ):
+        if variant_callable_storage_abi is None:
+            return None
+        return variant_callable_storage_abi.child_at("variant", index)
+
+    def _variant_member_callable_storage_abis(self, variant_callable_storage_abi):
+        return self._callable_storage_children_for(variant_callable_storage_abi, "variant")
 
     def _project_tuple_element_callable_metadata(
         self,
@@ -473,13 +523,7 @@ class ExpressionHelperMixin:
     ) -> dict[str, object]:
         if tuple_callable_storage_abi is None and tuple_var is not None:
             tuple_callable_storage_abi = getattr(tuple_var, "callable_storage_abi", None)
-        child_abi = None
-        if (
-            tuple_callable_storage_abi is not None
-            and getattr(tuple_callable_storage_abi, "kind", None) == "tuple"
-            and index < len(getattr(tuple_callable_storage_abi, "children", ()))
-        ):
-            child_abi = tuple_callable_storage_abi.children[index]
+        child_abi = self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, index)
         projected = project_callable_storage_fields_for_abi(child_abi)
 
         def indexed(source_key: str):
@@ -498,7 +542,9 @@ class ExpressionHelperMixin:
         metadata = {
             key: projected.get(key) if projected.get(key) is not None else indexed(source_key)
             for key, source_key in field_map
-        } | {
+        }
+        metadata["callable_storage_abi"] = child_abi
+        metadata.update({
             key: projected.get(key)
             for key in (
                 "elem_callable_abi",
@@ -521,7 +567,7 @@ class ExpressionHelperMixin:
                 "tuple_elem_tuple_elem_callable_abis",
                 "tuple_elem_dict_value_callable_abis",
             )
-        }
+        })
         if (
             child_abi is not None
             and getattr(child_abi, "kind", None) == "list"
@@ -539,6 +585,11 @@ class ExpressionHelperMixin:
         metadata: dict[str, object],
     ) -> None:
         target_type = self._canonical_type(target_type)
+        if (
+            metadata.get("callable_storage_abi") is not None
+            and getattr(target, "callable_storage_abi", None) is None
+        ):
+            target.callable_storage_abi = metadata.get("callable_storage_abi")
         if metadata.get("callable_abi") is not None:
             target.callable_abi = metadata.get("callable_abi")
         ref_inner_callable_abi = (
@@ -575,9 +626,8 @@ class ExpressionHelperMixin:
             isinstance(target_type, (HirRefType, HirCrefType))
             and target_storage_abi is not None
             and getattr(target_storage_abi, "kind", None) == "ref"
-            and bool(getattr(target_storage_abi, "children", ()))
         ):
-            inner_storage_abi = target_storage_abi.children[0]
+            inner_storage_abi = self._ref_inner_callable_storage_abi(None, target_storage_abi)
             if inner_storage_abi is not None:
                 target.ref_inner_callable_storage_abi = inner_storage_abi
         elem_callable_abi = metadata.get("elem_callable_abi")
@@ -721,7 +771,8 @@ class ExpressionHelperMixin:
         target_storage_abi = field_storage_abi or self._callable_storage_abi_for_clean_signature(field_type)
         if not metadata and target_storage_abi is None:
             return
-        target.callable_storage_abi = target_storage_abi
+        if target_storage_abi is not None:
+            metadata.setdefault("callable_storage_abi", target_storage_abi)
         if metadata:
             self._apply_projected_callable_storage_metadata(target, field_type, metadata)
 
@@ -1001,10 +1052,22 @@ class ExpressionHelperMixin:
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_ref_inner_callable_abi: str | None = None,
+        callable_storage_abi=None,
     ) -> None:
         elem_type = self._canonical_type(elem_type)
+        if callable_storage_abi is not None:
+            target.callable_storage_abi = callable_storage_abi
         if elem_callable_abi is not None:
             target.callable_abi = elem_callable_abi
+        target_storage_abi = getattr(target, "callable_storage_abi", None)
+        if (
+            isinstance(elem_type, (HirRefType, HirCrefType))
+            and target_storage_abi is not None
+            and getattr(target_storage_abi, "kind", None) == "ref"
+        ):
+            inner_storage_abi = self._ref_inner_callable_storage_abi(None, target_storage_abi)
+            if inner_storage_abi is not None:
+                target.ref_inner_callable_storage_abi = inner_storage_abi
         if (
             isinstance(elem_type, (HirRefType, HirCrefType))
             and isinstance(self._canonical_type(elem_type.inner), HirFuncType)
@@ -1089,8 +1152,20 @@ class ExpressionHelperMixin:
         value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         value_ref_inner_callable_abi: str | None = None,
+        callable_storage_abi=None,
     ) -> None:
         value_type = self._canonical_type(value_type)
+        if callable_storage_abi is not None:
+            target.callable_storage_abi = callable_storage_abi
+        target_storage_abi = getattr(target, "callable_storage_abi", None)
+        if (
+            isinstance(value_type, (HirRefType, HirCrefType))
+            and target_storage_abi is not None
+            and getattr(target_storage_abi, "kind", None) == "ref"
+        ):
+            inner_storage_abi = self._ref_inner_callable_storage_abi(None, target_storage_abi)
+            if inner_storage_abi is not None:
+                target.ref_inner_callable_storage_abi = inner_storage_abi
         if isinstance(value_type, HirFuncType) and value_callable_abi is not None:
             target.callable_abi = value_callable_abi
         if (

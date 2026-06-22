@@ -37,35 +37,39 @@ from cyc.mir.exception_abi import exception_record_value_type
 class FlowInferenceMixin(MatchFlowInferenceMixin):
     """Track definite assignment and definite ref deletion across statements."""
 
-    def _flow_snapshot(self) -> tuple[set[str], set[str], set[str]]:
+    def _flow_snapshot(self) -> tuple[set[str], set[str], set[str], set[str]]:
         return (
             set(self._assigned),
             set(self._deleted_refs),
             set(getattr(self, "_destructor_local_constructor_receivers", set())),
+            set(getattr(self, "_destructor_self_ref_receivers", set())),
         )
 
-    def _flow_restore(self, snapshot: tuple[set[str], set[str], set[str]]) -> None:
-        assigned, deleted_refs, destructor_local_receivers = snapshot
+    def _flow_restore(self, snapshot: tuple[set[str], set[str], set[str], set[str]]) -> None:
+        assigned, deleted_refs, destructor_local_receivers, destructor_self_ref_receivers = snapshot
         self._assigned = set(assigned)
         self._deleted_refs = set(deleted_refs)
         self._destructor_local_constructor_receivers = set(destructor_local_receivers)
+        self._destructor_self_ref_receivers = set(destructor_self_ref_receivers)
 
     def _flow_intersection(
         self,
-        snapshots: list[tuple[set[str], set[str], set[str]]],
-    ) -> tuple[set[str], set[str], set[str]]:
+        snapshots: list[tuple[set[str], set[str], set[str], set[str]]],
+    ) -> tuple[set[str], set[str], set[str], set[str]]:
         if not snapshots:
-            return set(), set(), set()
-        assigned_sets = [assigned for assigned, _, _ in snapshots]
-        deleted_sets = [deleted_refs for _, deleted_refs, _ in snapshots]
-        local_receiver_sets = [local_receivers for _, _, local_receivers in snapshots]
+            return set(), set(), set(), set()
+        assigned_sets = [assigned for assigned, _, _, _ in snapshots]
+        deleted_sets = [deleted_refs for _, deleted_refs, _, _ in snapshots]
+        local_receiver_sets = [local_receivers for _, _, local_receivers, _ in snapshots]
+        self_ref_receiver_sets = [self_ref_receivers for _, _, _, self_ref_receivers in snapshots]
         return (
             set.intersection(*assigned_sets),
             set.intersection(*deleted_sets),
             set.intersection(*local_receiver_sets),
+            set.intersection(*self_ref_receiver_sets),
         )
 
-    def _infer_flow_body(self, body) -> tuple[set[str], set[str], set[str]]:
+    def _infer_flow_body(self, body) -> tuple[set[str], set[str], set[str], set[str]]:
         for stmt in body:
             self._infer_stmt(stmt)
             if self._stmt_stops_current_flow(stmt):
@@ -77,7 +81,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         incoming = self._flow_snapshot()
         self._infer_expr(stmt.cond)
         self._flow_restore(incoming)
-        fallthrough_states: list[tuple[set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
         fallthrough_possible = True
         failed_conditions = []
 
@@ -135,7 +139,7 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             if self._block_can_fallthrough(stmt.else_body):
                 fallthrough_states.append(branch_state)
         elif fallthrough_possible:
-            fallthrough_states.append((set(incoming[0]), set(incoming[1]), set(incoming[2])))
+            fallthrough_states.append((set(incoming[0]), set(incoming[1]), set(incoming[2]), set(incoming[3])))
 
         if fallthrough_states:
             self._flow_restore(self._flow_intersection(fallthrough_states))
@@ -155,6 +159,8 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         self._match_narrowing_stack.append(narrowing)
 
     def _if_isinstance_narrowing(self, cond, *, truthy: bool) -> dict[str, object] | None:
+        if isinstance(cond, HirUnaryOp) and cond.op == "not":
+            return self._if_isinstance_narrowing(cond.operand, truthy=not truthy)
         if not isinstance(cond, HirIsinstance):
             return None
         key = match_narrowing_key(cond.expr)
@@ -227,13 +233,13 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
     def _while_true_break_states(
         self,
         body: list[HirStatement],
-        incoming: tuple[set[str], set[str]],
-    ) -> list[tuple[set[str], set[str]]]:
+        incoming: tuple[set[str], set[str], set[str], set[str]],
+    ) -> list[tuple[set[str], set[str], set[str], set[str]]]:
         self._flow_restore(incoming)
         return self._collect_break_states_in_block(body)
 
-    def _collect_break_states_in_block(self, body: list[HirStatement]) -> list[tuple[set[str], set[str]]]:
-        break_states: list[tuple[set[str], set[str]]] = []
+    def _collect_break_states_in_block(self, body: list[HirStatement]) -> list[tuple[set[str], set[str], set[str], set[str]]]:
+        break_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
         for child in body:
             if isinstance(child, HirBreak):
                 break_states.append(self._flow_snapshot())
@@ -270,11 +276,14 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
     def _collect_break_states_in_if(
         self,
         stmt: HirIf,
-        incoming: tuple[set[str], set[str]],
-    ) -> tuple[list[tuple[set[str], set[str]]], tuple[set[str], set[str]] | None]:
+        incoming: tuple[set[str], set[str], set[str], set[str]],
+    ) -> tuple[
+        list[tuple[set[str], set[str], set[str], set[str]]],
+        tuple[set[str], set[str], set[str], set[str]] | None,
+    ]:
         branch_specs = self._reachable_if_branch_specs(stmt)
-        branch_breaks: list[tuple[set[str], set[str]]] = []
-        fallthrough_states: list[tuple[set[str], set[str]]] = []
+        branch_breaks: list[tuple[set[str], set[str], set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
         for body in branch_specs:
             self._flow_restore(incoming)
             breaks = self._collect_break_states_in_block(body)
@@ -290,10 +299,13 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
     def _collect_break_states_in_match(
         self,
         stmt: HirMatch,
-        incoming: tuple[set[str], set[str]],
-    ) -> tuple[list[tuple[set[str], set[str]]], tuple[set[str], set[str]] | None]:
-        case_breaks: list[tuple[set[str], set[str]]] = []
-        fallthrough_states: list[tuple[set[str], set[str]]] = []
+        incoming: tuple[set[str], set[str], set[str], set[str]],
+    ) -> tuple[
+        list[tuple[set[str], set[str], set[str], set[str]]],
+        tuple[set[str], set[str], set[str], set[str]] | None,
+    ]:
+        case_breaks: list[tuple[set[str], set[str], set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
         has_wildcard = False
         for case in stmt.cases:
             if self._match_case_is_statically_unreachable(stmt, case):
@@ -327,8 +339,11 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
     def _collect_break_states_in_try(
         self,
         stmt: HirTry,
-        incoming: tuple[set[str], set[str]],
-    ) -> tuple[list[tuple[set[str], set[str]]], tuple[set[str], set[str]] | None]:
+        incoming: tuple[set[str], set[str], set[str], set[str]],
+    ) -> tuple[
+        list[tuple[set[str], set[str], set[str], set[str]]],
+        tuple[set[str], set[str], set[str], set[str]] | None,
+    ]:
         self._flow_restore(incoming)
         body_breaks = self._collect_break_states_in_block(stmt.body)
         body_state = self._flow_snapshot()
@@ -350,13 +365,14 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             self._except_depth += 1
             try:
                 except_breaks = self._collect_break_states_in_block(body)
-                assigned, deleted_refs, local_receivers = self._flow_snapshot()
+                assigned, deleted_refs, local_receivers, self_ref_receivers = self._flow_snapshot()
             finally:
                 self._except_depth -= 1
             if as_name and as_name not in incoming[0]:
                 assigned.discard(as_name)
                 local_receivers.discard(as_name)
-            except_state = (assigned, deleted_refs, local_receivers)
+                self_ref_receivers.discard(as_name)
+            except_state = (assigned, deleted_refs, local_receivers, self_ref_receivers)
             break_states.extend(except_breaks)
             all_branch_states.extend([except_state, *except_breaks])
             if self._block_can_fallthrough(body):
@@ -375,18 +391,21 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
         finally_assigned = after_finally_state[0] - all_branch_state[0]
         finally_deleted_refs = after_finally_state[1] - all_branch_state[1]
         finally_local_receivers = after_finally_state[2] - all_branch_state[2]
+        finally_self_ref_receivers = after_finally_state[3] - all_branch_state[3]
         break_states = [
             (
                 assigned | finally_assigned,
                 deleted_refs | finally_deleted_refs,
                 local_receivers | finally_local_receivers,
+                self_ref_receivers | finally_self_ref_receivers,
             )
-            for assigned, deleted_refs, local_receivers in break_states
+            for assigned, deleted_refs, local_receivers, self_ref_receivers in break_states
         ]
         fallthrough_state = (
             post_try_state[0] | finally_assigned,
             post_try_state[1] | finally_deleted_refs,
             post_try_state[2] | finally_local_receivers,
+            post_try_state[3] | finally_self_ref_receivers,
         ) if fallthrough_states else None
         return break_states, fallthrough_state
 
@@ -580,13 +599,14 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
                 self._assigned.add(as_name)
             self._except_depth += 1
             try:
-                assigned, deleted_refs, local_receivers = self._infer_flow_body(body)
+                assigned, deleted_refs, local_receivers, self_ref_receivers = self._infer_flow_body(body)
             finally:
                 self._except_depth -= 1
             if as_name and as_name not in incoming[0]:
                 assigned.discard(as_name)
                 local_receivers.discard(as_name)
-            except_state = (assigned, deleted_refs, local_receivers)
+                self_ref_receivers.discard(as_name)
+            except_state = (assigned, deleted_refs, local_receivers, self_ref_receivers)
             all_branch_states.append(except_state)
             if self._block_can_fallthrough(body):
                 fallthrough_states.append(except_state)
@@ -603,10 +623,12 @@ class FlowInferenceMixin(MatchFlowInferenceMixin):
             finally_assigned = after_finally_state[0] - all_branch_state[0]
             finally_deleted_refs = after_finally_state[1] - all_branch_state[1]
             finally_local_receivers = after_finally_state[2] - all_branch_state[2]
+            finally_self_ref_receivers = after_finally_state[3] - all_branch_state[3]
             self._flow_restore((
                 post_try_state[0] | finally_assigned,
                 post_try_state[1] | finally_deleted_refs,
                 post_try_state[2] | finally_local_receivers,
+                post_try_state[3] | finally_self_ref_receivers,
             ))
         else:
             self._flow_restore(post_try_state)

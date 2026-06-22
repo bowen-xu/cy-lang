@@ -180,6 +180,24 @@ class VrefAbiSymbolTests(unittest.TestCase):
             ),
             "__cy_vref_clean_wrap_Impl_as_Parser__Error_str__Item_int64_Parser__Error_str__Item_int64__parse__ov1",
         )
+        first_slot = ("value", "ref", ("int64",), "int64")
+        second_slot = ("value", "ref", ("bool",), "int64")
+        first_wrapper = vref_wrapper_symbol(
+            actual_name="Impl",
+            owner_name="Formatter",
+            method_name="value",
+            clean=True,
+            slot_key=first_slot,
+        )
+        second_wrapper = vref_wrapper_symbol(
+            actual_name="Impl",
+            owner_name="Formatter",
+            method_name="value",
+            clean=True,
+            slot_key=second_slot,
+        )
+        self.assertRegex(first_wrapper, r"^__cy_vref_clean_wrap_Impl_as_Formatter_value_slot_[0-9a-f]{16}$")
+        self.assertNotEqual(first_wrapper, second_wrapper)
         with self.assertRaisesRegex(ValueError, "legacy vref wrapper symbols have been retired"):
             vref_wrapper_symbol(
                 actual_name="Impl",
@@ -197,6 +215,24 @@ class VrefAbiSymbolTests(unittest.TestCase):
             ),
             "__cy_clean_unimplemented_Impl_as_Formatter_value_value",
         )
+        first_stub = vref_unimplemented_symbol(
+            actual_name="Impl",
+            owner_name="Formatter",
+            source_name="value",
+            method_name="value",
+            clean=True,
+            slot_key=first_slot,
+        )
+        second_stub = vref_unimplemented_symbol(
+            actual_name="Impl",
+            owner_name="Formatter",
+            source_name="value",
+            method_name="value",
+            clean=True,
+            slot_key=second_slot,
+        )
+        self.assertRegex(first_stub, r"^__cy_clean_unimplemented_Impl_as_Formatter_value_value_slot_[0-9a-f]{16}$")
+        self.assertNotEqual(first_stub, second_stub)
         with self.assertRaisesRegex(ValueError, "legacy vref unimplemented symbols have been retired"):
             vref_unimplemented_symbol(
                 actual_name="Impl",

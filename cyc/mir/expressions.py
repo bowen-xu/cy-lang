@@ -11,6 +11,21 @@ from cyc.mir.exception_abi import except_binding_object_slots
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
+INLINE_PRIMITIVE_OPERATOR_KINDS = frozenset({
+    PrimitiveKind.INT8,
+    PrimitiveKind.INT16,
+    PrimitiveKind.INT32,
+    PrimitiveKind.INT64,
+    PrimitiveKind.UINT8,
+    PrimitiveKind.UINT16,
+    PrimitiveKind.UINT32,
+    PrimitiveKind.UINT64,
+    PrimitiveKind.FLOAT32,
+    PrimitiveKind.FLOAT64,
+    PrimitiveKind.BOOL,
+})
+
+
 class ExpressionLoweringMixin:
     """Lower HIR expressions to MIR values."""
 
@@ -311,8 +326,8 @@ class ExpressionLoweringMixin:
                 rhs=MirOperand(kind="const", value={
                     "right": rv,
                     "elem_type": list_type.inner,
-                    "callable_storage_abi": callable_storage_abi,
                     **metadata,
+                    "callable_storage_abi": callable_storage_abi,
                 }),
             ))
             v._list_owned = True
@@ -335,26 +350,12 @@ class ExpressionLoweringMixin:
         return v, expr.resolved_type
 
     def _requires_inline_primitive_binop(self, expr: HirBinOp) -> bool:
-        if expr.op not in {"+", "-", "*", "/", "//", "%", "&", "|", "^", "<<", ">>"}:
+        comparison_ops = {"==", "!=", "<", "<=", ">", ">="}
+        if expr.op not in {"+", "-", "*", "/", "//", "%", "&", "|", "^", "<<", ">>"} | comparison_ops:
             return False
-        primitive_kinds = {
-            PrimitiveKind.INT8,
-            PrimitiveKind.INT16,
-            PrimitiveKind.INT32,
-            PrimitiveKind.INT64,
-            PrimitiveKind.UINT8,
-            PrimitiveKind.UINT16,
-            PrimitiveKind.UINT32,
-            PrimitiveKind.UINT64,
-            PrimitiveKind.FLOAT32,
-            PrimitiveKind.FLOAT64,
-            PrimitiveKind.BOOL,
-        }
-        for typ in (getattr(expr.left, "resolved_type", None), getattr(expr.right, "resolved_type", None), expr.resolved_type):
-            canonical = self._canonical_type(typ)
-            if isinstance(canonical, HirPrimitiveType) and canonical.kind in primitive_kinds:
-                return True
-        return False
+        operand_types = (getattr(expr.left, "resolved_type", None), getattr(expr.right, "resolved_type", None))
+        types = operand_types if expr.op in comparison_ops else (*operand_types, expr.resolved_type)
+        return any(self._type_requires_inline_primitive_operator(typ) for typ in types)
 
     def _list_concat_callable_storage_abi(self, left: MirVar, right: MirVar):
         left_abi = getattr(left, "callable_storage_abi", None)
@@ -388,7 +389,7 @@ class ExpressionLoweringMixin:
                 lowered_args.append(arg)
             else:
                 expected_type = (
-                    params[index].type_annotation
+                    params[index].type_annotation or getattr(params[index], "resolved_type", None)
                     if index < len(params)
                     else getattr(arg, "resolved_type", None)
                 )
@@ -465,6 +466,11 @@ class ExpressionLoweringMixin:
                 rhs=MirOperand(kind="const", value=[ov]),
             ))
             return v, expr.resolved_type
+        if self._requires_inline_primitive_unary(expr):
+            raise TypeError(
+                f"operator {expr.op!r} did not resolve to an overload or inline primitive builtin; "
+                "direct numeric MIR opcode fallback is reserved for compiler-internal lowering"
+            )
         if expr.op == "-":
             v = self._current_func.new_var("neg")
             v.type = expr.resolved_type
@@ -485,6 +491,15 @@ class ExpressionLoweringMixin:
             ))
             return v, expr.resolved_type
         return ov, expr.resolved_type
+
+    def _requires_inline_primitive_unary(self, expr: HirUnaryOp) -> bool:
+        if expr.op not in {"+", "-", "~"}:
+            return False
+        return self._type_requires_inline_primitive_operator(getattr(expr.operand, "resolved_type", None))
+
+    def _type_requires_inline_primitive_operator(self, typ: object) -> bool:
+        canonical = self._canonical_type(typ)
+        return isinstance(canonical, HirPrimitiveType) and canonical.kind in INLINE_PRIMITIVE_OPERATOR_KINDS
 
     def _lower_attr_expr(self, expr: HirAttr) -> tuple[MirVar, Any]:
         function_target = getattr(expr, "_function_value_target", None)

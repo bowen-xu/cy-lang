@@ -69,7 +69,7 @@ class ConstructorCallLoweringMixin:
         for index, arg in enumerate(args):
             param_index = index + param_offset
             expected_type = (
-                params[param_index].type_annotation
+                params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)
                 if param_index < len(params)
                 else getattr(arg, "resolved_type", None)
             )

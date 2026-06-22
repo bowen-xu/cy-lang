@@ -75,6 +75,13 @@ class VariableLoweringMixin:
         storage_type = self._dict_view_storage_type(decl_type)
         struct_hint = self._class_name_from_type(storage_type)
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint)
+        declared_storage_abi = self._callable_storage_abi_for_clean_signature(storage_type)
+        if declared_storage_abi is not None:
+            self._apply_projected_callable_storage_metadata(
+                alloc_var,
+                storage_type,
+                {"callable_storage_abi": declared_storage_abi},
+            )
         if isinstance(self._canonical_type(decl_type), HirTupleType) and isinstance(decl.initializer, HirTupleLiteral):
             alloc_var.tuple_elem_callable_abis = self._tuple_literal_callable_abis(
                 decl.initializer,
@@ -144,6 +151,7 @@ class VariableLoweringMixin:
                     )
                 elif (
                     getattr(alloc_var, "tuple_elem_callable_abis", None) is not None
+                    or self._type_can_use_clean_callable_storage_context(decl_type)
                     or self._type_is_top_level_callable_list(decl_type)
                     or self._type_is_top_level_callable_dict_value(decl_type)
                     or self._type_is_top_level_callable_set(decl_type)

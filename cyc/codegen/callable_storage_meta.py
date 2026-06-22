@@ -82,13 +82,65 @@ def set_element_callable_storage_abi(source: dict | CallableStorageAbi | None) -
     return child_callable_storage_abi(abi, "set")
 
 
+def ref_inner_callable_storage_abi(source: dict | CallableStorageAbi | None) -> CallableStorageAbi | None:
+    abi = source.get("callable_storage_abi") if isinstance(source, dict) else source
+    return child_callable_storage_abi(abi, "ref")
+
+
+def tuple_child_callable_storage_metadata(
+    index: int,
+    *,
+    callable_storage_abi: CallableStorageAbi | None = None,
+    elem_callable_abis: tuple[str | None, ...] | None = None,
+    elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+    elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+    elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
+) -> dict[str, object]:
+    """Return codegen cleanup/copy metadata for one tuple child."""
+
+    def at(values):
+        return values[index] if values is not None and index < len(values) else None
+
+    return {
+        "callable_storage_abi": (
+            callable_storage_abi.child_at("tuple", index)
+            if callable_storage_abi is not None
+            else None
+        ),
+        "callable_abi": at(elem_callable_abis),
+        "list_elem_callable_abi": at(elem_list_elem_callable_abis),
+        "tuple_elem_callable_abis": at(elem_tuple_elem_callable_abis),
+        "dict_value_callable_abi": at(elem_dict_value_callable_abis),
+        "ref_inner_callable_abi": at(elem_ref_inner_callable_abis),
+    }
+
+
+def variant_member_callable_storage_abi(
+    member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
+    index: int,
+) -> CallableStorageAbi | None:
+    if member_callable_storage_abis is None or index >= len(member_callable_storage_abis):
+        return None
+    return member_callable_storage_abis[index]
+
+
+def variant_member_callable_storage_abis(
+    source: dict | CallableStorageAbi | None,
+) -> tuple[CallableStorageAbi | None, ...] | None:
+    abi = source.get("callable_storage_abi") if isinstance(source, dict) else source
+    if abi is None or abi.kind != "variant":
+        return None
+    return abi.children_for("variant")
+
+
 def child_callable_storage_abi(
     abi: CallableStorageAbi | None,
     expected_kind: str,
 ) -> CallableStorageAbi | None:
-    if abi is None or abi.kind != expected_kind or not abi.children:
+    if abi is None:
         return None
-    return abi.children[0]
+    return abi.child(expected_kind)
 
 
 def _bind_projected_metadata_group(
@@ -357,12 +409,6 @@ def _bind_ref_inner_callable_metadata(
         and isinstance(getattr(value_type, "inner", None), HirFuncType)
     ):
         return
-    child = (
-        callable_storage_abi.children[0]
-        if callable_storage_abi is not None
-        and callable_storage_abi.kind == "ref"
-        and bool(callable_storage_abi.children)
-        else None
-    )
+    child = ref_inner_callable_storage_abi(callable_storage_abi)
     if ref_inner_callable_abi == "clean" or (child is not None and child.kind == "callable"):
         var.ref_inner_callable_abi = "clean"

@@ -123,7 +123,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 av = self._lower_lvalue_addr(arg)
             else:
                 expected_type = (
-                    callee_params[index].type_annotation
+                    callee_params[index].type_annotation or getattr(callee_params[index], "resolved_type", None)
                     if index < len(callee_params)
                     else getattr(arg, "resolved_type", None)
                 )
@@ -233,7 +233,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                     arg_var,
                     getattr(arg_expr, "resolved_type", None) or getattr(arg_expr, "type", None),
                     transfer_callable_ownership=transfer_callable_ownership,
-                    transfer_container_ownership=False,
+                    transfer_container_ownership=isinstance(param_type, (HirListType, HirDictType, HirSetType)),
                     transfer_tuple_ownership=isinstance(param_type, HirTupleType),
                     transfer_variant_ownership=is_variant_family_type(param_type),
                 )
@@ -245,7 +245,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             return None
         param = params[param_index]
         if hasattr(param, "type_annotation"):
-            return self._canonical_type(param.type_annotation)
+            return self._canonical_type(param.type_annotation or getattr(param, "resolved_type", None))
         return self._canonical_type(param)
 
     def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool:

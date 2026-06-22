@@ -25,7 +25,7 @@ class FunctionCodegenMixin:
         ret_type = self._void
         if func.return_type is not None:
             if getattr(func, "return_callable_abi", None) == "clean":
-                ret_type = self._llvm_callable_type_for_abi(func.return_type, clean=True)
+                ret_type = self._llvm_clean_callable_type(func.return_type)
             elif (
                 isinstance(func.return_type, (HirRefType, HirCrefType))
                 and isinstance(getattr(func.return_type, "inner", None), HirFuncType)
@@ -108,7 +108,7 @@ class FunctionCodegenMixin:
                         )
                     )
                 elif self._callable_value_uses_clean_abi(param):
-                    param_types.append(self._llvm_callable_type_for_abi(param.type, clean=True))
+                    param_types.append(self._llvm_clean_callable_type(param.type))
                 elif (
                     isinstance(param.type, HirTupleType)
                     and (

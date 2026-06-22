@@ -455,8 +455,8 @@ class ConstructorExpressionLoweringMixin:
                 rhs=MirOperand(kind='const', value={
                     "elem_type": list_type.inner,
                     "values": values,
-                    "callable_storage_abi": list_callable_storage_abi,
                     **list_metadata,
+                    "callable_storage_abi": list_callable_storage_abi,
                 }),
             ))
             v._list_owned = True
@@ -638,8 +638,8 @@ class ConstructorExpressionLoweringMixin:
                     "key_type": dict_type.key,
                     "value_type": dict_type.value,
                     "entries": entries,
-                    "callable_storage_abi": dict_callable_storage_abi,
                     **dict_metadata,
+                    "callable_storage_abi": dict_callable_storage_abi,
                 }),
             ))
             v._dict_owned = True
@@ -702,8 +702,8 @@ class ConstructorExpressionLoweringMixin:
                 rhs=MirOperand(kind='const', value={
                     "elem_type": set_type.inner,
                     "values": values,
-                    "callable_storage_abi": set_callable_storage_abi,
                     **set_metadata,
+                    "callable_storage_abi": set_callable_storage_abi,
                 }),
             ))
             v._set_owned = True
@@ -945,6 +945,14 @@ class ConstructorExpressionLoweringMixin:
             ):
                 return source_abi
             return None
+        if isinstance(typ, (HirRefType, HirCrefType)):
+            expected_child = self._callable_storage_abi_for_clean_signature(typ.inner)
+            if expected_child is None or not isinstance(expr, (HirRefExpr, HirCrefExpr)):
+                return None
+            child = self._literal_callable_storage_abi(expr.target, typ.inner)
+            if child is None or child.describe() != expected_child.describe():
+                return None
+            return CallableStorageAbi.ref(child)
         if isinstance(typ, HirTupleType):
             if not isinstance(expr, HirTupleLiteral):
                 return None
@@ -995,15 +1003,6 @@ class ConstructorExpressionLoweringMixin:
                     return None
             return CallableStorageAbi.set(expected_child)
         return None
-
-    def _tuple_child_callable_storage_abi(
-        self,
-        abi: CallableStorageAbi | None,
-        index: int,
-    ) -> CallableStorageAbi | None:
-        if abi is None or abi.kind != "tuple" or index >= len(abi.children):
-            return None
-        return abi.children[index]
 
     def _tuple_literal_supports_clean_callable_abis(
         self,

@@ -151,8 +151,8 @@ class HashIteratorLoopLoweringMixin:
             "index": idx_val,
         }
         if collection_callable_storage_abi is not None:
-            addr_meta["callable_storage_abi"] = collection_callable_storage_abi
             addr_meta.update(elem_metadata)
+            addr_meta["callable_storage_abi"] = collection_callable_storage_abi
         self._current_block.instructions.append(MirInstr(
             opcode=spec.addr_opcode,
             dest=value_addr,

@@ -14,7 +14,7 @@ class FunctionParamLoweringMixin:
         if not func.params:
             return
         self_param = func.params[0]
-        self_var = MirVar(name=f"%{self_param.name}", type=self_param.type_annotation, type_hint=cls_name)
+        self_var = MirVar(name=f"%{self_param.name}", type=self._param_declared_type(self_param), type_hint=cls_name)
         self._current_func.locals.append(self_var)
         self._current_func.params.append(self_var)
         self._var_map[self_param.name] = self_var
@@ -23,8 +23,9 @@ class FunctionParamLoweringMixin:
         pending: list[tuple[HirParam, MirVar, str | None]] = []
         for param in params:
             current_function_uses_zero_cost = self._current_function_uses_zero_cost_exception_abi()
+            param_declared_type = self._param_declared_type(param)
             if getattr(param, "_captured_by_ref", False):
-                param_var = MirVar(name=f"%{param.name}", type=param.type_annotation)
+                param_var = MirVar(name=f"%{param.name}", type=param_declared_type)
                 self._current_func.locals.append(param_var)
                 self._current_func.params.append(param_var)
                 self._var_map[param.name] = param_var
@@ -32,25 +33,25 @@ class FunctionParamLoweringMixin:
                 continue
 
             cls_name = self._class_param_name(param)
-            param_var = MirVar(name=f"%{param.name}", type=param.type_annotation, type_hint=cls_name)
+            param_var = MirVar(name=f"%{param.name}", type=param_declared_type, type_hint=cls_name)
             if (
-                isinstance(param.type_annotation, HirFuncType)
+                isinstance(param_declared_type, HirFuncType)
                 and current_function_uses_zero_cost
             ):
                 param_var.callable_abi = "clean"
             if (
-                isinstance(param.type_annotation, (HirRefType, HirCrefType))
-                and isinstance(self._canonical_type(param.type_annotation.inner), HirFuncType)
+                isinstance(param_declared_type, (HirRefType, HirCrefType))
+                and isinstance(self._canonical_type(param_declared_type.inner), HirFuncType)
                 and current_function_uses_zero_cost
             ):
                 param_var.ref_inner_callable_abi = "clean"
             if (
-                isinstance(param.type_annotation, (HirRefType, HirCrefType))
+                isinstance(param_declared_type, (HirRefType, HirCrefType))
                 and current_function_uses_zero_cost
             ):
-                self._mark_ref_inner_clean_callable_storage_abi(param_var, param.type_annotation)
+                self._mark_ref_inner_clean_callable_storage_abi(param_var, param_declared_type)
             if current_function_uses_zero_cost:
-                self._mark_clean_callable_storage_abi(param_var, param.type_annotation)
+                self._mark_clean_callable_storage_abi(param_var, param_declared_type)
             self._current_func.locals.append(param_var)
             self._current_func.params.append(param_var)
             pending.append((param, param_var, cls_name))
@@ -64,8 +65,9 @@ class FunctionParamLoweringMixin:
                 self._materialize_plain_param(param, param_var)
 
     def _materialize_plain_param(self, param: HirParam, param_var: MirVar) -> None:
-        param_type = self._canonical_type(param.type_annotation)
-        alloc_var = MirVar(name=f"%{param.name}_addr", type=param.type_annotation)
+        param_declared_type = self._param_declared_type(param)
+        param_type = self._canonical_type(param_declared_type)
+        alloc_var = MirVar(name=f"%{param.name}_addr", type=param_declared_type)
         self._copy_callable_storage_abi(alloc_var, param_var)
         force_legacy_callable_storage = (
             isinstance(param_type, HirFuncType)
@@ -100,15 +102,15 @@ class FunctionParamLoweringMixin:
         self._var_map[param.name] = alloc_var
         if borrowed_capture:
             return
-        if isinstance(param.type_annotation, HirFuncType):
-            self._register_owned_callable(param.name, param.type_annotation)
-        self._register_owned_container(param.name, param.type_annotation)
-        self._register_owned_array(param.name, param.type_annotation)
-        self._register_owned_tuple(param.name, param.type_annotation)
-        self._register_owned_variant(param.name, param.type_annotation)
+        if isinstance(param_type, HirFuncType):
+            self._register_owned_callable(param.name, param_declared_type)
+        self._register_owned_container(param.name, param_declared_type)
+        self._register_owned_array(param.name, param_declared_type)
+        self._register_owned_tuple(param.name, param_declared_type)
+        self._register_owned_variant(param.name, param_declared_type)
 
     def _materialize_class_param(self, param: HirParam, param_var: MirVar, cls_name: str) -> None:
-        alloc_var = MirVar(name=f"%{param.name}_addr", type=param.type_annotation, type_hint=cls_name)
+        alloc_var = MirVar(name=f"%{param.name}_addr", type=self._param_declared_type(param), type_hint=cls_name)
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         self._var_map[param.name] = alloc_var
@@ -122,7 +124,10 @@ class FunctionParamLoweringMixin:
         ))
 
     def _class_param_name(self, param: HirParam) -> str | None:
-        typ = param.type_annotation
+        typ = self._param_declared_type(param)
         if isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields:
             return typ.name
         return None
+
+    def _param_declared_type(self, param: HirParam):
+        return param.type_annotation or getattr(param, "resolved_type", None)

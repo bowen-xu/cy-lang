@@ -10,6 +10,7 @@ For the minimal subset, handles:
 """
 
 from cyc.hir.nodes import *
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
@@ -290,8 +291,8 @@ class MirLowerer(
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
-                            "callable_storage_abi": return_storage_abi,
                             **return_metadata,
+                            "callable_storage_abi": return_storage_abi,
                         }),
                     ))
                     val = copy_v
@@ -315,8 +316,8 @@ class MirLowerer(
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
-                            "callable_storage_abi": return_storage_abi,
                             **return_metadata,
+                            "callable_storage_abi": return_storage_abi,
                         }),
                     ))
                     val = copy_v
@@ -340,8 +341,8 @@ class MirLowerer(
                         lhs=MirOperand(kind='var', value=val),
                         rhs=MirOperand(kind='const', value={
                             "type": mf.return_type,
-                            "callable_storage_abi": return_storage_abi,
                             **return_metadata,
+                            "callable_storage_abi": return_storage_abi,
                         }),
                     ))
                     val = copy_v
@@ -390,6 +391,31 @@ class MirLowerer(
                             "tuple_elem_list_elem_callable_abis": tuple_elem_list_elem_callable_abis,
                             "tuple_elem_tuple_elem_callable_abis": tuple_elem_tuple_elem_callable_abis,
                             "tuple_elem_dict_value_callable_abis": tuple_elem_dict_value_callable_abis,
+                        }),
+                    ))
+                    val = copy_v
+            elif is_variant_family_type(self._canonical_type(mf.return_type)):
+                if bool(getattr(val, "_variant_owned", False)):
+                    val._variant_moved = True
+                else:
+                    return_storage_abi = (
+                        getattr(val, "callable_storage_abi", None)
+                        or getattr(mf, "return_callable_storage_abi", None)
+                    )
+                    return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
+                    copy_v = mf.new_var("variant_ret")
+                    copy_v.type = mf.return_type
+                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
+                    copy_v.callable_storage_abi = return_storage_abi
+                    self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
+                    self._current_block.instructions.append(MirInstr(
+                        opcode=Opcode.VARIANT_COPY,
+                        dest=copy_v,
+                        lhs=MirOperand(kind='var', value=val),
+                        rhs=MirOperand(kind='const', value={
+                            "variant_type": mf.return_type,
+                            "callable_storage_abi": return_storage_abi,
+                            **return_metadata,
                         }),
                     ))
                     val = copy_v

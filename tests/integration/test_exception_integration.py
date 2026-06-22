@@ -4,6 +4,7 @@ import re
 import subprocess
 import tempfile
 
+from cyc.compiler import CompileError
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirFunction, HirTry
 from cyc.support import emit_object, jit_execute, link_exe, link_support_into_module
@@ -1754,6 +1755,504 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         self.assertEqual(execute_linked_main_value(ir), 73)
 
+    def test_user_exception_payload_ref_can_call_const_read_only_method(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                message: str
+
+                def __init__(self, message: str):
+                    self.message = message
+
+                @const
+                def size(self) -> int64:
+                    return len(self.message)
+
+                @const
+                def outer(self) -> int64:
+                    return self.size()
+
+                @const
+                def via_helper(self) -> int64:
+                    return read_ref(ref(self))
+
+                @const
+                def via_keyword_helper(self) -> int64:
+                    return read_ref(x=ref(self))
+
+            def read_ref(x: ref[MyError]) -> int64:
+                return x().size()
+
+            def read_list(xs: list[ref[MyError]]) -> int64:
+                return xs[0]().size()
+
+            def main() -> int64:
+                try:
+                    raise MyError("abcd")
+                except MyError as e:
+                    alias = e
+                    xs = [e]
+                    return (
+                        e.size()
+                        + alias.size()
+                        + xs[0]().size()
+                        + read_list(xs)
+                        + e.outer()
+                        + e.via_helper()
+                        + e.via_keyword_helper()
+                    )
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        read_ref_ir = ir_function(ir, "read_ref")
+        read_ir = ir_function(ir, "read_list")
+        size_ir = ir_function(ir, "MyError__size")
+        outer_ir = ir_function(ir, "MyError__outer")
+        via_helper_ir = ir_function(ir, "MyError__via_helper")
+        via_keyword_helper_ir = ir_function(ir, "MyError__via_keyword_helper")
+        self.assertIn('define i64 @"main"() personality', main_ir)
+        self.assertIn('invoke i64 @"MyError__size"', main_ir)
+        self.assertIn('invoke i64 @"MyError__outer"', main_ir)
+        self.assertIn('invoke i64 @"MyError__size"', read_ir)
+        self.assertIn('call i64 @"read_ref"', via_helper_ir)
+        self.assertIn('call i64 @"read_ref"', via_keyword_helper_ir)
+        self.assertIn('call i64 @"MyError__size"', read_ref_ir)
+        self.assertIn('call i64 @"MyError__size"', outer_ir)
+        checked_ir = main_ir + read_ref_ir + read_ir + size_ir + outer_ir + via_helper_ir + via_keyword_helper_ir
+        self.assertNotIn("__cy_legacy_exc_state", checked_ir)
+        self.assertNotIn("call_exc_flag", checked_ir)
+        self.assertEqual(execute_linked_main_value(ir), 28)
+
+    def test_user_exception_payload_ref_can_pass_keyword_to_read_only_helper(self):
+        module, ir = compile_source("""
+            class MyError(Exception):
+                code: int64
+
+                def __init__(self, code: int64):
+                    self.code = code
+
+            def read_ref(x: ref[MyError]) -> int64:
+                return x().code
+
+            def read_list(xs: list[ref[MyError]]) -> int64:
+                return xs[0]().code
+
+            def main() -> int64:
+                try:
+                    raise MyError(21)
+                except MyError as e:
+                    xs = [e]
+                    return read_ref(x=e) + read_list(xs=xs)
+                return 0
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke i64 @"read_ref"', main_ir)
+        self.assertIn('invoke i64 @"read_list"', main_ir)
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("call_exc_flag", main_ir)
+        self.assertEqual(execute_linked_main_value(ir), 42)
+
+    def test_user_exception_payload_ref_keyword_to_escaping_helper_is_rejected(self):
+        with self.assertRaisesRegex(
+            (CompileError, ModuleLoadError),
+            "unsupported user exception payload ref escape",
+        ):
+            compile_source("""
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def leak_ref(x: ref[MyError]) -> ref[MyError]:
+                    return x
+
+                def main() -> int64:
+                    try:
+                        raise MyError(31)
+                    except MyError as e:
+                        return leak_ref(x=e)().code
+                    return 0
+            """)
+
+    def test_user_exception_payload_ref_rejects_non_const_or_mutating_method(self):
+        with self.assertRaises(CompileError):
+            compile_source("""
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    def touch(self) -> int64:
+                        self.code = 0
+                        return self.code
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        return e.touch()
+                    return 0
+            """)
+
+        with self.assertRaises(CompileError):
+            compile_source("""
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    def touch(self) -> int64:
+                        self.code = 0
+                        return self.code
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        xs = [e]
+                        return xs[0]().touch()
+                    return 0
+            """)
+
+        with self.assertRaises((CompileError, ModuleLoadError)):
+            compile_source("""
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def touch(self) -> int64:
+                        self.code = 0
+                        return self.code
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        return e.touch()
+                    return 0
+            """)
+
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    def touch(self) -> int64:
+                        self.code = 0
+                        return self.code
+
+                    @const
+                    def outer(self) -> int64:
+                        return self.touch()
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        return e.outer()
+                    return 0
+            """)
+
+    def test_user_exception_payload_ref_const_method_cannot_return_payload_ref(self):
+        cases = {
+            "return_self_value": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> MyError:
+                        return self
+
+                    def main() -> int64:
+                        try:
+                            raise MyError(1)
+                        except MyError as e:
+                            x = e.leak()
+                            return x.code
+                        return 0
+            """,
+            "return_ref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> ref[MyError]:
+                        return ref(self)
+
+                    def main() -> int64:
+                        try:
+                            raise MyError(1)
+                        except MyError as e:
+                            x = e.leak()
+                            return x().code
+                        return 0
+            """,
+            "return_cref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> cref[MyError]:
+                        return cref(self)
+
+                    def main() -> int64:
+                        try:
+                            raise MyError(1)
+                        except MyError as e:
+                            x = e.leak()
+                            return x().code
+                        return 0
+            """,
+            "return_list_ref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> list[ref[MyError]]:
+                        return [ref(self)]
+
+                    def main() -> int64:
+                        try:
+                            raise MyError(1)
+                        except MyError as e:
+                            xs = e.leak()
+                            return len(xs)
+                        return 0
+            """,
+            "return_tuple_ref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> tuple[ref[MyError]]:
+                        return (ref(self),)
+
+                    def main() -> int64:
+                        try:
+                            raise MyError(1)
+                        except MyError as e:
+                            xs = e.leak()
+                            return 1
+                        return 0
+            """,
+            "return_dict_ref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> dict[int64, ref[MyError]]:
+                        return {1: ref(self)}
+
+                    def main() -> int64:
+                        try:
+                            raise MyError(1)
+                        except MyError as e:
+                            xs = e.leak()
+                            return len(xs)
+                        return 0
+            """,
+        }
+        for name, source in cases.items():
+            with self.subTest(name=name):
+                with self.assertRaises(CompileError):
+                    compile_source(source)
+
+    def test_user_exception_payload_ref_const_method_cannot_return_payload_ref_through_helper(self):
+        cases = {
+            "helper_return_ref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> ref[MyError]:
+                        return leak_ref(ref(self))
+
+                def leak_ref(x: ref[MyError]) -> ref[MyError]:
+                    return x
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        x = e.leak()
+                        return x().code
+                    return 0
+            """,
+            "helper_return_ref_self_keyword_arg": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> ref[MyError]:
+                        return leak_ref(x=ref(self))
+
+                def leak_ref(x: ref[MyError]) -> ref[MyError]:
+                    return x
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        x = e.leak()
+                        return x().code
+                    return 0
+            """,
+            "helper_return_ref_self_kwargs_unpack": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> ref[MyError]:
+                        return leak_ref(**make_kwargs(ref(self)))
+
+                def make_kwargs(x: ref[MyError]) -> dict[str, ref[MyError]]:
+                    return {"x": x}
+
+                def leak_ref(x: ref[MyError]) -> ref[MyError]:
+                    return x
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        x = e.leak()
+                        return x().code
+                    return 0
+            """,
+            "helper_return_ref_self_args_unpack": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> ref[MyError]:
+                        return leak_ref(*make_args(ref(self)))
+
+                def make_args(x: ref[MyError]) -> tuple[ref[MyError]]:
+                    return (x,)
+
+                def leak_ref(x: ref[MyError]) -> ref[MyError]:
+                    return x
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        x = e.leak()
+                        return x().code
+                    return 0
+            """,
+            "helper_return_list_ref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> list[ref[MyError]]:
+                        return leak_list(ref(self))
+
+                def leak_list(x: ref[MyError]) -> list[ref[MyError]]:
+                    return [x]
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        xs = e.leak()
+                        return len(xs)
+                    return 0
+            """,
+            "helper_return_tuple_ref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> tuple[ref[MyError]]:
+                        return leak_tuple(ref(self))
+
+                def leak_tuple(x: ref[MyError]) -> tuple[ref[MyError]]:
+                    return (x,)
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        xs = e.leak()
+                        return 1
+                    return 0
+            """,
+            "helper_return_dict_ref_self": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    @const
+                    def leak(self) -> dict[int64, ref[MyError]]:
+                        return leak_dict(ref(self))
+
+                def leak_dict(x: ref[MyError]) -> dict[int64, ref[MyError]]:
+                    return {1: x}
+
+                def main() -> int64:
+                    try:
+                        raise MyError(1)
+                    except MyError as e:
+                        xs = e.leak()
+                        return len(xs)
+                    return 0
+            """,
+        }
+        for name, source in cases.items():
+            with self.subTest(name=name):
+                with self.assertRaises(CompileError):
+                    compile_source(source)
+
     def test_user_exception_can_raise_default_constructible_class_name(self):
         module, ir = compile_source("""
             class MyError(Exception):
@@ -1950,6 +2449,59 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         self.assertIn("new_obj_copy", ir)
         self.assertEqual(execute_linked_main_value(ir), 81)
+
+    def test_destructor_rejects_match_pattern_binding_that_shadows_local_constructor_receiver(self):
+        with self.assertRaisesRegex(
+            (CompileError, ModuleLoadError),
+            "__del__ cannot call exception-propagating function",
+        ):
+            compile_source("""
+                class Helper:
+                    def fail(self):
+                        raise RuntimeError
+
+                class Box:
+                    def fail(self):
+                        raise RuntimeError
+
+                    def __del__(self):
+                        h = Helper()
+                        match (self,):
+                            case (Box as h,):
+                                h.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_rejects_nested_helper_match_pattern_binding_that_shadows_receiver(self):
+        with self.assertRaisesRegex(
+            (CompileError, ModuleLoadError),
+            "__del__ cannot call exception-propagating function",
+        ):
+            compile_source("""
+                class Helper:
+                    def fail(self):
+                        raise RuntimeError
+
+                class Box:
+                    def fail(self):
+                        raise RuntimeError
+
+                    def outer(self):
+                        h = Helper()
+                        match (self,):
+                            case (Box as h,):
+                                h.fail()
+
+                    def __del__(self):
+                        self.outer()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
 
     def test_raise_destructible_exception_cref_heap_copies_without_moving_source(self):
         module, ir = compile_source("""
@@ -4586,6 +5138,124 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", inner_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
+    def test_destructor_can_propagate_nested_staticmethod_exception(self):
+        module, ir = compile_source("""
+            class Helper:
+                @staticmethod
+                def fail():
+                    raise RuntimeError
+
+            def outer():
+                Helper.fail()
+
+            class Box:
+                def __del__(self):
+                    outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"outer"', del_ir)
+        self.assertIn('call void @"Helper__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_nested_staticmethod_local_constructor_method_exception(self):
+        module, ir = compile_source("""
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
+
+            class Factory:
+                @staticmethod
+                def outer():
+                    h = Helper()
+                    h.fail()
+
+            class Box:
+                def __del__(self):
+                    Factory.outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "Factory__outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Factory__outer"', del_ir)
+        self.assertIn('call void @"Helper__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_nested_staticmethod_local_constructor_field_method_exception(self):
+        module, ir = compile_source("""
+            class Leaf:
+                def fail(self):
+                    raise RuntimeError
+
+            class Helper:
+                leaf: Leaf
+
+                def __init__(self):
+                    self.leaf = Leaf()
+
+            class Factory:
+                @staticmethod
+                def outer():
+                    h = Helper()
+                    h.leaf.fail()
+
+            class Box:
+                def __del__(self):
+                    Factory.outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "Factory__outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Factory__outer"', del_ir)
+        self.assertIn('call void @"Leaf__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
     def test_destructor_can_propagate_self_method_exception(self):
         module, ir = compile_source("""
             class Box:
@@ -4613,6 +5283,224 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"Box__fail"', del_ir)
         self.assertNotIn("__cy_legacy_exc_state", inner_ir)
         self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_nested_self_method_exception(self):
+        module, ir = compile_source("""
+            class Box:
+                def fail(self):
+                    raise RuntimeError
+
+                def outer(self):
+                    self.fail()
+
+                def __del__(self):
+                    self.outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "Box__outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__outer"', del_ir)
+        self.assertIn('call void @"Box__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_nested_self_method_ref_alias_exception(self):
+        module, ir = compile_source("""
+            class Box:
+                def fail(self):
+                    raise RuntimeError
+
+                def outer(self):
+                    borrowed: ref[Box] = ref(self)
+                    borrowed.fail()
+
+                def __del__(self):
+                    self.outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "Box__outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__outer"', del_ir)
+        self.assertIn('call void @"Box__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_branch_local_self_ref_alias_method_exception(self):
+        module, ir = compile_source("""
+            class Box:
+                def fail(self):
+                    raise RuntimeError
+
+                def outer(self):
+                    if 1 == 1:
+                        borrowed: ref[Box] = ref(self)
+                        borrowed.fail()
+
+                def __del__(self):
+                    self.outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "Box__outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__outer"', del_ir)
+        self.assertIn('call void @"Box__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_rejects_self_ref_alias_invalidated_by_branch_assignment(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def fail(self):
+                        raise RuntimeError
+
+                    def outer(self):
+                        alias: ref[Box] = ref(self)
+                        if 1 == 1:
+                            other = self
+                            alias = ref(other)
+                        alias.fail()
+
+                    def __del__(self):
+                        self.outer()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_rejects_for_target_shadowed_receiver_in_loop_body(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def fail(self):
+                        raise RuntimeError
+
+                class Box:
+                    def fail(self):
+                        raise RuntimeError
+
+                    def __del__(self):
+                        h = Helper()
+                        values: list[Box] = []
+                        for h in values:
+                            h.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_keeps_outer_receiver_after_scoped_for_target(self):
+        module, ir = compile_source("""
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
+
+            class Box:
+                def __del__(self):
+                    h = Helper()
+                    values: list[int64] = [1]
+                    for h in values:
+                        pass
+                    h.fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('invoke void @"Helper__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_nested_self_method_local_constructor_method_exception(self):
+        module, ir = compile_source("""
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
+
+            class Box:
+                def outer(self):
+                    h = Helper()
+                    h.fail()
+
+                def __del__(self):
+                    self.outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "Box__outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__outer"', del_ir)
+        self.assertIn('call void @"Helper__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
     def test_destructor_can_propagate_self_field_method_exception(self):
@@ -4855,28 +5743,127 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", inner_ir + del_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
-    def test_destructor_cannot_call_local_constructor_method_through_alias(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Helper:
-                    def fail(self):
-                        raise RuntimeError
+    def test_destructor_can_propagate_local_constructor_alias_method_exception(self):
+        module, ir = compile_source("""
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
 
-                class Box:
-                    def __del__(self):
-                        h = Helper()
-                        other = h
-                        other.fail()
+            class Box:
+                def __del__(self):
+                    h = Helper()
+                    first = h
+                    second = first
+                    second.fail()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            def inner() -> int64:
+                b = Box()
+                return 1
 
-    def test_destructor_cannot_call_local_constructor_field_method_through_alias(self):
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Helper__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_local_constructor_field_method_through_alias(self):
+        module, ir = compile_source("""
+            class Leaf:
+                def fail(self):
+                    raise RuntimeError
+
+            class Helper:
+                leaf: Leaf
+
+                def __init__(self):
+                    self.leaf = Leaf()
+
+            class Box:
+                def __del__(self):
+                    h = Helper()
+                    leaf = h.leaf
+                    leaf.fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Leaf__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_nested_helper_local_constructor_field_method_through_alias(self):
+        module, ir = compile_source("""
+            class Leaf:
+                def fail(self):
+                    raise RuntimeError
+
+            class Helper:
+                leaf: Leaf
+
+                def __init__(self):
+                    self.leaf = Leaf()
+
+            class Box:
+                def outer(self):
+                    h = Helper()
+                    leaf = h.leaf
+                    leaf.fail()
+
+                def __del__(self):
+                    self.outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "Box__outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__outer"', del_ir)
+        self.assertIn('call void @"Leaf__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_cannot_call_cleanup_owning_local_constructor_field_method_through_alias(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 class Leaf:
+                    def __del__(self):
+                        pass
+
                     def fail(self):
                         raise RuntimeError
 
@@ -4897,6 +5884,36 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_destructor_cannot_call_cleanup_owning_nested_helper_local_constructor_field_alias(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Leaf:
+                    def __del__(self):
+                        pass
+
+                    def fail(self):
+                        raise RuntimeError
+
+                class Helper:
+                    leaf: Leaf
+
+                    def __init__(self):
+                        self.leaf = Leaf()
+
+                class Box:
+                    def outer(self):
+                        h = Helper()
+                        leaf = h.leaf
+                        leaf.fail()
+
+                    def __del__(self):
+                        self.outer()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
     def test_destructor_cannot_call_exception_propagating_method_through_self_alias(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -4907,6 +5924,85 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     def __del__(self):
                         other = self
                         other.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_can_propagate_self_ref_alias_method_exception(self):
+        module, ir = compile_source("""
+            class Box:
+                def fail(self):
+                    raise RuntimeError
+
+                def __del__(self):
+                    borrowed: ref[Box] = ref(self)
+                    alias = borrowed
+                    alias.fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_can_propagate_self_cref_alias_const_method_exception(self):
+        module, ir = compile_source("""
+            class Box:
+                @const
+                def fail(self):
+                    raise RuntimeError
+
+                def __del__(self):
+                    borrowed: cref[Box] = cref(self)
+                    alias = borrowed
+                    alias.fail()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__fail"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
+
+    def test_destructor_cannot_use_cref_self_alias_for_mutable_throwing_method(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Box:
+                    def fail(self):
+                        raise RuntimeError
+
+                    def __del__(self):
+                        borrowed: cref[Box] = cref(self)
+                        borrowed.fail()
 
                 def main() -> int64:
                     b = Box()
@@ -4972,6 +6068,30 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
+    def test_destructor_cannot_call_nested_staticmethod_helper_that_constructs_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def __init__(self):
+                        raise RuntimeError
+
+                class Factory:
+                    @staticmethod
+                    def make():
+                        h = Helper()
+
+                def outer():
+                    Factory.make()
+
+                class Box:
+                    def __del__(self):
+                        outer()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
     def test_destructor_cannot_call_staticmethod_helper_that_calls_runtime_function_value(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
@@ -5011,6 +6131,63 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     b = Box()
                     return 0
             """)
+
+    def test_destructor_cannot_call_nested_self_method_that_constructs_value(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def __init__(self):
+                        raise RuntimeError
+
+                class Box:
+                    def outer(self):
+                        h = Helper()
+
+                    def __del__(self):
+                        self.outer()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_can_propagate_nested_helper_local_constructor_alias_method_exception(self):
+        module, ir = compile_source("""
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
+
+            class Box:
+                def outer(self):
+                    h = Helper()
+                    first = h
+                    second = first
+                    second.fail()
+
+                def __del__(self):
+                    self.outer()
+
+            def inner() -> int64:
+                b = Box()
+                return 1
+
+            def main() -> int64:
+                try:
+                    return inner()
+                except RuntimeError:
+                    return 7
+        """)
+
+        inner_ir = ir_function(ir, "inner")
+        del_ir = ir_function(ir, "Box____del__")
+        outer_ir = ir_function(ir, "Box__outer")
+        self.assertIn('define i64 @"inner"() personality', inner_ir)
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"Box__outer"', del_ir)
+        self.assertIn('call void @"Helper__fail"', outer_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
+        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
+        self.assertEqual(execute_linked_main(ir), 7)
 
     def test_destructor_cannot_call_self_method_that_calls_runtime_function_value(self):
         with self.assertRaises(ModuleLoadError):

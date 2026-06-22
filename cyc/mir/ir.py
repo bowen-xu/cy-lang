@@ -101,6 +101,7 @@ class Opcode(Enum):
     VARIANT_HASATTR = auto()
     VARIANT_UNWRAP = auto()
     VARIANT_MEMBER_ADDR = auto()
+    VARIANT_COPY = auto()
     VARIANT_DESTROY = auto()
     TUPLE_COPY = auto()
     TUPLE_DESTROY = auto()
@@ -272,6 +273,7 @@ class MirTypeObjectConstructorEntry:
     helper_name: str | None = None
     arg_types: tuple[Any, ...] = ()
     arg_callable_abis: tuple[str | None, ...] = ()
+    arg_callable_storage_abis: tuple[Any, ...] = ()
 
 
 @dataclass
@@ -291,3 +293,4 @@ class MirModule:
     type_object_static_witness_tables: list[MirTypeObjectStaticWitnessTable] = field(default_factory=list)
     type_object_constructor_tables: list[MirTypeObjectConstructorTable] = field(default_factory=list)
     legacy_callable_storage_target_names: tuple[str, ...] = ()
+    external_dependency_value_type_origins: tuple[tuple[str, str], ...] = ()

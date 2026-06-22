@@ -5,6 +5,7 @@ from __future__ import annotations
 import llvmlite.ir as ll
 
 from cyc.codegen.vref_wrappers import VrefWrapperCodegenMixin
+from cyc.hir.nodes import HirCrefType, HirRefType
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand, MirVar
 from cyc.vref_abi import (
@@ -362,10 +363,12 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             raise TypeError(f"type-object constructor helper {helper_name} missing class layout for {class_name}")
         arg_types = tuple(getattr(entry, "arg_types", ()) or ())
         arg_callable_abis = tuple(getattr(entry, "arg_callable_abis", ()) or ())
+        arg_callable_storage_abis = tuple(getattr(entry, "arg_callable_storage_abis", ()) or ())
         llvm_arg_types = [
             self._llvm_type_object_static_param_type(
                 arg_type,
                 arg_callable_abis[index] if index < len(arg_callable_abis) else None,
+                arg_callable_storage_abis[index] if index < len(arg_callable_storage_abis) else None,
             )
             for index, arg_type in enumerate(arg_types)
         ]
@@ -693,6 +696,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         args_raw = list(meta.get("args") or [])
         hir_func_type = meta.get("function_type")
         callable_param_abis = tuple(meta.get("callable_param_abis") or ())
+        callable_param_storage_abis = tuple(meta.get("callable_param_storage_abis") or ())
         unwind_label = meta.get("unwind_label")
         if not table_symbol or hir_func_type is None:
             raise TypeError("TYPE_OBJECT_STATIC_CALL requires table symbol and function type")
@@ -710,6 +714,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
                 self._llvm_type_object_static_param_type(
                     param,
                     callable_param_abis[index] if index < len(callable_param_abis) else None,
+                    callable_param_storage_abis[index] if index < len(callable_param_storage_abis) else None,
                 )
                 for index, param in enumerate(hir_func_type.params)
             ],
@@ -775,7 +780,22 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         fn_ptr = self._builder.bitcast(function_raw, fn_ptr_type, name="type_object_static_call_fn")
         args = []
         for arg_index, arg in enumerate(args_raw):
-            value = self._type_object_dispatch_arg_value(arg)
+            callable_storage_abi = (
+                callable_param_storage_abis[arg_index]
+                if arg_index < len(callable_param_storage_abis)
+                else None
+            )
+            callable_abi = (
+                callable_param_abis[arg_index]
+                if arg_index < len(callable_param_abis)
+                else None
+            )
+            value = self._type_object_dispatch_arg_value(
+                arg,
+                expected_param_type=hir_func_type.params[arg_index] if arg_index < len(hir_func_type.params) else None,
+                callable_storage_abi=callable_storage_abi,
+                clean_callable=callable_abi == "clean",
+            )
             if arg_index < len(fn_type.args):
                 value = self._coerce_value_to_type(value, fn_type.args[arg_index])
             args.append(value)
@@ -814,15 +834,35 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             result = self._builder.load(result_slot, name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, result)
 
-    def _type_object_dispatch_arg_value(self, arg) -> ll.Value:
+    def _type_object_dispatch_arg_value(
+        self,
+        arg,
+        *,
+        expected_param_type=None,
+        callable_storage_abi=None,
+        clean_callable: bool = False,
+    ) -> ll.Value:
         if isinstance(arg, MirVar):
             value = self._get_operand(MirOperand(kind="var", value=arg))
-            return self._retain_value_for_container_boundary(value, arg.type, arg)
+            if isinstance(expected_param_type, (HirRefType, HirCrefType)):
+                return value
+            return self._retain_value_for_container_boundary(
+                value,
+                arg.type,
+                arg,
+                callable_storage_abi=callable_storage_abi,
+                clean_callable=clean_callable,
+            )
         return self._get_operand(arg)
 
-    def _llvm_type_object_static_param_type(self, hir_type, callable_abi: str | None) -> ll.Type:
-        if callable_abi == "clean":
-            storage_abi = clean_callable_storage_abi_for_type(hir_type)
+    def _llvm_type_object_static_param_type(
+        self,
+        hir_type,
+        callable_abi: str | None,
+        callable_storage_abi=None,
+    ) -> ll.Type:
+        if callable_storage_abi is not None or callable_abi == "clean":
+            storage_abi = callable_storage_abi or clean_callable_storage_abi_for_type(hir_type)
             if storage_abi is not None:
                 return self._llvm_type_for_callable_storage_abi(hir_type, storage_abi)
         return self._llvm_param_type(hir_type)
@@ -846,6 +886,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         args_raw = list(meta.get("args") or [])
         arg_types = list(meta.get("arg_types") or [])
         arg_callable_abis = tuple(meta.get("arg_callable_abis") or ())
+        arg_callable_storage_abis = tuple(meta.get("arg_callable_storage_abis") or ())
         variant_type = meta.get("variant_type") or getattr(instr.dest, "type", None)
         result_address = meta.get("result_address")
         unwind_label = meta.get("unwind_label")
@@ -970,6 +1011,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             self._llvm_type_object_static_param_type(
                 arg_type,
                 arg_callable_abis[index] if index < len(arg_callable_abis) else None,
+                arg_callable_storage_abis[index] if index < len(arg_callable_storage_abis) else None,
             )
             for index, arg_type in enumerate(arg_types)
         )
@@ -981,7 +1023,22 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
         )
         helper_args = [tag_ptr, data_i8_ptr, result_index]
         for arg_index, arg in enumerate(args_raw):
-            value = self._type_object_dispatch_arg_value(arg)
+            callable_storage_abi = (
+                arg_callable_storage_abis[arg_index]
+                if arg_index < len(arg_callable_storage_abis)
+                else None
+            )
+            callable_abi = (
+                arg_callable_abis[arg_index]
+                if arg_index < len(arg_callable_abis)
+                else None
+            )
+            value = self._type_object_dispatch_arg_value(
+                arg,
+                expected_param_type=arg_types[arg_index] if arg_index < len(arg_types) else None,
+                callable_storage_abi=callable_storage_abi,
+                clean_callable=callable_abi == "clean",
+            )
             target_index = arg_index + 3
             if target_index < len(helper_type.args):
                 value = self._coerce_value_to_type(value, helper_type.args[target_index])

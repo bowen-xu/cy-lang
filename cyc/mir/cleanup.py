@@ -292,21 +292,44 @@ class CleanupLoweringMixin:
         alloc = self._alloc_for_cleanup_name(var_name, iterator_type)
         if not alloc:
             return
+        meta = {
+            "type": iterator_type,
+            **self._iterator_container_free_callable_metadata(alloc, iterator_type),
+        }
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.ITERATOR_FREE,
             lhs=MirOperand(kind="var", value=alloc),
-            rhs=MirOperand(kind="const", value={"type": iterator_type}),
+            rhs=MirOperand(kind="const", value=meta),
         ))
 
     def _emit_dict_view_free(self, var_name: str, view_type) -> None:
         alloc = self._alloc_for_cleanup_name(var_name, view_type)
         if not alloc:
             return
+        meta = {
+            "type": view_type,
+            **self._container_free_callable_metadata(alloc, "dict"),
+        }
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.DICT_VIEW_FREE,
             lhs=MirOperand(kind="var", value=alloc),
-            rhs=MirOperand(kind="const", value={"type": view_type}),
+            rhs=MirOperand(kind="const", value=meta),
         ))
+
+    def _iterator_container_free_callable_metadata(self, iterator_var, iterator_type) -> dict[str, object]:
+        kind = self._iterator_container_cleanup_kind(iterator_type)
+        if kind is None:
+            return {}
+        return self._container_free_callable_metadata(iterator_var, kind)
+
+    def _iterator_container_cleanup_kind(self, iterator_type) -> str | None:
+        if self._is_list_iterator_type(iterator_type):
+            return "list"
+        if self._is_dict_iterator_type(iterator_type) or self._is_dict_view_iterator_type(iterator_type):
+            return "dict"
+        if self._is_set_iterator_type(iterator_type):
+            return "set"
+        return None
 
     def _emit_variant_destructor(self, var_name: str, variant_type: HirVariantType | HirUnionType) -> None:
         alloc = self._alloc_for_cleanup_name(var_name, variant_type)
@@ -476,6 +499,8 @@ class CleanupLoweringMixin:
     def _type_needs_cleanup(self, typ) -> bool:
         typ = self._canonical_type(typ)
         if isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields:
+            return True
+        if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_external_dependency_value_type_names", set()):
             return True
         if isinstance(typ, (HirListType, HirDictType, HirSetType, HirFuncType)):
             return True

@@ -8,8 +8,9 @@ from cyc.codegen.callable_storage_meta import bind_dict_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_dict_value_metadata_from_meta
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
 from cyc.codegen.callable_storage_meta import projected_dict_value_fields
+from cyc.codegen.callable_storage_meta import ref_inner_callable_storage_abi
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
-from cyc.hir.nodes import HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirTupleType
+from cyc.hir.nodes import HirArrayType, HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirTupleType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
 
@@ -44,13 +45,7 @@ class DictContainerCodegenMixin:
             value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
             value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
             value_storage_abi = dict_value_callable_storage_abi(meta)
-            value_type = self._llvm_dict_value_type(
-                meta.get("value_type"),
-                callable_storage_abi=value_storage_abi,
-                clean_callable=value_callable_clean,
-                tuple_elem_callable_abis=value_tuple_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
-            )
+            value_type = self._llvm_dict_value_type_from_meta(meta)
             create = self._llvm_module.get_global("cy_dict_create")
             hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(meta.get("key_type"))
             dict_ptr = self._builder.call(create, [
@@ -117,13 +112,7 @@ class DictContainerCodegenMixin:
             value_tuple_elem_tuple_elem_callable_abis = meta.get("value_tuple_elem_tuple_elem_callable_abis")
             value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
             value_storage_abi = dict_value_callable_storage_abi(meta)
-            value_type = self._llvm_dict_value_type(
-                meta.get("value_type"),
-                callable_storage_abi=value_storage_abi,
-                clean_callable=value_callable_clean,
-                tuple_elem_callable_abis=value_tuple_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
-            )
+            value_type = self._llvm_dict_value_type_from_meta(meta)
             key = self._retain_value_for_container_boundary(key, meta.get("key_type"), key_var)
             value = self._retain_value_for_container_boundary(
                 value,
@@ -161,13 +150,7 @@ class DictContainerCodegenMixin:
             fn = self._llvm_module.get_global("cy_dict_get_ref")
             raw = self._builder.call(fn, [dict_ptr, key_ptr], name="dict_value_raw")
             value_ptr_type = ll.PointerType(
-                self._llvm_dict_value_type(
-                    meta.get("value_type"),
-                    callable_storage_abi=dict_value_callable_storage_abi(meta),
-                    clean_callable=meta.get("value_callable_abi") == "clean",
-                    tuple_elem_callable_abis=meta.get("value_tuple_elem_callable_abis"),
-                    tuple_elem_tuple_elem_callable_abis=meta.get("value_tuple_elem_tuple_elem_callable_abis"),
-                )
+                self._llvm_dict_value_type_from_meta(meta)
             )
             self._bind_dict_value_metadata_from_meta(instr.dest, meta)
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
@@ -188,13 +171,7 @@ class DictContainerCodegenMixin:
             fn = self._llvm_module.get_global("cy_dict_value_ref")
             raw = self._builder.call(fn, [dict_ptr, idx], name="dict_value_raw")
             value_ptr_type = ll.PointerType(
-                self._llvm_dict_value_type(
-                    meta.get("value_type"),
-                    callable_storage_abi=dict_value_callable_storage_abi(meta),
-                    clean_callable=meta.get("value_callable_abi") == "clean",
-                    tuple_elem_callable_abis=meta.get("value_tuple_elem_callable_abis"),
-                    tuple_elem_tuple_elem_callable_abis=meta.get("value_tuple_elem_tuple_elem_callable_abis"),
-                )
+                self._llvm_dict_value_type_from_meta(meta)
             )
             self._bind_dict_value_metadata_from_meta(instr.dest, meta)
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
@@ -260,22 +237,26 @@ class DictContainerCodegenMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
+        ref_inner_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
     ) -> ll.Type:
+        ref_child_abi = ref_inner_callable_storage_abi(callable_storage_abi)
         if isinstance(hir_type, HirFuncType) and (
             clean_callable
-            or (callable_storage_abi is not None and callable_storage_abi.kind == "callable")
+            or self._callable_metadata_uses_clean_abi(callable_storage_abi=callable_storage_abi)
         ):
             return self._llvm_clean_callable_type(hir_type)
         if (
             isinstance(hir_type, (HirRefType, HirCrefType))
             and isinstance(getattr(hir_type, "inner", None), HirFuncType)
-            and callable_storage_abi is not None
-            and callable_storage_abi.kind == "ref"
-            and bool(callable_storage_abi.children)
-            and callable_storage_abi.children[0] is not None
-            and callable_storage_abi.children[0].kind == "callable"
+            and (
+                ref_inner_callable_abi == "clean"
+                or (
+                    ref_child_abi is not None
+                    and ref_child_abi.kind == "callable"
+                )
+            )
         ):
             return ll.PointerType(self._llvm_clean_callable_type(hir_type.inner))
         if isinstance(hir_type, HirTupleType) and (
@@ -289,7 +270,28 @@ class DictContainerCodegenMixin:
                 elem_callable_abis=tuple_elem_callable_abis,
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             )
+        if (
+            isinstance(hir_type, HirArrayType)
+            and callable_storage_abi is not None
+            and callable_storage_abi.kind == "array"
+        ):
+            return self._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
         return self._llvm_type(hir_type)
+
+    def _dict_value_type_metadata(self, meta: dict) -> dict[str, object]:
+        return {
+            "callable_storage_abi": dict_value_callable_storage_abi(meta),
+            "clean_callable": meta.get("value_callable_abi") == "clean",
+            "ref_inner_callable_abi": meta.get("value_ref_inner_callable_abi"),
+            "tuple_elem_callable_abis": meta.get("value_tuple_elem_callable_abis"),
+            "tuple_elem_tuple_elem_callable_abis": meta.get("value_tuple_elem_tuple_elem_callable_abis"),
+        }
+
+    def _llvm_dict_value_type_from_meta(self, meta: dict) -> ll.Type:
+        return self._llvm_dict_value_type(
+            meta.get("value_type"),
+            **self._dict_value_type_metadata(meta),
+        )
 
     def _retain_dict_for_value_boundary(
         self,

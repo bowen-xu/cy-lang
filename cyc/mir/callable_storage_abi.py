@@ -72,6 +72,30 @@ class CallableStorageAbi:
             return True
         return any(child is not None and child.has_clean_callable() for child in self.children)
 
+    def child(self, expected_kind: str) -> "CallableStorageAbi | None":
+        """Return the single storage child when this node has the expected kind."""
+
+        if self.kind != expected_kind or not self.children:
+            return None
+        return self.children[0]
+
+    def children_for(self, expected_kind: str) -> tuple["CallableStorageAbi | None", ...]:
+        """Return children only when this node has the expected storage kind."""
+
+        if self.kind != expected_kind:
+            return ()
+        return self.children
+
+    def child_at(self, expected_kind: str, index: int) -> "CallableStorageAbi | None":
+        """Return an indexed child only when this node has the expected storage kind."""
+
+        if index < 0:
+            return None
+        children = self.children_for(expected_kind)
+        if index >= len(children):
+            return None
+        return children[index]
+
     def legacy_field_depth(self) -> int:
         """Return the maximum nested storage depth represented by this metadata."""
 
@@ -148,13 +172,13 @@ def project_callable_storage_fields_for_abi(abi: CallableStorageAbi | None) -> d
     if abi.kind == "callable":
         return {"callable_abi": "clean"}
     if abi.kind == "ref":
-        return _project_ref_fields(abi.children[0] if abi.children else None, prefix="ref_inner")
+        return _project_ref_fields(abi.child("ref"), prefix="ref_inner")
     if abi.kind == "list":
-        return _project_list_fields(abi.children[0] if abi.children else None, prefix="elem")
+        return _project_list_fields(abi.child("list"), prefix="elem")
     if abi.kind == "set":
-        return _project_value_fields(abi.children[0] if abi.children else None, prefix="elem")
+        return _project_value_fields(abi.child("set"), prefix="elem")
     if abi.kind == "dict_value":
-        return _project_value_fields(abi.children[0] if abi.children else None, prefix="value")
+        return _project_value_fields(abi.child("dict_value"), prefix="value")
     if abi.kind == "tuple":
         return _project_tuple_fields(abi, prefix="tuple_elem")
     return {}
@@ -167,13 +191,13 @@ def _direct_callable_abi(abi: CallableStorageAbi | None) -> str | None:
 def _direct_list_elem_callable_abi(abi: CallableStorageAbi | None) -> str | None:
     if abi is None or abi.kind != "list" or not abi.children:
         return None
-    return _direct_callable_abi(abi.children[0])
+    return _direct_callable_abi(abi.child("list"))
 
 
 def _direct_ref_inner_callable_abi(abi: CallableStorageAbi | None) -> str | None:
     if abi is None or abi.kind != "ref" or not abi.children:
         return None
-    return _direct_callable_abi(abi.children[0])
+    return _direct_callable_abi(abi.child("ref"))
 
 
 def _tuple_direct_callable_abis(abi: CallableStorageAbi | None) -> tuple[str | None, ...] | None:
@@ -201,9 +225,7 @@ def _tuple_dict_value_callable_abis(abi: CallableStorageAbi | None) -> tuple[str
     if abi is None or abi.kind != "tuple":
         return None
     values = tuple(
-        _direct_callable_abi(child.children[0])
-        if child is not None and child.kind == "dict_value" and child.children
-        else None
+        _direct_callable_abi(child.child("dict_value")) if child is not None else None
         for child in abi.children
     )
     return values if any(value is not None for value in values) else None
@@ -258,11 +280,11 @@ def _project_list_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dict
     if abi is not None and abi.kind == "tuple":
         for key, value in _project_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
             fields[key] = value
-    if abi is not None and abi.kind == "dict_value" and abi.children:
-        for key, value in _project_value_fields(abi.children[0], prefix=f"{prefix}_dict_value").items():
+    if abi is not None and abi.kind == "dict_value":
+        for key, value in _project_value_fields(abi.child("dict_value"), prefix=f"{prefix}_dict_value").items():
             fields[key] = value
-    if abi is not None and abi.kind == "ref" and abi.children:
-        for key, value in _project_ref_fields(abi.children[0], prefix=f"{prefix}_ref_inner").items():
+    if abi is not None and abi.kind == "ref":
+        for key, value in _project_ref_fields(abi.child("ref"), prefix=f"{prefix}_ref_inner").items():
             fields[key] = value
     return fields
 
@@ -278,7 +300,7 @@ def _project_value_fields(abi: CallableStorageAbi | None, *, prefix: str) -> dic
     if abi is not None and abi.kind == "tuple":
         for key, value in _project_tuple_fields(abi, prefix=f"{prefix}_tuple_elem").items():
             fields[key] = value
-    if abi is not None and abi.kind == "ref" and abi.children:
-        for key, value in _project_ref_fields(abi.children[0], prefix=f"{prefix}_ref_inner").items():
+    if abi is not None and abi.kind == "ref":
+        for key, value in _project_ref_fields(abi.child("ref"), prefix=f"{prefix}_ref_inner").items():
             fields[key] = value
     return fields

@@ -89,8 +89,8 @@ class AssignmentLoweringMixin:
                         "value_type": target_obj_type.value,
                         "key": key_var,
                         "value": val,
-                        "callable_storage_abi": dict_callable_storage_abi,
                         **value_metadata,
+                        "callable_storage_abi": dict_callable_storage_abi,
                     }),
                 ))
                 return
@@ -352,8 +352,8 @@ class AssignmentLoweringMixin:
                         "value_type": obj_type.value,
                         "key": key_var,
                         "value": val,
-                        "callable_storage_abi": dict_callable_storage_abi,
                         **value_metadata,
+                        "callable_storage_abi": dict_callable_storage_abi,
                     }),
                 ))
                 return
@@ -413,6 +413,22 @@ class AssignmentLoweringMixin:
                     "tuple_elem_list_elem_callable_abis": getattr(addr, "tuple_elem_list_elem_callable_abis", None),
                     "tuple_elem_tuple_elem_callable_abis": getattr(addr, "tuple_elem_tuple_elem_callable_abis", None),
                     "tuple_elem_dict_value_callable_abis": getattr(addr, "tuple_elem_dict_value_callable_abis", None),
+                }),
+            ))
+            return
+        if isinstance(self._canonical_type(typ), HirArrayType):
+            array_type = self._canonical_type(typ)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.ARRAY_CTOR_CLEANUP,
+                lhs=MirOperand(kind="var", value=addr),
+                rhs=MirOperand(kind="const", value={
+                    "array_type": array_type,
+                    "callable_storage_abi": (
+                        getattr(addr, "callable_storage_abi", None)
+                        or self._callable_storage_abi_for_clean_signature(array_type)
+                    ),
+                    "constructed_count": self._array_static_size_value(array_type),
+                    "owns_storage": False,
                 }),
             ))
             return

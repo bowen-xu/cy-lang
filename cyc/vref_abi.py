@@ -156,14 +156,22 @@ def module_interface_abi_manifest_count_symbol(module_name: str) -> str:
     return f"__cy_module_{module_abi_symbol_component(module_name)}_interface_abi_manifest_count"
 
 
-def vref_wrapper_symbol(*, actual_name: str, owner_name: str, method_name: str, clean: bool) -> str:
+def vref_wrapper_symbol(
+    *,
+    actual_name: str,
+    owner_name: str,
+    method_name: str,
+    clean: bool,
+    slot_key=None,
+) -> str:
     if not clean:
         raise ValueError("legacy vref wrapper symbols have been retired")
     prefix = "__cy_vref_clean_wrap"
     actual = vref_symbol_component(actual_name)
     owner = vref_symbol_component(owner_name)
     method = vref_symbol_component(method_name)
-    return f"{prefix}_{actual}_as_{owner}_{method}"
+    slot = "" if slot_key is None else f"_slot_{abi_identity_hash(repr(slot_key)):016x}"
+    return f"{prefix}_{actual}_as_{owner}_{method}{slot}"
 
 
 def vref_unimplemented_symbol(
@@ -173,6 +181,7 @@ def vref_unimplemented_symbol(
     source_name: str,
     method_name: str,
     clean: bool,
+    slot_key=None,
 ) -> str:
     if not clean:
         raise ValueError("legacy vref unimplemented symbols have been retired")
@@ -181,4 +190,5 @@ def vref_unimplemented_symbol(
     owner = vref_symbol_component(owner_name)
     source = vref_symbol_component(source_name)
     method = vref_symbol_component(method_name)
-    return f"{prefix}_{actual}_as_{owner}_{source}_{method}"
+    slot = "" if slot_key is None else f"_slot_{abi_identity_hash(repr(slot_key)):016x}"
+    return f"{prefix}_{actual}_as_{owner}_{source}_{method}{slot}"

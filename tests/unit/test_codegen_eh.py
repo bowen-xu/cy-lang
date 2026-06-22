@@ -47,6 +47,7 @@ from cyc.mir.eh import (
     build_catch_landing_sequence,
     build_try_catch_layout,
 )
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.exception_abi import ExceptionLoweringMode
 from cyc.mir.ir import MirFunction, MirInstr, MirModule, MirOperand, MirVar, Opcode
 
@@ -898,7 +899,7 @@ class CodegenEHTests(unittest.TestCase):
             ],
             return_type=int64,
         )
-        exception_state_type = codegen._llvm_type(legacy_exception_state_param_type())
+        exception_state_type = codegen._llvm_legacy_exception_state_param_type()
 
         legacy_callable_fn = codegen._llvm_legacy_callable_function_type(callable_type)
         clean_callable_fn = codegen._llvm_clean_function_type(callable_type)
@@ -922,7 +923,7 @@ class CodegenEHTests(unittest.TestCase):
 
     def test_hash_callback_rejects_legacy_explicit_state_target(self):
         codegen = LLVMCodeGen("hash_callback_legacy_target")
-        exception_state_type = codegen._llvm_type(legacy_exception_state_param_type())
+        exception_state_type = codegen._llvm_legacy_exception_state_param_type()
         real_fn = ll.Function(
             codegen._llvm_module,
             ll.FunctionType(
@@ -959,7 +960,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', thunk_ir)
         self.assertEqual(len(thunk.function_type.args), 2)
-        self.assertNotIn(str(codegen._llvm_type(legacy_exception_state_param_type())), [str(arg) for arg in thunk.function_type.args])
+        self.assertNotIn(str(codegen._llvm_legacy_exception_state_param_type()), [str(arg) for arg in thunk.function_type.args])
         self.assertIn('call i64 @"inc"(i64 %".2")', thunk_ir)
         self.assertNotIn("__cy_legacy_exc_state", thunk_ir)
         self.assertNotIn("call_exc_flag", thunk_ir)
@@ -974,7 +975,7 @@ class CodegenEHTests(unittest.TestCase):
             params=[HirParam("x", int64)],
             return_type=int64,
         )
-        legacy_state_type = codegen._llvm_type(legacy_exception_state_param_type())
+        legacy_state_type = codegen._llvm_legacy_exception_state_param_type()
         real_fn = ll.Function(
             codegen._llvm_module,
             ll.FunctionType(codegen._int64, [codegen._int64, legacy_state_type]),
@@ -985,8 +986,8 @@ class CodegenEHTests(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "cannot target legacy explicit exception ABI function"):
             codegen._callable_clean_thunk("legacy", hir_func, callable_type)
 
-    def test_legacy_callable_thunk_rejects_clean_target(self):
-        codegen = LLVMCodeGen("legacy_callable_thunk_clean_target")
+    def test_legacy_callable_thunk_generation_is_disabled(self):
+        codegen = LLVMCodeGen("legacy_callable_thunk_disabled")
         int64 = HirPrimitiveType(PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[int64], return_type=int64)
         hir_func = HirFunction(
@@ -1001,8 +1002,112 @@ class CodegenEHTests(unittest.TestCase):
         )
         codegen._func_cache["clean"] = real_fn
 
-        with self.assertRaisesRegex(TypeError, "cannot target clean exception ABI function"):
-            codegen._callable_thunk("clean", hir_func, callable_type)
+        with self.assertRaisesRegex(TypeError, "legacy callable thunk generation is disabled"):
+            codegen._legacy_callable_thunk("clean", hir_func, callable_type)
+
+    def test_legacy_callable_function_ptr_value_generation_is_rejected_before_codegen(self):
+        codegen = LLVMCodeGen("legacy_callable_function_ptr_value_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        hir_func = HirFunction(
+            name="inc",
+            params=[HirParam("x", int64)],
+            return_type=int64,
+        )
+        dest = MirVar("%f", type=callable_type)
+        instr = MirInstr(opcode=Opcode.CALL, dest=dest)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for function pointer value"):
+            codegen._emit_function_ptr_value(instr, ["inc", hir_func])
+
+    def test_legacy_callable_closure_value_generation_is_rejected_before_codegen(self):
+        codegen = LLVMCodeGen("legacy_callable_closure_value_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        hir_func = HirFunction(
+            name="inc",
+            params=[HirParam("x", int64)],
+            return_type=int64,
+        )
+        dest = MirVar("%f", type=callable_type)
+        instr = MirInstr(opcode=Opcode.CALL, dest=dest)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for closure value"):
+            codegen._emit_closure_value(instr, ["inc", hir_func])
+
+    def test_legacy_callable_top_level_copy_is_rejected_before_codegen(self):
+        codegen = LLVMCodeGen("legacy_callable_top_level_copy_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        source = MirVar("%source", type=callable_type)
+        dest = MirVar("%dest", type=callable_type)
+        instr = MirInstr(
+            opcode=Opcode.CALLABLE_COPY,
+            dest=dest,
+            lhs=MirOperand(kind="var", value=source, type=callable_type),
+            rhs=MirOperand(kind="const", value={"type": callable_type}),
+        )
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for top-level callable copy"):
+            codegen._emit_callable_copy(instr)
+
+    def test_legacy_callable_top_level_free_is_rejected_before_codegen(self):
+        codegen = LLVMCodeGen("legacy_callable_top_level_free_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        source = MirVar("%source", type=callable_type)
+        instr = MirInstr(
+            opcode=Opcode.CALLABLE_FREE,
+            lhs=MirOperand(kind="var", value=source, type=callable_type),
+            rhs=MirOperand(kind="const", value={"type": callable_type}),
+        )
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for top-level callable free"):
+            codegen._emit_callable_free(instr)
+
+    def test_legacy_callable_list_element_retain_is_rejected_before_codegen(self):
+        codegen = LLVMCodeGen("legacy_callable_list_element_retain_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        callable_value = ll.Constant(codegen._llvm_legacy_callable_type(callable_type), None)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for list callable element retain"):
+            codegen._retain_value_for_container_boundary(callable_value, callable_type)
+
+    def test_legacy_callable_tuple_element_copy_is_rejected_before_codegen(self):
+        codegen = LLVMCodeGen("legacy_callable_tuple_element_copy_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        tuple_value = ll.Constant(ll.LiteralStructType([codegen._llvm_legacy_callable_type(callable_type)]), None)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for tuple callable element copy"):
+            codegen._emit_tuple_element_copy(tuple_value, 0, callable_type)
+
+    def test_legacy_callable_destructor_wrapper_generation_is_rejected(self):
+        codegen = LLVMCodeGen("legacy_callable_destructor_wrapper_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for callable destructor wrapper"):
+            codegen._callable_dtor_for_type(callable_type, clean=False)
+
+    def test_legacy_callable_copy_helper_is_rejected(self):
+        codegen = LLVMCodeGen("legacy_callable_copy_helper_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        callable_value = ll.Constant(codegen._llvm_legacy_callable_type(callable_type), None)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for callable copy helper"):
+            codegen._emit_callable_copy_value(callable_value, callable_type, clean=False)
+
+    def test_legacy_callable_free_helper_is_rejected(self):
+        codegen = LLVMCodeGen("legacy_callable_free_helper_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        callable_value = ll.Constant(codegen._llvm_legacy_callable_type(callable_type), None)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for callable free helper"):
+            codegen._emit_callable_free_value(callable_value, callable_type, clean=False)
 
     def test_clean_callable_function_ptr_value_uses_clean_thunk_type(self):
         codegen = LLVMCodeGen("clean_callable_function_ptr_value")
@@ -1034,7 +1139,44 @@ class CodegenEHTests(unittest.TestCase):
         value = codegen._lookup_mir_var(dest)
         self.assertEqual(str(value.type), str(codegen._llvm_clean_callable_type(callable_type)))
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', str(codegen._llvm_module))
-        self.assertNotIn(str(codegen._llvm_type(legacy_exception_state_param_type())), str(value.type))
+        self.assertNotIn(str(codegen._llvm_legacy_exception_state_param_type()), str(value.type))
+        llvm.parse_assembly(str(codegen._llvm_module)).verify()
+
+    def test_callable_storage_abi_function_ptr_value_uses_clean_thunk_type(self):
+        codegen = LLVMCodeGen("callable_storage_abi_function_ptr_value")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        hir_func = HirFunction(
+            name="inc",
+            params=[HirParam("x", int64)],
+            return_type=int64,
+        )
+        real_fn = ll.Function(
+            codegen._llvm_module,
+            ll.FunctionType(codegen._int64, [codegen._int64]),
+            "inc",
+        )
+        codegen._func_cache["inc"] = real_fn
+        real_block = real_fn.append_basic_block("entry")
+        real_builder = ll.IRBuilder(real_block)
+        real_builder.ret(real_fn.args[0])
+
+        owner = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "owner")
+        codegen._builder = ll.IRBuilder(owner.append_basic_block("entry"))
+        dest = MirVar(
+            "%f",
+            type=callable_type,
+            callable_storage_abi=clean_callable_storage_abi_for_type(callable_type),
+        )
+        instr = MirInstr(opcode=Opcode.CALL, dest=dest)
+
+        codegen._emit_function_ptr_value(instr, ["inc", hir_func])
+        codegen._builder.ret_void()
+
+        value = codegen._lookup_mir_var(dest)
+        self.assertEqual(str(value.type), str(codegen._llvm_clean_callable_type(callable_type)))
+        self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', str(codegen._llvm_module))
+        self.assertNotIn(str(codegen._llvm_legacy_exception_state_param_type()), str(value.type))
         llvm.parse_assembly(str(codegen._llvm_module)).verify()
 
     def test_clean_callable_indirect_call_omits_exception_state_arg(self):
@@ -1068,10 +1210,27 @@ class CodegenEHTests(unittest.TestCase):
 
         caller_ir = str(caller)
         self.assertIn('call i64 %"callable_code"', caller_ir)
-        self.assertNotIn(str(codegen._llvm_type(legacy_exception_state_param_type())), caller_ir)
+        self.assertNotIn(str(codegen._llvm_legacy_exception_state_param_type()), caller_ir)
         self.assertNotIn("__cy_legacy_exc_state", caller_ir)
         self.assertNotIn("call_exc_flag", caller_ir)
         llvm.parse_assembly(str(codegen._llvm_module)).verify()
+
+    def test_legacy_callable_indirect_call_is_rejected_before_codegen(self):
+        codegen = LLVMCodeGen("legacy_callable_indirect_call_rejected")
+        int64 = HirPrimitiveType(PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[int64], return_type=int64)
+        f_var = MirVar("%f", type=callable_type)
+        x_var = MirVar("%x", type=int64)
+        result_var = MirVar("%result", type=int64)
+        instr = MirInstr(
+            opcode=Opcode.CALL,
+            dest=result_var,
+            lhs=MirOperand(kind="var", value=f_var, type=callable_type),
+            rhs=MirOperand(kind="const", value=[x_var]),
+        )
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for indirect callable call"):
+            codegen._emit_indirect_function_call(instr, [x_var])
 
     def test_minimal_invoke_landingpad_resume_ir_verifies(self):
         may_throw = MirFunction(name="may_throw", return_type=None)
@@ -11717,7 +11876,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_vref_tuple_and_list_callable_params_use_clean_storage_abi(self):
+    def test_clean_vref_tuple_list_and_dict_callable_params_use_clean_storage_abi(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -11732,16 +11891,17 @@ class CodegenEHTests(unittest.TestCase):
 
                     class Runner(Protocol):
                         @interface
-                        def run(self, funcs: tuple[callable[[int64], int64]], fallbacks: list[callable[[int64], int64]]) -> int64: ...
+                        def run(self, funcs: tuple[callable[[int64], int64]], fallbacks: list[callable[[int64], int64]], handlers: dict[int64, callable[[int64], int64]]) -> int64: ...
 
                     class Impl(Runner):
-                        def run(self, funcs: tuple[callable[[int64], int64]], fallbacks: list[callable[[int64], int64]]) -> int64:
+                        def run(self, funcs: tuple[callable[[int64], int64]], fallbacks: list[callable[[int64], int64]], handlers: dict[int64, callable[[int64], int64]]) -> int64:
                             funcs[0](1)
-                            return fallbacks[0](1)
+                            fallbacks[0](1)
+                            return handlers[1](41)
 
                     def handle(runner: vref[Runner]) -> int64:
                         try:
-                            return runner.run((inc,), [fail])
+                            return runner.run((inc,), [fail], {1: inc})
                         except ValueError:
                             return 42
                         return 0
@@ -11759,18 +11919,22 @@ class CodegenEHTests(unittest.TestCase):
             handle_ir = ir_function(ir, "handle")
             clean_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Runner_run")
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
-            self.assertIn('define i64 @"Impl__run"({i64}* %"self", {{i64 (i8*, i64)*, i8*}} %"funcs", i8* %"fallbacks") personality', run_ir)
+            self.assertIn('define i64 @"Impl__run"({i64}* %"self", {{i64 (i8*, i64)*, i8*}} %"funcs", i8* %"fallbacks", i8* %"handlers") personality', run_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', run_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code', run_ir)
+            self.assertIn('to {i64 (i8*, i64)*, i8*}*', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Impl_as_Runner_run"(i8* %"obj", {{i64 (i8*, i64)*, i8*}}', clean_wrapper_ir)
             self.assertIn(', i8*', clean_wrapper_ir.split("\n", 1)[0])
             self.assertNotIn("__cy_legacy_exc_state", clean_wrapper_ir)
-            self.assertIn('bitcast i8* %"vref_fn_erased" to i64 (i8*, {{i64 (i8*, i64)*, i8*}}, i8*)*', handle_ir)
+            self.assertIn('bitcast i8* %"vref_fn_erased" to i64 (i8*, {{i64 (i8*, i64)*, i8*}}, i8*, i8*)*', handle_ir)
             self.assertIn('invoke i64 %"vref_fn', handle_ir)
             self.assertIn('unwind label %"zero_try_landing"', handle_ir)
             self.assertNotIn("__cy_legacy_exc_state", handle_ir)
             self.assertNotIn("call_exc_flag", handle_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", handle_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", run_ir)
             llvm.parse_assembly(ir).verify()
 
             linked = link_support_into_module(ir)
@@ -11781,6 +11945,496 @@ class CodegenEHTests(unittest.TestCase):
             result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
 
         self.assertEqual(result.returncode, 42)
+
+    def test_array_callable_loop_target_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def main() -> int64:
+                        values: array[callable[[int64], int64], 2] = array[callable[[int64], int64], 2]([inc, inc])
+                        total = 0
+                        for f in values:
+                            total = total + f(40)
+                        return total
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            main_ir = ir_function(ir, "main")
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 40)', main_ir)
+            self.assertIn('define i64 @"main"() personality', main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
+            self.assertNotIn("call_exc_flag", main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 82)
+
+    def test_array_callable_loop_target_in_catch_body_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def main() -> int64:
+                        values: array[callable[[int64], int64], 2] = array[callable[[int64], int64], 2]([inc, inc])
+                        try:
+                            raise MyError
+                        except MyError:
+                            total = 0
+                            for f in values:
+                                total = total + f(40)
+                            return total
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            main_ir = ir_function(ir, "main")
+            self.assertIn('define i64 @"main"() personality', main_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 40)', main_ir)
+            self.assertIn('unwind label %"zero_try_landing"', main_ir)
+            self.assertIn('call i8* @"cy_begin_catch"', main_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
+            self.assertNotIn("call_exc_flag", main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 82)
+
+    def test_array_callable_loop_target_in_finally_body_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def fail() -> int64:
+                        raise MyError
+                        return 0
+
+                    def handled() -> int64:
+                        values: array[callable[[int64], int64], 2] = array[callable[[int64], int64], 2]([inc, inc])
+                        try:
+                            try:
+                                return fail()
+                            finally:
+                                for f in values:
+                                    print(f(40))
+                        except MyError:
+                            return 82
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 40)', handled_ir)
+            self.assertIn('unwind label %"zero_try_landing"', handled_ir)
+            self.assertIn('call i8* @"cy_begin_catch"', handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 82)
+
+    def test_saved_array_callable_iterator_in_finally_body_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def fail() -> int64:
+                        raise MyError
+                        return 0
+
+                    def handled() -> int64:
+                        values: array[callable[[int64], int64], 2] = array[callable[[int64], int64], 2]([inc, inc])
+                        it = iter(values)
+                        try:
+                            try:
+                                return fail()
+                            finally:
+                                for f in it:
+                                    print(f(40))
+                        except MyError:
+                            return 82
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 40)', handled_ir)
+            self.assertIn('unwind label %"zero_try_landing"', handled_ir)
+            self.assertIn('call i8* @"cy_begin_catch"', handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 82)
+
+    def test_saved_array_tuple_callable_iterator_in_finally_body_rethrows_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def fail() -> int64:
+                        raise MyError
+                        return 0
+
+                    def handled() -> int64:
+                        values: array[tuple[callable[[int64], int64]], 2] = array[tuple[callable[[int64], int64]], 2]([(inc,), (inc,)])
+                        it = iter(values)
+                        try:
+                            try:
+                                return fail()
+                            finally:
+                                for item in it:
+                                    print(item[0](40))
+                        except MyError:
+                            return 82
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            handled_ir = ir_function(ir, "handled")
+            self.assertIn('define i64 @"handled"() personality', handled_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code', handled_ir)
+            self.assertIn("zero_finally_cleanup", handled_ir)
+            self.assertIn("zero_try_catch_0_MyError", handled_ir)
+            self.assertIn('call i8* @"cy_begin_catch"', handled_ir)
+            self.assertNotIn("__cy_legacy_exc_state", handled_ir)
+            self.assertNotIn("call_exc_flag", handled_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 82)
+        self.assertEqual(result.stdout, "41\n41\n")
+
+    def test_ref_array_callable_deref_saved_iterator_uses_ref_inner_clean_storage_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def use(values: ref[array[callable[[int64], int64], 2]]) -> int64:
+                        it = iter(values())
+                        total = 0
+                        for f in it:
+                            total = total + f(40)
+                        return total
+
+                    def main() -> int64:
+                        values: array[callable[[int64], int64], 2] = array[callable[[int64], int64], 2]([inc, inc])
+                        return use(ref(values))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            use_ir = ir_function(ir, "use")
+            main_ir = ir_function(ir, "main")
+            self.assertNotIn("array_iter_source", use_ir)
+            self.assertNotIn("array_retain", use_ir)
+            self.assertIn('store [2 x {i64 (i8*, i64)*, i8*}]* %"values"', use_ir)
+            self.assertNotIn("__cy_legacy_exc_state", use_ir)
+            self.assertNotIn("call_exc_flag", use_ir)
+            self.assertNotIn("__cy_legacy_exc_state", main_ir)
+            self.assertNotIn("call_exc_flag", main_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 82)
+
+    def test_ref_and_cref_array_tuple_callable_deref_saved_iterator_keep_address_semantics(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def use_ref(values: ref[array[tuple[callable[[int64], int64]], 2]]) -> int64:
+                        it = iter(values())
+                        total = 0
+                        for item in it:
+                            total = total + item[0](40)
+                        return total
+
+                    def use_cref(values: cref[array[tuple[callable[[int64], int64]], 2]]) -> int64:
+                        it = iter(values())
+                        total = 0
+                        for item in it:
+                            total = total + item[0](40)
+                        return total
+
+                    def main() -> int64:
+                        values: array[tuple[callable[[int64], int64]], 2] = array[tuple[callable[[int64], int64]], 2]([(inc,), (inc,)])
+                        return use_ref(ref(values)) + use_cref(cref(values))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            use_ref_ir = ir_function(ir, "use_ref")
+            use_cref_ir = ir_function(ir, "use_cref")
+            for function_ir in (use_ref_ir, use_cref_ir):
+                self.assertNotIn("array_iter_source", function_ir)
+                self.assertNotIn("array_retain", function_ir)
+                self.assertIn('store [2 x ', function_ir)
+                self.assertIn(']* %"values", [2 x ', function_ir)
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 164)
+
+    def test_ref_array_tuple_callable_params_preserve_clean_storage_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Runner(Protocol):
+                        @interface
+                        def run(self, values: ref[array[tuple[callable[[int64], int64]], 1]]) -> int64: ...
+
+                    class Impl(Runner):
+                        def run(self, values: ref[array[tuple[callable[[int64], int64]], 1]]) -> int64:
+                            return values()[0][0](41)
+
+                    class StaticRunner:
+                        @staticmethod
+                        @interface
+                        def run(values: ref[array[tuple[callable[[int64], int64]], 1]]) -> int64: ...
+
+                    class StaticImpl:
+                        @staticmethod
+                        def run(values: ref[array[tuple[callable[[int64], int64]], 1]]) -> int64:
+                            return values()[0][0](42)
+
+                    class Constructed:
+                        @interface
+                        def speak(self) -> int64: ...
+
+                    class ConstructedImpl:
+                        values: ref[array[tuple[callable[[int64], int64]], 1]]
+
+                        def __init__(self, values: ref[array[tuple[callable[[int64], int64]], 1]]):
+                            self.values = values
+
+                        def get_values(self) -> ref[array[tuple[callable[[int64], int64]], 1]]:
+                            return self.values
+
+                        def speak(self) -> int64:
+                            slot = self.get_values()
+                            return slot()[0][0](43)
+
+                    class Provider(Protocol):
+                        @interface
+                        def get_values(self) -> ref[array[tuple[callable[[int64], int64]], 1]]: ...
+
+                    class ProviderImpl(Provider):
+                        values: ref[array[tuple[callable[[int64], int64]], 1]]
+
+                        def __init__(self, values: ref[array[tuple[callable[[int64], int64]], 1]]):
+                            self.values = values
+
+                        def get_values(self) -> ref[array[tuple[callable[[int64], int64]], 1]]:
+                            return self.values
+
+                    class CrefProvider(Protocol):
+                        @interface
+                        def get_values(self) -> cref[array[tuple[callable[[int64], int64]], 1]]: ...
+
+                    class CrefProviderImpl(CrefProvider):
+                        values: cref[array[tuple[callable[[int64], int64]], 1]]
+
+                        def __init__(self, values: cref[array[tuple[callable[[int64], int64]], 1]]):
+                            self.values = values
+
+                        def get_values(self) -> cref[array[tuple[callable[[int64], int64]], 1]]:
+                            return self.values
+
+                    def direct(values: ref[array[tuple[callable[[int64], int64]], 1]]) -> int64:
+                        return values()[0][0](40)
+
+                    def construct(t: type[Constructed], values: ref[array[tuple[callable[[int64], int64]], 1]]) -> variant[ConstructedImpl]:
+                        return t(values)
+
+                    def main() -> int64:
+                        values: ref[array[tuple[callable[[int64], int64]], 1]] = new array[tuple[callable[[int64], int64]], 1]([(inc,)])
+                        impl = Impl()
+                        runner: vref[Runner] = vref[Runner](impl)
+                        static_runner: type[StaticRunner] = StaticImpl
+                        constructed_type: type[Constructed] = ConstructedImpl
+                        constructed = construct(constructed_type, values)
+                        provider_impl = ProviderImpl(values)
+                        provider: vref[Provider] = vref[Provider](provider_impl)
+                        provider_values = provider.get_values()
+                        stack_values: array[tuple[callable[[int64], int64]], 1] = array[tuple[callable[[int64], int64]], 1]([(inc,)])
+                        cref_provider_impl = CrefProviderImpl(stack_values)
+                        cref_provider: vref[CrefProvider] = vref[CrefProvider](cref_provider_impl)
+                        cref_provider_values = cref_provider.get_values()
+                        if isinstance(constructed, ConstructedImpl):
+                            constructed_values = constructed.get_values()
+                            return (
+                                direct(values)
+                                + runner.run(values)
+                                + static_runner.run(values)
+                                + constructed.speak()
+                                + constructed_values()[0][0](44)
+                                + provider_values()[0][0](10)
+                                + cref_provider_values()[0][0](8)
+                            )
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            direct_ir = ir_function(ir, "direct")
+            run_ir = ir_function(ir, "Impl__run")
+            construct_ir = ir_function(ir, "construct")
+            constructed_init_ir = ir_function(ir, "ConstructedImpl____init__")
+            constructed_get_ir = ir_function(ir, "ConstructedImpl__get_values")
+            constructed_speak_ir = ir_function(ir, "ConstructedImpl__speak")
+            provider_get_ir = ir_function(ir, "ProviderImpl__get_values")
+            provider_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_ProviderImpl_as_Provider_get_values")
+            cref_provider_get_ir = ir_function(ir, "CrefProviderImpl__get_values")
+            cref_provider_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_CrefProviderImpl_as_CrefProvider_get_values")
+            main_ir = ir_function(ir, "main")
+            clean_wrapper_ir = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Runner_run")
+            self.assertIn('define i64 @"direct"([1 x {{i64 (i8*, i64)*, i8*}}]* %"values")', direct_ir)
+            self.assertIn('call i64 %"callable_code"(i8* %"callable_env", i64 40)', direct_ir)
+            self.assertIn('define i64 @"Impl__run"({i64}* %"self", [1 x {{i64 (i8*, i64)*, i8*}}]* %"values")', run_ir)
+            self.assertIn('call i64 %"callable_code"(i8* %"callable_env", i64 41)', run_ir)
+            self.assertIn('define void @"ConstructedImpl____init__"({[1 x {{i64 (i8*, i64)*, i8*}}]*}* %"self", [1 x {{i64 (i8*, i64)*, i8*}}]* %"values")', constructed_init_ir)
+            self.assertIn('define [1 x {{i64 (i8*, i64)*, i8*}}]* @"ConstructedImpl__get_values"', constructed_get_ir)
+            self.assertIn('call i64 %"callable_code"(i8* %"callable_env", i64 43)', constructed_speak_ir)
+            self.assertIn('define [1 x {{i64 (i8*, i64)*, i8*}}]* @"ProviderImpl__get_values"', provider_get_ir)
+            self.assertIn('define internal [1 x {{i64 (i8*, i64)*, i8*}}]* @"__cy_vref_clean_wrap_ProviderImpl_as_Provider_get_values"', provider_wrapper_ir)
+            self.assertIn('define [1 x {{i64 (i8*, i64)*, i8*}}]* @"CrefProviderImpl__get_values"', cref_provider_get_ir)
+            self.assertIn('define internal [1 x {{i64 (i8*, i64)*, i8*}}]* @"__cy_vref_clean_wrap_CrefProviderImpl_as_CrefProvider_get_values"', cref_provider_wrapper_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 44)', main_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', main_ir)
+            self.assertIn('i64 10)', main_ir)
+            self.assertIn('i64 8)', main_ir)
+            self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Impl_as_Runner_run"(i8* %"obj", [1 x {{i64 (i8*, i64)*, i8*}}]*', clean_wrapper_ir)
+            self.assertIn('call i64 @"Impl__run"({i64}* %".4", [1 x {{i64 (i8*, i64)*, i8*}}]*', clean_wrapper_ir)
+            self.assertIn('to i64 (i8*, [1 x {{i64 (i8*, i64)*, i8*}}]*)*', main_ir)
+            self.assertIn('%"type_object_static_call_fn" = bitcast i8* %"type_object_dispatch_entry_function" to i64 ([1 x {{i64 (i8*, i64)*, i8*}}]*)*', main_ir)
+            self.assertIn('invoke i64 %"type_object_static_call_fn"([1 x {{i64 (i8*, i64)*, i8*}}]*', main_ir)
+            self.assertIn("type_object_ctor_box_fn", construct_ir)
+            self.assertIn("to void (i64*, i8*, i64, [1 x {{i64 (i8*, i64)*, i8*}}]*)*", construct_ir)
+            self.assertIn('call void %"type_object_ctor_box_fn"', construct_ir)
+            self.assertNotIn("interface_type_ctor_case", construct_ir)
+            for function_ir in (direct_ir, run_ir, construct_ir, constructed_init_ir, constructed_get_ir, constructed_speak_ir, provider_get_ir, provider_wrapper_ir, cref_provider_get_ir, cref_provider_wrapper_ir, main_ir, clean_wrapper_ir):
+                self.assertNotIn("__cy_legacy_exc_state", function_ir)
+                self.assertNotIn("call_exc_flag", function_ir)
+                self.assertNotIn("legacy_call_exc_state", function_ir)
+                self.assertNotIn("legacy_callable_exc_state", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 235)
 
     def test_clean_vref_callable_param_with_owned_local_uses_cleanup_landing(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -15938,6 +16592,58 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 46)
 
+    def test_zero_cost_variant_parameter_return_copies_active_owned_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    destroyed: int64 = 0
+
+                    class Item:
+                        value: int64
+
+                        def __init__(self, value: int64):
+                            self.value = value
+
+                        def __del__(self):
+                            global destroyed
+                            destroyed = destroyed + self.value
+
+                    def identity(value: variant[list[Item], int64]) -> variant[list[Item], int64]:
+                        return value
+
+                    def apply() -> int64:
+                        value: variant[list[Item], int64] = [Item(3), Item(4)]
+                        copy = identity(value)
+                        return 0
+
+                    def main() -> int64:
+                        apply()
+                        return destroyed
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            identity_ir = ir_function(ir, "identity")
+            apply_ir = ir_function(ir, "apply")
+            self.assertIn('define {i64, [8 x i8]} @"identity"({i64, [8 x i8]} %"value")', identity_ir)
+            self.assertIn("variant_copy_member_0:", identity_ir)
+            self.assertIn('call i8* @"cy_list_create"', identity_ir)
+            self.assertNotIn('__cy_legacy_exc_state', identity_ir)
+            self.assertIn('call {i64, [8 x i8]} @"identity"', apply_ir)
+            self.assertNotIn('__cy_legacy_exc_state', apply_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        self.assertEqual(result.returncode, 28)
+
     def test_zero_cost_wrapper_call_to_finally_callable_callee_stays_clean(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -16906,6 +17612,112 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_type_object_static_list_callable_param_uses_clean_table_call(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Runner:
+                        @staticmethod
+                        @interface
+                        def run(funcs: list[callable[[int64], int64]]) -> int64: ...
+
+                    class A:
+                        @staticmethod
+                        def run(funcs: list[callable[[int64], int64]]) -> int64:
+                            return funcs[0](41)
+
+                    def call(t: type[Runner]) -> int64:
+                        funcs: list[callable[[int64], int64]] = [inc]
+                        return t.run(funcs)
+
+                    def main() -> int64:
+                        t: type[Runner] = A
+                        return call(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            call_ir = ir_function(ir, "call")
+            actual_ir = ir_function(ir, "A__run")
+            self.assertIn("type_object_static_call_fn", call_ir)
+            self.assertNotIn("type_object_static_case", call_ir)
+            self.assertIn('define i64 @"A__run"(i8* %"funcs")', actual_ir)
+            self.assertIn("to i64 (i8*)*", call_ir)
+            self.assertIn('invoke i64 %"type_object_static_call_fn"(i8*', call_ir)
+            self.assertIn("to {i64 (i8*, i64)*, i8*}*", actual_ir)
+            self.assertIn("__cy_callable_clean_dtor_", actual_ir)
+            self.assertNotIn("__cy_legacy_exc_state", call_ir)
+            self.assertNotIn("__cy_legacy_exc_state", actual_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", call_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", actual_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_static_dict_callable_param_uses_clean_table_call(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Runner:
+                        @staticmethod
+                        @interface
+                        def run(funcs: dict[int64, callable[[int64], int64]]) -> int64: ...
+
+                    class A:
+                        @staticmethod
+                        def run(funcs: dict[int64, callable[[int64], int64]]) -> int64:
+                            return funcs[1](41)
+
+                    def call(t: type[Runner]) -> int64:
+                        funcs: dict[int64, callable[[int64], int64]] = {1: inc}
+                        return t.run(funcs)
+
+                    def main() -> int64:
+                        t: type[Runner] = A
+                        return call(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            call_ir = ir_function(ir, "call")
+            actual_ir = ir_function(ir, "A__run")
+            self.assertIn("type_object_static_call_fn", call_ir)
+            self.assertNotIn("type_object_static_case", call_ir)
+            self.assertIn('define i64 @"A__run"(i8* %"funcs")', actual_ir)
+            self.assertIn("to i64 (i8*)*", call_ir)
+            self.assertIn('invoke i64 %"type_object_static_call_fn"(i8*', call_ir)
+            self.assertIn("to {i64 (i8*, i64)*, i8*}*", actual_ir)
+            self.assertIn("__cy_callable_clean_dtor_", actual_ir)
+            self.assertNotIn("__cy_legacy_exc_state", call_ir)
+            self.assertNotIn("__cy_legacy_exc_state", actual_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", call_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", actual_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
     def test_type_object_static_callable_param_passes_ref_capturing_local_function_without_adapter(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -16958,6 +17770,1034 @@ class CodegenEHTests(unittest.TestCase):
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 131)
+
+    def test_type_object_static_variant_callable_return_narrowing_preserves_clean_tuple_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Factory:
+                        @staticmethod
+                        @interface
+                        def make(use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]: ...
+
+                    class Impl:
+                        @staticmethod
+                        def make(use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    def run(t: type[Factory]) -> int64:
+                        value = t.make(True)
+                        if isinstance(value, tuple[callable[[int64], int64]]):
+                            return value[0](41)
+                        return 0
+
+                    def main() -> int64:
+                        t: type[Factory] = Impl
+                        return run(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("type_object_static_call_fn", run_ir)
+            self.assertNotIn("type_object_static_case", run_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 41)', run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_static_variant_callable_return_not_isinstance_narrows_complement_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 2
+
+                    class Factory:
+                        @staticmethod
+                        @interface
+                        def make(use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]: ...
+
+                    class Impl:
+                        @staticmethod
+                        def make(use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    def run(t: type[Factory]) -> int64:
+                        value = t.make(False)
+                        if not isinstance(value, tuple[callable[[int64], int64]]):
+                            return value[0](40)
+                        return 0
+
+                    def main() -> int64:
+                        t: type[Factory] = Impl
+                        return run(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("type_object_static_call_fn", run_ir)
+            self.assertNotIn("type_object_static_case", run_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 40)', run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_vref_dynamic_variant_callable_return_narrowing_preserves_clean_tuple_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Provider:
+                        @interface
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]: ...
+
+                    class Impl:
+                        def __init__(self):
+                            pass
+
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    def run(p: vref[Provider]) -> int64:
+                        value = p.make(True)
+                        if isinstance(value, tuple[callable[[int64], int64]]):
+                            return value[0](41)
+                        return 0
+
+                    def main() -> int64:
+                        impl = Impl()
+                        return run(vref[Provider](impl))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_make", ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 41)', run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_vref_dynamic_variant_callable_return_not_isinstance_narrows_complement_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 2
+
+                    class Provider:
+                        @interface
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]: ...
+
+                    class Impl:
+                        def __init__(self):
+                            pass
+
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    def run(p: vref[Provider]) -> int64:
+                        value = p.make(False)
+                        if not isinstance(value, tuple[callable[[int64], int64]]):
+                            return value[0](40)
+                        return 0
+
+                    def main() -> int64:
+                        impl = Impl()
+                        return run(vref[Provider](impl))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_make", ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 40)', run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_static_variant_callable_return_match_binding_preserves_clean_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Factory:
+                        @staticmethod
+                        @interface
+                        def make(use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]: ...
+
+                    class Impl:
+                        @staticmethod
+                        def make(use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    def run(t: type[Factory]) -> int64:
+                        value = t.make(True)
+                        match value:
+                            case tuple[callable[[int64], int64]] as funcs:
+                                return funcs[0](41)
+                            case list[callable[[int64], int64]] as funcs:
+                                return funcs[0](40)
+                        return 0
+
+                    def main() -> int64:
+                        t: type[Factory] = Impl
+                        return run(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("type_object_static_call_fn", run_ir)
+            self.assertNotIn("type_object_static_case", run_ir)
+            self.assertRegex(run_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 41\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_vref_dynamic_variant_callable_return_match_binding_preserves_clean_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 2
+
+                    class Provider:
+                        @interface
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]: ...
+
+                    class Impl:
+                        def __init__(self):
+                            pass
+
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    def run(p: vref[Provider]) -> int64:
+                        value = p.make(False)
+                        match value:
+                            case tuple[callable[[int64], int64]] as funcs:
+                                return funcs[0](41)
+                            case list[callable[[int64], int64]] as funcs:
+                                return funcs[0](40)
+                        return 0
+
+                    def main() -> int64:
+                        impl = Impl()
+                        return run(vref[Provider](impl))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_make", ir)
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 40\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_variant_method_variant_callable_return_narrowing_preserves_clean_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class A:
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    class B:
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    def run(value: variant[A, B]) -> int64:
+                        funcs = value.make(True)
+                        if isinstance(funcs, tuple[callable[[int64], int64]]):
+                            return funcs[0](41)
+                        return 0
+
+                    def main() -> int64:
+                        value: variant[A, B] = A()
+                        return run(value)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("variant_method_case", run_ir)
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 41\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_variant_method_variant_callable_return_match_binding_preserves_clean_member(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 2
+
+                    class A:
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    class B:
+                        def make(self, use_tuple: bool) -> variant[tuple[callable[[int64], int64]], list[callable[[int64], int64]]]:
+                            if use_tuple:
+                                return (inc,)
+                            return [inc]
+
+                    def run(value: variant[A, B]) -> int64:
+                        funcs = value.make(False)
+                        match funcs:
+                            case tuple[callable[[int64], int64]] as xs:
+                                return xs[0](41)
+                            case list[callable[[int64], int64]] as xs:
+                                return xs[0](40)
+                        return 0
+
+                    def main() -> int64:
+                        value: variant[A, B] = A()
+                        return run(value)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("variant_method_case", run_ir)
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 40\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_static_callable_return_immediate_call_preserves_clean_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Factory:
+                        @staticmethod
+                        @interface
+                        def make() -> callable[[int64], int64]: ...
+
+                    class Impl:
+                        @staticmethod
+                        def make() -> callable[[int64], int64]:
+                            return inc
+
+                    def run(t: type[Factory]) -> int64:
+                        return t.make()(41)
+
+                    def main() -> int64:
+                        t: type[Factory] = Impl
+                        return run(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("type_object_static_call_fn", run_ir)
+            self.assertNotIn("type_object_static_case", run_ir)
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 41\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_static_cref_array_callable_param_return_preserves_clean_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Factory:
+                        @staticmethod
+                        @interface
+                        def get(values: cref[array[tuple[callable[[int64], int64]], 1]]) -> cref[array[tuple[callable[[int64], int64]], 1]]: ...
+
+                    class Impl:
+                        @staticmethod
+                        def get(values: cref[array[tuple[callable[[int64], int64]], 1]]) -> cref[array[tuple[callable[[int64], int64]], 1]]:
+                            return values
+
+                    def run(t: type[Factory]) -> int64:
+                        values: array[tuple[callable[[int64], int64]], 1] = array[tuple[callable[[int64], int64]], 1]([(inc,)])
+                        return t.get(values)()[0][0](41)
+
+                    def main() -> int64:
+                        t: type[Factory] = Impl
+                        return run(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("type_object_static_call_fn", run_ir)
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 41\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_static_ref_container_callable_return_preserves_clean_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def add20(x: int64) -> int64:
+                        return x + 20
+
+                    def add1(x: int64) -> int64:
+                        return x + 1
+
+                    class Factory:
+                        @staticmethod
+                        @interface
+                        def get_list(values: ref[list[callable[[int64], int64]]]) -> ref[list[callable[[int64], int64]]]: ...
+
+                        @staticmethod
+                        @interface
+                        def get_dict(values: cref[dict[int64, callable[[int64], int64]]]) -> cref[dict[int64, callable[[int64], int64]]]: ...
+
+                    class Impl:
+                        @staticmethod
+                        def get_list(values: ref[list[callable[[int64], int64]]]) -> ref[list[callable[[int64], int64]]]:
+                            return values
+
+                        @staticmethod
+                        def get_dict(values: cref[dict[int64, callable[[int64], int64]]]) -> cref[dict[int64, callable[[int64], int64]]]:
+                            return values
+
+                    def run(t: type[Factory]) -> int64:
+                        funcs = [add20]
+                        mapping = {1: add1}
+                        return t.get_list(ref(funcs))()[0](20) + t.get_dict(cref(mapping))()[1](1)
+
+                    def main() -> int64:
+                        t: type[Factory] = Impl
+                        return run(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("type_object_static_call_fn", run_ir)
+            self.assertNotIn("type_object_static_case", run_ir)
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 20\)')
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 1\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_vref_dynamic_callable_return_immediate_call_preserves_clean_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Provider:
+                        @interface
+                        def make(self) -> callable[[int64], int64]: ...
+
+                    class Impl:
+                        def __init__(self):
+                            pass
+
+                        def make(self) -> callable[[int64], int64]:
+                            return inc
+
+                    def run(p: vref[Provider]) -> int64:
+                        return p.make()(41)
+
+                    def main() -> int64:
+                        impl = Impl()
+                        return run(vref[Provider](impl))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("vref_vtable", run_ir)
+            self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_make", ir)
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 41\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_variant_method_callable_return_immediate_call_preserves_clean_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class A:
+                        def make(self) -> callable[[int64], int64]:
+                            return inc
+
+                    class B:
+                        def make(self) -> callable[[int64], int64]:
+                            return inc
+
+                    def run(value: variant[A, B]) -> int64:
+                        return value.make()(41)
+
+                    def main() -> int64:
+                        value: variant[A, B] = A()
+                        return run(value)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("variant_method_case", run_ir)
+            self.assertRegex(run_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 41\)')
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_vref_dynamic_ref_callable_return_deref_call_unwinds_to_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class Provider:
+                        @interface
+                        def get(self) -> ref[callable[[int64], int64]]: ...
+
+                    class Impl:
+                        f: callable[[int64], int64]
+
+                        def __init__(self):
+                            self.f = fail
+
+                        def get(self) -> ref[callable[[int64], int64]]:
+                            return ref(self.f)
+
+                    def run(p: vref[Provider]) -> int64:
+                        try:
+                            return p.get()()(41)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        impl = Impl()
+                        return run(vref[Provider](impl))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("vref_obj", run_ir)
+            self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_get", ir)
+            self.assertRegex(run_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 41\)')
+            self.assertIn("zero_try_catch_0_ValueError:", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_variant_method_ref_callable_return_deref_call_unwinds_to_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class A:
+                        f: callable[[int64], int64]
+
+                        def __init__(self):
+                            self.f = fail
+
+                        def get(self) -> ref[callable[[int64], int64]]:
+                            return ref(self.f)
+
+                    class B:
+                        f: callable[[int64], int64]
+
+                        def __init__(self):
+                            self.f = fail
+
+                        def get(self) -> ref[callable[[int64], int64]]:
+                            return ref(self.f)
+
+                    def run(value: variant[A, B]) -> int64:
+                        try:
+                            return value.get()()(41)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        value: variant[A, B] = A()
+                        return run(value)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("variant_method_case", run_ir)
+            self.assertRegex(run_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 41\)')
+            self.assertIn("zero_try_catch_0_ValueError:", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_vref_dynamic_cref_callable_return_deref_call_unwinds_to_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class Provider:
+                        @const
+                        @interface
+                        def get(self) -> cref[callable[[int64], int64]]: ...
+
+                    class Impl:
+                        f: callable[[int64], int64]
+
+                        def __init__(self):
+                            self.f = fail
+
+                        @const
+                        def get(self) -> cref[callable[[int64], int64]]:
+                            return cref(self.f)
+
+                    def run(p: vref[Provider]) -> int64:
+                        try:
+                            return p.get()()(41)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        impl = Impl()
+                        return run(vref[Provider](impl))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("vref_obj", run_ir)
+            self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_get", ir)
+            self.assertRegex(run_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 41\)')
+            self.assertIn("zero_try_catch_0_ValueError:", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_variant_method_cref_callable_return_deref_call_unwinds_to_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class A:
+                        f: callable[[int64], int64]
+
+                        def __init__(self):
+                            self.f = fail
+
+                        @const
+                        def get(self) -> cref[callable[[int64], int64]]:
+                            return cref(self.f)
+
+                    class B:
+                        f: callable[[int64], int64]
+
+                        def __init__(self):
+                            self.f = fail
+
+                        @const
+                        def get(self) -> cref[callable[[int64], int64]]:
+                            return cref(self.f)
+
+                    def run(value: variant[A, B]) -> int64:
+                        try:
+                            return value.get()()(41)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        value: variant[A, B] = A()
+                        return run(value)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("variant_method_case", run_ir)
+            self.assertRegex(run_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 41\)')
+            self.assertIn("zero_try_catch_0_ValueError:", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_variant_method_ref_tuple_callable_return_deref_subscript_call_unwinds_to_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class A:
+                        funcs: tuple[callable[[int64], int64]]
+
+                        def __init__(self):
+                            self.funcs = (fail,)
+
+                        def get(self) -> ref[tuple[callable[[int64], int64]]]:
+                            return ref(self.funcs)
+
+                    class B:
+                        funcs: tuple[callable[[int64], int64]]
+
+                        def __init__(self):
+                            self.funcs = (fail,)
+
+                        def get(self) -> ref[tuple[callable[[int64], int64]]]:
+                            return ref(self.funcs)
+
+                    def run(value: variant[A, B]) -> int64:
+                        try:
+                            return value.get()()[0](41)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        value: variant[A, B] = A()
+                        return run(value)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("variant_method_case", run_ir)
+            self.assertRegex(run_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 41\)')
+            self.assertIn("zero_try_catch_0_ValueError:", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_variant_method_cref_tuple_callable_return_deref_subscript_call_unwinds_to_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def fail(x: int64) -> int64:
+                        raise ValueError
+                        return x
+
+                    class A:
+                        funcs: tuple[callable[[int64], int64]]
+
+                        def __init__(self):
+                            self.funcs = (fail,)
+
+                        @const
+                        def get(self) -> cref[tuple[callable[[int64], int64]]]:
+                            return cref(self.funcs)
+
+                    class B:
+                        funcs: tuple[callable[[int64], int64]]
+
+                        def __init__(self):
+                            self.funcs = (fail,)
+
+                        @const
+                        def get(self) -> cref[tuple[callable[[int64], int64]]]:
+                            return cref(self.funcs)
+
+                    def run(value: variant[A, B]) -> int64:
+                        try:
+                            return value.get()()[0](41)
+                        except ValueError:
+                            return 42
+                        return 0
+
+                    def main() -> int64:
+                        value: variant[A, B] = A()
+                        return run(value)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            run_ir = ir_function(ir, "run")
+            self.assertIn("variant_method_case", run_ir)
+            self.assertRegex(run_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 41\)')
+            self.assertIn("zero_try_catch_0_ValueError:", run_ir)
+            self.assertNotIn("__cy_legacy_exc_state", run_ir)
+            self.assertNotIn("call_exc_flag", run_ir)
+            self.assertNotIn("legacy_call_exc_state", run_ir)
+            self.assertNotIn("legacy_callable_exc_state", run_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
 
     def test_clean_class_staticmethod_call_with_owned_list_arg_cleans_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -17501,6 +19341,13 @@ class CodegenEHTests(unittest.TestCase):
                 r'interface_type_ctor_table_call\d+_done:\n'
                 r'  %"interface_type_ctor_table_call\d+" = load \{i64, \[8 x i8\]\}, '
                 r'\{i64, \[8 x i8\]\}\* %"interface_type_ctor_table_call\d+_slot"\n'
+                r'  %"variant_copy_slot" = alloca \{i64, \[8 x i8\]\}',
+            )
+            self.assertRegex(
+                make_ir,
+                r'variant_copy_done:\n'
+                r'  %"variant_copy_value" = load \{i64, \[8 x i8\]\}, '
+                r'\{i64, \[8 x i8\]\}\* %"variant_copy_slot"\n'
                 r'  %"list_cleanup\d+" = load i8\*, i8\*\* %"list_temp_cleanup_addr\d+"\n'
                 r'  call void @"cy_list_free"',
             )
@@ -17849,6 +19696,135 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_type_object_constructor_cref_array_callable_param_uses_clean_table_call(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Speaker:
+                        @interface
+                        def speak(self) -> int64: ...
+
+                    class Dog:
+                        values: cref[array[tuple[callable[[int64], int64]], 1]]
+
+                        def __init__(self, values: cref[array[tuple[callable[[int64], int64]], 1]]):
+                            self.values = values
+
+                        def get_values(self) -> cref[array[tuple[callable[[int64], int64]], 1]]:
+                            return self.values
+
+                        def speak(self) -> int64:
+                            values = self.get_values()
+                            return values()[0][0](41)
+
+                    def make_and_speak(t: type[Speaker]) -> int64:
+                        values: array[tuple[callable[[int64], int64]], 1] = array[tuple[callable[[int64], int64]], 1]([(inc,)])
+                        value = t(values)
+                        if isinstance(value, Dog):
+                            return value.speak()
+                        return 0
+
+                    def main() -> int64:
+                        t: type[Speaker] = Dog
+                        return make_and_speak(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            make_ir = ir_function(ir, "make_and_speak")
+            self.assertIn("type_object_ctor_box_fn", make_ir)
+            self.assertNotIn("interface_type_ctor_case", make_ir)
+            self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
+            self.assertIn("__cy_type_object_constructor_box_", ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            self.assertNotIn("call_exc_flag", make_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_constructor_ref_container_callable_param_uses_clean_table_call(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def add20(x: int64) -> int64:
+                        return x + 20
+
+                    def add1(x: int64) -> int64:
+                        return x + 1
+
+                    class Speaker:
+                        @interface
+                        def speak(self) -> int64: ...
+
+                    class Dog:
+                        funcs: ref[list[callable[[int64], int64]]]
+                        mapping: cref[dict[int64, callable[[int64], int64]]]
+
+                        def __init__(self, funcs: ref[list[callable[[int64], int64]]], mapping: cref[dict[int64, callable[[int64], int64]]]):
+                            self.funcs = funcs
+                            self.mapping = mapping
+
+                        def get_funcs(self) -> ref[list[callable[[int64], int64]]]:
+                            return self.funcs
+
+                        @const
+                        def get_mapping(self) -> cref[dict[int64, callable[[int64], int64]]]:
+                            return self.mapping
+
+                        def speak(self) -> int64:
+                            funcs = self.get_funcs()
+                            mapping = self.get_mapping()
+                            return funcs()[0](20) + mapping()[1](1)
+
+                    def make_and_speak(t: type[Speaker]) -> int64:
+                        funcs = [add20]
+                        mapping = {1: add1}
+                        value = t(ref(funcs), cref(mapping))
+                        if isinstance(value, Dog):
+                            return value.speak()
+                        return 0
+
+                    def main() -> int64:
+                        t: type[Speaker] = Dog
+                        return make_and_speak(t)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            make_ir = ir_function(ir, "make_and_speak")
+            speak_ir = ir_function(ir, "Dog__speak")
+            self.assertIn("type_object_ctor_box_fn", make_ir)
+            self.assertNotIn("interface_type_ctor_case", make_ir)
+            self.assertRegex(speak_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 20\)')
+            self.assertRegex(speak_ir, r'(call|invoke) i64 %"(invoke_)?callable_code[^"]*"\(i8\* %"(invoke_)?callable_env[^"]*", i64 1\)')
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", speak_ir)
+            self.assertNotIn("call_exc_flag", make_ir)
+            self.assertNotIn("call_exc_flag", speak_ir)
+            self.assertNotIn("legacy_callable_exc_state", speak_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
     def test_type_object_constructor_tuple_callable_param_uses_clean_table_call(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -17898,6 +19874,124 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("to void (i64*, i8*, i64, {{i64 (i8*, i64)*, i8*}})*", make_ir)
             self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
             self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_constructor_list_callable_param_uses_clean_table_call(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Speaker:
+                        @interface
+                        def speak(self) -> int64: ...
+
+                    class Dog:
+                        funcs: list[callable[[int64], int64]]
+
+                        def __init__(self, funcs: list[callable[[int64], int64]]):
+                            self.funcs = funcs
+
+                        def speak(self) -> int64:
+                            return self.funcs[0](41)
+
+                    def make(t: type[Speaker]) -> variant[Dog]:
+                        funcs: list[callable[[int64], int64]] = [inc]
+                        return t(funcs)
+
+                    def main() -> int64:
+                        t: type[Speaker] = Dog
+                        value = make(t)
+                        if isinstance(value, Dog):
+                            return value.speak()
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            make_ir = ir_function(ir, "make")
+            init_ir = ir_function(ir, "Dog____init__")
+            self.assertIn("type_object_ctor_box_fn", make_ir)
+            self.assertNotIn("interface_type_ctor_case", make_ir)
+            self.assertIn('define void @"Dog____init__"({i8*}* %"self", i8* %"funcs")', init_ir)
+            self.assertIn("to void (i64*, i8*, i64, i8*)*", make_ir)
+            self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
+            self.assertIn("to {i64 (i8*, i64)*, i8*}*", init_ir)
+            self.assertIn("__cy_callable_clean_dtor_", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", make_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", init_ir)
+            llvm.parse_assembly(ir).verify()
+
+        self.assertEqual(result.returncode, 42)
+
+    def test_type_object_constructor_dict_callable_param_uses_clean_table_call(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    class Speaker:
+                        @interface
+                        def speak(self) -> int64: ...
+
+                    class Dog:
+                        funcs: dict[int64, callable[[int64], int64]]
+
+                        def __init__(self, funcs: dict[int64, callable[[int64], int64]]):
+                            self.funcs = funcs
+
+                        def speak(self) -> int64:
+                            return self.funcs[1](41)
+
+                    def make(t: type[Speaker]) -> variant[Dog]:
+                        funcs: dict[int64, callable[[int64], int64]] = {1: inc}
+                        return t(funcs)
+
+                    def main() -> int64:
+                        t: type[Speaker] = Dog
+                        value = make(t)
+                        if isinstance(value, Dog):
+                            return value.speak()
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+            make_ir = ir_function(ir, "make")
+            init_ir = ir_function(ir, "Dog____init__")
+            self.assertIn("type_object_ctor_box_fn", make_ir)
+            self.assertNotIn("interface_type_ctor_case", make_ir)
+            self.assertIn('define void @"Dog____init__"({i8*}* %"self", i8* %"funcs")', init_ir)
+            self.assertIn("to void (i64*, i8*, i64, i8*)*", make_ir)
+            self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
+            self.assertIn("to {i64 (i8*, i64)*, i8*}*", init_ir)
+            self.assertIn("__cy_callable_clean_dtor_", init_ir)
+            self.assertNotIn("__cy_legacy_exc_state", make_ir)
+            self.assertNotIn("__cy_legacy_exc_state", init_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", make_ir)
+            self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", init_ir)
             llvm.parse_assembly(ir).verify()
 
         self.assertEqual(result.returncode, 42)
@@ -24050,6 +26144,50 @@ class CodegenEHTests(unittest.TestCase):
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 43)
 
+    def test_ref_cref_nested_dict_callable_deref_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def read_ref(slot: ref[dict[int64, dict[int64, callable[[int64], int64]]]]) -> int64:
+                        funcs = slot()
+                        return funcs[1][2](20)
+
+                    def read_cref(slot: cref[dict[int64, dict[int64, callable[[int64], int64]]]]) -> int64:
+                        funcs = slot()
+                        f = funcs[1][2]
+                        return f(21)
+
+                    def main() -> int64:
+                        funcs: dict[int64, dict[int64, callable[[int64], int64]]] = {1: {2: inc}}
+                        return read_ref(ref(funcs)) + read_cref(cref(funcs))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        read_ref_ir = ir_function(ir, "read_ref")
+        read_cref_ir = ir_function(ir, "read_cref")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', read_ref_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 21)', read_cref_ir)
+        for function_ir in (read_ref_ir, read_cref_ir, main_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+            self.assertNotIn("legacy_callable_exc_state", function_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 43)
+
     def test_tuple_ref_cref_callable_element_deref_call_uses_clean_callable_abi(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -24227,6 +26365,102 @@ class CodegenEHTests(unittest.TestCase):
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 43)
 
+    def test_list_dict_ref_cref_nested_dict_callable_element_deref_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def read_list(slots: list[ref[dict[int64, dict[int64, callable[[int64], int64]]]]]) -> int64:
+                        funcs = slots[0]()
+                        return funcs[1][2](20)
+
+                    def read_dict(slots: dict[int64, cref[dict[int64, dict[int64, callable[[int64], int64]]]]]) -> int64:
+                        funcs = slots[1]()
+                        return funcs[2][3](21)
+
+                    def main() -> int64:
+                        funcs1: dict[int64, dict[int64, callable[[int64], int64]]] = {1: {2: inc}}
+                        funcs2: dict[int64, dict[int64, callable[[int64], int64]]] = {2: {3: inc}}
+                        refs: list[ref[dict[int64, dict[int64, callable[[int64], int64]]]]] = [ref(funcs1)]
+                        crefs: dict[int64, cref[dict[int64, dict[int64, callable[[int64], int64]]]]] = {1: cref(funcs2)}
+                        return read_list(refs) + read_dict(crefs)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        read_list_ir = ir_function(ir, "read_list")
+        read_dict_ir = ir_function(ir, "read_dict")
+        main_ir = ir_function(ir, "main")
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', read_list_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 21)', read_dict_ir)
+        for function_ir in (read_list_ir, read_dict_ir, main_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+            self.assertNotIn("legacy_callable_exc_state", function_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 43)
+
+    def test_tuple_array_ref_cref_nested_dict_callable_element_deref_call_uses_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def read_tuple(slots: tuple[ref[dict[int64, dict[int64, callable[[int64], int64]]]], cref[dict[int64, dict[int64, callable[[int64], int64]]]]]) -> int64:
+                        funcs1 = slots[0]()
+                        funcs2 = slots[1]()
+                        return funcs1[1][2](20) + funcs2[2][3](21)
+
+                    def read_array(slots: ref[array[ref[dict[int64, dict[int64, callable[[int64], int64]]]], 1]]) -> int64:
+                        arr = slots()
+                        funcs = arr[0]()
+                        return funcs[3][4](20)
+
+                    def main() -> int64:
+                        funcs1: dict[int64, dict[int64, callable[[int64], int64]]] = {1: {2: inc}}
+                        funcs2: dict[int64, dict[int64, callable[[int64], int64]]] = {2: {3: inc}}
+                        funcs3: dict[int64, dict[int64, callable[[int64], int64]]] = {3: {4: inc}}
+                        slots: tuple[ref[dict[int64, dict[int64, callable[[int64], int64]]]], cref[dict[int64, dict[int64, callable[[int64], int64]]]]] = (ref(funcs1), cref(funcs2))
+                        array_slots: ref[array[ref[dict[int64, dict[int64, callable[[int64], int64]]]], 1]] = new array[ref[dict[int64, dict[int64, callable[[int64], int64]]]], 1]([ref(funcs3)])
+                        return read_tuple(slots) + read_array(array_slots)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        read_tuple_ir = ir_function(ir, "read_tuple")
+        read_array_ir = ir_function(ir, "read_array")
+        main_ir = ir_function(ir, "main")
+        self.assertRegex(read_tuple_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 20\)')
+        self.assertRegex(read_tuple_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 21\)')
+        self.assertRegex(read_array_ir, r'invoke i64 %"invoke_callable_code[^"]*"\(i8\* %"invoke_callable_env[^"]*", i64 20\)')
+        for function_ir in (read_tuple_ir, read_array_ir, main_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+            self.assertNotIn("legacy_callable_exc_state", function_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 64)
+
     def test_variant_callable_match_binding_call_uses_clean_callable_abi(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -24328,6 +26562,58 @@ class CodegenEHTests(unittest.TestCase):
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 43)
 
+    def test_returned_ref_cref_nested_dict_callable_storage_preserves_clean_callable_abi(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    def inc(x: int64) -> int64:
+                        return x + 1
+
+                    def identity_ref(slot: ref[dict[int64, dict[int64, callable[[int64], int64]]]]) -> ref[dict[int64, dict[int64, callable[[int64], int64]]]]:
+                        return slot
+
+                    def identity_cref(slot: cref[dict[int64, dict[int64, callable[[int64], int64]]]]) -> cref[dict[int64, dict[int64, callable[[int64], int64]]]]:
+                        return slot
+
+                    def read_ref(slot: ref[dict[int64, dict[int64, callable[[int64], int64]]]]) -> int64:
+                        funcs = identity_ref(slot)()
+                        return funcs[1][2](20)
+
+                    def read_cref(slot: cref[dict[int64, dict[int64, callable[[int64], int64]]]]) -> int64:
+                        funcs = identity_cref(slot)()
+                        return funcs[1][2](21)
+
+                    def main() -> int64:
+                        funcs: dict[int64, dict[int64, callable[[int64], int64]]] = {1: {2: inc}}
+                        return read_ref(ref(funcs)) + read_cref(cref(funcs))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        identity_ref_ir = ir_function(ir, "identity_ref")
+        identity_cref_ir = ir_function(ir, "identity_cref")
+        read_ref_ir = ir_function(ir, "read_ref")
+        read_cref_ir = ir_function(ir, "read_cref")
+        self.assertIn('call i8** @"identity_ref"(i8** %"slot")', read_ref_ir)
+        self.assertIn('call i8** @"identity_cref"(i8** %"slot")', read_cref_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', read_ref_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 21)', read_cref_ir)
+        for function_ir in (identity_ref_ir, identity_cref_ir, read_ref_ir, read_cref_ir):
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            self.assertNotIn("legacy_call_exc_state", function_ir)
+            self.assertNotIn("legacy_callable_exc_state", function_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 43)
+
     def test_zero_cost_catch_body_ref_callable_deref_call_unwinds_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -24417,6 +26703,51 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("legacy_call_exc_state", main_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_catch_body_cref_nested_dict_callable_deref_call_unwinds_to_outer_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail(x: int64) -> int64:
+                        raise MyError()
+                        return x
+
+                    def inner(slot: cref[dict[int64, dict[int64, callable[[int64], int64]]]]) -> int64:
+                        try:
+                            funcs = slot()
+                            return funcs[1][2](20)
+                        except MyError:
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        funcs: dict[int64, dict[int64, callable[[int64], int64]]] = {1: {2: fail}}
+                        return inner(cref(funcs))
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        inner_ir = ir_function(ir, "inner")
+        main_ir = ir_function(ir, "main")
+        self.assertIn("personality", inner_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', inner_ir)
+        self.assertIn("zero_try_catch_0_MyError", inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 7)
 
     def test_zero_cost_finally_ref_callable_deref_call_runs_finally_then_unwinds(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -24513,6 +26844,56 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("legacy_call_exc_state", main_ir)
         llvm.parse_assembly(ir).verify()
         self.assertEqual(result.returncode, 42)
+
+    def test_zero_cost_finally_cref_nested_dict_callable_deref_call_runs_finally_then_unwinds(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        pass
+
+                    def fail(x: int64) -> int64:
+                        raise MyError()
+                        return x
+
+                    def inner(slot: cref[dict[int64, dict[int64, callable[[int64], int64]]]], log: ref[list[int64]]) -> int64:
+                        try:
+                            funcs = slot()
+                            return funcs[1][2](20)
+                        finally:
+                            log().append(9)
+                        return 0
+
+                    def main() -> int64:
+                        funcs: dict[int64, dict[int64, callable[[int64], int64]]] = {1: {2: fail}}
+                        log: list[int64] = []
+                        try:
+                            inner(cref(funcs), ref(log))
+                        except MyError:
+                            return log[0]
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+
+        inner_ir = ir_function(ir, "inner")
+        main_ir = ir_function(ir, "main")
+        self.assertIn("personality", inner_ir)
+        self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 20)', inner_ir)
+        self.assertIn("zero_finally_cleanup:", inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
+        self.assertNotIn("legacy_call_exc_state", main_ir)
+        llvm.parse_assembly(ir).verify()
+        self.assertEqual(result.returncode, 9)
 
     def test_try_function_with_owned_runtime_containers_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -34947,6 +37328,146 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 38)
 
+    def test_base_exception_binding_guarded_container_payload_helper_uses_zero_cost(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def read_first(items: list[ExceptionRecord]) -> int64:
+                        p = ref[MyError].unsafe_cast(items[0].payload)
+                        return p().code
+
+                    def read_nested_tuple(items: tuple[tuple[ExceptionRecord, int64], int64]) -> int64:
+                        p = ref[MyError].unsafe_cast(items[0][0].payload)
+                        return p().code
+
+                    def read_nested_dict(items: dict[int64, dict[int64, ExceptionRecord]]) -> int64:
+                        p = ref[MyError].unsafe_cast(items[1][2].payload)
+                        return p().code
+
+                    def read_array(items: array[ExceptionRecord, 1]) -> int64:
+                        p = ref[MyError].unsafe_cast(items[0].payload)
+                        return p().code
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            items = [e]
+                            if isinstance(items[0], MyError):
+                                tuple_items = ((e, 1), 2)
+                                dict_items = {1: {2: e}}
+                                array_items: array[ExceptionRecord, 1] = array[ExceptionRecord, 1]([e])
+                                return read_first(items) + read_nested_tuple(tuple_items) + read_nested_dict(dict_items) + read_array(array_items)
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True) + swallow(False)
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            read_ir = ir_function(ir, "read_first")
+            read_tuple_ir = ir_function(ir, "read_nested_tuple")
+            read_dict_ir = ir_function(ir, "read_nested_dict")
+            read_array_ir = ir_function(ir, "read_array")
+            swallow_ir = ir_function(ir, "swallow")
+            self.assertIn('define i64 @"read_first"', read_ir)
+            self.assertIn('define i64 @"read_nested_tuple"', read_tuple_ir)
+            self.assertIn('define i64 @"read_nested_dict"', read_dict_ir)
+            self.assertIn('define i64 @"read_array"', read_array_ir)
+            self.assertIn('define i64 @"swallow"(i1 %"flag") personality', swallow_ir)
+            self.assertIn('invoke i64 @"read_first"', swallow_ir)
+            self.assertIn('invoke i64 @"read_nested_tuple"', swallow_ir)
+            self.assertIn('invoke i64 @"read_nested_dict"', swallow_ir)
+            self.assertIn('invoke i64 @"read_array"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
+            self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_tuple_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_dict_ir)
+            self.assertNotIn("__cy_legacy_exc_state", read_array_ir)
+            self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
+            self.assertNotIn("call_exc_flag", swallow_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 131)
+
+    def test_base_exception_binding_guarded_container_payload_helper_escape_is_unsupported(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class OtherError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def fail_any(flag: bool) -> int64:
+                        if flag:
+                            raise MyError(31)
+                        raise OtherError(41)
+                        return 0
+
+                    def leak_items(items: list[ExceptionRecord]) -> list[ExceptionRecord]:
+                        return items
+
+                    def read_first(items: list[ExceptionRecord]) -> int64:
+                        p = ref[MyError].unsafe_cast(items[0].payload)
+                        return p().code
+
+                    def swallow(flag: bool) -> int64:
+                        try:
+                            fail_any(flag)
+                        except Exception as e:
+                            items = [e]
+                            if isinstance(items[0], MyError):
+                                return read_first(leak_items(items))
+                            return 7
+                        return 0
+
+                    def main() -> int64:
+                        return swallow(True) + swallow(False)
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported ExceptionRecord payload access"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
     def test_base_exception_binding_guarded_payload_helper_mismatched_cast_is_unsupported(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -37427,6 +39948,59 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
 
+    def test_zero_cost_try_finally_return_expr_pre_try_saved_callable_iterator_uses_finally_lowering(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    state: int64 = 0
+
+                    def mark():
+                        global state
+                        state = state + 1
+
+                    def fail(value: int64) -> int64:
+                        raise RuntimeError("bad")
+                        return value
+
+                    def run() -> int64:
+                        funcs: list[callable[[int64], int64]] = [fail]
+                        it = iter(funcs)
+                        try:
+                            for f in it:
+                                return f(41)
+                            return 0
+                        finally:
+                            mark()
+
+                    def main() -> int64:
+                        try:
+                            return run()
+                        except RuntimeError:
+                            return state
+                        return 0
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            function_ir = ir_function(ir, "run")
+            self.assertIn('define i64 @"run"() personality', function_ir)
+            self.assertIn('invoke i64 %"invoke_callable_code"', function_ir)
+            self.assertIn("zero_finally_cleanup", function_ir)
+            self.assertNotIn("__cy_legacy_exc_state", function_ir)
+            self.assertNotIn("call_exc_flag", function_ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 1)
+
     def test_zero_cost_try_finally_return_expr_clean_callable_tuple_and_dict_elements_use_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -39342,6 +41916,570 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
+    def test_zero_cost_user_exception_payload_ref_allows_non_escaping_local_use(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def handled() -> int64:
+                        try:
+                            raise MyError(19)
+                        except MyError as e:
+                            alias = e
+                            xs = [e]
+                            pushed: list[ref[MyError]] = []
+                            pushed.append(e)
+                            rebound: list[ref[MyError]] = []
+                            rebound.append(e)
+                            rebound_first = rebound[0]().code
+                            rebound = []
+                            mapping = {1: e}
+                            assigned: dict[int64, ref[MyError]] = {}
+                            assigned[1] = e
+                            nested = ((alias,),)
+                            by_alias = alias.code
+                            by_list = xs[0]().code
+                            by_pushed = pushed[0]().code
+                            by_dict = mapping[1]().code
+                            by_assigned = assigned[1]().code
+                            by_tuple = nested[0][0]().code
+                            return by_alias + by_list + by_pushed + by_dict + by_assigned + by_tuple + rebound_first
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            self.assertIn('define i64 @"handled"() personality', ir)
+            self.assertIn('%"zero_try_payload" = call i8* @"cy_caught_exception_payload"', ir)
+            self.assertNotIn("__cy_legacy_exc_state", ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 133)
+
+    def test_zero_cost_user_exception_payload_ref_allows_read_only_helper_use(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def read_ref(x: ref[MyError]) -> int64:
+                        return x().code
+
+                    def read_list(xs: list[ref[MyError]]) -> int64:
+                        return xs[0]().code
+
+                    def read_tuple(xs: tuple[ref[MyError], int64]) -> int64:
+                        return xs[0]().code
+
+                    def read_dict(xs: dict[int64, ref[MyError]]) -> int64:
+                        return xs[1]().code
+
+                    def read_array(xs: array[ref[MyError], 1]) -> int64:
+                        return xs[0]().code
+
+                    def read_inner(x: ref[MyError]) -> int64:
+                        return x().code
+
+                    def read_outer(x: ref[MyError]) -> int64:
+                        return read_inner(x)
+
+                    def keep_ref(x: ref[MyError]) -> ref[MyError]:
+                        return x
+
+                    def keep_alias(x: ref[MyError]) -> ref[MyError]:
+                        alias = x
+                        return alias
+
+                    def keep_alias_chain(x: ref[MyError]) -> ref[MyError]:
+                        alias = x
+                        return keep_ref(alias)
+
+                    def keep_call_alias(x: ref[MyError]) -> ref[MyError]:
+                        y = keep_ref(x)
+                        return y
+
+                    def keep_conditional(x: ref[MyError], flag: bool) -> ref[MyError]:
+                        if flag:
+                            return x
+                        return x
+
+                    def keep_outer(x: ref[MyError]) -> ref[MyError]:
+                        return keep_ref(x)
+
+                    def keep_keyword(x: ref[MyError]) -> ref[MyError]:
+                        return keep_ref(x=x)
+
+                    class Keeper:
+                        def keep(self, x: ref[MyError]) -> ref[MyError]:
+                            return x
+
+                    class StaticKeeper:
+                        @staticmethod
+                        def keep(x: ref[MyError]) -> ref[MyError]:
+                            return keep_ref(x)
+
+                    class Reader:
+                        def read(self, x: ref[MyError]) -> int64:
+                            return x().code
+
+                    class StaticReader:
+                        @staticmethod
+                        def read(x: ref[MyError]) -> int64:
+                            return x().code
+
+                    def handled() -> int64:
+                        reader = Reader()
+                        keeper = Keeper()
+                        try:
+                            raise MyError(17)
+                        except MyError as e:
+                            xs = [e]
+                            pushed: list[ref[MyError]] = []
+                            pushed.append(e)
+                            mapping = {1: e}
+                            pair = (e, 1)
+                            fixed: array[ref[MyError], 1] = array[ref[MyError], 1]([e])
+                            return (
+                                read_ref(e)
+                                + read_list(xs)
+                                + read_list(pushed)
+                                + read_tuple(pair)
+                                + read_dict(mapping)
+                                + read_array(fixed)
+                                + read_outer(e)
+                                + keep_ref(e)().code
+                                + keep_alias(e)().code
+                                + keep_alias_chain(e)().code
+                                + keep_call_alias(e)().code
+                                + keep_conditional(e, True)().code
+                                + keep_outer(e)().code
+                                + keep_keyword(e)().code
+                                + keeper.keep(e)().code
+                                + StaticKeeper.keep(e)().code
+                                + reader.read(e)
+                                + StaticReader.read(e)
+                                + len(xs)
+                                + len(pushed)
+                                + len(mapping)
+                            )
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            self.assertIn('define i64 @"handled"() personality', ir)
+            self.assertIn('invoke i64 @"read_ref"', ir)
+            self.assertIn('invoke i64 @"read_list"', ir)
+            self.assertIn('invoke i64 @"read_tuple"', ir)
+            self.assertIn('invoke i64 @"read_dict"', ir)
+            self.assertIn('invoke i64 @"read_array"', ir)
+            self.assertIn('invoke i64 @"read_outer"', ir)
+            self.assertIn('call i64 @"read_inner"', ir)
+            self.assertIn('invoke {i64}* @"keep_ref"', ir)
+            self.assertIn('invoke {i64}* @"keep_alias"', ir)
+            self.assertIn('invoke {i64}* @"keep_alias_chain"', ir)
+            self.assertIn('invoke {i64}* @"keep_call_alias"', ir)
+            self.assertIn('invoke {i64}* @"keep_conditional"', ir)
+            self.assertIn('invoke {i64}* @"keep_outer"', ir)
+            self.assertIn('invoke {i64}* @"keep_keyword"', ir)
+            self.assertIn('invoke {i64}* @"Keeper__keep"', ir)
+            self.assertIn('invoke {i64}* @"StaticKeeper__keep"', ir)
+            self.assertIn('invoke i64 @"Reader__read"', ir)
+            self.assertIn('invoke i64 @"StaticReader__read"', ir)
+            self.assertNotIn("__cy_legacy_exc_state", ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 309 % 256)
+
+    def test_zero_cost_user_exception_payload_ref_allows_read_only_helper_container_return(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def wrap_list(x: ref[MyError]) -> list[ref[MyError]]:
+                        return [x]
+
+                    def wrap_tuple(x: ref[MyError]) -> tuple[ref[MyError], int64]:
+                        return (x, 1)
+
+                    def wrap_dict(x: ref[MyError]) -> dict[int64, ref[MyError]]:
+                        return {1: x}
+
+                    def wrap_array(x: ref[MyError]) -> array[ref[MyError], 1]:
+                        return array[ref[MyError], 1]([x])
+
+                    def wrap_outer(x: ref[MyError]) -> list[ref[MyError]]:
+                        return wrap_list(x)
+
+                    def handled() -> int64:
+                        try:
+                            raise MyError(21)
+                        except MyError as e:
+                            xs = wrap_list(e)
+                            pair = wrap_tuple(e)
+                            mapping = wrap_dict(e)
+                            fixed = wrap_array(e)
+                            outer = wrap_outer(e)
+                            return (
+                                xs[0]().code
+                                + pair[0]().code
+                                + mapping[1]().code
+                                + fixed[0]().code
+                                + outer[0]().code
+                                + len(xs)
+                            )
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            self.assertIn('define i64 @"handled"() personality', ir)
+            self.assertIn('invoke i8* @"wrap_list"', ir)
+            self.assertIn('invoke {{i64}*, i64} @"wrap_tuple"', ir)
+            self.assertIn('invoke i8* @"wrap_dict"', ir)
+            self.assertIn('invoke [1 x {i64}*] @"wrap_array"', ir)
+            self.assertIn('invoke i8* @"wrap_outer"', ir)
+            self.assertNotIn("__cy_legacy_exc_state", ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 106)
+
+    def test_zero_cost_user_exception_payload_ref_helper_container_return_cannot_escape_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def wrap_list(x: ref[MyError]) -> list[ref[MyError]]:
+                        return [x]
+
+                    def return_container() -> list[ref[MyError]]:
+                        try:
+                            raise MyError(23)
+                        except MyError as e:
+                            return wrap_list(e)
+                        raise RuntimeError
+
+                    def return_element() -> ref[MyError]:
+                        try:
+                            raise MyError(29)
+                        except MyError as e:
+                            xs = wrap_list(e)
+                            return xs[0]
+                        raise RuntimeError
+
+                    def main() -> int64:
+                        return return_container()[0]().code + return_element()().code
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_allows_const_method_container_return(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                        @const
+                        def as_list(self) -> list[ref[MyError]]:
+                            return [ref(self)]
+
+                        @const
+                        def as_tuple(self) -> tuple[ref[MyError], int64]:
+                            return (ref(self), 1)
+
+                        @const
+                        def as_dict(self) -> dict[int64, ref[MyError]]:
+                            return {1: ref(self)}
+
+                        @const
+                        def as_array(self) -> array[ref[MyError], 1]:
+                            return array[ref[MyError], 1]([ref(self)])
+
+                        @const
+                        def as_outer(self) -> list[ref[MyError]]:
+                            return self.as_list()
+
+                        @const
+                        def as_list_alias(self) -> list[ref[MyError]]:
+                            alias = ref(self)
+                            return [alias]
+
+                        @const
+                        def as_list_branch(self, flag: bool) -> list[ref[MyError]]:
+                            if flag:
+                                return self.as_list_alias()
+                            return [ref(self)]
+
+                    def handled() -> int64:
+                        try:
+                            raise MyError(21)
+                        except MyError as e:
+                            xs = e.as_list()
+                            pair = e.as_tuple()
+                            mapping = e.as_dict()
+                            fixed = e.as_array()
+                            outer = e.as_outer()
+                            by_alias = e.as_list_alias()
+                            by_branch_true = e.as_list_branch(True)
+                            by_branch_false = e.as_list_branch(False)
+                            return (
+                                xs[0]().code
+                                + pair[0]().code
+                                + mapping[1]().code
+                                + fixed[0]().code
+                                + outer[0]().code
+                                + by_alias[0]().code
+                                + by_branch_true[0]().code
+                                + by_branch_false[0]().code
+                                + len(xs)
+                            )
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            self.assertIn('define i64 @"handled"() personality', ir)
+            self.assertIn('invoke i8* @"MyError__as_list"', ir)
+            self.assertIn('invoke {{i64}*, i64} @"MyError__as_tuple"', ir)
+            self.assertIn('invoke i8* @"MyError__as_dict"', ir)
+            self.assertIn('invoke [1 x {i64}*] @"MyError__as_array"', ir)
+            self.assertIn('invoke i8* @"MyError__as_outer"', ir)
+            self.assertIn('invoke i8* @"MyError__as_list_alias"', ir)
+            self.assertIn('invoke i8* @"MyError__as_list_branch"', ir)
+            self.assertNotIn("__cy_legacy_exc_state", ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 169)
+
+    def test_zero_cost_user_exception_payload_ref_const_method_container_return_cannot_escape_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                        @const
+                        def as_list(self) -> list[ref[MyError]]:
+                            return [ref(self)]
+
+                    def return_container() -> list[ref[MyError]]:
+                        try:
+                            raise MyError(23)
+                        except MyError as e:
+                            return e.as_list()
+                        raise RuntimeError
+
+                    def return_element() -> ref[MyError]:
+                        try:
+                            raise MyError(29)
+                        except MyError as e:
+                            xs = e.as_list()
+                            return xs[0]
+                        raise RuntimeError
+
+                    def main() -> int64:
+                        return return_container()[0]().code + return_element()().code
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_allows_const_method_borrowed_ref_return(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                        @const
+                        def as_ref(self) -> ref[MyError]:
+                            return ref(self)
+
+                        @const
+                        def as_outer(self) -> ref[MyError]:
+                            return self.as_ref()
+
+                        @const
+                        def as_ref_alias(self) -> ref[MyError]:
+                            alias = ref(self)
+                            return alias
+
+                        @const
+                        def as_ref_branch(self, flag: bool) -> ref[MyError]:
+                            if flag:
+                                return self.as_ref_alias()
+                            return ref(self)
+
+                        @const
+                        def as_cref(self) -> cref[MyError]:
+                            return cref(self)
+
+                    def handled() -> int64:
+                        try:
+                            raise MyError(31)
+                        except MyError as e:
+                            direct = e.as_ref()
+                            nested = e.as_outer()
+                            by_alias = e.as_ref_alias()
+                            by_branch_true = e.as_ref_branch(True)
+                            by_branch_false = e.as_ref_branch(False)
+                            by_cref = e.as_cref()
+                            return (
+                                direct().code
+                                + nested().code
+                                + by_alias().code
+                                + by_branch_true().code
+                                + by_branch_false().code
+                                + by_cref().code
+                            )
+                        return 0
+
+                    def main() -> int64:
+                        return handled()
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            self.assertIn('define i64 @"handled"() personality', ir)
+            self.assertIn('invoke {i64}* @"MyError__as_ref"', ir)
+            self.assertIn('invoke {i64}* @"MyError__as_outer"', ir)
+            self.assertIn('invoke {i64}* @"MyError__as_ref_alias"', ir)
+            self.assertIn('invoke {i64}* @"MyError__as_ref_branch"', ir)
+            self.assertIn('invoke {i64}* @"MyError__as_cref"', ir)
+            self.assertNotIn("__cy_legacy_exc_state", ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 186)
+
+    def test_zero_cost_user_exception_payload_ref_const_method_borrowed_ref_return_cannot_escape_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                        @const
+                        def as_ref(self) -> ref[MyError]:
+                            return ref(self)
+
+                    def return_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(37)
+                        except MyError as e:
+                            return e.as_ref()
+                        raise RuntimeError
+
+                    def return_alias() -> ref[MyError]:
+                        try:
+                            raise MyError(41)
+                        except MyError as e:
+                            alias = e.as_ref()
+                            return alias
+                        raise RuntimeError
+
+                    def main() -> int64:
+                        return return_ref()().code + return_alias()().code
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
     def test_zero_cost_user_exception_payload_ref_cannot_escape_catch(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -39372,6 +42510,38 @@ class CodegenEHTests(unittest.TestCase):
                     def keep_ref(x: ref[MyError]) -> ref[MyError]:
                         return x
 
+                    def keep_alias(x: ref[MyError]) -> ref[MyError]:
+                        alias = x
+                        return alias
+
+                    def keep_alias_chain(x: ref[MyError]) -> ref[MyError]:
+                        alias = x
+                        return keep_ref(alias)
+
+                    def keep_call_alias(x: ref[MyError]) -> ref[MyError]:
+                        y = keep_ref(x)
+                        return y
+
+                    def keep_conditional(x: ref[MyError], flag: bool) -> ref[MyError]:
+                        if flag:
+                            return x
+                        return x
+
+                    def keep_outer(x: ref[MyError]) -> ref[MyError]:
+                        return keep_ref(x)
+
+                    def keep_keyword(x: ref[MyError]) -> ref[MyError]:
+                        return keep_ref(x=x)
+
+                    class Keeper:
+                        def keep(self, x: ref[MyError]) -> ref[MyError]:
+                            return x
+
+                    class StaticKeeper:
+                        @staticmethod
+                        def keep(x: ref[MyError]) -> ref[MyError]:
+                            return keep_ref(x)
+
                     def helper_ref() -> ref[MyError]:
                         try:
                             raise MyError(13)
@@ -39380,8 +42550,85 @@ class CodegenEHTests(unittest.TestCase):
                             return alias
                         raise RuntimeError
 
+                    def helper_alias_return_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(31)
+                        except MyError as e:
+                            alias = keep_alias(e)
+                            return alias
+                        raise RuntimeError
+
+                    def helper_alias_chain_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(37)
+                        except MyError as e:
+                            alias = keep_alias_chain(e)
+                            return alias
+                        raise RuntimeError
+
+                    def helper_call_alias_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(41)
+                        except MyError as e:
+                            alias = keep_call_alias(e)
+                            return alias
+                        raise RuntimeError
+
+                    def helper_conditional_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(43)
+                        except MyError as e:
+                            alias = keep_conditional(e, True)
+                            return alias
+                        raise RuntimeError
+
+                    def helper_chain_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(17)
+                        except MyError as e:
+                            alias = keep_outer(e)
+                            return alias
+                        raise RuntimeError
+
+                    def helper_keyword_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(19)
+                        except MyError as e:
+                            alias = keep_keyword(e)
+                            return alias
+                        raise RuntimeError
+
+                    def helper_method_ref() -> ref[MyError]:
+                        keeper = Keeper()
+                        try:
+                            raise MyError(23)
+                        except MyError as e:
+                            alias = keeper.keep(e)
+                            return alias
+                        raise RuntimeError
+
+                    def helper_static_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(29)
+                        except MyError as e:
+                            alias = StaticKeeper.keep(e)
+                            return alias
+                        raise RuntimeError
+
                     def main() -> int64:
-                        return direct_ref()().code + alias_ref()().code + helper_ref()().code
+                        return (
+                            direct_ref()().code
+                            + alias_ref()().code
+                            + helper_ref()().code
+                            + helper_alias_return_ref()().code
+                            + helper_alias_chain_ref()().code
+                            + helper_call_alias_ref()().code
+                            + helper_conditional_ref()().code
+                            + helper_chain_ref()().code
+                            + helper_keyword_ref()().code
+                            + helper_method_ref()().code
+                            + helper_static_ref()().code
+                        )
                 """).lstrip())
 
             with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
@@ -39461,6 +42708,34 @@ class CodegenEHTests(unittest.TestCase):
                             return xs
                         raise RuntimeError
 
+                    def append_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(31)
+                        except MyError as e:
+                            xs: list[ref[MyError]] = []
+                            xs.append(e)
+                            return xs[0]
+                        raise RuntimeError
+
+                    def dict_assign_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(37)
+                        except MyError as e:
+                            xs: dict[int64, ref[MyError]] = {}
+                            xs[1] = e
+                            return xs[1]
+                        raise RuntimeError
+
+                    def aliased_append_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(41)
+                        except MyError as e:
+                            xs: list[ref[MyError]] = []
+                            ys = xs
+                            ys.append(e)
+                            return xs[0]
+                        raise RuntimeError
+
                     def main() -> int64:
                         return (
                             list_ref()().code
@@ -39470,7 +42745,121 @@ class CodegenEHTests(unittest.TestCase):
                             + container_alias_ref()().code
                             + helper_container_ref()().code
                             + list_escape()[0]().code
+                            + append_ref()().code
+                            + dict_assign_ref()().code
+                            + aliased_append_ref()().code
                         )
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_escape_through_local_array_container(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def array_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(7)
+                        except MyError as e:
+                            xs = array[ref[MyError], 1]([e])
+                            return xs[0]
+                        raise RuntimeError
+
+                    def array_container_ref() -> array[ref[MyError], 1]:
+                        try:
+                            raise MyError(11)
+                        except MyError as e:
+                            xs = array[ref[MyError], 1]([e])
+                            return xs
+                        raise RuntimeError
+
+                    def keep_array(xs: array[ref[MyError], 1]) -> array[ref[MyError], 1]:
+                        return xs
+
+                    def helper_array_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(13)
+                        except MyError as e:
+                            xs = array[ref[MyError], 1]([e])
+                            ys = keep_array(xs)
+                            return ys[0]
+                        raise RuntimeError
+
+                    def main() -> int64:
+                        return array_ref()().code + array_container_ref()[0]().code + helper_array_ref()().code
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_escape_through_mixed_tuple_container(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def tuple_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(7)
+                        except MyError as e:
+                            xs = (e, 1)
+                            return xs[0]
+                        raise RuntimeError
+
+                    def tuple_container_ref() -> tuple[ref[MyError], int64]:
+                        try:
+                            raise MyError(11)
+                        except MyError as e:
+                            xs = (e, 2)
+                            return xs
+                        raise RuntimeError
+
+                    def main() -> int64:
+                        return tuple_ref()().code + tuple_container_ref()[0]().code
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_escape_through_aliased_container_mutation(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def aliased_append_ref() -> ref[MyError]:
+                        try:
+                            raise MyError(41)
+                        except MyError as e:
+                            xs: list[ref[MyError]] = []
+                            ys = xs
+                            ys.append(e)
+                            return xs[0]
+                        raise RuntimeError
+
+                    def main() -> int64:
+                        return aliased_append_ref()().code
                 """).lstrip())
 
             with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
@@ -39488,9 +42877,13 @@ class CodegenEHTests(unittest.TestCase):
                         def __init__(self, code: int64):
                             self.code = code
 
+                    class Holder:
+                        item: ref[MyError]
+
                     saved: ref[MyError]
                     saved_items: list[ref[MyError]] = []
                     saved_mapping: dict[int64, ref[MyError]] = {}
+                    saved_holder = Holder()
 
                     def direct_store() -> int64:
                         try:
@@ -39526,16 +42919,1291 @@ class CodegenEHTests(unittest.TestCase):
                             return 0
                         return 0
 
+                    def field_store() -> int64:
+                        try:
+                            raise MyError(19)
+                        except MyError as e:
+                            saved_holder.item = e
+                            return 0
+                        return 0
+
                     def main() -> int64:
                         direct_store()
                         container_store()
                         append_store()
                         dict_store()
+                        field_store()
                         return saved().code + saved_items[0]().code + saved_mapping[1]().code
                 """).lstrip())
 
             with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
                 compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_can_use_local_object_field_inside_handler(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    class Holder:
+                        item: ref[MyError]
+
+                    class Box:
+                        holder: Holder
+
+                    def local_field_store() -> int64:
+                        try:
+                            raise MyError(23)
+                        except MyError as e:
+                            holder = Holder()
+                            holder.item = e
+                            x = holder.item
+                            return x().code
+                        return 0
+
+                    def nested_local_field_store() -> int64:
+                        try:
+                            raise MyError(31)
+                        except MyError as e:
+                            holder = Holder()
+                            holder.item = e
+                            box = Box()
+                            box.holder = holder
+                            local_holder = box.holder
+                            x = local_holder.item
+                            return x().code
+                        return 0
+
+                    def alias_field_store() -> int64:
+                        try:
+                            raise MyError(61)
+                        except MyError as e:
+                            holder = Holder()
+                            alias = holder
+                            alias.item = e
+                            x = alias.item
+                            return x().code
+                        return 0
+
+                    def list_holder_local_read() -> int64:
+                        try:
+                            raise MyError(37)
+                        except MyError as e:
+                            holder = Holder()
+                            holder.item = e
+                            items = [holder]
+                            local_holder = items[0]
+                            x = local_holder.item
+                            return x().code
+                        return 0
+
+                    def dict_holder_local_read() -> int64:
+                        try:
+                            raise MyError(41)
+                        except MyError as e:
+                            holder = Holder()
+                            holder.item = e
+                            items = {1: holder}
+                            local_holder = items[1]
+                            x = local_holder.item
+                            return x().code
+                        return 0
+
+                    def list_holder_direct_read() -> int64:
+                        try:
+                            raise MyError(43)
+                        except MyError as e:
+                            holder = Holder()
+                            holder.item = e
+                            items = [holder]
+                            x = items[0].item
+                            return x().code
+                        return 0
+
+                    def tuple_holder_local_read() -> int64:
+                        try:
+                            raise MyError(47)
+                        except MyError as e:
+                            holder = Holder()
+                            holder.item = e
+                            items = (holder, 1)
+                            local_holder = items[0]
+                            x = local_holder.item
+                            return x().code
+                        return 0
+
+                    def array_holder_local_read() -> int64:
+                        try:
+                            raise MyError(59)
+                        except MyError as e:
+                            holder = Holder()
+                            holder.item = e
+                            items: array[Holder, 1] = array[Holder, 1]([holder])
+                            local_holder = items[0]
+                            x = local_holder.item
+                            return x().code
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            local_field_store()
+                            + nested_local_field_store()
+                            + alias_field_store()
+                            + list_holder_local_read()
+                            + dict_holder_local_read()
+                            + list_holder_direct_read()
+                            + tuple_holder_local_read()
+                            + array_holder_local_read()
+                        )
+                """).lstrip())
+
+            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+            self.assertIn('define i64 @"local_field_store"() personality', ir)
+            self.assertIn('define i64 @"nested_local_field_store"() personality', ir)
+            self.assertIn('define i64 @"alias_field_store"() personality', ir)
+            self.assertIn('define i64 @"list_holder_local_read"() personality', ir)
+            self.assertIn('define i64 @"dict_holder_local_read"() personality', ir)
+            self.assertIn('define i64 @"list_holder_direct_read"() personality', ir)
+            self.assertIn('define i64 @"tuple_holder_local_read"() personality', ir)
+            self.assertIn('define i64 @"array_holder_local_read"() personality', ir)
+            self.assertNotIn("__cy_legacy_exc_state", ir)
+            llvm.parse_assembly(ir).verify()
+
+            linked = link_support_into_module(ir)
+            obj_path = os.path.join(tmpdir, "case.o")
+            exe_path = os.path.join(tmpdir, "case")
+            emit_object(linked, obj_path)
+            link_exe(obj_path, exe_path)
+            result = subprocess.run([exe_path], text=True, capture_output=True)
+
+        self.assertEqual(result.returncode, 86)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_escape_through_object_field_holder(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        cases = {
+            "return_holder": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak_holder() -> Holder:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        return holder
+                    raise RuntimeError
+
+                def main() -> int64:
+                    holder = leak_holder()
+                    x = holder.item
+                    return x().code
+            """,
+            "global_holder": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                saved = Holder()
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        global saved
+                        saved = holder
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "helper_arg": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak(h: Holder) -> Holder:
+                    return h
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        leak(holder)
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "return_alias_holder": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak_holder() -> Holder:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        alias = holder
+                        alias.item = e
+                        return alias
+                    raise RuntimeError
+
+                def main() -> int64:
+                    holder = leak_holder()
+                    x = holder.item
+                    return x().code
+            """,
+            "list_holder_return": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak_holder() -> list[Holder]:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items = [holder]
+                        return items
+                    raise RuntimeError
+
+                def main() -> int64:
+                    items = leak_holder()
+                    x = items[0].item
+                    return x().code
+            """,
+            "dict_holder_global": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                saved: dict[int64, Holder] = {}
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items = {1: holder}
+                        global saved
+                        saved = items
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "nested_box_return": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                class Box:
+                    holder: Holder
+
+                def leak_box() -> Box:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        box = Box()
+                        box.holder = holder
+                        return box
+                    raise RuntimeError
+
+                def main() -> int64:
+                    box = leak_box()
+                    x = box.holder.item
+                    return x().code
+            """,
+            "nested_holder_return": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                class Box:
+                    holder: Holder
+
+                def leak_holder() -> Holder:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        box = Box()
+                        box.holder = holder
+                        return box.holder
+                    raise RuntimeError
+
+                def main() -> int64:
+                    holder = leak_holder()
+                    x = holder.item
+                    return x().code
+            """,
+            "nested_holder_helper_arg": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                class Box:
+                    holder: Holder
+
+                def leak(h: Holder) -> Holder:
+                    return h
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        box = Box()
+                        box.holder = holder
+                        leak(box.holder)
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "list_holder_index_return": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak_holder() -> Holder:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items = [holder]
+                        return items[0]
+                    raise RuntimeError
+
+                def main() -> int64:
+                    holder = leak_holder()
+                    x = holder.item
+                    return x().code
+            """,
+            "dict_holder_index_helper_arg": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak(h: Holder) -> Holder:
+                    return h
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items = {1: holder}
+                        leak(items[1])
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "list_holder_index_global": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                saved = Holder()
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items = [holder]
+                        global saved
+                        saved = items[0]
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "list_holder_index_global_container_append": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                saved_items: list[Holder] = []
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items = [holder]
+                        saved_items.append(items[0])
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "list_holder_index_keyword_helper_arg": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak(h: Holder) -> Holder:
+                    return h
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items = [holder]
+                        leak(h=items[0])
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "tuple_holder_index_return": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak_holder() -> Holder:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items = (holder, 1)
+                        return items[0]
+                    raise RuntimeError
+
+                def main() -> int64:
+                    holder = leak_holder()
+                    x = holder.item
+                    return x().code
+            """,
+            "array_holder_index_return": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    item: ref[MyError]
+
+                def leak_holder() -> Holder:
+                    try:
+                        raise MyError(23)
+                    except MyError as e:
+                        holder = Holder()
+                        holder.item = e
+                        items: array[Holder, 1] = array[Holder, 1]([holder])
+                        return items[0]
+                    raise RuntimeError
+
+                def main() -> int64:
+                    holder = leak_holder()
+                    x = holder.item
+                    return x().code
+            """,
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name, source in cases.items():
+                with self.subTest(name=name):
+                    path = os.path.join(tmpdir, f"{name}.cy")
+                    with open(path, "w") as f:
+                        f.write(textwrap.dedent(source).lstrip())
+
+                    with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                        compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_escape_to_global_container_alias(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        cases = {
+            "append_alias": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                saved_items: list[ref[MyError]] = []
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(101)
+                    except MyError as e:
+                        xs = saved_items
+                        xs.append(e)
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "subscript_alias": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                saved_items: list[ref[MyError]] = []
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(103)
+                    except MyError as e:
+                        xs = saved_items
+                        xs.append(e)
+                        xs[0] = e
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "field_container_alias": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                class Holder:
+                    items: list[ref[MyError]]
+
+                saved_holder = Holder()
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(107)
+                    except MyError as e:
+                        xs = saved_holder.items
+                        xs.append(e)
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "alias_chain": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                saved_items: list[ref[MyError]] = []
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(109)
+                    except MyError as e:
+                        xs = saved_items
+                        ys = xs
+                        ys.append(e)
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "local_container_rebound_after_global_append": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                saved_items: list[ref[MyError]] = []
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(113)
+                    except MyError as e:
+                        xs = [e]
+                        saved_items.append(xs[0])
+                        xs = []
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name, source in cases.items():
+                with self.subTest(name=name):
+                    path = os.path.join(tmpdir, f"{name}.cy")
+                    with open(path, "w") as f:
+                        f.write(textwrap.dedent(source).lstrip())
+                    with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                        compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_escape_is_not_hidden_by_later_rebind(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        cases = {
+            "helper_arg_then_rebind": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                saved: ref[MyError]
+
+                def store_ref(x: ref[MyError]) -> int64:
+                    global saved
+                    saved = x
+                    return 0
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(127)
+                    except MyError as e:
+                        xs = [e]
+                        store_ref(xs[0])
+                        xs = []
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "global_store_then_rebind": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                saved: ref[MyError]
+
+                def handled() -> int64:
+                    global saved
+                    try:
+                        raise MyError(131)
+                    except MyError as e:
+                        xs = [e]
+                        saved = xs[0]
+                        xs = []
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name, source in cases.items():
+                with self.subTest(name=name):
+                    path = os.path.join(tmpdir, f"{name}.cy")
+                    with open(path, "w") as f:
+                        f.write(textwrap.dedent(source).lstrip())
+                    with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                        compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_be_passed_to_escaping_helper(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    saved: ref[MyError]
+
+                    def leak_ref(x: ref[MyError]) -> ref[MyError]:
+                        return x
+
+                    def leak_list(xs: list[ref[MyError]]) -> list[ref[MyError]]:
+                        return xs
+
+                    def leak_inner(x: ref[MyError]) -> ref[MyError]:
+                        return x
+
+                    def leak_outer(x: ref[MyError]) -> int64:
+                        return leak_inner(x)().code
+
+                    def store_ref(x: ref[MyError]) -> int64:
+                        global saved
+                        saved = x
+                        return 0
+
+                    def positional_arg() -> int64:
+                        try:
+                            raise MyError(29)
+                        except MyError as e:
+                            return leak_ref(e)().code
+                        return 0
+
+                    def keyword_arg() -> int64:
+                        try:
+                            raise MyError(31)
+                        except MyError as e:
+                            return leak_ref(x=e)().code
+                        return 0
+
+                    def container_arg() -> int64:
+                        try:
+                            raise MyError(37)
+                        except MyError as e:
+                            xs = [e]
+                            return leak_list(xs)[0]().code
+                        return 0
+
+                    def mutated_container_arg() -> int64:
+                        try:
+                            raise MyError(41)
+                        except MyError as e:
+                            xs: list[ref[MyError]] = []
+                            xs.append(e)
+                            return leak_list(xs)[0]().code
+                        return 0
+
+                    def aliased_mutated_container_arg() -> int64:
+                        try:
+                            raise MyError(43)
+                        except MyError as e:
+                            xs: list[ref[MyError]] = []
+                            ys = xs
+                            xs.append(e)
+                            return leak_list(ys)[0]().code
+                        return 0
+
+                    def global_store_arg() -> int64:
+                        try:
+                            raise MyError(47)
+                        except MyError as e:
+                            return store_ref(e)
+                        return 0
+
+                    def nested_leak_arg() -> int64:
+                        try:
+                            raise MyError(61)
+                        except MyError as e:
+                            return leak_outer(e)
+                        return 0
+
+                    def len_of_leaked_container() -> int64:
+                        try:
+                            raise MyError(67)
+                        except MyError as e:
+                            xs = [e]
+                            return len(leak_list(xs))
+                        return 0
+
+                    def main() -> int64:
+                        return (
+                            positional_arg()
+                            + keyword_arg()
+                            + container_arg()
+                            + mutated_container_arg()
+                            + aliased_mutated_container_arg()
+                            + global_store_arg()
+                            + nested_leak_arg()
+                            + len_of_leaked_container()
+                        )
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_read_only_helper_cannot_raise_alias(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "case.cy")
+            with open(path, "w") as f:
+                f.write(textwrap.dedent("""
+                    class MyError(Exception):
+                        code: int64
+
+                        def __init__(self, code: int64):
+                            self.code = code
+
+                    def raise_alias(x: ref[MyError]) -> int64:
+                        alias = x
+                        raise alias
+                        return 0
+
+                    def raise_from_container(x: ref[MyError]) -> int64:
+                        xs = [x]
+                        raise xs[0]
+                        return 0
+
+                    def alias_arg() -> int64:
+                        try:
+                            raise MyError(53)
+                        except MyError as e:
+                            return raise_alias(e)
+                        return 0
+
+                    def container_arg() -> int64:
+                        try:
+                            raise MyError(59)
+                        except MyError as e:
+                            return raise_from_container(e)
+                        return 0
+
+                    def main() -> int64:
+                        return alias_arg() + container_arg()
+                """).lstrip())
+
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_cannot_be_mutated_directly_in_catch(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        cases = {
+            "field_store": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(89)
+                    except MyError as e:
+                        e.code = 0
+                        return e.code
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "alias_field_store": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(91)
+                    except MyError as e:
+                        alias = e
+                        alias.code = 0
+                        return alias.code
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "receiver_method": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    def touch(self) -> int64:
+                        self.code = 0
+                        return self.code
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(93)
+                    except MyError as e:
+                        return e.touch()
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "container_element_field_store": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(94)
+                    except MyError as e:
+                        xs = [e]
+                        xs[0]().code = 0
+                        return xs[0]().code
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "delete_ref": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(95)
+                    except MyError as e:
+                        del e
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "delete_alias": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(97)
+                    except MyError as e:
+                        alias = e
+                        del alias
+                        return 0
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name, source in cases.items():
+                with self.subTest(name=name):
+                    path = os.path.join(tmpdir, f"{name}.cy")
+                    with open(path, "w") as f:
+                        f.write(textwrap.dedent(source).lstrip())
+                    with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                        compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+
+    def test_zero_cost_user_exception_payload_ref_read_only_helper_cannot_mutate_payload(self):
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        cases = {
+            "field_store": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def mutate_ref(x: ref[MyError]) -> int64:
+                    x().code = 0
+                    return x().code
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(71)
+                    except MyError as e:
+                        return mutate_ref(e)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "alias_field_store": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def mutate_ref_alias(x: ref[MyError]) -> int64:
+                    alias = x
+                    alias().code = 0
+                    return alias().code
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(72)
+                    except MyError as e:
+                        return mutate_ref_alias(e)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "container_store": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def mutate_list(xs: list[ref[MyError]]) -> int64:
+                    xs[0] = xs[0]
+                    return len(xs)
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(73)
+                    except MyError as e:
+                        xs = [e]
+                        return mutate_list(xs)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "container_alias_store": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def mutate_list_alias(xs: list[ref[MyError]]) -> int64:
+                    ys = xs
+                    ys[0] = xs[0]
+                    return len(ys)
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(74)
+                    except MyError as e:
+                        xs = [e]
+                        return mutate_list_alias(xs)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "receiver_method": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    def touch(self) -> int64:
+                        self.code = 0
+                        return self.code
+
+                def call_method(x: ref[MyError]) -> int64:
+                    return x().touch()
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(79)
+                    except MyError as e:
+                        return call_method(e)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "receiver_method_alias": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                    def touch(self) -> int64:
+                        self.code = 0
+                        return self.code
+
+                def call_method_alias(x: ref[MyError]) -> int64:
+                    alias = x
+                    return alias().touch()
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(80)
+                    except MyError as e:
+                        return call_method_alias(e)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "delete_ref": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def delete_payload(x: ref[MyError]) -> int64:
+                    del x
+                    return 0
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(83)
+                    except MyError as e:
+                        return delete_payload(e)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "delete_alias": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def delete_payload_alias(x: ref[MyError]) -> int64:
+                    alias = x
+                    del alias
+                    return 0
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(85)
+                    except MyError as e:
+                        return delete_payload_alias(e)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+            "delete_container_item": """
+                class MyError(Exception):
+                    code: int64
+
+                    def __init__(self, code: int64):
+                        self.code = code
+
+                def delete_payload_item(xs: list[ref[MyError]]) -> int64:
+                    del xs[0]
+                    return 0
+
+                def handled() -> int64:
+                    try:
+                        raise MyError(87)
+                    except MyError as e:
+                        xs = [e]
+                        return delete_payload_item(xs)
+                    return 0
+
+                def main() -> int64:
+                    return handled()
+            """,
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name, source in cases.items():
+                with self.subTest(name=name):
+                    path = os.path.join(tmpdir, f"{name}.cy")
+                    with open(path, "w") as f:
+                        f.write(textwrap.dedent(source).lstrip())
+                    with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                        compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
     def test_zero_cost_user_exception_with_trivial_explicit_constructor(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

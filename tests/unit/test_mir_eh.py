@@ -66,6 +66,7 @@ from cyc.mir.exceptions import ExceptionLoweringMixin, _ExceptBindingUseKind
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
+from cyc.mir.function_params import FunctionParamLoweringMixin
 from cyc.mir.callable_storage_abi import (
     clean_callable_storage_abi_for_type,
     project_callable_storage_fields_for_abi,
@@ -665,6 +666,33 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._update_zero_cost_support_context_from_assign(stmt, clean_context)
 
         self.assertIn("it", clean_context["callable_set_iterator"])
+
+    def test_plain_dict_views_and_iterators_support_zero_cost_fast_path(self):
+        lowerer = MirLowerer()
+        i64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        dict_type = HirDictType(key=i64, value=i64)
+        values_view = HirUnresolvedType(name="dict.values")
+        values_view.key = i64
+        values_view.value = i64
+        items_view = HirUnresolvedType(name="dict.items")
+        items_view.key = i64
+        items_view.value = i64
+        dict_iterator = HirUnresolvedType(name="dict.iterator")
+        dict_iterator.key = i64
+        dict_iterator.value = i64
+        values_iterator = HirUnresolvedType(name="dict.values.iterator")
+        values_iterator.key = i64
+        values_iterator.value = i64
+        items_iterator = HirUnresolvedType(name="dict.items.iterator")
+        items_iterator.key = i64
+        items_iterator.value = i64
+
+        self.assertTrue(lowerer._type_supports_zero_cost_fast_path(dict_type))
+        self.assertTrue(lowerer._type_supports_zero_cost_fast_path(values_view))
+        self.assertTrue(lowerer._type_supports_zero_cost_fast_path(items_view))
+        self.assertTrue(lowerer._type_supports_zero_cost_fast_path(dict_iterator))
+        self.assertTrue(lowerer._type_supports_zero_cost_fast_path(values_iterator))
+        self.assertTrue(lowerer._type_supports_zero_cost_fast_path(items_iterator))
 
     def test_clean_callable_set_iterator_loop_target_updates_callable_context(self):
         lowerer = MirLowerer()
@@ -2163,6 +2191,34 @@ class MirEHModelTests(unittest.TestCase):
             {"ValueError", "RuntimeError"},
         )
 
+    def test_call_target_clean_callable_static_arg_targets_use_resolved_param_type(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        callback_param = HirParam("callback")
+        callback_param.resolved_type = callable_type
+        target = HirFunction(name="takes_callback", params=[callback_param])
+        clean_callback = HirFunction(name="clean_callback")
+        call = HirCall(
+            callee=HirNameRef("takes_callback", resolved_def=target),
+            args=[HirNameRef("clean_callback", resolved_def=clean_callback)],
+        )
+
+        class Lowerer(ExceptionLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _callable_target_can_use_clean_abi(self, func):
+                return func is clean_callback
+
+        lowerer = Lowerer()
+
+        self.assertEqual(
+            lowerer._call_target_clean_callable_static_arg_targets(call, target, current_func=target),
+            {"callback": clean_callback},
+        )
+
     def test_only_zero_cost_function_analysis_checks_all_static_call_targets(self):
         clean_target = HirFunction(name="clean")
         legacy_target = HirFunction(name="legacy")
@@ -2425,6 +2481,244 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertEqual(names, {"legacy_callable"})
 
+    def test_runtime_callable_collection_uses_resolved_param_type_for_positional_call_args(self):
+        int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[], return_type=int_type)
+        clean_target = HirFunction(name="clean_target")
+        legacy_target = HirFunction(name="legacy_target")
+        callback_param = HirParam("f")
+        callback_param.resolved_type = callable_type
+        call_target = HirFunction(name="takes_callback", params=[callback_param])
+
+        class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            def _collect_legacy_callable_storage_target_names_from_vref_call(self, expr, names):
+                return False
+
+            def _call_target_functions(self, expr):
+                return [call_target]
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _callable_target_can_use_clean_abi(self, target):
+                return target is clean_target
+
+            def _lowered_function_name(self, func):
+                return func.name
+
+            def _walk_expressions(self, expr):
+                return [expr]
+
+        lowerer = Lowerer()
+        clean_names: set[str] = set()
+        lowerer._collect_legacy_callable_storage_target_names_from_call(
+            HirCall(callee=HirNameRef("takes_callback"), args=[HirNameRef("clean_target", resolved_def=clean_target)]),
+            clean_names,
+        )
+
+        legacy_names: set[str] = set()
+        lowerer._collect_legacy_callable_storage_target_names_from_call(
+            HirCall(callee=HirNameRef("takes_callback"), args=[HirNameRef("legacy_target", resolved_def=legacy_target)]),
+            legacy_names,
+        )
+
+        self.assertEqual(clean_names, set())
+        self.assertEqual(legacy_names, {"legacy_target"})
+
+    def test_runtime_callable_collection_uses_resolved_param_type_for_constructor_args(self):
+        int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[], return_type=int_type)
+        clean_target = HirFunction(name="clean_target")
+        legacy_target = HirFunction(name="legacy_target")
+        self_param = HirParam("self", type_annotation=HirUnresolvedType(name="Box"))
+        callback_param = HirParam("f")
+        callback_param.resolved_type = callable_type
+        ctor = HirFunction(name="Box__init__", params=[self_param, callback_param])
+
+        class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _callable_target_can_use_clean_abi(self, target):
+                return target is clean_target
+
+            def _lowered_function_name(self, func):
+                return func.name
+
+            def _walk_expressions(self, expr):
+                return [expr]
+
+        lowerer = Lowerer()
+        clean_names: set[str] = set()
+        lowerer._collect_legacy_callable_storage_target_names_from_new(
+            HirNewExpr(
+                target_type=HirUnresolvedType("Box"),
+                args=[HirNameRef("clean_target", resolved_def=clean_target)],
+                resolved_ctor=ctor,
+            ),
+            clean_names,
+        )
+
+        legacy_names: set[str] = set()
+        lowerer._collect_legacy_callable_storage_target_names_from_new(
+            HirNewExpr(
+                target_type=HirUnresolvedType("Box"),
+                args=[HirNameRef("legacy_target", resolved_def=legacy_target)],
+                resolved_ctor=ctor,
+            ),
+            legacy_names,
+        )
+
+        self.assertEqual(clean_names, set())
+        self.assertEqual(legacy_names, {"legacy_target"})
+
+    def test_vref_clean_callable_param_metadata_uses_resolved_param_type(self):
+        int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        callable_type = HirFuncType(params=[], return_type=int_type)
+        iface_self = HirParam("self", type_annotation=HirUnresolvedType(name="Runner"))
+        iface_callback = HirParam("f")
+        iface_callback.resolved_type = callable_type
+        actual_self = HirParam("self", type_annotation=HirUnresolvedType(name="RunnerImpl"))
+        actual_callback = HirParam("f")
+        actual_callback.resolved_type = callable_type
+        interface_method = HirFunction(name="run", params=[iface_self, iface_callback])
+        actual_method = HirFunction(name="RunnerImpl_run", params=[actual_self, actual_callback])
+
+        class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+        lowerer = Lowerer()
+        lowerer._update_vref_callable_param_abi_metadata(interface_method, [actual_method])
+
+        self.assertEqual(getattr(interface_method, "_vref_clean_callable_param_indices", set()), {1})
+
+    def test_call_param_type_helper_uses_resolved_param_type(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        callback_param = HirParam("f")
+        callback_param.resolved_type = callable_type
+
+        class Lowerer(CallExpressionLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+        lowerer = Lowerer()
+
+        self.assertIs(lowerer._call_param_type_at([callback_param], 0), callable_type)
+
+    def test_function_param_lowering_uses_resolved_param_type_for_clean_callable(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        callback_param = HirParam("f")
+        callback_param.resolved_type = callable_type
+
+        class Lowerer(FunctionParamLoweringMixin):
+            def __init__(self):
+                self._current_func = MirFunction(name="caller")
+                self._current_block = self._current_func.new_block("entry")
+                self._var_map = {}
+                self._by_ref_capture_names = set()
+                self._cleanup_vars = []
+                self._current_hir_func = HirFunction(name="caller", params=[callback_param])
+                self._class_fields = {}
+                self.marked_storage_types = []
+
+            def _current_function_uses_zero_cost_exception_abi(self):
+                return True
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _mark_ref_inner_clean_callable_storage_abi(self, result, typ):
+                pass
+
+            def _mark_clean_callable_storage_abi(self, result, typ):
+                self.marked_storage_types.append(typ)
+
+            def _copy_callable_storage_abi(self, dest, source):
+                pass
+
+            def _callable_param_has_later_legacy_redefinition(self, param, func):
+                return False
+
+            def _register_owned_callable(self, name, typ):
+                self._cleanup_vars.append(("callable", name, typ))
+
+            def _register_owned_container(self, name, typ):
+                pass
+
+            def _register_owned_array(self, name, typ):
+                pass
+
+            def _register_owned_tuple(self, name, typ):
+                pass
+
+            def _register_owned_variant(self, name, typ):
+                pass
+
+        lowerer = Lowerer()
+        pending = lowerer._append_user_param_vars([callback_param])
+        param_var = lowerer._current_func.params[0]
+
+        self.assertIs(param_var.type, callable_type)
+        self.assertEqual(param_var.callable_abi, "clean")
+        self.assertEqual(lowerer.marked_storage_types, [callable_type])
+
+        lowerer._materialize_param_slots(pending)
+
+        alloc_var = lowerer._var_map["f"]
+        self.assertIs(alloc_var.type, callable_type)
+        self.assertEqual(lowerer._cleanup_vars, [("callable", "f", callable_type)])
+
+    def test_vref_method_matching_uses_resolved_param_type(self):
+        value_type = HirTupleType(elements=[
+            HirFuncType(
+                params=[],
+                return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            )
+        ])
+        interface_param = HirParam("values")
+        interface_param.resolved_type = value_type
+        actual_param = HirParam("values")
+        actual_param.resolved_type = value_type
+        interface_method = HirFunction(
+            name="run",
+            params=[HirParam("self", type_annotation=HirUnresolvedType(name="Runner")), interface_param],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        actual_method = HirFunction(
+            name="run",
+            params=[HirParam("self", type_annotation=HirUnresolvedType(name="RunnerImpl")), actual_param],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+
+        class Lowerer(FunctionLoweringMixin):
+            pass
+
+        lowerer = Lowerer()
+
+        self.assertTrue(lowerer._vref_method_accepts_interface_call(actual_method, interface_method))
+        self.assertEqual(
+            lowerer._class_vref_surface_key(actual_method),
+            (
+                "run",
+                "ref",
+                (repr(value_type),),
+                repr(HirPrimitiveType(kind=PrimitiveKind.INT64)),
+            ),
+        )
+
     def test_runtime_callable_collection_uses_recursive_clean_storage_abi(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
@@ -2554,6 +2848,20 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertEqual(clean_names, set())
         self.assertEqual(legacy_names, {"legacy_target"})
+
+    def test_runtime_vref_target_collection_uses_resolved_class_field_type(self):
+        field = HirVarDecl(name="runner")
+        field.resolved_type = HirVrefType(inner=HirUnresolvedType(name="Runner"))
+        cls = HirClass(name="Box", members=[field])
+        module = HirModule(name="main", declarations=[cls])
+
+        class Lowerer(FunctionLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+        lowerer = Lowerer()
+
+        self.assertEqual(lowerer._collect_runtime_vref_target_names(module), {"Runner"})
 
     def test_runtime_callable_collection_scans_ref_and_cref_callable_storage_abi(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -3224,6 +3532,97 @@ class MirEHModelTests(unittest.TestCase):
             "__cy_table",
         ))
 
+    def test_type_object_static_table_call_uses_resolved_param_type_for_clean_callable_params(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        tuple_type = HirTupleType(elements=[callable_type])
+        requirement_param = HirParam("funcs")
+        requirement_param.resolved_type = tuple_type
+        method_param = HirParam("funcs")
+        method_param.resolved_type = tuple_type
+        requirement = HirFunction(
+            name="run",
+            params=[requirement_param],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        method = HirFunction(
+            name="Impl__run",
+            params=[method_param],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        call = HirCall(callee=HirNameRef("dispatch"), args=[])
+        call._type_object_static_requirement = requirement
+
+        class Lowerer(VariantLoweringMixin):
+            _current_func = MirFunction(
+                name="caller",
+                exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
+            )
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _tuple_type_callable_abis_for_clean_signature(self, typ):
+                if isinstance(typ, HirTupleType):
+                    return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
+                return None
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                if isinstance(typ, HirFuncType):
+                    return True
+                if isinstance(typ, HirTupleType):
+                    return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+            def _active_zero_cost_unwind_label(self):
+                return None
+
+            def _zero_cost_function_cleanup_unwind_label(self):
+                return None
+
+        lowerer = Lowerer()
+
+        self.assertEqual(
+            lowerer._type_object_static_clean_callable_param_indices(requirement, [("Impl", method)]),
+            {0},
+        )
+        self.assertTrue(lowerer._can_emit_type_object_static_table_call(
+            call,
+            [("Impl", method)],
+            "__cy_table",
+        ))
+
+    def test_type_object_static_exact_slot_abi_uses_resolved_param_type(self):
+        int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        requirement_param = HirParam("value")
+        requirement_param.resolved_type = int_type
+        method_param = HirParam("value")
+        method_param.resolved_type = bool_type
+        requirement = HirFunction(
+            name="run",
+            params=[requirement_param],
+            return_type=int_type,
+        )
+        method = HirFunction(
+            name="Impl__run",
+            params=[method_param],
+            return_type=int_type,
+        )
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+        lowerer = Lowerer()
+
+        self.assertFalse(lowerer._type_object_static_method_has_exact_slot_abi(method, requirement))
+
     def test_type_object_static_table_call_allows_zero_cost_cleanup_invoke_boundary(self):
         list_type = HirListType(inner=HirPrimitiveType(kind=PrimitiveKind.INT64))
         requirement = HirFunction(
@@ -3465,6 +3864,68 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
+        self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
+            call,
+            [{"class": class_obj, "ctor": ctor}],
+            "__cy_ctor_table",
+        ))
+
+    def test_type_object_constructor_table_call_uses_resolved_param_type_for_clean_callable_args(self):
+        callable_type = HirFuncType(
+            params=[],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+        )
+        tuple_type = HirTupleType(elements=[callable_type])
+        self_param = HirParam("self", type_annotation=HirUnresolvedType(name="Box"))
+        funcs_param = HirParam("funcs")
+        funcs_param.resolved_type = tuple_type
+        ctor = HirFunction(
+            name="Box__init__",
+            params=[self_param, funcs_param],
+            return_type=HirPrimitiveType(kind=PrimitiveKind.VOID),
+        )
+        class_obj = HirClass(name="Box")
+        funcs = HirTupleLiteral(elements=[])
+        funcs.resolved_type = tuple_type
+        call = HirCall(callee=HirNameRef("dispatch"), args=[funcs])
+
+        class Lowerer(VariantLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _interface_type_object_constructor_table_args(self, expr, cases):
+                return [funcs], (tuple_type,)
+
+            def _interface_type_object_constructor_cases_may_unwind(self, cases):
+                return False
+
+            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+                return False
+
+            def _tuple_type_callable_abis_for_clean_signature(self, typ):
+                if isinstance(typ, HirTupleType):
+                    return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
+                return None
+
+            def _type_contains_runtime_callable_storage(self, typ):
+                if isinstance(typ, HirFuncType):
+                    return True
+                if isinstance(typ, HirTupleType):
+                    return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return True
+
+        lowerer = Lowerer()
+
+        self.assertEqual(
+            lowerer._interface_type_object_constructor_clean_callable_arg_indices(
+                [{"class": class_obj, "ctor": ctor}],
+                (tuple_type,),
+            ),
+            {0},
+        )
         self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
             call,
             [{"class": class_obj, "ctor": ctor}],

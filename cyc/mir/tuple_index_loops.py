@@ -162,14 +162,14 @@ class TupleIndexLoopLoweringMixin:
         if (
             tuple_callable_storage_abi is None
             or getattr(tuple_callable_storage_abi, "kind", None) != "tuple"
-            or len(getattr(tuple_callable_storage_abi, "children", ())) < len(tuple_type.elements)
+            or not self._callable_storage_has_child_coverage(tuple_callable_storage_abi, "tuple", len(tuple_type.elements))
         ):
             return None
         child_abis = []
         for index, elem_type in enumerate(tuple_type.elements):
             if not self._types_match(elem_type, target_type):
                 return None
-            child_abis.append(tuple_callable_storage_abi.children[index])
+            child_abis.append(self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, index))
         if not child_abis:
             return None
         first_child = child_abis[0]
@@ -183,10 +183,9 @@ class TupleIndexLoopLoweringMixin:
         if (
             tuple_callable_storage_abi is None
             or getattr(tuple_callable_storage_abi, "kind", None) != "tuple"
-            or index >= len(getattr(tuple_callable_storage_abi, "children", ()))
         ):
             return None
-        return tuple_callable_storage_abi.children[index]
+        return self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, index)
 
     def _coerce_tuple_iter_value(self, value_var: MirVar, value_type: HirType, target_type: HirType | None) -> MirVar:
         target_type = self._canonical_type(target_type)

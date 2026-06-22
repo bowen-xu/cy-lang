@@ -6,6 +6,7 @@ import llvmlite.ir as ll
 
 from cyc.codegen.vref_tables import VrefTableCodegenMixin
 from cyc.hir.nodes import HirFunction
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand, Opcode
 from cyc.vref_abi import abi_identity_hash
 
@@ -311,7 +312,26 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         args = [obj_ptr]
         for idx, arg_var in enumerate(call_args):
             arg = self._get_operand(MirOperand(kind="var", value=arg_var))
-            arg = self._retain_value_for_container_boundary(arg, arg_var.type, arg_var)
+            param_index = idx + 1
+            clean_callable_param = param_index in (
+                getattr(method, "_vref_clean_callable_param_indices", None) or set()
+            )
+            param_type = None
+            params = list(getattr(method, "params", []) or [])
+            if param_index < len(params):
+                param_type = params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)
+            callable_storage_abi = (
+                clean_callable_storage_abi_for_type(param_type)
+                if clean_callable_param
+                else None
+            )
+            arg = self._retain_value_for_container_boundary(
+                arg,
+                arg_var.type,
+                arg_var,
+                callable_storage_abi=callable_storage_abi,
+                clean_callable=clean_callable_param,
+            )
             if idx + 1 < len(concrete_fn_type.args):
                 arg = self._coerce_value_to_type(arg, concrete_fn_type.args[idx + 1])
             args.append(arg)

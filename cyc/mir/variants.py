@@ -29,6 +29,9 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 class VariantLoweringMixin(ExceptionAbiContextMixin):
     """Lower variant operations that require tag-based control flow."""
 
+    def _param_declared_type(self, param):
+        return getattr(param, "type_annotation", None) or getattr(param, "resolved_type", None)
+
     def _lower_interface_type_object_constructor_call(self, expr: HirCall):
         cases = getattr(expr, "_interface_type_object_constructor_cases", None) or []
         if not cases:
@@ -193,7 +196,7 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
                 param_index = param_offset + index
                 if param_index >= len(params):
                     return None
-                actual_type = self._canonical_type(getattr(params[param_index], "type_annotation", None))
+                actual_type = self._canonical_type(self._param_declared_type(params[param_index]))
                 if (
                     not self._type_object_param_type_can_use_clean_callable_storage_abi(actual_type)
                     or repr(actual_type) != repr(expected_type)
@@ -201,6 +204,14 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
                     return None
             clean_indices.add(index)
         return clean_indices
+
+    def _type_object_clean_callable_storage_abis_for_args(self, arg_types, clean_indices: set[int]):
+        return tuple(
+            self._callable_storage_abi_for_clean_signature(arg_type)
+            if index in clean_indices
+            else None
+            for index, arg_type in enumerate(arg_types or ())
+        )
 
     def _interface_type_object_constructor_table_args(self, expr: HirCall, cases):
         """Return the single positional ABI argument list usable by a table call.
@@ -234,7 +245,7 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
                 params = params[param_offset:param_offset + len(completed_args)]
                 if len(params) != len(completed_args):
                     return None
-                arg_types = tuple(getattr(param, "type_annotation", None) for param in params)
+                arg_types = tuple(self._param_declared_type(param) for param in params)
                 arg_keys = []
                 for index, (arg, param) in enumerate(zip(completed_args, params)):
                     if index < len(case_args):
@@ -330,6 +341,10 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
             result_type = HirUnresolvedType(name="__cy_type_object_owned_result")
         result.type = result_type
         if table_symbol is not None:
+            arg_callable_storage_abis = self._type_object_clean_callable_storage_abis_for_args(
+                constructor_arg_types,
+                clean_callable_arg_indices,
+            )
             self._enable_type_object_constructor_table_helpers(
                 table_symbol=table_symbol,
                 cases=cases,
@@ -338,6 +353,7 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
                     "clean" if index in clean_callable_arg_indices else None
                     for index, _ in enumerate(constructor_arg_types)
                 ),
+                arg_callable_storage_abis=arg_callable_storage_abis,
             )
         unwind_label = None
         if owned_result and result_address is not None:
@@ -363,6 +379,10 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
                 "arg_callable_abis": tuple(
                     "clean" if index in clean_callable_arg_indices else None
                     for index, _ in enumerate(constructor_arg_types)
+                ),
+                "arg_callable_storage_abis": self._type_object_clean_callable_storage_abis_for_args(
+                    constructor_arg_types,
+                    clean_callable_arg_indices,
                 ),
                 "variant_type": result_type,
                 "result_kind": "owned" if owned_result else "variant",
@@ -599,6 +619,11 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         if needs_result_slot:
             result_slot = self._current_func.new_var("variant_method_result_addr")
             result_slot.type = result_type
+            self._mark_dispatch_call_result_abi(
+                result_slot,
+                result_type,
+                [method for _, _, method in cases],
+            )
             self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
 
         merge_block = self._current_func.new_block("variant_method_merge")
@@ -771,13 +796,13 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         for index in clean_callable_param_indices:
             if index >= len(method_args):
                 continue
-            param_type = self._canonical_type(getattr(requirement.params[index], "type_annotation", None))
+            param_type = self._canonical_type(self._param_declared_type(requirement.params[index]))
             if isinstance(param_type, HirFuncType) and not self._expr_lowers_to_clean_callable(method_args[index]):
                 return False
         for index, param in enumerate(getattr(requirement, "params", []) or []):
             if (
                 index not in clean_callable_param_indices
-                and self._type_contains_runtime_callable_storage(getattr(param, "type_annotation", None))
+                and self._type_contains_runtime_callable_storage(self._param_declared_type(param))
             ):
                 return False
         cases_may_unwind = self._type_object_static_cases_may_unwind(cases)
@@ -795,7 +820,7 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         clean_indices: set[int] = set()
         required_params = list(getattr(requirement, "params", []) or [])
         for index, required in enumerate(required_params):
-            required_type = self._canonical_type(getattr(required, "type_annotation", None))
+            required_type = self._canonical_type(self._param_declared_type(required))
             if not self._type_object_param_type_can_use_clean_callable_storage_abi(required_type):
                 continue
             for _actual_type, method in cases:
@@ -806,7 +831,7 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
                 actual_params = list(getattr(method, "params", []) or [])
                 if index >= len(actual_params):
                     return None
-                actual_type = self._canonical_type(getattr(actual_params[index], "type_annotation", None))
+                actual_type = self._canonical_type(self._param_declared_type(actual_params[index]))
                 if (
                     not self._type_object_param_type_can_use_clean_callable_storage_abi(actual_type)
                     or repr(actual_type) != repr(required_type)
@@ -868,12 +893,16 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
                 "case_count": len(cases),
                 "args": lowered_args,
                 "function_type": HirFuncType(
-                    params=tuple(getattr(param, "type_annotation", None) for param in requirement.params),
+                    params=tuple(self._param_declared_type(param) for param in requirement.params),
                     return_type=result_type,
                 ),
                 "callable_param_abis": tuple(
                     "clean" if index in clean_callable_param_indices else None
                     for index, _ in enumerate(requirement.params)
+                ),
+                "callable_param_storage_abis": self._type_object_clean_callable_storage_abis_for_args(
+                    tuple(self._param_declared_type(param) for param in requirement.params),
+                    clean_callable_param_indices,
                 ),
                 "unwind_label": unwind_label,
             }),
@@ -885,7 +914,7 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         if type_needs_cleanup is None:
             return False
         return any(
-            type_needs_cleanup(getattr(param, "type_annotation", None))
+            type_needs_cleanup(self._param_declared_type(param))
             for param in getattr(requirement, "params", []) or []
         )
 
@@ -954,8 +983,8 @@ class VariantLoweringMixin(ExceptionAbiContextMixin):
         if len(actual_params) != len(required_params):
             return False
         for actual, required in zip(actual_params, required_params):
-            actual_type = getattr(actual, "type_annotation", None)
-            required_type = getattr(required, "type_annotation", None)
+            actual_type = self._param_declared_type(actual)
+            required_type = self._param_declared_type(required)
             if repr(self._canonical_type(actual_type)) != repr(self._canonical_type(required_type)):
                 return False
         return repr(self._canonical_type(method.return_type)) == repr(self._canonical_type(requirement.return_type))

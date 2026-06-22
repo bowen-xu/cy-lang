@@ -281,7 +281,7 @@ class SequenceLoopLoweringMixin(ExceptionAbiContextMixin):
     def _mangle_method_name(self, method) -> str:
         owner_cls_name = getattr(method, '_owner_class_name', None)
         if owner_cls_name is None and method.params:
-            self_type = method.params[0].type_annotation
+            self_type = method.params[0].type_annotation or getattr(method.params[0], "resolved_type", None)
             if isinstance(self_type, HirUnresolvedType):
                 owner_cls_name = self_type.name
         if owner_cls_name and not method.name.startswith(f"{owner_cls_name}__"):

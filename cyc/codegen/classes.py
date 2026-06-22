@@ -32,7 +32,7 @@ class ClassTypeCodegenMixin:
         clean_callable_fields = getattr(cls, "_clean_callable_field_names", set())
         clean_tuple_fields = getattr(cls, "_clean_callable_tuple_field_abis", {})
         if isinstance(field_type, HirFuncType) and field_name in clean_callable_fields:
-            return self._llvm_callable_type_for_abi(field_type, clean=True)
+            return self._llvm_clean_callable_type(field_type)
         if isinstance(field_type, HirTupleType) and field_name in clean_tuple_fields:
             return self._llvm_tuple_type_for_abi(
                 field_type,

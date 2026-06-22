@@ -78,6 +78,7 @@ class FunctionInferenceMixin:
         prev_match_narrowing_stack = self._match_narrowing_stack
         prev_current_function = getattr(self, "_current_function", None)
         prev_destructor_local_receivers = getattr(self, "_destructor_local_constructor_receivers", set())
+        prev_destructor_self_ref_receivers = getattr(self, "_destructor_self_ref_receivers", set())
         prev_classes = self._classes
         prev_protocols = self._protocols
         prev_type_aliases = self._type_aliases
@@ -116,6 +117,7 @@ class FunctionInferenceMixin:
         self._match_narrowing_stack = []
         self._current_function = func
         self._destructor_local_constructor_receivers = set()
+        self._destructor_self_ref_receivers = set()
 
         if getattr(func, "_builtin_module", None):
             self._grounding = grounding_for_module(func._builtin_module)
@@ -178,6 +180,7 @@ class FunctionInferenceMixin:
             self._match_narrowing_stack = prev_match_narrowing_stack
             self._current_function = prev_current_function
             self._destructor_local_constructor_receivers = prev_destructor_local_receivers
+            self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers
             self._classes = prev_classes
             self._protocols = prev_protocols
             self._type_aliases = prev_type_aliases

@@ -285,7 +285,7 @@ class TupleLoweringMixin:
         if (
             tuple_callable_storage_abi is None
             or getattr(tuple_callable_storage_abi, "kind", None) != "tuple"
-            or len(getattr(tuple_callable_storage_abi, "children", ())) < len(tuple_type.elements)
+            or not self._callable_storage_has_child_coverage(tuple_callable_storage_abi, "tuple", len(tuple_type.elements))
         ):
             return None
         result_type = self._canonical_type(result_type)
@@ -293,7 +293,7 @@ class TupleLoweringMixin:
         for index, elem_type in enumerate(tuple_type.elements):
             if not self._types_match(elem_type, result_type):
                 return None
-            child_abis.append(tuple_callable_storage_abi.children[index])
+            child_abis.append(self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, index))
         if not child_abis:
             return None
         first_child = child_abis[0]
@@ -404,12 +404,8 @@ class TupleLoweringMixin:
         elem_addr.type = elem_type
         tuple_callable_storage_abi = getattr(tuple_ptr, "callable_storage_abi", None)
         elem_addr.callable_storage_abi = None
-        if (
-            tuple_callable_storage_abi is not None
-            and getattr(tuple_callable_storage_abi, "kind", None) == "tuple"
-            and index < len(getattr(tuple_callable_storage_abi, "children", ()))
-        ):
-            elem_addr.callable_storage_abi = tuple_callable_storage_abi.children[index]
+        if tuple_callable_storage_abi is not None:
+            elem_addr.callable_storage_abi = self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, index)
         elem_metadata = self._project_tuple_element_callable_metadata(tuple_ptr, index, tuple_callable_storage_abi)
         self._apply_projected_callable_storage_metadata(elem_addr, elem_type, elem_metadata)
         self._current_block.instructions.append(MirInstr(

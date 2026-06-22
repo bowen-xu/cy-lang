@@ -6,12 +6,15 @@ import re
 
 import llvmlite.ir as ll
 
+from cyc.codegen.callable_storage_meta import variant_member_callable_storage_abi
+from cyc.codegen.callable_storage_meta import variant_member_callable_storage_abis
 from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.hir.nodes import HirCrefType, HirFuncType, HirPrimitiveType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType, PrimitiveKind
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.hir.type_normalization import normalize_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.vref_abi import abi_identity_hash
 
 
 class ContainerRuntimeUtilsMixin:
@@ -117,16 +120,18 @@ class ContainerRuntimeUtilsMixin:
             if dtor is not None:
                 return hash_fn, eq_fn, dtor
         if isinstance(hir_type, HirFuncType):
-            return hash_fn, eq_fn, self._callable_dtor_for_type(hir_type, clean=callable_abi == "clean")
+            return hash_fn, eq_fn, self._callable_dtor_for_type(
+                hir_type,
+                clean=self._callable_metadata_uses_clean_abi(
+                    callable_abi=callable_abi,
+                    callable_storage_abi=callable_storage_abi,
+                ),
+            )
         if is_variant_family_type(hir_type):
             if self._variant_member_type_needs_cleanup(hir_type):
                 return hash_fn, eq_fn, self._dtor_wrapper_for_variant(
                     hir_type,
-                    member_callable_storage_abis=(
-                        callable_storage_abi.children
-                        if callable_storage_abi is not None and callable_storage_abi.kind == "variant"
-                        else None
-                    ),
+                    member_callable_storage_abis=variant_member_callable_storage_abis(callable_storage_abi),
                 )
             return hash_fn, eq_fn, ll.Constant(dtor_fn_type, None)
         cls_name = self._hashable_class_name(hir_type)
@@ -143,12 +148,23 @@ class ContainerRuntimeUtilsMixin:
         return None
 
     def _hash_type_key(self, hir_type) -> str:
-        text = repr(hir_type)
+        raw_text = repr(hir_type)
+        text = raw_text
         text = re.sub(r"[^0-9A-Za-z_]+", "_", text)
         text = text.strip("_")
         if text.startswith("variant_"):
             text = text[len("variant_"):]
-        return text or "value"
+        prefix = text or "value"
+        return f"{prefix}_{abi_identity_hash(raw_text):016x}"
+
+    def _variant_member_abi_suffix(
+        self,
+        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
+    ) -> str:
+        if member_callable_storage_abis is None:
+            return ""
+        key = tuple(abi.describe() if abi is not None else None for abi in member_callable_storage_abis)
+        return f"_clean_{abi_identity_hash(repr(key)):016x}"
 
     def _hash_wrapper_for_variant(
         self,
@@ -158,16 +174,12 @@ class ContainerRuntimeUtilsMixin:
     ) -> ll.Value:
         original_members = tuple(getattr(variant_type, "members", ()) or ())
         variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
-        member_callable_storage_abis = (
-            callable_storage_abi.children
-            if callable_storage_abi is not None and callable_storage_abi.kind == "variant"
-            else None
-        )
+        member_callable_storage_abis = variant_member_callable_storage_abis(callable_storage_abi)
         member_callable_storage_abis = self._normalize_variant_member_callable_storage_abis(
             original_members,
             member_callable_storage_abis,
         )
-        abi_suffix = "_clean" if member_callable_storage_abis is not None else ""
+        abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)
         wrapper_name = f"__cy_hash_variant{abi_suffix}_{self._hash_type_key(variant_type)}"
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
@@ -202,11 +214,7 @@ class ContainerRuntimeUtilsMixin:
             self._builder.cbranch(is_member, case_block, next_block or case_block)
 
             self._builder.position_at_end(case_block)
-            member_storage_abi = (
-                member_callable_storage_abis[index]
-                if member_callable_storage_abis is not None and index < len(member_callable_storage_abis)
-                else None
-            )
+            member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, index)
             member_ptr = self._variant_member_i8_ptr(
                 variant_ptr,
                 member_type,
@@ -241,16 +249,12 @@ class ContainerRuntimeUtilsMixin:
     ) -> ll.Value:
         original_members = tuple(getattr(variant_type, "members", ()) or ())
         variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
-        member_callable_storage_abis = (
-            callable_storage_abi.children
-            if callable_storage_abi is not None and callable_storage_abi.kind == "variant"
-            else None
-        )
+        member_callable_storage_abis = variant_member_callable_storage_abis(callable_storage_abi)
         member_callable_storage_abis = self._normalize_variant_member_callable_storage_abis(
             original_members,
             member_callable_storage_abis,
         )
-        abi_suffix = "_clean" if member_callable_storage_abis is not None else ""
+        abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)
         wrapper_name = f"__cy_eq_variant{abi_suffix}_{self._hash_type_key(variant_type)}"
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
@@ -295,11 +299,7 @@ class ContainerRuntimeUtilsMixin:
             self._builder.cbranch(is_member, case_block, next_block or case_block)
 
             self._builder.position_at_end(case_block)
-            member_storage_abi = (
-                member_callable_storage_abis[index]
-                if member_callable_storage_abis is not None and index < len(member_callable_storage_abis)
-                else None
-            )
+            member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, index)
             left_member = self._variant_member_i8_ptr(
                 left,
                 member_type,
@@ -338,8 +338,13 @@ class ContainerRuntimeUtilsMixin:
         *,
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None = None,
     ) -> ll.Value:
+        original_members = tuple(getattr(variant_type, "members", ()) or ())
         variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
-        abi_suffix = "_clean" if member_callable_storage_abis is not None else ""
+        member_callable_storage_abis = self._normalize_variant_member_callable_storage_abis(
+            original_members,
+            member_callable_storage_abis,
+        )
+        abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)
         wrapper_name = f"__cy_dtor_variant{abi_suffix}_{self._hash_type_key(variant_type)}"
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:

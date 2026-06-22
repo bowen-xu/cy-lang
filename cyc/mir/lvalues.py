@@ -101,8 +101,8 @@ class LvalueLoweringMixin:
             rhs=MirOperand(kind='const', value={
                 **slice_meta,
                 "elem_type": obj_type.inner,
-                "callable_storage_abi": list_callable_storage_abi,
                 **elem_metadata,
+                "callable_storage_abi": list_callable_storage_abi,
             }),
         ))
         v._list_owned = True
@@ -175,8 +175,8 @@ class LvalueLoweringMixin:
                 **slice_meta,
                 "replacement": value,
                 "elem_type": obj_type.inner,
-                "callable_storage_abi": list_callable_storage_abi,
                 **elem_metadata,
+                "callable_storage_abi": list_callable_storage_abi,
             }),
         ))
         return True
@@ -335,8 +335,8 @@ class LvalueLoweringMixin:
                 rhs=MirOperand(kind='const', value={
                     "elem_type": obj_type.inner,
                     "index": idx_var,
-                    "callable_storage_abi": list_callable_storage_abi,
                     **elem_metadata,
+                    "callable_storage_abi": list_callable_storage_abi,
                 }),
             ))
             return elem_addr
@@ -363,8 +363,8 @@ class LvalueLoweringMixin:
                     "key_type": obj_type.key,
                     "value_type": obj_type.value,
                     "key": key_var,
-                    "callable_storage_abi": dict_callable_storage_abi,
                     **value_metadata,
+                    "callable_storage_abi": dict_callable_storage_abi,
                 }),
             ))
             return value_addr

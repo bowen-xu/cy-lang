@@ -361,13 +361,15 @@ class EHCodegenMixin:
                 "migrate the callable storage to clean ABI or reject this boundary during lowering"
             )
         if isinstance(getattr(arg, "type", None), HirFuncType):
+            if not self._callable_value_uses_clean_abi(arg):
+                self._reject_legacy_callable_value_generation("invoke callable argument")
             if bool(getattr(arg, "_callable_env_owned", False)):
                 arg._callable_env_moved = True
             else:
                 value = self._emit_callable_copy_value(
                     value,
                     arg.type,
-                    clean=self._callable_value_uses_clean_abi(arg),
+                    clean=True,
                 )
         elif isinstance(getattr(arg, "type", None), HirListType):
             value = self._retain_list_for_value_boundary(value, arg.type, arg)

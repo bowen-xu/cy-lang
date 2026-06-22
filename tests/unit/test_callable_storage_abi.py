@@ -47,11 +47,13 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirVarDecl,
 )
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.expr_utils import ExpressionHelperMixin
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirGlobalVar, MirInstr, MirOperand, MirTypeObjectConstructorEntry, MirVar, Opcode
 from cyc.mir.lower import MirLowerer
+from cyc.vref_abi import type_object_constructor_argument_key
 
 
 INT64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -133,6 +135,45 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertEqual(abi.describe(), "array(callable(clean))")
         self.assertTrue(abi.has_clean_callable())
 
+    def test_recursive_model_represents_nested_dict_callable_without_fixed_projection(self):
+        typ = HirDictType(
+            key=INT64,
+            value=HirDictType(key=INT64, value=CALLABLE_INT),
+        )
+
+        abi = clean_callable_storage_abi_for_type(typ)
+        fields = project_callable_storage_fields_for_abi(abi)
+
+        self.assertIsNotNone(abi)
+        self.assertEqual(abi.describe(), "dict_value(dict_value(callable(clean)))")
+        self.assertTrue(abi.has_clean_callable())
+        self.assertEqual(fields, {})
+
+    def test_recursive_model_child_access_is_kind_checked(self):
+        abi = clean_callable_storage_abi_for_type(HirListType(inner=CALLABLE_INT))
+
+        self.assertIsNotNone(abi)
+        self.assertEqual(abi.child("list").describe(), "callable(clean)")
+        self.assertIsNone(abi.child("dict_value"))
+        self.assertIsNone(clean_callable_storage_abi_for_type(CALLABLE_INT).child("callable"))
+
+    def test_recursive_model_indexed_child_access_is_kind_checked(self):
+        typ = HirTupleType(elements=[CALLABLE_INT, INT64, HirListType(inner=CALLABLE_INT)])
+        abi = clean_callable_storage_abi_for_type(typ)
+
+        self.assertIsNotNone(abi)
+        self.assertEqual(
+            [child.describe() if child is not None else None for child in abi.children_for("tuple")],
+            ["callable(clean)", None, "list(callable(clean))"],
+        )
+        self.assertEqual(abi.child_at("tuple", 0).describe(), "callable(clean)")
+        self.assertIsNone(abi.child_at("tuple", 1))
+        self.assertEqual(abi.child_at("tuple", 2).describe(), "list(callable(clean))")
+        self.assertIsNone(abi.child_at("tuple", -1))
+        self.assertIsNone(abi.child_at("tuple", 3))
+        self.assertEqual(abi.children_for("variant"), ())
+        self.assertIsNone(abi.child_at("variant", 0))
+
     def test_model_ignores_types_without_callable_storage(self):
         typ = HirListType(inner=HirTupleType(elements=[INT64]))
 
@@ -210,6 +251,90 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertEqual(list_elem.ref_inner_callable_abi, "clean")
         self.assertEqual(dict_value.ref_inner_callable_abi, "clean")
         self.assertEqual(set_elem.ref_inner_callable_abi, "clean")
+
+    def test_mir_container_child_projection_applies_ref_inner_callable_storage_metadata(self):
+        lowerer = MirLowerer()
+        nested_dict = HirDictType(
+            key=INT64,
+            value=HirDictType(key=INT64, value=CALLABLE_INT),
+        )
+        ref_nested_dict = HirRefType(inner=nested_dict)
+        cref_nested_dict = HirCrefType(inner=nested_dict)
+
+        list_type = HirListType(inner=ref_nested_dict)
+        list_var = MirVar(name="%list", type=list_type)
+        list_var.callable_storage_abi = clean_callable_storage_abi_for_type(list_type)
+        list_elem = MirVar(name="%list_elem", type=ref_nested_dict)
+        lowerer._apply_projected_callable_storage_metadata(
+            list_elem,
+            ref_nested_dict,
+            lowerer._project_list_element_callable_metadata(list_var),
+        )
+
+        dict_type = HirDictType(key=INT64, value=cref_nested_dict)
+        dict_var = MirVar(name="%dict", type=dict_type)
+        dict_var.callable_storage_abi = clean_callable_storage_abi_for_type(dict_type)
+        dict_value = MirVar(name="%dict_value", type=cref_nested_dict)
+        lowerer._apply_projected_callable_storage_metadata(
+            dict_value,
+            cref_nested_dict,
+            lowerer._project_dict_value_callable_metadata(dict_var),
+        )
+
+        self.assertEqual(
+            list_elem.callable_storage_abi.describe(),
+            "ref(dict_value(dict_value(callable(clean))))",
+        )
+        self.assertEqual(
+            list_elem.ref_inner_callable_storage_abi.describe(),
+            "dict_value(dict_value(callable(clean)))",
+        )
+        self.assertEqual(
+            dict_value.callable_storage_abi.describe(),
+            "ref(dict_value(dict_value(callable(clean))))",
+        )
+        self.assertEqual(
+            dict_value.ref_inner_callable_storage_abi.describe(),
+            "dict_value(dict_value(callable(clean)))",
+        )
+
+    def test_mir_tuple_array_child_projection_applies_ref_inner_callable_storage_metadata(self):
+        lowerer = MirLowerer()
+        nested_dict = HirDictType(
+            key=INT64,
+            value=HirDictType(key=INT64, value=CALLABLE_INT),
+        )
+        ref_nested_dict = HirRefType(inner=nested_dict)
+
+        tuple_type = HirTupleType(elements=[ref_nested_dict, INT64])
+        tuple_var = MirVar(name="%tuple", type=tuple_type)
+        tuple_var.callable_storage_abi = clean_callable_storage_abi_for_type(tuple_type)
+        tuple_elem = MirVar(name="%tuple_elem", type=ref_nested_dict)
+        lowerer._apply_projected_callable_storage_metadata(
+            tuple_elem,
+            ref_nested_dict,
+            lowerer._project_tuple_element_callable_metadata(tuple_var, 0),
+        )
+
+        array_type = HirArrayType(inner=ref_nested_dict, size=1)
+        array_var = MirVar(name="%array", type=array_type)
+        array_var.callable_storage_abi = clean_callable_storage_abi_for_type(array_type)
+        array_elem = MirVar(name="%array_elem", type=ref_nested_dict)
+        lowerer._apply_array_element_callable_storage_metadata(
+            array_elem,
+            ref_nested_dict,
+            array_var,
+        )
+
+        for child in (tuple_elem, array_elem):
+            self.assertEqual(
+                child.callable_storage_abi.describe(),
+                "ref(dict_value(dict_value(callable(clean))))",
+            )
+            self.assertEqual(
+                child.ref_inner_callable_storage_abi.describe(),
+                "dict_value(dict_value(callable(clean)))",
+            )
 
     def test_dict_items_tuple_preserves_value_ref_inner_callable_metadata(self):
         lowerer = MirLowerer()
@@ -881,6 +1006,81 @@ class CallableStorageAbiTests(unittest.TestCase):
         )
 
         self.assertEqual(field_load.callable_storage_abi.describe(), "array(tuple(callable(clean)))")
+
+    def test_class_ref_array_field_load_applies_ref_inner_recursive_storage_metadata(self):
+        element_type = HirTupleType(elements=[CALLABLE_INT])
+        array_type = HirArrayType(inner=element_type, size=1)
+        storage_type = HirRefType(inner=array_type)
+        box_type = HirUnresolvedType(name="Box")
+        field_decl = HirVarDecl(name="values", type_annotation=storage_type)
+        field_decl.resolved_type = storage_type
+        self_param = HirParam(name="self", type_annotation=box_type)
+        self_ref = HirNameRef(name="self", resolved_def=self_param)
+        self_ref.resolved_type = box_type
+        attr = HirAttr(obj=self_ref, name="values")
+        attr.resolved_type = storage_type
+        method = HirFunction(
+            name="get",
+            params=[self_param],
+            return_type=storage_type,
+            body=[HirReturn(value=attr)],
+        )
+        cls = HirClass(name="Box", members=[field_decl, method])
+        cls._direct_field_types = {"values": storage_type}
+        cls._field_types = {"values": storage_type}
+        module = HirModule(name="case", declarations=[cls])
+
+        mir = MirLowerer().lower_module(module)
+        field_storage_abis = getattr(cls, "_clean_callable_field_storage_abis", {})
+        self.assertEqual(
+            field_storage_abis["values"].describe(),
+            "ref(array(tuple(callable(clean))))",
+        )
+        get_func = next(item for item in mir.functions if item.name == "Box__get")
+        field_load = next(
+            instr.dest
+            for block in get_func.blocks.values()
+            for instr in block.instructions
+            if instr.opcode == Opcode.LOAD
+            and instr.dest is not None
+            and getattr(instr.dest, "callable_storage_abi", None) is not None
+        )
+
+        self.assertEqual(field_load.callable_storage_abi.describe(), "ref(array(tuple(callable(clean))))")
+        self.assertIsNotNone(field_load.ref_inner_callable_storage_abi)
+        self.assertEqual(field_load.ref_inner_callable_storage_abi.describe(), "array(tuple(callable(clean)))")
+
+    def test_class_ref_array_field_return_marks_ref_inner_recursive_storage_metadata(self):
+        element_type = HirTupleType(elements=[CALLABLE_INT])
+        array_type = HirArrayType(inner=element_type, size=1)
+        storage_type = HirRefType(inner=array_type)
+        box_type = HirUnresolvedType(name="Box")
+        field_decl = HirVarDecl(name="values", type_annotation=storage_type)
+        field_decl.resolved_type = storage_type
+        self_param = HirParam(name="self", type_annotation=box_type)
+        self_ref = HirNameRef(name="self", resolved_def=self_param)
+        self_ref.resolved_type = box_type
+        attr = HirAttr(obj=self_ref, name="values")
+        attr.resolved_type = storage_type
+        method = HirFunction(
+            name="get",
+            params=[self_param],
+            return_type=storage_type,
+            body=[HirReturn(value=attr)],
+        )
+        cls = HirClass(name="Box", members=[field_decl, method])
+        cls._direct_field_types = {"values": storage_type}
+        cls._field_types = {"values": storage_type}
+        module = HirModule(name="case", declarations=[cls])
+
+        mir = MirLowerer().lower_module(module)
+        get_func = next(item for item in mir.functions if item.name == "Box__get")
+
+        self.assertIsNotNone(get_func.return_ref_inner_callable_storage_abi)
+        self.assertEqual(
+            get_func.return_ref_inner_callable_storage_abi.describe(),
+            "array(tuple(callable(clean)))",
+        )
 
     def test_class_field_legacy_maps_are_projected_from_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[CALLABLE_INT])
@@ -1940,6 +2140,20 @@ class CallableStorageAbiTests(unittest.TestCase):
                 instr.dest.callable_storage_abi.describe(),
                 "tuple(tuple(callable(clean)))",
             )
+        iterator_cleanup = next(
+            instr
+            for block in handle.blocks.values()
+            for instr in block.instructions
+            if instr.opcode == Opcode.ITERATOR_FREE
+        )
+        self.assertEqual(
+            iterator_cleanup.rhs.value["callable_storage_abi"].describe(),
+            "dict_value(tuple(tuple(callable(clean))))",
+        )
+        self.assertEqual(
+            iterator_cleanup.rhs.value["value_tuple_elem_tuple_elem_callable_abis"],
+            (("clean",),),
+        )
 
     def test_saved_list_iterator_lowering_propagates_recursive_storage_metadata(self):
         tuple_child = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
@@ -2003,6 +2217,20 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertEqual(
             value_load.dest.callable_storage_abi.describe(),
             "tuple(tuple(callable(clean)))",
+        )
+        iterator_cleanup = next(
+            instr
+            for block in handle.blocks.values()
+            for instr in block.instructions
+            if instr.opcode == Opcode.ITERATOR_FREE
+        )
+        self.assertEqual(
+            iterator_cleanup.rhs.value["callable_storage_abi"].describe(),
+            "list(tuple(tuple(callable(clean))))",
+        )
+        self.assertEqual(
+            iterator_cleanup.rhs.value["elem_tuple_elem_tuple_elem_callable_abis"],
+            (("clean",),),
         )
 
     def test_saved_set_iterator_lowering_propagates_recursive_storage_metadata(self):
@@ -3205,6 +3433,44 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", clean_layout)
         self.assertIn("i64 (i8*, i64)*", clean_layout)
 
+    def test_codegen_param_type_rejects_unnamed_callable_abi_selection(self):
+        codegen = LLVMCodeGen("param_type_rejects_unnamed_callable_abi")
+
+        with self.assertRaisesRegex(TypeError, "explicit named callable ABI helper"):
+            codegen._llvm_param_type(CALLABLE_INT)
+
+        self.assertIn("i64 (i8*, i64)*", str(codegen._llvm_clean_callable_type(CALLABLE_INT)))
+        self.assertIn("i64 (i8*, i64,", str(codegen._llvm_legacy_callable_type(CALLABLE_INT)))
+
+    def test_codegen_mir_callable_var_requires_clean_metadata(self):
+        codegen = LLVMCodeGen("mir_callable_var_requires_clean_metadata")
+        legacy_var = MirVar(name="%callback", type=CALLABLE_INT)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for MIR callable value layout"):
+            codegen._llvm_type_for_mir_var(legacy_var)
+
+        clean_var = MirVar(name="%clean_callback", type=CALLABLE_INT)
+        clean_var.callable_storage_abi = clean_callable_storage_abi_for_type(CALLABLE_INT)
+
+        self.assertEqual(
+            str(codegen._llvm_type_for_mir_var(clean_var)),
+            str(codegen._llvm_clean_callable_type(CALLABLE_INT)),
+        )
+
+    def test_codegen_global_callable_requires_clean_metadata(self):
+        codegen = LLVMCodeGen("global_callable_requires_clean_metadata")
+        legacy_global = MirGlobalVar(name="callback", symbol="@callback", type=CALLABLE_INT)
+
+        with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for global callable declaration"):
+            codegen._declare_global_var(legacy_global)
+
+        clean_global = MirGlobalVar(name="clean_callback", symbol="@clean_callback", type=CALLABLE_INT)
+        clean_global.callable_storage_abi = clean_callable_storage_abi_for_type(CALLABLE_INT)
+        codegen._declare_global_var(clean_global)
+
+        storage = codegen._var_cache["@clean_callback"]
+        self.assertEqual(str(storage.type.pointee), str(codegen._llvm_clean_callable_type(CALLABLE_INT)))
+
     def test_function_return_set_propagates_recursive_storage_metadata(self):
         tuple_child = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
         set_type = HirSetType(inner=tuple_child)
@@ -4028,6 +4294,18 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertIn("i64 (i8*, i64)*", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
 
+    def test_codegen_global_callable_uses_recursive_storage_metadata(self):
+        abi = clean_callable_storage_abi_for_type(CALLABLE_INT)
+        global_var = MirGlobalVar(name="callback", symbol="@callback", type=CALLABLE_INT)
+        global_var.callable_storage_abi = abi
+        codegen = LLVMCodeGen("global_callable_recursive_layout")
+
+        codegen._declare_global_var(global_var)
+
+        storage = codegen._var_cache["@callback"]
+        self.assertEqual(str(storage.type.pointee), str(codegen._llvm_clean_callable_type(CALLABLE_INT)))
+        self.assertNotIn("__cy_legacy_exc_state", str(codegen._llvm_module))
+
     def test_module_global_variant_records_recursive_storage_metadata(self):
         tuple_child = HirTupleType(elements=[CALLABLE_INT])
         variant_type = HirVariantType(members=[tuple_child, INT64])
@@ -4121,6 +4399,20 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", clean_layout)
         self.assertIn("i64 (i8*, i64)*", clean_layout)
 
+    def test_codegen_list_array_element_layout_uses_recursive_storage_metadata(self):
+        tuple_type = HirTupleType(elements=[CALLABLE_INT])
+        array_type = HirArrayType(inner=tuple_type, size=1)
+        list_type = HirListType(inner=array_type)
+        abi = clean_callable_storage_abi_for_type(list_type)
+        codegen = LLVMCodeGen("list_array_recursive_layout")
+
+        legacy_layout = str(codegen._llvm_list_elem_type(array_type))
+        clean_layout = str(codegen._llvm_list_elem_type(array_type, callable_storage_abi=abi.children[0]))
+
+        self.assertIn("{i8*, i64}", legacy_layout)
+        self.assertNotIn("{i8*, i64}", clean_layout)
+        self.assertIn("i64 (i8*, i64)*", clean_layout)
+
     def test_codegen_dict_value_layout_uses_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
         dict_type = HirDictType(key=INT64, value=tuple_type)
@@ -4132,6 +4424,20 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         self.assertIn("{i64, {i64, {i8*, i64}, i8*}}*", legacy_layout)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", clean_layout)
+        self.assertIn("i64 (i8*, i64)*", clean_layout)
+
+    def test_codegen_dict_array_value_layout_uses_recursive_storage_metadata(self):
+        tuple_type = HirTupleType(elements=[CALLABLE_INT])
+        array_type = HirArrayType(inner=tuple_type, size=1)
+        dict_type = HirDictType(key=INT64, value=array_type)
+        abi = clean_callable_storage_abi_for_type(dict_type)
+        codegen = LLVMCodeGen("dict_array_recursive_layout")
+
+        legacy_layout = str(codegen._llvm_dict_value_type(array_type))
+        clean_layout = str(codegen._llvm_dict_value_type(array_type, callable_storage_abi=abi.children[0]))
+
+        self.assertIn("{i8*, i64}", legacy_layout)
+        self.assertNotIn("{i8*, i64}", clean_layout)
         self.assertIn("i64 (i8*, i64)*", clean_layout)
 
     def test_codegen_list_instr_projects_recursive_storage_to_projected_fields(self):
@@ -4339,6 +4645,19 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", clean_layout)
         self.assertIn("i64 (i8*, i64)*", clean_layout)
 
+    def test_codegen_set_array_element_layout_uses_recursive_storage_metadata(self):
+        array_type = HirArrayType(inner=HirTupleType(elements=[CALLABLE_INT]), size=1)
+        set_type = HirSetType(inner=array_type)
+        abi = clean_callable_storage_abi_for_type(set_type)
+        codegen = LLVMCodeGen("set_array_recursive_layout")
+
+        legacy_layout = str(codegen._llvm_set_elem_type(array_type))
+        clean_layout = str(codegen._llvm_set_elem_type(array_type, callable_storage_abi=abi.children[0]))
+
+        self.assertIn("{i64, {i8*, i64}, i8*}", legacy_layout)
+        self.assertNotIn("{i64, {i8*, i64}, i8*}", clean_layout)
+        self.assertIn("i64 (i8*, i64)*", clean_layout)
+
     def test_codegen_set_element_addr_preserves_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
         set_type = HirSetType(inner=tuple_type)
@@ -4445,6 +4764,28 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertFalse(isinstance(dtor_fn, ll.Constant))
         self.assertIn("i64 (i8*, i64)*", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
+
+    def test_codegen_set_copy_array_element_uses_recursive_storage_metadata(self):
+        array_type = HirArrayType(inner=HirTupleType(elements=[CALLABLE_INT]), size=1)
+        set_type = HirSetType(inner=array_type)
+        abi = clean_callable_storage_abi_for_type(set_type)
+        codegen = LLVMCodeGen("set_array_child_retain")
+        self._declare_cleanup_externs(codegen)
+        fn_type = ll.FunctionType(codegen._void, [])
+        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        block = fn.append_basic_block("entry")
+        codegen._builder = ll.IRBuilder(block)
+        source = ll.Constant(ll.PointerType(codegen._int8), None)
+
+        codegen._emit_set_copy_value(source, set_type, "set_copy", callable_storage_abi=abi.children[0])
+        if not codegen._builder.block.is_terminated:
+            codegen._builder.ret_void()
+        ir = str(codegen._llvm_module)
+
+        self.assertIn("i64 (i8*, i64)*", ir)
+        self.assertIn("__cy_array_dtor_", ir)
+        self.assertIn("cy_set_create", ir)
+        self.assertNotIn("{i64, {i8*, i64}, i8*}", ir)
 
     def test_codegen_list_set_child_retain_uses_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
@@ -4560,6 +4901,30 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         self.assertIsNotNone(dtor)
         self.assertEqual(seen_cleanup_abis.count("tuple(callable(clean))"), 2)
+
+    def test_codegen_cleanup_wrapper_key_prefers_recursive_storage_metadata(self):
+        tuple_type = HirTupleType(elements=[CALLABLE_INT])
+        list_type = HirListType(inner=tuple_type)
+        tuple_abi = clean_callable_storage_abi_for_type(tuple_type)
+        list_abi = clean_callable_storage_abi_for_type(list_type)
+        codegen = LLVMCodeGen("cleanup_wrapper_key_prefers_recursive_metadata")
+        self._declare_cleanup_externs(codegen)
+
+        list_dtor = codegen._cleanup_fn_for_type(list_type, callable_storage_abi=list_abi)
+        stale_list_dtor = codegen._cleanup_fn_for_type(
+            list_type,
+            callable_storage_abi=list_abi,
+            tuple_elem_callable_abis=(None,),
+        )
+        tuple_dtor = codegen._cleanup_fn_for_type(tuple_type, callable_storage_abi=tuple_abi)
+        stale_tuple_dtor = codegen._cleanup_fn_for_type(
+            tuple_type,
+            callable_storage_abi=tuple_abi,
+            tuple_elem_callable_abis=(None,),
+        )
+
+        self.assertIs(stale_list_dtor, list_dtor)
+        self.assertIs(stale_tuple_dtor, tuple_dtor)
 
     def test_codegen_list_cleanup_uses_legacy_tuple_list_metadata(self):
         tuple_type = HirTupleType(elements=[HirListType(inner=CALLABLE_INT)])
@@ -4687,6 +5052,36 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertIn("cy_alloc", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
 
+    def test_mir_variant_return_copy_carries_recursive_storage_metadata(self):
+        tuple_type = HirTupleType(elements=[HirListType(inner=CALLABLE_INT)])
+        variant_type = HirVariantType(members=[tuple_type, INT64])
+        value_ref = HirNameRef(name="value")
+        value_ref.resolved_type = variant_type
+        func = HirFunction(
+            name="handle",
+            params=[HirParam(name="value", type_annotation=variant_type)],
+            return_type=variant_type,
+            body=[HirReturn(value=value_ref)],
+        )
+
+        mir = MirLowerer().lower_module(HirModule(name="case", declarations=[func]))
+        handle = next(item for item in mir.functions if item.name == "handle")
+        variant_copy = next(
+            instr
+            for block in handle.blocks.values()
+            for instr in block.instructions
+            if instr.opcode == Opcode.VARIANT_COPY
+        )
+        payload_abi = variant_copy.rhs.value.get("callable_storage_abi")
+
+        self.assertIsNotNone(payload_abi)
+        self.assertEqual(payload_abi.describe(), "variant(tuple(list(callable(clean))), none)")
+        self.assertIsNotNone(variant_copy.dest.callable_storage_abi)
+        self.assertEqual(
+            variant_copy.dest.callable_storage_abi.describe(),
+            "variant(tuple(list(callable(clean))), none)",
+        )
+
     def test_codegen_nested_variant_destroy_uses_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirListType(inner=CALLABLE_INT)])
         inner_variant = HirVariantType(members=[tuple_type, INT64])
@@ -4796,6 +5191,41 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertIn('bitcast i8* %"raw" to {i64, [16 x i8]}*', ir)
         self.assertIn("{{{i64 (i8*, i64)*, i8*}}}*", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
+
+    def test_codegen_variant_runtime_lifecycle_wrapper_key_includes_member_abi(self):
+        tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
+        list_type = HirListType(inner=CALLABLE_INT)
+        variant_type = HirVariantType(members=[tuple_type, list_type])
+        tuple_member_abi = clean_callable_storage_abi_for_type(tuple_type)
+        list_member_abi = clean_callable_storage_abi_for_type(list_type)
+        codegen = LLVMCodeGen("variant_runtime_lifecycle_wrapper_key")
+        self._declare_cleanup_externs(codegen)
+
+        tuple_hash, tuple_eq, tuple_dtor = codegen._hash_lifecycle_callbacks_for_type(
+            variant_type,
+            callable_storage_abi=CallableStorageAbi.variant((tuple_member_abi, None)),
+        )
+        list_hash, list_eq, list_dtor = codegen._hash_lifecycle_callbacks_for_type(
+            variant_type,
+            callable_storage_abi=CallableStorageAbi.variant((None, list_member_abi)),
+        )
+        same_tuple_hash, same_tuple_eq, same_tuple_dtor = codegen._hash_lifecycle_callbacks_for_type(
+            variant_type,
+            callable_storage_abi=CallableStorageAbi.variant((tuple_member_abi, None)),
+        )
+
+        self.assertIs(tuple_hash, same_tuple_hash)
+        self.assertIs(tuple_eq, same_tuple_eq)
+        self.assertIs(tuple_dtor, same_tuple_dtor)
+        self.assertIsNot(tuple_hash, list_hash)
+        self.assertIsNot(tuple_eq, list_eq)
+        self.assertIsNot(tuple_dtor, list_dtor)
+        self.assertRegex(tuple_hash.name, r"^__cy_hash_variant_clean_[0-9a-f]{16}_.+_[0-9a-f]{16}$")
+        self.assertRegex(tuple_eq.name, r"^__cy_eq_variant_clean_[0-9a-f]{16}_.+_[0-9a-f]{16}$")
+        self.assertRegex(tuple_dtor.name, r"^__cy_dtor_variant_clean_[0-9a-f]{16}_.+_[0-9a-f]{16}$")
+        self.assertRegex(list_hash.name, r"^__cy_hash_variant_clean_[0-9a-f]{16}_.+_[0-9a-f]{16}$")
+        self.assertRegex(list_eq.name, r"^__cy_eq_variant_clean_[0-9a-f]{16}_.+_[0-9a-f]{16}$")
+        self.assertRegex(list_dtor.name, r"^__cy_dtor_variant_clean_[0-9a-f]{16}_.+_[0-9a-f]{16}$")
 
     def test_codegen_dict_variant_value_copy_uses_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirListType(inner=CALLABLE_INT)])
@@ -4956,6 +5386,79 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertIn("variant_destroy_member_0", ir)
         self.assertIn("i64 (i8*, i64)*", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
+
+    def test_codegen_closure_lifecycle_helper_key_includes_capture_layout(self):
+        tuple_type = HirTupleType(elements=[CALLABLE_INT])
+        list_type = HirListType(inner=CALLABLE_INT)
+        variant_type = HirVariantType(members=[tuple_type, list_type])
+        clean_abi = clean_callable_storage_abi_for_type(variant_type)
+        codegen = LLVMCodeGen("closure_lifecycle_layout_key")
+        self._declare_cleanup_externs(codegen)
+
+        def lifecycle_helpers(storage_abi):
+            source = MirVar(name="%value", type=variant_type)
+            if storage_abi is not None:
+                source.callable_storage_abi = storage_abi
+            captured = HirVarDecl(name="value", type_annotation=variant_type, initializer=None)
+            captured.resolved_type = variant_type
+            func = HirFunction(name="capture_same_name", params=[], return_type=INT64, body=[])
+            func.captured_vars = [captured]
+            func.captured_by_ref = []
+            codegen._record_closure_capture_abi_metadata(func, [source])
+            capture_types = codegen._closure_capture_types(func)
+            return (
+                codegen._closure_capture_copy_fn(func, capture_types),
+                codegen._closure_capture_release_fn(func, capture_types),
+            )
+
+        clean_copy, clean_release = lifecycle_helpers(clean_abi)
+        legacy_copy, legacy_release = lifecycle_helpers(None)
+        clean_copy_again, clean_release_again = lifecycle_helpers(clean_abi)
+
+        self.assertIs(clean_copy, clean_copy_again)
+        self.assertIs(clean_release, clean_release_again)
+        self.assertIsNot(clean_copy, legacy_copy)
+        self.assertIsNot(clean_release, legacy_release)
+        self.assertTrue(clean_copy.name.startswith("__cy_closure_copy_capture_same_name_"))
+        self.assertTrue(clean_release.name.startswith("__cy_closure_release_capture_same_name_"))
+        self.assertRegex(clean_copy.name, r"^__cy_closure_copy_capture_same_name_[0-9a-f]{16}$")
+        self.assertRegex(clean_release.name, r"^__cy_closure_release_capture_same_name_[0-9a-f]{16}$")
+
+    def test_codegen_callable_clean_thunk_key_includes_capture_layout(self):
+        tuple_type = HirTupleType(elements=[CALLABLE_INT])
+        list_type = HirListType(inner=CALLABLE_INT)
+        variant_type = HirVariantType(members=[tuple_type, list_type])
+        variant_abi = clean_callable_storage_abi_for_type(variant_type)
+        codegen = LLVMCodeGen("callable_clean_thunk_capture_layout_key")
+        fn_type = ll.FunctionType(codegen._int64, [ll.PointerType(codegen._int8)])
+        real_fn = ll.Function(codegen._llvm_module, fn_type, name="capture_same_name_target")
+        codegen._func_cache["capture_same_name_target"] = real_fn
+        callable_type = HirFuncType(params=[], return_type=INT64)
+
+        def clean_thunk(storage_abi):
+            ref_type = HirRefType(inner=variant_type)
+            source = MirVar(name="%value_addr", type=ref_type)
+            if storage_abi is not None:
+                source.ref_inner_callable_storage_abi = storage_abi
+            captured = HirVarDecl(name="value", type_annotation=variant_type, initializer=None)
+            captured.resolved_type = variant_type
+            func = HirFunction(name="capture_same_name_target", params=[], return_type=INT64, body=[])
+            func.captured_vars = [captured]
+            func.captured_by_ref = [captured]
+            codegen._record_closure_capture_abi_metadata(func, [source])
+            return codegen._callable_clean_thunk("capture_same_name_target", func, callable_type)
+
+        recursive_thunk = clean_thunk(variant_abi)
+        legacy_layout_thunk = clean_thunk(None)
+        recursive_thunk_again = clean_thunk(variant_abi)
+
+        self.assertIs(recursive_thunk, recursive_thunk_again)
+        self.assertIsNot(recursive_thunk, legacy_layout_thunk)
+        self.assertTrue(recursive_thunk.name.startswith("__cy_callable_clean_thunk_capture_same_name_target_"))
+        self.assertRegex(
+            recursive_thunk.name,
+            r"^__cy_callable_clean_thunk_capture_same_name_target_[0-9a-f]{16}_[0-9a-f]{16}$",
+        )
 
     def test_codegen_closure_by_ref_variant_capture_uses_recursive_pointee_layout(self):
         tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
@@ -5386,6 +5889,31 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertIn("__cy_tuple_dtor_", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
 
+    def test_codegen_tuple_copy_array_child_uses_recursive_storage_metadata(self):
+        tuple_child = HirTupleType(elements=[CALLABLE_INT])
+        array_type = HirArrayType(inner=tuple_child, size=1)
+        tuple_type = HirTupleType(elements=[array_type])
+        abi = clean_callable_storage_abi_for_type(tuple_type)
+        seen: list[str | None] = []
+
+        class RecordingCodeGen(LLVMCodeGen):
+            def _retain_array_for_value_boundary(self, value, array_type, source_var=None, **kwargs):
+                storage_abi = kwargs.get("callable_storage_abi")
+                seen.append(storage_abi.describe() if storage_abi is not None else None)
+                return value
+
+        codegen = RecordingCodeGen("tuple_copy_array_child")
+        llvm_tuple_type = codegen._llvm_type_for_callable_storage_abi(tuple_type, abi)
+        fn_type = ll.FunctionType(llvm_tuple_type, [llvm_tuple_type])
+        fn = ll.Function(codegen._llvm_module, fn_type, "copy")
+        block = fn.append_basic_block("entry")
+        codegen._builder = ll.IRBuilder(block)
+
+        copied = codegen._emit_tuple_copy_value(fn.args[0], tuple_type, callable_storage_abi=abi)
+        codegen._builder.ret(copied)
+
+        self.assertIn("array(tuple(callable(clean)))", seen)
+
     def test_codegen_store_set_uses_target_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
         set_type = HirSetType(inner=tuple_type)
@@ -5421,10 +5949,12 @@ class CallableStorageAbiTests(unittest.TestCase):
         tuple_child = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
         list_type = HirListType(inner=tuple_child)
         dict_type = HirDictType(key=INT64, value=tuple_child)
+        array_type = HirArrayType(inner=tuple_child, size=1)
         tuple_type = HirTupleType(elements=[CALLABLE_INT])
         variant_type = HirVariantType(members=[tuple_type, INT64])
         list_abi = clean_callable_storage_abi_for_type(list_type)
         dict_abi = clean_callable_storage_abi_for_type(dict_type)
+        array_abi = clean_callable_storage_abi_for_type(array_type)
         tuple_abi = clean_callable_storage_abi_for_type(tuple_type)
         variant_abi = clean_callable_storage_abi_for_type(variant_type)
         seen: list[tuple[str, str | None]] = []
@@ -5439,6 +5969,11 @@ class CallableStorageAbiTests(unittest.TestCase):
                 abi = kwargs.get("callable_storage_abi")
                 seen.append(("dict", abi.describe() if abi is not None else None))
                 return dict_ptr
+
+            def _retain_array_for_value_boundary(self, value, array_type, source_var=None, **kwargs):
+                abi = kwargs.get("callable_storage_abi")
+                seen.append(("array", abi.describe() if abi is not None else None))
+                return value
 
             def _emit_tuple_copy_value(self, tuple_value, tuple_type, **kwargs):
                 abi = kwargs.get("callable_storage_abi")
@@ -5464,6 +5999,12 @@ class CallableStorageAbiTests(unittest.TestCase):
         for label, value_type, target_abi, llvm_value in (
             ("list", list_type, list_abi, ll.Constant(ll.PointerType(codegen._int8), None)),
             ("dict", dict_type, dict_abi, ll.Constant(ll.PointerType(codegen._int8), None)),
+            (
+                "array",
+                array_type,
+                array_abi,
+                ll.Constant(codegen._llvm_type_for_callable_storage_abi(array_type, array_abi), None),
+            ),
             (
                 "tuple",
                 tuple_type,
@@ -5492,6 +6033,7 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         self.assertIn(("list", "tuple(tuple(callable(clean)))"), seen)
         self.assertIn(("dict", "tuple(tuple(callable(clean)))"), seen)
+        self.assertIn(("array", "array(tuple(tuple(callable(clean))))"), seen)
         self.assertIn(("tuple", "tuple(callable(clean))"), seen)
         self.assertIn(("variant", "('tuple(callable(clean))', None)"), seen)
 
@@ -5654,6 +6196,87 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", clean_layout)
         self.assertIn("i64 (i8*, i64)*", clean_layout)
 
+    def test_codegen_vref_method_matching_uses_resolved_param_type(self):
+        tuple_type = HirTupleType(elements=[CALLABLE_INT])
+        interface_param = HirParam(name="values")
+        interface_param.resolved_type = tuple_type
+        runtime_param = HirParam(name="values")
+        runtime_param.resolved_type = tuple_type
+        interface_method = HirFunction(
+            name="run",
+            params=[HirParam(name="self", type_annotation=INT64), interface_param],
+            return_type=INT64,
+            body=[],
+        )
+        runtime_method = HirFunction(
+            name="run",
+            params=[HirParam(name="self", type_annotation=INT64), runtime_param],
+            return_type=INT64,
+            body=[],
+        )
+        codegen = LLVMCodeGen("vref_resolved_param_matching")
+
+        self.assertEqual(
+            codegen._vref_interface_slot_key(interface_method),
+            ("run", "ref", (repr(tuple_type),), repr(INT64)),
+        )
+        self.assertTrue(codegen._method_accepts_interface_call(runtime_method, interface_method))
+        self.assertTrue(codegen._vref_runtime_method_can_replace_slot_instance(runtime_method, interface_method))
+
+    def test_codegen_vref_overloaded_symbol_key_uses_slot_identity(self):
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        first_method = HirFunction(
+            name="value",
+            params=[HirParam(name="self", type_annotation=INT64), HirParam(name="x", type_annotation=INT64)],
+            return_type=INT64,
+            body=[],
+        )
+        first_method.is_interface_abi = True
+        second_method = HirFunction(
+            name="value__ov1",
+            params=[HirParam(name="self", type_annotation=INT64), HirParam(name="x", type_annotation=bool_type)],
+            return_type=INT64,
+            body=[],
+        )
+        second_method.source_name = "value"
+        second_method.is_interface_abi = True
+        single_method = HirFunction(
+            name="count",
+            params=[HirParam(name="self", type_annotation=INT64)],
+            return_type=INT64,
+            body=[],
+        )
+        single_method.is_interface_abi = True
+        cls = HirClass(name="Runner", members=[first_method, second_method, single_method])
+        codegen = LLVMCodeGen("vref_overloaded_symbol_key")
+        codegen._hir_class_map = {"Runner": cls}
+
+        first_key = codegen._vref_symbol_slot_key(first_method)
+        second_key = codegen._vref_symbol_slot_key(second_method)
+
+        self.assertIsNotNone(first_key)
+        self.assertIsNotNone(second_key)
+        self.assertNotEqual(first_key, second_key)
+        self.assertIsNone(codegen._vref_symbol_slot_key(single_method))
+
+    def test_codegen_vref_wrapper_signature_uses_resolved_param_type(self):
+        tuple_type = HirTupleType(elements=[CALLABLE_INT])
+        values_param = HirParam(name="values")
+        values_param.resolved_type = tuple_type
+        method = HirFunction(
+            name="run",
+            params=[HirParam(name="self", type_annotation=INT64), values_param],
+            return_type=INT64,
+            body=[],
+        )
+        method._vref_clean_callable_param_indices = {1}
+        codegen = LLVMCodeGen("vref_resolved_param_signature")
+
+        wrapper_type = codegen._vref_clean_wrapper_function_type(method)
+
+        self.assertIn("i64 (i8*, i64)*", str(wrapper_type))
+        self.assertNotIn("{i8*, i64}", str(wrapper_type))
+
     def test_dynamic_dispatch_array_param_marks_clean_callable_storage(self):
         tuple_child = HirTupleType(elements=[CALLABLE_INT])
         array_type = HirArrayType(inner=tuple_child, size=1)
@@ -5730,6 +6353,48 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertIn("{i64, {i64, {i8*, i64}, i8*}}*", legacy_layout)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", clean_layout)
         self.assertIn("i64 (i8*, i64)*", clean_layout)
+
+    def test_codegen_type_object_static_param_consumes_recursive_storage_metadata(self):
+        tuple_type = HirTupleType(elements=[HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])])
+        abi = clean_callable_storage_abi_for_type(tuple_type)
+        codegen = LLVMCodeGen("type_object_param_storage_recursive")
+
+        clean_layout = str(codegen._llvm_type_object_static_param_type(tuple_type, None, abi))
+
+        self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", clean_layout)
+        self.assertIn("i64 (i8*, i64)*", clean_layout)
+
+    def test_mir_type_object_arg_storage_metadata_records_recursive_abi(self):
+        tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
+        lowerer = MirLowerer()
+
+        metadata = lowerer._type_object_clean_callable_storage_abis_for_args(
+            (tuple_type, INT64),
+            {0},
+        )
+
+        self.assertIsNotNone(metadata[0])
+        self.assertEqual(metadata[0].describe(), "tuple(tuple(callable(clean)))")
+        self.assertIsNone(metadata[1])
+
+    def test_mir_type_object_constructor_arg_key_uses_recursive_storage_metadata(self):
+        tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
+        abi = clean_callable_storage_abi_for_type(tuple_type)
+        entry = MirTypeObjectConstructorEntry(
+            actual_type_id=1,
+            result_index=0,
+            arg_types=(tuple_type, INT64),
+            arg_callable_abis=("clean", None),
+            arg_callable_storage_abis=(abi, None),
+        )
+        lowerer = MirLowerer()
+
+        key_items = lowerer._type_object_constructor_arg_key_items(entry)
+        storage_key = type_object_constructor_argument_key(key_items)
+        legacy_key = type_object_constructor_argument_key(tuple(zip(entry.arg_types, entry.arg_callable_abis)))
+
+        self.assertEqual(key_items[0][1], "tuple(tuple(callable(clean)))")
+        self.assertNotEqual(storage_key, legacy_key)
 
     def test_codegen_type_object_static_variant_return_uses_recursive_storage_metadata(self):
         tuple_child = HirTupleType(elements=[CALLABLE_INT])

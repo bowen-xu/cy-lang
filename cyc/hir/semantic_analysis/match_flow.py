@@ -33,24 +33,30 @@ class MatchFlowInferenceMixin:
         self._infer_expr(stmt.subject)
         stmt.subject_type = stmt.subject.resolved_type
         incoming = self._flow_snapshot()
-        fallthrough_states: list[tuple[set[str], set[str], set[str]]] = []
+        fallthrough_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
         has_wildcard = False
 
         for case in stmt.cases:
-            self._infer_match_case_pattern(stmt, case)
-            self._infer_match_case_guard(case)
-            if self._match_case_is_statically_unreachable(stmt, case):
-                continue
             self._flow_restore(incoming)
+            self._infer_match_case_pattern(stmt, case)
             narrowed_subject = getattr(case, "narrowed_subject_decl", None)
             if isinstance(narrowed_subject, HirVarDecl):
                 narrowed_type = self._match_case_narrowed_type(stmt, case)
                 narrowed_subject.type_annotation = narrowed_type
                 narrowed_subject.resolved_type = narrowed_type
                 self._assigned.add(narrowed_subject.name)
+            case_bind_names = set()
             if case.bind_name:
                 self._assigned.add(case.bind_name)
+            if hasattr(self, "_destructor_bound_names_in_match_case"):
+                case_bind_names = self._destructor_bound_names_in_match_case(case)
             self._mark_match_pattern_bindings_assigned(case)
+            if case_bind_names:
+                self._destructor_local_constructor_receivers.difference_update(case_bind_names)
+                self._destructor_self_ref_receivers.difference_update(case_bind_names)
+            self._infer_match_case_guard(case)
+            if self._match_case_is_statically_unreachable(stmt, case):
+                continue
             narrowing_len = len(self._match_narrowing_stack)
             self._push_match_case_narrowing(stmt, case)
             try:
@@ -64,7 +70,7 @@ class MatchFlowInferenceMixin:
                 break
 
         if not has_wildcard:
-            fallthrough_states.append((set(incoming[0]), set(incoming[1]), set(incoming[2])))
+            fallthrough_states.append((set(incoming[0]), set(incoming[1]), set(incoming[2]), set(incoming[3])))
 
         if fallthrough_states:
             self._flow_restore(self._flow_intersection(fallthrough_states))

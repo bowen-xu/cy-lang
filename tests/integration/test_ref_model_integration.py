@@ -4862,6 +4862,26 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_dict_value_env_cleanup"), 11)
 
+    def test_value_capturing_callable_env_in_nested_dict_value_uses_recursive_storage_abi(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                base = 10
+                funcs: dict[int64, dict[int64, callable[[int64], int64]]] = {
+                    1: {2: lambda (x: int64): x + base}
+                }
+                inner = funcs[1]
+                f = inner[2]
+                return f(1)
+        """)
+
+        main_ir = ir_function(ir, "main")
+        self.assertNotIn("__cy_legacy_exc_state", main_ir)
+        self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
+        self.assertIn("dict_cleanup", main_ir)
+        self.assertIn("callable_free_env", main_ir)
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "capturing_callable_nested_dict_value_env_cleanup"), 11)
+
     def test_value_capturing_callable_is_rejected_as_dict_key(self):
         with self.assertRaisesRegex(ModuleLoadError, "dict key callable type .* is not hashable"):
             compile_source("""
