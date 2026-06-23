@@ -1,4 +1,9 @@
-"""Compiler pipeline orchestration from Cy source to LLVM IR."""
+"""Compiler pipeline orchestration from Cy source to LLVM IR.
+
+Reading guide: use this file as the central index after ``cyc/main.py`` and
+``cyc/support.py``. The full reading route is documented in
+``docs/code-reading-order.md``.
+"""
 
 from __future__ import annotations
 
@@ -33,7 +38,12 @@ def compile_file(
     typeflow_return_gate: str | None = None,
     profiler=None,
 ) -> str:
-    """Compile a .cy file and return LLVM IR as a string."""
+    """Compile a .cy file and return LLVM IR as a string.
+
+    The phase order here is the compiler's spine. When reading a feature end to
+    end, start at its HIR form, follow the resolved metadata through MIR
+    lowering, then inspect the LLVM codegen mixin that consumes the MIR opcode.
+    """
     profiler = profiler or NULL_COMPILER_PROFILER
     if compiled is None:
         compiled = {}
@@ -44,6 +54,8 @@ def compile_file(
     source_hash = _source_hash(filepath)
     normalized_opt_level = parse_optimization_level(opt_level)
     normalized_typeflow_return_gate = _normalize_typeflow_return_gate(typeflow_return_gate)
+    # The LLVM cache key must include every option that can affect emitted IR.
+    # HIR objects share the same compiled dict, so keep this namespace distinct.
     cache_key = (
         f"llvm:{abs_path}:{source_hash}:entry={include_entry_declarations}:"
         f"external_imports={externalize_imported_dependencies}:O{normalized_opt_level}:"
@@ -70,6 +82,8 @@ def compile_file(
         profiler.snapshot("hir.after_load_semantic", hir_module, kind="hir")
     except ModuleLoadError as e:
         raise CompileError(str(e)) from e
+    # Typeflow reports may need the entry module plus already-loaded imports.
+    # Attach that report universe before post-inference rewrites can add details.
     _attach_typeflow_report_modules(hir_module, compiled)
     hir_module = _run_post_inference_hir_passes(hir_module, profiler=profiler)
     profiler.snapshot("hir.after_post_inference", hir_module, kind="hir")
@@ -82,12 +96,16 @@ def compile_file(
     try:
         with profiler.stage("mir.lower", module=module_name):
             lowerer = MirLowerer()
+            # Split-object builds externalize imported definitions so the main
+            # module links against dependency objects instead of re-emitting them.
             lowerer._externalize_imported_dependencies = externalize_imported_dependencies
             mir_module = lowerer.lower_module(hir_module)
         profiler.snapshot("mir.after_lowering", mir_module, kind="mir")
     except (TypeError, NotImplementedError, ValueError) as e:
         raise CompileError(str(e)) from e
     codegen = LLVMCodeGen(module_name)
+    # Codegen still needs HIR class/interface surfaces for layout, vref tables,
+    # reflection metadata, and imported/nested class surfaces not explicit in MIR.
     codegen.set_hir_classes(_module_class_declarations(hir_module))
     codegen.set_hir_protocols([d for d in hir_module.declarations if hasattr(d, "methods")])
     with profiler.stage("llvm.codegen", module=module_name):
@@ -104,6 +122,9 @@ def compile_file(
 
 def _run_post_inference_hir_passes(hir_module, *, profiler=None):
     profiler = profiler or NULL_COMPILER_PROFILER
+    # load_semantic_hir already ran an initial resolver/inference cycle.
+    # These passes run after imports and initial types are known, then repair
+    # names/types if a pass materializes or rewrites HIR.
     try:
         with profiler.stage("hir.post_inference.const_eval"):
             hir_module = ConstEvaluator().evaluate(hir_module)
@@ -127,6 +148,8 @@ def _run_post_inference_hir_passes(hir_module, *, profiler=None):
         hir_module = canonicalizer.process(hir_module)
     profiler.event("hir.post_inference.canonicalize.changed", changed=canonicalizer.changed)
     if canonicalizer.changed:
+        # Canonicalization is intentionally optional. Re-run semantic passes only
+        # when it actually changed HIR to avoid paying this cost for most modules.
         try:
             with profiler.stage("hir.post_canonicalize.name_resolution"):
                 hir_module = NameResolver().resolve(hir_module)
@@ -138,6 +161,8 @@ def _run_post_inference_hir_passes(hir_module, *, profiler=None):
         except TypeInferError as e:
             raise CompileError(f"Type error: {e}") from e
     with profiler.stage("hir.post_inference.import_dependencies.attach"):
+        # Later MIR/codegen stages consume resolved import dependency metadata for
+        # externalization, sidecar ABI materialization, and module global handling.
         append_resolved_import_dependencies(hir_module)
     return hir_module
 
@@ -145,6 +170,8 @@ def _run_post_inference_hir_passes(hir_module, *, profiler=None):
 def _attach_typeflow_report_modules(hir_module, compiled: dict) -> None:
     modules = []
     seen: set[str] = set()
+    # compiled contains mixed cache entries: HIR modules, LLVM strings, and
+    # possibly other artifacts. Typeflow reporting only wants unique HIR modules.
     for item in (hir_module, *compiled.values()):
         if not isinstance(item, HirModule):
             continue
@@ -172,6 +199,8 @@ def _run_typeflow_return_gate(hir_module, *, mode: str, profiler=None) -> None:
     if mode == "off":
         return
     profiler = profiler or NULL_COMPILER_PROFILER
+    # Import lazily so normal compilation does not load the typeflow bridge unless
+    # the gate is enabled by CLI/API options.
     from typeflow.cy_bridge import CyTypeFlowBridgeError, run_cy_typeflow_return_gate
 
     try:
@@ -201,6 +230,8 @@ def _module_class_declarations(hir_module):
             classes.append(decl)
             top_level_names.add(decl.name)
         if hasattr(decl, "declarations"):
+            # Nested classes can be referenced by generated surfaces even when
+            # they are not top-level declarations; avoid duplicating shadowed names.
             classes.extend(
                 nested
                 for nested in decl.declarations

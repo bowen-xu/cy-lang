@@ -1,4 +1,10 @@
-"""HIR semantic analysis passes."""
+"""HIR semantic analysis passes.
+
+Reading guide: ``NameResolver`` binds names and overload candidates;
+``TypeInferrer`` assigns/checks types and records resolved call metadata;
+``ConstEvaluator`` and ``Monomorphizer`` run after enough semantic context is
+available. MIR lowering expects these passes to have settled semantics already.
+"""
 
 from .name_resolution import NameResolutionError, NameResolver
 from .type_inference import TypeInferError, TypeInferrer

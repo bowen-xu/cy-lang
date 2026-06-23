@@ -4,6 +4,10 @@ HIR Builder: transforms ANTLR parse tree into HIR nodes.
 Uses the ANTLR-generated visitor to walk the parse tree and
 build corresponding HIR nodes. At this stage, types may be
 unresolved (HirUnresolvedType).
+
+Reading guide: read ``cyc.hir.nodes`` first, then use this visitor to map CST
+rules from ``Cy.g4`` into HIR declarations/expressions. Semantic meaning is
+completed later by ``NameResolver`` and ``TypeInferrer``.
 """
 
 from cyc.grammar.antlr.CyParser import CyParser
@@ -28,7 +32,12 @@ from cyc.hir.nodes import (
 
 
 class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin, CyVisitorBase):
-    """Visit parse tree and build HIR."""
+    """Visit parse tree and build HIR.
+
+    Most expression/type/statement details live in the mixins. This class owns
+    module-level structure, top-level declaration ordering, imports, decorators,
+    and synthetic ``main`` creation for top-level executable statements.
+    """
 
     def __init__(self, module_name: str = "main"):
         self.module_name = module_name
@@ -89,6 +98,8 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     # ============================================================
 
     def visitModule(self, ctx: CyParser.ModuleContext) -> HirModule:
+        # Top-level executable statements are normalized into a synthetic main.
+        # That keeps later phases focused on functions, not raw module bodies.
         module = HirModule(name=self.module_name)
         seen_main = False
         top_level_body = []

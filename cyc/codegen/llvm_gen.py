@@ -1,4 +1,10 @@
-"""MIR → LLVM IR code generation using llvmlite."""
+"""MIR → LLVM IR code generation using llvmlite.
+
+Reading guide: this is the backend dispatcher after ``MirLowerer``. Read
+``cyc.mir.ir`` first, then map each MIR opcode to the codegen mixin that emits
+LLVM. Codegen may use HIR class/interface surfaces for layout and ABI tables,
+but it should not re-run semantic resolution.
+"""
 
 import llvmlite.ir as ll
 import llvmlite.binding as llvm
@@ -43,7 +49,12 @@ class LLVMCodeGen(
     VrefCodegenMixin,
     VariantCodegenMixin,
 ):
-    """Generate LLVM IR from MIR."""
+    """Generate LLVM IR from MIR.
+
+    Mixins mirror MIR feature families: calls, classes, containers, EH, globals,
+    memory, numeric operations, vref, and variant. ``generate()`` below shows
+    the backend pass order.
+    """
     
     def __init__(self, module_name: str = "main"):
         self._module_name = module_name
@@ -155,6 +166,8 @@ class LLVMCodeGen(
             getattr(mir, "external_dependency_value_type_origins", ()) or ()
         )
         self._mir_function_cache = {func.name: func for func in mir.functions}
+        # Backend pass order matters: declare types/storage/functions first so
+        # later bodies can emit cross-references, EH tables, and ABI descriptors.
         # First pass: declare all struct types
         for cls in self._hir_classes:
             self._declare_class_type(cls)

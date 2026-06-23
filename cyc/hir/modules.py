@@ -1,4 +1,10 @@
-"""HIR module loading, builtin injection, and import resolution."""
+"""HIR module loading, builtin injection, and import resolution.
+
+Reading guide: this module is the front-end orchestrator under
+``compile_file()``. It turns a file into semantic HIR by building raw HIR,
+injecting builtins/entry declarations, resolving imports, then running the
+first resolver/inference/const-eval cycle.
+"""
 
 from __future__ import annotations
 
@@ -127,6 +133,8 @@ def load_semantic_hir(
         return compiled[cache_key]
     profiler.event("hir.cache_miss", module=module_name, cache_key=cache_key)
 
+    # Reading checkpoint: from here to _build_hir() is raw CST -> HIR. Everything
+    # after this point progressively adds semantic context used by later phases.
     # 生成初始 HirModule
     hir_module, builder = _build_hir(filepath, module_name, profiler=profiler)
     hir_module._source_path = abs_path

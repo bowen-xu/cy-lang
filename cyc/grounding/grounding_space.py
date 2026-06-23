@@ -1,4 +1,11 @@
-"""Grounded symbols and primitive native support bindings."""
+"""Grounded symbols and primitive native support bindings.
+
+Reading guide: grounding is the registry layer between Cy semantic operations
+and native/LLVM symbols. HIR type inference asks it for primitive method types;
+MIR lowering emits calls to its targets; LLVM codegen either declares runtime
+support functions or emits inline primitive bodies. Generated primitive tables
+come from ``generate_basictype_ops.py``.
+"""
 
 from __future__ import annotations
 
@@ -44,6 +51,8 @@ GLOBAL_FUNCTIONS: dict[str, GroundedFunction] = {
     ),
 }
 
+# Module-scoped support functions are visible only to their builtin module
+# wrappers, e.g. builtins/print.cy can call _print but user modules cannot.
 MODULE_FUNCTIONS: dict[str, dict[str, GroundedFunction]] = {
     "print": {
         "_print": GroundedFunction(
@@ -128,6 +137,8 @@ _PRIMITIVE_METHODS: Mapping[str, Mapping[str, str | None]] = MappingProxyType({
 
 
 class GroundingSpace:
+    """Lookup facade scoped by module visibility."""
+
     def __init__(self, module_name: str | None = None):
         self.module_name = module_name
 

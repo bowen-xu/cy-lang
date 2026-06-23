@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Cy compiler command-line entry point.
 
+Reading guide: start here only to understand CLI modes and option plumbing.
+The compiler proper begins at ``cyc.compiler.compile_file``; support linking,
+JIT, and object emission live in ``cyc.support``. See
+``docs/code-reading-order.md`` for the full route.
+
 Usage:
     python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
     python -m cyc.main build [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy> [-o output]

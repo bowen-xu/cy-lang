@@ -1,4 +1,9 @@
-"""Native support linking, JIT execution, and executable emission."""
+"""Native support linking, JIT execution, and executable emission.
+
+Reading guide: this module sits after ``cyc.compiler.compile_file``. Read it to
+understand how generated LLVM IR is linked with C++ support IR, optimized again,
+and then executed by JIT or emitted as native artifacts.
+"""
 
 from __future__ import annotations
 
@@ -47,6 +52,12 @@ def link_support_into_module(
     opt_level: str | int | None = 0,
     profiler=None,
 ) -> str:
+    """Link compiler-emitted IR with support/dependency/interface ABI modules.
+
+    Read this after ``compile_file()``: it materializes cross-object interface
+    ABI tables, links dependency and support LLVM modules, then runs the same
+    residual checks used for optimized compiler output.
+    """
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
     dependency_irs = list(dependency_ir_modules or ())

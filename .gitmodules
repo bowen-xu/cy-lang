@@ -1,0 +1,3 @@
+[submodule "lljit"]
+	path = lljit
+	url = git@github.com:bowen-xu/lljit.git

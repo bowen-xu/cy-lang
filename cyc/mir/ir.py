@@ -1,4 +1,9 @@
-"""Mid-level IR: basic blocks with three-address code."""
+"""Mid-level IR: basic blocks with three-address code.
+
+Reading guide: read this before any MIR lowering mixin. HIR carries language
+semantics; MIR records a CFG, virtual registers/slots, opcodes, and metadata
+that LLVM codegen can emit without re-running overload or type resolution.
+"""
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
@@ -22,6 +27,9 @@ COMPILER_INTRINSICS = frozenset({'range', 'alloc', 'dealloc'}) | BUILTIN_EXCEPTI
 
 
 class Opcode(Enum):
+    # These opcodes are the contract between MIR lowering and LLVM codegen.
+    # When adding a user-visible feature, prefer carrying resolved HIR metadata
+    # into a specific opcode payload over making codegen rediscover semantics.
     # Arithmetic
     ZERO = auto()
     ADD = auto(); SUB = auto(); MUL = auto(); DIV = auto()

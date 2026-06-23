@@ -2,6 +2,10 @@
 High-Level IR (HIR) node definitions.
 All nodes inherit from HirNode. Types start unresolved and
 are filled in during semantic analysis (in-place).
+
+Reading guide: read this before ``HirBuilder`` and semantic analysis. Builder
+creates these nodes from the ANTLR CST; NameResolver/TypeInferrer then attach
+bindings, resolved types, and resolved call metadata that MIR lowering consumes.
 """
 
 from dataclasses import dataclass, field

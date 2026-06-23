@@ -7,6 +7,11 @@ For the minimal subset, handles:
 - Binary operations
 - Return statements
 - Variable declarations
+
+Reading guide: this class is a dispatcher assembled from feature mixins. Start
+with ``cyc.mir.ir`` for the data model, then read ``_lower_stmt`` here to learn
+which mixin owns each language feature. Lowering should consume resolved HIR
+metadata rather than redo name/type/overload decisions.
 """
 
 from cyc.hir.nodes import *
@@ -76,7 +81,12 @@ class MirLowerer(
     VariantLoweringMixin,
     MirTypeHelperMixin,
 ):
-    """Lower HIR to MIR."""
+    """Lower HIR to MIR.
+
+    The large inheritance list is intentional: each mixin owns one feature
+    family, while this class owns shared state such as current block, scopes,
+    cleanup stacks, exception context, and match narrowing maps.
+    """
     
     def __init__(self):
         self._current_func: MirFunction | None = None
@@ -105,6 +115,10 @@ class MirLowerer(
         self._constructor_cleanup_context_stack: list[dict] = []
     
     def _lower_stmt(self, stmt: HirStatement):
+        # Statement dispatch map for readers:
+        # declarations/assignments -> variables/assignments mixins,
+        # control flow -> control_flow/loops/exceptions mixins,
+        # expressions -> expression helper/call/constructor mixins.
         if isinstance(stmt, HirVarDecl):
             self._lower_var_decl(stmt)
         elif isinstance(stmt, HirTypeAlias):

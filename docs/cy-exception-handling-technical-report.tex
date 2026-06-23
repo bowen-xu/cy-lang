@@ -1,0 +1,525 @@
+\documentclass[UTF8,11pt,a4paper,fontset=fandol]{ctexart}
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  urlcolor=blue!55!black,
+  citecolor=blue!55!black
+}
+
+\lstdefinelanguage{cy}{
+  morekeywords={
+    def,class,if,else,elif,return,raise,try,except,finally,as,for,in,while,
+    break,continue,match,case,from,import,pass,True,False,None,not,and,or,
+    new,ref,cref,vref,variant,callable
+  },
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]",
+  morestring=[b]'
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!65!black},
+  commentstyle=\color{green!35!black},
+  stringstyle=\color{red!45!black},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=single,
+  framerule=0.2pt,
+  breaklines=true,
+  tabsize=2
+}
+
+\setlength{\emergencystretch}{3em}
+
+\title{Cy 异常处理机制技术报告}
+\author{Cy 编译器实现笔记}
+\date{2026 年 6 月 22 日}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+本文系统介绍 Cy 当前的异常处理机制。报告的重点不是罗列所有已经完成的改动，而是解释这套机制为什么要从早期的显式异常状态传播迁移到类似 C++ 的 zero-cost exception，用户层语义如何映射到编译器中间表示，LLVM 层如何使用 \texttt{invoke}/\texttt{landingpad}/\texttt{resume} 表达异常控制流，以及资源清理、用户异常 payload、\texttt{finally}、析构函数、动态分发和模块生命周期如何在同一套模型中协作。最后，本文给出当前验证体系和性能验收方式，说明为什么 Fibonacci 热路径、异常 ABI 残留审计、primitive inline guard 和 external lifecycle guard 必须一起作为完成证据。
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{写作构思与阅读路径}
+
+异常机制很容易写成一串实现细节：某个函数生成 \texttt{invoke}，某个测试检查没有 \texttt{call\_exc\_flag}，某个 payload 清理路径调用 \texttt{cy\_end\_catch()}。这种写法对维护者有用，但对读者不友好，因为它没有解释这些细节共同解决什么问题。
+
+本文采用由浅入深的组织方式：
+
+\begin{enumerate}[leftmargin=2em]
+  \item 先解释问题背景：早期显式 \texttt{ExceptionState*} 模型为什么容易实现，但为什么会污染正常路径。
+  \item 再建立目标模型：Cy 的目标不是做 no-throw 特判，而是采用类似 C++ 的 zero-cost exception，让正常调用保持干净 ABI。
+  \item 然后从用户语义进入编译器实现：\texttt{raise}、\texttt{try/except/finally}、用户异常 payload 和析构清理如何被逐层降低。
+  \item 接着解释几个容易出错的边界：\texttt{finally} 覆盖旧异常、constructor 失败清理、destructor 异常传播、runtime callable 和 vref 动态分发、external lifecycle。
+  \item 最后说明验证体系：为什么只看某个测试通过不够，必须用总门禁同时验证语义、IR 形态和性能。
+\end{enumerate}
+
+读者可以按两种方式阅读。若关心设计思想，应重点阅读第 \ref{sec:background}--\ref{sec:target-model} 节；若要维护编译器，应重点阅读第 \ref{sec:compiler-pipeline}--\ref{sec:advanced-paths} 节；若要判断当前机制是否完成，应重点阅读第 \ref{sec:verification} 节。
+
+\section{背景：为什么要改变异常 ABI}
+\label{sec:background}
+
+\subsection{早期显式状态模型}
+
+Cy 早期异常机制采用显式状态传播。一个可能抛出异常的函数会接收隐藏参数 \texttt{ExceptionState*}。被调用函数如果发现异常，就把异常信息写入这个状态；调用者在每次调用后检查异常 flag，再决定继续执行、进入 handler，还是继续向上传播。
+
+这个模型的优点是直接：
+
+\begin{itemize}[leftmargin=2em]
+  \item 不依赖平台 unwinder，早期实现成本低。
+  \item \texttt{try/except/finally} 可以先通过普通控制流和 flag dispatch 表达。
+  \item 用户异常 payload、内建异常 message、catch binding 等信息可以放进同一个状态对象里。
+  \item 资源清理也可以写成显式分支：如果 flag 被置位，就执行 cleanup 后返回。
+\end{itemize}
+
+但它的缺点同样明确：正常路径也要为异常付费。即使程序没有抛出异常，函数调用仍要传 hidden 参数，调用后仍要检查 flag，递归和小函数调用会被持续放大。
+
+\subsection{Fibonacci 暴露的问题}
+
+Fibonacci 递归测试是一个很好的压力样本。它几乎不做复杂对象操作，也不依赖动态分发，主要成本来自函数调用、整数比较、加减和递归控制流。早期实验中，即使 primitive 加减已经 inline，Cy 仍明显慢于 C++。临时关闭异常机制后，性能差距大幅缩小。这说明主要瓶颈不是 \texttt{\_add\_int64\_int64} 之类 primitive helper，而是函数 ABI 被异常状态污染。
+
+因此，继续做局部 peephole 或 no-throw 特判不能从根本上解决问题。异常底层机制必须迁移到正常路径不付费的模型。
+
+\section{目标模型：类似 C++ 的 zero-cost exception}
+\label{sec:target-model}
+
+\subsection{核心原则}
+
+Cy 当前目标是类似 C++ 的 zero-cost exception，而不是完全复制 C++ 的源语言语义。这里的 ``zero-cost'' 指的是正常路径：如果没有异常发生，普通函数调用不应传递 hidden exception state，也不应在每次调用后检查 flag。异常真正发生时，才由平台 unwinder 展开栈，进入 landingpad 执行 handler 或 cleanup。
+
+这带来三个核心原则：
+
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{函数签名默认干净。} 普通函数、method、constructor、clean callable thunk 和 clean vref wrapper 都不携带 \texttt{ExceptionState*}。
+  \item \textbf{可能 unwind 的调用点使用 \texttt{invoke}。} 如果当前函数有本地 handler 或 pending cleanup，需要让异常进入本函数控制流，则生成 LLVM \texttt{invoke}；否则普通调用可以用 \texttt{call}，异常由外层 unwinder 处理。
+  \item \textbf{异常边集中在 landingpad。} catch dispatch、payload cleanup、\texttt{finally}、destructor cleanup 和 \texttt{resume} 都在显式 EH region 中表达，而不是散落在每个调用后的 flag check。
+\end{enumerate}
+
+\subsection{和 C++ 的相似点与差异}
+
+相似点在于底层执行模型：正常路径不检查异常；抛出异常时通过 runtime carrier 和 platform unwinder 转移控制流；清理逻辑由 landingpad 和 personality 驱动。
+
+差异在于 Cy 仍有自己的语言级异常对象、payload 规则和类型分派：
+
+\begin{itemize}[leftmargin=2em]
+  \item Cy 的内建异常和用户异常需要携带 type id、message 和 payload。
+  \item \texttt{except MyError as e} 的 \texttt{e} 可以是 typed payload ref，而不是简单的 C++ catch-by-reference。
+  \item \texttt{finally} 可以覆盖旧的 return/break/continue/raise，这需要额外维护 pending control-flow。
+  \item runtime callable、vref dynamic dispatch、variant method dispatch 都要和 clean ABI 协同。
+\end{itemize}
+
+\section{用户语义层：程序员看到什么}
+
+从用户角度，异常机制主要包含四类语义。
+
+\subsection{\texttt{raise}}
+
+\texttt{raise ValueError("divide by zero")} 会构造一个异常对象，并交给 runtime 抛出。内建异常通常携带 message；用户异常还可能携带 payload object。
+
+\begin{lstlisting}[language=cy]
+def checked_div(a: int64, b: int64) -> int64:
+    if b == 0:
+        raise ValueError("divide by zero")
+    return a // b
+\end{lstlisting}
+
+在 zero-cost 模型中，这条 \texttt{raise} 不再设置 caller 的 flag，而是构造 runtime carrier 后调用抛出入口，让 unwinder 接管。
+
+\subsection{\texttt{try/except}}
+
+\texttt{try/except} 的语义是：try body 中的异常进入 landingpad，runtime 取得 caught exception 的 type id，然后按 Cy 的 catch clause 做类型匹配。
+
+\begin{lstlisting}[language=cy]
+def main() -> int64:
+    try:
+        return checked_div(42, 0)
+    except ValueError as err:
+        print(err.message)
+        return 0
+\end{lstlisting}
+
+这里的关键不是 ``调用后检查 flag''，而是 \texttt{checked\_div} 的调用点在需要本地 handler 时生成 \texttt{invoke}，异常边跳到当前函数的 landingpad。
+
+\subsection{\texttt{finally}}
+
+\texttt{finally} 的语义比普通 catch 更复杂。它必须在正常离开、异常离开、return、break、continue 时执行，并且自身可以覆盖旧控制流。
+
+\begin{lstlisting}[language=cy]
+def use_resource() -> int64:
+    try:
+        return work()
+    finally:
+        cleanup()
+\end{lstlisting}
+
+如果 \texttt{work()} 正常返回，\texttt{cleanup()} 在真正 return 前执行。如果 \texttt{work()} 抛异常，\texttt{cleanup()} 在异常传播前执行。如果 \texttt{cleanup()} 又抛出新异常，新异常覆盖旧异常；旧异常的 payload 必须被正确清理。
+
+\subsection{用户异常 payload}
+
+用户异常可以带有结构化 payload。catch 绑定可以提供对 payload 的受限 borrowed view。当前机制允许在 handler 内只读使用 payload ref，也允许一部分只读 helper 链；但禁止把 borrowed payload ref 写入持久化位置、返回出 handler 或通过未知 helper 逃逸。
+
+这个规则的目的不是限制表达能力，而是保证 payload 生命周期清楚：handler 结束或异常被覆盖时，payload cleanup 必须安全执行，不能留下悬垂引用。
+
+\section{编译器分层实现}
+\label{sec:compiler-pipeline}
+
+Cy 的异常机制不是某一个模块单独完成的，而是 HIR、MIR、LLVM codegen 和 runtime support 协同形成。
+
+\subsection{HIR 与语义分析}
+
+HIR 层负责识别语言结构和基本语义事实：
+
+\begin{itemize}[leftmargin=2em]
+  \item 当前函数是否能使用 zero-cost exception ABI。
+  \item 某个 call 是否可能 unwind。
+  \item catch binding 的 payload ref 是否可能逃逸。
+  \item destructor 中哪些 helper call 被证明可以传播异常，哪些必须拒绝。
+  \item callable/vref/container storage 是否已证明是 clean ABI。
+\end{itemize}
+
+重要原则是：不能证明安全的边界应当诊断为 unsupported boundary，而不是悄悄回退到 hidden \texttt{ExceptionState*}。
+
+\subsection{MIR：显式表达异常控制流}
+
+MIR 层把结构化语言语义转换成更接近控制流图的表示。异常相关的核心概念包括：
+
+\begin{itemize}[leftmargin=2em]
+  \item EH region：当前函数中哪些 block 属于同一个异常处理区域。
+  \item landing block：异常边落点。
+  \item cleanup block：执行 owned local、container、payload、constructor partial object 的清理。
+  \item catch dispatch：读取 caught exception type id 并跳转到匹配 handler。
+  \item resume：本函数处理完 cleanup 后，把异常继续交给外层 unwinder。
+\end{itemize}
+
+MIR 的目标不是把异常降成普通 flag，而是保留足够信息，让 LLVM codegen 能生成 \texttt{invoke}/\texttt{landingpad}/\texttt{resume}。
+
+\subsection{LLVM codegen：\texttt{call} 与 \texttt{invoke}}
+
+LLVM 层根据当前上下文选择普通 \texttt{call} 或 \texttt{invoke}：
+
+\begin{itemize}[leftmargin=2em]
+  \item 如果调用点不需要本函数处理异常，也没有本函数 cleanup，可以使用普通 \texttt{call}。
+  \item 如果当前函数有 active handler、\texttt{finally}、owned local cleanup、constructor rollback 或 module lifecycle cleanup，则可能需要 \texttt{invoke}。
+  \item landingpad 中根据 runtime carrier 取得异常信息，执行 Cy-level dispatch 或 cleanup。
+\end{itemize}
+
+简化后的 IR 形态如下：
+
+\begin{lstlisting}
+%result = invoke i64 %callee(...)
+    to label %normal
+    unwind label %landing
+
+landing:
+    %lp = landingpad { ptr, i32 }
+        cleanup
+    ; read runtime carrier, cleanup, dispatch, or resume
+    resume { ptr, i32 } %lp
+\end{lstlisting}
+
+\section{运行时边界}
+
+\subsection{异常 carrier}
+
+底层 unwinder 传播的是 runtime carrier，而不是直接传播 Cy 源语言对象。carrier 中包含足够信息，让 landingpad 可以恢复 Cy-level exception record：
+
+\begin{itemize}[leftmargin=2em]
+  \item exception type id；
+  \item message；
+  \item payload pointer；
+  \item payload cleanup 信息；
+  \item 当前 catch context 所需的 runtime 状态。
+\end{itemize}
+
+\subsection{\texttt{cy\_throw}、\texttt{cy\_rethrow} 与 \texttt{cy\_end\_catch}}
+
+报告中可以把这三个入口理解为 runtime 与编译器 EH lowering 的边界：
+
+\begin{description}[leftmargin=2em]
+  \item[\texttt{cy\_throw}] 构造或接收 runtime carrier，并触发 unwinder。
+  \item[\texttt{cy\_rethrow}] 在 catch / finally cleanup 后继续传播当前异常，常用于旧异常没有被覆盖的路径。
+  \item[\texttt{cy\_end\_catch}] 关闭当前 catch context，释放 runtime 对 caught exception 的持有关系。
+\end{description}
+
+一个关键细节是：当 \texttt{finally} 中的新异常覆盖旧异常时，旧 payload 必须先清理并结束 catch context；随后新异常直接进入外层 EH region，而不能再次进入旧异常 cleanup landing，否则会造成重复 \texttt{cy\_end\_catch()} 或重复析构。
+
+\section{核心路径一：普通调用与热路径}
+
+普通函数调用是异常 ABI 的第一条主线。当前机制要求普通函数签名默认 clean：
+
+\begin{lstlisting}[language=cy]
+def fibonacci(n: int64) -> int64:
+    if n < 2:
+        return n
+    return fibonacci(n - 1) + fibonacci(n - 2)
+\end{lstlisting}
+
+优化后的热路径不应包含：
+
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{\_\_cy\_legacy\_exc\_state}；
+  \item \texttt{call\_exc\_flag}；
+  \item 与异常处理有关的正常路径 flag check；
+  \item inline primitive residual call；
+  \item 不必要的 \texttt{invoke}。
+\end{itemize}
+
+这也是为什么 Fibonacci 不是一个单纯性能测试，而是 ABI 形态测试：它同时证明普通递归调用、primitive inline、基础整数操作和异常默认 ABI 都没有退化。
+
+\section{核心路径二：\texttt{try/except} 与 catch dispatch}
+
+\subsection{从 \texttt{invoke} 到 handler}
+
+当 try body 中的调用可能被当前函数捕获时，调用点生成 \texttt{invoke}。异常进入 landingpad 后，runtime carrier 被转换成 Cy exception record。随后 catch dispatch 根据 type id 匹配 clause。
+
+\subsection{内建异常与用户异常}
+
+内建异常通常只需要 message 和 type id。用户异常还包含 payload object。当前机制支持：
+
+\begin{itemize}[leftmargin=2em]
+  \item 读取内建异常的 \texttt{message}、\texttt{type\_id}、\texttt{payload}；
+  \item \texttt{except MyError as e} 绑定 typed payload ref；
+  \item handler 内对 payload ref 的受限只读访问；
+  \item payload ref alias 的受限重抛；
+  \item handler 结束、异常覆盖或继续传播时的 payload cleanup。
+\end{itemize}
+
+\subsection{为什么 payload 规则严格}
+
+payload ref 是 borrowed view。它的生命周期由当前 caught exception 管理。如果允许它任意逃逸，就会出现两类问题：
+
+\begin{enumerate}[leftmargin=2em]
+  \item handler 结束后 payload 已释放，但外部仍持有 ref；
+  \item \texttt{finally} 或新异常覆盖旧异常时，旧 payload 被清理，外部 alias 变成悬垂引用。
+\end{enumerate}
+
+因此，当前机制宁可拒绝不明确的 payload escape，也不回退旧 explicit ABI。
+
+\section{核心路径三：\texttt{finally} 与控制流覆盖}
+
+\subsection{pending control-flow}
+
+\texttt{finally} 需要处理多种 pending control-flow：
+
+\begin{itemize}[leftmargin=2em]
+  \item normal fallthrough；
+  \item return；
+  \item break / continue；
+  \item raise；
+  \item cleanup unwind。
+\end{itemize}
+
+实现上，\texttt{finally} 不是简单附加在末尾的一段代码，而是作用于所有离开 try body 的边。旧控制流先变成 pending state，\texttt{finally} 执行后再决定是否继续旧控制流，或者被 \texttt{finally} 中的新 return / break / continue / raise 覆盖。
+
+\subsection{异常覆盖异常}
+
+最容易出错的是异常路径：
+
+\begin{lstlisting}[language=cy]
+try:
+    raise MyError()
+finally:
+    raise RuntimeError("override")
+\end{lstlisting}
+
+正确语义是 \texttt{RuntimeError} 覆盖 \texttt{MyError}。实现时必须：
+
+\begin{enumerate}[leftmargin=2em]
+  \item 捕获旧异常，进入 finally cleanup；
+  \item 清理旧异常 payload；
+  \item 结束旧 catch context；
+  \item 抛出新异常；
+  \item 避免后续新异常再次进入旧异常 cleanup landing。
+\end{enumerate}
+
+这也是当前实现中需要精细维护 ``旧异常是否已经被消费'' 的原因。
+
+\section{核心路径四：资源清理与对象生命周期}
+
+\subsection{owned local cleanup}
+
+函数中如果存在 owned local，例如 class value、list、dict、set、tuple、array、variant，异常离开当前作用域前必须执行清理。zero-cost 模型下，这些清理不再由每次调用后的 flag branch 执行，而是由 cleanup landing 统一执行。
+
+\subsection{constructor failure cleanup}
+
+constructor 是异常机制中的高风险路径。如果对象构造到一半时抛异常，已经初始化的字段必须析构，未初始化字段不能析构。
+
+当前机制把构造过程中的 initialized state 显式记录在 constructor-local cleanup 中。若 constructor body 中的 helper 抛异常，unwind 进入 constructor cleanup landing，只清理已经完成初始化的字段，然后继续传播异常。
+
+\subsection{heap object 与 array construction}
+
+\texttt{new Class(...)} 或 array element constructor 失败时，还要释放已经分配的 heap storage 或已构造前缀。当前机制要求：
+
+\begin{itemize}[leftmargin=2em]
+  \item constructor call 通过 EH-aware builder 发出；
+  \item 构造失败进入 payload/object ctor cleanup landing；
+  \item heap object 或 owned array storage 被释放；
+  \item 已构造元素按前缀精确析构；
+  \item 未构造元素不被析构。
+\end{itemize}
+
+\section{析构函数中的异常}
+
+析构函数是另一个需要谨慎处理的边界。当前策略不是允许任意动态调用从 \texttt{\_\_del\_\_} 中抛出，而是先支持静态可证明的传播路径：
+
+\begin{itemize}[leftmargin=2em]
+  \item direct raise；
+  \item direct helper；
+  \item owner \texttt{@staticmethod} helper；
+  \item \texttt{self.method()}；
+  \item 受限 \texttt{ref(self)} / \texttt{cref(self)} receiver method；
+  \item 本地 constructor receiver method；
+  \item 不会引入 ownership 歧义的字段 method。
+\end{itemize}
+
+动态调用、ownership 不明确的 alias、隐藏 cleanup boundary、helper 内复杂 \texttt{try/finally} 等路径仍必须明确拒绝。这样做的核心理由是：析构函数异常传播会和当前 unwind 状态叠加，如果没有清楚的 cleanup ordering，很容易出现重复清理或异常覆盖规则不明确。
+
+\section{动态分发：callable、vref 与 variant}
+\label{sec:advanced-paths}
+
+\subsection{runtime callable}
+
+runtime \texttt{callable} 过去容易退回 legacy ABI，因为 callable value 本身携带 code pointer 和 env，且可能来自函数值、闭包、字段、容器元素或返回值。当前 clean ABI 要求 callable code pointer 形如：
+
+\begin{lstlisting}
+fn(env, args...) -> ret
+\end{lstlisting}
+
+而不是：
+
+\begin{lstlisting}
+fn(env, args..., ExceptionState*) -> ret
+\end{lstlisting}
+
+已证明 clean 的 callable value 在 active EH region 中会被拆出 code pointer / env，并用 indirect \texttt{invoke} 调用。无法证明 clean 的 legacy callable storage 不再通过本地 \texttt{ExceptionState} adapter 桥接，而是作为 unsupported boundary。
+
+\subsection{vref dynamic dispatch}
+
+\texttt{vref[T]} 的目标是通过 clean wrapper 调用 actual method。vtable 保留 clean slot；旧 legacy slot 只作为 layout/inventory 边界存在，不能作为 lowering 可调用出口。
+
+active EH region 内，vref method call 变成：
+
+\begin{enumerate}[leftmargin=2em]
+  \item 取 object pointer；
+  \item 取 clean wrapper pointer；
+  \item bitcast 到 clean function type；
+  \item 对 wrapper pointer 发 indirect \texttt{invoke}。
+\end{enumerate}
+
+如果 actual method 仍是 legacy explicit signature，clean wrapper 不做本地 legacy bridge，而是生成 unsupported stub 或由前端诊断。
+
+\subsection{variant method dispatch}
+
+variant method dispatch 需要根据 active member 选择 case target。当前机制要求 case target 的 callable/vref/container storage metadata 能在返回值、narrowing、match binding、subscript、loop 和 cleanup 中继续传播。否则表面上函数签名 clean，实际取出 callable 再调用时仍可能退回 legacy layout。
+
+\section{external lifecycle 与模块边界}
+
+异常机制不能只在单文件内正确。imported dependency、module global、\texttt{\_\_cy\_module\_init}、\texttt{\_\_cy\_module\_fini} 和 init rollback 都必须保持 clean ABI。
+
+当前 external lifecycle guard 覆盖几类代表路径：
+
+\begin{itemize}[leftmargin=2em]
+  \item dependency 返回 nested container owner 后，本模块 normal/unwind scope exit 释放 owner；
+  \item by-value 参数 transfer 后，callee 负责 cleanup，caller 不重复清理；
+  \item dependency module global 的 normal fini；
+  \item module global constructor 失败后的 rollback；
+  \item dict/list/set/tuple/array/variant active member 的 external destructor 调用。
+\end{itemize}
+
+这些路径共同证明：异常机制不仅在函数内部成立，也能跨模块保持 clean lifecycle signature 和正确 cleanup。
+
+\section{验证体系}
+\label{sec:verification}
+
+\subsection{为什么需要总门禁}
+
+异常 ABI 的正确性不能靠单个测试说明。一个实现可能通过了 \texttt{try/except} 语义测试，却在 Fibonacci 热路径残留 hidden state；也可能性能过关，但 payload cleanup 错误；还可能单文件正确，但 external module lifecycle 失败。
+
+因此当前使用 \texttt{tools/compiler\_runtime\_optimization\_gate.py} 作为总门禁。它组合以下证据：
+
+\begin{longtable}{p{0.27\linewidth}p{0.63\linewidth}}
+\toprule
+证据项 & 作用 \\
+\midrule
+Exception ABI residual audit & 扫描 compiler source 和 Cy 样例，确认没有 hidden-state ABI 残留、legacy marker、legacy callable storage target。 \\
+Fibonacci performance/IR guard & 用 \texttt{fibonacci.cy} 和 \texttt{fibonacci.cpp} 的报告时间对比，并检查 O1/O2/O3 IR 热路径无异常噪音和 primitive residual call。 \\
+Primitive support guard & 确认 primitive operator grounding 到 always-inline builtin，优化后不残留 helper call/invoke。 \\
+Callable storage ABI guard & 确认 callable/vref/container recursive storage metadata 在 lvalue、subscript、copy、cleanup、codegen 中被消费。 \\
+Destructor policy guard & 确认析构期允许路径和拒绝路径都被机器检查覆盖。 \\
+External lifecycle guard & 确认 imported dependency、module global、scope exit、by-value parameter 和 rollback cleanup 不回退 hidden state。 \\
+\bottomrule
+\end{longtable}
+
+\subsection{完成判定}
+
+当前总门禁会输出 \texttt{completion\_assessment}。它不只报告 ``passed''，还会报告四条 track：
+
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{dynamic\_dispatch\_storage\_abi}；
+  \item \texttt{exception\_payload\_ownership}；
+  \item \texttt{destructor\_unwind\_policy}；
+  \item \texttt{external\_lifecycle\_cleanup}。
+\end{itemize}
+
+当总门禁通过、external lifecycle guard 真实存在且通过、四条 track 的 open stage blockers 为 0 时，\texttt{full\_goal\_complete=true}。最近一次真实总门禁样本为：
+
+\begin{lstlisting}
+python tools/compiler_runtime_optimization_gate.py \
+  --runs 1 \
+  --max-ratio 1.25 \
+  --summary-json /tmp/cy-compiler-runtime-gate-full-goal.json
+\end{lstlisting}
+
+该样本通过，Fibonacci Cy/C++ best ratio 为 \texttt{0.900x}，inline primitive registry 为 \texttt{1798} symbols，external lifecycle cleanup passed，四条 track 均为 \texttt{full\_track\_complete=true}，\texttt{unproven\_full\_goal\_requirements=[]}。
+
+\section{机制的工程取舍}
+
+\subsection{为什么不做 no-throw 分析}
+
+no-throw 分析可以减少某些局部 \texttt{invoke}，但不能解决 ABI 污染。如果函数签名仍携带 \texttt{ExceptionState*}，正常路径仍要付费。Cy 当前选择先让 ABI 干净，再由 LLVM 优化普通控制流。
+
+\subsection{为什么拒绝不明确边界}
+
+迁移期最危险的做法是：某个路径暂时无法证明 clean，于是悄悄生成 legacy bridge。这样短期看程序能跑，长期会让 hidden state 从边缘重新扩散。当前策略是：不能证明 clean 的 dynamic callable/vref/payload/destructor 边界必须诊断或进入明确 inventory，而不是自动回退旧 ABI。
+
+\subsection{为什么验证要检查 IR}
+
+异常语义测试只能证明结果正确，不能证明正常路径干净。性能测试只能证明某次机器上够快，不能说明没有 hidden state。IR guard 则直接检查：
+
+\begin{itemize}[leftmargin=2em]
+  \item 是否出现 \texttt{\_\_cy\_legacy\_exc\_state}；
+  \item 是否出现 \texttt{call\_exc\_flag}；
+  \item 是否在热路径出现不必要 \texttt{invoke}；
+  \item 是否残留 inline primitive call；
+  \item clean wrapper / callable thunk / lifecycle entry 是否使用干净签名。
+\end{itemize}
+
+这使异常机制的完成状态可以被机器证明，而不是依赖人工判断。
+
+\section{结论}
+
+Cy 当前异常处理机制已经从早期显式 \texttt{ExceptionState*} 传播模型，迁移到以 zero-cost exception 为默认 ABI 的实现。正常路径上，普通函数、direct call、method、constructor、clean callable、clean vref wrapper 和代表性 module lifecycle 都不再依赖 hidden exception state。真正发生异常时，控制流由 platform unwinder 进入 landingpad，再执行 Cy-level catch dispatch、payload cleanup、\texttt{finally}、owned local cleanup、constructor rollback、destructor policy 和 \texttt{resume}。
+
+这套机制的关键价值不只在性能，也在工程边界变清晰：clean path、unsupported boundary、payload ownership、destructor propagation、dynamic dispatch ABI 和 external lifecycle 都被放进统一的验证框架。当前 compiler/runtime 总门禁已经能把异常语义、热路径 IR、primitive inline、动态 storage 和跨模块 lifecycle 作为一个整体验收；这比单独看某个测试或某段 IR 更可靠。
+
+后续如果扩展语言特性，维护原则应保持不变：默认走 clean ABI；无法证明的边界明确诊断；新增路径必须同时补语义测试、IR 形态检查和总门禁证据。
+
+\end{document}

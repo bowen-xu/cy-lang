@@ -1,4 +1,9 @@
-"""Lexer and parser wrappers for Cy language."""
+"""Lexer and parser wrappers for Cy language.
+
+Reading guide: this is the narrow bridge from source text to ANTLR CST. After
+``parse()``, jump to ``cyc.hir.builder.HirBuilder`` to see CST nodes become HIR.
+The grammar itself is ``cyc/grammar/definition/Cy.g4``.
+"""
 
 import sys
 import os
