@@ -258,6 +258,18 @@ class LLVMLiteIRBuilderProviderMixin(IRBackendBuilderProvider):
     def builder_unreachable(self, builder):
         return builder.unreachable()
 
+    def builder_invoke(self, builder, function, args, normal_block, unwind_block, name: str = ""):
+        return builder.invoke(function, list(args), normal_block, unwind_block, name=name)
+
+    def builder_landingpad(self, builder, typ, name: str = "", cleanup: bool = False):
+        return builder.landingpad(typ, name=name, cleanup=cleanup)
+
+    def builder_resume(self, builder, value):
+        return builder.resume(value)
+
+    def builder_switch(self, builder, value, default_block):
+        return builder.switch(value, default_block)
+
     def builder_bitcast(self, builder, value, target_type, name: str = ""):
         return builder.bitcast(value, target_type, name=name)
 

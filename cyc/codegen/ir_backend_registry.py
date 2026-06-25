@@ -52,15 +52,10 @@ def ir_backend_provider_capabilities() -> dict[str, object]:
             "env_var": PRODUCER_BACKEND_ENV,
         }
     if name in _NATIVE_BACKEND_NAMES:
-        return {
-            "available": False,
-            "backend": name,
-            "cache_key": "native-ir-provider",
-            "native_replacement": False,
-            "missing": ["native_ir_provider"],
-            "message": "native/C++ producer backend is not implemented yet",
-            "env_var": PRODUCER_BACKEND_ENV,
-        }
+        from cyc.codegen.native_ir_provider import native_ir_provider_capabilities
+
+        report = native_ir_provider_capabilities()
+        return {**report, "backend": name, "env_var": PRODUCER_BACKEND_ENV}
     return {
         "available": False,
         "backend": name,
@@ -86,10 +81,9 @@ def create_default_ir_backend_provider() -> IRBackendProvider:
 
         return create_llvmlite_provider()
     if name in _NATIVE_BACKEND_NAMES:
-        raise NotImplementedError(
-            "native/C++ producer backend is not implemented yet; "
-            "the remaining producer_codegen_llvmlite_ir_shim gate tracks this cutover"
-        )
+        from cyc.codegen.native_ir_provider import create_default_ir_backend_provider as create_native_provider
+
+        return create_native_provider()
 
     raise ValueError(
         f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'llvmlite' or 'native'"

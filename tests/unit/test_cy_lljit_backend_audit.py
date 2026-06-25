@@ -352,14 +352,27 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
 
         with patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
-            with _patched_capability_reports(runtime_available=True, linker_available=True):
-                status = cy_lljit_migration_status_dict(root)
+            with patch(
+                "cyc.codegen.native_ir_provider.native_ir_builder_probe_report",
+                return_value={
+                    "available": True,
+                    "ok": True,
+                    "message": "native C++ LLVM IRBuilder probe succeeded",
+                    "module_ir_bytes": 128,
+                },
+            ):
+                with _patched_capability_reports(runtime_available=True, linker_available=True):
+                    status = cy_lljit_migration_status_dict(root)
 
         producer_backend = status["capabilities"]["producer_backend"]
         self.assertEqual(producer_backend["backend"], "native")
         self.assertEqual(producer_backend["cache_key"], "native-ir-provider")
-        self.assertEqual(producer_backend["missing"], ["native_ir_provider"])
-        self.assertIn("not implemented", producer_backend["message"])
+        self.assertEqual(producer_backend["missing"], ["native_ir_provider_methods"])
+        self.assertEqual(
+            producer_backend["native_cpp_ir_builder_probe"]["message"],
+            "native C++ LLVM IRBuilder probe succeeded",
+        )
+        self.assertIn("provider skeleton is available", producer_backend["message"])
         blockers = {blocker["gap"]: blocker for blocker in status["completion"]["blockers"]}
         self.assertEqual(
             blockers["producer_codegen_llvmlite_ir_shim"]["producer_backend"],
@@ -874,7 +887,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         targets = producer_ir_provider_migration_targets(root)
         groups = producer_ir_provider_migration_groups(root)
 
-        self.assertEqual(len(methods), 81)
+        self.assertEqual(len(methods), 85)
         self.assertIn("cache_key", methods)
         self.assertIn("builder_alloca", methods)
         self.assertIn("builder_load", methods)
@@ -931,6 +944,13 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("builder_return", methods)
         self.assertIn("builder_return_void", methods)
         self.assertIn("builder_unreachable", methods)
+        for method in (
+            "builder_invoke",
+            "builder_landingpad",
+            "builder_resume",
+            "builder_switch",
+        ):
+            self.assertIn(method, methods)
         self.assertIn("builder_bitcast", methods)
         self.assertIn("builder_gep", methods)
         self.assertIn("function_type_arg_types", methods)
@@ -1011,6 +1031,13 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertEqual(groups["builder_return"], "builder")
         self.assertEqual(groups["builder_return_void"], "builder")
         self.assertEqual(groups["builder_unreachable"], "builder")
+        for method in (
+            "builder_invoke",
+            "builder_landingpad",
+            "builder_resume",
+            "builder_switch",
+        ):
+            self.assertEqual(groups[method], "builder")
         self.assertEqual(groups["builder_bitcast"], "builder")
         self.assertEqual(groups["builder_gep"], "builder")
         self.assertEqual(groups["function_type_arg_types"], "type")
@@ -1081,6 +1108,16 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertEqual(targets["builder_return"], "llvm::IRBuilder<>::CreateRet(value)")
         self.assertEqual(targets["builder_return_void"], "llvm::IRBuilder<>::CreateRetVoid()")
         self.assertEqual(targets["builder_unreachable"], "llvm::IRBuilder<>::CreateUnreachable()")
+        self.assertEqual(
+            targets["builder_invoke"],
+            "llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)",
+        )
+        self.assertEqual(
+            targets["builder_landingpad"],
+            "llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)",
+        )
+        self.assertEqual(targets["builder_resume"], "llvm::IRBuilder<>::CreateResume(value)")
+        self.assertEqual(targets["builder_switch"], "llvm::IRBuilder<>::CreateSwitch(value, default_block)")
         self.assertEqual(targets["builder_bitcast"], "llvm::IRBuilder<>::CreateBitCast(value, target_type, name)")
         self.assertEqual(targets["builder_gep"], "llvm::IRBuilder<>::CreateGEP(pointee_type, value, indices, name)")
         self.assertEqual(targets["function_type_arg_types"], "llvm::FunctionType::params() iteration")
@@ -1125,7 +1162,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertNotIn("producer_codegen:builder", data["by_scope_migration_group"])
         self.assertNotIn("producer_codegen:constant", data["by_scope_migration_group"])
         self.assertNotIn("producer_codegen:eh", data["by_scope_migration_group"])
-        self.assertEqual(len(data["factory_methods"]), 83)
+        self.assertEqual(len(data["factory_methods"]), 87)
         self.assertEqual(data["factory_method_migration_groups"]["_alloca"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_load"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_store"], "builder")
@@ -1183,6 +1220,13 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertEqual(data["factory_method_migration_groups"]["_ret"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_ret_void"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_unreachable"], "builder")
+        for method in (
+            "_invoke",
+            "_landingpad",
+            "_resume",
+            "_switch",
+        ):
+            self.assertEqual(data["factory_method_migration_groups"][method], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_bitcast"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_gep"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_function_type_arg_types"], "type")
@@ -1332,6 +1376,22 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             "llvm::IRBuilder<>::CreateUnreachable()",
         )
         self.assertEqual(
+            data["factory_method_migration_targets"]["_invoke"],
+            "llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)",
+        )
+        self.assertEqual(
+            data["factory_method_migration_targets"]["_landingpad"],
+            "llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)",
+        )
+        self.assertEqual(
+            data["factory_method_migration_targets"]["_resume"],
+            "llvm::IRBuilder<>::CreateResume(value)",
+        )
+        self.assertEqual(
+            data["factory_method_migration_targets"]["_switch"],
+            "llvm::IRBuilder<>::CreateSwitch(value, default_block)",
+        )
+        self.assertEqual(
             data["factory_method_migration_targets"]["_bitcast"],
             "llvm::IRBuilder<>::CreateBitCast(value, target_type, name)",
         )
@@ -1379,7 +1439,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             data["factory_method_migration_targets"]["_set_initializer"],
             "llvm::GlobalVariable::setInitializer(initializer)",
         )
-        self.assertEqual(len(data["provider_contract_methods"]), 81)
+        self.assertEqual(len(data["provider_contract_methods"]), 85)
         self.assertEqual(data["provider_contract_migration_groups"]["builder_alloca"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_load"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_store"], "builder")
@@ -1437,6 +1497,13 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertEqual(data["provider_contract_migration_groups"]["builder_return"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_return_void"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_unreachable"], "builder")
+        for method in (
+            "builder_invoke",
+            "builder_landingpad",
+            "builder_resume",
+            "builder_switch",
+        ):
+            self.assertEqual(data["provider_contract_migration_groups"][method], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_bitcast"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_gep"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["function_type_arg_types"], "type")
@@ -1569,6 +1636,22 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             "llvm::IRBuilder<>::CreateUnreachable()",
         )
         self.assertEqual(
+            data["provider_contract_migration_targets"]["builder_invoke"],
+            "llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)",
+        )
+        self.assertEqual(
+            data["provider_contract_migration_targets"]["builder_landingpad"],
+            "llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)",
+        )
+        self.assertEqual(
+            data["provider_contract_migration_targets"]["builder_resume"],
+            "llvm::IRBuilder<>::CreateResume(value)",
+        )
+        self.assertEqual(
+            data["provider_contract_migration_targets"]["builder_switch"],
+            "llvm::IRBuilder<>::CreateSwitch(value, default_block)",
+        )
+        self.assertEqual(
             data["provider_contract_migration_targets"]["builder_bitcast"],
             "llvm::IRBuilder<>::CreateBitCast(value, target_type, name)",
         )
@@ -1641,7 +1724,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertNotIn("type: 202", text)
         self.assertNotIn("tooling: 123", text)
         self.assertNotIn("tests: 369", text)
-        self.assertIn("Factory boundary methods: 83", text)
+        self.assertIn("Factory boundary methods: 87", text)
         self.assertIn("Factory boundary methods by migration group:", text)
         self.assertIn("provider: 1 (_get_ir_backend)", text)
         self.assertIn("_create_module", text)
@@ -1675,6 +1758,10 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_ret: llvm::IRBuilder<>::CreateRet(value)", text)
         self.assertIn("_ret_void: llvm::IRBuilder<>::CreateRetVoid()", text)
         self.assertIn("_unreachable: llvm::IRBuilder<>::CreateUnreachable()", text)
+        self.assertIn("_invoke: llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)", text)
+        self.assertIn("_landingpad: llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)", text)
+        self.assertIn("_resume: llvm::IRBuilder<>::CreateResume(value)", text)
+        self.assertIn("_switch: llvm::IRBuilder<>::CreateSwitch(value, default_block)", text)
         self.assertIn("_bitcast: llvm::IRBuilder<>::CreateBitCast(value, target_type, name)", text)
         self.assertIn("_gep: llvm::IRBuilder<>::CreateGEP(pointee_type, value, indices, name)", text)
         self.assertIn("_bitcast_value: llvm::ConstantExpr::getBitCast(value, target_type)", text)
@@ -1693,7 +1780,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", text)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", text)
         self.assertIn("_ir_builder_at: llvm::IRBuilder<> builder(block)", text)
-        self.assertIn("Provider contract methods: 81", text)
+        self.assertIn("Provider contract methods: 85", text)
         self.assertIn("provider: 1 (cache_key)", text)
         self.assertIn("Provider contract methods by migration group:", text)
         self.assertIn("Provider contract C++ targets:", text)
@@ -1735,6 +1822,16 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("builder_return: llvm::IRBuilder<>::CreateRet(value)", text)
         self.assertIn("builder_return_void: llvm::IRBuilder<>::CreateRetVoid()", text)
         self.assertIn("builder_unreachable: llvm::IRBuilder<>::CreateUnreachable()", text)
+        self.assertIn(
+            "builder_invoke: llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)",
+            text,
+        )
+        self.assertIn(
+            "builder_landingpad: llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)",
+            text,
+        )
+        self.assertIn("builder_resume: llvm::IRBuilder<>::CreateResume(value)", text)
+        self.assertIn("builder_switch: llvm::IRBuilder<>::CreateSwitch(value, default_block)", text)
         self.assertIn("builder_bitcast: llvm::IRBuilder<>::CreateBitCast(value, target_type, name)", text)
         self.assertIn("builder_gep: llvm::IRBuilder<>::CreateGEP(pointee_type, value, indices, name)", text)
         self.assertIn("bitcast_value: llvm::ConstantExpr::getBitCast(value, target_type)", text)
@@ -1802,7 +1899,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         output = stdout.getvalue()
         self.assertEqual(0, exit_code)
         self.assertIn("Producer IR shim migration plan:", output)
-        self.assertIn("Factory boundary methods: 83", output)
+        self.assertIn("Factory boundary methods: 87", output)
         self.assertIn("Factory boundary methods by migration group:", output)
         self.assertIn("provider: 1 (_get_ir_backend)", output)
         self.assertIn("Factory boundary C++ targets:", output)
@@ -1835,6 +1932,10 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_ret: llvm::IRBuilder<>::CreateRet(value)", output)
         self.assertIn("_ret_void: llvm::IRBuilder<>::CreateRetVoid()", output)
         self.assertIn("_unreachable: llvm::IRBuilder<>::CreateUnreachable()", output)
+        self.assertIn("_invoke: llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)", output)
+        self.assertIn("_landingpad: llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)", output)
+        self.assertIn("_resume: llvm::IRBuilder<>::CreateResume(value)", output)
+        self.assertIn("_switch: llvm::IRBuilder<>::CreateSwitch(value, default_block)", output)
         self.assertIn("_bitcast: llvm::IRBuilder<>::CreateBitCast(value, target_type, name)", output)
         self.assertIn("_gep: llvm::IRBuilder<>::CreateGEP(pointee_type, value, indices, name)", output)
         self.assertIn("_bitcast_value: llvm::ConstantExpr::getBitCast(value, target_type)", output)
@@ -1853,7 +1954,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", output)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", output)
         self.assertIn("_const: llvm::Constant / llvm::ConstantInt", output)
-        self.assertIn("Provider contract methods: 81", output)
+        self.assertIn("Provider contract methods: 85", output)
         self.assertIn("provider: 1 (cache_key)", output)
         self.assertIn("Provider contract methods by migration group:", output)
         self.assertIn("Provider contract C++ targets:", output)
@@ -1897,6 +1998,16 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("builder_return: llvm::IRBuilder<>::CreateRet(value)", output)
         self.assertIn("builder_return_void: llvm::IRBuilder<>::CreateRetVoid()", output)
         self.assertIn("builder_unreachable: llvm::IRBuilder<>::CreateUnreachable()", output)
+        self.assertIn(
+            "builder_invoke: llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)",
+            output,
+        )
+        self.assertIn(
+            "builder_landingpad: llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)",
+            output,
+        )
+        self.assertIn("builder_resume: llvm::IRBuilder<>::CreateResume(value)", output)
+        self.assertIn("builder_switch: llvm::IRBuilder<>::CreateSwitch(value, default_block)", output)
         self.assertIn("bitcast_value: llvm::ConstantExpr::getBitCast(value, target_type)", output)
         self.assertIn("gep_value: llvm::ConstantExpr::getGetElementPtr(pointee_type, value, indices)", output)
         self.assertIn("function: llvm::Function::Create(function_type, linkage, name, module)", output)

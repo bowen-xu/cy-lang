@@ -128,6 +128,9 @@ class RecordingIRBackend:
         self.calls.append(("function_return_type", function))
         return "i64"
 
+    def function_set_personality(self, function, personality) -> None:
+        self.calls.append(("function_set_personality", function, personality))
+
     def set_linkage(self, value, linkage: str) -> None:
         self.calls.append(("set_linkage", value, linkage))
 
@@ -333,6 +336,23 @@ class RecordingIRBackend:
         self.calls.append(("builder_unreachable", builder))
         return ("unreachable", builder)
 
+    def builder_invoke(self, builder, function, args, normal_block, unwind_block, name: str = ""):
+        values = tuple(args)
+        self.calls.append(("builder_invoke", builder, function, values, normal_block, unwind_block, name))
+        return ("invoke", builder, function, values, normal_block, unwind_block, name)
+
+    def builder_landingpad(self, builder, typ, name: str = "", cleanup: bool = False):
+        self.calls.append(("builder_landingpad", builder, typ, name, cleanup))
+        return ("landingpad", builder, typ, name, cleanup)
+
+    def builder_resume(self, builder, value):
+        self.calls.append(("builder_resume", builder, value))
+        return ("resume", builder, value)
+
+    def builder_switch(self, builder, value, default_block):
+        self.calls.append(("builder_switch", builder, value, default_block))
+        return ("switch", builder, value, default_block)
+
     def builder_bitcast(self, builder, value, target_type, name: str = ""):
         self.calls.append(("builder_bitcast", builder, value, target_type, name))
         return ("builder_bitcast", builder, value, target_type, name)
@@ -437,6 +457,7 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
         self.assertEqual(factory._function_args("fn"), ("arg0", "arg1"))
         self.assertEqual(factory._function_arg_types("fn"), ("i64", "i8*"))
         self.assertEqual(factory._function_return_type("fn"), "i64")
+        self.assertTrue(factory._function_set_personality("fn", "personality"))
         self.assertIsNone(factory._set_linkage("glob", "internal"))
         self.assertIsNone(factory._set_global_constant("glob", True))
         self.assertIsNone(factory._set_initializer("glob", "zero"))
@@ -528,6 +549,16 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
         self.assertEqual(factory._ret_void(builder="builder"), ("ret_void", "builder"))
         self.assertEqual(factory._unreachable(builder="builder"), ("unreachable", "builder"))
         self.assertEqual(
+            factory._invoke("fn", ["arg"], "normal", "unwind", name="invoked", builder="builder"),
+            ("invoke", "builder", "fn", ("arg",), "normal", "unwind", "invoked"),
+        )
+        self.assertEqual(
+            factory._landingpad("lp_type", name="lp", cleanup=True, builder="builder"),
+            ("landingpad", "builder", "lp_type", "lp", True),
+        )
+        self.assertEqual(factory._resume("landing", builder="builder"), ("resume", "builder", "landing"))
+        self.assertEqual(factory._switch("value", "default", builder="builder"), ("switch", "builder", "value", "default"))
+        self.assertEqual(
             factory._bitcast("value", "i8*", name="casted", builder="builder"),
             ("builder_bitcast", "builder", "value", "i8*", "casted"),
         )
@@ -550,6 +581,7 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
         self.assertIn("function_args", call_names)
         self.assertIn("function_arg_types", call_names)
         self.assertIn("function_return_type", call_names)
+        self.assertIn("function_set_personality", call_names)
         self.assertIn("set_linkage", call_names)
         self.assertIn("set_global_constant", call_names)
         self.assertIn("set_initializer", call_names)
@@ -601,6 +633,10 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
         self.assertIn("builder_return", call_names)
         self.assertIn("builder_return_void", call_names)
         self.assertIn("builder_unreachable", call_names)
+        self.assertIn("builder_invoke", call_names)
+        self.assertIn("builder_landingpad", call_names)
+        self.assertIn("builder_resume", call_names)
+        self.assertIn("builder_switch", call_names)
         self.assertIn("builder_bitcast", call_names)
         self.assertIn("builder_gep", call_names)
         self.assertIn("bitcast_value", call_names)
@@ -673,10 +709,19 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 default_ir_backend_provider_cache_key()
 
-    def test_default_provider_registry_native_selection_fails_explicitly(self):
+    def test_default_provider_registry_native_selection_returns_incremental_provider(self):
+        from cyc.codegen.native_ir_provider import NativeIRProviderNotImplementedError
+
         with patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
-            with self.assertRaisesRegex(NotImplementedError, "native/C\\+\\+ producer backend"):
-                create_default_ir_backend_provider()
+            provider = create_default_ir_backend_provider()
+
+        try:
+            self.assertEqual(provider.cache_key(), "native-ir-provider")
+            self.assertEqual(provider.int_type(64).kind, "type")
+            with self.assertRaisesRegex(NativeIRProviderNotImplementedError, "bitcast_value"):
+                provider.bitcast_value(None, None)
+        finally:
+            provider.close()
 
 
 if __name__ == "__main__":

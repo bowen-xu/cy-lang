@@ -59,6 +59,8 @@ class IRBackendModuleProvider(Protocol):
 
     def function_return_type(self, function): ...
 
+    def function_set_personality(self, function, personality) -> None: ...
+
     def set_linkage(self, value, linkage: str) -> None: ...
 
     def set_global_constant(self, global_value, is_constant: bool) -> None: ...
@@ -168,6 +170,14 @@ class IRBackendBuilderProvider(Protocol):
 
     def builder_unreachable(self, builder): ...
 
+    def builder_invoke(self, builder, function, args, normal_block, unwind_block, name: str = ""): ...
+
+    def builder_landingpad(self, builder, typ, name: str = "", cleanup: bool = False): ...
+
+    def builder_resume(self, builder, value): ...
+
+    def builder_switch(self, builder, value, default_block): ...
+
     def builder_bitcast(self, builder, value, target_type, name: str = ""): ...
 
     def builder_gep(self, builder, value, indices, name: str = ""): ...
@@ -265,6 +275,10 @@ IR_BACKEND_PROVIDER_MIGRATION_TARGETS = MappingProxyType({
     "builder_return": "llvm::IRBuilder<>::CreateRet(value)",
     "builder_return_void": "llvm::IRBuilder<>::CreateRetVoid()",
     "builder_unreachable": "llvm::IRBuilder<>::CreateUnreachable()",
+    "builder_invoke": "llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)",
+    "builder_landingpad": "llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)",
+    "builder_resume": "llvm::IRBuilder<>::CreateResume(value)",
+    "builder_switch": "llvm::IRBuilder<>::CreateSwitch(value, default_block)",
     "builder_bitcast": "llvm::IRBuilder<>::CreateBitCast(value, target_type, name)",
     "builder_gep": "llvm::IRBuilder<>::CreateGEP(pointee_type, value, indices, name)",
     "cache_key": "stable producer backend/cache configuration discriminator",
@@ -276,6 +290,7 @@ IR_BACKEND_PROVIDER_MIGRATION_TARGETS = MappingProxyType({
     "function_args": "llvm::Function::args() iteration",
     "function_arg_types": "llvm::Function::getFunctionType()->params() iteration",
     "function_return_type": "llvm::Function::getFunctionType()->getReturnType()",
+    "function_set_personality": "llvm::Function::setPersonalityFn(personality_function)",
     "function_type": "llvm::FunctionType::get(return_type, arg_types, is_var_arg)",
     "function_type_arg_types": "llvm::FunctionType::params() iteration",
     "function_type_return_type": "llvm::FunctionType::getReturnType()",
@@ -350,6 +365,10 @@ IR_BACKEND_PROVIDER_MIGRATION_GROUPS = MappingProxyType({
     "builder_return": "builder",
     "builder_return_void": "builder",
     "builder_unreachable": "builder",
+    "builder_invoke": "builder",
+    "builder_landingpad": "builder",
+    "builder_resume": "builder",
+    "builder_switch": "builder",
     "builder_bitcast": "builder",
     "builder_gep": "builder",
     "cache_key": "provider",
@@ -362,6 +381,7 @@ IR_BACKEND_PROVIDER_MIGRATION_GROUPS = MappingProxyType({
     "function_args": "module_function",
     "function_arg_types": "module_function",
     "function_return_type": "module_function",
+    "function_set_personality": "module_function",
     "function_type": "type",
     "function_type_arg_types": "type",
     "function_type_return_type": "type",

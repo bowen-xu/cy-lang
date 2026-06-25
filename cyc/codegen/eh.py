@@ -104,7 +104,7 @@ class EHCodegenMixin:
             )
         normal_bb = self._block_cache[terminator.normal_label]
         unwind_bb = self._block_cache[terminator.unwind_label]
-        result = self._builder.invoke(
+        result = self._invoke(
             callee,
             coerced_args,
             normal_bb,
@@ -133,7 +133,7 @@ class EHCodegenMixin:
         if normal_bb is None:
             normal_bb = self._append_basic_block(self._current_function(), "throw_unreachable")
         unwind_bb = self._block_cache[terminator.unwind_label]
-        self._builder.invoke(throw, [exception_object], normal_bb, unwind_bb)
+        self._invoke(throw, [exception_object], normal_bb, unwind_bb)
         self._builder = self._ir_builder_at(normal_bb)
         if not self._block_is_terminated(normal_bb):
             self._unreachable()
@@ -151,7 +151,7 @@ class EHCodegenMixin:
         if normal_bb is None:
             normal_bb = self._append_basic_block(self._current_function(), "rethrow_unreachable")
         unwind_bb = self._block_cache[terminator.unwind_label]
-        self._builder.invoke(rethrow, [caught_exception], normal_bb, unwind_bb)
+        self._invoke(rethrow, [caught_exception], normal_bb, unwind_bb)
         self._builder = self._ir_builder_at(normal_bb)
         if not self._block_is_terminated(normal_bb):
             self._unreachable()
@@ -161,7 +161,7 @@ class EHCodegenMixin:
         if type_id.type != self._int64:
             type_id = self._coerce_value_to_type(type_id, self._int64)
         default_bb = self._block_cache[terminator.default_label]
-        switch = self._builder.switch(type_id, default_bb)
+        switch = self._switch(type_id, default_bb)
         seen: set[int] = set()
         for case_type_id, target_label in terminator.exact_type_cases():
             if case_type_id in seen:
@@ -201,7 +201,7 @@ class EHCodegenMixin:
 
     def _translate_eh_resume(self, terminator: MirResumeTerminator) -> bool:
         landing_value = self._lookup_mir_var(terminator.landing_pad)
-        self._builder.resume(landing_value)
+        self._resume(landing_value)
         return True
 
     def _emit_begin_catch(self, landing_pad_value, name: str = "caught_exception"):
@@ -298,7 +298,7 @@ class EHCodegenMixin:
         self._unreachable()
 
     def _emit_landing_pad(self, landing_pad: MirLandingPad):
-        lp = self._builder.landingpad(
+        lp = self._landingpad(
             self._eh_landingpad_type(),
             name=landing_pad.result.name.strip("%") if landing_pad.result is not None else "lp",
             cleanup=landing_pad.cleanup,
@@ -390,19 +390,28 @@ class EHCodegenMixin:
         return value
 
     def _declare_eh_personalities(self, functions: list[MirFunction]) -> None:
+        native_personality_functions = getattr(self, "_native_personality_functions", None)
+        if native_personality_functions is None:
+            native_personality_functions = set()
+            self._native_personality_functions = native_personality_functions
         for func in functions:
             if func.personality:
-                self._declare_eh_personality(func.personality)
+                personality = self._declare_eh_personality(func.personality)
+                llvm_func = getattr(self, "_func_cache", {}).get(func.name)
+                if llvm_func is not None and self._function_set_personality(llvm_func, personality):
+                    native_personality_functions.add(func.name)
         for personality in set(getattr(self, "_extra_personality_functions", {}).values()):
             self._declare_eh_personality(personality)
 
     def _llvm_ir_with_personalities(self, functions: list[MirFunction]) -> str:
         ir = self._module_ir()
+        native_personality_functions = getattr(self, "_native_personality_functions", set())
         for func in functions:
-            if func.personality:
+            if func.personality and func.name not in native_personality_functions:
                 ir = self._inject_function_personality(ir, func.name, func.personality)
         for func_name, personality in getattr(self, "_extra_personality_functions", {}).items():
-            ir = self._inject_function_personality(ir, func_name, personality)
+            if func_name not in native_personality_functions:
+                ir = self._inject_function_personality(ir, func_name, personality)
         return ir
 
     def _register_extra_personality_function(self, function_name: str, personality: str) -> None:
@@ -411,7 +420,14 @@ class EHCodegenMixin:
             extra = {}
             self._extra_personality_functions = extra
         extra[function_name] = personality
-        self._declare_eh_personality(personality)
+        personality_func = self._declare_eh_personality(personality)
+        llvm_func = getattr(self, "_func_cache", {}).get(function_name)
+        if llvm_func is not None and self._function_set_personality(llvm_func, personality_func):
+            native_personality_functions = getattr(self, "_native_personality_functions", None)
+            if native_personality_functions is None:
+                native_personality_functions = set()
+                self._native_personality_functions = native_personality_functions
+            native_personality_functions.add(function_name)
 
     def _inject_function_personality(self, ir: str, function_name: str, personality: str) -> str:
         quoted_symbol = f'@"{function_name}"('

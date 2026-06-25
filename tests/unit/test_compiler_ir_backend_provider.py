@@ -133,6 +133,45 @@ class CompilerIRBackendProviderTests(unittest.TestCase):
         self.assertEqual(result_llvmlite, result_native)
         self.assertEqual(len(FakeCodeGen.instances), 2)
 
+    def test_native_producer_capability_reports_irbuilder_probe_without_enabling_provider(self):
+        from cyc.codegen import ir_backend_registry
+
+        with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
+            with mock.patch(
+                "cyc.codegen.native_ir_provider.native_ir_builder_probe_report",
+                return_value={
+                    "available": True,
+                    "ok": True,
+                    "message": "native C++ LLVM IRBuilder probe succeeded",
+                    "module_ir_bytes": 128,
+                },
+            ):
+                report = ir_backend_registry.ir_backend_provider_capabilities()
+
+        self.assertFalse(report["available"])
+        self.assertFalse(report["native_replacement"])
+        self.assertEqual(report["missing"], ["native_ir_provider_methods"])
+        self.assertEqual(report["native_cpp_ir_builder_probe"]["module_ir_bytes"], 128)
+        self.assertIn("provider skeleton is available", report["message"])
+
+    def test_native_producer_capability_reports_irbuilder_probe_failures(self):
+        from cyc.codegen import ir_backend_registry
+
+        with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
+            with mock.patch(
+                "cyc.codegen.native_ir_provider.native_ir_builder_probe_report",
+                return_value={
+                    "available": False,
+                    "ok": False,
+                    "message": "RuntimeError: native library unavailable",
+                },
+            ):
+                report = ir_backend_registry.ir_backend_provider_capabilities()
+
+        self.assertFalse(report["available"])
+        self.assertEqual(report["native_cpp_ir_builder_probe"]["message"], "RuntimeError: native library unavailable")
+        self.assertEqual(report["message"], "native/C++ producer provider skeleton is available but probe failed")
+
 
 if __name__ == "__main__":
     unittest.main()

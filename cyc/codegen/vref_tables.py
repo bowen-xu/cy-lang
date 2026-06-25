@@ -817,10 +817,10 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             if unwind_block is None:
                 raise TypeError(f"unknown type-object static unwind label: {unwind_label}")
             if self._is_void_type(fn_return_type):
-                self._builder.invoke(fn_ptr, args, normal_block, unwind_block)
+                self._invoke(fn_ptr, args, normal_block, unwind_block)
                 self._position_at_end(normal_block)
             else:
-                result = self._builder.invoke(
+                result = self._invoke(
                     fn_ptr,
                     args,
                     normal_block,
@@ -1061,7 +1061,7 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             unwind_block = self._block_cache.get(unwind_label)
             if unwind_block is None:
                 raise TypeError(f"unknown type-object constructor unwind label: {unwind_label}")
-            self._builder.invoke(helper_ptr, helper_args, normal_block, unwind_block)
+            self._invoke(helper_ptr, helper_args, normal_block, unwind_block)
             self._position_at_end(normal_block)
         else:
             self._call(helper_ptr, helper_args)

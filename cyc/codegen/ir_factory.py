@@ -61,6 +61,7 @@ IR_FACTORY_METHOD_MIGRATION_TARGETS = MappingProxyType({
     "_fn_type": "llvm::FunctionType::get(return_type, arg_types, is_var_arg)",
     "_function_type_arg_types": "llvm::FunctionType::params() iteration",
     "_function_type_return_type": "llvm::FunctionType::getReturnType()",
+    "_function_set_personality": "llvm::Function::setPersonalityFn(personality_function)",
     "_function_args": "llvm::Function::args() iteration",
     "_function_arg_types": "llvm::Function::getFunctionType()->params() iteration",
     "_function_return_type": "llvm::Function::getFunctionType()->getReturnType()",
@@ -77,6 +78,10 @@ IR_FACTORY_METHOD_MIGRATION_TARGETS = MappingProxyType({
     "_ret": "llvm::IRBuilder<>::CreateRet(value)",
     "_ret_void": "llvm::IRBuilder<>::CreateRetVoid()",
     "_unreachable": "llvm::IRBuilder<>::CreateUnreachable()",
+    "_invoke": "llvm::IRBuilder<>::CreateInvoke(callee, normal_block, unwind_block, args, name)",
+    "_landingpad": "llvm::IRBuilder<>::CreateLandingPad(type, clauses, cleanup, name)",
+    "_resume": "llvm::IRBuilder<>::CreateResume(value)",
+    "_switch": "llvm::IRBuilder<>::CreateSwitch(value, default_block)",
     "_bitcast": "llvm::IRBuilder<>::CreateBitCast(value, target_type, name)",
     "_gep": "llvm::IRBuilder<>::CreateGEP(pointee_type, value, indices, name)",
     "_get_ir_backend": "C++ producer dependency injection boundary / context-owned LLVM IR construction backend",
@@ -148,6 +153,7 @@ IR_FACTORY_METHOD_MIGRATION_GROUPS = MappingProxyType({
     "_fn_type": "type",
     "_function_type_arg_types": "type",
     "_function_type_return_type": "type",
+    "_function_set_personality": "module_function",
     "_function_args": "module_function",
     "_function_arg_types": "module_function",
     "_function_return_type": "module_function",
@@ -164,6 +170,10 @@ IR_FACTORY_METHOD_MIGRATION_GROUPS = MappingProxyType({
     "_ret": "builder",
     "_ret_void": "builder",
     "_unreachable": "builder",
+    "_invoke": "builder",
+    "_landingpad": "builder",
+    "_resume": "builder",
+    "_switch": "builder",
     "_bitcast": "builder",
     "_gep": "builder",
     "_get_ir_backend": "provider",
@@ -274,6 +284,13 @@ class LLVMIRModuleFactoryMixin:
 
     def _function_return_type(self, function):
         return self._get_ir_backend().function_return_type(function)
+
+    def _function_set_personality(self, function, personality) -> bool:
+        setter = getattr(self._get_ir_backend(), "function_set_personality", None)
+        if setter is None:
+            return False
+        setter(function, personality)
+        return True
 
     def _set_linkage(self, value, linkage: str) -> None:
         self._get_ir_backend().set_linkage(value, linkage)
@@ -543,6 +560,37 @@ class LLVMIRBuilderFactoryMixin:
 
     def _unreachable(self, *, builder=None):
         return self._get_ir_backend().builder_unreachable(self._builder if builder is None else builder)
+
+    def _invoke(self, function, args, normal_block, unwind_block, *, name: str = "", builder=None):
+        return self._get_ir_backend().builder_invoke(
+            self._builder if builder is None else builder,
+            function,
+            args,
+            normal_block,
+            unwind_block,
+            name,
+        )
+
+    def _landingpad(self, typ, *, name: str = "", cleanup: bool = False, builder=None):
+        return self._get_ir_backend().builder_landingpad(
+            self._builder if builder is None else builder,
+            typ,
+            name,
+            cleanup,
+        )
+
+    def _resume(self, value, *, builder=None):
+        return self._get_ir_backend().builder_resume(
+            self._builder if builder is None else builder,
+            value,
+        )
+
+    def _switch(self, value, default_block, *, builder=None):
+        return self._get_ir_backend().builder_switch(
+            self._builder if builder is None else builder,
+            value,
+            default_block,
+        )
 
     def _bitcast(self, value, target_type, *, name: str = "", builder=None):
         return self._get_ir_backend().builder_bitcast(
