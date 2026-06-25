@@ -24,19 +24,19 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         if view_type is None:
             return
         view_ptr = self._get_operand(instr.lhs)
-        typed_view = self._builder.bitcast(
+        typed_view = self._bitcast(
             view_ptr,
             self._ptr_to(self._llvm_type(self._dict_view_storage_type(view_type))),
             name="dict_view_cleanup",
         )
         owned = self._load_iterator_i64_slot(typed_view, 1, "dict_view_owned")
-        is_owned = self._builder.icmp_unsigned("!=", owned, self._const_i64(0), name="dict_view_is_owned")
-        current = self._builder.block
-        free_block = current.function.append_basic_block("dict_view_free")
-        done = current.function.append_basic_block("dict_view_free_done")
-        self._builder.cbranch(is_owned, free_block, done)
+        is_owned = self._icmp_unsigned("!=", owned, self._const_i64(0), name="dict_view_is_owned")
+        current_func = self._current_function()
+        free_block = self._append_basic_block(current_func, "dict_view_free")
+        done = self._append_basic_block(current_func, "dict_view_free_done")
+        self._cbranch(is_owned, free_block, done)
 
-        self._builder.position_at_end(free_block)
+        self._position_at_end(free_block)
         dict_ptr = self._load_iterator_raw_slot(typed_view, 0, "dict_view_dict")
         self._emit_container_free_value(
             dict_ptr,
@@ -44,8 +44,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             HirDictType(key=getattr(view_type, "key", None), value=getattr(view_type, "value", None)),
             **self._container_free_kwargs_from_meta(meta),
         )
-        self._builder.branch(done)
-        self._builder.position_at_end(done)
+        self._branch(done)
+        self._position_at_end(done)
 
     def _emit_iterator_free(self, instr) -> None:
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
@@ -54,16 +54,16 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             return
         iter_ptr = self._get_operand(instr.lhs)
         if hasattr(iter_ptr, "type") and hasattr(iter_ptr.type, "pointee") and hasattr(iter_ptr.type.pointee, "pointee"):
-            iter_ptr = self._builder.load(iter_ptr, name="iterator_cleanup_value")
-        typed_iter = self._builder.bitcast(iter_ptr, self._ptr_to(self._llvm_type(self._iterator_storage_type(iterator_type))), name="iterator_cleanup")
+            iter_ptr = self._load(iter_ptr, name="iterator_cleanup_value")
+        typed_iter = self._bitcast(iter_ptr, self._ptr_to(self._llvm_type(self._iterator_storage_type(iterator_type))), name="iterator_cleanup")
         owned = self._load_iterator_i64_slot(typed_iter, 2, "iterator_owned")
-        is_owned = self._builder.icmp_unsigned("!=", owned, self._const_i64(0), name="iterator_is_owned")
-        current = self._builder.block
-        free_block = current.function.append_basic_block("iterator_free")
-        done = current.function.append_basic_block("iterator_free_done")
-        self._builder.cbranch(is_owned, free_block, done)
+        is_owned = self._icmp_unsigned("!=", owned, self._const_i64(0), name="iterator_is_owned")
+        current_func = self._current_function()
+        free_block = self._append_basic_block(current_func, "iterator_free")
+        done = self._append_basic_block(current_func, "iterator_free_done")
+        self._cbranch(is_owned, free_block, done)
 
-        self._builder.position_at_end(free_block)
+        self._position_at_end(free_block)
         container = self._load_iterator_container(typed_iter)
         kind, container_type = self._iterator_container_cleanup_meta(iterator_type)
         self._emit_container_free_value(
@@ -72,8 +72,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             container_type,
             **self._container_free_kwargs_from_meta(meta),
         )
-        self._builder.branch(done)
-        self._builder.position_at_end(done)
+        self._branch(done)
+        self._position_at_end(done)
 
     def _load_iterator_container(self, iter_ptr):
         raw_ptr = self._load_iterator_raw_slot(iter_ptr, 0, "iterator_container")
@@ -81,14 +81,14 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
 
     def _load_iterator_i64_slot(self, iter_ptr, index: int, name: str):
         slot = self._iterator_slot(iter_ptr, index, name)
-        return self._builder.load(slot, name=name)
+        return self._load(slot, name=name)
 
     def _load_iterator_raw_slot(self, iter_ptr, index: int, name: str):
         slot = self._iterator_slot(iter_ptr, index, name)
-        return self._builder.load(slot, name=name)
+        return self._load(slot, name=name)
 
     def _iterator_slot(self, iter_ptr, index: int, name: str):
-        return self._builder.gep(
+        return self._gep(
             iter_ptr,
             [self._const_i32(0), self._const_i32(index)],
             name=f"{name}_slot",
@@ -229,8 +229,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             fn_name = "cy_set_free"
         else:
             raise TypeError(f"Unknown container cleanup kind: {kind}")
-        fn = self._llvm_module.get_global(fn_name)
-        self._builder.call(fn, [self._coerce_value_to_type(ptr, self._ptr_to(self._int8))])
+        fn = self._get_global(fn_name)
+        self._call(fn, [self._coerce_value_to_type(ptr, self._ptr_to(self._int8))])
 
     def _emit_list_element_dtors(
         self,
@@ -270,12 +270,12 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         )
         if dtor is None:
             return
-        len_fn = self._llvm_module.get_global("cy_list_len")
-        get_fn = self._llvm_module.get_global("cy_list_get_ref")
-        length = self._builder.call(len_fn, [list_ptr], name="list_cleanup_len")
+        len_fn = self._get_global("cy_list_len")
+        get_fn = self._get_global("cy_list_get_ref")
+        length = self._call(len_fn, [list_ptr], name="list_cleanup_len")
         self._emit_indexed_cleanup_loop(
             length,
-            lambda index: self._builder.call(get_fn, [list_ptr, index], name="list_cleanup_elem"),
+            lambda index: self._call(get_fn, [list_ptr, index], name="list_cleanup_elem"),
             dtor,
             self._llvm_list_elem_type(
                 list_type.inner,
@@ -317,12 +317,12 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         )
         if dtor is None:
             return
-        len_fn = self._llvm_module.get_global("cy_dict_len")
-        value_fn = self._llvm_module.get_global("cy_dict_value_ref")
-        length = self._builder.call(len_fn, [dict_ptr], name="dict_cleanup_len")
+        len_fn = self._get_global("cy_dict_len")
+        value_fn = self._get_global("cy_dict_value_ref")
+        length = self._call(len_fn, [dict_ptr], name="dict_cleanup_len")
         self._emit_indexed_cleanup_loop(
             length,
-            lambda index: self._builder.call(value_fn, [dict_ptr, index], name="dict_cleanup_value"),
+            lambda index: self._call(value_fn, [dict_ptr, index], name="dict_cleanup_value"),
             dtor,
             self._llvm_dict_value_type(
                 dict_type.value,
@@ -335,32 +335,32 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         )
 
     def _emit_indexed_cleanup_loop(self, length, get_raw_ptr, dtor, elem_type, name: str) -> None:
-        current_func = self._builder.function
-        cond_block = current_func.append_basic_block(f"{name}_cond")
-        body_block = current_func.append_basic_block(f"{name}_body")
-        done_block = current_func.append_basic_block(f"{name}_done")
-        idx_slot = self._builder.alloca(self._int64, name=f"{name}_idx")
-        self._builder.store(length, idx_slot)
-        self._builder.branch(cond_block)
+        current_func = self._current_function()
+        cond_block = self._append_basic_block(current_func, f"{name}_cond")
+        body_block = self._append_basic_block(current_func, f"{name}_body")
+        done_block = self._append_basic_block(current_func, f"{name}_done")
+        idx_slot = self._alloca(self._int64, name=f"{name}_idx")
+        self._store(length, idx_slot)
+        self._branch(cond_block)
 
-        self._builder.position_at_end(cond_block)
-        idx = self._builder.load(idx_slot, name=f"{name}_idx_value")
-        has_next = self._builder.icmp_unsigned(">", idx, self._const_i64(0), name=f"{name}_has_next")
-        self._builder.cbranch(has_next, body_block, done_block)
+        self._position_at_end(cond_block)
+        idx = self._load(idx_slot, name=f"{name}_idx_value")
+        has_next = self._icmp_unsigned(">", idx, self._const_i64(0), name=f"{name}_has_next")
+        self._cbranch(has_next, body_block, done_block)
 
-        self._builder.position_at_end(body_block)
-        next_idx = self._builder.sub(idx, self._const_i64(1), name=f"{name}_next_idx")
-        self._builder.store(next_idx, idx_slot)
+        self._position_at_end(body_block)
+        next_idx = self._sub(idx, self._const_i64(1), name=f"{name}_next_idx")
+        self._store(next_idx, idx_slot)
         raw = get_raw_ptr(next_idx)
-        elem_ptr = self._builder.bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
-        dtor_arg_type = dtor.function_type.args[0]
+        elem_ptr = self._bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
+        dtor_arg_type = self._function_arg_types(dtor)[0]
         dtor_arg = raw if dtor_arg_type == self._ptr_to(self._int8) else elem_ptr
         if dtor_arg.type != dtor_arg_type:
             dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
-        self._builder.call(dtor, [dtor_arg])
-        self._builder.branch(cond_block)
+        self._call(dtor, [dtor_arg])
+        self._branch(cond_block)
 
-        self._builder.position_at_end(done_block)
+        self._position_at_end(done_block)
 
     def _class_dtor_for_type(self, hir_type):
         class_name = self._type_name(hir_type)
@@ -705,20 +705,20 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             return existing
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr])
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        raw = wrapper.args[0]
+        raw = self._function_args(wrapper)[0]
         raw.name = "raw"
-        container_ptr = self._builder.bitcast(
+        container_ptr = self._bitcast(
             raw,
             self._ptr_to(self._llvm_type(hir_type)),
             name=f"{kind}_slot",
         )
-        container = self._builder.load(container_ptr, name=f"{kind}_value")
+        container = self._load(container_ptr, name=f"{kind}_value")
         if kind == "list":
             self._emit_container_free_value(
                 container,
@@ -770,8 +770,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
                 elem_dict_value_tuple_elem_tuple_elem_callable_abis=list_elem_dict_value_tuple_elem_tuple_elem_callable_abis,
                 elem_dict_value_tuple_elem_dict_value_callable_abis=list_elem_dict_value_tuple_elem_dict_value_callable_abis,
             )
-        if not self._builder.block.is_terminated:
-            self._builder.ret_void()
+        if not self._block_is_terminated():
+            self._ret_void()
         self._builder = saved_builder
         return wrapper
 
@@ -784,23 +784,23 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             return existing
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr])
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        raw = wrapper.args[0]
+        raw = self._function_args(wrapper)[0]
         raw.name = "raw"
-        callable_ptr = self._builder.bitcast(
+        callable_ptr = self._bitcast(
             raw,
             self._ptr_to(self._llvm_clean_callable_type(hir_type)),
             name="callable_ptr",
         )
-        callable_value = self._builder.load(callable_ptr, name="callable_value")
+        callable_value = self._load(callable_ptr, name="callable_value")
         self._emit_callable_free_value(callable_value, hir_type, clean=True)
-        if not self._builder.block.is_terminated:
-            self._builder.ret_void()
+        if not self._block_is_terminated():
+            self._ret_void()
         self._builder = saved_builder
         return wrapper
 
@@ -830,15 +830,15 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             return existing
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr])
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        raw = wrapper.args[0]
+        raw = self._function_args(wrapper)[0]
         raw.name = "raw"
-        tuple_ptr = self._builder.bitcast(
+        tuple_ptr = self._bitcast(
             raw,
             self._ptr_to(self._llvm_tuple_type_for_abi(
                 hir_type,
@@ -857,8 +857,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
             tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
         )
-        if not self._builder.block.is_terminated:
-            self._builder.ret_void()
+        if not self._block_is_terminated():
+            self._ret_void()
         self._builder = saved_builder
         return wrapper
 
@@ -876,19 +876,19 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             return existing
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr])
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        raw = wrapper.args[0]
+        raw = self._function_args(wrapper)[0]
         raw.name = "raw"
         meta = {
             "array_type": hir_type,
             "callable_storage_abi": callable_storage_abi,
         }
-        array_ptr = self._builder.bitcast(
+        array_ptr = self._bitcast(
             raw,
             self._ptr_to(self._llvm_array_storage_type(hir_type, meta)),
             name="array_ptr",
@@ -899,8 +899,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             self._array_static_size(hir_type),
             meta,
         )
-        if not self._builder.block.is_terminated:
-            self._builder.ret_void()
+        if not self._block_is_terminated():
+            self._ret_void()
         self._builder = saved_builder
         return wrapper
 
@@ -930,18 +930,18 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         )
         if dtor is None:
             return
-        contains = self._llvm_module.get_global("cy_dict_contains")
-        has_value_i64 = self._builder.call(contains, [dict_ptr, key_ptr], name=f"{name}_has_value")
-        has_value = self._builder.icmp_unsigned("!=", has_value_i64, self._const_i64(0), name=f"{name}_has_value_i1")
-        current_func = self._builder.function
-        dtor_block = current_func.append_basic_block(f"{name}_dtor")
-        done_block = current_func.append_basic_block(f"{name}_done")
-        self._builder.cbranch(has_value, dtor_block, done_block)
+        contains = self._get_global("cy_dict_contains")
+        has_value_i64 = self._call(contains, [dict_ptr, key_ptr], name=f"{name}_has_value")
+        has_value = self._icmp_unsigned("!=", has_value_i64, self._const_i64(0), name=f"{name}_has_value_i1")
+        current_func = self._current_function()
+        dtor_block = self._append_basic_block(current_func, f"{name}_dtor")
+        done_block = self._append_basic_block(current_func, f"{name}_done")
+        self._cbranch(has_value, dtor_block, done_block)
 
-        self._builder.position_at_end(dtor_block)
-        get_ref = self._llvm_module.get_global("cy_dict_get_ref")
-        raw = self._builder.call(get_ref, [dict_ptr, key_ptr], name=f"{name}_value_raw")
-        value_ptr = self._builder.bitcast(
+        self._position_at_end(dtor_block)
+        get_ref = self._get_global("cy_dict_get_ref")
+        raw = self._call(get_ref, [dict_ptr, key_ptr], name=f"{name}_value_raw")
+        value_ptr = self._bitcast(
             raw,
             self._ptr_to(
                 self._llvm_dict_value_type(
@@ -954,11 +954,11 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
             ),
             name=f"{name}_value",
         )
-        dtor_arg_type = dtor.function_type.args[0]
+        dtor_arg_type = self._function_arg_types(dtor)[0]
         dtor_arg = raw if dtor_arg_type == self._ptr_to(self._int8) else value_ptr
         if dtor_arg.type != dtor_arg_type:
             dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
-        self._builder.call(dtor, [dtor_arg])
-        self._builder.branch(done_block)
+        self._call(dtor, [dtor_arg])
+        self._branch(done_block)
 
-        self._builder.position_at_end(done_block)
+        self._position_at_end(done_block)

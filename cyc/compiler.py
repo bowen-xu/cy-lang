@@ -253,6 +253,11 @@ def _ir_backend_provider_cache_key(provider: IRBackendProvider | None) -> str:
     """Return the compile cache discriminator for the optional IR provider."""
 
     if provider is None:
-        return "default"
+        from cyc.codegen.ir_backend_registry import default_ir_backend_provider_cache_key
+
+        return f"default:{default_ir_backend_provider_cache_key()}"
+    cache_key = getattr(provider, "cache_key", None)
+    if callable(cache_key):
+        return str(cache_key())
     provider_type = type(provider)
     return f"{provider_type.__module__}.{provider_type.__qualname__}:{id(provider)}"

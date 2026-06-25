@@ -211,7 +211,7 @@ class VrefWrapperCodegenMixin:
         )
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
-            return existing.bitcast(self._ptr_to(self._int8))
+            return self._bitcast_value(existing, self._ptr_to(self._int8))
 
         fn_type = self._vref_clean_wrapper_function_type(interface_method)
         value_params = self._vref_wrapper_value_param_count(interface_method)
@@ -223,28 +223,28 @@ class VrefWrapperCodegenMixin:
                 if param.default is None:
                     raise TypeError(f"Cannot build vref wrapper for {real_name}: missing argument {param.name}")
             call_arg_count = 1 + real_value_param_count
-        if len(real_fn.function_type.args) == call_arg_count + 1:
+        if len(self._function_arg_types(real_fn)) == call_arg_count + 1:
             return self._vref_unimplemented_stub(actual_name, interface_method)
-        if len(real_fn.function_type.args) != call_arg_count:
+        if len(self._function_arg_types(real_fn)) != call_arg_count:
             raise TypeError(f"Cannot build clean vref wrapper for {real_name}: incompatible method ABI")
         wrapper = self._create_function_from_type(wrapper_name, fn_type)
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[wrapper_name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        obj = wrapper.args[0]
+        obj = self._function_args(wrapper)[0]
         obj.name = "obj"
         if uses_protocol_default:
             typed_obj = self._protocol_default_self_value(actual_method, actual_name, obj)
         else:
-            actual_self_type = real_fn.function_type.args[0]
+            actual_self_type = self._function_arg_types(real_fn)[0]
             adjusted_obj = self._adjust_class_pointer(obj, actual_name, owner_name)
-            typed_obj = self._builder.bitcast(adjusted_obj, actual_self_type)
+            typed_obj = self._bitcast(adjusted_obj, actual_self_type)
         args = [typed_obj]
-        for idx, arg in enumerate(wrapper.args[1:1 + value_params]):
-            target_type = real_fn.function_type.args[idx + 1]
+        for idx, arg in enumerate(self._function_args(wrapper)[1:1 + value_params]):
+            target_type = self._function_arg_types(real_fn)[idx + 1]
             source_type = (
                 self._vref_param_declared_type(interface_method.params[idx + 1])
                 if idx + 1 < len(interface_method.params)
@@ -256,8 +256,8 @@ class VrefWrapperCodegenMixin:
             for param in missing_params:
                 if param.default is None:
                     raise TypeError(f"Cannot build vref wrapper for {real_name}: missing argument {param.name}")
-                args.append(self._constant_from_hir_expr(param.default, real_fn.function_type.args[len(args)]))
-        if len(real_fn.function_type.args) != len(args):
+                args.append(self._constant_from_hir_expr(param.default, self._function_arg_types(real_fn)[len(args)]))
+        if len(self._function_arg_types(real_fn)) != len(args):
             raise TypeError(f"Cannot build vref wrapper for {real_name}: incompatible method ABI")
         self._emit_vref_clean_wrapper_clean_target_call(
             wrapper,
@@ -268,7 +268,7 @@ class VrefWrapperCodegenMixin:
             interface_method.return_type,
         )
         self._builder = saved_builder
-        return wrapper.bitcast(self._ptr_to(self._int8))
+        return self._bitcast_value(wrapper, self._ptr_to(self._int8))
 
     def _emit_vref_clean_wrapper_clean_target_call(
         self,
@@ -279,18 +279,19 @@ class VrefWrapperCodegenMixin:
         wrapper_type,
         return_type,
     ) -> None:
-        result_name = "" if self._is_void_type(real_fn.function_type.return_type) else "vref_clean_result"
-        result = self._builder.call(real_fn, args, name=result_name)
-        if self._is_void_type(wrapper_type.return_type):
-            self._builder.ret_void()
+        result_name = "" if self._is_void_type(self._function_return_type(real_fn)) else "vref_clean_result"
+        result = self._call(real_fn, args, name=result_name)
+        wrapper_return_type = self._function_type_return_type(wrapper_type)
+        if self._is_void_type(wrapper_return_type):
+            self._ret_void()
         else:
             result = self._coerce_vref_wrapper_return(
                 result,
                 return_type,
-                wrapper_type.return_type,
+                wrapper_return_type,
                 f"{wrapper_name}_ret",
             )
-            self._builder.ret(result)
+            self._ret(result)
 
     def _coerce_vref_wrapper_return(self, result, hir_type, target_type, name: str):
         if result.type == target_type:
@@ -312,8 +313,8 @@ class VrefWrapperCodegenMixin:
         ):
             value_type = target_type.pointee
             value = arg if arg.type == value_type else self._coerce_value_to_type(arg, value_type)
-            slot = self._builder.alloca(value_type, name=f"{name}_slot")
-            self._builder.store(value, slot)
+            slot = self._alloca(value_type, name=f"{name}_slot")
+            self._store(value, slot)
             return slot
         if self._is_legacy_callable_layout_to_clean_vref_boundary(arg.type, hir_type, target_type):
             raise TypeError(
@@ -340,7 +341,7 @@ class VrefWrapperCodegenMixin:
         value = self._null(target_type)
         changed = False
         for index, elem_hir_type in enumerate(hir_type.elements):
-            elem_value = self._builder.extract_value(arg, index, name=f"{name}_tuple_elem{index}")
+            elem_value = self._extract_value(arg, index, name=f"{name}_tuple_elem{index}")
             target_elem_type = target_type.elements[index]
             converted = elem_value
             if self._is_legacy_callable_layout_to_clean_vref_boundary(
@@ -365,7 +366,7 @@ class VrefWrapperCodegenMixin:
                 converted = self._coerce_value_to_type(converted, target_elem_type)
             if converted is not elem_value or converted.type != elem_value.type:
                 changed = True
-            value = self._builder.insert_value(value, converted, index, name=f"{name}_tuple_coerced{index}")
+            value = self._insert_value(value, converted, index, name=f"{name}_tuple_coerced{index}")
         return value if changed else None
 
     def _is_legacy_callable_layout_to_clean_vref_boundary(
@@ -396,21 +397,21 @@ class VrefWrapperCodegenMixin:
         )
         existing = self._func_cache.get(name)
         if existing is not None:
-            return existing.bitcast(self._ptr_to(self._int8))
+            return self._bitcast_value(existing, self._ptr_to(self._int8))
 
         fn_type = self._vref_clean_wrapper_function_type(interface_method)
         stub = self._create_function_from_type(name, fn_type)
-        stub.linkage = "internal"
+        self._set_linkage(stub, "internal")
         self._func_cache[name] = stub
 
         saved_builder = self._builder
-        block = stub.append_basic_block("entry")
+        block = self._append_basic_block(stub, "entry")
         self._builder = self._ir_builder_at(block)
-        panic = self._llvm_module.get_global("cy_panic_null_ref")
-        self._builder.call(panic, [])
-        self._builder.unreachable()
+        panic = self._get_global("cy_panic_null_ref")
+        self._call(panic, [])
+        self._unreachable()
         self._builder = saved_builder
-        return stub.bitcast(self._ptr_to(self._int8))
+        return self._bitcast_value(stub, self._ptr_to(self._int8))
 
     def _protocol_default_for_interface_method(self, interface_method: HirFunction) -> HirFunction | None:
         protocol_name = (
@@ -433,8 +434,8 @@ class VrefWrapperCodegenMixin:
         )
         vtable = self._vtable_pointer(target_name, actual_name)
         value = self._null(self._vref_type)
-        value = self._builder.insert_value(value, obj, 0, name="protocol_default_self_obj")
-        return self._builder.insert_value(value, vtable, 1, name="protocol_default_self")
+        value = self._insert_value(value, obj, 0, name="protocol_default_self_obj")
+        return self._insert_value(value, vtable, 1, name="protocol_default_self")
 
     def _vref_clean_wrapper_function_type(self, method: HirFunction):
         if method.return_type is None:

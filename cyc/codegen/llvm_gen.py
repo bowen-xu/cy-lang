@@ -61,7 +61,7 @@ class LLVMCodeGen(
         if ir_backend_provider is not None:
             self._ir_backend = ir_backend_provider
         self._llvm_module = self._create_module(module_name)
-        self._llvm_module.triple = default_triple()
+        self._set_module_triple(default_triple())
         self._var_cache: dict[str, object] = {}
         self._mir_var_cache: dict[int, object] = {}
         self._block_cache: dict[str, object] = {}
@@ -274,9 +274,9 @@ class LLVMCodeGen(
             self._emit_tuple_destroy(instr)
 
         elif instr.opcode == Opcode.TRAP:
-            panic = self._llvm_module.get_global("cy_panic_null_ref")
-            self._builder.call(panic, [])
-            self._builder.unreachable()
+            panic = self._get_global("cy_panic_null_ref")
+            self._call(panic, [])
+            self._unreachable()
 
         elif instr.opcode == Opcode.THROW:
             exception_object = self._get_operand(instr.lhs) if instr.lhs is not None else None

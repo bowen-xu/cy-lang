@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from contextlib import ExitStack
@@ -6,6 +7,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from cyc.compiler import compile_file
+from cyc.codegen.ir_backend_registry import PRODUCER_BACKEND_ENV
 
 
 class FakeCodeGen:
@@ -26,6 +28,14 @@ class FakeCodeGen:
 
     def generate_ir(self, mir_module):
         return f"raw-ir:{self.module_name}:{id(self.ir_backend_provider)}"
+
+
+class CacheKeyProvider:
+    def __init__(self, key: str):
+        self._key = key
+
+    def cache_key(self) -> str:
+        return self._key
 
 
 class CompilerIRBackendProviderTests(unittest.TestCase):
@@ -85,6 +95,42 @@ class CompilerIRBackendProviderTests(unittest.TestCase):
         self.assertIn(str(id(provider_a)), result_a)
         self.assertIn(str(id(provider_b)), result_b)
         self.assertEqual(result_a, result_a_cached)
+        self.assertEqual(len(FakeCodeGen.instances), 2)
+
+    def test_compile_file_cache_key_uses_provider_declared_cache_key(self):
+        provider_a1 = CacheKeyProvider("native-producer:a")
+        provider_a2 = CacheKeyProvider("native-producer:a")
+        provider_b = CacheKeyProvider("native-producer:b")
+        compiled = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "main.cy"
+            path.write_text("def main() -> int64:\n    return 0\n", encoding="utf-8")
+
+            result_a1 = self._compile_with_patches(path, compiled=compiled, provider=provider_a1)
+            result_a2 = self._compile_with_patches(path, compiled=compiled, provider=provider_a2)
+            result_b = self._compile_with_patches(path, compiled=compiled, provider=provider_b)
+
+        self.assertEqual(result_a1, result_a2)
+        self.assertIn(str(id(provider_a1)), result_a1)
+        self.assertNotIn(str(id(provider_a2)), result_a2)
+        self.assertIn(str(id(provider_b)), result_b)
+        self.assertEqual(len(FakeCodeGen.instances), 2)
+
+    def test_compile_file_default_provider_cache_key_tracks_registry_selection(self):
+        compiled = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "main.cy"
+            path.write_text("def main() -> int64:\n    return 0\n", encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "llvmlite"}):
+                result_llvmlite = self._compile_with_patches(path, compiled=compiled, provider=None)
+            with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
+                result_native = self._compile_with_patches(path, compiled=compiled, provider=None)
+            with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "llvmlite"}):
+                result_llvmlite_cached = self._compile_with_patches(path, compiled=compiled, provider=None)
+
+        self.assertEqual(result_llvmlite, result_llvmlite_cached)
+        self.assertEqual(result_llvmlite, result_native)
         self.assertEqual(len(FakeCodeGen.instances), 2)
 
 

@@ -13,7 +13,7 @@ class GlobalCodegenMixin:
         if global_var.symbol in self._var_cache:
             return
         name = global_var.symbol.lstrip("@")
-        existing = self._llvm_module.globals.get(name)
+        existing = self._find_global(name)
         if existing is not None:
             self._var_cache[global_var.symbol] = existing
             return
@@ -53,10 +53,10 @@ class GlobalCodegenMixin:
             raise TypeError(f"Cannot declare global variable {global_var.name} with void type")
         storage = self._global_variable(name, llvm_type)
         if global_var.is_external_declaration:
-            storage.linkage = "external"
+            self._set_linkage(storage, "external")
         else:
-            storage.linkage = "internal"
-            storage.initializer = self._null(llvm_type)
+            self._set_linkage(storage, "internal")
+            self._set_initializer(storage, self._null(llvm_type))
         self._var_cache[global_var.symbol] = storage
 
     def _declare_global_vars(self, global_vars: list[MirGlobalVar]) -> None:

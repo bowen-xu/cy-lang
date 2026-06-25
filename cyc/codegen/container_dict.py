@@ -44,9 +44,9 @@ class DictContainerCodegenMixin:
             value_tuple_elem_dict_value_callable_abis = meta.get("value_tuple_elem_dict_value_callable_abis")
             value_storage_abi = dict_value_callable_storage_abi(meta)
             value_type = self._llvm_dict_value_type_from_meta(meta)
-            create = self._llvm_module.get_global("cy_dict_create")
+            create = self._get_global("cy_dict_create")
             hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(meta.get("key_type"))
-            dict_ptr = self._builder.call(create, [
+            dict_ptr = self._call(create, [
                 self._const_i64(self._abi_sizeof(key_type)),
                 self._const_i64(self._abi_sizeof(value_type)),
                 self._const_i64(self._hash_key_kind(meta.get("key_type"))),
@@ -145,42 +145,42 @@ class DictContainerCodegenMixin:
             dict_ptr = self._get_operand(instr.lhs)
             key = self._get_operand(MirOperand(kind="var", value=meta.get("key")))
             key_ptr = self._emit_temp_ptr(key, self._llvm_type(meta.get("key_type")), "dict_get_key")
-            fn = self._llvm_module.get_global("cy_dict_get_ref")
-            raw = self._builder.call(fn, [dict_ptr, key_ptr], name="dict_value_raw")
+            fn = self._get_global("cy_dict_get_ref")
+            raw = self._call(fn, [dict_ptr, key_ptr], name="dict_value_raw")
             value_ptr_type = self._ptr_to(
                 self._llvm_dict_value_type_from_meta(meta)
             )
             self._bind_dict_value_metadata_from_meta(instr.dest, meta)
-            self._bind_mir_var(instr.dest, self._builder.bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
+            self._bind_mir_var(instr.dest, self._bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
             return True
 
         if instr.opcode == Opcode.DICT_KEY_ADDR:
             dict_ptr = self._get_operand(instr.lhs)
             idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get("index"))))
-            fn = self._llvm_module.get_global("cy_dict_key_ref")
-            raw = self._builder.call(fn, [dict_ptr, idx], name="dict_key_raw")
+            fn = self._get_global("cy_dict_key_ref")
+            raw = self._call(fn, [dict_ptr, idx], name="dict_key_raw")
             key_ptr_type = self._ptr_to(self._llvm_type(meta.get("key_type")))
-            self._bind_mir_var(instr.dest, self._builder.bitcast(raw, key_ptr_type, name=instr.dest.name.strip("%")))
+            self._bind_mir_var(instr.dest, self._bitcast(raw, key_ptr_type, name=instr.dest.name.strip("%")))
             return True
 
         if instr.opcode == Opcode.DICT_VALUE_ADDR:
             dict_ptr = self._get_operand(instr.lhs)
             idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get("index"))))
-            fn = self._llvm_module.get_global("cy_dict_value_ref")
-            raw = self._builder.call(fn, [dict_ptr, idx], name="dict_value_raw")
+            fn = self._get_global("cy_dict_value_ref")
+            raw = self._call(fn, [dict_ptr, idx], name="dict_value_raw")
             value_ptr_type = self._ptr_to(
                 self._llvm_dict_value_type_from_meta(meta)
             )
             self._bind_dict_value_metadata_from_meta(instr.dest, meta)
-            self._bind_mir_var(instr.dest, self._builder.bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
+            self._bind_mir_var(instr.dest, self._bitcast(raw, value_ptr_type, name=instr.dest.name.strip("%")))
             return True
 
         if instr.opcode == Opcode.DICT_CONTAINS:
             dict_ptr = self._get_operand(instr.lhs)
             key = self._get_operand(MirOperand(kind="var", value=meta.get("key")))
             key_ptr = self._emit_temp_ptr(key, self._llvm_type(meta.get("key_type")), "dict_contains_key")
-            fn = self._llvm_module.get_global("cy_dict_contains")
-            result = self._builder.call(fn, [dict_ptr, key_ptr], name=instr.dest.name.strip("%"))
+            fn = self._get_global("cy_dict_contains")
+            result = self._call(fn, [dict_ptr, key_ptr], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, self._bool_from_i64(result, instr.dest.name))
             return True
 
@@ -201,15 +201,15 @@ class DictContainerCodegenMixin:
                 value_tuple_elem_dict_value_callable_abis=meta.get("value_tuple_elem_dict_value_callable_abis"),
                 callable_storage_abi=dict_value_callable_storage_abi(meta),
             )
-            fn = self._llvm_module.get_global("cy_dict_remove")
-            result = self._builder.call(fn, [dict_ptr, key_ptr], name=instr.dest.name.strip("%"))
+            fn = self._get_global("cy_dict_remove")
+            result = self._call(fn, [dict_ptr, key_ptr], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, self._bool_from_i64(result, instr.dest.name))
             return True
 
         if instr.opcode == Opcode.DICT_LEN:
             dict_ptr = self._get_operand(instr.lhs)
-            fn = self._llvm_module.get_global("cy_dict_len")
-            self._bind_mir_var(instr.dest, self._builder.call(fn, [dict_ptr], name=instr.dest.name.strip("%")))
+            fn = self._get_global("cy_dict_len")
+            self._bind_mir_var(instr.dest, self._call(fn, [dict_ptr], name=instr.dest.name.strip("%")))
             return True
 
         return False
@@ -226,8 +226,8 @@ class DictContainerCodegenMixin:
 
     def _emit_dict_set_with_key_ptr(self, dict_ptr, key_ptr, value, value_type) -> None:
         value_ptr = self._emit_temp_ptr(value, value_type, "dict_set_value")
-        fn = self._llvm_module.get_global("cy_dict_set")
-        self._builder.call(fn, [dict_ptr, key_ptr, value_ptr])
+        fn = self._get_global("cy_dict_set")
+        self._call(fn, [dict_ptr, key_ptr, value_ptr])
 
     def _llvm_dict_value_type(
         self,
@@ -393,9 +393,9 @@ class DictContainerCodegenMixin:
             tuple_elem_callable_abis=value_tuple_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
         )
-        create = self._llvm_module.get_global("cy_dict_create")
+        create = self._get_global("cy_dict_create")
         hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(dict_type.key)
-        copied = self._builder.call(create, [
+        copied = self._call(create, [
             self._const_i64(self._abi_sizeof(key_type)),
             self._const_i64(self._abi_sizeof(value_type)),
             self._const_i64(self._hash_key_kind(dict_type.key)),
@@ -403,28 +403,28 @@ class DictContainerCodegenMixin:
             eq_fn,
             dtor_fn,
         ], name=name)
-        length = self._builder.call(self._llvm_module.get_global("cy_dict_len"), [dict_ptr], name=f"{name}_len")
-        idx_slot = self._builder.alloca(self._int64, name=f"{name}_idx")
-        self._builder.store(self._const_i64(0), idx_slot)
+        length = self._call(self._get_global("cy_dict_len"), [dict_ptr], name=f"{name}_len")
+        idx_slot = self._alloca(self._int64, name=f"{name}_idx")
+        self._store(self._const_i64(0), idx_slot)
 
-        current_func = self._builder.function
-        cond_block = current_func.append_basic_block(f"{name}_cond")
-        body_block = current_func.append_basic_block(f"{name}_body")
-        done_block = current_func.append_basic_block(f"{name}_done")
-        self._builder.branch(cond_block)
+        current_func = self._current_function()
+        cond_block = self._append_basic_block(current_func, f"{name}_cond")
+        body_block = self._append_basic_block(current_func, f"{name}_body")
+        done_block = self._append_basic_block(current_func, f"{name}_done")
+        self._branch(cond_block)
 
-        self._builder.position_at_end(cond_block)
-        idx = self._builder.load(idx_slot, name=f"{name}_idx_value")
-        has_next = self._builder.icmp_unsigned("<", idx, length, name=f"{name}_has_next")
-        self._builder.cbranch(has_next, body_block, done_block)
+        self._position_at_end(cond_block)
+        idx = self._load(idx_slot, name=f"{name}_idx_value")
+        has_next = self._icmp_unsigned("<", idx, length, name=f"{name}_has_next")
+        self._cbranch(has_next, body_block, done_block)
 
-        self._builder.position_at_end(body_block)
-        key_raw = self._builder.call(self._llvm_module.get_global("cy_dict_key_ref"), [dict_ptr, idx], name=f"{name}_key_raw")
-        value_raw = self._builder.call(self._llvm_module.get_global("cy_dict_value_ref"), [dict_ptr, idx], name=f"{name}_value_raw")
-        key_ptr = self._builder.bitcast(key_raw, self._ptr_to(key_type), name=f"{name}_key")
-        value_ptr = self._builder.bitcast(value_raw, self._ptr_to(value_type), name=f"{name}_value")
-        key = self._builder.load(key_ptr, name=f"{name}_key_value")
-        value = self._builder.load(value_ptr, name=f"{name}_value")
+        self._position_at_end(body_block)
+        key_raw = self._call(self._get_global("cy_dict_key_ref"), [dict_ptr, idx], name=f"{name}_key_raw")
+        value_raw = self._call(self._get_global("cy_dict_value_ref"), [dict_ptr, idx], name=f"{name}_value_raw")
+        key_ptr = self._bitcast(key_raw, self._ptr_to(key_type), name=f"{name}_key")
+        value_ptr = self._bitcast(value_raw, self._ptr_to(value_type), name=f"{name}_value")
+        key = self._load(key_ptr, name=f"{name}_key_value")
+        value = self._load(value_ptr, name=f"{name}_value")
         key = self._retain_value_for_container_boundary(key, dict_type.key)
         value = self._retain_value_for_container_boundary(
             value,
@@ -438,9 +438,9 @@ class DictContainerCodegenMixin:
             tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
         )
         self._emit_dict_set(copied, key, value, key_type, value_type)
-        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next_idx")
-        self._builder.store(next_idx, idx_slot)
-        self._builder.branch(cond_block)
+        next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
+        self._store(next_idx, idx_slot)
+        self._branch(cond_block)
 
-        self._builder.position_at_end(done_block)
+        self._position_at_end(done_block)
         return copied

@@ -36,7 +36,7 @@ class LLVMValueCodegenMixin:
         if prefixed in self._var_cache:
             return self._var_cache[prefixed]
         for func in self._func_cache.values():
-            for arg in func.args:
+            for arg in self._function_args(func):
                 if arg.name == clean or arg.name == name:
                     return arg
         raise KeyError(f"Unknown variable during LLVM codegen: {name}")
@@ -126,15 +126,15 @@ class LLVMValueCodegenMixin:
             and hasattr(target_type, "pointee")
             and str(value.type) == str(target_type.pointee)
         ):
-            slot = self._builder.alloca(target_type.pointee, name="by_value_arg")
-            self._builder.store(value, slot)
+            slot = self._alloca(target_type.pointee, name="by_value_arg")
+            self._store(value, slot)
             return slot
         if (
             hasattr(value.type, "pointee")
             and (self._is_array_type(target_type) or self._is_literal_struct_type(target_type))
             and str(value.type.pointee) == str(target_type)
         ):
-            return self._builder.load(value, name="by_value_arg")
+            return self._load(value, name="by_value_arg")
         source_unsigned = self._is_unsigned(value)
         primitive_conversion = self._emit_inline_primitive_conversion(
             value,
@@ -151,11 +151,11 @@ class LLVMValueCodegenMixin:
                 self._mark_llvm_unsigned(primitive_conversion)
             return primitive_conversion
         if hasattr(value.type, "pointee") and hasattr(target_type, "pointee"):
-            return self._builder.bitcast(value, target_type)
+            return self._bitcast(value, target_type)
         if self._is_int_type(value.type) and hasattr(target_type, "pointee"):
-            return self._builder.inttoptr(value, target_type)
+            return self._inttoptr(value, target_type)
         if hasattr(value.type, "pointee") and self._is_int_type(target_type):
-            return self._builder.ptrtoint(value, target_type)
+            return self._ptrtoint(value, target_type)
         if self._is_int_type(value.type) and self._is_literal_struct_type(target_type) and str(target_type) == str(self._vref_type):
             return self._null(self._vref_type)
         return value
@@ -178,7 +178,7 @@ class LLVMValueCodegenMixin:
         if byte_offset == 0:
             return ptr
         i8_ptr = self._coerce_value_to_type(ptr, self._ptr_to(self._int8))
-        return self._builder.gep(i8_ptr, [self._const_i64(byte_offset)], name=f"{target_name}_base_ptr")
+        return self._gep(i8_ptr, [self._const_i64(byte_offset)], name=f"{target_name}_base_ptr")
 
     def _class_field_byte_offset(self, class_name: str, field_offset: int) -> int:
         cls = getattr(self, "_hir_class_map", {}).get(class_name)
@@ -191,44 +191,44 @@ class LLVMValueCodegenMixin:
         return byte_offset
 
     def _trap_if_null(self, value, label: str) -> None:
-        if self._builder is None or self._builder.block.is_terminated:
+        if self._builder is None or self._block_is_terminated():
             return
         ptr_value = value
         i8_ptr_type = self._ptr_to(self._int8)
         if self._is_int_type(value.type):
-            ptr_value = self._builder.inttoptr(value, i8_ptr_type, name=f"{label}_ptr")
+            ptr_value = self._inttoptr(value, i8_ptr_type, name=f"{label}_ptr")
         elif hasattr(value.type, "pointee") and value.type != i8_ptr_type:
-            ptr_value = self._builder.bitcast(value, i8_ptr_type, name=f"{label}_ptr")
+            ptr_value = self._bitcast(value, i8_ptr_type, name=f"{label}_ptr")
         elif not hasattr(value.type, "pointee"):
             return
 
-        is_null = self._builder.icmp_unsigned("==", ptr_value, self._null(ptr_value.type), name=f"{label}_is_null")
-        ok_block = self._builder.append_basic_block(f"{label}_ok")
-        trap_block = self._builder.append_basic_block(f"{label}_trap")
-        self._builder.cbranch(is_null, trap_block, ok_block)
+        is_null = self._icmp_unsigned("==", ptr_value, self._null(ptr_value.type), name=f"{label}_is_null")
+        ok_block = self._append_basic_block(self._current_function(), f"{label}_ok")
+        trap_block = self._append_basic_block(self._current_function(), f"{label}_trap")
+        self._cbranch(is_null, trap_block, ok_block)
 
-        self._builder.position_at_end(trap_block)
-        panic = self._llvm_module.get_global("cy_panic_null_ref")
-        self._builder.call(panic, [])
-        self._builder.unreachable()
+        self._position_at_end(trap_block)
+        panic = self._get_global("cy_panic_null_ref")
+        self._call(panic, [])
+        self._unreachable()
 
-        self._builder.position_at_end(ok_block)
+        self._position_at_end(ok_block)
 
     def _trap_if_false(self, condition, label: str) -> None:
-        if self._builder is None or self._builder.block.is_terminated:
+        if self._builder is None or self._block_is_terminated():
             return
         if not self._is_int_type(condition.type) or condition.type.width != 1:
-            condition = self._builder.icmp_unsigned("!=", condition, self._const(condition.type, 0), name=f"{label}_as_i1")
-        ok_block = self._builder.append_basic_block(f"{label}_ok")
-        trap_block = self._builder.append_basic_block(f"{label}_trap")
-        self._builder.cbranch(condition, ok_block, trap_block)
+            condition = self._icmp_unsigned("!=", condition, self._const(condition.type, 0), name=f"{label}_as_i1")
+        ok_block = self._append_basic_block(self._current_function(), f"{label}_ok")
+        trap_block = self._append_basic_block(self._current_function(), f"{label}_trap")
+        self._cbranch(condition, ok_block, trap_block)
 
-        self._builder.position_at_end(trap_block)
-        panic = self._llvm_module.get_global("cy_panic_null_ref")
-        self._builder.call(panic, [])
-        self._builder.unreachable()
+        self._position_at_end(trap_block)
+        panic = self._get_global("cy_panic_null_ref")
+        self._call(panic, [])
+        self._unreachable()
 
-        self._builder.position_at_end(ok_block)
+        self._position_at_end(ok_block)
 
     def _type_name(self, typ) -> str | None:
         if isinstance(typ, HirConstrainedProtocolType):

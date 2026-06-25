@@ -41,7 +41,7 @@ class EHCodegenMixin:
         return self._struct_type([self._ptr_to(self._int8), self._int32])
 
     def _declare_eh_personality(self, name: str):
-        existing = self._llvm_module.globals.get(name)
+        existing = self._find_global(name)
         if self._is_function_value(existing):
             return existing
         i8_ptr = self._ptr_to(self._int8)
@@ -79,9 +79,10 @@ class EHCodegenMixin:
         elif terminator.callee.kind == "const":
             callee_mir_func = getattr(self, "_mir_function_cache", {}).get(terminator.callee.value)
         args = [*leading_args]
+        fn_arg_types = self._function_type_arg_types(fn_type)
         for index, arg in enumerate(terminator.args):
             target_index = len(args)
-            target_type = fn_type.args[target_index] if target_index < len(fn_type.args) else None
+            target_type = fn_arg_types[target_index] if target_index < len(fn_arg_types) else None
             args.append(self._get_invoke_arg(arg, target_type=target_type))
         coerced_args = []
         for idx, arg in enumerate(args):
@@ -97,7 +98,7 @@ class EHCodegenMixin:
             coerced_args.append(
                 self._coerce_value_to_type(
                     arg,
-                    fn_type.args[idx],
+                    fn_arg_types[idx],
                     target_unsigned=self._is_unsigned_type(target_hir_type),
                 )
             )
@@ -116,7 +117,7 @@ class EHCodegenMixin:
         return True
 
     def _emit_throw_invoke(self, terminator: MirThrowTerminator) -> None:
-        throw = self._llvm_module.get_global(EH_THROW_SYMBOL)
+        throw = self._get_global(EH_THROW_SYMBOL)
         exception_object = None
         if terminator.exception_object is not None:
             exception_object = self._lookup_mir_var(terminator.exception_object)
@@ -125,35 +126,35 @@ class EHCodegenMixin:
         elif exception_object.type != self._ptr_to(self._int8):
             exception_object = self._coerce_value_to_type(exception_object, self._ptr_to(self._int8))
         if terminator.unwind_label is None:
-            self._builder.call(throw, [exception_object])
-            self._builder.unreachable()
+            self._call(throw, [exception_object])
+            self._unreachable()
             return
         normal_bb = self._block_cache[terminator.normal_label] if terminator.normal_label else None
         if normal_bb is None:
-            normal_bb = self._builder.function.append_basic_block("throw_unreachable")
+            normal_bb = self._append_basic_block(self._current_function(), "throw_unreachable")
         unwind_bb = self._block_cache[terminator.unwind_label]
         self._builder.invoke(throw, [exception_object], normal_bb, unwind_bb)
         self._builder = self._ir_builder_at(normal_bb)
-        if not normal_bb.is_terminated:
-            self._builder.unreachable()
+        if not self._block_is_terminated(normal_bb):
+            self._unreachable()
 
     def _emit_rethrow_invoke(self, terminator: MirRethrowTerminator) -> None:
-        rethrow = self._llvm_module.get_global(EH_RETHROW_SYMBOL)
+        rethrow = self._get_global(EH_RETHROW_SYMBOL)
         caught_exception = self._lookup_mir_var(terminator.caught_exception)
         if caught_exception.type != self._ptr_to(self._int8):
             caught_exception = self._coerce_value_to_type(caught_exception, self._ptr_to(self._int8))
         if terminator.unwind_label is None:
-            self._builder.call(rethrow, [caught_exception])
-            self._builder.unreachable()
+            self._call(rethrow, [caught_exception])
+            self._unreachable()
             return
         normal_bb = self._block_cache[terminator.normal_label] if terminator.normal_label else None
         if normal_bb is None:
-            normal_bb = self._builder.function.append_basic_block("rethrow_unreachable")
+            normal_bb = self._append_basic_block(self._current_function(), "rethrow_unreachable")
         unwind_bb = self._block_cache[terminator.unwind_label]
         self._builder.invoke(rethrow, [caught_exception], normal_bb, unwind_bb)
         self._builder = self._ir_builder_at(normal_bb)
-        if not normal_bb.is_terminated:
-            self._builder.unreachable()
+        if not self._block_is_terminated(normal_bb):
+            self._unreachable()
 
     def _emit_catch_dispatch(self, terminator: MirCatchDispatchTerminator) -> None:
         type_id = self._lookup_mir_var(terminator.type_id)
@@ -189,8 +190,8 @@ class EHCodegenMixin:
             if length.type != self._int64:
                 length = self._coerce_value_to_type(length, self._int64)
             value = self._null(self._str_type)
-            value = self._builder.insert_value(value, ptr, 0, name=f"{instr.dest.name.strip('%')}_ptr")
-            value = self._builder.insert_value(value, length, 1, name=instr.dest.name.strip("%"))
+            value = self._insert_value(value, ptr, 0, name=f"{instr.dest.name.strip('%')}_ptr")
+            value = self._insert_value(value, length, 1, name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, value)
             return True
         if isinstance(instr, MirEndCatchInstr):
@@ -204,29 +205,29 @@ class EHCodegenMixin:
         return True
 
     def _emit_begin_catch(self, landing_pad_value, name: str = "caught_exception"):
-        exception_ptr = self._builder.extract_value(landing_pad_value, 0, name=f"{name}_ptr")
-        begin_catch = self._llvm_module.get_global(EH_BEGIN_CATCH_SYMBOL)
-        return self._builder.call(begin_catch, [exception_ptr], name=name)
+        exception_ptr = self._extract_value(landing_pad_value, 0, name=f"{name}_ptr")
+        begin_catch = self._get_global(EH_BEGIN_CATCH_SYMBOL)
+        return self._call(begin_catch, [exception_ptr], name=name)
 
     def _emit_end_catch(self) -> None:
-        end_catch = self._llvm_module.get_global(EH_END_CATCH_SYMBOL)
-        self._builder.call(end_catch, [])
+        end_catch = self._get_global(EH_END_CATCH_SYMBOL)
+        self._call(end_catch, [])
 
     def _emit_caught_exception_type_id(self, caught_exception, name: str = "caught_type_id"):
-        reader = self._llvm_module.get_global(EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL)
-        return self._builder.call(reader, [caught_exception], name=name)
+        reader = self._get_global(EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL)
+        return self._call(reader, [caught_exception], name=name)
 
     def _emit_caught_exception_message_ptr(self, caught_exception, name: str = "caught_message_ptr"):
-        reader = self._llvm_module.get_global(EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL)
-        return self._builder.call(reader, [caught_exception], name=name)
+        reader = self._get_global(EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL)
+        return self._call(reader, [caught_exception], name=name)
 
     def _emit_caught_exception_message_len(self, caught_exception, name: str = "caught_message_len"):
-        reader = self._llvm_module.get_global(EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL)
-        return self._builder.call(reader, [caught_exception], name=name)
+        reader = self._get_global(EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL)
+        return self._call(reader, [caught_exception], name=name)
 
     def _emit_caught_exception_payload(self, caught_exception, name: str = "caught_payload"):
-        reader = self._llvm_module.get_global(EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL)
-        return self._builder.call(reader, [caught_exception], name=name)
+        reader = self._get_global(EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL)
+        return self._call(reader, [caught_exception], name=name)
 
     def _emit_caught_exception_field(
         self,
@@ -252,32 +253,32 @@ class EHCodegenMixin:
         name: str,
     ) -> None:
         zero = self._const_i32(0)
-        flag_slot = self._builder.gep(
+        flag_slot = self._gep(
             exception_state,
             [zero, self._const_i32(0)],
             name=f"{name}_flag",
         )
-        object_slot = self._builder.gep(
+        object_slot = self._gep(
             exception_state,
             [zero, self._const_i32(1)],
             name=f"{name}_object",
         )
-        self._builder.store(self._const_i64(1), flag_slot)
+        self._store(self._const_i64(1), flag_slot)
 
         type_id = self._emit_caught_exception_type_id(caught_exception, f"{name}_type_id")
         message_ptr = self._emit_caught_exception_message_ptr(caught_exception, f"{name}_message_ptr")
         message_len = self._emit_caught_exception_message_len(caught_exception, f"{name}_message_len")
         payload = self._emit_caught_exception_payload(caught_exception, f"{name}_payload")
         message = self._null(self._str_type)
-        message = self._builder.insert_value(message, message_ptr, 0, name=f"{name}_message_ptr_value")
-        message = self._builder.insert_value(message, message_len, 1, name=f"{name}_message")
+        message = self._insert_value(message, message_ptr, 0, name=f"{name}_message_ptr_value")
+        message = self._insert_value(message, message_len, 1, name=f"{name}_message")
         values = {
             "type_id": type_id,
             "message": message,
             "payload": payload,
         }
         for field in EXCEPTION_OBJECT_FIELDS:
-            field_slot = self._builder.gep(
+            field_slot = self._gep(
                 object_slot,
                 [zero, self._const_i32(field.index)],
                 name=f"{name}_object_{field.name}",
@@ -285,16 +286,16 @@ class EHCodegenMixin:
             value = values[field.name]
             if value.type != field_slot.type.pointee:
                 value = self._coerce_value_to_type(value, field_slot.type.pointee)
-            self._builder.store(value, field_slot)
+            self._store(value, field_slot)
 
     def _emit_throw(self, exception_object=None) -> None:
-        throw = self._llvm_module.get_global(EH_THROW_SYMBOL)
+        throw = self._get_global(EH_THROW_SYMBOL)
         if exception_object is None:
             exception_object = self._null(self._ptr_to(self._int8))
         elif exception_object.type != self._ptr_to(self._int8):
             exception_object = self._coerce_value_to_type(exception_object, self._ptr_to(self._int8))
-        self._builder.call(throw, [exception_object])
-        self._builder.unreachable()
+        self._call(throw, [exception_object])
+        self._unreachable()
 
     def _emit_landing_pad(self, landing_pad: MirLandingPad):
         lp = self._builder.landingpad(
@@ -316,10 +317,10 @@ class EHCodegenMixin:
 
     def _eh_typeinfo_pointer(self, type_name: str):
         symbol = self._eh_typeinfo_symbol(type_name)
-        existing = self._llvm_module.globals.get(symbol)
+        existing = self._find_global(symbol)
         if existing is None:
             existing = self._global_variable(symbol, self._int8)
-            existing.linkage = "external"
+            self._set_linkage(existing, "external")
         return existing
 
     def _resolve_invoke_callee(self, terminator: MirInvokeTerminator):
@@ -327,8 +328,8 @@ class EHCodegenMixin:
             callee = self._get_operand(terminator.callee)
             mir_var = terminator.callee.value
             if isinstance(getattr(mir_var, "type", None), HirFuncType):
-                code = self._builder.extract_value(callee, 0, name="invoke_callable_code")
-                env = self._builder.extract_value(callee, 1, name="invoke_callable_env")
+                code = self._extract_value(callee, 0, name="invoke_callable_code")
+                env = self._extract_value(callee, 1, name="invoke_callable_env")
                 pointee = getattr(code.type, "pointee", None)
                 if not self._is_function_type(pointee):
                     raise TypeError(f"Callable invoke code pointer must have function type, got {code!r}")
@@ -341,7 +342,7 @@ class EHCodegenMixin:
             return callee, pointee, []
         if terminator.callee.kind == "const":
             callee_name = terminator.callee.value
-            callee = self._llvm_module.globals.get(callee_name)
+            callee = self._find_global(callee_name)
             if not self._is_function_value(callee):
                 raise KeyError(f"Unknown invoke callee: {callee_name}")
             return callee, callee.function_type, []
@@ -396,7 +397,7 @@ class EHCodegenMixin:
             self._declare_eh_personality(personality)
 
     def _llvm_ir_with_personalities(self, functions: list[MirFunction]) -> str:
-        ir = str(self._llvm_module)
+        ir = self._module_ir()
         for func in functions:
             if func.personality:
                 ir = self._inject_function_personality(ir, func.name, func.personality)

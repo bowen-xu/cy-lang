@@ -127,18 +127,18 @@ class NumericCodegenMixin:
             left, right = self._coerce_pointer_compare_pair(left, right)
             if instr.opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
                 raise TypeError("pointer values support only == and !=")
-            result = self._builder.icmp_unsigned(self._compare_predicate(instr.opcode), left, right, name=name)
+            result = self._icmp_unsigned(self._compare_predicate(instr.opcode), left, right, name=name)
             self._bind_mir_var(instr.dest, result)
             return
 
         left, right = self._coerce_numeric_pair(left, right)
 
         if self._is_float(left) or self._is_float(right):
-            result = self._builder.fcmp_ordered(self._compare_predicate(instr.opcode), left, right, name=name)
+            result = self._fcmp_ordered(self._compare_predicate(instr.opcode), left, right, name=name)
         elif instr.opcode in {Opcode.CMP_LT, Opcode.CMP_LE, Opcode.CMP_GT, Opcode.CMP_GE} and self._is_unsigned(left):
-            result = self._builder.icmp_unsigned(self._compare_predicate(instr.opcode), left, right, name=name)
+            result = self._icmp_unsigned(self._compare_predicate(instr.opcode), left, right, name=name)
         else:
-            result = self._builder.icmp_signed(self._compare_predicate(instr.opcode), left, right, name=name)
+            result = self._icmp_signed(self._compare_predicate(instr.opcode), left, right, name=name)
 
         self._bind_mir_var(instr.dest, result)
 
@@ -153,7 +153,7 @@ class NumericCodegenMixin:
         if lhs.type == rhs.type:
             return lhs, rhs
         if self._is_pointer_type(lhs.type) and self._is_pointer_type(rhs.type):
-            return lhs, self._builder.bitcast(rhs, lhs.type)
+            return lhs, self._bitcast(rhs, lhs.type)
         raise TypeError(f"Cannot compare pointer value {lhs.type} with {rhs.type}")
 
     def _emit_str_compare(self, left, right, opcode: Opcode, name: str):
@@ -162,7 +162,7 @@ class NumericCodegenMixin:
         eq = self._emit_str_equal(left, right, f"{name}_eq")
         if opcode == Opcode.CMP_EQ:
             return eq
-        return self._builder.not_(eq, name=name)
+        return self._not_(eq, name=name)
 
     def _compare_uses_class_equality(self, instr) -> bool:
         if instr.opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
@@ -193,97 +193,97 @@ class NumericCodegenMixin:
         eq_fn = self._eq_wrapper_for_class(class_name)
         left_raw = self._emit_temp_ptr(left, self._llvm_type(hir_type), f"{name}_left")
         right_raw = self._emit_temp_ptr(right, self._llvm_type(hir_type), f"{name}_right")
-        eq_i64 = self._builder.call(eq_fn, [left_raw, right_raw], name=f"{name}_eq")
-        eq = self._builder.icmp_unsigned("!=", eq_i64, self._const_i64(0), name=f"{name}_eq_bool")
+        eq_i64 = self._call(eq_fn, [left_raw, right_raw], name=f"{name}_eq")
+        eq = self._icmp_unsigned("!=", eq_i64, self._const_i64(0), name=f"{name}_eq_bool")
         if opcode == Opcode.CMP_EQ:
             return eq
-        return self._builder.not_(eq, name=name)
+        return self._not_(eq, name=name)
 
     def _emit_str_concat(self, left, right, name: str):
-        left_ptr = self._builder.extract_value(left, 0, name=f"{name}_left_ptr")
-        left_len = self._builder.extract_value(left, 1, name=f"{name}_left_len")
-        right_ptr = self._builder.extract_value(right, 0, name=f"{name}_right_ptr")
-        right_len = self._builder.extract_value(right, 1, name=f"{name}_right_len")
-        total_len = self._builder.add(left_len, right_len, name=f"{name}_len")
-        raw = self._builder.call(
-            self._llvm_module.get_global("cy_alloc"),
+        left_ptr = self._extract_value(left, 0, name=f"{name}_left_ptr")
+        left_len = self._extract_value(left, 1, name=f"{name}_left_len")
+        right_ptr = self._extract_value(right, 0, name=f"{name}_right_ptr")
+        right_len = self._extract_value(right, 1, name=f"{name}_right_len")
+        total_len = self._add(left_len, right_len, name=f"{name}_len")
+        raw = self._call(
+            self._get_global("cy_alloc"),
             [total_len, self._const_i64(1)],
             name=f"{name}_raw",
         )
         self._emit_str_copy_loop(raw, left_ptr, left_len, f"{name}_left")
-        right_dest = self._builder.gep(raw, [left_len], name=f"{name}_right_dest")
+        right_dest = self._gep(raw, [left_len], name=f"{name}_right_dest")
         self._emit_str_copy_loop(right_dest, right_ptr, right_len, f"{name}_right")
         result = self._null(self._str_type)
-        result = self._builder.insert_value(result, raw, 0, name=f"{name}_value_ptr")
-        return self._builder.insert_value(result, total_len, 1, name=name)
+        result = self._insert_value(result, raw, 0, name=f"{name}_value_ptr")
+        return self._insert_value(result, total_len, 1, name=name)
 
     def _emit_str_copy_loop(self, dest_ptr, src_ptr, length, name: str) -> None:
-        func = self._builder.block.function
-        start_block = self._builder.block
-        cond_block = func.append_basic_block(f"{name}_copy_cond")
-        body_block = func.append_basic_block(f"{name}_copy_body")
-        done_block = func.append_basic_block(f"{name}_copy_done")
-        self._builder.branch(cond_block)
+        func = self._current_function()
+        start_block = self._current_block()
+        cond_block = self._append_basic_block(func, f"{name}_copy_cond")
+        body_block = self._append_basic_block(func, f"{name}_copy_body")
+        done_block = self._append_basic_block(func, f"{name}_copy_done")
+        self._branch(cond_block)
 
-        self._builder.position_at_end(cond_block)
-        idx = self._builder.phi(self._int64, name=f"{name}_idx")
+        self._position_at_end(cond_block)
+        idx = self._phi(self._int64, name=f"{name}_idx")
         idx.add_incoming(self._const_i64(0), start_block)
-        has_next = self._builder.icmp_signed("<", idx, length, name=f"{name}_has_next")
-        self._builder.cbranch(has_next, body_block, done_block)
+        has_next = self._icmp_signed("<", idx, length, name=f"{name}_has_next")
+        self._cbranch(has_next, body_block, done_block)
 
-        self._builder.position_at_end(body_block)
-        src_byte_ptr = self._builder.gep(src_ptr, [idx], name=f"{name}_src")
-        byte = self._builder.load(src_byte_ptr, name=f"{name}_byte")
-        dest_byte_ptr = self._builder.gep(dest_ptr, [idx], name=f"{name}_dest")
-        self._builder.store(byte, dest_byte_ptr)
-        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next")
+        self._position_at_end(body_block)
+        src_byte_ptr = self._gep(src_ptr, [idx], name=f"{name}_src")
+        byte = self._load(src_byte_ptr, name=f"{name}_byte")
+        dest_byte_ptr = self._gep(dest_ptr, [idx], name=f"{name}_dest")
+        self._store(byte, dest_byte_ptr)
+        next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next")
         idx.add_incoming(next_idx, body_block)
-        self._builder.branch(cond_block)
+        self._branch(cond_block)
 
-        self._builder.position_at_end(done_block)
+        self._position_at_end(done_block)
 
     def _emit_str_equal(self, left, right, name: str):
-        left_ptr = self._builder.extract_value(left, 0, name=f"{name}_left_ptr")
-        left_len = self._builder.extract_value(left, 1, name=f"{name}_left_len")
-        right_ptr = self._builder.extract_value(right, 0, name=f"{name}_right_ptr")
-        right_len = self._builder.extract_value(right, 1, name=f"{name}_right_len")
-        len_eq = self._builder.icmp_signed("==", left_len, right_len, name=f"{name}_len_eq")
+        left_ptr = self._extract_value(left, 0, name=f"{name}_left_ptr")
+        left_len = self._extract_value(left, 1, name=f"{name}_left_len")
+        right_ptr = self._extract_value(right, 0, name=f"{name}_right_ptr")
+        right_len = self._extract_value(right, 1, name=f"{name}_right_len")
+        len_eq = self._icmp_signed("==", left_len, right_len, name=f"{name}_len_eq")
 
-        func = self._builder.function
-        start_block = self._builder.block
-        loop_block = func.append_basic_block(f"{name}_loop")
-        body_block = func.append_basic_block(f"{name}_body")
-        mismatch_block = func.append_basic_block(f"{name}_mismatch")
-        equal_block = func.append_basic_block(f"{name}_equal")
-        done_block = func.append_basic_block(f"{name}_done")
-        self._builder.cbranch(len_eq, loop_block, mismatch_block)
+        func = self._current_function()
+        start_block = self._current_block()
+        loop_block = self._append_basic_block(func, f"{name}_loop")
+        body_block = self._append_basic_block(func, f"{name}_body")
+        mismatch_block = self._append_basic_block(func, f"{name}_mismatch")
+        equal_block = self._append_basic_block(func, f"{name}_equal")
+        done_block = self._append_basic_block(func, f"{name}_done")
+        self._cbranch(len_eq, loop_block, mismatch_block)
 
-        self._builder.position_at_end(loop_block)
-        idx = self._builder.phi(self._int64, name=f"{name}_idx")
+        self._position_at_end(loop_block)
+        idx = self._phi(self._int64, name=f"{name}_idx")
         idx.add_incoming(self._const_i64(0), start_block)
-        done = self._builder.icmp_signed(">=", idx, left_len, name=f"{name}_done_cmp")
-        self._builder.cbranch(done, equal_block, body_block)
+        done = self._icmp_signed(">=", idx, left_len, name=f"{name}_done_cmp")
+        self._cbranch(done, equal_block, body_block)
 
-        self._builder.position_at_end(body_block)
-        left_char_ptr = self._builder.gep(left_ptr, [idx], name=f"{name}_left_char_ptr")
-        right_char_ptr = self._builder.gep(right_ptr, [idx], name=f"{name}_right_char_ptr")
-        left_char = self._builder.load(left_char_ptr, name=f"{name}_left_char")
-        right_char = self._builder.load(right_char_ptr, name=f"{name}_right_char")
-        char_eq = self._builder.icmp_unsigned("==", left_char, right_char, name=f"{name}_char_eq")
-        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next_idx")
+        self._position_at_end(body_block)
+        left_char_ptr = self._gep(left_ptr, [idx], name=f"{name}_left_char_ptr")
+        right_char_ptr = self._gep(right_ptr, [idx], name=f"{name}_right_char_ptr")
+        left_char = self._load(left_char_ptr, name=f"{name}_left_char")
+        right_char = self._load(right_char_ptr, name=f"{name}_right_char")
+        char_eq = self._icmp_unsigned("==", left_char, right_char, name=f"{name}_char_eq")
+        next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
         idx.add_incoming(next_idx, body_block)
-        self._builder.cbranch(char_eq, loop_block, mismatch_block)
+        self._cbranch(char_eq, loop_block, mismatch_block)
 
-        self._builder.position_at_end(mismatch_block)
-        self._builder.branch(done_block)
-        mismatch_incoming = self._builder.block
+        self._position_at_end(mismatch_block)
+        self._branch(done_block)
+        mismatch_incoming = self._current_block()
 
-        self._builder.position_at_end(equal_block)
-        self._builder.branch(done_block)
-        equal_incoming = self._builder.block
+        self._position_at_end(equal_block)
+        self._branch(done_block)
+        equal_incoming = self._current_block()
 
-        self._builder.position_at_end(done_block)
-        result = self._builder.phi(self._int1, name=name)
+        self._position_at_end(done_block)
+        result = self._phi(self._int1, name=name)
         result.add_incoming(self._const_i1(False), mismatch_incoming)
         result.add_incoming(self._const_i1(True), equal_incoming)
         return result
@@ -297,19 +297,19 @@ class NumericCodegenMixin:
             left, right = self._coerce_numeric_pair(left, right)
 
         if instr.opcode == Opcode.AND:
-            result = self._builder.and_(left, right, name=name)
+            result = self._and_(left, right, name=name)
             mark_unsigned = False
         elif instr.opcode == Opcode.OR:
-            result = self._builder.or_(left, right, name=name)
+            result = self._or_(left, right, name=name)
             mark_unsigned = False
         elif instr.opcode == Opcode.XOR:
-            result = self._builder.xor(left, right, name=name)
+            result = self._xor(left, right, name=name)
             mark_unsigned = False
         elif instr.opcode == Opcode.SHL:
-            result = self._builder.shl(left, right, name=name)
+            result = self._shl(left, right, name=name)
             mark_unsigned = True
         elif instr.opcode == Opcode.SHR:
-            result = self._builder.lshr(left, right, name=name) if self._is_unsigned(left) else self._builder.ashr(left, right, name=name)
+            result = self._lshr(left, right, name=name) if self._is_unsigned(left) else self._ashr(left, right, name=name)
             mark_unsigned = True
         else:
             raise NotImplementedError(f"Unsupported bitwise opcode: {instr.opcode}")
@@ -326,9 +326,9 @@ class NumericCodegenMixin:
         if self._is_float(lhs) or self._is_float(rhs):
             target_type = self._double if self._is_float64_type(lhs.type) or self._is_float64_type(rhs.type) else self._float
             if self._is_int_type(lhs.type):
-                lhs = self._builder.uitofp(lhs, target_type) if self._is_unsigned(lhs) else self._builder.sitofp(lhs, target_type)
+                lhs = self._uitofp(lhs, target_type) if self._is_unsigned(lhs) else self._sitofp(lhs, target_type)
             if self._is_int_type(rhs.type):
-                rhs = self._builder.uitofp(rhs, target_type) if self._is_unsigned(rhs) else self._builder.sitofp(rhs, target_type)
+                rhs = self._uitofp(rhs, target_type) if self._is_unsigned(rhs) else self._sitofp(rhs, target_type)
             return lhs, rhs
 
         if self._is_int_type(lhs.type) and self._is_int_type(rhs.type) and lhs.type.width != rhs.type.width:
@@ -336,22 +336,22 @@ class NumericCodegenMixin:
             target_type = self._int_type(target_width)
             if lhs.type.width < target_width:
                 lhs_was_unsigned = self._is_unsigned(lhs)
-                lhs = self._builder.zext(lhs, target_type)
+                lhs = self._zext(lhs, target_type)
                 if lhs_was_unsigned:
                     self._mark_llvm_unsigned(lhs)
             elif lhs.type.width > target_width:
                 lhs_was_unsigned = self._is_unsigned(lhs)
-                lhs = self._builder.trunc(lhs, target_type)
+                lhs = self._trunc(lhs, target_type)
                 if lhs_was_unsigned:
                     self._mark_llvm_unsigned(lhs)
             if rhs.type.width < target_width:
                 rhs_was_unsigned = self._is_unsigned(rhs)
-                rhs = self._builder.zext(rhs, target_type)
+                rhs = self._zext(rhs, target_type)
                 if rhs_was_unsigned:
                     self._mark_llvm_unsigned(rhs)
             elif rhs.type.width > target_width:
                 rhs_was_unsigned = self._is_unsigned(rhs)
-                rhs = self._builder.trunc(rhs, target_type)
+                rhs = self._trunc(rhs, target_type)
                 if rhs_was_unsigned:
                     self._mark_llvm_unsigned(rhs)
         return lhs, rhs

@@ -93,25 +93,25 @@ class ContainerSliceCleanupCodegenMixin:
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
         )
-        len_fn = self._llvm_module.get_global("cy_list_len")
-        get_fn = self._llvm_module.get_global("cy_list_get_ref")
-        length = self._builder.call(len_fn, [list_ptr], name="list_slice_dtor_len")
+        len_fn = self._get_global("cy_list_len")
+        get_fn = self._get_global("cy_list_get_ref")
+        length = self._call(len_fn, [list_ptr], name="list_slice_dtor_len")
         norm_start, norm_stop = self._emit_normalized_slice_bounds(
             length, start, stop, step, has_start, has_stop, "list_slice_dtor"
         )
         zero = self._const_i64(0)
         one = self._const_i64(1)
-        is_step_one = self._builder.icmp_signed("==", step, one, name="list_slice_dtor_step_is_one")
-        current_func = self._builder.function
-        contiguous_block = current_func.append_basic_block("list_slice_dtor_contiguous")
-        stepped_block = current_func.append_basic_block("list_slice_dtor_stepped")
-        done_block = current_func.append_basic_block("list_slice_dtor_done")
-        self._builder.cbranch(is_step_one, contiguous_block, stepped_block)
+        is_step_one = self._icmp_signed("==", step, one, name="list_slice_dtor_step_is_one")
+        current_func = self._current_function()
+        contiguous_block = self._append_basic_block(current_func, "list_slice_dtor_contiguous")
+        stepped_block = self._append_basic_block(current_func, "list_slice_dtor_stepped")
+        done_block = self._append_basic_block(current_func, "list_slice_dtor_done")
+        self._cbranch(is_step_one, contiguous_block, stepped_block)
 
-        self._builder.position_at_end(contiguous_block)
-        start_gt_stop = self._builder.icmp_signed(">", norm_start, norm_stop, name="list_slice_dtor_start_gt_stop")
-        contiguous_start = self._builder.select(start_gt_stop, norm_stop, norm_start, name="list_slice_dtor_contig_start")
-        contiguous_stop = self._builder.select(start_gt_stop, norm_start, norm_stop, name="list_slice_dtor_contig_stop")
+        self._position_at_end(contiguous_block)
+        start_gt_stop = self._icmp_signed(">", norm_start, norm_stop, name="list_slice_dtor_start_gt_stop")
+        contiguous_start = self._select(start_gt_stop, norm_stop, norm_start, name="list_slice_dtor_contig_start")
+        contiguous_stop = self._select(start_gt_stop, norm_start, norm_stop, name="list_slice_dtor_contig_stop")
         self._emit_slice_dtor_index_loop(
             list_ptr,
             contiguous_start,
@@ -122,17 +122,17 @@ class ContainerSliceCleanupCodegenMixin:
             elem_type,
             "list_slice_dtor_contig",
         )
-        if not self._builder.block.is_terminated:
-            self._builder.branch(done_block)
+        if not self._block_is_terminated():
+            self._branch(done_block)
 
-        self._builder.position_at_end(stepped_block)
-        is_step_positive = self._builder.icmp_signed(">", step, zero, name="list_slice_dtor_step_positive")
-        pos_block = current_func.append_basic_block("list_slice_dtor_pos")
-        neg_block = current_func.append_basic_block("list_slice_dtor_neg")
-        step_done_block = current_func.append_basic_block("list_slice_dtor_step_done")
-        self._builder.cbranch(is_step_positive, pos_block, neg_block)
+        self._position_at_end(stepped_block)
+        is_step_positive = self._icmp_signed(">", step, zero, name="list_slice_dtor_step_positive")
+        pos_block = self._append_basic_block(current_func, "list_slice_dtor_pos")
+        neg_block = self._append_basic_block(current_func, "list_slice_dtor_neg")
+        step_done_block = self._append_basic_block(current_func, "list_slice_dtor_step_done")
+        self._cbranch(is_step_positive, pos_block, neg_block)
 
-        self._builder.position_at_end(pos_block)
+        self._position_at_end(pos_block)
         self._emit_slice_dtor_index_loop(
             list_ptr,
             norm_start,
@@ -144,10 +144,10 @@ class ContainerSliceCleanupCodegenMixin:
             "list_slice_dtor_pos",
             compare_op="<",
         )
-        if not self._builder.block.is_terminated:
-            self._builder.branch(step_done_block)
+        if not self._block_is_terminated():
+            self._branch(step_done_block)
 
-        self._builder.position_at_end(neg_block)
+        self._position_at_end(neg_block)
         self._emit_slice_dtor_index_loop(
             list_ptr,
             norm_start,
@@ -159,12 +159,12 @@ class ContainerSliceCleanupCodegenMixin:
             "list_slice_dtor_neg",
             compare_op=">",
         )
-        if not self._builder.block.is_terminated:
-            self._builder.branch(step_done_block)
+        if not self._block_is_terminated():
+            self._branch(step_done_block)
 
-        self._builder.position_at_end(step_done_block)
-        self._builder.branch(done_block)
-        self._builder.position_at_end(done_block)
+        self._position_at_end(step_done_block)
+        self._branch(done_block)
+        self._position_at_end(done_block)
 
     def _emit_normalized_slice_bounds(
         self,
@@ -179,19 +179,19 @@ class ContainerSliceCleanupCodegenMixin:
         zero = self._const_i64(0)
         one = self._const_i64(1)
         neg_one = self._const_i64(-1)
-        step_positive = self._builder.icmp_signed(">", step, zero, name=f"{name}_step_positive")
-        default_start = self._builder.select(step_positive, zero, self._builder.sub(length, one), name=f"{name}_default_start")
-        default_stop = self._builder.select(step_positive, length, neg_one, name=f"{name}_default_stop")
+        step_positive = self._icmp_signed(">", step, zero, name=f"{name}_step_positive")
+        default_start = self._select(step_positive, zero, self._sub(length, one), name=f"{name}_default_start")
+        default_stop = self._select(step_positive, length, neg_one, name=f"{name}_default_stop")
         has_start_flag = self._slice_presence_flag(has_start, f"{name}_has_start")
         has_stop_flag = self._slice_presence_flag(has_stop, f"{name}_has_stop")
-        norm_start = self._builder.select(has_start_flag, start, default_start, name=f"{name}_norm_start")
-        norm_stop = self._builder.select(has_stop_flag, stop, default_stop, name=f"{name}_norm_stop")
-        start_negative = self._builder.icmp_signed("<", norm_start, zero, name=f"{name}_start_negative")
-        norm_start = self._builder.select(start_negative, self._builder.add(norm_start, length), norm_start, name=f"{name}_start_adj")
-        stop_negative = self._builder.icmp_signed("<", norm_stop, zero, name=f"{name}_stop_negative")
-        norm_stop = self._builder.select(
-            self._builder.and_(has_stop_flag, stop_negative),
-            self._builder.add(norm_stop, length),
+        norm_start = self._select(has_start_flag, start, default_start, name=f"{name}_norm_start")
+        norm_stop = self._select(has_stop_flag, stop, default_stop, name=f"{name}_norm_stop")
+        start_negative = self._icmp_signed("<", norm_start, zero, name=f"{name}_start_negative")
+        norm_start = self._select(start_negative, self._add(norm_start, length), norm_start, name=f"{name}_start_adj")
+        stop_negative = self._icmp_signed("<", norm_stop, zero, name=f"{name}_stop_negative")
+        norm_stop = self._select(
+            self._and_(has_stop_flag, stop_negative),
+            self._add(norm_stop, length),
             norm_stop,
             name=f"{name}_stop_adj",
         )
@@ -204,7 +204,7 @@ class ContainerSliceCleanupCodegenMixin:
             return self._const_i1(value)
         if value.type == self._int1:
             return value
-        return self._builder.icmp_unsigned("!=", value, self._const(value.type, 0), name=name)
+        return self._icmp_unsigned("!=", value, self._const(value.type, 0), name=name)
 
     def _clamp_slice_bound(
         self,
@@ -218,13 +218,13 @@ class ContainerSliceCleanupCodegenMixin:
         pos_lower = zero
         pos_upper = length
         neg_lower = neg_one
-        neg_upper = self._builder.sub(length, self._const_i64(1), name=f"{name}_neg_upper")
-        lower = self._builder.select(step_positive, pos_lower, neg_lower, name=f"{name}_lower")
-        upper = self._builder.select(step_positive, pos_upper, neg_upper, name=f"{name}_upper")
-        below = self._builder.icmp_signed("<", value, lower, name=f"{name}_below")
-        above = self._builder.icmp_signed(">", value, upper, name=f"{name}_above")
-        value = self._builder.select(below, lower, value, name=f"{name}_clamped_low")
-        return self._builder.select(above, upper, value, name=f"{name}_clamped")
+        neg_upper = self._sub(length, self._const_i64(1), name=f"{name}_neg_upper")
+        lower = self._select(step_positive, pos_lower, neg_lower, name=f"{name}_lower")
+        upper = self._select(step_positive, pos_upper, neg_upper, name=f"{name}_upper")
+        below = self._icmp_signed("<", value, lower, name=f"{name}_below")
+        above = self._icmp_signed(">", value, upper, name=f"{name}_above")
+        value = self._select(below, lower, value, name=f"{name}_clamped_low")
+        return self._select(above, upper, value, name=f"{name}_clamped")
 
     def _emit_slice_dtor_index_loop(
         self,
@@ -239,29 +239,29 @@ class ContainerSliceCleanupCodegenMixin:
         *,
         compare_op: str = "<",
     ) -> None:
-        current_func = self._builder.function
-        cond_block = current_func.append_basic_block(f"{name}_cond")
-        body_block = current_func.append_basic_block(f"{name}_body")
-        done_block = current_func.append_basic_block(f"{name}_done")
-        idx_slot = self._builder.alloca(self._int64, name=f"{name}_idx")
-        self._builder.store(start, idx_slot)
-        self._builder.branch(cond_block)
+        current_func = self._current_function()
+        cond_block = self._append_basic_block(current_func, f"{name}_cond")
+        body_block = self._append_basic_block(current_func, f"{name}_body")
+        done_block = self._append_basic_block(current_func, f"{name}_done")
+        idx_slot = self._alloca(self._int64, name=f"{name}_idx")
+        self._store(start, idx_slot)
+        self._branch(cond_block)
 
-        self._builder.position_at_end(cond_block)
-        idx = self._builder.load(idx_slot, name=f"{name}_idx_value")
-        has_next = self._builder.icmp_signed(compare_op, idx, stop, name=f"{name}_has_next")
-        self._builder.cbranch(has_next, body_block, done_block)
+        self._position_at_end(cond_block)
+        idx = self._load(idx_slot, name=f"{name}_idx_value")
+        has_next = self._icmp_signed(compare_op, idx, stop, name=f"{name}_has_next")
+        self._cbranch(has_next, body_block, done_block)
 
-        self._builder.position_at_end(body_block)
-        raw = self._builder.call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
-        elem_ptr = self._builder.bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
-        dtor_arg_type = dtor.function_type.args[0]
+        self._position_at_end(body_block)
+        raw = self._call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
+        elem_ptr = self._bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
+        dtor_arg_type = self._function_arg_types(dtor)[0]
         dtor_arg = raw if dtor_arg_type == self._ptr_to(self._int8) else elem_ptr
         if dtor_arg.type != dtor_arg_type:
             dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
-        self._builder.call(dtor, [dtor_arg])
-        next_idx = self._builder.add(idx, step, name=f"{name}_next_idx")
-        self._builder.store(next_idx, idx_slot)
-        self._builder.branch(cond_block)
+        self._call(dtor, [dtor_arg])
+        next_idx = self._add(idx, step, name=f"{name}_next_idx")
+        self._store(next_idx, idx_slot)
+        self._branch(cond_block)
 
-        self._builder.position_at_end(done_block)
+        self._position_at_end(done_block)

@@ -20,12 +20,12 @@ class ContainerRuntimeUtilsMixin:
 
     def _emit_temp_ptr(self, value, target_type, name: str):
         if hasattr(value.type, "pointee") and str(value.type.pointee) == str(target_type):
-            value = self._builder.load(value, name=name + "_value")
+            value = self._load(value, name=name + "_value")
         if value.type != target_type:
             value = self._coerce_value_to_type(value, target_type)
-        slot = self._builder.alloca(target_type, name=name + "_tmp")
-        self._builder.store(value, slot)
-        return self._builder.bitcast(slot, self._ptr_to(self._int8), name=name)
+        slot = self._alloca(target_type, name=name + "_tmp")
+        self._store(value, slot)
+        return self._bitcast(slot, self._ptr_to(self._int8), name=name)
 
     def _coerce_index_to_i64(self, value):
         if self._is_int_type(value.type) and value.type.width != self._int64.width:
@@ -33,7 +33,7 @@ class ContainerRuntimeUtilsMixin:
         return value
 
     def _bool_from_i64(self, value, name: str):
-        return self._builder.icmp_unsigned("!=", value, self._const_i64(0), name=name.strip("%") + "_bool")
+        return self._icmp_unsigned("!=", value, self._const_i64(0), name=name.strip("%") + "_bool")
 
     def _hash_key_kind(self, hir_type) -> int:
         if isinstance(hir_type, HirPrimitiveType) and hir_type.kind == PrimitiveKind.STR:
@@ -186,32 +186,36 @@ class ContainerRuntimeUtilsMixin:
         i8_ptr = self._ptr_to(self._int8)
         fn_type = self._fn_type(self._int64, [i8_ptr])
         wrapper = self._create_function_from_type(wrapper_name, fn_type)
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[wrapper_name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        raw = wrapper.args[0]
+        raw = self._function_args(wrapper)[0]
         raw.name = "value"
         llvm_variant_type = self._llvm_variant_type(
             variant_type,
             member_callable_storage_abis=member_callable_storage_abis,
         )
-        variant_ptr = self._builder.bitcast(raw, self._ptr_to(llvm_variant_type), name="variant")
+        variant_ptr = self._bitcast(raw, self._ptr_to(llvm_variant_type), name="variant")
         tag = self._load_variant_tag(variant_ptr, "variant_hash_tag")
-        end_block = wrapper.append_basic_block("variant_hash_done")
+        end_block = self._append_basic_block(wrapper, "variant_hash_done")
         incoming = []
-        current_block = self._builder.block
+        current_block = self._current_block()
 
         for index, member_type in enumerate(variant_type.members):
-            case_block = wrapper.append_basic_block(f"variant_hash_case_{index}")
-            next_block = wrapper.append_basic_block(f"variant_hash_next_{index}") if index + 1 < len(variant_type.members) else None
-            self._builder.position_at_end(current_block)
-            is_member = self._builder.icmp_signed("==", tag, self._const_i64(index), name=f"variant_hash_is_{index}")
-            self._builder.cbranch(is_member, case_block, next_block or case_block)
+            case_block = self._append_basic_block(wrapper, f"variant_hash_case_{index}")
+            next_block = (
+                self._append_basic_block(wrapper, f"variant_hash_next_{index}")
+                if index + 1 < len(variant_type.members)
+                else None
+            )
+            self._position_at_end(current_block)
+            is_member = self._icmp_signed("==", tag, self._const_i64(index), name=f"variant_hash_is_{index}")
+            self._cbranch(is_member, case_block, next_block or case_block)
 
-            self._builder.position_at_end(case_block)
+            self._position_at_end(case_block)
             member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, index)
             member_ptr = self._variant_member_i8_ptr(
                 variant_ptr,
@@ -225,17 +229,17 @@ class ContainerRuntimeUtilsMixin:
                 f"variant_hash_{index}",
                 callable_storage_abi=member_storage_abi,
             )
-            with_tag = self._builder.xor(member_hash, self._const_i64((index + 1) * 1099511628211), name=f"variant_hash_tagged_{index}")
-            self._builder.branch(end_block)
-            incoming.append((with_tag, self._builder.block))
+            with_tag = self._xor(member_hash, self._const_i64((index + 1) * 1099511628211), name=f"variant_hash_tagged_{index}")
+            self._branch(end_block)
+            incoming.append((with_tag, self._current_block()))
             if next_block is not None:
                 current_block = next_block
 
-        self._builder.position_at_end(end_block)
-        result = self._builder.phi(self._int64, name="variant_hash")
+        self._position_at_end(end_block)
+        result = self._phi(self._int64, name="variant_hash")
         for value, source_block in incoming:
             result.add_incoming(value, source_block)
-        self._builder.ret(result)
+        self._ret(result)
         self._builder = saved_builder
         return wrapper
 
@@ -261,42 +265,46 @@ class ContainerRuntimeUtilsMixin:
         i8_ptr = self._ptr_to(self._int8)
         fn_type = self._fn_type(self._int64, [i8_ptr, i8_ptr])
         wrapper = self._create_function_from_type(wrapper_name, fn_type)
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[wrapper_name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        left_raw, right_raw = wrapper.args
+        left_raw, right_raw = self._function_args(wrapper)
         left_raw.name = "left"
         right_raw.name = "right"
         llvm_variant_type = self._llvm_variant_type(
             variant_type,
             member_callable_storage_abis=member_callable_storage_abis,
         )
-        left = self._builder.bitcast(left_raw, self._ptr_to(llvm_variant_type), name="left_variant")
-        right = self._builder.bitcast(right_raw, self._ptr_to(llvm_variant_type), name="right_variant")
+        left = self._bitcast(left_raw, self._ptr_to(llvm_variant_type), name="left_variant")
+        right = self._bitcast(right_raw, self._ptr_to(llvm_variant_type), name="right_variant")
         left_tag = self._load_variant_tag(left, "variant_eq_left_tag")
         right_tag = self._load_variant_tag(right, "variant_eq_right_tag")
-        same_tag = self._builder.icmp_signed("==", left_tag, right_tag, name="variant_eq_same_tag")
-        dispatch_block = wrapper.append_basic_block("variant_eq_dispatch")
-        false_block = wrapper.append_basic_block("variant_eq_false")
-        end_block = wrapper.append_basic_block("variant_eq_done")
-        self._builder.cbranch(same_tag, dispatch_block, false_block)
+        same_tag = self._icmp_signed("==", left_tag, right_tag, name="variant_eq_same_tag")
+        dispatch_block = self._append_basic_block(wrapper, "variant_eq_dispatch")
+        false_block = self._append_basic_block(wrapper, "variant_eq_false")
+        end_block = self._append_basic_block(wrapper, "variant_eq_done")
+        self._cbranch(same_tag, dispatch_block, false_block)
 
-        self._builder.position_at_end(false_block)
-        self._builder.branch(end_block)
-        incoming = [(self._const_i64(0), self._builder.block)]
+        self._position_at_end(false_block)
+        self._branch(end_block)
+        incoming = [(self._const_i64(0), self._current_block())]
 
         current_block = dispatch_block
         for index, member_type in enumerate(variant_type.members):
-            case_block = wrapper.append_basic_block(f"variant_eq_case_{index}")
-            next_block = wrapper.append_basic_block(f"variant_eq_next_{index}") if index + 1 < len(variant_type.members) else None
-            self._builder.position_at_end(current_block)
-            is_member = self._builder.icmp_signed("==", left_tag, self._const_i64(index), name=f"variant_eq_is_{index}")
-            self._builder.cbranch(is_member, case_block, next_block or case_block)
+            case_block = self._append_basic_block(wrapper, f"variant_eq_case_{index}")
+            next_block = (
+                self._append_basic_block(wrapper, f"variant_eq_next_{index}")
+                if index + 1 < len(variant_type.members)
+                else None
+            )
+            self._position_at_end(current_block)
+            is_member = self._icmp_signed("==", left_tag, self._const_i64(index), name=f"variant_eq_is_{index}")
+            self._cbranch(is_member, case_block, next_block or case_block)
 
-            self._builder.position_at_end(case_block)
+            self._position_at_end(case_block)
             member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, index)
             left_member = self._variant_member_i8_ptr(
                 left,
@@ -317,16 +325,16 @@ class ContainerRuntimeUtilsMixin:
                 f"variant_eq_{index}",
                 callable_storage_abi=member_storage_abi,
             )
-            self._builder.branch(end_block)
-            incoming.append((member_eq, self._builder.block))
+            self._branch(end_block)
+            incoming.append((member_eq, self._current_block()))
             if next_block is not None:
                 current_block = next_block
 
-        self._builder.position_at_end(end_block)
-        result = self._builder.phi(self._int64, name="variant_eq")
+        self._position_at_end(end_block)
+        result = self._phi(self._int64, name="variant_eq")
         for value, source_block in incoming:
             result.add_incoming(value, source_block)
-        self._builder.ret(result)
+        self._ret(result)
         self._builder = saved_builder
         return wrapper
 
@@ -351,36 +359,36 @@ class ContainerRuntimeUtilsMixin:
         i8_ptr = self._ptr_to(self._int8)
         fn_type = self._fn_type(self._void, [i8_ptr])
         wrapper = self._create_function_from_type(wrapper_name, fn_type)
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[wrapper_name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        raw = wrapper.args[0]
+        raw = self._function_args(wrapper)[0]
         raw.name = "raw"
         llvm_variant_type = self._llvm_variant_type(
             variant_type,
             member_callable_storage_abis=member_callable_storage_abis,
         )
-        variant_ptr = self._builder.bitcast(raw, self._ptr_to(llvm_variant_type), name="variant")
+        variant_ptr = self._bitcast(raw, self._ptr_to(llvm_variant_type), name="variant")
         self._emit_variant_destroy_for_ptr(
             variant_ptr,
             variant_type,
             member_callable_storage_abis=member_callable_storage_abis,
         )
-        if not self._builder.block.is_terminated:
-            self._builder.ret_void()
+        if not self._block_is_terminated():
+            self._ret_void()
         self._builder = saved_builder
         return wrapper
 
     def _load_variant_tag(self, variant_ptr, name: str):
-        tag_ptr = self._builder.gep(
+        tag_ptr = self._gep(
             variant_ptr,
             [self._const_i32(0), self._const_i32(0)],
             name=f"{name}_ptr",
         )
-        return self._builder.load(tag_ptr, name=name)
+        return self._load(tag_ptr, name=name)
 
     def _variant_member_i8_ptr(
         self,
@@ -390,17 +398,17 @@ class ContainerRuntimeUtilsMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ):
-        data_ptr = self._builder.gep(
+        data_ptr = self._gep(
             variant_ptr,
             [self._const_i32(0), self._const_i32(1)],
             name=f"{name}_data",
         )
-        member_ptr = self._builder.bitcast(
+        member_ptr = self._bitcast(
             data_ptr,
             self._ptr_to(self._llvm_type_for_callable_storage_abi(member_type, callable_storage_abi)),
             name=f"{name}_typed",
         )
-        return self._builder.bitcast(member_ptr, self._ptr_to(self._int8), name=f"{name}_i8")
+        return self._bitcast(member_ptr, self._ptr_to(self._int8), name=f"{name}_i8")
 
     def _emit_hash_from_i8_ptr(
         self,
@@ -415,12 +423,12 @@ class ContainerRuntimeUtilsMixin:
             callable_storage_abi=callable_storage_abi,
         )
         if not self._is_null_constant(hash_fn):
-            return self._builder.call(hash_fn, [raw_ptr], name=name)
+            return self._call(hash_fn, [raw_ptr], name=name)
         if isinstance(hir_type, HirPrimitiveType) and hir_type.kind == PrimitiveKind.STR:
-            str_ptr = self._builder.bitcast(raw_ptr, self._ptr_to(self._str_type), name=f"{name}_str")
-            str_value = self._builder.load(str_ptr, name=f"{name}_str_value")
-            data = self._builder.extract_value(str_value, 0, name=f"{name}_str_ptr")
-            length = self._builder.extract_value(str_value, 1, name=f"{name}_str_len")
+            str_ptr = self._bitcast(raw_ptr, self._ptr_to(self._str_type), name=f"{name}_str")
+            str_value = self._load(str_ptr, name=f"{name}_str_value")
+            data = self._extract_value(str_value, 0, name=f"{name}_str_ptr")
+            length = self._extract_value(str_value, 1, name=f"{name}_str_len")
             return self._emit_fnv_hash_bytes(data, length, name)
         storage_type = self._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
         return self._emit_fnv_hash_bytes(
@@ -443,14 +451,14 @@ class ContainerRuntimeUtilsMixin:
             callable_storage_abi=callable_storage_abi,
         )
         if not self._is_null_constant(eq_fn):
-            return self._builder.call(eq_fn, [left_raw, right_raw], name=name)
+            return self._call(eq_fn, [left_raw, right_raw], name=name)
         if isinstance(hir_type, HirPrimitiveType) and hir_type.kind == PrimitiveKind.STR:
-            left_ptr = self._builder.bitcast(left_raw, self._ptr_to(self._str_type), name=f"{name}_left_str")
-            right_ptr = self._builder.bitcast(right_raw, self._ptr_to(self._str_type), name=f"{name}_right_str")
-            left = self._builder.load(left_ptr, name=f"{name}_left_value")
-            right = self._builder.load(right_ptr, name=f"{name}_right_value")
+            left_ptr = self._bitcast(left_raw, self._ptr_to(self._str_type), name=f"{name}_left_str")
+            right_ptr = self._bitcast(right_raw, self._ptr_to(self._str_type), name=f"{name}_right_str")
+            left = self._load(left_ptr, name=f"{name}_left_value")
+            right = self._load(right_ptr, name=f"{name}_right_value")
             eq = self._emit_str_equal(left, right, f"{name}_str_eq")
-            return self._builder.zext(eq, self._int64, name=f"{name}_i64")
+            return self._zext(eq, self._int64, name=f"{name}_i64")
         storage_type = self._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
         return self._emit_bytes_equal(
             left_raw,
@@ -460,69 +468,71 @@ class ContainerRuntimeUtilsMixin:
         )
 
     def _emit_fnv_hash_bytes(self, data, length, name: str):
-        func = self._builder.function
-        start_block = self._builder.block
-        loop_block = func.append_basic_block(f"{name}_hash_loop")
-        body_block = func.append_basic_block(f"{name}_hash_body")
-        done_block = func.append_basic_block(f"{name}_hash_done")
-        self._builder.branch(loop_block)
+        func = self._current_function()
+        start_block = self._current_block()
+        loop_block = self._append_basic_block(func, f"{name}_hash_loop")
+        body_block = self._append_basic_block(func, f"{name}_hash_body")
+        done_block = self._append_basic_block(func, f"{name}_hash_done")
+        self._branch(loop_block)
 
-        self._builder.position_at_end(loop_block)
-        idx = self._builder.phi(self._int64, name=f"{name}_idx")
-        acc = self._builder.phi(self._int64, name=f"{name}_acc")
+        self._position_at_end(loop_block)
+        idx = self._phi(self._int64, name=f"{name}_idx")
+        acc = self._phi(self._int64, name=f"{name}_acc")
         idx.add_incoming(self._const_i64(0), start_block)
         acc.add_incoming(self._const_i64(1469598103934665603), start_block)
-        done = self._builder.icmp_signed(">=", idx, length, name=f"{name}_hash_done_cmp")
-        self._builder.cbranch(done, done_block, body_block)
+        done = self._icmp_signed(">=", idx, length, name=f"{name}_hash_done_cmp")
+        self._cbranch(done, done_block, body_block)
 
-        self._builder.position_at_end(body_block)
-        byte_ptr = self._builder.gep(data, [idx], name=f"{name}_byte_ptr")
-        byte = self._builder.load(byte_ptr, name=f"{name}_byte")
-        byte64 = self._builder.zext(byte, self._int64, name=f"{name}_byte64")
-        mixed = self._builder.xor(acc, byte64, name=f"{name}_mixed")
-        next_acc = self._builder.mul(mixed, self._const_i64(1099511628211), name=f"{name}_next_acc")
-        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next_idx")
+        self._position_at_end(body_block)
+        byte_ptr = self._gep(data, [idx], name=f"{name}_byte_ptr")
+        byte = self._load(byte_ptr, name=f"{name}_byte")
+        byte64 = self._zext(byte, self._int64, name=f"{name}_byte64")
+        mixed = self._xor(acc, byte64, name=f"{name}_mixed")
+        next_acc = self._mul(mixed, self._const_i64(1099511628211), name=f"{name}_next_acc")
+        next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
         idx.add_incoming(next_idx, body_block)
         acc.add_incoming(next_acc, body_block)
-        self._builder.branch(loop_block)
+        self._branch(loop_block)
 
-        self._builder.position_at_end(done_block)
+        self._position_at_end(done_block)
         return acc
 
     def _emit_bytes_equal(self, left, right, length, name: str):
-        func = self._builder.function
-        start_block = self._builder.block
-        loop_block = func.append_basic_block(f"{name}_eq_loop")
-        body_block = func.append_basic_block(f"{name}_eq_body")
-        mismatch_block = func.append_basic_block(f"{name}_eq_mismatch")
-        equal_block = func.append_basic_block(f"{name}_eq_equal")
-        done_block = func.append_basic_block(f"{name}_eq_done")
-        self._builder.branch(loop_block)
+        func = self._current_function()
+        start_block = self._current_block()
+        loop_block = self._append_basic_block(func, f"{name}_eq_loop")
+        body_block = self._append_basic_block(func, f"{name}_eq_body")
+        mismatch_block = self._append_basic_block(func, f"{name}_eq_mismatch")
+        equal_block = self._append_basic_block(func, f"{name}_eq_equal")
+        done_block = self._append_basic_block(func, f"{name}_eq_done")
+        self._branch(loop_block)
 
-        self._builder.position_at_end(loop_block)
-        idx = self._builder.phi(self._int64, name=f"{name}_idx")
+        self._position_at_end(loop_block)
+        idx = self._phi(self._int64, name=f"{name}_idx")
         idx.add_incoming(self._const_i64(0), start_block)
-        done = self._builder.icmp_signed(">=", idx, length, name=f"{name}_eq_done_cmp")
-        self._builder.cbranch(done, equal_block, body_block)
+        done = self._icmp_signed(">=", idx, length, name=f"{name}_eq_done_cmp")
+        self._cbranch(done, equal_block, body_block)
 
-        self._builder.position_at_end(body_block)
-        left_byte = self._builder.load(self._builder.gep(left, [idx], name=f"{name}_left_byte_ptr"), name=f"{name}_left_byte")
-        right_byte = self._builder.load(self._builder.gep(right, [idx], name=f"{name}_right_byte_ptr"), name=f"{name}_right_byte")
-        same = self._builder.icmp_unsigned("==", left_byte, right_byte, name=f"{name}_byte_eq")
-        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next_idx")
+        self._position_at_end(body_block)
+        left_byte_ptr = self._gep(left, [idx], name=f"{name}_left_byte_ptr")
+        right_byte_ptr = self._gep(right, [idx], name=f"{name}_right_byte_ptr")
+        left_byte = self._load(left_byte_ptr, name=f"{name}_left_byte")
+        right_byte = self._load(right_byte_ptr, name=f"{name}_right_byte")
+        same = self._icmp_unsigned("==", left_byte, right_byte, name=f"{name}_byte_eq")
+        next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
         idx.add_incoming(next_idx, body_block)
-        self._builder.cbranch(same, loop_block, mismatch_block)
+        self._cbranch(same, loop_block, mismatch_block)
 
-        self._builder.position_at_end(mismatch_block)
-        self._builder.branch(done_block)
-        mismatch_incoming = self._builder.block
+        self._position_at_end(mismatch_block)
+        self._branch(done_block)
+        mismatch_incoming = self._current_block()
 
-        self._builder.position_at_end(equal_block)
-        self._builder.branch(done_block)
-        equal_incoming = self._builder.block
+        self._position_at_end(equal_block)
+        self._branch(done_block)
+        equal_incoming = self._current_block()
 
-        self._builder.position_at_end(done_block)
-        result = self._builder.phi(self._int64, name=name)
+        self._position_at_end(done_block)
+        result = self._phi(self._int64, name=name)
         result.add_incoming(self._const_i64(0), mismatch_incoming)
         result.add_incoming(self._const_i64(1), equal_incoming)
         return result
@@ -536,20 +546,20 @@ class ContainerRuntimeUtilsMixin:
         i8_ptr = self._ptr_to(self._int8)
         fn_type = self._fn_type(self._int64, [i8_ptr])
         wrapper = self._create_function_from_type(wrapper_name, fn_type)
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[wrapper_name] = wrapper
 
         method = self._hash_method_for_class(cls_name)
         real_fn = self._func_cache[self._class_method_symbol(cls_name, method)]
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        obj = wrapper.args[0]
+        obj = self._function_args(wrapper)[0]
         obj.name = "obj"
-        typed_obj = self._builder.bitcast(obj, real_fn.function_type.args[0], name="typed_obj")
+        typed_obj = self._bitcast(obj, self._function_arg_types(real_fn)[0], name="typed_obj")
         args = self._hash_callback_args(real_fn, [typed_obj])
-        result = self._builder.call(real_fn, args)
-        self._builder.ret(self._coerce_value_to_type(result, self._int64))
+        result = self._call(real_fn, args)
+        self._ret(self._coerce_value_to_type(result, self._int64))
         self._builder = saved_builder
         return wrapper
 
@@ -562,23 +572,23 @@ class ContainerRuntimeUtilsMixin:
         i8_ptr = self._ptr_to(self._int8)
         fn_type = self._fn_type(self._int64, [i8_ptr, i8_ptr])
         wrapper = self._create_function_from_type(wrapper_name, fn_type)
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[wrapper_name] = wrapper
 
         method = self._eq_method_for_class(cls_name)
         real_fn = self._func_cache[self._class_method_symbol(cls_name, method)]
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        left = wrapper.args[0]
-        right = wrapper.args[1]
+        left = self._function_args(wrapper)[0]
+        right = self._function_args(wrapper)[1]
         left.name = "left"
         right.name = "right"
-        typed_left = self._builder.bitcast(left, real_fn.function_type.args[0], name="left_typed")
-        typed_right = self._builder.bitcast(right, real_fn.function_type.args[1], name="right_typed")
+        typed_left = self._bitcast(left, self._function_arg_types(real_fn)[0], name="left_typed")
+        typed_right = self._bitcast(right, self._function_arg_types(real_fn)[1], name="right_typed")
         args = self._hash_callback_args(real_fn, [typed_left, typed_right])
-        result = self._builder.call(real_fn, args)
-        self._builder.ret(self._coerce_value_to_type(result, self._int64))
+        result = self._call(real_fn, args)
+        self._ret(self._coerce_value_to_type(result, self._int64))
         self._builder = saved_builder
         return wrapper
 
@@ -591,23 +601,23 @@ class ContainerRuntimeUtilsMixin:
         i8_ptr = self._ptr_to(self._int8)
         fn_type = self._fn_type(self._void, [i8_ptr])
         wrapper = self._create_function_from_type(wrapper_name, fn_type)
-        wrapper.linkage = "internal"
+        self._set_linkage(wrapper, "internal")
         self._func_cache[wrapper_name] = wrapper
 
         saved_builder = self._builder
-        block = wrapper.append_basic_block("entry")
+        block = self._append_basic_block(wrapper, "entry")
         self._builder = self._ir_builder_at(block)
-        obj = wrapper.args[0]
+        obj = self._function_args(wrapper)[0]
         obj.name = "obj"
-        typed_obj = self._builder.bitcast(obj, dtor.function_type.args[0], name="typed_obj")
-        self._builder.call(dtor, [typed_obj])
-        self._builder.ret_void()
+        typed_obj = self._bitcast(obj, self._function_arg_types(dtor)[0], name="typed_obj")
+        self._call(dtor, [typed_obj])
+        self._ret_void()
         self._builder = saved_builder
         return wrapper
 
     def _hash_callback_args(self, real_fn, value_args: list):
         args = list(value_args)
-        remaining = len(real_fn.function_type.args) - len(args)
+        remaining = len(self._function_arg_types(real_fn)) - len(args)
         if remaining == 0:
             return args
         raise TypeError(

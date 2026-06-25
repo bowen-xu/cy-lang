@@ -24,7 +24,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
 
     def _define_inline_builtin(self, grounded: GroundedFunction):
         symbol = grounded.c_symbol or grounded.name
-        existing = self._llvm_module.globals.get(symbol)
+        existing = self._find_global(symbol)
         if self._is_function_value(existing) and not existing.is_declaration:
             return existing
         opcode = inline_primitive_opcode(grounded)
@@ -37,102 +37,102 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             fn = existing
         else:
             fn = self._create_function(symbol, ret_type, arg_types)
-        fn.linkage = "internal"
+        self._set_linkage(fn, "internal")
         fn.attributes.add("alwaysinline")
         fn.attributes.add("nounwind")
         if grounded.purity == Purity.READNONE:
             fn.attributes.add("readnone")
 
-        block = fn.append_basic_block("entry")
+        block = self._append_basic_block(fn, "entry")
         saved_builder = self._builder
         self._builder = self._ir_builder_at(block)
         if opcode == "pos":
-            (operand,) = fn.args
+            (operand,) = self._function_args(fn)
             operand.name = "operand"
             result = operand
         elif opcode == "neg":
-            (operand,) = fn.args
+            (operand,) = self._function_args(fn)
             operand.name = "operand"
             result = self._emit_inline_neg(operand, grounded)
         elif opcode == "invert":
-            (operand,) = fn.args
+            (operand,) = self._function_args(fn)
             operand.name = "operand"
             result = self._emit_inline_invert(operand)
         elif opcode == "div":
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_division_operands(lhs, rhs, ret_type, grounded)
             if self._is_float(lhs) or self._is_float(rhs):
-                result = self._builder.fdiv(lhs, rhs, name="result")
+                result = self._fdiv(lhs, rhs, name="result")
             elif self._inline_type_is_unsigned(grounded.return_type):
-                result = self._builder.udiv(lhs, rhs, name="result")
+                result = self._udiv(lhs, rhs, name="result")
             else:
-                result = self._builder.sdiv(lhs, rhs, name="result")
+                result = self._sdiv(lhs, rhs, name="result")
         elif opcode == "truncdiv":
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             if self._is_float(lhs) or self._is_float(rhs):
-                quotient = self._builder.fdiv(lhs, rhs, name="quotient")
+                quotient = self._fdiv(lhs, rhs, name="quotient")
                 result = self._emit_float_trunc(quotient, name="result")
             elif self._inline_type_is_unsigned(grounded.return_type):
-                result = self._builder.udiv(lhs, rhs, name="result")
+                result = self._udiv(lhs, rhs, name="result")
             else:
-                result = self._builder.sdiv(lhs, rhs, name="result")
+                result = self._sdiv(lhs, rhs, name="result")
         elif opcode == "add":
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             result = self._emit_inline_add_sub_mul(opcode, lhs, rhs, ret_type, grounded)
         elif opcode == "sub":
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             result = self._emit_inline_add_sub_mul(opcode, lhs, rhs, ret_type, grounded)
         elif opcode == "mul":
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             result = self._emit_inline_add_sub_mul(opcode, lhs, rhs, ret_type, grounded)
         elif opcode == "mod":
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
             if self._inline_type_is_unsigned(grounded.return_type):
-                result = self._builder.urem(lhs, rhs, name="result")
+                result = self._urem(lhs, rhs, name="result")
             else:
-                result = self._builder.srem(lhs, rhs, name="result")
+                result = self._srem(lhs, rhs, name="result")
         elif opcode in {"and", "or", "xor"}:
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             result = self._emit_inline_bitwise(opcode, lhs, rhs, ret_type, grounded)
         elif opcode in {"shl", "shr"}:
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             result = self._emit_inline_shift(opcode, lhs, rhs, ret_type, grounded)
         elif opcode in _COMPARE_PREDICATES:
-            lhs, rhs = fn.args
+            lhs, rhs = self._function_args(fn)
             lhs.name = "lhs"
             rhs.name = "rhs"
             result = self._emit_inline_compare(opcode, lhs, rhs, grounded)
         else:
             raise NotImplementedError(f"Unsupported inline opcode: {opcode}")
-        self._builder.ret(result)
+        self._ret(result)
         self._builder = saved_builder
         return fn
 
     def _emit_inline_neg(self, operand, grounded: GroundedFunction):
         if self._is_float(operand):
-            return self._builder.fsub(self._const(operand.type, 0.0), operand, name="result")
-        return self._builder.sub(self._const(operand.type, 0), operand, name="result")
+            return self._fsub(self._const(operand.type, 0.0), operand, name="result")
+        return self._sub(self._const(operand.type, 0), operand, name="result")
 
     def _emit_inline_invert(self, operand):
-        return self._builder.xor(operand, self._const(operand.type, -1), name="result")
+        return self._xor(operand, self._const(operand.type, -1), name="result")
 
     def _emit_inline_add_sub_mul(
         self,
@@ -145,11 +145,11 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
         if self._is_float(lhs):
             if opcode == "add":
-                return self._builder.fadd(lhs, rhs, name="result")
+                return self._fadd(lhs, rhs, name="result")
             if opcode == "sub":
-                return self._builder.fsub(lhs, rhs, name="result")
+                return self._fsub(lhs, rhs, name="result")
             if opcode == "mul":
-                return self._builder.fmul(lhs, rhs, name="result")
+                return self._fmul(lhs, rhs, name="result")
         return self._emit_inline_integer_arithmetic(opcode, lhs, rhs, grounded)
 
     def _emit_inline_integer_arithmetic(
@@ -160,11 +160,11 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         grounded: GroundedFunction,
     ):
         if opcode == "add":
-            result = self._builder.add(lhs, rhs, name="result")
+            result = self._add(lhs, rhs, name="result")
         elif opcode == "sub":
-            result = self._builder.sub(lhs, rhs, name="result")
+            result = self._sub(lhs, rhs, name="result")
         elif opcode == "mul":
-            result = self._builder.mul(lhs, rhs, name="result")
+            result = self._mul(lhs, rhs, name="result")
         else:
             raise NotImplementedError(f"Unsupported integer arithmetic opcode: {opcode}")
         return result
@@ -179,11 +179,11 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
     ):
         lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
         if opcode == "and":
-            return self._builder.and_(lhs, rhs, name="result")
+            return self._and_(lhs, rhs, name="result")
         if opcode == "or":
-            return self._builder.or_(lhs, rhs, name="result")
+            return self._or_(lhs, rhs, name="result")
         if opcode == "xor":
-            return self._builder.xor(lhs, rhs, name="result")
+            return self._xor(lhs, rhs, name="result")
         raise NotImplementedError(f"Unsupported bitwise inline opcode: {opcode}")
 
     def _emit_inline_shift(
@@ -197,11 +197,11 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         lhs = self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type)
         rhs = self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type)
         if opcode == "shl":
-            return self._builder.shl(lhs, rhs, name="result")
+            return self._shl(lhs, rhs, name="result")
         if opcode == "shr" and self._inline_type_is_unsigned(grounded.return_type):
-            return self._builder.lshr(lhs, rhs, name="result")
+            return self._lshr(lhs, rhs, name="result")
         if opcode == "shr":
-            return self._builder.ashr(lhs, rhs, name="result")
+            return self._ashr(lhs, rhs, name="result")
         raise NotImplementedError(f"Unsupported shift inline opcode: {opcode}")
 
     def _coerce_inline_arithmetic_operands(
@@ -246,10 +246,10 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         rhs = self._coerce_inline_value_to_type(rhs, compare_type, grounded.params[1], compare_type_name)
         predicate = _COMPARE_PREDICATES[opcode]
         if self._is_float_type(compare_type):
-            return self._builder.fcmp_ordered(predicate, lhs, rhs, name="result")
+            return self._fcmp_ordered(predicate, lhs, rhs, name="result")
         if opcode in {"lt", "le", "gt", "ge"} and self._inline_type_is_unsigned(self._inline_common_numeric_type_name(grounded.params[0], grounded.params[1])):
-            return self._builder.icmp_unsigned(predicate, lhs, rhs, name="result")
-        return self._builder.icmp_signed(predicate, lhs, rhs, name="result")
+            return self._icmp_unsigned(predicate, lhs, rhs, name="result")
+        return self._icmp_signed(predicate, lhs, rhs, name="result")
 
     def _coerce_inline_value_to_type(
         self,
@@ -294,12 +294,12 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             return value
         if self._is_int_type(value.type) and self._is_int_type(target_type):
             if value.type.width < target_type.width:
-                return self._builder.zext(value, target_type) if source_unsigned else self._builder.sext(value, target_type)
+                return self._zext(value, target_type) if source_unsigned else self._sext(value, target_type)
             if value.type.width > target_type.width:
-                return self._builder.trunc(value, target_type)
+                return self._trunc(value, target_type)
             return value
         if self._is_int_type(value.type) and self._is_float_type(target_type):
-            return self._builder.uitofp(value, target_type) if source_unsigned else self._builder.sitofp(value, target_type)
+            return self._uitofp(value, target_type) if source_unsigned else self._sitofp(value, target_type)
         if self._is_float_type(value.type) and self._is_int_type(target_type):
             return self._emit_float_to_int_saturating_conversion(
                 value,
@@ -307,9 +307,9 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
                 target_unsigned=target_unsigned,
             )
         if self._is_float32_type(value.type) and self._is_float64_type(target_type):
-            return self._builder.fpext(value, target_type)
+            return self._fpext(value, target_type)
         if self._is_float64_type(value.type) and self._is_float32_type(target_type):
-            return self._builder.fptrunc(value, target_type)
+            return self._fptrunc(value, target_type)
         return None
 
     def _inline_type_is_unsigned(self, type_name: str) -> bool:
@@ -335,10 +335,10 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             f"{self._llvm_intrinsic_int_suffix(target_type)}."
             f"{self._llvm_intrinsic_float_suffix(value.type)}"
         )
-        intrinsic = self._llvm_module.globals.get(intrinsic_name)
+        intrinsic = self._find_global(intrinsic_name)
         if intrinsic is None:
             intrinsic = self._create_function(intrinsic_name, target_type, [value.type])
-        return self._builder.call(intrinsic, [value], name="fptoui_sat" if target_unsigned else "fptosi_sat")
+        return self._call(intrinsic, [value], name="fptoui_sat" if target_unsigned else "fptosi_sat")
 
     def _llvm_intrinsic_int_suffix(self, typ) -> str:
         return f"i{typ.width}"
@@ -375,7 +375,7 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             intrinsic_name = "llvm.trunc.f32"
         else:
             raise TypeError(f"llvm.trunc requires a floating-point value, got {value.type}")
-        fn = self._llvm_module.globals.get(intrinsic_name)
+        fn = self._find_global(intrinsic_name)
         if not self._is_function_value(fn):
             fn = self._create_function(intrinsic_name, value.type, [value.type])
-        return self._builder.call(fn, [value], name=name)
+        return self._call(fn, [value], name=name)

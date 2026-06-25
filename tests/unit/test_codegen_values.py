@@ -1,7 +1,7 @@
 import unittest
 
 from cyc.lljit_loader import load_lljit
-from cyc.codegen import ir as ll
+from tests.unit import codegen_ir_helpers as ll
 
 from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
 from cyc.codegen.llvm_gen import LLVMCodeGen
@@ -22,7 +22,7 @@ def _verify_ir(ir: str) -> None:
 
 class InlineConversionCodegen(InlineBuiltinCodegenMixin):
     def __init__(self):
-        self._llvm_module = ll.Module(name="inline_conversion_codegen")
+        self._llvm_module = ll.create_module("inline_conversion_codegen")
         self._builder = None
 
 
@@ -43,16 +43,16 @@ class CodegenValueTests(unittest.TestCase):
 
     def test_inline_primitive_conversion_float_to_unsigned_uses_saturating_target_signedness(self):
         codegen = InlineConversionCodegen()
-        fn = ll.Function(
+        fn = ll.create_function(
             codegen._llvm_module,
-            ll.FunctionType(ll.IntType(64), [ll.DoubleType()]),
+            ll.create_function_type(ll.create_int_type(64), [ll.create_double_type()]),
             "convert_float_to_uint64",
         )
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         value = codegen._emit_inline_primitive_conversion(
             fn.args[0],
-            ll.IntType(64),
+            ll.create_int_type(64),
             source_unsigned=False,
             target_unsigned=True,
         )
@@ -67,8 +67,8 @@ class CodegenValueTests(unittest.TestCase):
 
     def test_inline_float_to_integer_saturating_intrinsics_cover_widths_and_float_types(self):
         cases = [
-            ("f32", ll.FloatType()),
-            ("f64", ll.DoubleType()),
+            ("f32", ll.create_float_type()),
+            ("f64", ll.create_double_type()),
         ]
 
         for float_suffix, source_type in cases:
@@ -76,14 +76,14 @@ class CodegenValueTests(unittest.TestCase):
                 for target_unsigned, op_suffix in ((False, "s"), (True, "u")):
                     with self.subTest(float_suffix=float_suffix, width=width, unsigned=target_unsigned):
                         codegen = InlineConversionCodegen()
-                        target_type = ll.IntType(width)
-                        fn = ll.Function(
+                        target_type = ll.create_int_type(width)
+                        fn = ll.create_function(
                             codegen._llvm_module,
-                            ll.FunctionType(target_type, [source_type]),
+                            ll.create_function_type(target_type, [source_type]),
                             f"convert_{float_suffix}_{'u' if target_unsigned else 'i'}{width}",
                         )
                         block = fn.append_basic_block("entry")
-                        codegen._builder = ll.IRBuilder(block)
+                        codegen._builder = ll.create_ir_builder_at(block)
                         value = codegen._emit_inline_primitive_conversion(
                             fn.args[0],
                             target_type,
@@ -221,39 +221,39 @@ class CodegenValueTests(unittest.TestCase):
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         codegen = LLVMCodeGen("owned_result_codegen")
         descriptor_type = codegen._type_object_result_layout_descriptor_type
-        descriptor_ptr_type = ll.PointerType(descriptor_type)
-        null_drop = ll.Constant(ll.PointerType(codegen._int8), None)
+        descriptor_ptr_type = ll.create_pointer_type(descriptor_type)
+        null_drop = ll.create_constant(ll.create_pointer_type(codegen._int8), None)
 
-        first = ll.GlobalVariable(codegen._llvm_module, descriptor_type, name="layout_first")
+        first = ll.create_global_variable(codegen._llvm_module, descriptor_type, name="layout_first")
         first.linkage = "internal"
         first.global_constant = True
-        first.initializer = ll.Constant(descriptor_type, [
-            ll.Constant(codegen._int64, 1),
-            ll.Constant(codegen._int64, 111),
-            ll.Constant(codegen._int64, 8),
-            ll.Constant(codegen._int64, 8),
+        first.initializer = ll.create_constant(descriptor_type, [
+            ll.create_constant(codegen._int64, 1),
+            ll.create_constant(codegen._int64, 111),
+            ll.create_constant(codegen._int64, 8),
+            ll.create_constant(codegen._int64, 8),
             null_drop,
         ])
-        second = ll.GlobalVariable(codegen._llvm_module, descriptor_type, name="layout_second")
+        second = ll.create_global_variable(codegen._llvm_module, descriptor_type, name="layout_second")
         second.linkage = "internal"
         second.global_constant = True
-        second.initializer = ll.Constant(descriptor_type, [
-            ll.Constant(codegen._int64, 1),
-            ll.Constant(codegen._int64, 222),
-            ll.Constant(codegen._int64, 16),
-            ll.Constant(codegen._int64, 8),
+        second.initializer = ll.create_constant(descriptor_type, [
+            ll.create_constant(codegen._int64, 1),
+            ll.create_constant(codegen._int64, 222),
+            ll.create_constant(codegen._int64, 16),
+            ll.create_constant(codegen._int64, 8),
             null_drop,
         ])
 
-        index_type = ll.ArrayType(descriptor_ptr_type, 2)
-        index = ll.GlobalVariable(codegen._llvm_module, index_type, name=TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL)
+        index_type = ll.create_array_type(descriptor_ptr_type, 2)
+        index = ll.create_global_variable(codegen._llvm_module, index_type, name=TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL)
         index.linkage = "internal"
         index.global_constant = True
-        index.initializer = ll.Constant(index_type, [first, second])
-        count = ll.GlobalVariable(codegen._llvm_module, codegen._int64, name=TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL)
+        index.initializer = ll.create_constant(index_type, [first, second])
+        count = ll.create_global_variable(codegen._llvm_module, codegen._int64, name=TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL)
         count.linkage = "internal"
         count.global_constant = True
-        count.initializer = ll.Constant(codegen._int64, 2)
+        count.initializer = ll.create_constant(codegen._int64, 2)
 
         layout = MirVar(name="%layout", type=HirUrefType())
         func = MirFunction(name="find_layout", return_type=int64_type)
@@ -356,65 +356,65 @@ class CodegenValueTests(unittest.TestCase):
         owned_result_type = HirUnresolvedType("__cy_type_object_owned_result")
         codegen = LLVMCodeGen("owned_constructor_codegen")
 
-        helper_type = ll.FunctionType(
-            ll.VoidType(),
+        helper_type = ll.create_function_type(
+            ll.create_void_type(),
             [
-                ll.PointerType(codegen._int64),
-                ll.PointerType(codegen._int8),
+                ll.create_pointer_type(codegen._int64),
+                ll.create_pointer_type(codegen._int8),
                 codegen._int64,
             ],
         )
-        helper = ll.Function(codegen._llvm_module, helper_type, name="owned_ctor_helper")
+        helper = ll.create_function(codegen._llvm_module, helper_type, name="owned_ctor_helper")
 
         entry_type = codegen._type_object_constructor_entry_type
-        entries_type = ll.ArrayType(entry_type, 1)
-        entries = ll.GlobalVariable(codegen._llvm_module, entries_type, name="owned_ctor_entries")
+        entries_type = ll.create_array_type(entry_type, 1)
+        entries = ll.create_global_variable(codegen._llvm_module, entries_type, name="owned_ctor_entries")
         entries.linkage = "internal"
         entries.global_constant = True
-        entries.initializer = ll.Constant(entries_type, [
-            ll.Constant(entry_type, [
-                ll.Constant(codegen._int64, 222),
-                ll.Constant(codegen._int64, 0),
-                helper.bitcast(ll.PointerType(codegen._int8)),
+        entries.initializer = ll.create_constant(entries_type, [
+            ll.create_constant(entry_type, [
+                ll.create_constant(codegen._int64, 222),
+                ll.create_constant(codegen._int64, 0),
+                helper.bitcast(ll.create_pointer_type(codegen._int8)),
             ]),
         ])
 
-        table = ll.GlobalVariable(
+        table = ll.create_global_variable(
             codegen._llvm_module,
             codegen._type_object_dispatch_table_descriptor_type,
             name="owned_ctor_table",
         )
         table.linkage = "internal"
         table.global_constant = True
-        table.initializer = ll.Constant(codegen._type_object_dispatch_table_descriptor_type, [
-            ll.Constant(codegen._int64, TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION),
-            ll.Constant(codegen._int64, 0),
-            ll.Constant(codegen._int64, 0),
-            ll.Constant(codegen._int64, 1),
-            entries.bitcast(ll.PointerType(codegen._int8)),
+        table.initializer = ll.create_constant(codegen._type_object_dispatch_table_descriptor_type, [
+            ll.create_constant(codegen._int64, TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION),
+            ll.create_constant(codegen._int64, 0),
+            ll.create_constant(codegen._int64, 0),
+            ll.create_constant(codegen._int64, 1),
+            entries.bitcast(ll.create_pointer_type(codegen._int8)),
         ])
 
         descriptor_type = codegen._type_object_result_layout_descriptor_type
-        descriptor_ptr_type = ll.PointerType(descriptor_type)
-        layout = ll.GlobalVariable(codegen._llvm_module, descriptor_type, name="owned_ctor_layout")
+        descriptor_ptr_type = ll.create_pointer_type(descriptor_type)
+        layout = ll.create_global_variable(codegen._llvm_module, descriptor_type, name="owned_ctor_layout")
         layout.linkage = "internal"
         layout.global_constant = True
-        layout.initializer = ll.Constant(descriptor_type, [
-            ll.Constant(codegen._int64, 1),
-            ll.Constant(codegen._int64, 222),
-            ll.Constant(codegen._int64, 8),
-            ll.Constant(codegen._int64, 8),
-            ll.Constant(ll.PointerType(codegen._int8), None),
+        layout.initializer = ll.create_constant(descriptor_type, [
+            ll.create_constant(codegen._int64, 1),
+            ll.create_constant(codegen._int64, 222),
+            ll.create_constant(codegen._int64, 8),
+            ll.create_constant(codegen._int64, 8),
+            ll.create_constant(ll.create_pointer_type(codegen._int8), None),
         ])
-        index_type = ll.ArrayType(descriptor_ptr_type, 1)
-        index = ll.GlobalVariable(codegen._llvm_module, index_type, name=TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL)
+        index_type = ll.create_array_type(descriptor_ptr_type, 1)
+        index = ll.create_global_variable(codegen._llvm_module, index_type, name=TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL)
         index.linkage = "internal"
         index.global_constant = True
-        index.initializer = ll.Constant(index_type, [layout])
-        count = ll.GlobalVariable(codegen._llvm_module, codegen._int64, name=TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL)
+        index.initializer = ll.create_constant(index_type, [layout])
+        count = ll.create_global_variable(codegen._llvm_module, codegen._int64, name=TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL)
         count.linkage = "internal"
         count.global_constant = True
-        count.initializer = ll.Constant(codegen._int64, 1)
+        count.initializer = ll.create_constant(codegen._int64, 1)
 
         result = MirVar(name="%owned_result", type=owned_result_type)
         func = MirFunction(name="construct_owned_result", return_type=int64_type)

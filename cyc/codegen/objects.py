@@ -17,19 +17,19 @@ class ObjectLifecycleCodegenMixin:
         if struct_type is None:
             raise TypeError(f"Unknown class for new: {class_name}")
 
-        alloc = self._llvm_module.get_global("cy_alloc")
-        raw = self._builder.call(alloc, [
+        alloc = self._get_global("cy_alloc")
+        raw = self._call(alloc, [
             self._const_i64(self._abi_sizeof(struct_type)),
             self._const_i64(1),
         ], name="new_raw")
-        obj_ptr = self._builder.bitcast(raw, self._ptr_to(struct_type), name=instr.dest.name.strip("%"))
+        obj_ptr = self._bitcast(raw, self._ptr_to(struct_type), name=instr.dest.name.strip("%"))
         copy_from = meta.get("copy_from")
         if copy_from is not None:
             source = self._get_operand(MirOperand(kind="var", value=copy_from))
             if hasattr(source.type, "pointee") and str(source.type.pointee) == str(struct_type):
-                source = self._builder.load(source, name="new_obj_copy")
+                source = self._load(source, name="new_obj_copy")
             source = self._coerce_value_to_type(source, struct_type)
-            self._builder.store(source, obj_ptr)
+            self._store(source, obj_ptr)
             self._bind_mir_var(instr.dest, obj_ptr)
             return
         ctor = None if meta.get("skip_ctor") else self._func_cache.get(f"{class_name}____init__")
@@ -37,22 +37,22 @@ class ObjectLifecycleCodegenMixin:
             args = [obj_ptr]
             for idx, arg_var in enumerate(meta.get("args", [])):
                 arg = self._object_lifecycle_arg_value(arg_var)
-                if idx + 1 < len(ctor.function_type.args):
-                    arg = self._coerce_value_to_type(arg, ctor.function_type.args[idx + 1])
+                if idx + 1 < len(self._function_arg_types(ctor)):
+                    arg = self._coerce_value_to_type(arg, self._function_arg_types(ctor)[idx + 1])
                 args.append(arg)
-            self._builder.call(ctor, args)
+            self._call(ctor, args)
         self._bind_mir_var(instr.dest, obj_ptr)
 
     def _emit_new_array(self, instr) -> None:
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         array_type = meta.get("array_type")
         llvm_array_type = self._llvm_array_storage_type(array_type, meta)
-        alloc = self._llvm_module.get_global("cy_alloc")
-        raw = self._builder.call(alloc, [
+        alloc = self._get_global("cy_alloc")
+        raw = self._call(alloc, [
             self._const_i64(self._abi_sizeof(llvm_array_type)),
             self._const_i64(1),
         ], name="new_array_raw")
-        array_ptr = self._builder.bitcast(raw, self._ptr_to(llvm_array_type), name=instr.dest.name.strip("%"))
+        array_ptr = self._bitcast(raw, self._ptr_to(llvm_array_type), name=instr.dest.name.strip("%"))
         self._initialize_array_storage(array_ptr, array_type, meta)
         self._bind_mir_var(instr.dest, array_ptr)
 
@@ -66,18 +66,18 @@ class ObjectLifecycleCodegenMixin:
 
     def _initialize_array_storage(self, array_ptr, array_type, meta: dict) -> None:
         llvm_array_type = self._llvm_array_storage_type(array_type, meta)
-        self._builder.store(self._null(llvm_array_type), array_ptr)
+        self._store(self._null(llvm_array_type), array_ptr)
         self._emit_default_array_element_ctors(array_ptr, array_type, meta)
         elem_storage_abi = array_element_callable_storage_abi(array_type, meta.get("callable_storage_abi"))
         for idx, value_var in enumerate(meta.get("values", [])):
-            elem_ptr = self._builder.gep(
+            elem_ptr = self._gep(
                 array_ptr,
                 [self._const_i32(0), self._const_i32(idx)],
                 name="new_array_elem",
             )
             value = self._get_operand(MirOperand(kind="var", value=value_var))
             if hasattr(value.type, "pointee") and str(value.type.pointee) == str(elem_ptr.type.pointee):
-                value = self._builder.load(value, name="new_array_elem_value")
+                value = self._load(value, name="new_array_elem_value")
             value = self._retain_value_for_container_boundary(
                 value,
                 value_var.type,
@@ -85,7 +85,7 @@ class ObjectLifecycleCodegenMixin:
                 callable_storage_abi=elem_storage_abi,
             )
             value = self._coerce_value_to_type(value, elem_ptr.type.pointee)
-            self._builder.store(value, elem_ptr)
+            self._store(value, elem_ptr)
 
     def _emit_delete_object(self, instr) -> None:
         obj = self._get_operand(instr.lhs)
@@ -99,7 +99,7 @@ class ObjectLifecycleCodegenMixin:
         self._trap_if_null(obj, "null_del")
         dtor = self._class_destructor_function(class_name)
         if dtor is not None:
-            self._builder.call(dtor, [obj])
+            self._call(dtor, [obj])
         self._emit_dealloc(obj, "del_ptr")
 
     def _emit_delete_array(self, instr) -> None:
@@ -137,7 +137,7 @@ class ObjectLifecycleCodegenMixin:
         if count <= 0:
             return
         for idx in range(count):
-            elem_ptr = self._builder.gep(
+            elem_ptr = self._gep(
                 array_ptr,
                 [self._const_i32(0), self._const_i32(idx)],
                 name="new_array_ctor_elem",
@@ -145,10 +145,10 @@ class ObjectLifecycleCodegenMixin:
             args = [elem_ptr]
             for arg_var in meta.get("elem_ctor_args", []):
                 arg = self._object_lifecycle_arg_value(arg_var)
-                if len(args) < len(ctor.function_type.args):
-                    arg = self._coerce_value_to_type(arg, ctor.function_type.args[len(args)])
+                if len(args) < len(self._function_arg_types(ctor)):
+                    arg = self._coerce_value_to_type(arg, self._function_arg_types(ctor)[len(args)])
                 args.append(arg)
-            self._builder.call(ctor, args)
+            self._call(ctor, args)
 
     def _object_lifecycle_arg_value(self, arg_var):
         value = self._get_operand(MirOperand(kind="var", value=arg_var))
@@ -166,7 +166,7 @@ class ObjectLifecycleCodegenMixin:
         meta = meta or {}
         elem_storage_abi = array_element_callable_storage_abi(array_type, meta.get("callable_storage_abi"))
         for idx in range(count - 1, -1, -1):
-            elem_ptr = self._builder.gep(
+            elem_ptr = self._gep(
                 array_ptr,
                 [self._const_i32(0), self._const_i32(idx)],
                 name="del_array_elem",
@@ -197,6 +197,6 @@ class ObjectLifecycleCodegenMixin:
         return self._llvm_type(array_type)
 
     def _emit_dealloc(self, ptr, name: str) -> None:
-        dealloc = self._llvm_module.get_global("cy_dealloc")
-        erased = self._builder.bitcast(ptr, self._ptr_to(self._int8), name=name)
-        self._builder.call(dealloc, [erased])
+        dealloc = self._get_global("cy_dealloc")
+        erased = self._bitcast(ptr, self._ptr_to(self._int8), name=name)
+        self._call(dealloc, [erased])

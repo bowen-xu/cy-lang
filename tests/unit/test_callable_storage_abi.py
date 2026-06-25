@@ -1,6 +1,6 @@
 import unittest
 
-from cyc.codegen import ir as ll
+from tests.unit import codegen_ir_helpers as ll
 
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.codegen.callable_storage_meta import bind_dict_value_metadata_from_meta
@@ -62,35 +62,35 @@ CALLABLE_INT = HirFuncType(params=[INT64], return_type=INT64)
 
 class CallableStorageAbiTests(unittest.TestCase):
     def _declare_cleanup_externs(self, codegen: LLVMCodeGen) -> None:
-        i8_ptr = ll.PointerType(codegen._int8)
-        hash_fn = ll.PointerType(ll.FunctionType(codegen._int64, [i8_ptr]))
-        eq_fn = ll.PointerType(ll.FunctionType(codegen._int64, [i8_ptr, i8_ptr]))
-        dtor_fn = ll.PointerType(ll.FunctionType(codegen._void, [i8_ptr]))
+        i8_ptr = ll.create_pointer_type(codegen._int8)
+        hash_fn = ll.create_pointer_type(ll.create_function_type(codegen._int64, [i8_ptr]))
+        eq_fn = ll.create_pointer_type(ll.create_function_type(codegen._int64, [i8_ptr, i8_ptr]))
+        dtor_fn = ll.create_pointer_type(ll.create_function_type(codegen._void, [i8_ptr]))
         externs = {
-            "cy_alloc": ll.FunctionType(i8_ptr, [codegen._int64, codegen._int64]),
-            "cy_dealloc": ll.FunctionType(codegen._void, [i8_ptr]),
-            "cy_list_create": ll.FunctionType(i8_ptr, [codegen._int64]),
-            "cy_list_append": ll.FunctionType(codegen._void, [i8_ptr, i8_ptr]),
-            "cy_list_len": ll.FunctionType(codegen._int64, [i8_ptr]),
-            "cy_list_get_ref": ll.FunctionType(i8_ptr, [i8_ptr, codegen._int64]),
-            "cy_list_free": ll.FunctionType(codegen._void, [i8_ptr]),
-            "cy_dict_create": ll.FunctionType(i8_ptr, [codegen._int64, codegen._int64, codegen._int64, hash_fn, eq_fn, dtor_fn]),
-            "cy_dict_key_ref": ll.FunctionType(i8_ptr, [i8_ptr, codegen._int64]),
-            "cy_dict_len": ll.FunctionType(codegen._int64, [i8_ptr]),
-            "cy_dict_value_ref": ll.FunctionType(i8_ptr, [i8_ptr, codegen._int64]),
-            "cy_dict_set": ll.FunctionType(codegen._void, [i8_ptr, i8_ptr, i8_ptr]),
-            "cy_dict_free": ll.FunctionType(codegen._void, [i8_ptr]),
-            "cy_set_create": ll.FunctionType(i8_ptr, [codegen._int64, codegen._int64, hash_fn, eq_fn, dtor_fn]),
-            "cy_set_add": ll.FunctionType(codegen._void, [i8_ptr, i8_ptr]),
-            "cy_set_contains": ll.FunctionType(codegen._int64, [i8_ptr, i8_ptr]),
-            "cy_set_len": ll.FunctionType(codegen._int64, [i8_ptr]),
-            "cy_set_elem_ref": ll.FunctionType(i8_ptr, [i8_ptr, codegen._int64]),
-            "cy_set_remove": ll.FunctionType(codegen._int64, [i8_ptr, i8_ptr]),
-            "cy_set_free": ll.FunctionType(codegen._void, [i8_ptr]),
+            "cy_alloc": ll.create_function_type(i8_ptr, [codegen._int64, codegen._int64]),
+            "cy_dealloc": ll.create_function_type(codegen._void, [i8_ptr]),
+            "cy_list_create": ll.create_function_type(i8_ptr, [codegen._int64]),
+            "cy_list_append": ll.create_function_type(codegen._void, [i8_ptr, i8_ptr]),
+            "cy_list_len": ll.create_function_type(codegen._int64, [i8_ptr]),
+            "cy_list_get_ref": ll.create_function_type(i8_ptr, [i8_ptr, codegen._int64]),
+            "cy_list_free": ll.create_function_type(codegen._void, [i8_ptr]),
+            "cy_dict_create": ll.create_function_type(i8_ptr, [codegen._int64, codegen._int64, codegen._int64, hash_fn, eq_fn, dtor_fn]),
+            "cy_dict_key_ref": ll.create_function_type(i8_ptr, [i8_ptr, codegen._int64]),
+            "cy_dict_len": ll.create_function_type(codegen._int64, [i8_ptr]),
+            "cy_dict_value_ref": ll.create_function_type(i8_ptr, [i8_ptr, codegen._int64]),
+            "cy_dict_set": ll.create_function_type(codegen._void, [i8_ptr, i8_ptr, i8_ptr]),
+            "cy_dict_free": ll.create_function_type(codegen._void, [i8_ptr]),
+            "cy_set_create": ll.create_function_type(i8_ptr, [codegen._int64, codegen._int64, hash_fn, eq_fn, dtor_fn]),
+            "cy_set_add": ll.create_function_type(codegen._void, [i8_ptr, i8_ptr]),
+            "cy_set_contains": ll.create_function_type(codegen._int64, [i8_ptr, i8_ptr]),
+            "cy_set_len": ll.create_function_type(codegen._int64, [i8_ptr]),
+            "cy_set_elem_ref": ll.create_function_type(i8_ptr, [i8_ptr, codegen._int64]),
+            "cy_set_remove": ll.create_function_type(codegen._int64, [i8_ptr, i8_ptr]),
+            "cy_set_free": ll.create_function_type(codegen._void, [i8_ptr]),
         }
         for name, fn_type in externs.items():
             if name not in codegen._llvm_module.globals:
-                ll.Function(codegen._llvm_module, fn_type, name)
+                ll.create_function(codegen._llvm_module, fn_type, name)
 
     def _deep_callable_storage_type(self):
         return HirDictType(
@@ -593,7 +593,7 @@ class CallableStorageAbiTests(unittest.TestCase):
         )
         list_abi = clean_callable_storage_abi_for_type(list_type)
         codegen = LLVMCodeGen("container_retain_recursive_projection")
-        value = ll.Constant(ll.PointerType(codegen._int8), None)
+        value = ll.create_constant(ll.create_pointer_type(codegen._int8), None)
         seen_list_kwargs = {}
 
         def capture_list_retain(*args, **kwargs):
@@ -640,7 +640,7 @@ class CallableStorageAbiTests(unittest.TestCase):
         )
         list_abi = clean_callable_storage_abi_for_type(list_type)
         codegen = LLVMCodeGen("direct_container_retain_recursive_projection")
-        value = ll.Constant(ll.PointerType(codegen._int8), None)
+        value = ll.create_constant(ll.create_pointer_type(codegen._int8), None)
         seen_list_kwargs = {}
 
         def capture_list_copy(*args, **kwargs):
@@ -710,10 +710,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         list_abi = clean_callable_storage_abi_for_type(list_type)
         codegen = LLVMCodeGen("list_copy_recursive_projection_over_stale_fields")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(ll.PointerType(codegen._int8), [ll.PointerType(codegen._int8)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_pointer_type(codegen._int8), [ll.create_pointer_type(codegen._int8)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         copied = codegen._emit_list_copy_value(
             fn.args[0],
@@ -737,10 +737,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         dict_abi = clean_callable_storage_abi_for_type(dict_type)
         codegen = LLVMCodeGen("dict_copy_recursive_projection_over_stale_fields")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(ll.PointerType(codegen._int8), [ll.PointerType(codegen._int8)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_pointer_type(codegen._int8), [ll.create_pointer_type(codegen._int8)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         copied = codegen._emit_dict_copy_value(
             fn.args[0],
@@ -763,10 +763,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         set_abi = clean_callable_storage_abi_for_type(set_type)
         codegen = LLVMCodeGen("set_copy_recursive_projection_over_stale_fields")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(ll.PointerType(codegen._int8), [ll.PointerType(codegen._int8)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_pointer_type(codegen._int8), [ll.create_pointer_type(codegen._int8)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         copied = codegen._emit_set_copy_value(
             fn.args[0],
@@ -2591,9 +2591,9 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         codegen = RecordingCodeGen("array_callable_lifecycle_recursive_layout")
         self._declare_cleanup_externs(codegen)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         meta = {
             "array_type": array_type,
             "callable_storage_abi": abi,
@@ -2608,7 +2608,7 @@ class CallableStorageAbiTests(unittest.TestCase):
             )
         )
         placement_dest = MirVar(name="%placement_array", type=array_type)
-        array_ptr_type = ll.PointerType(codegen._llvm_type_for_callable_storage_abi(array_type, abi))
+        array_ptr_type = ll.create_pointer_type(codegen._llvm_type_for_callable_storage_abi(array_type, abi))
         codegen._bind_mir_var(placement_dest, codegen._builder.alloca(array_ptr_type.pointee, name="placement_array"))
         codegen._emit_placement_array(
             MirInstr(
@@ -2653,9 +2653,9 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         codegen = RecordingCodeGen("array_cleanup_recursive_layout")
         self._declare_cleanup_externs(codegen)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         array_var = MirVar(name="%values", type=array_type)
         llvm_array_type = codegen._llvm_type_for_callable_storage_abi(array_type, abi)
         codegen._bind_mir_var(array_var, codegen._builder.alloca(llvm_array_type, name="values"))
@@ -3164,13 +3164,13 @@ class CallableStorageAbiTests(unittest.TestCase):
                 return tuple_value
 
         codegen = RecordingCodeGen("array_copy_recursive_layout")
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "handle")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%source", type=array_type)
         source.callable_storage_abi = abi
         dest = MirVar(name="%dest", type=array_type)
-        codegen._bind_mir_var(source, ll.Constant(codegen._llvm_type_for_callable_storage_abi(array_type, abi), None))
+        codegen._bind_mir_var(source, ll.create_constant(codegen._llvm_type_for_callable_storage_abi(array_type, abi), None))
 
         codegen._emit_array_copy(MirInstr(
             opcode=Opcode.ARRAY_COPY,
@@ -3264,11 +3264,11 @@ class CallableStorageAbiTests(unittest.TestCase):
                 return super()._llvm_variant_type(hir_type, **kwargs)
 
         codegen = RecordingCodeGen("vref_extract_object_recursive_ref_layout")
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "handle")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%value", type=HirUnresolvedType(name="vref"))
-        codegen._bind_mir_var(source, ll.Constant(codegen._vref_type, None))
+        codegen._bind_mir_var(source, ll.create_constant(codegen._vref_type, None))
         dest = MirVar(name="%obj", type=ref_type)
         dest.ref_inner_callable_storage_abi = inner_abi
 
@@ -3295,15 +3295,15 @@ class CallableStorageAbiTests(unittest.TestCase):
                 return super()._llvm_variant_type(hir_type, **kwargs)
 
         codegen = RecordingCodeGen("ptr_add_recursive_ref_layout")
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "handle")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         addr = MirVar(name="%addr", type=INT64)
         offset = MirVar(name="%offset", type=INT64)
         dest = MirVar(name="%next", type=ref_type)
         dest.ref_inner_callable_storage_abi = inner_abi
-        codegen._bind_mir_var(addr, ll.Constant(codegen._int64, 1024))
-        codegen._bind_mir_var(offset, ll.Constant(codegen._int64, 1))
+        codegen._bind_mir_var(addr, ll.create_constant(codegen._int64, 1024))
+        codegen._bind_mir_var(offset, ll.create_constant(codegen._int64, 1))
 
         codegen._emit_memory_instr(MirInstr(
             opcode=Opcode.PTR_ADD,
@@ -3328,13 +3328,13 @@ class CallableStorageAbiTests(unittest.TestCase):
                 return super()._llvm_variant_type(hir_type, **kwargs)
 
         codegen = RecordingCodeGen("raw_alloc_recursive_ref_layout")
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "handle")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         count = MirVar(name="%count", type=INT64)
         dest = MirVar(name="%items", type=ref_type)
         dest.ref_inner_callable_storage_abi = inner_abi
-        codegen._bind_mir_var(count, ll.Constant(codegen._int64, 1))
+        codegen._bind_mir_var(count, ll.create_constant(codegen._int64, 1))
 
         codegen._emit_memory_instr(MirInstr(
             opcode=Opcode.RAW_ALLOC,
@@ -3408,10 +3408,10 @@ class CallableStorageAbiTests(unittest.TestCase):
                 return tuple_value
 
         codegen = RecordingCodeGen("array_value_boundary_recursive_layout")
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "handle")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
-        array_value = ll.Constant(codegen._llvm_type_for_callable_storage_abi(array_type, abi), None)
+        codegen._builder = ll.create_ir_builder_at(block)
+        array_value = ll.create_constant(codegen._llvm_type_for_callable_storage_abi(array_type, abi), None)
 
         codegen._retain_value_for_container_boundary(
             array_value,
@@ -3688,10 +3688,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         variant_type = HirVariantType(members=[tuple_child, INT64])
         abi = clean_callable_storage_abi_for_type(tuple_child)
         codegen = LLVMCodeGen("variant_unwrap_recursive_layout")
-        fn_type = ll.FunctionType(ll.VoidType(), [codegen._llvm_type(variant_type)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [codegen._llvm_type(variant_type)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%value", type=variant_type)
         dest = MirVar(name="%member", type=tuple_child)
         codegen._bind_mir_var(source, fn.args[0])
@@ -3720,10 +3720,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         variant_type = HirVariantType(members=[tuple_child, INT64])
         abi = clean_callable_storage_abi_for_type(tuple_child)
         codegen = LLVMCodeGen("variant_member_addr_recursive_metadata")
-        fn_type = ll.FunctionType(ll.VoidType(), [])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%value", type=variant_type)
         dest = MirVar(name="%member_addr", type=tuple_child)
         variant_slot = codegen._builder.alloca(codegen._llvm_type(variant_type), name="variant_slot")
@@ -3765,10 +3765,10 @@ class CallableStorageAbiTests(unittest.TestCase):
                 return super()._llvm_variant_type(hir_type, **kwargs)
 
         codegen = RecordingCodeGen("variant_member_addr_value_fallback_recursive_metadata")
-        fn_type = ll.FunctionType(ll.VoidType(), [codegen._llvm_type(variant_type)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [codegen._llvm_type(variant_type)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%value", type=variant_type)
         dest = MirVar(name="%member_addr", type=tuple_child)
         codegen._bind_mir_var(source, fn.args[0])
@@ -3794,10 +3794,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         variant_type = HirVariantType(members=[tuple_child, INT64])
         abi = clean_callable_storage_abi_for_type(tuple_child)
         codegen = LLVMCodeGen("variant_new_recursive_member_layout")
-        fn_type = ll.FunctionType(ll.VoidType(), [])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         value_type = codegen._llvm_variant_member_value_type(
             tuple_child,
             callable_storage_abi=abi,
@@ -3838,10 +3838,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         variant_type = HirVariantType(members=[list_type, INT64])
         abi = clean_callable_storage_abi_for_type(list_type)
         codegen = LLVMCodeGen("variant_unwrap_list_recursive_metadata")
-        fn_type = ll.FunctionType(ll.VoidType(), [codegen._llvm_type(variant_type)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [codegen._llvm_type(variant_type)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%value", type=variant_type)
         dest = MirVar(name="%member", type=list_type)
         codegen._bind_mir_var(source, fn.args[0])
@@ -3869,10 +3869,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         outer_variant_type = HirVariantType(members=[inner_variant_type, INT64])
         abi = clean_callable_storage_abi_for_type(inner_variant_type)
         codegen = LLVMCodeGen("variant_unwrap_nested_variant_recursive_metadata")
-        fn_type = ll.FunctionType(ll.VoidType(), [codegen._llvm_type(outer_variant_type)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [codegen._llvm_type(outer_variant_type)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%value", type=outer_variant_type)
         dest = MirVar(name="%member", type=inner_variant_type)
         codegen._bind_mir_var(source, fn.args[0])
@@ -3964,12 +3964,12 @@ class CallableStorageAbiTests(unittest.TestCase):
                 return super()._llvm_variant_member_value_type(value_type, **kwargs)
 
         codegen = RecordingCodeGen("callable_thunk_variant_return_recursive_metadata")
-        fn_type = ll.FunctionType(ll.VoidType(), [])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         tuple_abi = clean_callable_storage_abi_for_type(tuple_child)
-        value = ll.Constant(
+        value = ll.create_constant(
             codegen._llvm_tuple_type_for_abi(tuple_child, callable_storage_abi=tuple_abi),
             None,
         )
@@ -4004,11 +4004,11 @@ class CallableStorageAbiTests(unittest.TestCase):
                 return super()._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
 
         codegen = RecordingCodeGen("callable_union_extract_recursive_layout")
-        fn_type = ll.FunctionType(ll.VoidType(), [])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
-        variant_value = ll.Constant(
+        codegen._builder = ll.create_ir_builder_at(block)
+        variant_value = ll.create_constant(
             codegen._llvm_variant_type(union_type, callable_storage_abi=union_abi),
             None,
         )
@@ -4446,15 +4446,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(list_type)
         codegen = LLVMCodeGen("list_instr_recursive_projection")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         list_var = MirVar(name="%values", type=list_type)
         index_var = MirVar(name="%index", type=INT64)
         elem_addr = MirVar(name="%item_addr", type=tuple_type)
-        codegen._bind_mir_var(list_var, ll.Constant(ll.PointerType(codegen._int8), None))
-        codegen._bind_mir_var(index_var, ll.Constant(codegen._int64, 0))
+        codegen._bind_mir_var(list_var, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
+        codegen._bind_mir_var(index_var, ll.create_constant(codegen._int64, 0))
 
         codegen._emit_list_container_instr(MirInstr(
             opcode=Opcode.LIST_GET_ADDR,
@@ -4479,15 +4479,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(list_type)
         codegen = LLVMCodeGen("list_child_list_metadata")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         list_var = MirVar(name="%values", type=list_type)
         index_var = MirVar(name="%index", type=INT64)
         elem_addr = MirVar(name="%item_addr", type=elem_type)
-        codegen._bind_mir_var(list_var, ll.Constant(ll.PointerType(codegen._int8), None))
-        codegen._bind_mir_var(index_var, ll.Constant(codegen._int64, 0))
+        codegen._bind_mir_var(list_var, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
+        codegen._bind_mir_var(index_var, ll.create_constant(codegen._int64, 0))
 
         codegen._emit_list_container_instr(MirInstr(
             opcode=Opcode.LIST_GET_ADDR,
@@ -4511,15 +4511,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(dict_type)
         codegen = LLVMCodeGen("dict_instr_recursive_projection")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         dict_var = MirVar(name="%values", type=dict_type)
         key_var = MirVar(name="%key", type=INT64)
         value_addr = MirVar(name="%value_addr", type=tuple_type)
-        codegen._bind_mir_var(dict_var, ll.Constant(ll.PointerType(codegen._int8), None))
-        codegen._bind_mir_var(key_var, ll.Constant(codegen._int64, 0))
+        codegen._bind_mir_var(dict_var, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
+        codegen._bind_mir_var(key_var, ll.create_constant(codegen._int64, 0))
 
         codegen._emit_dict_container_instr(MirInstr(
             opcode=Opcode.DICT_GET_ADDR,
@@ -4545,10 +4545,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(dict_type)
         codegen = LLVMCodeGen("dict_result_recursive_metadata")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         dict_var = MirVar(name="%values", type=dict_type)
 
         codegen._emit_dict_container_instr(MirInstr(
@@ -4571,15 +4571,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(dict_type)
         codegen = LLVMCodeGen("dict_remove_recursive_value_dtor")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         dict_var = MirVar(name="%values", type=dict_type)
         key_var = MirVar(name="%key", type=INT64)
         removed = MirVar(name="%removed", type=HirPrimitiveType(kind=PrimitiveKind.BOOL))
-        codegen._bind_mir_var(dict_var, ll.Constant(ll.PointerType(codegen._int8), None))
-        codegen._bind_mir_var(key_var, ll.Constant(codegen._int64, 0))
+        codegen._bind_mir_var(dict_var, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
+        codegen._bind_mir_var(key_var, ll.create_constant(codegen._int64, 0))
 
         codegen._emit_dict_container_instr(MirInstr(
             opcode=Opcode.DICT_REMOVE,
@@ -4605,15 +4605,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(dict_type)
         codegen = LLVMCodeGen("dict_value_list_metadata")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         dict_var = MirVar(name="%values", type=dict_type)
         key_var = MirVar(name="%key", type=INT64)
         value_addr = MirVar(name="%value_addr", type=value_type)
-        codegen._bind_mir_var(dict_var, ll.Constant(ll.PointerType(codegen._int8), None))
-        codegen._bind_mir_var(key_var, ll.Constant(codegen._int64, 0))
+        codegen._bind_mir_var(dict_var, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
+        codegen._bind_mir_var(key_var, ll.create_constant(codegen._int64, 0))
 
         codegen._emit_dict_container_instr(MirInstr(
             opcode=Opcode.DICT_GET_ADDR,
@@ -4664,15 +4664,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(set_type)
         codegen = LLVMCodeGen("set_elem_addr_recursive_metadata")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         set_var = MirVar(name="%values", type=set_type)
         index_var = MirVar(name="%index", type=INT64)
         elem_addr = MirVar(name="%item_addr", type=tuple_type)
-        codegen._bind_mir_var(set_var, ll.Constant(ll.PointerType(codegen._int8), None))
-        codegen._bind_mir_var(index_var, ll.Constant(codegen._int64, 0))
+        codegen._bind_mir_var(set_var, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
+        codegen._bind_mir_var(index_var, ll.create_constant(codegen._int64, 0))
 
         codegen._emit_set_container_instr(MirInstr(
             opcode=Opcode.SET_ELEM_ADDR,
@@ -4698,10 +4698,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(set_type)
         codegen = LLVMCodeGen("set_result_recursive_metadata")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         set_var = MirVar(name="%values", type=set_type)
 
         codegen._emit_set_container_instr(MirInstr(
@@ -4723,15 +4723,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(set_type)
         codegen = LLVMCodeGen("set_child_list_metadata")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         set_var = MirVar(name="%values", type=set_type)
         index_var = MirVar(name="%index", type=INT64)
         elem_addr = MirVar(name="%item_addr", type=elem_type)
-        codegen._bind_mir_var(set_var, ll.Constant(ll.PointerType(codegen._int8), None))
-        codegen._bind_mir_var(index_var, ll.Constant(codegen._int64, 0))
+        codegen._bind_mir_var(set_var, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
+        codegen._bind_mir_var(index_var, ll.create_constant(codegen._int64, 0))
 
         codegen._emit_set_container_instr(MirInstr(
             opcode=Opcode.SET_ELEM_ADDR,
@@ -4761,7 +4761,7 @@ class CallableStorageAbiTests(unittest.TestCase):
         )
         ir = str(codegen._llvm_module)
 
-        self.assertFalse(isinstance(dtor_fn, ll.Constant))
+        self.assertFalse(codegen._is_constant_value(dtor_fn))
         self.assertIn("i64 (i8*, i64)*", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
 
@@ -4771,11 +4771,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(set_type)
         codegen = LLVMCodeGen("set_array_child_retain")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
-        source = ll.Constant(ll.PointerType(codegen._int8), None)
+        codegen._builder = ll.create_ir_builder_at(block)
+        source = ll.create_constant(ll.create_pointer_type(codegen._int8), None)
 
         codegen._emit_set_copy_value(source, set_type, "set_copy", callable_storage_abi=abi.children[0])
         if not codegen._builder.block.is_terminated:
@@ -4794,11 +4794,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(list_type)
         codegen = LLVMCodeGen("list_set_child_retain")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
-        source = ll.Constant(ll.PointerType(codegen._int8), None)
+        codegen._builder = ll.create_ir_builder_at(block)
+        source = ll.create_constant(ll.create_pointer_type(codegen._int8), None)
 
         codegen._emit_list_copy_value(source, list_type, "list_copy", callable_storage_abi=abi.children[0])
         if not codegen._builder.block.is_terminated:
@@ -4817,11 +4817,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         source_var.set_elem_tuple_elem_tuple_elem_callable_abis = (("clean",),)
         codegen = LLVMCodeGen("set_legacy_tuple_child_retain")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
-        source = ll.Constant(ll.PointerType(codegen._int8), None)
+        codegen._builder = ll.create_ir_builder_at(block)
+        source = ll.create_constant(ll.create_pointer_type(codegen._int8), None)
 
         codegen._retain_set_for_value_boundary(source, set_type, source_var)
         if not codegen._builder.block.is_terminated:
@@ -4840,11 +4840,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         source_var.set_elem_tuple_elem_list_elem_callable_abis = ("clean",)
         codegen = LLVMCodeGen("set_legacy_tuple_list_child_retain")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
-        source = ll.Constant(ll.PointerType(codegen._int8), None)
+        codegen._builder = ll.create_ir_builder_at(block)
+        source = ll.create_constant(ll.create_pointer_type(codegen._int8), None)
 
         codegen._retain_set_for_value_boundary(source, set_type, source_var)
         if not codegen._builder.block.is_terminated:
@@ -4968,10 +4968,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         member_abis = (clean_callable_storage_abi_for_type(tuple_type), None)
         codegen = LLVMCodeGen("variant_destroy_recursive_cleanup")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(ll.VoidType(), [])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%variant", type=variant_type)
         variant_slot = codegen._builder.alloca(codegen._llvm_type(variant_type), name="variant_slot")
         codegen._bind_mir_var(source, variant_slot)
@@ -5000,10 +5000,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         variant_abi = clean_callable_storage_abi_for_type(variant_type)
         codegen = LLVMCodeGen("variant_destroy_full_recursive_cleanup")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(ll.VoidType(), [])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%variant", type=variant_type)
         variant_slot = codegen._builder.alloca(codegen._llvm_type(variant_type), name="variant_slot")
         codegen._bind_mir_var(source, variant_slot)
@@ -5032,10 +5032,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         member_abis = (clean_callable_storage_abi_for_type(tuple_type), None)
         codegen = LLVMCodeGen("variant_copy_recursive_cleanup")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._llvm_type(variant_type), [codegen._llvm_type(variant_type)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(codegen._llvm_type(variant_type), [codegen._llvm_type(variant_type)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         copied = codegen._emit_variant_copy_value(
             fn.args[0],
@@ -5089,10 +5089,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         member_abis = (clean_callable_storage_abi_for_type(inner_variant), None)
         codegen = LLVMCodeGen("nested_variant_destroy_recursive_cleanup")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(ll.VoidType(), [])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_void_type(), [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%variant", type=outer_variant)
         variant_slot = codegen._builder.alloca(codegen._llvm_type(outer_variant), name="variant_slot")
         codegen._bind_mir_var(source, variant_slot)
@@ -5234,10 +5234,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(dict_type)
         codegen = LLVMCodeGen("dict_variant_recursive_copy")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(ll.PointerType(codegen._int8), [ll.PointerType(codegen._int8)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_pointer_type(codegen._int8), [ll.create_pointer_type(codegen._int8)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         copied = codegen._emit_dict_copy_value(
             fn.args[0],
@@ -5263,10 +5263,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(set_type)
         codegen = LLVMCodeGen("set_variant_recursive_copy")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(ll.PointerType(codegen._int8), [ll.PointerType(codegen._int8)])
-        fn = ll.Function(codegen._llvm_module, fn_type, name="handle")
+        fn_type = ll.create_function_type(ll.create_pointer_type(codegen._int8), [ll.create_pointer_type(codegen._int8)])
+        fn = ll.create_function(codegen._llvm_module, fn_type, name="handle")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         copied = codegen._emit_set_copy_value(
             fn.args[0],
@@ -5430,8 +5430,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         variant_type = HirVariantType(members=[tuple_type, list_type])
         variant_abi = clean_callable_storage_abi_for_type(variant_type)
         codegen = LLVMCodeGen("callable_clean_thunk_capture_layout_key")
-        fn_type = ll.FunctionType(codegen._int64, [ll.PointerType(codegen._int8)])
-        real_fn = ll.Function(codegen._llvm_module, fn_type, name="capture_same_name_target")
+        fn_type = ll.create_function_type(codegen._int64, [ll.create_pointer_type(codegen._int8)])
+        real_fn = ll.create_function(codegen._llvm_module, fn_type, name="capture_same_name_target")
         codegen._func_cache["capture_same_name_target"] = real_fn
         callable_type = HirFuncType(params=[], return_type=INT64)
 
@@ -5596,9 +5596,9 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("tuple_copy_union_child")
         self._declare_cleanup_externs(codegen)
         llvm_tuple_type = codegen._llvm_tuple_type_for_abi(tuple_type, callable_storage_abi=abi)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, [llvm_tuple_type]), "copy_probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, [llvm_tuple_type]), "copy_probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         codegen._emit_tuple_copy_value(fn.args[0], tuple_type, callable_storage_abi=abi)
         codegen._builder.ret_void()
@@ -5678,9 +5678,9 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("tuple_copy_list_child")
         self._declare_cleanup_externs(codegen)
         llvm_tuple_type = codegen._llvm_tuple_type_for_abi(tuple_type, callable_storage_abi=abi)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, [llvm_tuple_type]), "copy_probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, [llvm_tuple_type]), "copy_probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         codegen._emit_tuple_copy_value(fn.args[0], tuple_type, callable_storage_abi=abi)
         codegen._builder.ret_void()
@@ -5696,9 +5696,9 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("tuple_copy_recursive_child_wins")
         self._declare_cleanup_externs(codegen)
         llvm_tuple_type = codegen._llvm_tuple_type_for_abi(tuple_type, callable_storage_abi=abi)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, [llvm_tuple_type]), "copy_probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, [llvm_tuple_type]), "copy_probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         seen_kwargs = []
         original = codegen._emit_tuple_element_copy
 
@@ -5801,9 +5801,9 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         def capture_cleanup_fn(hir_type, **kwargs):
             seen_kwargs.append(kwargs)
-            return ll.Function(
+            return ll.create_function(
                 codegen._llvm_module,
-                ll.FunctionType(codegen._void, [ll.PointerType(codegen._int8)]),
+                ll.create_function_type(codegen._void, [ll.create_pointer_type(codegen._int8)]),
                 "captured_tuple_dtor",
             )
 
@@ -5825,12 +5825,12 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("tuple_copy_result_recursive_metadata")
         self._declare_cleanup_externs(codegen)
         llvm_tuple_type = codegen._llvm_tuple_type_for_abi(tuple_type, callable_storage_abi=abi)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%source", type=tuple_type)
         dest = MirVar(name="%dest", type=tuple_type)
-        codegen._bind_mir_var(source, ll.Constant(llvm_tuple_type, None))
+        codegen._bind_mir_var(source, ll.create_constant(llvm_tuple_type, None))
 
         codegen._emit_tuple_copy(MirInstr(
             opcode=Opcode.TUPLE_COPY,
@@ -5857,9 +5857,9 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("tuple_copy_dict_child")
         self._declare_cleanup_externs(codegen)
         llvm_tuple_type = codegen._llvm_tuple_type_for_abi(tuple_type, callable_storage_abi=abi)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, [llvm_tuple_type]), "copy_probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, [llvm_tuple_type]), "copy_probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         codegen._emit_tuple_copy_value(fn.args[0], tuple_type, callable_storage_abi=abi)
         codegen._builder.ret_void()
@@ -5875,10 +5875,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("tuple_copy_set_child")
         self._declare_cleanup_externs(codegen)
         llvm_tuple_type = codegen._llvm_tuple_type_for_abi(tuple_type, callable_storage_abi=abi)
-        fn_type = ll.FunctionType(llvm_tuple_type, [llvm_tuple_type])
-        fn = ll.Function(codegen._llvm_module, fn_type, "copy")
+        fn_type = ll.create_function_type(llvm_tuple_type, [llvm_tuple_type])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "copy")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         copied = codegen._emit_tuple_copy_value(fn.args[0], tuple_type, callable_storage_abi=abi)
         codegen._builder.ret(copied)
@@ -5904,10 +5904,10 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         codegen = RecordingCodeGen("tuple_copy_array_child")
         llvm_tuple_type = codegen._llvm_type_for_callable_storage_abi(tuple_type, abi)
-        fn_type = ll.FunctionType(llvm_tuple_type, [llvm_tuple_type])
-        fn = ll.Function(codegen._llvm_module, fn_type, "copy")
+        fn_type = ll.create_function_type(llvm_tuple_type, [llvm_tuple_type])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "copy")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         copied = codegen._emit_tuple_copy_value(fn.args[0], tuple_type, callable_storage_abi=abi)
         codegen._builder.ret(copied)
@@ -5920,15 +5920,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         abi = clean_callable_storage_abi_for_type(set_type)
         codegen = LLVMCodeGen("store_set_target_metadata")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%source", type=set_type)
         target = MirVar(name="%target", type=set_type)
         target.callable_storage_abi = abi
-        codegen._bind_mir_var(source, ll.Constant(ll.PointerType(codegen._int8), None))
-        target_slot = codegen._builder.alloca(ll.PointerType(codegen._int8), name="target")
+        codegen._bind_mir_var(source, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
+        target_slot = codegen._builder.alloca(ll.create_pointer_type(codegen._int8), name="target")
         codegen._bind_mir_var(target, target_slot)
 
         codegen._emit_store(MirInstr(
@@ -5992,30 +5992,30 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         codegen = RecordingCodeGen("store_target_metadata_owned_values")
         self._declare_cleanup_externs(codegen)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         for label, value_type, target_abi, llvm_value in (
-            ("list", list_type, list_abi, ll.Constant(ll.PointerType(codegen._int8), None)),
-            ("dict", dict_type, dict_abi, ll.Constant(ll.PointerType(codegen._int8), None)),
+            ("list", list_type, list_abi, ll.create_constant(ll.create_pointer_type(codegen._int8), None)),
+            ("dict", dict_type, dict_abi, ll.create_constant(ll.create_pointer_type(codegen._int8), None)),
             (
                 "array",
                 array_type,
                 array_abi,
-                ll.Constant(codegen._llvm_type_for_callable_storage_abi(array_type, array_abi), None),
+                ll.create_constant(codegen._llvm_type_for_callable_storage_abi(array_type, array_abi), None),
             ),
             (
                 "tuple",
                 tuple_type,
                 tuple_abi,
-                ll.Constant(codegen._llvm_type_for_callable_storage_abi(tuple_type, tuple_abi), None),
+                ll.create_constant(codegen._llvm_type_for_callable_storage_abi(tuple_type, tuple_abi), None),
             ),
             (
                 "variant",
                 variant_type,
                 variant_abi,
-                ll.Constant(codegen._llvm_variant_type(variant_type, callable_storage_abi=variant_abi), None),
+                ll.create_constant(codegen._llvm_variant_type(variant_type, callable_storage_abi=variant_abi), None),
             ),
         ):
             source = MirVar(name=f"%{label}_source", type=value_type)
@@ -6079,18 +6079,18 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         codegen = RecordingCodeGen("array_initializer_target_metadata_owned_values")
         self._declare_cleanup_externs(codegen)
-        fn = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "probe")
+        fn = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
 
         for label, value_type, llvm_value in (
-            ("list", list_type, ll.Constant(ll.PointerType(codegen._int8), None)),
-            ("dict", dict_type, ll.Constant(ll.PointerType(codegen._int8), None)),
-            ("set", set_type, ll.Constant(ll.PointerType(codegen._int8), None)),
+            ("list", list_type, ll.create_constant(ll.create_pointer_type(codegen._int8), None)),
+            ("dict", dict_type, ll.create_constant(ll.create_pointer_type(codegen._int8), None)),
+            ("set", set_type, ll.create_constant(ll.create_pointer_type(codegen._int8), None)),
             (
                 "tuple",
                 tuple_type,
-                ll.Constant(
+                ll.create_constant(
                     codegen._llvm_type_for_callable_storage_abi(
                         tuple_type,
                         clean_callable_storage_abi_for_type(tuple_type),
@@ -6101,7 +6101,7 @@ class CallableStorageAbiTests(unittest.TestCase):
             (
                 "variant",
                 variant_type,
-                ll.Constant(
+                ll.create_constant(
                     codegen._llvm_variant_type(
                         variant_type,
                         callable_storage_abi=clean_callable_storage_abi_for_type(variant_type),
@@ -6140,15 +6140,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         elem_abi = abi.children[0]
         codegen = LLVMCodeGen("set_mutation_recursive_metadata")
         self._declare_cleanup_externs(codegen)
-        fn_type = ll.FunctionType(codegen._void, [])
-        fn = ll.Function(codegen._llvm_module, fn_type, "probe")
+        fn_type = ll.create_function_type(codegen._void, [])
+        fn = ll.create_function(codegen._llvm_module, fn_type, "probe")
         block = fn.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         set_var = MirVar(name="%values", type=set_type)
         value_var = MirVar(name="%item", type=tuple_type)
-        codegen._bind_mir_var(set_var, ll.Constant(ll.PointerType(codegen._int8), None))
+        codegen._bind_mir_var(set_var, ll.create_constant(ll.create_pointer_type(codegen._int8), None))
         clean_tuple_type = codegen._llvm_tuple_type_for_abi(tuple_type, callable_storage_abi=elem_abi)
-        codegen._bind_mir_var(value_var, ll.Constant(clean_tuple_type, None))
+        codegen._bind_mir_var(value_var, ll.create_constant(clean_tuple_type, None))
         meta = {
             "elem_type": tuple_type,
             "callable_storage_abi": abi,

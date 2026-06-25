@@ -4306,7 +4306,7 @@ def primitive_conversion_ir_summary(*, root: Path = ROOT) -> dict[str, Any]:
 
 
 def callable_storage_abi_guard_summary() -> dict[str, Any]:
-    from cyc.codegen import ir as ll
+    from tools import codegen_ir_helpers as ll
     from cyc.codegen.callable_storage_meta import bind_storage_value_metadata_from_meta
     from cyc.codegen.callable_storage_meta import bind_tuple_metadata_from_meta
     from cyc.codegen.llvm_gen import LLVMCodeGen
@@ -8420,10 +8420,10 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         layout_codegen._llvm_set_elem_type(array_tuple_type, callable_storage_abi=abis["array_tuple"])
     container_array_value_type_abis = seen_array_layout_abis[container_array_value_type_seen_offset:]
     if "cy_alloc" not in layout_codegen._llvm_module.globals:
-        ll.Function(
+        ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(
-                ll.PointerType(layout_codegen._int8),
+            ll.create_function_type(
+                ll.create_pointer_type(layout_codegen._int8),
                 [layout_codegen._int64, layout_codegen._int64],
             ),
             "cy_alloc",
@@ -8445,13 +8445,13 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
     array_lifecycle_seen_offset = len(seen_array_layout_abis)
     if abis["array_callable"] is not None:
-        array_lifecycle_fn = ll.Function(
+        array_lifecycle_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_array_lifecycle",
         )
         block = array_lifecycle_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         array_meta = {
             "array_type": array_callable_type,
             "callable_storage_abi": abis["array_callable"],
@@ -8766,22 +8766,22 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     constructor_result_variant_abis = seen_layout_variant_abis[constructor_result_seen_offset:]
     constructor_call_result_binding_seen_offset = len(seen_type_object_constructor_result_bindings)
     if abis["variant"] is not None:
-        ctor_helper_type = ll.FunctionType(
-            ll.VoidType(),
+        ctor_helper_type = ll.create_function_type(
+            ll.create_void_type(),
             [
-                ll.PointerType(layout_codegen._int64),
-                ll.PointerType(layout_codegen._int8),
+                ll.create_pointer_type(layout_codegen._int64),
+                ll.create_pointer_type(layout_codegen._int8),
                 layout_codegen._int64,
             ],
         )
-        ctor_helper = ll.Function(
+        ctor_helper = ll.create_function(
             layout_codegen._llvm_module,
             ctor_helper_type,
             "callable_storage_abi_gate_type_object_ctor_helper",
         )
         ctor_helper_block = ctor_helper.append_basic_block("entry")
         saved_builder = layout_codegen._builder
-        layout_codegen._builder = ll.IRBuilder(ctor_helper_block)
+        layout_codegen._builder = ll.create_ir_builder_at(ctor_helper_block)
         layout_codegen._builder.ret_void()
         layout_codegen._builder = saved_builder
         ctor_table_symbol = "callable_storage_abi_gate_type_object_ctor_table"
@@ -8792,23 +8792,23 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             member_key=None,
             entry_type=layout_codegen._type_object_constructor_entry_type,
             entries=[
-                ll.Constant(
+                ll.create_constant(
                     layout_codegen._type_object_constructor_entry_type,
                     [
-                        ll.Constant(layout_codegen._int64, 1),
-                        ll.Constant(layout_codegen._int64, 0),
-                        ctor_helper.bitcast(ll.PointerType(layout_codegen._int8)),
+                        ll.create_constant(layout_codegen._int64, 1),
+                        ll.create_constant(layout_codegen._int64, 0),
+                        ctor_helper.bitcast(ll.create_pointer_type(layout_codegen._int8)),
                     ],
                 )
             ],
         )
-        ctor_call_fn = ll.Function(
+        ctor_call_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_type_object_ctor_call",
         )
         block = ctor_call_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         ctor_result = MirVar(name="%type_object_ctor_recursive_result", type=variant_type)
         ctor_result.callable_storage_abi = abis["variant"]
         layout_codegen._emit_type_object_constructor_call(
@@ -8857,16 +8857,16 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     callable_thunk_return_layout_seen_offset = len(seen_layout_variant_member_abis)
     callable_thunk_return_member_seen_offset = len(seen_variant_member_value_abis)
     if abis["variant"] is not None:
-        thunk_return_fn = ll.Function(
+        thunk_return_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_callable_thunk_variant_return",
         )
         block = thunk_return_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         source_return = variant_type.members[0]
         source_abi = clean_callable_storage_abi_for_type(source_return)
-        value = ll.Constant(
+        value = ll.create_constant(
             layout_codegen._llvm_tuple_type_for_abi(source_return, callable_storage_abi=source_abi),
             None,
         )
@@ -9006,19 +9006,19 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
 
         array_return_seen_offset = len(seen_array_retain_abis)
         if array_signature_abi is not None:
-            return_codegen_fn = ll.Function(
+            return_codegen_fn = ll.create_function(
                 layout_codegen._llvm_module,
-                ll.FunctionType(layout_codegen._void, []),
+                ll.create_function_type(layout_codegen._void, []),
                 "callable_storage_abi_gate_array_return_codegen",
             )
             block = return_codegen_fn.append_basic_block("entry")
-            layout_codegen._builder = ll.IRBuilder(block)
+            layout_codegen._builder = ll.create_ir_builder_at(block)
             source = MirVar(name="%array_return_source", type=array_signature_type)
             source.callable_storage_abi = array_signature_abi
             dest = MirVar(name="%array_return_dest", type=array_signature_type)
             layout_codegen._bind_mir_var(
                 source,
-                ll.Constant(
+                ll.create_constant(
                     layout_codegen._llvm_type_for_callable_storage_abi(array_signature_type, array_signature_abi),
                     None,
                 ),
@@ -9127,13 +9127,13 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     try:
         array_cleanup_seen_offset = len(seen_array_cleanup_abis)
         if array_signature_abi is not None:
-            cleanup_fn = ll.Function(
+            cleanup_fn = ll.create_function(
                 layout_codegen._llvm_module,
-                ll.FunctionType(layout_codegen._void, []),
+                ll.create_function_type(layout_codegen._void, []),
                 "callable_storage_abi_gate_array_cleanup",
             )
             block = cleanup_fn.append_basic_block("entry")
-            layout_codegen._builder = ll.IRBuilder(block)
+            layout_codegen._builder = ll.create_ir_builder_at(block)
             array_var = MirVar(name="%array_cleanup_source", type=array_signature_type)
             array_llvm_type = layout_codegen._llvm_type_for_callable_storage_abi(
                 array_signature_type,
@@ -9176,15 +9176,15 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         errors.append(f"array cleanup recursive ABI probe failed: {type(exc).__name__}: {exc}")
     vref_extract_seen_offset = len(seen_layout_variant_abis)
     if abis["variant"] is not None:
-        fn = ll.Function(
+        fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_vref_extract",
         )
         block = fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%vref_value", type=HirUnresolvedType(name="vref"))
-        layout_codegen._bind_mir_var(source, ll.Constant(layout_codegen._vref_type, None))
+        layout_codegen._bind_mir_var(source, ll.create_constant(layout_codegen._vref_type, None))
         dest = MirVar(name="%obj", type=ref_variant_type)
         dest.ref_inner_callable_storage_abi = abis["variant"]
         layout_codegen._emit_vref_instr(
@@ -9198,13 +9198,13 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     vref_extract_variant_abis = seen_layout_variant_abis[vref_extract_seen_offset:]
     ptr_add_seen_offset = len(seen_layout_variant_abis)
     if abis["variant"] is not None:
-        fn = ll.Function(
+        fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_ptr_add",
         )
         block = fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         dest = MirVar(name="%ptr_add_result", type=ref_variant_type)
         dest.ref_inner_callable_storage_abi = abis["variant"]
         layout_codegen._emit_memory_instr(
@@ -9218,13 +9218,13 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     ptr_add_variant_abis = seen_layout_variant_abis[ptr_add_seen_offset:]
     raw_alloc_seen_offset = len(seen_layout_variant_abis)
     if abis["variant"] is not None:
-        fn = ll.Function(
+        fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_raw_alloc",
         )
         block = fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         dest = MirVar(name="%raw_alloc_result", type=ref_variant_type)
         dest.ref_inner_callable_storage_abi = abis["variant"]
         layout_codegen._emit_memory_instr(
@@ -9322,10 +9322,10 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     closure_release_seen_offset = len(seen_variant_destroy_member_abis)
     if abis["variant"] is not None:
         if "cy_alloc" not in layout_codegen._llvm_module.globals:
-            ll.Function(
+            ll.create_function(
                 layout_codegen._llvm_module,
-                ll.FunctionType(
-                    ll.PointerType(layout_codegen._int8),
+                ll.create_function_type(
+                    ll.create_pointer_type(layout_codegen._int8),
                     [layout_codegen._int64, layout_codegen._int64],
                 ),
                 "cy_alloc",
@@ -9367,14 +9367,14 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     closure_by_ref_variant_abis = seen_layout_variant_abis[closure_by_ref_seen_offset:]
     variant_value_retain_seen_offset = len(seen_variant_copy_member_abis)
     if abis["variant"] is not None:
-        fn = ll.Function(
+        fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_variant_retain",
         )
         block = fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
-        variant_value = ll.Constant(
+        layout_codegen._builder = ll.create_ir_builder_at(block)
+        variant_value = ll.create_constant(
             layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]),
             None,
         )
@@ -9384,7 +9384,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         layout_codegen._builder.ret_void()
     variant_value_retain_member_abis = seen_variant_copy_member_abis[variant_value_retain_seen_offset:]
     container_retain_seen_offset = len(seen_container_retain_abis)
-    container_ptr = ll.Constant(ll.PointerType(layout_codegen._int8), None)
+    container_ptr = ll.create_constant(ll.create_pointer_type(layout_codegen._int8), None)
     if abis["list_tuple"] is not None:
         source = MirVar(name="%list_value", type=list_tuple_type)
         source.callable_storage_abi = abis["list_tuple"]
@@ -9402,14 +9402,14 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     tuple_retain_container_seen_offset = len(seen_container_retain_abis)
     tuple_retain_array_seen_offset = len(seen_array_retain_abis)
     if tuple_value_abi is not None:
-        fn = ll.Function(
+        fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_tuple_retain",
         )
         block = fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
-        tuple_value = ll.Constant(
+        layout_codegen._builder = ll.create_ir_builder_at(block)
+        tuple_value = ll.create_constant(
             layout_codegen._llvm_type_for_callable_storage_abi(tuple_value_type, tuple_value_abi),
             None,
         )
@@ -9424,18 +9424,18 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     call_arg_container_seen_offset = len(seen_container_retain_abis)
     call_arg_array_seen_offset = len(seen_array_retain_abis)
     if abis["variant"] is not None:
-        caller = ll.Function(
+        caller = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_call_args",
         )
         block = caller.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         variant_arg = MirVar(name="%call_variant", type=variant_type)
         variant_arg.callable_storage_abi = abis["variant"]
         layout_codegen._bind_mir_var(
             variant_arg,
-            ll.Constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
+            ll.create_constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
         )
         list_arg = MirVar(name="%call_list", type=list_tuple_type)
         list_arg.callable_storage_abi = abis["list_tuple"]
@@ -9449,17 +9449,17 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             layout_codegen._bind_mir_var(arg, container_ptr)
         layout_codegen._bind_mir_var(
             array_arg,
-            ll.Constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
+            ll.create_constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
         )
-        callee = ll.Function(
+        callee = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(
+            ll.create_function_type(
                 layout_codegen._void,
                 [
                     layout_codegen._llvm_type_for_callable_storage_abi(variant_type, abis["variant"]),
-                    ll.PointerType(layout_codegen._int8),
-                    ll.PointerType(layout_codegen._int8),
-                    ll.PointerType(layout_codegen._int8),
+                    ll.create_pointer_type(layout_codegen._int8),
+                    ll.create_pointer_type(layout_codegen._int8),
+                    ll.create_pointer_type(layout_codegen._int8),
                     layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]),
                 ],
             ),
@@ -9478,18 +9478,18 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     invoke_arg_container_seen_offset = len(seen_container_retain_abis)
     invoke_arg_array_seen_offset = len(seen_array_retain_abis)
     if abis["variant"] is not None:
-        invoke_fn = ll.Function(
+        invoke_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_invoke_args",
         )
         block = invoke_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         variant_arg = MirVar(name="%invoke_variant", type=variant_type)
         variant_arg.callable_storage_abi = abis["variant"]
         layout_codegen._bind_mir_var(
             variant_arg,
-            ll.Constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
+            ll.create_constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
         )
         list_arg = MirVar(name="%invoke_list", type=list_tuple_type)
         list_arg.callable_storage_abi = abis["list_tuple"]
@@ -9503,14 +9503,14 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             layout_codegen._bind_mir_var(arg, container_ptr)
         layout_codegen._bind_mir_var(
             array_arg,
-            ll.Constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
+            ll.create_constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
         )
         layout_codegen._get_invoke_arg(
             variant_arg,
             target_type=layout_codegen._llvm_type_for_callable_storage_abi(variant_type, abis["variant"]),
         )
         for arg in (list_arg, dict_arg, set_arg):
-            layout_codegen._get_invoke_arg(arg, target_type=ll.PointerType(layout_codegen._int8))
+            layout_codegen._get_invoke_arg(arg, target_type=ll.create_pointer_type(layout_codegen._int8))
         layout_codegen._get_invoke_arg(
             array_arg,
             target_type=layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]),
@@ -9523,18 +9523,18 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     vref_call_arg_container_seen_offset = len(seen_container_retain_abis)
     vref_call_arg_array_seen_offset = len(seen_array_retain_abis)
     if abis["variant"] is not None:
-        vref_fn = ll.Function(
+        vref_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_vref_call_args",
         )
         block = vref_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         variant_arg = MirVar(name="%vref_call_variant", type=variant_type)
         variant_arg.callable_storage_abi = abis["variant"]
         layout_codegen._bind_mir_var(
             variant_arg,
-            ll.Constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
+            ll.create_constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
         )
         list_arg = MirVar(name="%vref_call_list", type=list_tuple_type)
         list_arg.callable_storage_abi = abis["list_tuple"]
@@ -9548,7 +9548,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             layout_codegen._bind_mir_var(arg, container_ptr)
         layout_codegen._bind_mir_var(
             array_arg,
-            ll.Constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
+            ll.create_constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
         )
         method = HirFunction(
             name="callable_storage_abi_gate_vref_call",
@@ -9565,7 +9565,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         )
         layout_codegen._emit_vref_dynamic_call(
             MirInstr(opcode=Opcode.VREF_CALL),
-            ll.Constant(layout_codegen._vref_type, None),
+            ll.create_constant(layout_codegen._vref_type, None),
             {
                 "method": method,
                 "args": [variant_arg, list_arg, dict_arg, set_arg, array_arg],
@@ -9580,13 +9580,13 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     vref_dynamic_return_seen_offset = len(seen_layout_variant_abis)
     vref_dynamic_return_binding_seen_offset = len(seen_vref_dynamic_return_bindings)
     if abis["variant"] is not None:
-        vref_return_fn = ll.Function(
+        vref_return_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_vref_return",
         )
         block = vref_return_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         result = MirVar(name="%vref_dynamic_return_result", type=variant_type)
         result.callable_storage_abi = abis["variant"]
         method = HirFunction(
@@ -9597,7 +9597,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         )
         layout_codegen._emit_vref_dynamic_call(
             MirInstr(opcode=Opcode.VREF_CALL, dest=result),
-            ll.Constant(layout_codegen._vref_type, None),
+            ll.create_constant(layout_codegen._vref_type, None),
             {
                 "method": method,
                 "args": [],
@@ -9612,18 +9612,18 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     type_object_arg_container_seen_offset = len(seen_container_retain_abis)
     type_object_arg_array_seen_offset = len(seen_array_retain_abis)
     if abis["variant"] is not None:
-        dispatch_fn = ll.Function(
+        dispatch_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_type_object_args",
         )
         block = dispatch_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         variant_arg = MirVar(name="%type_object_variant", type=variant_type)
         variant_arg.callable_storage_abi = abis["variant"]
         layout_codegen._bind_mir_var(
             variant_arg,
-            ll.Constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
+            ll.create_constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
         )
         list_arg = MirVar(name="%type_object_list", type=list_tuple_type)
         list_arg.callable_storage_abi = abis["list_tuple"]
@@ -9637,7 +9637,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             layout_codegen._bind_mir_var(arg, container_ptr)
         layout_codegen._bind_mir_var(
             array_arg,
-            ll.Constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
+            ll.create_constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
         )
         for arg in (variant_arg, list_arg, dict_arg, set_arg, array_arg):
             layout_codegen._type_object_dispatch_arg_value(arg)
@@ -9649,18 +9649,18 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     object_lifecycle_arg_container_seen_offset = len(seen_container_retain_abis)
     object_lifecycle_arg_array_seen_offset = len(seen_array_retain_abis)
     if abis["variant"] is not None:
-        object_fn = ll.Function(
+        object_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_object_lifecycle_args",
         )
         block = object_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         variant_arg = MirVar(name="%object_variant", type=variant_type)
         variant_arg.callable_storage_abi = abis["variant"]
         layout_codegen._bind_mir_var(
             variant_arg,
-            ll.Constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
+            ll.create_constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
         )
         list_arg = MirVar(name="%object_list", type=list_tuple_type)
         list_arg.callable_storage_abi = abis["list_tuple"]
@@ -9674,7 +9674,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             layout_codegen._bind_mir_var(arg, container_ptr)
         layout_codegen._bind_mir_var(
             array_arg,
-            ll.Constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
+            ll.create_constant(layout_codegen._llvm_type_for_callable_storage_abi(array_tuple_type, abis["array_tuple"]), None),
         )
         for arg in (variant_arg, list_arg, dict_arg, set_arg, array_arg):
             layout_codegen._object_lifecycle_arg_value(arg)
@@ -9685,17 +9685,17 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     array_initializer_variant_seen_offset = len(seen_variant_copy_member_abis)
     array_initializer_container_seen_offset = len(seen_container_retain_abis)
     if abis["variant"] is not None:
-        array_fn = ll.Function(
+        array_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_array_initializer_values",
         )
         block = array_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         variant_arg = MirVar(name="%array_variant", type=variant_type)
         layout_codegen._bind_mir_var(
             variant_arg,
-            ll.Constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
+            ll.create_constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
         )
         list_arg = MirVar(name="%array_list", type=list_tuple_type)
         dict_arg = MirVar(name="%array_dict", type=dict_tuple_type)
@@ -9727,18 +9727,18 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     variant_new_member_variant_seen_offset = len(seen_variant_copy_member_abis)
     variant_new_member_container_seen_offset = len(seen_container_retain_abis)
     if abis["variant"] is not None:
-        variant_new_fn = ll.Function(
+        variant_new_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_variant_new_member_values",
         )
         block = variant_new_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         variant_source = MirVar(name="%variant_new_variant", type=variant_type)
         variant_source.callable_storage_abi = abis["variant"]
         layout_codegen._bind_mir_var(
             variant_source,
-            ll.Constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
+            ll.create_constant(layout_codegen._llvm_variant_type(variant_type, callable_storage_abi=abis["variant"]), None),
         )
         list_source = MirVar(name="%variant_new_list", type=list_tuple_type)
         list_source.callable_storage_abi = abis["list_tuple"]
@@ -9779,18 +9779,18 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     variant_new_member_container_abis = seen_container_retain_abis[variant_new_member_container_seen_offset:]
     variant_selected_member_seen_offset = len(seen_variant_member_value_abis)
     if abis["variant"] is not None:
-        variant_selected_fn = ll.Function(
+        variant_selected_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_variant_selected_member_clean",
         )
         block = variant_selected_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         source = MirVar(name="%variant_selected_callable", type=callable_int)
         source.callable_abi = "clean"
         layout_codegen._bind_mir_var(
             source,
-            ll.Constant(layout_codegen._llvm_clean_callable_type(callable_int), None),
+            ll.create_constant(layout_codegen._llvm_clean_callable_type(callable_int), None),
         )
         dest = MirVar(name="%variant_selected_dest", type=HirVariantType(members=[callable_int, int64_type]))
         layout_codegen._emit_variant_new(
@@ -9815,17 +9815,17 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     store_source_container_seen_offset = len(seen_container_retain_abis)
     store_source_array_seen_offset = len(seen_array_retain_abis)
     if abis["variant"] is not None:
-        store_fn = ll.Function(
+        store_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_store_source",
         )
         block = store_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         variant_source = MirVar(name="%store_variant", type=variant_type)
         variant_source.callable_storage_abi = abis["variant"]
         variant_llvm_type = layout_codegen._llvm_type_for_callable_storage_abi(variant_type, abis["variant"])
-        layout_codegen._bind_mir_var(variant_source, ll.Constant(variant_llvm_type, None))
+        layout_codegen._bind_mir_var(variant_source, ll.create_constant(variant_llvm_type, None))
         variant_target = MirVar(name="%store_variant_target", type=variant_type)
         layout_codegen._bind_mir_var(variant_target, layout_codegen._builder.alloca(variant_llvm_type, name="store_variant_target"))
         layout_codegen._emit_memory_instr(
@@ -9845,14 +9845,14 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             source.callable_storage_abi = source_abi
             target = MirVar(name=f"%store_{label}_target", type=source_type)
             source_value = (
-                ll.Constant(layout_codegen._llvm_type_for_callable_storage_abi(source_type, source_abi), None)
+                ll.create_constant(layout_codegen._llvm_type_for_callable_storage_abi(source_type, source_abi), None)
                 if isinstance(source_type, HirArrayType)
                 else container_ptr
             )
             target_type = (
                 layout_codegen._llvm_type_for_callable_storage_abi(source_type, source_abi)
                 if isinstance(source_type, HirArrayType)
-                else ll.PointerType(layout_codegen._int8)
+                else ll.create_pointer_type(layout_codegen._int8)
             )
             layout_codegen._bind_mir_var(source, source_value)
             layout_codegen._bind_mir_var(
@@ -9875,13 +9875,13 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     store_target_fallback_container_seen_offset = len(seen_container_retain_abis)
     store_target_fallback_array_seen_offset = len(seen_array_retain_abis)
     if abis["variant"] is not None:
-        store_target_fn = ll.Function(
+        store_target_fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_store_target_fallback",
         )
         block = store_target_fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         tuple_source = MirVar(name="%store_target_tuple_source", type=HirTupleType(elements=[callable_int]))
         tuple_target = MirVar(name="%store_target_tuple_target", type=tuple_source.type)
         tuple_target.callable_storage_abi = clean_callable_storage_abi_for_type(tuple_source.type)
@@ -9889,7 +9889,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             tuple_source.type,
             tuple_target.callable_storage_abi,
         )
-        layout_codegen._bind_mir_var(tuple_source, ll.Constant(tuple_llvm_type, None))
+        layout_codegen._bind_mir_var(tuple_source, ll.create_constant(tuple_llvm_type, None))
         layout_codegen._bind_mir_var(
             tuple_target,
             layout_codegen._builder.alloca(tuple_llvm_type, name="store_target_tuple_target"),
@@ -9905,7 +9905,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         variant_target = MirVar(name="%store_target_variant_target", type=variant_type)
         variant_target.callable_storage_abi = abis["variant"]
         variant_llvm_type = layout_codegen._llvm_type_for_callable_storage_abi(variant_type, abis["variant"])
-        layout_codegen._bind_mir_var(variant_source, ll.Constant(variant_llvm_type, None))
+        layout_codegen._bind_mir_var(variant_source, ll.create_constant(variant_llvm_type, None))
         layout_codegen._bind_mir_var(
             variant_target,
             layout_codegen._builder.alloca(variant_llvm_type, name="store_target_variant_target"),
@@ -9918,9 +9918,9 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             )
         )
         for label, source_type, target_abi, target_llvm_type in (
-            ("list", list_tuple_type, abis["list_tuple"], ll.PointerType(layout_codegen._int8)),
-            ("dict", dict_tuple_type, abis["dict_tuple"], ll.PointerType(layout_codegen._int8)),
-            ("set", set_tuple_type, abis["set_tuple"], ll.PointerType(layout_codegen._int8)),
+            ("list", list_tuple_type, abis["list_tuple"], ll.create_pointer_type(layout_codegen._int8)),
+            ("dict", dict_tuple_type, abis["dict_tuple"], ll.create_pointer_type(layout_codegen._int8)),
+            ("set", set_tuple_type, abis["set_tuple"], ll.create_pointer_type(layout_codegen._int8)),
             (
                 "array",
                 array_tuple_type,
@@ -9932,7 +9932,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             target = MirVar(name=f"%store_target_{label}_target", type=source_type)
             target.callable_storage_abi = target_abi
             source_value = (
-                ll.Constant(target_llvm_type, None)
+                ll.create_constant(target_llvm_type, None)
                 if isinstance(source_type, HirArrayType)
                 else container_ptr
             )
@@ -9969,13 +9969,13 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     if abis["set_array"] is not None:
         if "cy_set_create" not in layout_codegen._llvm_module.globals:
             layout_codegen._declare_set_externs()
-        fn = ll.Function(
+        fn = ll.create_function(
             layout_codegen._llvm_module,
-            ll.FunctionType(layout_codegen._void, []),
+            ll.create_function_type(layout_codegen._void, []),
             "callable_storage_abi_gate_set_array_retain",
         )
         block = fn.append_basic_block("entry")
-        layout_codegen._builder = ll.IRBuilder(block)
+        layout_codegen._builder = ll.create_ir_builder_at(block)
         super(RecordingCodeGen, layout_codegen)._emit_set_copy_value(
             container_ptr,
             set_array_type,
@@ -10025,10 +10025,10 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     if union_abi is None:
         errors.append("union callable storage ABI was not inferred")
     else:
-        fn = ll.Function(union_codegen._llvm_module, ll.FunctionType(union_codegen._void, []), "probe")
+        fn = ll.create_function(union_codegen._llvm_module, ll.create_function_type(union_codegen._void, []), "probe")
         block = fn.append_basic_block("entry")
-        union_codegen._builder = ll.IRBuilder(block)
-        union_value = ll.Constant(
+        union_codegen._builder = ll.create_ir_builder_at(block)
+        union_value = ll.create_constant(
             union_codegen._llvm_variant_type(union_type, callable_storage_abi=union_abi),
             None,
         )

@@ -6,7 +6,7 @@ import textwrap
 
 from cyc.lljit_loader import load_lljit
 from cyc.target_info import default_triple
-from cyc.codegen import ir as ll
+from tests.unit import codegen_ir_helpers as ll
 
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.compiler import CompileError, compile_file
@@ -862,17 +862,17 @@ class CodegenEHTests(unittest.TestCase):
     def test_hash_callback_rejects_legacy_explicit_state_target(self):
         codegen = LLVMCodeGen("hash_callback_legacy_target")
         exception_state_type = codegen._llvm_legacy_exception_state_param_type()
-        real_fn = ll.Function(
+        real_fn = ll.create_function(
             codegen._llvm_module,
-            ll.FunctionType(
+            ll.create_function_type(
                 codegen._int64,
-                [ll.PointerType(codegen._int8), exception_state_type],
+                [ll.create_pointer_type(codegen._int8), exception_state_type],
             ),
             "Box____hash__",
         )
 
         with self.assertRaisesRegex(TypeError, "legacy explicit exception-state ABI"):
-            codegen._hash_callback_args(real_fn, [ll.Constant(ll.PointerType(codegen._int8), None)])
+            codegen._hash_callback_args(real_fn, [ll.create_constant(ll.create_pointer_type(codegen._int8), None)])
 
     def test_clean_callable_thunk_omits_exception_state(self):
         codegen = LLVMCodeGen("clean_callable_thunk")
@@ -883,14 +883,14 @@ class CodegenEHTests(unittest.TestCase):
             params=[HirParam("x", int64)],
             return_type=int64,
         )
-        real_fn = ll.Function(
+        real_fn = ll.create_function(
             codegen._llvm_module,
-            ll.FunctionType(codegen._int64, [codegen._int64]),
+            ll.create_function_type(codegen._int64, [codegen._int64]),
             "inc",
         )
         codegen._func_cache["inc"] = real_fn
         block = real_fn.append_basic_block("entry")
-        builder = ll.IRBuilder(block)
+        builder = ll.create_ir_builder_at(block)
         builder.ret(real_fn.args[0])
 
         thunk = codegen._callable_clean_thunk("inc", hir_func, callable_type)
@@ -914,9 +914,9 @@ class CodegenEHTests(unittest.TestCase):
             return_type=int64,
         )
         legacy_state_type = codegen._llvm_legacy_exception_state_param_type()
-        real_fn = ll.Function(
+        real_fn = ll.create_function(
             codegen._llvm_module,
-            ll.FunctionType(codegen._int64, [codegen._int64, legacy_state_type]),
+            ll.create_function_type(codegen._int64, [codegen._int64, legacy_state_type]),
             "legacy",
         )
         codegen._func_cache["legacy"] = real_fn
@@ -933,9 +933,9 @@ class CodegenEHTests(unittest.TestCase):
             params=[HirParam("x", int64)],
             return_type=int64,
         )
-        real_fn = ll.Function(
+        real_fn = ll.create_function(
             codegen._llvm_module,
-            ll.FunctionType(codegen._int64, [codegen._int64]),
+            ll.create_function_type(codegen._int64, [codegen._int64]),
             "clean",
         )
         codegen._func_cache["clean"] = real_fn
@@ -1007,7 +1007,7 @@ class CodegenEHTests(unittest.TestCase):
         codegen = LLVMCodeGen("legacy_callable_list_element_retain_rejected")
         int64 = HirPrimitiveType(PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[int64], return_type=int64)
-        callable_value = ll.Constant(codegen._llvm_legacy_callable_type(callable_type), None)
+        callable_value = ll.create_constant(codegen._llvm_legacy_callable_type(callable_type), None)
 
         with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for list callable element retain"):
             codegen._retain_value_for_container_boundary(callable_value, callable_type)
@@ -1016,7 +1016,7 @@ class CodegenEHTests(unittest.TestCase):
         codegen = LLVMCodeGen("legacy_callable_tuple_element_copy_rejected")
         int64 = HirPrimitiveType(PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[int64], return_type=int64)
-        tuple_value = ll.Constant(ll.LiteralStructType([codegen._llvm_legacy_callable_type(callable_type)]), None)
+        tuple_value = ll.create_constant(ll.create_literal_struct_type([codegen._llvm_legacy_callable_type(callable_type)]), None)
 
         with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for tuple callable element copy"):
             codegen._emit_tuple_element_copy(tuple_value, 0, callable_type)
@@ -1033,7 +1033,7 @@ class CodegenEHTests(unittest.TestCase):
         codegen = LLVMCodeGen("legacy_callable_copy_helper_rejected")
         int64 = HirPrimitiveType(PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[int64], return_type=int64)
-        callable_value = ll.Constant(codegen._llvm_legacy_callable_type(callable_type), None)
+        callable_value = ll.create_constant(codegen._llvm_legacy_callable_type(callable_type), None)
 
         with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for callable copy helper"):
             codegen._emit_callable_copy_value(callable_value, callable_type, clean=False)
@@ -1042,7 +1042,7 @@ class CodegenEHTests(unittest.TestCase):
         codegen = LLVMCodeGen("legacy_callable_free_helper_rejected")
         int64 = HirPrimitiveType(PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[int64], return_type=int64)
-        callable_value = ll.Constant(codegen._llvm_legacy_callable_type(callable_type), None)
+        callable_value = ll.create_constant(codegen._llvm_legacy_callable_type(callable_type), None)
 
         with self.assertRaisesRegex(TypeError, "legacy callable value generation is disabled for callable free helper"):
             codegen._emit_callable_free_value(callable_value, callable_type, clean=False)
@@ -1056,18 +1056,18 @@ class CodegenEHTests(unittest.TestCase):
             params=[HirParam("x", int64)],
             return_type=int64,
         )
-        real_fn = ll.Function(
+        real_fn = ll.create_function(
             codegen._llvm_module,
-            ll.FunctionType(codegen._int64, [codegen._int64]),
+            ll.create_function_type(codegen._int64, [codegen._int64]),
             "inc",
         )
         codegen._func_cache["inc"] = real_fn
         real_block = real_fn.append_basic_block("entry")
-        real_builder = ll.IRBuilder(real_block)
+        real_builder = ll.create_ir_builder_at(real_block)
         real_builder.ret(real_fn.args[0])
 
-        owner = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "owner")
-        codegen._builder = ll.IRBuilder(owner.append_basic_block("entry"))
+        owner = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "owner")
+        codegen._builder = ll.create_ir_builder_at(owner.append_basic_block("entry"))
         dest = MirVar("%f", type=callable_type, callable_abi="clean")
         instr = MirInstr(opcode=Opcode.CALL, dest=dest)
 
@@ -1089,18 +1089,18 @@ class CodegenEHTests(unittest.TestCase):
             params=[HirParam("x", int64)],
             return_type=int64,
         )
-        real_fn = ll.Function(
+        real_fn = ll.create_function(
             codegen._llvm_module,
-            ll.FunctionType(codegen._int64, [codegen._int64]),
+            ll.create_function_type(codegen._int64, [codegen._int64]),
             "inc",
         )
         codegen._func_cache["inc"] = real_fn
         real_block = real_fn.append_basic_block("entry")
-        real_builder = ll.IRBuilder(real_block)
+        real_builder = ll.create_ir_builder_at(real_block)
         real_builder.ret(real_fn.args[0])
 
-        owner = ll.Function(codegen._llvm_module, ll.FunctionType(codegen._void, []), "owner")
-        codegen._builder = ll.IRBuilder(owner.append_basic_block("entry"))
+        owner = ll.create_function(codegen._llvm_module, ll.create_function_type(codegen._void, []), "owner")
+        codegen._builder = ll.create_ir_builder_at(owner.append_basic_block("entry"))
         dest = MirVar(
             "%f",
             type=callable_type,
@@ -1122,13 +1122,13 @@ class CodegenEHTests(unittest.TestCase):
         int64 = HirPrimitiveType(PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[int64], return_type=int64)
         clean_callable_type = codegen._llvm_clean_callable_type(callable_type)
-        caller = ll.Function(
+        caller = ll.create_function(
             codegen._llvm_module,
-            ll.FunctionType(codegen._int64, [clean_callable_type, codegen._int64]),
+            ll.create_function_type(codegen._int64, [clean_callable_type, codegen._int64]),
             "caller",
         )
         block = caller.append_basic_block("entry")
-        codegen._builder = ll.IRBuilder(block)
+        codegen._builder = ll.create_ir_builder_at(block)
         f_var = MirVar("%f", type=callable_type, callable_abi="clean")
         x_var = MirVar("%x", type=int64)
         result_var = MirVar("%result", type=int64)
@@ -1223,7 +1223,7 @@ class CodegenEHTests(unittest.TestCase):
             exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
             personality=DEFAULT_EH_PERSONALITY,
         )
-        fn_ptr_type = ll.PointerType(ll.FunctionType(ll.IntType(64), []))
+        fn_ptr_type = ll.create_pointer_type(ll.create_function_type(ll.create_int_type(64), []))
         fn_param = MirVar(name="%fn", type=fn_ptr_type)
         result = MirVar(name="%result", type=int64_type)
         lp = MirVar(name="%lp")
@@ -44139,7 +44139,7 @@ class CodegenEHTests(unittest.TestCase):
         )
         entry.terminator = MirInvokeTerminator(
             callee=MirOperand(kind="const", value=EH_THROW_SYMBOL),
-            args=(ll.Constant(ll.PointerType(ll.IntType(8)), None),),
+            args=(ll.create_constant(ll.create_pointer_type(ll.create_int_type(8)), None),),
             normal_label=normal.label,
             unwind_label=landing.label,
         )

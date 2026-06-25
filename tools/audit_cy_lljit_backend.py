@@ -31,7 +31,7 @@ EXTERNAL_BUILD_TOOLS: frozenset[str] = COMPILER_TOOLS | LINKER_AND_ARCHIVE_TOOLS
 COMPILER_TOOL_WRAPPERS: frozenset[str] = frozenset({"env", "xcrun"})
 CURRENT_ALLOWED_HITS: tuple[tuple[str, str, str, str], ...] = (
     (
-        "cyc/codegen/ir.py",
+        "cyc/codegen/llvmlite_ir_provider.py",
         "llvmlite_ir_import",
         "llvmlite.ir",
         "producer_codegen",
@@ -39,22 +39,7 @@ CURRENT_ALLOWED_HITS: tuple[tuple[str, str, str, str], ...] = (
 )
 CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS: frozenset[str] = frozenset(
     {
-        "ArrayType",
-        "Constant",
-        "DoubleType",
-        "FloatType",
-        "Function",
-        "FunctionType",
-        "GlobalVariable",
-        "IRBuilder",
-        "IntType",
-        "LiteralStructType",
-        "Module",
-        "PointerType",
-        "VoidType",
-        "backend_classes",
         "create_array_type",
-        "create_catch_clause",
         "create_constant",
         "create_double_type",
         "create_float_type",
@@ -71,9 +56,7 @@ CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS: frozenset[str] = frozenset(
 )
 CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_SYMBOLS: frozenset[str] = frozenset(
     {
-        "backend_classes",
         "create_array_type",
-        "create_catch_clause",
         "create_constant",
         "create_double_type",
         "create_float_type",
@@ -88,21 +71,15 @@ CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_SYMBOLS: frozenset[str] = frozenset(
         "create_void_type",
     }
 )
-CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_IMPORTS: frozenset[str] = frozenset(
-    {
-        "cyc/codegen/llvmlite_ir_provider.py",
-    }
-)
+CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_IMPORTS: frozenset[str] = frozenset()
 CURRENT_ALLOWED_PRODUCER_IR_GROUPS: frozenset[str] = frozenset(
     {
         "builder",
         "constant",
         "eh",
-        "instruction",
         "module_function",
         "provider",
         "type",
-        "value",
     }
 )
 PRODUCER_IR_MIGRATION_GROUP_ORDER: tuple[str, ...] = (
@@ -111,8 +88,6 @@ PRODUCER_IR_MIGRATION_GROUP_ORDER: tuple[str, ...] = (
     "constant",
     "module_function",
     "builder",
-    "instruction",
-    "value",
     "eh",
 )
 PRODUCER_IR_FACTORY_CLASS_NAMES: frozenset[str] = frozenset(
@@ -130,6 +105,7 @@ PRODUCER_IR_IMPORT_TIME_TARGETS: tuple[str, ...] = (
     "cyc.compiler",
     "cyc.codegen.llvm_gen",
     "cyc.codegen.ir_factory",
+    "cyc.codegen.ir_backend_registry",
 )
 PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES: tuple[str, ...] = (
     "cyc.codegen.ir",
@@ -755,7 +731,9 @@ def producer_ir_surface_summary_dict(uses: Iterable[ProducerIRSurfaceUse], *, ro
         "uses": [asdict(use) for use in use_tuple],
     }
     if root is not None:
-        data["shim_exports"] = list(producer_ir_shim_exports(root))
+        shim_exports = producer_ir_shim_exports(root)
+        data["shim_exports"] = list(shim_exports)
+        data["shim_factory_surface_only"] = producer_ir_shim_factory_surface_only(shim_exports)
         data["shim_migration_targets"] = producer_ir_shim_migration_targets(root)
         data["shim_migration_groups"] = group_map
         data["factory_methods"] = list(producer_ir_factory_methods(root))
@@ -1021,30 +999,13 @@ def support_ir_cache_api_summary_dict(hits: Iterable[SupportIRCacheAPIHit]) -> d
 
 
 def producer_ir_shim_exports(root: Path) -> tuple[str, ...]:
-    """Return string names exported by the transitional ``cyc.codegen.ir`` shim."""
+    """Return legacy IR facade exports from the source-only migration manifest."""
 
-    shim_path = root.resolve() / "cyc" / "codegen" / "ir.py"
-    if not shim_path.exists():
-        return ()
-    source = shim_path.read_text(encoding="utf-8")
-    try:
-        tree = ast.parse(source, filename=str(shim_path))
-    except SyntaxError:
-        return ()
-    for node in tree.body:
-        if not isinstance(node, ast.Assign):
-            continue
-        if not any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets):
-            continue
-        if not isinstance(node.value, (ast.List, ast.Tuple)):
-            return ()
-        exports: list[str] = []
-        for element in node.value.elts:
-            if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
-                return ()
-            exports.append(element.value)
-        return tuple(sorted(exports))
-    return ()
+    return _module_string_sequence(
+        root,
+        "cyc/codegen/ir_migration_manifest.py",
+        "IR_BUILDER_LEGACY_EXPORTS",
+    )
 
 
 def producer_ir_factory_methods(root: Path) -> tuple[str, ...]:
@@ -1081,28 +1042,60 @@ def producer_ir_provider_contract_methods(root: Path) -> tuple[str, ...]:
         tree = ast.parse(source, filename=str(provider_path))
     except SyntaxError:
         return ()
-    methods: set[str] = set()
-    for node in tree.body:
-        if not isinstance(node, ast.ClassDef) or node.name != PRODUCER_IR_PROVIDER_PROTOCOL_CLASS_NAME:
-            continue
-        methods.update(
+    classes = {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef)
+    }
+
+    def base_class_names(node: ast.ClassDef) -> tuple[str, ...]:
+        names: list[str] = []
+        for base in node.bases:
+            if isinstance(base, ast.Name):
+                names.append(base.id)
+            elif isinstance(base, ast.Attribute):
+                names.append(base.attr)
+        return tuple(names)
+
+    def collect_methods(class_name: str, visiting: set[str] | None = None) -> set[str]:
+        visiting = visiting or set()
+        if class_name in visiting:
+            return set()
+        visiting.add(class_name)
+        node = classes.get(class_name)
+        if node is None:
+            return set()
+        methods = {
             item.name
             for item in node.body
             if isinstance(item, ast.FunctionDef) and not item.name.startswith("_")
-        )
+        }
+        for base_name in base_class_names(node):
+            methods.update(collect_methods(base_name, visiting))
+        return methods
+
+    methods = collect_methods(PRODUCER_IR_PROVIDER_PROTOCOL_CLASS_NAME)
     return tuple(sorted(methods))
 
 
 def producer_ir_shim_migration_targets(root: Path) -> dict[str, str]:
     """Return C++ LLVM API migration notes for the producer IR shim exports."""
 
-    return _module_string_mapping(root, "cyc/codegen/ir.py", "IR_BUILDER_MIGRATION_TARGETS")
+    return _module_string_mapping(
+        root,
+        "cyc/codegen/ir_migration_manifest.py",
+        "IR_BUILDER_MIGRATION_TARGETS",
+    )
 
 
 def producer_ir_shim_migration_groups(root: Path) -> dict[str, str]:
     """Return migration grouping for each producer IR shim export."""
 
-    return _module_string_mapping(root, "cyc/codegen/ir.py", "IR_BUILDER_MIGRATION_GROUPS")
+    return _module_string_mapping(
+        root,
+        "cyc/codegen/ir_migration_manifest.py",
+        "IR_BUILDER_MIGRATION_GROUPS",
+    )
 
 
 def producer_ir_factory_migration_targets(root: Path) -> dict[str, str]:
@@ -1171,6 +1164,31 @@ def _module_string_mapping(root: Path, relative_path: str, assignment_name: str)
             values[key.value] = value.value
         return dict(sorted(values.items()))
     return {}
+
+
+def _module_string_sequence(root: Path, relative_path: str, assignment_name: str) -> tuple[str, ...]:
+    module_path = root.resolve() / relative_path
+    if not module_path.exists():
+        return ()
+    source = module_path.read_text(encoding="utf-8")
+    try:
+        tree = ast.parse(source, filename=str(module_path))
+    except SyntaxError:
+        return ()
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        if not any(isinstance(target, ast.Name) and target.id == assignment_name for target in node.targets):
+            continue
+        if not isinstance(node.value, (ast.List, ast.Tuple)):
+            return ()
+        values: list[str] = []
+        for element in node.value.elts:
+            if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
+                return ()
+            values.append(element.value)
+        return tuple(sorted(values))
+    return ()
 
 
 def _mapping_proxy_dict_arg(node: ast.AST) -> ast.Dict | None:
@@ -1242,6 +1260,12 @@ def producer_ir_shim_exports_allowed(exports: Iterable[str]) -> bool:
     return frozenset(exports) == CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS
 
 
+def producer_ir_shim_factory_surface_only(exports: Iterable[str]) -> bool:
+    """Return whether the public shim surface contains only Cy-owned factories."""
+
+    return all(symbol.startswith("create_") for symbol in exports)
+
+
 def producer_ir_surface_allowed(uses: Iterable[ProducerIRSurfaceUse]) -> bool:
     """Return whether the current producer shim surface is still explicit."""
 
@@ -1256,11 +1280,9 @@ def producer_ir_surface_allowed(uses: Iterable[ProducerIRSurfaceUse]) -> bool:
 
 
 def producer_ir_shim_import_boundary_allowed(imports: Iterable[ProducerIRShimImport]) -> bool:
-    """Return whether production codegen imports the shim only through the factory boundary."""
+    """Return whether any remaining shim imports are explicitly allowlisted."""
 
     for item in imports:
-        if item.scope != "producer_codegen":
-            continue
         if item.path in CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_IMPORTS:
             continue
         return False
@@ -1425,6 +1447,7 @@ def cy_lljit_migration_status_dict(root: Path) -> dict[str, Any]:
     producer_ir_uses = scan_producer_ir_surface(root)
     producer_ir_imports = scan_producer_ir_shim_imports(root)
     producer_ir_exports = producer_ir_shim_exports(root)
+    producer_ir_factory_surface_only = producer_ir_shim_factory_surface_only(producer_ir_exports)
     producer_ir_targets = producer_ir_shim_migration_targets(root)
     producer_ir_groups = producer_ir_shim_migration_groups(root)
     factory_methods = producer_ir_factory_methods(root)
@@ -1439,6 +1462,7 @@ def cy_lljit_migration_status_dict(root: Path) -> dict[str, Any]:
     support_ir_file_reference_hits = scan_support_ir_file_references(root)
     support_ir_cache_api_hits = scan_support_ir_cache_api_definitions(root)
 
+    producer_backend = _producer_backend_capability_dict()
     runtime_backend = _runtime_backend_capability_dict()
     executable_linker = _build_linker_capability_dict("executable")
     shared_library_linker = _build_linker_capability_dict("shared-library")
@@ -1502,11 +1526,13 @@ def cy_lljit_migration_status_dict(root: Path) -> dict[str, Any]:
     blocked_by_lld = _capability_missing_lld(executable_linker) or _capability_missing_lld(shared_library_linker)
     blocker_details = _migration_blocker_details(
         remaining_major_gaps,
+        producer_backend=producer_backend,
         runtime_backend=runtime_backend,
         executable_linker=executable_linker,
         shared_library_linker=shared_library_linker,
         producer_ir_remaining=producer_ir_remaining,
         producer_ir_exports=producer_ir_exports,
+        producer_ir_factory_surface_only=producer_ir_factory_surface_only,
         producer_ir_targets=producer_ir_targets,
         producer_ir_groups=producer_ir_groups,
         producer_ir_factory_methods=factory_methods,
@@ -1541,6 +1567,7 @@ def cy_lljit_migration_status_dict(root: Path) -> dict[str, Any]:
         "support_ir_file_references": support_ir_file_reference_summary_dict(support_ir_file_reference_hits),
         "support_ir_cache_api": support_ir_cache_api_summary_dict(support_ir_cache_api_hits),
         "capabilities": {
+            "producer_backend": producer_backend,
             "runtime_backend": runtime_backend,
             "build_executable_linker": executable_linker,
             "build_shared_library_linker": shared_library_linker,
@@ -1549,6 +1576,7 @@ def cy_lljit_migration_status_dict(root: Path) -> dict[str, Any]:
             "source_inventory_current": source_inventory_current,
             "external_build_tools_clean": external_build_tools_clean,
             "producer_ir_surface_current": producer_ir_surface_current,
+            "producer_ir_factory_surface_only": producer_ir_factory_surface_only,
             "producer_ir_import_time_isolated": producer_ir_import_time_isolated,
             "support_ir_hot_path_clean": support_ir_hot_path_clean,
             "support_ir_file_references_clean": support_ir_file_references_clean,
@@ -1710,6 +1738,23 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, Any]:
         }
 
 
+def _producer_backend_capability_dict() -> dict[str, Any]:
+    try:
+        from cyc.codegen.ir_backend_registry import ir_backend_provider_capabilities
+
+        return dict(ir_backend_provider_capabilities())
+    except Exception as exc:
+        return {
+            "available": False,
+            "backend": None,
+            "cache_key": None,
+            "native_replacement": False,
+            "missing": ["producer_backend_capability_api"],
+            "message": f"{type(exc).__name__}: {exc}",
+            "env_var": "CY_LLJIT_PRODUCER_BACKEND",
+        }
+
+
 def _selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, Any]:
     data: dict[str, Any] = {}
     for attr in attrs:
@@ -1781,11 +1826,13 @@ def _producer_ir_surface_current_or_complete(
 def _migration_blocker_details(
     gaps: list[str],
     *,
+    producer_backend: dict[str, Any],
     runtime_backend: dict[str, Any],
     executable_linker: dict[str, Any],
     shared_library_linker: dict[str, Any],
     producer_ir_remaining: bool,
     producer_ir_exports: tuple[str, ...],
+    producer_ir_factory_surface_only: bool,
     producer_ir_targets: dict[str, str],
     producer_ir_groups: dict[str, str],
     producer_ir_factory_methods: tuple[str, ...],
@@ -1807,8 +1854,9 @@ def _migration_blocker_details(
                 {
                     "gap": gap,
                     "kind": "producer_codegen",
-                    "message": "cyc.codegen.ir still provides the transitional llvmlite.ir shim",
+                    "message": "cyc.codegen.llvmlite_ir_provider is still backed by llvmlite.ir",
                     "shim_exports": list(producer_ir_exports),
+                    "shim_factory_surface_only": producer_ir_factory_surface_only,
                     "migration_targets": dict(producer_ir_targets),
                     "migration_groups": dict(producer_ir_groups),
                     "factory_methods": list(producer_ir_factory_methods),
@@ -1818,6 +1866,7 @@ def _migration_blocker_details(
                     "provider_contract_migration_targets": dict(producer_ir_provider_targets),
                     "provider_contract_migration_groups": dict(producer_ir_provider_groups),
                     "migration_plan": producer_summary,
+                    "producer_backend": dict(producer_backend),
                 }
             )
         elif gap == "lljit_runtime_backend":
@@ -2022,8 +2071,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if args.enforce_producer_ir_surface and not producer_ir_shim_import_boundary_allowed(producer_ir_imports):
             print(
-                "Producer IR import boundary check failed: production codegen may import "
-                "cyc.codegen.ir only from cyc/codegen/llvmlite_ir_provider.py."
+                "Producer IR import boundary check failed: cyc.codegen.ir has active runtime imports; "
+                "use provider-backed helpers or source/audit metadata instead."
             )
             return 1
         if args.enforce_producer_ir_surface and not producer_ir_shim_exports_allowed(producer_ir_exports):

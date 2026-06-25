@@ -1,6 +1,6 @@
 import unittest
 
-from cyc.codegen import ir as ll
+from tests.unit import codegen_ir_helpers as ll
 
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.hir.nodes import HirFunction, HirPrimitiveType, PrimitiveKind
@@ -252,7 +252,7 @@ class VrefAbiSymbolTests(unittest.TestCase):
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        vref_value = ll.Constant(codegen._vref_type, None)
+        vref_value = ll.create_constant(codegen._vref_type, None)
 
         with self.assertRaisesRegex(TypeError, "legacy vref dynamic call is not supported"):
             codegen._emit_vref_dynamic_call(
@@ -271,7 +271,7 @@ class VrefAbiSymbolTests(unittest.TestCase):
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        vref_value = ll.Constant(codegen._vref_type, None)
+        vref_value = ll.create_constant(codegen._vref_type, None)
 
         with self.assertRaisesRegex(TypeError, "legacy vref method pointer extraction is not supported"):
             codegen._emit_vref_method_ptr(

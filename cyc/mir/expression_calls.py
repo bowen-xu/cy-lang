@@ -233,7 +233,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                     arg_var,
                     getattr(arg_expr, "resolved_type", None) or getattr(arg_expr, "type", None),
                     transfer_callable_ownership=transfer_callable_ownership,
-                    transfer_container_ownership=isinstance(param_type, (HirListType, HirDictType, HirSetType)),
+                    transfer_container_ownership=False,
                     transfer_tuple_ownership=isinstance(param_type, HirTupleType),
                     transfer_variant_ownership=is_variant_family_type(param_type),
                 )

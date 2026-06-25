@@ -39,28 +39,28 @@ class VariantCodegenMixin:
             variant_type,
             member_callable_storage_abis=member_callable_storage_abis,
         )
-        slot = self._builder.alloca(llvm_variant_type, name=instr.dest.name.strip("%") + "_slot")
-        tag_ptr = self._builder.gep(
+        slot = self._alloca(llvm_variant_type, name=instr.dest.name.strip("%") + "_slot")
+        tag_ptr = self._gep(
             slot,
             [self._const_i32(0), self._const_i32(0)],
             name="variant_tag_ptr",
         )
-        self._builder.store(self._const_i64(selected_index), tag_ptr)
+        self._store(self._const_i64(selected_index), tag_ptr)
 
-        data_ptr = self._builder.gep(
+        data_ptr = self._gep(
             slot,
             [self._const_i32(0), self._const_i32(1)],
             name="variant_data_ptr",
         )
         llvm_value_type = self._llvm_variant_member_value_type_from_meta(value_type, meta)
         if not self._is_void_type(llvm_value_type):
-            typed_data_ptr = self._builder.bitcast(
+            typed_data_ptr = self._bitcast(
                 data_ptr,
                 self._ptr_to(llvm_value_type),
                 name="variant_value_ptr",
             )
             if hasattr(value.type, "pointee") and str(value.type.pointee) == str(llvm_value_type):
-                value = self._builder.load(value, name="variant_value")
+                value = self._load(value, name="variant_value")
             value = self._retain_value_for_container_boundary(
                 value,
                 value_type,
@@ -71,8 +71,8 @@ class VariantCodegenMixin:
                 tuple_elem_tuple_elem_callable_abis=meta.get("tuple_elem_tuple_elem_callable_abis"),
             )
             value = self._coerce_value_to_type(value, typed_data_ptr.type.pointee)
-            self._builder.store(value, typed_data_ptr)
-        self._bind_mir_var(instr.dest, self._builder.load(slot, name=instr.dest.name.strip("%")))
+            self._store(value, typed_data_ptr)
+        self._bind_mir_var(instr.dest, self._load(slot, name=instr.dest.name.strip("%")))
         if member_callable_storage_abis is not None:
             instr.dest.callable_storage_abi = CallableStorageAbi.variant(member_callable_storage_abis)
         instr.dest._variant_owned = (
@@ -140,7 +140,7 @@ class VariantCodegenMixin:
 
     def _emit_variant_tag(self, instr) -> None:
         variant_value = self._get_operand(instr.lhs)
-        self._bind_mir_var(instr.dest, self._builder.extract_value(
+        self._bind_mir_var(instr.dest, self._extract_value(
             variant_value,
             0,
             name=instr.dest.name.strip("%"),
@@ -150,20 +150,20 @@ class VariantCodegenMixin:
         variant_value = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         type_ids = [int(value) for value in meta.get("type_ids", [])]
-        tag = self._builder.extract_value(
+        tag = self._extract_value(
             variant_value,
             0,
             name=instr.dest.name.strip("%") + "_tag",
         )
         result = self._const_i64(type_ids[0] if type_ids else 0)
         for index, type_id in enumerate(type_ids[1:], start=1):
-            is_index = self._builder.icmp_signed(
+            is_index = self._icmp_signed(
                 "==",
                 tag,
                 self._const_i64(index),
                 name=f"{instr.dest.name.strip('%')}_is_{index}",
             )
-            result = self._builder.select(
+            result = self._select(
                 is_index,
                 self._const_i64(type_id),
                 result,
@@ -175,20 +175,20 @@ class VariantCodegenMixin:
         variant_value = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         member_results = [int(value) for value in meta.get("member_results", [])]
-        tag = self._builder.extract_value(
+        tag = self._extract_value(
             variant_value,
             0,
             name=instr.dest.name.strip("%") + "_tag",
         )
         result = self._const_i1(bool(member_results[0]) if member_results else False)
         for index, has_member in enumerate(member_results[1:], start=1):
-            is_index = self._builder.icmp_signed(
+            is_index = self._icmp_signed(
                 "==",
                 tag,
                 self._const_i64(index),
                 name=f"{instr.dest.name.strip('%')}_is_{index}",
             )
-            result = self._builder.select(
+            result = self._select(
                 is_index,
                 self._const_i1(bool(has_member)),
                 result,
@@ -202,19 +202,19 @@ class VariantCodegenMixin:
         meta = with_projected_callable_storage_fields(meta)
         member_type = meta.get("member_type") or instr.dest.type
         llvm_member_type = self._llvm_variant_member_value_type_from_meta(member_type, meta)
-        data = self._builder.extract_value(
+        data = self._extract_value(
             variant_value,
             1,
             name=instr.dest.name.strip("%") + "_data",
         )
-        data_slot = self._builder.alloca(data.type, name=instr.dest.name.strip("%") + "_data_slot")
-        self._builder.store(data, data_slot)
-        typed_data_ptr = self._builder.bitcast(
+        data_slot = self._alloca(data.type, name=instr.dest.name.strip("%") + "_data_slot")
+        self._store(data, data_slot)
+        typed_data_ptr = self._bitcast(
             data_slot,
             self._ptr_to(llvm_member_type),
             name=instr.dest.name.strip("%") + "_ptr",
         )
-        value = self._builder.load(typed_data_ptr, name=instr.dest.name.strip("%"))
+        value = self._load(typed_data_ptr, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, value)
         bind_storage_value_metadata_from_meta(instr.dest, member_type, meta)
 
@@ -239,15 +239,15 @@ class VariantCodegenMixin:
                 if variant_type is not None
                 else self._llvm_type(variant_type)
             )
-            slot = self._builder.alloca(slot_type, name="variant_member_addr_slot")
-            self._builder.store(variant_ptr, slot)
+            slot = self._alloca(slot_type, name="variant_member_addr_slot")
+            self._store(variant_ptr, slot)
             variant_ptr = slot
-        data_ptr = self._builder.gep(
+        data_ptr = self._gep(
             variant_ptr,
             [self._const_i32(0), self._const_i32(1)],
             name="variant_member_addr_data_ptr",
         )
-        typed_data_ptr = self._builder.bitcast(
+        typed_data_ptr = self._bitcast(
             data_ptr,
             self._ptr_to(llvm_member_type),
             name="variant_member_addr",
@@ -266,14 +266,14 @@ class VariantCodegenMixin:
                 callable_storage_abi=meta.get("callable_storage_abi"),
             )
         if not hasattr(variant_ptr.type, "pointee"):
-            slot = self._builder.alloca(
+            slot = self._alloca(
                 self._llvm_variant_type(
                     variant_type,
                     member_callable_storage_abis=member_callable_storage_abis,
                 ),
                 name="variant_destroy_slot",
             )
-            self._builder.store(variant_ptr, slot)
+            self._store(variant_ptr, slot)
             variant_ptr = slot
         self._emit_variant_destroy_for_ptr(
             variant_ptr,
@@ -313,7 +313,7 @@ class VariantCodegenMixin:
     ):
         variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
         if hasattr(variant_value.type, "pointee"):
-            variant_value = self._builder.load(variant_value, name="variant_value")
+            variant_value = self._load(variant_value, name="variant_value")
         if bool(getattr(source_var, "_variant_owned", False)):
             source_var._variant_moved = True
             return variant_value
@@ -405,62 +405,62 @@ class VariantCodegenMixin:
             variant_type,
             member_callable_storage_abis=member_callable_storage_abis,
         )
-        slot = self._builder.alloca(llvm_variant_type, name="variant_copy_slot")
-        self._builder.store(variant_value, slot)
-        tag = self._builder.extract_value(variant_value, 0, name="variant_copy_tag")
-        end_block = self._builder.block.function.append_basic_block("variant_copy_done")
-        current_block = self._builder.block
+        slot = self._alloca(llvm_variant_type, name="variant_copy_slot")
+        self._store(variant_value, slot)
+        tag = self._extract_value(variant_value, 0, name="variant_copy_tag")
+        end_block = self._append_basic_block(self._current_function(), "variant_copy_done")
+        current_block = self._current_block()
 
         for member_index, member_type in cleanup_members:
-            copy_block = self._builder.block.function.append_basic_block(f"variant_copy_member_{member_index}")
-            next_block = self._builder.block.function.append_basic_block(f"variant_copy_next_{member_index}")
-            self._builder.position_at_end(current_block)
-            is_member = self._builder.icmp_signed(
+            copy_block = self._append_basic_block(self._current_function(), f"variant_copy_member_{member_index}")
+            next_block = self._append_basic_block(self._current_function(), f"variant_copy_next_{member_index}")
+            self._position_at_end(current_block)
+            is_member = self._icmp_signed(
                 "==",
                 tag,
                 self._const_i64(member_index),
                 name="variant_copy_is_member",
             )
-            self._builder.cbranch(is_member, copy_block, next_block)
+            self._cbranch(is_member, copy_block, next_block)
 
-            self._builder.position_at_end(copy_block)
-            data_ptr = self._builder.gep(
+            self._position_at_end(copy_block)
+            data_ptr = self._gep(
                 slot,
                 [self._const_i32(0), self._const_i32(1)],
                 name="variant_copy_data_ptr",
             )
             member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, member_index)
             if self._variant_contains_runtime_callable_storage(member_type) and member_storage_abi is None:
-                if not self._builder.block.is_terminated:
-                    self._builder.branch(end_block)
+                if not self._block_is_terminated():
+                    self._branch(end_block)
                 current_block = next_block
                 continue
             llvm_member_type = self._llvm_variant_member_value_type_from_storage_abi(
                 member_type,
                 member_storage_abi,
             )
-            typed_data_ptr = self._builder.bitcast(
+            typed_data_ptr = self._bitcast(
                 data_ptr,
                 self._ptr_to(llvm_member_type),
                 name="variant_copy_member_ptr",
             )
-            member_value = self._builder.load(typed_data_ptr, name="variant_copy_member_value")
+            member_value = self._load(typed_data_ptr, name="variant_copy_member_value")
             copied = self._retain_value_for_container_boundary(
                 member_value,
                 member_type,
                 callable_storage_abi=member_storage_abi,
             )
             copied = self._coerce_value_to_type(copied, llvm_member_type)
-            self._builder.store(copied, typed_data_ptr)
-            if not self._builder.block.is_terminated:
-                self._builder.branch(end_block)
+            self._store(copied, typed_data_ptr)
+            if not self._block_is_terminated():
+                self._branch(end_block)
             current_block = next_block
 
-        self._builder.position_at_end(current_block)
-        if not self._builder.block.is_terminated:
-            self._builder.branch(end_block)
-        self._builder.position_at_end(end_block)
-        return self._builder.load(slot, name="variant_copy_value")
+        self._position_at_end(current_block)
+        if not self._block_is_terminated():
+            self._branch(end_block)
+        self._position_at_end(end_block)
+        return self._load(slot, name="variant_copy_value")
 
     def _emit_tuple_copy(self, instr) -> None:
         tuple_value = self._get_operand(instr.lhs)
@@ -468,7 +468,7 @@ class VariantCodegenMixin:
         meta = with_projected_callable_storage_fields(meta)
         tuple_type = meta.get("type") or getattr(instr.dest, "type", None)
         if hasattr(tuple_value.type, "pointee"):
-            tuple_value = self._builder.load(tuple_value, name="tuple_copy_value")
+            tuple_value = self._load(tuple_value, name="tuple_copy_value")
         if isinstance(tuple_type, HirTupleType):
             tuple_value = self._emit_tuple_copy_value(
                 tuple_value,
@@ -491,7 +491,7 @@ class VariantCodegenMixin:
         if not isinstance(tuple_type, HirTupleType):
             return
         if not hasattr(tuple_ptr.type, "pointee"):
-            slot = self._builder.alloca(
+            slot = self._alloca(
                 self._llvm_tuple_type_for_abi(
                     tuple_type,
                     callable_storage_abi=meta.get("callable_storage_abi"),
@@ -500,7 +500,7 @@ class VariantCodegenMixin:
                 ),
                 name="tuple_destroy_slot",
             )
-            self._builder.store(tuple_ptr, slot)
+            self._store(tuple_ptr, slot)
             tuple_ptr = slot
         self._emit_tuple_destroy_for_ptr(
             tuple_ptr,
@@ -539,7 +539,7 @@ class VariantCodegenMixin:
                 needs_cleanup = self._variant_member_type_needs_cleanup(element_type)
             if not needs_cleanup:
                 continue
-            elem_ptr = self._builder.gep(
+            elem_ptr = self._gep(
                 tuple_ptr,
                 [self._const_i32(0), self._const_i32(index)],
                 name="tuple_destroy_elem_ptr",
@@ -598,50 +598,50 @@ class VariantCodegenMixin:
         if not class_members and not cleanup_members:
             return
 
-        tag_ptr = self._builder.gep(
+        tag_ptr = self._gep(
             variant_ptr,
             [self._const_i32(0), self._const_i32(0)],
             name="variant_destroy_tag_ptr",
         )
-        tag = self._builder.load(tag_ptr, name="variant_destroy_tag")
-        end_block = self._builder.block.function.append_basic_block("variant_destroy_done")
-        current_block = self._builder.block
+        tag = self._load(tag_ptr, name="variant_destroy_tag")
+        end_block = self._append_basic_block(self._current_function(), "variant_destroy_done")
+        current_block = self._current_block()
 
         for member_index, class_name in class_members:
-            call_block = self._builder.block.function.append_basic_block(f"variant_destroy_{class_name}")
-            next_block = self._builder.block.function.append_basic_block(f"variant_destroy_next_{member_index}")
-            self._builder.position_at_end(current_block)
-            is_member = self._builder.icmp_signed(
+            call_block = self._append_basic_block(self._current_function(), f"variant_destroy_{class_name}")
+            next_block = self._append_basic_block(self._current_function(), f"variant_destroy_next_{member_index}")
+            self._position_at_end(current_block)
+            is_member = self._icmp_signed(
                 "==",
                 tag,
                 self._const_i64(member_index),
                 name="variant_destroy_is_member",
             )
-            self._builder.cbranch(is_member, call_block, next_block)
+            self._cbranch(is_member, call_block, next_block)
 
-            self._builder.position_at_end(call_block)
+            self._position_at_end(call_block)
             self._emit_variant_member_destructor(variant_ptr, class_name)
-            if not self._builder.block.is_terminated:
-                self._builder.branch(end_block)
+            if not self._block_is_terminated():
+                self._branch(end_block)
             current_block = next_block
 
         for member_index, member_type in cleanup_members:
-            call_block = self._builder.block.function.append_basic_block(f"variant_destroy_member_{member_index}")
-            next_block = self._builder.block.function.append_basic_block(f"variant_destroy_next_{member_index}")
-            self._builder.position_at_end(current_block)
-            is_member = self._builder.icmp_signed(
+            call_block = self._append_basic_block(self._current_function(), f"variant_destroy_member_{member_index}")
+            next_block = self._append_basic_block(self._current_function(), f"variant_destroy_next_{member_index}")
+            self._position_at_end(current_block)
+            is_member = self._icmp_signed(
                 "==",
                 tag,
                 self._const_i64(member_index),
                 name="variant_destroy_is_member",
             )
-            self._builder.cbranch(is_member, call_block, next_block)
+            self._cbranch(is_member, call_block, next_block)
 
-            self._builder.position_at_end(call_block)
+            self._position_at_end(call_block)
             member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, member_index)
             if self._variant_contains_runtime_callable_storage(member_type) and member_storage_abi is None:
-                if not self._builder.block.is_terminated:
-                    self._builder.branch(end_block)
+                if not self._block_is_terminated():
+                    self._branch(end_block)
                 current_block = next_block
                 continue
             self._emit_variant_owned_member_cleanup(
@@ -649,14 +649,14 @@ class VariantCodegenMixin:
                 member_type,
                 callable_storage_abi=member_storage_abi,
             )
-            if not self._builder.block.is_terminated:
-                self._builder.branch(end_block)
+            if not self._block_is_terminated():
+                self._branch(end_block)
             current_block = next_block
 
-        self._builder.position_at_end(current_block)
-        if not self._builder.block.is_terminated:
-            self._builder.branch(end_block)
-        self._builder.position_at_end(end_block)
+        self._position_at_end(current_block)
+        if not self._block_is_terminated():
+            self._branch(end_block)
+        self._position_at_end(end_block)
 
     def _normalize_variant_member_callable_storage_abis(
         self,
@@ -704,17 +704,17 @@ class VariantCodegenMixin:
         dtor = self._class_destructor_function(class_name)
         if dtor is None:
             return
-        data_ptr = self._builder.gep(
+        data_ptr = self._gep(
             variant_ptr,
             [self._const_i32(0), self._const_i32(1)],
             name="variant_destroy_data_ptr",
         )
-        class_ptr = self._builder.bitcast(
+        class_ptr = self._bitcast(
             data_ptr,
             self._ptr_to(self._class_types[class_name]),
             name="variant_destroy_obj",
         )
-        self._builder.call(dtor, [class_ptr])
+        self._call(dtor, [class_ptr])
 
     def _emit_variant_owned_member_cleanup(
         self,
@@ -723,7 +723,7 @@ class VariantCodegenMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
-        data_ptr = self._builder.gep(
+        data_ptr = self._gep(
             variant_ptr,
             [self._const_i32(0), self._const_i32(1)],
             name="variant_destroy_owned_data_ptr",
@@ -732,7 +732,7 @@ class VariantCodegenMixin:
             member_type,
             callable_storage_abi,
         )
-        typed_data_ptr = self._builder.bitcast(
+        typed_data_ptr = self._bitcast(
             data_ptr,
             self._ptr_to(llvm_member_type),
             name="variant_destroy_owned_ptr",
@@ -778,7 +778,7 @@ class VariantCodegenMixin:
         if isinstance(member_type, HirUnresolvedType) and member_type.name in self._class_types:
             dtor = self._class_destructor_function(member_type.name)
             if dtor is not None:
-                self._builder.call(dtor, [typed_ptr])
+                self._call(dtor, [typed_ptr])
             return
         if (
             isinstance(member_type, HirUnresolvedType)
@@ -787,11 +787,11 @@ class VariantCodegenMixin:
             dtor = self._external_dependency_class_destructor_function(member_type.name, member_type)
             if dtor is not None:
                 dtor_arg = typed_ptr
-                if dtor_arg.type != dtor.function_type.args[0]:
-                    dtor_arg = self._coerce_value_to_type(dtor_arg, dtor.function_type.args[0])
-                self._builder.call(dtor, [dtor_arg])
+                if dtor_arg.type != self._function_arg_types(dtor)[0]:
+                    dtor_arg = self._coerce_value_to_type(dtor_arg, self._function_arg_types(dtor)[0])
+                self._call(dtor, [dtor_arg])
             return
-        value = self._builder.load(typed_ptr, name="variant_destroy_owned_value")
+        value = self._load(typed_ptr, name="variant_destroy_owned_value")
         if isinstance(member_type, HirListType):
             self._emit_container_free_value(
                 value,
