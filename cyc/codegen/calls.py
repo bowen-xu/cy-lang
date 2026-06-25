@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
 from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
@@ -90,7 +88,7 @@ class CallCodegenMixin:
             return True
 
         support_fn = self._llvm_module.globals.get(func_name)
-        if isinstance(support_fn, ll.Function):
+        if self._is_function_value(support_fn):
             self._emit_llvm_function_call(instr, support_fn, args_raw)
             return True
 
@@ -124,18 +122,18 @@ class CallCodegenMixin:
 
     def _emit_str_literal_call(self, instr, args_raw: list) -> None:
         data = args_raw[0] if args_raw and isinstance(args_raw[0], bytes) else b""
-        arr_type = ll.ArrayType(self._int8, len(data))
+        arr_type = self._array_type(self._int8, len(data))
         idx = len(self._global_strs)
-        gs = ll.GlobalVariable(self._llvm_module, arr_type, name=f"str_{idx}")
+        gs = self._global_variable(f"str_{idx}", arr_type)
         self._global_strs.append(gs)
-        gs.initializer = ll.Constant(arr_type, bytearray(data))
+        gs.initializer = self._const(arr_type, bytearray(data))
         gs.global_constant = True
         gs.linkage = "internal"
-        zero = ll.Constant(self._int32, 0)
+        zero = self._const_i32(0)
         ptr = self._builder.gep(gs, [zero, zero])
-        value = ll.Constant(self._str_llvm_type, None)
+        value = self._null(self._str_llvm_type)
         value = self._builder.insert_value(value, ptr, 0, name="str_ptr")
-        value = self._builder.insert_value(value, ll.Constant(self._int64, len(data)), 1, name="str_val")
+        value = self._builder.insert_value(value, self._const_i64(len(data)), 1, name="str_val")
         self._bind_mir_var(instr.dest, value)
 
     def _emit_str_len(self, instr) -> None:
@@ -164,7 +162,7 @@ class CallCodegenMixin:
         self._trap_if_str_range_invalid(start, stop, length, allow_equal_stop=True, name=instr.dest.name.strip("%"))
         slice_ptr = self._builder.gep(ptr, [start], name=f"{instr.dest.name.strip('%')}_slice_ptr")
         slice_len = self._builder.sub(stop, start, name=f"{instr.dest.name.strip('%')}_slice_len")
-        result = ll.Constant(self._str_llvm_type, None)
+        result = self._null(self._str_llvm_type)
         result = self._builder.insert_value(result, slice_ptr, 0, name=f"{instr.dest.name.strip('%')}_value_ptr")
         result = self._builder.insert_value(result, slice_len, 1, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, result)
@@ -184,8 +182,8 @@ class CallCodegenMixin:
         length = self._builder.extract_value(value, 1, name=f"{instr.dest.name.strip('%')}_len")
         index_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_idx_slot")
         count_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_count_slot")
-        self._builder.store(ll.Constant(self._int64, 0), index_slot)
-        self._builder.store(ll.Constant(self._int64, 0), count_slot)
+        self._builder.store(self._const_i64(0), index_slot)
+        self._builder.store(self._const_i64(0), count_slot)
 
         current_func = self._builder.block.function
         cond_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_cp_len_cond")
@@ -202,7 +200,7 @@ class CallCodegenMixin:
         _codepoint, width = self._decode_utf8_codepoint(ptr, index, length, f"{instr.dest.name.strip('%')}_cp")
         next_index = self._builder.add(index, width, name=f"{instr.dest.name.strip('%')}_next_idx")
         count = self._builder.load(count_slot, name=f"{instr.dest.name.strip('%')}_count")
-        next_count = self._builder.add(count, ll.Constant(self._int64, 1), name=f"{instr.dest.name.strip('%')}_next_count")
+        next_count = self._builder.add(count, self._const_i64(1), name=f"{instr.dest.name.strip('%')}_next_count")
         self._builder.store(next_index, index_slot)
         self._builder.store(next_count, count_slot)
         self._builder.branch(cond_block)
@@ -225,16 +223,16 @@ class CallCodegenMixin:
         hangul_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_hangul_slot")
         prepend_slot = self._builder.alloca(self._int1, name=f"{instr.dest.name.strip('%')}_prepend_slot")
         incb_slot = self._builder.alloca(self._int64, name=f"{instr.dest.name.strip('%')}_incb_slot")
-        self._builder.store(ll.Constant(self._int64, 0), index_slot)
-        self._builder.store(ll.Constant(self._int64, 0), count_slot)
-        self._builder.store(ll.Constant(self._int1, 0), prev_zwj_ep_slot)
-        self._builder.store(ll.Constant(self._int1, 0), cluster_ep_slot)
-        self._builder.store(ll.Constant(self._int1, 0), ri_odd_slot)
-        self._builder.store(ll.Constant(self._int1, 0), prev_cr_slot)
-        self._builder.store(ll.Constant(self._int1, 0), prev_control_slot)
-        self._builder.store(ll.Constant(self._int64, 0), hangul_slot)
-        self._builder.store(ll.Constant(self._int1, 0), prepend_slot)
-        self._builder.store(ll.Constant(self._int64, 0), incb_slot)
+        self._builder.store(self._const_i64(0), index_slot)
+        self._builder.store(self._const_i64(0), count_slot)
+        self._builder.store(self._const_i1(0), prev_zwj_ep_slot)
+        self._builder.store(self._const_i1(0), cluster_ep_slot)
+        self._builder.store(self._const_i1(0), ri_odd_slot)
+        self._builder.store(self._const_i1(0), prev_cr_slot)
+        self._builder.store(self._const_i1(0), prev_control_slot)
+        self._builder.store(self._const_i64(0), hangul_slot)
+        self._builder.store(self._const_i1(0), prepend_slot)
+        self._builder.store(self._const_i64(0), incb_slot)
 
         current_func = self._builder.block.function
         cond_block = current_func.append_basic_block(f"{instr.dest.name.strip('%')}_gr_len_cond")
@@ -252,7 +250,7 @@ class CallCodegenMixin:
         self._builder.position_at_end(body_block)
         codepoint, width = self._decode_utf8_codepoint(ptr, index, length, f"{instr.dest.name.strip('%')}_gr")
         count = self._builder.load(count_slot, name=f"{instr.dest.name.strip('%')}_count")
-        is_first = self._builder.icmp_signed("==", count, ll.Constant(self._int64, 0), name=f"{instr.dest.name.strip('%')}_is_first")
+        is_first = self._builder.icmp_signed("==", count, self._const_i64(0), name=f"{instr.dest.name.strip('%')}_is_first")
         is_extend = self._is_grapheme_extend_codepoint(codepoint, f"{instr.dest.name.strip('%')}_extend")
         is_zwj = self._is_grapheme_zwj_codepoint(codepoint, f"{instr.dest.name.strip('%')}_zwj")
         is_ri = self._is_regional_indicator_codepoint(codepoint, f"{instr.dest.name.strip('%')}_ri")
@@ -282,9 +280,9 @@ class CallCodegenMixin:
         is_crlf_pair = self._builder.and_(prev_cr, is_lf, name=f"{instr.dest.name.strip('%')}_crlf_pair")
         is_hangul_pair = self._hangul_no_break(prev_hangul, hangul_category, f"{instr.dest.name.strip('%')}_hangul_pair")
         is_zwj_ep_pair = self._builder.and_(prev_zwj_ep, is_ep, name=f"{instr.dest.name.strip('%')}_zwj_ep_pair")
-        has_incb_state = self._builder.icmp_unsigned("!=", prev_incb, ll.Constant(self._int64, 0), name=f"{instr.dest.name.strip('%')}_has_incb_state")
+        has_incb_state = self._builder.icmp_unsigned("!=", prev_incb, self._const_i64(0), name=f"{instr.dest.name.strip('%')}_has_incb_state")
         is_incb_extend_pair = self._builder.and_(has_incb_state, is_incb_extend, name=f"{instr.dest.name.strip('%')}_incb_extend_pair")
-        is_incb_linker_state = self._builder.icmp_unsigned("==", prev_incb, ll.Constant(self._int64, 2), name=f"{instr.dest.name.strip('%')}_incb_linker_state")
+        is_incb_linker_state = self._builder.icmp_unsigned("==", prev_incb, self._const_i64(2), name=f"{instr.dest.name.strip('%')}_incb_linker_state")
         is_incb_pair = self._builder.and_(is_incb_linker_state, is_incb_consonant, name=f"{instr.dest.name.strip('%')}_incb_pair")
         is_attached = self._builder.or_(is_extend, is_zwj, name=f"{instr.dest.name.strip('%')}_attached_mark")
         is_attached = self._builder.or_(is_attached, is_zwj_ep_pair, name=f"{instr.dest.name.strip('%')}_attached_zwj_ep")
@@ -302,7 +300,7 @@ class CallCodegenMixin:
         self._builder.cbranch(should_inc, inc_block, next_block)
 
         self._builder.position_at_end(inc_block)
-        inc_count = self._builder.add(count, ll.Constant(self._int64, 1), name=f"{instr.dest.name.strip('%')}_inc_count")
+        inc_count = self._builder.add(count, self._const_i64(1), name=f"{instr.dest.name.strip('%')}_inc_count")
         self._builder.store(inc_count, count_slot)
         self._builder.branch(next_block)
 
@@ -332,7 +330,7 @@ class CallCodegenMixin:
 
     def _decode_utf8_codepoint(self, ptr, index, length, name: str):
         first = self._load_str_byte_i64(ptr, index, f"{name}_b0")
-        is_ascii = self._builder.icmp_unsigned("<", first, ll.Constant(self._int64, 0x80), name=f"{name}_is_ascii")
+        is_ascii = self._builder.icmp_unsigned("<", first, self._const_i64(0x80), name=f"{name}_is_ascii")
         is_two = self._byte_in_range(first, 0xC2, 0xDF, f"{name}_is_two")
         is_three = self._byte_in_range(first, 0xE0, 0xEF, f"{name}_is_three")
         is_four = self._byte_in_range(first, 0xF0, 0xF4, f"{name}_is_four")
@@ -341,17 +339,17 @@ class CallCodegenMixin:
         has_known_width = self._builder.or_(has_known_width, is_four, name=f"{name}_known")
         self._trap_if_condition(self._builder.not_(has_known_width, name=f"{name}_bad_lead"), name)
 
-        one = ll.Constant(self._int64, 1)
-        width = self._builder.select(is_ascii, one, ll.Constant(self._int64, 4), name=f"{name}_width_init")
-        width = self._builder.select(is_two, ll.Constant(self._int64, 2), width, name=f"{name}_width_two")
-        width = self._builder.select(is_three, ll.Constant(self._int64, 3), width, name=f"{name}_width")
+        one = self._const_i64(1)
+        width = self._builder.select(is_ascii, one, self._const_i64(4), name=f"{name}_width_init")
+        width = self._builder.select(is_two, self._const_i64(2), width, name=f"{name}_width_two")
+        width = self._builder.select(is_three, self._const_i64(3), width, name=f"{name}_width")
         stop = self._builder.add(index, width, name=f"{name}_stop")
         truncated = self._builder.icmp_signed(">", stop, length, name=f"{name}_truncated")
         self._trap_if_condition(truncated, f"{name}_truncated")
 
         i1 = self._builder.add(index, one, name=f"{name}_i1_raw")
-        i2 = self._builder.add(index, ll.Constant(self._int64, 2), name=f"{name}_i2_raw")
-        i3 = self._builder.add(index, ll.Constant(self._int64, 3), name=f"{name}_i3_raw")
+        i2 = self._builder.add(index, self._const_i64(2), name=f"{name}_i2_raw")
+        i3 = self._builder.add(index, self._const_i64(3), name=f"{name}_i3_raw")
         needs_b1 = self._builder.not_(is_ascii, name=f"{name}_needs_b1")
         needs_b2 = self._builder.or_(is_three, is_four, name=f"{name}_needs_b2")
         b1_index = self._builder.select(needs_b1, i1, index, name=f"{name}_i1")
@@ -372,23 +370,23 @@ class CallCodegenMixin:
         self._trap_if_condition(self._builder.not_(valid, name=f"{name}_invalid_utf8"), f"{name}_invalid")
 
         cp_two = self._builder.or_(
-            self._builder.shl(self._builder.and_(first, ll.Constant(self._int64, 0x1F), name=f"{name}_two_hi"), ll.Constant(self._int64, 6), name=f"{name}_two_shift"),
-            self._builder.and_(b1, ll.Constant(self._int64, 0x3F), name=f"{name}_two_lo"),
+            self._builder.shl(self._builder.and_(first, self._const_i64(0x1F), name=f"{name}_two_hi"), self._const_i64(6), name=f"{name}_two_shift"),
+            self._builder.and_(b1, self._const_i64(0x3F), name=f"{name}_two_lo"),
             name=f"{name}_cp_two",
         )
         cp_three = self._builder.or_(
-            self._builder.shl(self._builder.and_(first, ll.Constant(self._int64, 0x0F), name=f"{name}_three_hi"), ll.Constant(self._int64, 12), name=f"{name}_three_shift_hi"),
-            self._builder.shl(self._builder.and_(b1, ll.Constant(self._int64, 0x3F), name=f"{name}_three_mid"), ll.Constant(self._int64, 6), name=f"{name}_three_shift_mid"),
+            self._builder.shl(self._builder.and_(first, self._const_i64(0x0F), name=f"{name}_three_hi"), self._const_i64(12), name=f"{name}_three_shift_hi"),
+            self._builder.shl(self._builder.and_(b1, self._const_i64(0x3F), name=f"{name}_three_mid"), self._const_i64(6), name=f"{name}_three_shift_mid"),
             name=f"{name}_cp_three_hi",
         )
-        cp_three = self._builder.or_(cp_three, self._builder.and_(b2, ll.Constant(self._int64, 0x3F), name=f"{name}_three_lo"), name=f"{name}_cp_three")
+        cp_three = self._builder.or_(cp_three, self._builder.and_(b2, self._const_i64(0x3F), name=f"{name}_three_lo"), name=f"{name}_cp_three")
         cp_four = self._builder.or_(
-            self._builder.shl(self._builder.and_(first, ll.Constant(self._int64, 0x07), name=f"{name}_four_hi"), ll.Constant(self._int64, 18), name=f"{name}_four_shift_hi"),
-            self._builder.shl(self._builder.and_(b1, ll.Constant(self._int64, 0x3F), name=f"{name}_four_mid1"), ll.Constant(self._int64, 12), name=f"{name}_four_shift_mid1"),
+            self._builder.shl(self._builder.and_(first, self._const_i64(0x07), name=f"{name}_four_hi"), self._const_i64(18), name=f"{name}_four_shift_hi"),
+            self._builder.shl(self._builder.and_(b1, self._const_i64(0x3F), name=f"{name}_four_mid1"), self._const_i64(12), name=f"{name}_four_shift_mid1"),
             name=f"{name}_cp_four_hi",
         )
-        cp_four = self._builder.or_(cp_four, self._builder.shl(self._builder.and_(b2, ll.Constant(self._int64, 0x3F), name=f"{name}_four_mid2"), ll.Constant(self._int64, 6), name=f"{name}_four_shift_mid2"), name=f"{name}_cp_four_mid")
-        cp_four = self._builder.or_(cp_four, self._builder.and_(b3, ll.Constant(self._int64, 0x3F), name=f"{name}_four_lo"), name=f"{name}_cp_four")
+        cp_four = self._builder.or_(cp_four, self._builder.shl(self._builder.and_(b2, self._const_i64(0x3F), name=f"{name}_four_mid2"), self._const_i64(6), name=f"{name}_four_shift_mid2"), name=f"{name}_cp_four_mid")
+        cp_four = self._builder.or_(cp_four, self._builder.and_(b3, self._const_i64(0x3F), name=f"{name}_four_lo"), name=f"{name}_cp_four")
 
         codepoint = self._builder.select(is_ascii, first, cp_four, name=f"{name}_cp_init")
         codepoint = self._builder.select(is_two, cp_two, codepoint, name=f"{name}_cp_2")
@@ -401,18 +399,18 @@ class CallCodegenMixin:
         return self._builder.zext(byte, self._int64, name=f"{name}_i64")
 
     def _byte_in_range(self, value, low: int, high: int, name: str):
-        ge_low = self._builder.icmp_unsigned(">=", value, ll.Constant(self._int64, low), name=f"{name}_ge")
-        le_high = self._builder.icmp_unsigned("<=", value, ll.Constant(self._int64, high), name=f"{name}_le")
+        ge_low = self._builder.icmp_unsigned(">=", value, self._const_i64(low), name=f"{name}_ge")
+        le_high = self._builder.icmp_unsigned("<=", value, self._const_i64(high), name=f"{name}_le")
         return self._builder.and_(ge_low, le_high, name=name)
 
     def _is_utf8_continuation(self, value, name: str):
         return self._byte_in_range(value, 0x80, 0xBF, name)
 
     def _utf8_special_range_ok(self, first, second, is_ascii, is_two, is_three, is_four, name: str):
-        first_e0 = self._builder.icmp_unsigned("==", first, ll.Constant(self._int64, 0xE0), name=f"{name}_is_e0")
-        first_ed = self._builder.icmp_unsigned("==", first, ll.Constant(self._int64, 0xED), name=f"{name}_is_ed")
-        first_f0 = self._builder.icmp_unsigned("==", first, ll.Constant(self._int64, 0xF0), name=f"{name}_is_f0")
-        first_f4 = self._builder.icmp_unsigned("==", first, ll.Constant(self._int64, 0xF4), name=f"{name}_is_f4")
+        first_e0 = self._builder.icmp_unsigned("==", first, self._const_i64(0xE0), name=f"{name}_is_e0")
+        first_ed = self._builder.icmp_unsigned("==", first, self._const_i64(0xED), name=f"{name}_is_ed")
+        first_f0 = self._builder.icmp_unsigned("==", first, self._const_i64(0xF0), name=f"{name}_is_f0")
+        first_f4 = self._builder.icmp_unsigned("==", first, self._const_i64(0xF4), name=f"{name}_is_f4")
 
         e0_ok = self._byte_in_range(second, 0xA0, 0xBF, f"{name}_e0_second")
         ed_ok = self._byte_in_range(second, 0x80, 0x9F, f"{name}_ed_second")
@@ -464,8 +462,8 @@ class CallCodegenMixin:
 
     def _next_grapheme_incb_state(self, previous, is_consonant, is_extend, is_linker, starts_cluster, name: str):
         # 0 none, 1 current cluster has trailing InCB consonant, 2 has consonant + linker.
-        prev_ready = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 1), name=f"{name}_prev_ready")
-        prev_linker = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 2), name=f"{name}_prev_linker")
+        prev_ready = self._builder.icmp_unsigned("==", previous, self._const_i64(1), name=f"{name}_prev_ready")
+        prev_linker = self._builder.icmp_unsigned("==", previous, self._const_i64(2), name=f"{name}_prev_linker")
         keep = self._builder.and_(
             self._builder.or_(prev_ready, prev_linker, name=f"{name}_prev_has_incb"),
             is_extend,
@@ -473,11 +471,11 @@ class CallCodegenMixin:
         )
         can_mark_linker = self._builder.or_(prev_ready, prev_linker, name=f"{name}_can_mark_linker")
         mark_linker = self._builder.and_(can_mark_linker, is_linker, name=f"{name}_mark_linker")
-        next_state = ll.Constant(self._int64, 0)
+        next_state = self._const_i64(0)
         next_state = self._builder.select(keep, previous, next_state, name=f"{name}_keep_select")
-        next_state = self._builder.select(is_consonant, ll.Constant(self._int64, 1), next_state, name=f"{name}_consonant")
-        next_state = self._builder.select(mark_linker, ll.Constant(self._int64, 2), next_state, name=f"{name}_linker")
-        return self._builder.select(starts_cluster, self._builder.select(is_consonant, ll.Constant(self._int64, 1), ll.Constant(self._int64, 0), name=f"{name}_new_cluster"), next_state, name=name)
+        next_state = self._builder.select(is_consonant, self._const_i64(1), next_state, name=f"{name}_consonant")
+        next_state = self._builder.select(mark_linker, self._const_i64(2), next_state, name=f"{name}_linker")
+        return self._builder.select(starts_cluster, self._builder.select(is_consonant, self._const_i64(1), self._const_i64(0), name=f"{name}_new_cluster"), next_state, name=name)
 
     def _hangul_grapheme_category(self, codepoint, name: str):
         # 0 none, 1 L, 2 V, 3 T, 4 LV, 5 LVT.
@@ -485,29 +483,29 @@ class CallCodegenMixin:
         is_v = self._codepoint_in_any_range(codepoint, GRAPHEME_HANGUL_V_RANGES, f"{name}_is_v")
         is_t = self._codepoint_in_any_range(codepoint, GRAPHEME_HANGUL_T_RANGES, f"{name}_is_t")
         is_syllable = self._codepoint_in_range(codepoint, 0xAC00, 0xD7A3, f"{name}_syllable")
-        syllable_offset = self._builder.sub(codepoint, ll.Constant(self._int64, 0xAC00), name=f"{name}_syllable_offset")
-        trailing_index = self._builder.urem(syllable_offset, ll.Constant(self._int64, 28), name=f"{name}_trailing_index")
-        has_trailing = self._builder.icmp_unsigned("!=", trailing_index, ll.Constant(self._int64, 0), name=f"{name}_has_trailing")
+        syllable_offset = self._builder.sub(codepoint, self._const_i64(0xAC00), name=f"{name}_syllable_offset")
+        trailing_index = self._builder.urem(syllable_offset, self._const_i64(28), name=f"{name}_trailing_index")
+        has_trailing = self._builder.icmp_unsigned("!=", trailing_index, self._const_i64(0), name=f"{name}_has_trailing")
         is_lv = self._builder.and_(is_syllable, self._builder.not_(has_trailing, name=f"{name}_no_trailing"), name=f"{name}_is_lv")
         is_lvt = self._builder.and_(is_syllable, has_trailing, name=f"{name}_is_lvt")
-        category = ll.Constant(self._int64, 0)
-        category = self._builder.select(is_l, ll.Constant(self._int64, 1), category, name=f"{name}_cat_l")
-        category = self._builder.select(is_v, ll.Constant(self._int64, 2), category, name=f"{name}_cat_v")
-        category = self._builder.select(is_t, ll.Constant(self._int64, 3), category, name=f"{name}_cat_t")
-        category = self._builder.select(is_lv, ll.Constant(self._int64, 4), category, name=f"{name}_cat_lv")
-        return self._builder.select(is_lvt, ll.Constant(self._int64, 5), category, name=f"{name}_cat")
+        category = self._const_i64(0)
+        category = self._builder.select(is_l, self._const_i64(1), category, name=f"{name}_cat_l")
+        category = self._builder.select(is_v, self._const_i64(2), category, name=f"{name}_cat_v")
+        category = self._builder.select(is_t, self._const_i64(3), category, name=f"{name}_cat_t")
+        category = self._builder.select(is_lv, self._const_i64(4), category, name=f"{name}_cat_lv")
+        return self._builder.select(is_lvt, self._const_i64(5), category, name=f"{name}_cat")
 
     def _hangul_no_break(self, previous, current, name: str):
-        prev_l = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 1), name=f"{name}_prev_l")
-        prev_v = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 2), name=f"{name}_prev_v")
-        prev_t = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 3), name=f"{name}_prev_t")
-        prev_lv = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 4), name=f"{name}_prev_lv")
-        prev_lvt = self._builder.icmp_unsigned("==", previous, ll.Constant(self._int64, 5), name=f"{name}_prev_lvt")
-        curr_l = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 1), name=f"{name}_curr_l")
-        curr_v = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 2), name=f"{name}_curr_v")
-        curr_t = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 3), name=f"{name}_curr_t")
-        curr_lv = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 4), name=f"{name}_curr_lv")
-        curr_lvt = self._builder.icmp_unsigned("==", current, ll.Constant(self._int64, 5), name=f"{name}_curr_lvt")
+        prev_l = self._builder.icmp_unsigned("==", previous, self._const_i64(1), name=f"{name}_prev_l")
+        prev_v = self._builder.icmp_unsigned("==", previous, self._const_i64(2), name=f"{name}_prev_v")
+        prev_t = self._builder.icmp_unsigned("==", previous, self._const_i64(3), name=f"{name}_prev_t")
+        prev_lv = self._builder.icmp_unsigned("==", previous, self._const_i64(4), name=f"{name}_prev_lv")
+        prev_lvt = self._builder.icmp_unsigned("==", previous, self._const_i64(5), name=f"{name}_prev_lvt")
+        curr_l = self._builder.icmp_unsigned("==", current, self._const_i64(1), name=f"{name}_curr_l")
+        curr_v = self._builder.icmp_unsigned("==", current, self._const_i64(2), name=f"{name}_curr_v")
+        curr_t = self._builder.icmp_unsigned("==", current, self._const_i64(3), name=f"{name}_curr_t")
+        curr_lv = self._builder.icmp_unsigned("==", current, self._const_i64(4), name=f"{name}_curr_lv")
+        curr_lvt = self._builder.icmp_unsigned("==", current, self._const_i64(5), name=f"{name}_curr_lvt")
         curr_l_v_lv_lvt = self._builder.or_(curr_l, curr_v, name=f"{name}_curr_l_v")
         curr_l_v_lv_lvt = self._builder.or_(curr_l_v_lv_lvt, curr_lv, name=f"{name}_curr_l_v_lv")
         curr_l_v_lv_lvt = self._builder.or_(curr_l_v_lv_lvt, curr_lvt, name=f"{name}_curr_l_v_lv_lvt")
@@ -520,8 +518,8 @@ class CallCodegenMixin:
         return self._builder.or_(self._builder.or_(l_rule, lv_v_rule, name=f"{name}_first"), lvt_t_rule, name=name)
 
     def _codepoint_in_range(self, codepoint, low: int, high: int, name: str):
-        ge_low = self._builder.icmp_unsigned(">=", codepoint, ll.Constant(self._int64, low), name=f"{name}_ge")
-        le_high = self._builder.icmp_unsigned("<=", codepoint, ll.Constant(self._int64, high), name=f"{name}_le")
+        ge_low = self._builder.icmp_unsigned(">=", codepoint, self._const_i64(low), name=f"{name}_ge")
+        le_high = self._builder.icmp_unsigned("<=", codepoint, self._const_i64(high), name=f"{name}_le")
         return self._builder.and_(ge_low, le_high, name=name)
 
     def _codepoint_in_any_range(self, codepoint, ranges, name: str):
@@ -529,11 +527,11 @@ class CallCodegenMixin:
         for idx, (low, high, suffix) in enumerate(ranges):
             check = self._codepoint_in_range(codepoint, low, high, f"{name}_{suffix}")
             result = check if result is None else self._builder.or_(result, check, name=f"{name}_{idx}")
-        return result if result is not None else ll.Constant(self._int1, 0)
+        return result if result is not None else self._const_i1(0)
 
     def _trap_if_str_range_invalid(self, start, stop, length, *, allow_equal_stop: bool, name: str) -> None:
-        is_start_negative = self._builder.icmp_signed("<", start, ll.Constant(self._int64, 0), name=f"{name}_start_neg")
-        is_stop_negative = self._builder.icmp_signed("<", stop, ll.Constant(self._int64, 0), name=f"{name}_stop_neg")
+        is_start_negative = self._builder.icmp_signed("<", start, self._const_i64(0), name=f"{name}_start_neg")
+        is_stop_negative = self._builder.icmp_signed("<", stop, self._const_i64(0), name=f"{name}_stop_neg")
         is_reversed = self._builder.icmp_signed(">", start, stop, name=f"{name}_reversed")
         predicate = ">" if allow_equal_stop else ">="
         is_stop_oob = self._builder.icmp_signed(predicate, stop, length, name=f"{name}_stop_oob")
@@ -569,7 +567,7 @@ class CallCodegenMixin:
             self._bind_mir_var(instr.dest, result)
             self._mark_unsigned(result, instr.dest.type)
 
-    def _emit_llvm_function_call(self, instr, fn: ll.Function, args_raw: list) -> None:
+    def _emit_llvm_function_call(self, instr, fn, args_raw: list) -> None:
         args = []
         mir_func = getattr(self, "_mir_function_cache", {}).get(fn.name)
         for idx, arg in enumerate(args_raw):
@@ -621,7 +619,7 @@ class CallCodegenMixin:
                     target_unsigned=self._is_unsigned_type(target_hir_type),
                 )
             args.append(value)
-        if isinstance(fn.function_type.return_type, ll.VoidType):
+        if self._is_void_type(fn.function_type.return_type):
             self._builder.call(fn, args)
         else:
             result = self._builder.call(fn, args, name=instr.dest.name.strip("%"))
@@ -637,7 +635,7 @@ class CallCodegenMixin:
             elif isinstance(getattr(instr.dest, "type", None), HirTupleType):
                 instr.dest._tuple_env_owned = True
 
-    def _call_arg_mixes_legacy_callable_value_with_clean_param(self, arg: MirVar, target_type: ll.Type | None) -> bool:
+    def _call_arg_mixes_legacy_callable_value_with_clean_param(self, arg: MirVar, target_type) -> bool:
         hir_type = getattr(arg, "type", None)
         if target_type is None or not isinstance(hir_type, HirFuncType):
             return False
@@ -658,9 +656,9 @@ class CallCodegenMixin:
             self._reject_legacy_callable_value_generation("function pointer value")
         thunk = self._callable_clean_thunk(fn_name, hir_func, target_type)
         callable_type = self._llvm_clean_callable_type(target_type)
-        value = ll.Constant(callable_type, None)
+        value = self._null(callable_type)
         value = self._builder.insert_value(value, thunk, 0, name=f"{instr.dest.name.strip('%')}_code")
-        value = self._builder.insert_value(value, ll.Constant(ll.PointerType(self._int8), None), 1, name=instr.dest.name.strip("%"))
+        value = self._builder.insert_value(value, self._null(self._ptr_to(self._int8)), 1, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, value)
 
     def _emit_closure_value(self, instr, args_raw: list) -> None:
@@ -684,13 +682,13 @@ class CallCodegenMixin:
         env_ptr = self._allocate_closure_env(hir_func, captured_values)
         thunk = self._callable_clean_thunk(fn_name, hir_func, target_type)
         callable_type = self._llvm_clean_callable_type(target_type)
-        value = ll.Constant(callable_type, None)
+        value = self._null(callable_type)
         value = self._builder.insert_value(value, thunk, 0, name=f"{instr.dest.name.strip('%')}_code")
         value = self._builder.insert_value(value, env_ptr, 1, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, value)
         instr.dest._callable_env_owned = bool(captured_values)
 
-    def _legacy_callable_thunk(self, fn_name: str, hir_func, func_type: HirFuncType) -> ll.Value:
+    def _legacy_callable_thunk(self, fn_name: str, hir_func, func_type: HirFuncType):
         raise TypeError(
             "legacy callable thunk generation is disabled; "
             "migrate the source/storage to clean callable ABI or reject this boundary before codegen"
@@ -702,10 +700,10 @@ class CallCodegenMixin:
             "migrate the destination/storage to clean callable ABI before codegen"
         )
 
-    def _callable_clean_thunk(self, fn_name: str, hir_func, func_type: HirFuncType) -> ll.Value:
+    def _callable_clean_thunk(self, fn_name: str, hir_func, func_type: HirFuncType):
         return self._callable_clean_thunk_for_target(fn_name, hir_func, func_type)
 
-    def _callable_clean_thunk_for_target(self, fn_name: str, hir_func, func_type: HirFuncType) -> ll.Value:
+    def _callable_clean_thunk_for_target(self, fn_name: str, hir_func, func_type: HirFuncType):
         type_key = abi_identity_hash(repr(func_type))
         capture_types = self._closure_capture_types(hir_func)
         capture_suffix = self._closure_capture_lifecycle_suffix(hir_func, capture_types) if capture_types else ""
@@ -715,16 +713,16 @@ class CallCodegenMixin:
             return existing
         real_fn = self._func_cache.get(fn_name) or self._llvm_module.globals.get(fn_name)
         dispatch = self._callable_union_dispatch(hir_func, func_type)
-        if dispatch is None and not isinstance(real_fn, ll.Function):
+        if dispatch is None and not self._is_function_value(real_fn):
             raise NameError(f"Unknown function for function value: {fn_name}")
         thunk_type = self._llvm_clean_function_type(func_type)
-        thunk = ll.Function(self._llvm_module, thunk_type, thunk_name)
+        thunk = self._create_function_from_type(thunk_name, thunk_type)
         thunk.linkage = "internal"
         self._func_cache[thunk_name] = thunk
 
         saved_builder = self._builder
         block = thunk.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
+        self._builder = self._ir_builder_at(block)
         env = thunk.args[0]
         env.name = "env"
         if dispatch is not None:
@@ -738,11 +736,11 @@ class CallCodegenMixin:
             if idx < len(real_fn.function_type.args):
                 real_args.append(self._coerce_value_to_type(arg, real_fn.function_type.args[idx]))
         if capture_types:
-            env_typed = self._builder.bitcast(env, ll.PointerType(self._closure_env_type(capture_types)), name="env_typed")
-            zero = ll.Constant(self._int32, 0)
+            env_typed = self._builder.bitcast(env, self._ptr_to(self._closure_env_type(capture_types)), name="env_typed")
+            zero = self._const_i32(0)
             by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
             for idx, capture_type in enumerate(capture_types):
-                slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name=f"capture_{idx}_ptr")
+                slot = self._builder.gep(env_typed, [zero, self._const_i32(idx + 2)], name=f"capture_{idx}_ptr")
                 param_idx = len(real_args)
                 captured_decl = hir_func.captured_vars[idx] if idx < len(getattr(hir_func, "captured_vars", [])) else None
                 target_arg_type = real_fn.function_type.args[param_idx] if param_idx < len(real_fn.function_type.args) else None
@@ -770,7 +768,7 @@ class CallCodegenMixin:
             raise TypeError(f"Cannot build callable thunk for {fn_name}: incompatible function ABI")
 
         result = self._builder.call(real_fn, real_args)
-        if isinstance(thunk_type.return_type, ll.VoidType):
+        if self._is_void_type(thunk_type.return_type):
             self._builder.ret_void()
         else:
             result = self._adapt_callable_thunk_return(result, hir_func, func_type)
@@ -780,10 +778,10 @@ class CallCodegenMixin:
 
     def _adapt_callable_thunk_return(
         self,
-        value: ll.Value,
+        value,
         hir_func,
         func_type: HirFuncType,
-    ) -> ll.Value:
+    ):
         target_return = getattr(func_type, "return_type", None)
         source_return = getattr(hir_func, "return_type", None)
         variant_type = self._normalize_callable_thunk_variant_return(target_return)
@@ -807,13 +805,13 @@ class CallCodegenMixin:
         slot = self._builder.alloca(llvm_variant_type, name="callable_thunk_variant_slot")
         tag_ptr = self._builder.gep(
             slot,
-            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 0)],
+            [self._const_i32(0), self._const_i32(0)],
             name="callable_thunk_variant_tag",
         )
-        self._builder.store(ll.Constant(self._int64, selected_index), tag_ptr)
+        self._builder.store(self._const_i64(selected_index), tag_ptr)
         data_ptr = self._builder.gep(
             slot,
-            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            [self._const_i32(0), self._const_i32(1)],
             name="callable_thunk_variant_data",
         )
         member_storage_abi = (
@@ -825,10 +823,10 @@ class CallCodegenMixin:
             variant_type.members[selected_index],
             callable_storage_abi=member_storage_abi,
         )
-        if not isinstance(llvm_member_type, ll.VoidType):
+        if not self._is_void_type(llvm_member_type):
             member_ptr = self._builder.bitcast(
                 data_ptr,
-                ll.PointerType(llvm_member_type),
+                self._ptr_to(llvm_member_type),
                 name="callable_thunk_variant_value",
             )
             self._builder.store(self._coerce_value_to_type(value, llvm_member_type), member_ptr)
@@ -851,24 +849,15 @@ class CallCodegenMixin:
             hir_type = normalize_variant_family_type(hir_type, lambda typ: typ)
         return repr(hir_type)
 
-    def _zero_llvm_constant(self, typ: ll.Type) -> ll.Constant:
-        if isinstance(typ, (ll.LiteralStructType, ll.ArrayType)):
-            return ll.Constant(typ, None)
-        if hasattr(typ, "pointee"):
-            return ll.Constant(typ, None)
-        if isinstance(typ, (ll.FloatType, ll.DoubleType)):
-            return ll.Constant(typ, 0.0)
-        return ll.Constant(typ, 0)
-
     def _closure_capture_call_arg(
         self,
-        slot: ll.Value,
+        slot,
         captured_decl,
-        capture_type: ll.Type,
+        capture_type,
         target_arg_type,
         by_ref_ids: set[int],
         name: str,
-    ) -> ll.Value:
+    ):
         if (
             captured_decl is not None
             and id(captured_decl) not in by_ref_ids
@@ -887,7 +876,7 @@ class CallCodegenMixin:
             return None
         return getattr(hir_func, "_callable_union_dispatches", {}).get(repr(func_type))
 
-    def _emit_callable_union_dispatch_thunk(self, thunk: ll.Function, dispatch, func_type: HirFuncType, hir_func) -> None:
+    def _emit_callable_union_dispatch_thunk(self, thunk, dispatch, func_type: HirFuncType, hir_func) -> None:
         positions = tuple(dispatch.get("positions", ()))
         cases = list(dispatch.get("cases", ()))
         tags_by_position = {
@@ -915,7 +904,7 @@ class CallCodegenMixin:
                 tag_matches = self._builder.icmp_signed(
                     "==",
                     tags_by_position[position],
-                    ll.Constant(self._int64, int(expected_tag)),
+                    self._const_i64(int(expected_tag)),
                     name=f"callable_union_is_case_{case_index}_{tag_index}",
                 )
                 is_case = tag_matches if is_case is None else self._builder.and_(
@@ -924,7 +913,7 @@ class CallCodegenMixin:
                     name=f"callable_union_case_match_{case_index}_{tag_index}",
                 )
             if is_case is None:
-                is_case = ll.Constant(ll.IntType(1), 1)
+                is_case = self._const_i1(1)
             self._builder.cbranch(is_case, call_block, next_block)
 
             self._builder.position_at_end(call_block)
@@ -932,7 +921,7 @@ class CallCodegenMixin:
             case_end = self._builder.block
             if not case_end.is_terminated:
                 self._builder.branch(end_block)
-            if not isinstance(ret_type, ll.VoidType) and result is not None:
+            if not self._is_void_type(ret_type) and result is not None:
                 result_incomings.append((self._coerce_value_to_type(result, ret_type), case_end))
             current_block = next_block
 
@@ -942,7 +931,7 @@ class CallCodegenMixin:
         self._builder.unreachable()
 
         self._builder.position_at_end(end_block)
-        if isinstance(ret_type, ll.VoidType):
+        if self._is_void_type(ret_type):
             self._builder.ret_void()
         else:
             result_phi = self._builder.phi(ret_type, name="callable_union_result")
@@ -950,11 +939,11 @@ class CallCodegenMixin:
                 result_phi.add_incoming(value, block)
             self._builder.ret(result_phi)
 
-    def _emit_callable_union_case_call(self, thunk: ll.Function, case, func_type: HirFuncType, hir_func, positions: tuple[int, ...]):
+    def _emit_callable_union_case_call(self, thunk, case, func_type: HirFuncType, hir_func, positions: tuple[int, ...]):
         target = case.get("function")
         target_name = getattr(target, "name", None)
         real_fn = self._func_cache.get(target_name) if target_name else None
-        if not isinstance(real_fn, ll.Function):
+        if not self._is_function_value(real_fn):
             raise NameError(f"Unknown callable union case function: {target_name}")
         args = []
         user_arg_count = len(func_type.params)
@@ -969,11 +958,11 @@ class CallCodegenMixin:
         capture_types = self._closure_capture_types(hir_func)
         if capture_types:
             env = thunk.args[0]
-            env_typed = self._builder.bitcast(env, ll.PointerType(self._closure_env_type(capture_types)), name="callable_union_env_typed")
-            zero = ll.Constant(self._int32, 0)
+            env_typed = self._builder.bitcast(env, self._ptr_to(self._closure_env_type(capture_types)), name="callable_union_env_typed")
+            zero = self._const_i32(0)
             by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
             for idx, _capture_type in enumerate(capture_types):
-                slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name=f"callable_union_capture_{idx}_ptr")
+                slot = self._builder.gep(env_typed, [zero, self._const_i32(idx + 2)], name=f"callable_union_capture_{idx}_ptr")
                 param_idx = len(args)
                 captured_decl = hir_func.captured_vars[idx] if idx < len(getattr(hir_func, "captured_vars", [])) else None
                 target_arg_type = real_fn.function_type.args[param_idx] if param_idx < len(real_fn.function_type.args) else None
@@ -1005,7 +994,7 @@ class CallCodegenMixin:
 
     def _extract_callable_union_arg(self, variant_value, member_type):
         if isinstance(member_type, HirPrimitiveType) and member_type.kind == PrimitiveKind.NONETYPE:
-            return ll.Constant(self._llvm_param_type(member_type), 0)
+            return self._zero_llvm_constant(self._llvm_param_type(member_type))
         llvm_member_type = self._llvm_type_for_callable_storage_abi(
             member_type,
             clean_callable_storage_abi_for_type(member_type),
@@ -1013,7 +1002,7 @@ class CallCodegenMixin:
         data = self._builder.extract_value(variant_value, 1, name="callable_union_data")
         data_slot = self._builder.alloca(data.type, name="callable_union_data_slot")
         self._builder.store(data, data_slot)
-        typed_ptr = self._builder.bitcast(data_slot, ll.PointerType(llvm_member_type), name="callable_union_arg_ptr")
+        typed_ptr = self._builder.bitcast(data_slot, self._ptr_to(llvm_member_type), name="callable_union_arg_ptr")
         return self._builder.load(typed_ptr, name="callable_union_arg")
 
     def _record_closure_capture_abi_metadata(self, hir_func, capture_sources: list) -> None:
@@ -1094,7 +1083,7 @@ class CallCodegenMixin:
         abis = getattr(hir_func, "_capture_callable_storage_abis", ()) or ()
         return abis[index] if index < len(abis) else None
 
-    def _closure_capture_lifecycle_suffix(self, hir_func, capture_types: list[ll.Type]) -> str:
+    def _closure_capture_lifecycle_suffix(self, hir_func, capture_types: list) -> str:
         captured_vars = tuple(getattr(hir_func, "captured_vars", ()) or ())
         by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
         storage_abis = tuple(
@@ -1113,7 +1102,7 @@ class CallCodegenMixin:
         )
         return f"_{abi_identity_hash(repr(key)):016x}"
 
-    def _closure_capture_types(self, hir_func) -> list[ll.Type]:
+    def _closure_capture_types(self, hir_func) -> list:
         if not isinstance(hir_func, HirFunction):
             return []
         types = []
@@ -1152,36 +1141,36 @@ class CallCodegenMixin:
                 types.append(self._llvm_type(captured_type))
         return types
 
-    def _closure_env_type(self, capture_types: list[ll.Type]) -> ll.Type:
-        return ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._int8), *capture_types])
+    def _closure_env_type(self, capture_types: list):
+        return self._struct_type([self._ptr_to(self._int8), self._ptr_to(self._int8), *capture_types])
 
-    def _allocate_closure_env(self, hir_func: HirFunction, captured_values: list[ll.Value]) -> ll.Value:
+    def _allocate_closure_env(self, hir_func: HirFunction, captured_values: list):
         capture_types = self._closure_capture_types(hir_func)
         if not capture_types:
-            return ll.Constant(ll.PointerType(self._int8), None)
+            return self._null(self._ptr_to(self._int8))
         env_type = self._closure_env_type(capture_types)
         env_size = self._abi_sizeof(env_type)
         raw = self._builder.call(
             self._llvm_module.get_global("cy_alloc"),
-            [ll.Constant(self._int64, env_size), ll.Constant(self._int64, 8)],
+            [self._const_i64(env_size), self._const_i64(8)],
             name="closure_env_raw",
         )
-        env = self._builder.bitcast(raw, ll.PointerType(env_type), name="closure_env")
-        zero = ll.Constant(self._int32, 0)
-        copy_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 0)], name="closure_copy_fn")
+        env = self._builder.bitcast(raw, self._ptr_to(env_type), name="closure_env")
+        zero = self._const_i32(0)
+        copy_slot = self._builder.gep(env, [zero, self._const_i32(0)], name="closure_copy_fn")
         copy_fn = self._closure_capture_copy_fn(hir_func, capture_types)
-        copy_value = self._builder.bitcast(copy_fn, ll.PointerType(self._int8), name="closure_copy_fn_ptr")
+        copy_value = self._builder.bitcast(copy_fn, self._ptr_to(self._int8), name="closure_copy_fn_ptr")
         self._builder.store(copy_value, copy_slot)
-        release_slot = self._builder.gep(env, [zero, ll.Constant(self._int32, 1)], name="closure_release_fn")
+        release_slot = self._builder.gep(env, [zero, self._const_i32(1)], name="closure_release_fn")
         release_fn = self._closure_capture_release_fn(hir_func, capture_types)
         if release_fn is None:
-            release_value = ll.Constant(ll.PointerType(self._int8), None)
+            release_value = self._null(self._ptr_to(self._int8))
         else:
-            release_value = self._builder.bitcast(release_fn, ll.PointerType(self._int8), name="closure_release_fn_ptr")
+            release_value = self._builder.bitcast(release_fn, self._ptr_to(self._int8), name="closure_release_fn_ptr")
         self._builder.store(release_value, release_slot)
         by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
         for idx, value in enumerate(captured_values):
-            slot = self._builder.gep(env, [zero, ll.Constant(self._int32, idx + 2)], name=f"closure_capture_{idx}")
+            slot = self._builder.gep(env, [zero, self._const_i32(idx + 2)], name=f"closure_capture_{idx}")
             captured_decl = hir_func.captured_vars[idx] if idx < len(getattr(hir_func, "captured_vars", [])) else None
             if captured_decl is not None and id(captured_decl) not in by_ref_ids:
                 value = self._closure_capture_store_value(
@@ -1200,9 +1189,9 @@ class CallCodegenMixin:
 
     def _closure_capture_store_value(
         self,
-        value: ll.Value,
+        value,
         hir_type,
-        capture_type: ll.Type,
+        capture_type,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
@@ -1210,7 +1199,7 @@ class CallCodegenMixin:
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         if isinstance(hir_type, HirFuncType):
             return self._emit_callable_copy_value(
                 value,
@@ -1276,11 +1265,11 @@ class CallCodegenMixin:
 
     def _emit_callable_copy_value(
         self,
-        callable_value: ll.Value,
+        callable_value,
         callable_type: HirFuncType | None = None,
         *,
         clean: bool,
-    ) -> ll.Value:
+    ):
         if not clean:
             self._reject_legacy_callable_value_generation("callable copy helper")
         if isinstance(callable_type, HirFuncType):
@@ -1289,7 +1278,7 @@ class CallCodegenMixin:
                 self._llvm_clean_callable_type(callable_type),
             )
         env_ptr = self._builder.extract_value(callable_value, 1, name="callable_copy_env")
-        is_null = self._builder.icmp_unsigned("==", env_ptr, ll.Constant(env_ptr.type, None), name="callable_copy_is_null")
+        is_null = self._builder.icmp_unsigned("==", env_ptr, self._null(env_ptr.type), name="callable_copy_is_null")
         current = self._builder.block
         copy_block = current.function.append_basic_block("callable_copy")
         done = current.function.append_basic_block("callable_copy_done")
@@ -1318,7 +1307,7 @@ class CallCodegenMixin:
         env_ptr = self._builder.extract_value(callable_value, 1, name="callable_env")
         args = []
         pointee = getattr(fn_ptr.type, "pointee", None)
-        arg_types = list(getattr(pointee, "args", [])) if isinstance(pointee, ll.FunctionType) else []
+        arg_types = list(getattr(pointee, "args", [])) if self._is_function_type(pointee) else []
         args.append(env_ptr)
         for idx, arg in enumerate(args_raw):
             value = self._get_operand(MirOperand(kind="var", value=arg)) if isinstance(arg, MirVar) else self._get_operand(arg)
@@ -1332,7 +1321,7 @@ class CallCodegenMixin:
                 )
             args.append(value)
         ret_type = getattr(pointee, "return_type", None)
-        if isinstance(ret_type, ll.VoidType):
+        if self._is_void_type(ret_type):
             self._builder.call(fn_ptr, args)
         else:
             result = self._builder.call(fn_ptr, args, name=instr.dest.name.strip("%"))
@@ -1367,7 +1356,7 @@ class CallCodegenMixin:
         self._bind_mir_var(instr.dest, copied)
         instr.dest._callable_env_owned = isinstance(callable_type, HirFuncType)
 
-    def _emit_callable_free_value(self, callable_value: ll.Value, callable_type=None, *, clean: bool) -> None:
+    def _emit_callable_free_value(self, callable_value, callable_type=None, *, clean: bool) -> None:
         if not clean:
             self._reject_legacy_callable_value_generation("callable free helper")
         if isinstance(callable_type, HirFuncType):
@@ -1378,17 +1367,17 @@ class CallCodegenMixin:
         env_ptr = self._builder.extract_value(callable_value, 1, name="callable_free_env")
         self._emit_closure_env_destroy(env_ptr, "callable_free")
 
-    def _emit_closure_env_copy(self, env_ptr: ll.Value, name: str) -> ll.Value:
-        header_type = ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._int8)])
-        header = self._builder.bitcast(env_ptr, ll.PointerType(header_type), name=f"{name}_copy_header")
-        copy_slot = self._builder.gep(header, [ll.Constant(self._int32, 0), ll.Constant(self._int32, 0)], name=f"{name}_copy_slot")
+    def _emit_closure_env_copy(self, env_ptr, name: str):
+        header_type = self._struct_type([self._ptr_to(self._int8), self._ptr_to(self._int8)])
+        header = self._builder.bitcast(env_ptr, self._ptr_to(header_type), name=f"{name}_copy_header")
+        copy_slot = self._builder.gep(header, [self._const_i32(0), self._const_i32(0)], name=f"{name}_copy_slot")
         copy_raw = self._builder.load(copy_slot, name=f"{name}_copy_raw")
-        copy_type = ll.FunctionType(ll.PointerType(self._int8), [ll.PointerType(self._int8)])
-        copy_fn = self._builder.bitcast(copy_raw, ll.PointerType(copy_type), name=f"{name}_copy_fn")
+        copy_type = self._fn_type(self._ptr_to(self._int8), [self._ptr_to(self._int8)])
+        copy_fn = self._builder.bitcast(copy_raw, self._ptr_to(copy_type), name=f"{name}_copy_fn")
         return self._builder.call(copy_fn, [env_ptr], name=f"{name}_env")
 
-    def _emit_closure_env_destroy(self, env_ptr: ll.Value, name: str) -> None:
-        is_null = self._builder.icmp_unsigned("==", env_ptr, ll.Constant(env_ptr.type, None), name="callable_free_is_null")
+    def _emit_closure_env_destroy(self, env_ptr, name: str) -> None:
+        is_null = self._builder.icmp_unsigned("==", env_ptr, self._null(env_ptr.type), name="callable_free_is_null")
         current = self._builder.block
         done = current.function.append_basic_block(f"{name}_done")
         destroy_block = current.function.append_basic_block(name)
@@ -1400,25 +1389,25 @@ class CallCodegenMixin:
         self._builder.branch(done)
         self._builder.position_at_end(done)
 
-    def _emit_closure_env_release_callback(self, env_ptr: ll.Value, name: str) -> None:
-        header_type = ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._int8)])
-        header = self._builder.bitcast(env_ptr, ll.PointerType(header_type), name=f"{name}_release_header")
-        release_slot = self._builder.gep(header, [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)], name=f"{name}_release_slot")
+    def _emit_closure_env_release_callback(self, env_ptr, name: str) -> None:
+        header_type = self._struct_type([self._ptr_to(self._int8), self._ptr_to(self._int8)])
+        header = self._builder.bitcast(env_ptr, self._ptr_to(header_type), name=f"{name}_release_header")
+        release_slot = self._builder.gep(header, [self._const_i32(0), self._const_i32(1)], name=f"{name}_release_slot")
         release_raw = self._builder.load(release_slot, name=f"{name}_release_raw")
-        is_null = self._builder.icmp_unsigned("==", release_raw, ll.Constant(release_raw.type, None), name=f"{name}_release_is_null")
+        is_null = self._builder.icmp_unsigned("==", release_raw, self._null(release_raw.type), name=f"{name}_release_is_null")
         current = self._builder.block
         call_block = current.function.append_basic_block(f"{name}_release_call")
         done = current.function.append_basic_block(f"{name}_release_done")
         self._builder.cbranch(is_null, done, call_block)
 
         self._builder.position_at_end(call_block)
-        release_type = ll.FunctionType(self._void, [ll.PointerType(self._int8)])
-        release_fn = self._builder.bitcast(release_raw, ll.PointerType(release_type), name=f"{name}_release_fn")
+        release_type = self._fn_type(self._void, [self._ptr_to(self._int8)])
+        release_fn = self._builder.bitcast(release_raw, self._ptr_to(release_type), name=f"{name}_release_fn")
         self._builder.call(release_fn, [env_ptr])
         self._builder.branch(done)
         self._builder.position_at_end(done)
 
-    def _closure_capture_release_fn(self, hir_func: HirFunction, capture_types: list[ll.Type]):
+    def _closure_capture_release_fn(self, hir_func: HirFunction, capture_types: list):
         by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
         releasable_captures = [
             captured
@@ -1432,22 +1421,22 @@ class CallCodegenMixin:
         existing = self._func_cache.get(fn_name)
         if existing is not None:
             return existing
-        fn_type = ll.FunctionType(self._void, [ll.PointerType(self._int8)])
-        fn = ll.Function(self._llvm_module, fn_type, fn_name)
+        fn_type = self._fn_type(self._void, [self._ptr_to(self._int8)])
+        fn = self._create_function_from_type(fn_name, fn_type)
         fn.linkage = "internal"
         self._func_cache[fn_name] = fn
 
         saved_builder = self._builder
         block = fn.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
+        self._builder = self._ir_builder_at(block)
         env_ptr = fn.args[0]
         env_ptr.name = "env"
-        env_typed = self._builder.bitcast(env_ptr, ll.PointerType(self._closure_env_type(capture_types)), name="env_typed")
-        zero = ll.Constant(self._int32, 0)
+        env_typed = self._builder.bitcast(env_ptr, self._ptr_to(self._closure_env_type(capture_types)), name="env_typed")
+        zero = self._const_i32(0)
         for idx, captured_decl in enumerate(getattr(hir_func, "captured_vars", [])):
             if id(captured_decl) not in releasable_ids:
                 continue
-            slot = self._builder.gep(env_typed, [zero, ll.Constant(self._int32, idx + 2)], name="callable_capture_slot")
+            slot = self._builder.gep(env_typed, [zero, self._const_i32(idx + 2)], name="callable_capture_slot")
             self._emit_closure_capture_release_from_slot(
                 slot,
                 captured_decl.resolved_type,
@@ -1478,7 +1467,7 @@ class CallCodegenMixin:
 
     def _emit_closure_capture_release_from_slot(
         self,
-        slot: ll.Value,
+        slot,
         hir_type,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -1558,35 +1547,35 @@ class CallCodegenMixin:
             if dtor is not None:
                 self._builder.call(dtor, [slot])
 
-    def _closure_capture_copy_fn(self, hir_func: HirFunction, capture_types: list[ll.Type]):
+    def _closure_capture_copy_fn(self, hir_func: HirFunction, capture_types: list):
         fn_name = f"__cy_closure_copy_{hir_func.name}{self._closure_capture_lifecycle_suffix(hir_func, capture_types)}"
         existing = self._func_cache.get(fn_name)
         if existing is not None:
             return existing
-        i8_ptr = ll.PointerType(self._int8)
-        fn_type = ll.FunctionType(i8_ptr, [i8_ptr])
-        fn = ll.Function(self._llvm_module, fn_type, fn_name)
+        i8_ptr = self._ptr_to(self._int8)
+        fn_type = self._fn_type(i8_ptr, [i8_ptr])
+        fn = self._create_function_from_type(fn_name, fn_type)
         fn.linkage = "internal"
         self._func_cache[fn_name] = fn
 
         saved_builder = self._builder
         block = fn.append_basic_block("entry")
-        self._builder = ll.IRBuilder(block)
+        self._builder = self._ir_builder_at(block)
         env_ptr = fn.args[0]
         env_ptr.name = "env"
         env_type = self._closure_env_type(capture_types)
         size = self._abi_sizeof(env_type)
         raw = self._builder.call(
             self._llvm_module.get_global("cy_alloc"),
-            [ll.Constant(self._int64, size), ll.Constant(self._int64, 8)],
+            [self._const_i64(size), self._const_i64(8)],
             name="closure_env_copy_raw",
         )
-        src = self._builder.bitcast(env_ptr, ll.PointerType(env_type), name="closure_env_copy_src")
-        dst = self._builder.bitcast(raw, ll.PointerType(env_type), name="closure_env_copy_dst")
-        zero = ll.Constant(self._int32, 0)
+        src = self._builder.bitcast(env_ptr, self._ptr_to(env_type), name="closure_env_copy_src")
+        dst = self._builder.bitcast(raw, self._ptr_to(env_type), name="closure_env_copy_dst")
+        zero = self._const_i32(0)
         by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
         for idx, captured_decl in enumerate(getattr(hir_func, "captured_vars", [])):
-            slot = self._builder.gep(src, [zero, ll.Constant(self._int32, idx + 2)], name="closure_copy_src_slot")
+            slot = self._builder.gep(src, [zero, self._const_i32(idx + 2)], name="closure_copy_src_slot")
             captured = self._builder.load(slot, name="closure_copy_capture")
             if id(captured_decl) not in by_ref_ids:
                 captured = self._closure_capture_copy_value(
@@ -1599,13 +1588,13 @@ class CallCodegenMixin:
                     tuple_elem_tuple_elem_callable_abis=self._closure_capture_tuple_elem_tuple_elem_callable_abis(hir_func, idx),
                     tuple_elem_dict_value_callable_abis=self._closure_capture_tuple_elem_dict_value_callable_abis(hir_func, idx),
                 )
-            dst_slot = self._builder.gep(dst, [zero, ll.Constant(self._int32, idx + 2)], name="closure_copy_dst_slot")
+            dst_slot = self._builder.gep(dst, [zero, self._const_i32(idx + 2)], name="closure_copy_dst_slot")
             self._builder.store(self._coerce_value_to_type(captured, capture_types[idx]), dst_slot)
-        copy_slot = self._builder.gep(dst, [zero, ll.Constant(self._int32, 0)], name="closure_copy_copy_fn")
+        copy_slot = self._builder.gep(dst, [zero, self._const_i32(0)], name="closure_copy_copy_fn")
         self._builder.store(self._builder.bitcast(fn, i8_ptr, name="closure_copy_copy_fn_ptr"), copy_slot)
-        release_slot = self._builder.gep(dst, [zero, ll.Constant(self._int32, 1)], name="closure_copy_release_fn")
+        release_slot = self._builder.gep(dst, [zero, self._const_i32(1)], name="closure_copy_release_fn")
         release_fn = self._closure_capture_release_fn(hir_func, capture_types)
-        release_value = ll.Constant(i8_ptr, None) if release_fn is None else self._builder.bitcast(release_fn, i8_ptr, name="closure_copy_release_fn_ptr")
+        release_value = self._null(i8_ptr) if release_fn is None else self._builder.bitcast(release_fn, i8_ptr, name="closure_copy_release_fn_ptr")
         self._builder.store(release_value, release_slot)
         self._builder.ret(raw)
         self._builder = saved_builder
@@ -1613,7 +1602,7 @@ class CallCodegenMixin:
 
     def _closure_capture_copy_value(
         self,
-        captured: ll.Value,
+        captured,
         hir_type,
         name: str = "closure_copy",
         *,
@@ -1625,7 +1614,7 @@ class CallCodegenMixin:
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
-    ) -> ll.Value:
+    ):
         if isinstance(hir_type, HirFuncType):
             return self._emit_callable_copy_value(
                 captured,
@@ -1684,7 +1673,7 @@ class CallCodegenMixin:
 
     def _emit_closure_tuple_capture_copy(
         self,
-        tuple_value: ll.Value,
+        tuple_value,
         tuple_type: HirTupleType,
         name: str,
         *,
@@ -1693,7 +1682,7 @@ class CallCodegenMixin:
         elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         copied = tuple_value
         for index, element_type in enumerate(tuple_type.elements):
             elem_meta = tuple_child_callable_storage_metadata(
@@ -1722,7 +1711,7 @@ class CallCodegenMixin:
 
     def _emit_closure_tuple_capture_release_from_slot(
         self,
-        tuple_ptr: ll.Value,
+        tuple_ptr,
         tuple_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -1744,7 +1733,7 @@ class CallCodegenMixin:
                 continue
             elem_ptr = self._builder.gep(
                 tuple_ptr,
-                [ll.Constant(self._int32, 0), ll.Constant(self._int32, index)],
+                [self._const_i32(0), self._const_i32(index)],
                 name="closure_tuple_capture_elem",
             )
             self._emit_closure_capture_release_from_slot(

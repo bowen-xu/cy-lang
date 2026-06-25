@@ -1,12 +1,12 @@
 import os
 import re
-import subprocess
 import tempfile
 import textwrap
 import unittest
 
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.support import jit_execute, link_support_into_module
+from tests.integration.lljit_execution_helpers import run_linked_main_value
 from tests.integration.ref_model_helpers import ROOT, compile_source
 
 
@@ -19,25 +19,7 @@ def load_source(source: str):
 
 
 def linked_main_value(ir: str) -> int:
-    linked = link_support_into_module(ir)
-    linked = re.sub(r'define\s+i64\s+@(?:"main"|main)\(', 'define i64 @"cy_test_main"(', linked, count=1)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        obj_path = os.path.join(tmpdir, "case.o")
-        runner_path = os.path.join(tmpdir, "runner.cpp")
-        exe_path = os.path.join(tmpdir, "case")
-        from cyc.support import emit_object, link_exe
-
-        emit_object(linked, obj_path)
-        with open(runner_path, "w") as f:
-            f.write(
-                '#include <cstdint>\n'
-                '#include <iostream>\n'
-                'extern "C" int64_t cy_test_main();\n'
-                'int main() { std::cout << cy_test_main(); return 0; }\n'
-            )
-        subprocess.run(["clang++", obj_path, runner_path, "-o", exe_path], check=True)
-        result = subprocess.run([exe_path], text=True, capture_output=True, check=True)
-    return int(result.stdout)
+    return run_linked_main_value(ir, module_name="scope_semantics_value")
 
 
 class ScopeSemanticsIntegrationTests(unittest.TestCase):

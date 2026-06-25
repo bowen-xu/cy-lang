@@ -24,7 +24,6 @@ from tools.compiler_runtime_optimization_gate import (
     combine_gate_summary,
     destructor_policy_guard_summary,
     generated_primitive_registry_summary,
-    inline_primitive_support_ir_references,
     primitive_conversion_ir_summary,
     primitive_grounding_lookup_index_summary,
     primitive_numeric_opcode_fallback_guard_summary,
@@ -217,8 +216,7 @@ def clean_primitive_support_summary():
             "support/eh.cpp",
         ],
         "inline_primitive_support_source_leaks": [],
-        "support_ir_path": "/repo/support/support.ll",
-        "support_ir_inline_primitive_references": [],
+        "native_runtime_inline_primitive_exports": [],
         "generated_primitive_registry": {
             "in_sync": True,
             "generator_path": "/repo/generate_basictype_ops.py",
@@ -1954,6 +1952,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             ir_guard_opt="-O3",
             extra_ir_guard_opts=list(DEFAULT_EXTRA_IR_GUARD_OPTS),
             max_ratio=1.25,
+            cpp_exe=Path("/tmp/fibonacci_cpp"),
         )
 
         self.assertIn(str(root / "tools" / "compare_fibonacci_perf.py"), command)
@@ -1965,6 +1964,8 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn("--extra-ir-guard-opt=-O2", command)
         self.assertIn("--max-ratio", command)
         self.assertIn("1.25", command)
+        self.assertIn("--cpp-exe", command)
+        self.assertIn("/tmp/fibonacci_cpp", command)
         self.assertIn("--summary-json", command)
         self.assertIn("/tmp/fibonacci.json", command)
 
@@ -2736,9 +2737,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
-    def test_combine_gate_summary_rejects_inline_primitive_support_ir_references(self):
+    def test_combine_gate_summary_rejects_inline_primitives_exported_by_native_runtime(self):
         primitive_summary = clean_primitive_support_summary()
-        primitive_summary["support_ir_inline_primitive_references"] = ["_add_int64_int64"]
+        primitive_summary["native_runtime_inline_primitive_exports"] = ["_add_int64_int64"]
         primitive_summary["passed"] = True
 
         summary = combine_gate_summary(
@@ -2773,7 +2774,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["primitive_support"]["passed"])
         self.assertIn(
-            "inline primitive references in support IR",
+            "inline primitives exported by native runtime",
             summary["commands"]["primitive_support"]["error"],
         )
 
@@ -3321,22 +3322,6 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertTrue(summary["in_sync"])
         self.assertGreater(summary["generated_bytes"], 0)
         self.assertEqual(summary["generated_bytes"], summary["checked_in_bytes"])
-
-    def test_inline_primitive_support_ir_references_are_registry_derived(self):
-        support_ir = """
-        declare i64 @_add_int64_int64(i64, i64)
-        define i64 @_sub_int64_int64(i64 %left, i64 %right) {
-          %out = call i64 @_add_int64_int64(i64 %left, i64 %right)
-          ret i64 %out
-        }
-        """
-
-        refs = inline_primitive_support_ir_references(
-            support_ir,
-            frozenset({"_add_int64_int64", "_sub_int64_int64"}),
-        )
-
-        self.assertEqual(["_add_int64_int64", "_sub_int64_int64"], refs)
 
     def test_primitive_grounding_lookup_index_summary_checks_source_boundary(self):
         summary = primitive_grounding_lookup_index_summary()

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.hir.nodes import HirCrefType, HirFuncType, HirRefType, HirTupleType, HirUnresolvedType
 from cyc.mir.eh import MirResumeTerminator
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, Opcode
@@ -31,7 +29,7 @@ class FunctionCodegenMixin:
                 and isinstance(getattr(func.return_type, "inner", None), HirFuncType)
                 and getattr(func, "return_ref_inner_callable_abi", None) == "clean"
             ):
-                ret_type = ll.PointerType(self._llvm_clean_callable_type(func.return_type.inner))
+                ret_type = self._ptr_to(self._llvm_clean_callable_type(func.return_type.inner))
             elif (
                 isinstance(func.return_type, (HirRefType, HirCrefType))
                 and getattr(func, "return_ref_inner_callable_storage_abi", None) is not None
@@ -40,9 +38,9 @@ class FunctionCodegenMixin:
                     func.return_type.inner,
                     getattr(func, "return_ref_inner_callable_storage_abi", None),
                 )
-                if isinstance(inner_type, ll.VoidType):
+                if self._is_void_type(inner_type):
                     inner_type = self._int8
-                ret_type = ll.PointerType(inner_type)
+                ret_type = self._ptr_to(inner_type)
             elif getattr(func, "return_callable_storage_abi", None) is not None:
                 ret_type = self._llvm_type_for_callable_storage_abi(
                     func.return_type,
@@ -77,10 +75,10 @@ class FunctionCodegenMixin:
         param_types = []
         for i, param in enumerate(func.params):
             if i == 0 and is_method and binds_receiver and struct_type:
-                param_types.append(ll.PointerType(struct_type))
+                param_types.append(self._ptr_to(struct_type))
             elif param.type_hint and param.type_hint in self._class_types:
-                param_types.append(ll.PointerType(self._class_types[param.type_hint]))
-            elif isinstance(param.type, ll.Type):
+                param_types.append(self._ptr_to(self._class_types[param.type_hint]))
+            elif self._is_llvm_type(param.type):
                 param_types.append(param.type)
             elif param.type is not None:
                 if (
@@ -88,7 +86,7 @@ class FunctionCodegenMixin:
                     and isinstance(getattr(param.type, "inner", None), HirFuncType)
                     and getattr(param, "ref_inner_callable_abi", None) == "clean"
                 ):
-                    param_types.append(ll.PointerType(self._llvm_clean_callable_type(param.type.inner)))
+                    param_types.append(self._ptr_to(self._llvm_clean_callable_type(param.type.inner)))
                 elif (
                     isinstance(param.type, (HirRefType, HirCrefType))
                     and getattr(param, "ref_inner_callable_storage_abi", None) is not None
@@ -97,9 +95,9 @@ class FunctionCodegenMixin:
                         param.type.inner,
                         getattr(param, "ref_inner_callable_storage_abi", None),
                     )
-                    if isinstance(inner_type, ll.VoidType):
+                    if self._is_void_type(inner_type):
                         inner_type = self._int8
-                    param_types.append(ll.PointerType(inner_type))
+                    param_types.append(self._ptr_to(inner_type))
                 elif getattr(param, "callable_storage_abi", None) is not None:
                     param_types.append(
                         self._llvm_type_for_callable_storage_abi(
@@ -135,8 +133,8 @@ class FunctionCodegenMixin:
             else:
                 param_types.append(self._int64)
 
-        llvm_func_type = ll.FunctionType(ret_type, param_types)
-        llvm_func = ll.Function(self._llvm_module, llvm_func_type, func.name)
+        llvm_func_type = self._fn_type(ret_type, param_types)
+        llvm_func = self._create_function_from_type(func.name, llvm_func_type)
         for attr in sorted(getattr(func, "attributes", ())):
             llvm_func.attributes.add(attr)
         self._func_cache[func.name] = llvm_func
@@ -151,7 +149,7 @@ class FunctionCodegenMixin:
             return
 
         entry = llvm_func.append_basic_block("entry")
-        self._builder = ll.IRBuilder(entry)
+        self._builder = self._ir_builder_at(entry)
         self._var_cache = {}
         self._mir_var_cache = {}
         self._unsigned_values = set()
@@ -174,15 +172,15 @@ class FunctionCodegenMixin:
             self._translate_block(llvm_func, bb)
 
         if not entry.is_terminated:
-            self._builder = ll.IRBuilder(entry)
+            self._builder = self._ir_builder_at(entry)
             self._builder.ret_void()
 
-    def _translate_block(self, llvm_func: ll.Function, bb: MirBasicBlock):
+    def _translate_block(self, llvm_func, bb: MirBasicBlock):
         llvm_bb = self._block_cache.get(bb.label)
         if not llvm_bb:
             return
 
-        self._builder = ll.IRBuilder(llvm_bb)
+        self._builder = self._ir_builder_at(llvm_bb)
         landing_pad = getattr(self, "_current_landing_blocks", {}).get(bb.label)
         if landing_pad is not None and not llvm_bb.instructions:
             self._emit_landing_pad(landing_pad)
@@ -230,7 +228,7 @@ class FunctionCodegenMixin:
             callee = self._func_cache.get(callee_name) if isinstance(callee_name, str) else None
             if callee is None:
                 callee = self._llvm_module.globals.get(callee_name) if isinstance(callee_name, str) else None
-            if not isinstance(callee, ll.Function):
+            if not self._is_function_value(callee):
                 raise NameError(f"Unknown noreturn callee during LLVM codegen: {callee_name}")
             args_raw = instr.rhs.value if instr.rhs is not None and isinstance(instr.rhs.value, list) else []
             if args_raw:

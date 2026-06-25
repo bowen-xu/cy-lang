@@ -1317,16 +1317,13 @@ def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | No
             return "primitive_support summary JSON is missing array field: inline_primitive_support_source_leaks"
         if leaks:
             return "primitive_support summary JSON reports inline primitives with runtime support sources"
-        support_ir_path = summary.get("support_ir_path")
-        if not isinstance(support_ir_path, str) or not support_ir_path:
-            return "primitive_support summary JSON is missing support IR path"
-        support_ir_refs = summary.get("support_ir_inline_primitive_references")
-        if not isinstance(support_ir_refs, list) or not all(isinstance(symbol, str) for symbol in support_ir_refs):
-            return "primitive_support summary JSON is missing support IR inline primitive references"
-        if support_ir_refs != sorted(set(support_ir_refs)):
-            return "primitive_support support IR inline primitive references must be sorted and unique"
-        if support_ir_refs:
-            return "primitive_support summary JSON reports inline primitive references in support IR"
+        native_exports = summary.get("native_runtime_inline_primitive_exports")
+        if not isinstance(native_exports, list) or not all(isinstance(symbol, str) for symbol in native_exports):
+            return "primitive_support summary JSON is missing native runtime inline primitive exports"
+        if native_exports != sorted(set(native_exports)):
+            return "primitive_support native runtime inline primitive exports must be sorted and unique"
+        if native_exports:
+            return "primitive_support summary JSON reports inline primitives exported by native runtime"
         registry_sync = summary.get("generated_primitive_registry")
         if not isinstance(registry_sync, dict):
             return "primitive_support summary JSON is missing object field: generated_primitive_registry"
@@ -3485,6 +3482,7 @@ def build_fibonacci_command(
     ir_guard_opt: str,
     extra_ir_guard_opts: list[str],
     max_ratio: float | None,
+    cpp_exe: Path | None = None,
 ) -> list[str]:
     command = [
         sys.executable,
@@ -3500,6 +3498,8 @@ def build_fibonacci_command(
         command.append(f"--extra-ir-guard-opt={opt}")
     if max_ratio is not None:
         command.extend(["--max-ratio", str(max_ratio)])
+    if cpp_exe is not None:
+        command.extend(["--cpp-exe", str(cpp_exe)])
     return command
 
 
@@ -3676,18 +3676,8 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, Any]:
     }
 
 
-def inline_primitive_support_ir_references(support_ir: str, symbols: frozenset[str]) -> list[str]:
-    symbol_ref_re = llvm_global_name_reference_pattern(symbols)
-    if symbol_ref_re is None:
-        return []
-    seen: set[str] = set()
-    refs: list[str] = []
-    for match in symbol_ref_re.finditer(support_ir):
-        symbol = matched_llvm_global_name(match)
-        if symbol not in seen:
-            seen.add(symbol)
-            refs.append(symbol)
-    return sorted(refs)
+def native_runtime_inline_primitive_exports(runtime_symbols: dict[str, int], symbols: frozenset[str]) -> list[str]:
+    return sorted(set(runtime_symbols) & set(symbols))
 
 
 def generated_primitive_registry_summary(*, root: Path) -> dict[str, Any]:
@@ -3715,17 +3705,13 @@ def generated_primitive_registry_summary(*, root: Path) -> dict[str, Any]:
 
 
 def primitive_support_guard_summary() -> dict[str, Any]:
-    from cyc.grounding.grounded import is_supported_inline_primitive
-    from cyc.grounding.grounding_space import all_grounded_functions, support_sources
+    from cyc.grounding.grounding_space import support_sources
     from cyc.optimization import inline_primitive_symbols
-    from cyc.support import ensure_support_ir
+    from cyc.support_runtime_policy import inline_primitive_functions
+    from cyc.lljit_loader import load_lljit
 
     errors: list[str] = []
-    inline_primitives = [
-        grounded
-        for grounded in all_grounded_functions()
-        if is_supported_inline_primitive(grounded)
-    ]
+    inline_primitives = inline_primitive_functions()
     leaks = [
         {
             "symbol": grounded.c_symbol or grounded.name,
@@ -3735,11 +3721,12 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         if grounded.support_source
     ]
     symbols = inline_primitive_symbols()
-    support_ir_path = Path(ensure_support_ir())
-    support_ir_refs = inline_primitive_support_ir_references(
-        support_ir_path.read_text(encoding="utf-8"),
-        symbols,
-    )
+    native_runtime_exports: list[str] = []
+    try:
+        runtime_symbols = load_lljit().cy_support_runtime_symbols()
+        native_runtime_exports = native_runtime_inline_primitive_exports(runtime_symbols, symbols)
+    except Exception as exc:  # pragma: no cover - defensive summary detail
+        errors.append(f"native runtime symbol export check failed: {type(exc).__name__}: {exc}")
     try:
         registry_sync = generated_primitive_registry_summary(root=ROOT)
     except Exception as exc:  # pragma: no cover - defensive summary detail
@@ -3814,7 +3801,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         "passed": (
             bool(inline_primitives)
             and not leaks
-            and not support_ir_refs
+            and not native_runtime_exports
             and registry_sync["in_sync"]
             and lookup_index.get("passed") is True
             and mir_grounding.get("passed") is True
@@ -3827,8 +3814,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         "inline_primitive_symbol_count": len(inline_primitives),
         "runtime_support_sources": sorted(support_sources()),
         "inline_primitive_support_source_leaks": leaks,
-        "support_ir_path": str(support_ir_path),
-        "support_ir_inline_primitive_references": support_ir_refs,
+        "native_runtime_inline_primitive_exports": native_runtime_exports,
         "generated_primitive_registry": registry_sync,
         "primitive_grounding_lookup_index": lookup_index,
         "primitive_operator_mir_grounding": mir_grounding,
@@ -3911,7 +3897,10 @@ def primitive_numeric_opcode_fallback_guard_summary(*, root: Path = ROOT) -> dic
     if constant_marker in expressions_source:
         primitive_kind_constant_source = expressions_source.split(constant_marker, 1)[1].split("})", 1)[0]
     guard_call_index = expressions_source.find("if self._requires_inline_primitive_binop(expr):")
-    map_call_index = expressions_source.find("opcode=self._map_binop(expr.op)")
+    map_call_index = expressions_source.find(
+        "opcode=self._map_binop(expr.op)",
+        guard_call_index if guard_call_index >= 0 else 0,
+    )
     unary_guard_call_index = expressions_source.find("if self._requires_inline_primitive_unary(expr):")
     neg_opcode_index = expressions_source.find("opcode=Opcode.NEG")
     required_ops = (
@@ -4317,8 +4306,7 @@ def primitive_conversion_ir_summary(*, root: Path = ROOT) -> dict[str, Any]:
 
 
 def callable_storage_abi_guard_summary() -> dict[str, Any]:
-    import llvmlite.ir as ll
-
+    from cyc.codegen import ir as ll
     from cyc.codegen.callable_storage_meta import bind_storage_value_metadata_from_meta
     from cyc.codegen.callable_storage_meta import bind_tuple_metadata_from_meta
     from cyc.codegen.llvm_gen import LLVMCodeGen
@@ -17429,6 +17417,7 @@ def run_gate(
     extra_ir_guard_opts: list[str],
     max_ratio: float | None,
     cy_globs: list[str],
+    cpp_exe: Path | None = None,
 ) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="cy-compiler-runtime-gate-") as tmp:
         tmp_path = Path(tmp)
@@ -17455,6 +17444,7 @@ def run_gate(
                     ir_guard_opt=ir_guard_opt,
                     extra_ir_guard_opts=extra_ir_guard_opts,
                     max_ratio=max_ratio,
+                    cpp_exe=cpp_exe,
                 ),
                 fibonacci_summary,
                 cwd=root,
@@ -17510,6 +17500,15 @@ def main() -> int:
     )
     parser.add_argument("--max-ratio", type=float, default=1.25)
     parser.add_argument(
+        "--cpp-exe",
+        type=Path,
+        default=None,
+        help=(
+            "Optional prebuilt C++ fibonacci baseline executable passed through "
+            "to compare_fibonacci_perf.py."
+        ),
+    )
+    parser.add_argument(
         "--cy-glob",
         action="append",
         default=None,
@@ -17537,6 +17536,7 @@ def main() -> int:
         extra_ir_guard_opts=args.extra_ir_guard_opt or list(DEFAULT_EXTRA_IR_GUARD_OPTS),
         max_ratio=args.max_ratio,
         cy_globs=args.cy_glob or list(DEFAULT_CY_GLOBS),
+        cpp_exe=args.cpp_exe,
     )
     if args.summary_json is not None:
         args.summary_json.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,17 @@
+"""Target information shared by Cy code generation and backend adapters."""
+
+from __future__ import annotations
+
+from cyc.lljit_loader import load_lljit
+
+
+def default_triple() -> str:
+    """Return the host default LLVM target triple.
+
+    Use the native LLJIT backend so codegen does not import ``llvmlite.binding``
+    directly. Target discovery is a backend service now; callers should fail
+    early if the native backend cannot be loaded.
+    """
+
+    lljit = load_lljit()
+    return lljit.default_triple()

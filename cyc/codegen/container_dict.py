@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.codegen.callable_storage_meta import bind_dict_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_dict_value_metadata_from_meta
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
@@ -49,9 +47,9 @@ class DictContainerCodegenMixin:
             create = self._llvm_module.get_global("cy_dict_create")
             hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(meta.get("key_type"))
             dict_ptr = self._builder.call(create, [
-                ll.Constant(self._int64, self._abi_sizeof(key_type)),
-                ll.Constant(self._int64, self._abi_sizeof(value_type)),
-                ll.Constant(self._int64, self._hash_key_kind(meta.get("key_type"))),
+                self._const_i64(self._abi_sizeof(key_type)),
+                self._const_i64(self._abi_sizeof(value_type)),
+                self._const_i64(self._hash_key_kind(meta.get("key_type"))),
                 hash_fn,
                 eq_fn,
                 dtor_fn,
@@ -149,7 +147,7 @@ class DictContainerCodegenMixin:
             key_ptr = self._emit_temp_ptr(key, self._llvm_type(meta.get("key_type")), "dict_get_key")
             fn = self._llvm_module.get_global("cy_dict_get_ref")
             raw = self._builder.call(fn, [dict_ptr, key_ptr], name="dict_value_raw")
-            value_ptr_type = ll.PointerType(
+            value_ptr_type = self._ptr_to(
                 self._llvm_dict_value_type_from_meta(meta)
             )
             self._bind_dict_value_metadata_from_meta(instr.dest, meta)
@@ -161,7 +159,7 @@ class DictContainerCodegenMixin:
             idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get("index"))))
             fn = self._llvm_module.get_global("cy_dict_key_ref")
             raw = self._builder.call(fn, [dict_ptr, idx], name="dict_key_raw")
-            key_ptr_type = ll.PointerType(self._llvm_type(meta.get("key_type")))
+            key_ptr_type = self._ptr_to(self._llvm_type(meta.get("key_type")))
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, key_ptr_type, name=instr.dest.name.strip("%")))
             return True
 
@@ -170,7 +168,7 @@ class DictContainerCodegenMixin:
             idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get("index"))))
             fn = self._llvm_module.get_global("cy_dict_value_ref")
             raw = self._builder.call(fn, [dict_ptr, idx], name="dict_value_raw")
-            value_ptr_type = ll.PointerType(
+            value_ptr_type = self._ptr_to(
                 self._llvm_dict_value_type_from_meta(meta)
             )
             self._bind_dict_value_metadata_from_meta(instr.dest, meta)
@@ -222,11 +220,11 @@ class DictContainerCodegenMixin:
     def _bind_dict_metadata_from_meta(self, var, meta: dict) -> None:
         bind_dict_metadata_from_meta(var, meta)
 
-    def _emit_dict_set(self, dict_ptr: ll.Value, key: ll.Value, value: ll.Value, key_type: ll.Type, value_type: ll.Type) -> None:
+    def _emit_dict_set(self, dict_ptr, key, value, key_type, value_type) -> None:
         key_ptr = self._emit_temp_ptr(key, key_type, "dict_set_key")
         self._emit_dict_set_with_key_ptr(dict_ptr, key_ptr, value, value_type)
 
-    def _emit_dict_set_with_key_ptr(self, dict_ptr: ll.Value, key_ptr: ll.Value, value: ll.Value, value_type: ll.Type) -> None:
+    def _emit_dict_set_with_key_ptr(self, dict_ptr, key_ptr, value, value_type) -> None:
         value_ptr = self._emit_temp_ptr(value, value_type, "dict_set_value")
         fn = self._llvm_module.get_global("cy_dict_set")
         self._builder.call(fn, [dict_ptr, key_ptr, value_ptr])
@@ -240,7 +238,7 @@ class DictContainerCodegenMixin:
         ref_inner_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
-    ) -> ll.Type:
+    ):
         ref_child_abi = ref_inner_callable_storage_abi(callable_storage_abi)
         if isinstance(hir_type, HirFuncType) and (
             clean_callable
@@ -258,7 +256,7 @@ class DictContainerCodegenMixin:
                 )
             )
         ):
-            return ll.PointerType(self._llvm_clean_callable_type(hir_type.inner))
+            return self._ptr_to(self._llvm_clean_callable_type(hir_type.inner))
         if isinstance(hir_type, HirTupleType) and (
             tuple_elem_callable_abis is not None
             or tuple_elem_tuple_elem_callable_abis is not None
@@ -287,7 +285,7 @@ class DictContainerCodegenMixin:
             "tuple_elem_tuple_elem_callable_abis": meta.get("value_tuple_elem_tuple_elem_callable_abis"),
         }
 
-    def _llvm_dict_value_type_from_meta(self, meta: dict) -> ll.Type:
+    def _llvm_dict_value_type_from_meta(self, meta: dict):
         return self._llvm_dict_value_type(
             meta.get("value_type"),
             **self._dict_value_type_metadata(meta),
@@ -295,7 +293,7 @@ class DictContainerCodegenMixin:
 
     def _retain_dict_for_value_boundary(
         self,
-        dict_ptr: ll.Value,
+        dict_ptr,
         dict_type: HirDictType,
         source_var=None,
         *,
@@ -306,7 +304,7 @@ class DictContainerCodegenMixin:
         value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         if bool(getattr(source_var, "_dict_owned", False)):
             source_var._dict_moved = True
             return dict_ptr
@@ -354,7 +352,7 @@ class DictContainerCodegenMixin:
 
     def _emit_dict_copy_value(
         self,
-        dict_ptr: ll.Value,
+        dict_ptr,
         dict_type: HirDictType,
         name: str,
         *,
@@ -365,7 +363,7 @@ class DictContainerCodegenMixin:
         value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         projected = projected_dict_value_fields(callable_storage_abi)
         value_callable_abi = projected.get("value_callable_abi") or value_callable_abi
         value_list_elem_callable_abi = (
@@ -398,16 +396,16 @@ class DictContainerCodegenMixin:
         create = self._llvm_module.get_global("cy_dict_create")
         hash_fn, eq_fn, dtor_fn = self._hash_lifecycle_callbacks_for_type(dict_type.key)
         copied = self._builder.call(create, [
-            ll.Constant(self._int64, self._abi_sizeof(key_type)),
-            ll.Constant(self._int64, self._abi_sizeof(value_type)),
-            ll.Constant(self._int64, self._hash_key_kind(dict_type.key)),
+            self._const_i64(self._abi_sizeof(key_type)),
+            self._const_i64(self._abi_sizeof(value_type)),
+            self._const_i64(self._hash_key_kind(dict_type.key)),
             hash_fn,
             eq_fn,
             dtor_fn,
         ], name=name)
         length = self._builder.call(self._llvm_module.get_global("cy_dict_len"), [dict_ptr], name=f"{name}_len")
         idx_slot = self._builder.alloca(self._int64, name=f"{name}_idx")
-        self._builder.store(ll.Constant(self._int64, 0), idx_slot)
+        self._builder.store(self._const_i64(0), idx_slot)
 
         current_func = self._builder.function
         cond_block = current_func.append_basic_block(f"{name}_cond")
@@ -423,8 +421,8 @@ class DictContainerCodegenMixin:
         self._builder.position_at_end(body_block)
         key_raw = self._builder.call(self._llvm_module.get_global("cy_dict_key_ref"), [dict_ptr, idx], name=f"{name}_key_raw")
         value_raw = self._builder.call(self._llvm_module.get_global("cy_dict_value_ref"), [dict_ptr, idx], name=f"{name}_value_raw")
-        key_ptr = self._builder.bitcast(key_raw, ll.PointerType(key_type), name=f"{name}_key")
-        value_ptr = self._builder.bitcast(value_raw, ll.PointerType(value_type), name=f"{name}_value")
+        key_ptr = self._builder.bitcast(key_raw, self._ptr_to(key_type), name=f"{name}_key")
+        value_ptr = self._builder.bitcast(value_raw, self._ptr_to(value_type), name=f"{name}_value")
         key = self._builder.load(key_ptr, name=f"{name}_key_value")
         value = self._builder.load(value_ptr, name=f"{name}_value")
         key = self._retain_value_for_container_boundary(key, dict_type.key)
@@ -440,7 +438,7 @@ class DictContainerCodegenMixin:
             tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
         )
         self._emit_dict_set(copied, key, value, key_type, value_type)
-        next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")
+        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next_idx")
         self._builder.store(next_idx, idx_slot)
         self._builder.branch(cond_block)
 

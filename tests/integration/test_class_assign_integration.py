@@ -1,31 +1,14 @@
 import re
 import os
-import subprocess
-import tempfile
 import unittest
 
-from cyc.support import emit_object, jit_execute, link_exe, link_support_into_module
+from cyc.support import jit_execute, link_support_into_module
+from tests.integration.lljit_execution_helpers import run_linked_main_value
 from tests.integration.ref_model_helpers import compile_source, ir_block, ir_function
 
 
 def execute_linked_main_value(ir: str) -> int:
-    linked = link_support_into_module(ir)
-    linked = re.sub(r'define\s+i64\s+@(?:"main"|main)\(', 'define i64 @"cy_test_main"(', linked, count=1)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        obj_path = os.path.join(tmpdir, "case.o")
-        runner_path = os.path.join(tmpdir, "runner.cpp")
-        exe_path = os.path.join(tmpdir, "case")
-        emit_object(linked, obj_path)
-        with open(runner_path, "w") as f:
-            f.write(
-                '#include <cstdint>\n'
-                '#include <iostream>\n'
-                'extern "C" int64_t cy_test_main();\n'
-                'int main() { std::cout << cy_test_main(); return 0; }\n'
-            )
-        subprocess.run(["clang++", obj_path, runner_path, "-o", exe_path], check=True)
-        result = subprocess.run([exe_path], text=True, capture_output=True, check=True)
-    return int(result.stdout)
+    return run_linked_main_value(ir, module_name="class_assign_value")
 
 
 class ClassAssignIntegrationTests(unittest.TestCase):

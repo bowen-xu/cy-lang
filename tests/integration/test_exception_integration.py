@@ -1,45 +1,21 @@
 import unittest
 import os
 import re
-import subprocess
-import tempfile
 
 from cyc.compiler import CompileError
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirFunction, HirTry
-from cyc.support import emit_object, jit_execute, link_exe, link_support_into_module
+from cyc.support import jit_execute, link_support_into_module
+from tests.integration.lljit_execution_helpers import run_linked_main, run_linked_main_value
 from tests.integration.ref_model_helpers import compile_source, ir_block, ir_function
 
 
 def execute_linked_main(ir: str) -> int:
-    linked = link_support_into_module(ir)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        obj_path = os.path.join(tmpdir, "case.o")
-        exe_path = os.path.join(tmpdir, "case")
-        emit_object(linked, obj_path)
-        link_exe(obj_path, exe_path)
-        result = subprocess.run([exe_path], text=True, capture_output=True)
-    return result.returncode
+    return run_linked_main(ir, module_name="exception_main")
 
 
 def execute_linked_main_value(ir: str) -> int:
-    linked = link_support_into_module(ir)
-    linked = re.sub(r'define\s+i64\s+@(?:"main"|main)\(', 'define i64 @"cy_test_main"(', linked, count=1)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        obj_path = os.path.join(tmpdir, "case.o")
-        runner_path = os.path.join(tmpdir, "runner.cpp")
-        exe_path = os.path.join(tmpdir, "case")
-        emit_object(linked, obj_path)
-        with open(runner_path, "w") as f:
-            f.write(
-                '#include <cstdint>\n'
-                '#include <iostream>\n'
-                'extern "C" int64_t cy_test_main();\n'
-                'int main() { std::cout << cy_test_main(); return 0; }\n'
-            )
-        subprocess.run(["clang++", obj_path, runner_path, "-o", exe_path], check=True)
-        result = subprocess.run([exe_path], text=True, capture_output=True, check=True)
-    return int(result.stdout)
+    return run_linked_main_value(ir, module_name="exception_value")
 
 
 class ExceptionIntegrationTests(unittest.TestCase):
@@ -1070,8 +1046,10 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('%"throw_exc_obj_payload"', main_ir)
         self.assertIn('invoke void @"cy_throw"(i8* %', main_ir)
         self.assertIn('unwind label %"main_uncaught_landing"', main_ir)
-        self.assertIn("main_uncaught_trap:", main_ir)
-        self.assertIn('call void @"cy_end_catch"()', main_ir)
+        self.assertIn("main_uncaught_landing:", main_ir)
+        uncaught_block = ir_block(main_ir, "main_uncaught_trap")
+        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
         self.assertNotIn('call void @"cy_throw"(i8* null)', main_ir)
         self.assertIn('unreachable', main_ir)
         self.assertNotIn('ret i64 0', ir)
@@ -1090,8 +1068,10 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('%"throw_exc_obj_payload"', main_ir)
         self.assertIn('invoke void @"cy_throw"(i8* %', main_ir)
         self.assertIn('unwind label %"main_uncaught_landing"', main_ir)
-        self.assertIn("main_uncaught_trap:", main_ir)
-        self.assertIn('call void @"cy_end_catch"()', main_ir)
+        self.assertIn("main_uncaught_landing:", main_ir)
+        uncaught_block = ir_block(main_ir, "main_uncaught_trap")
+        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
         self.assertNotIn('call void @"cy_throw"(i8* null)', main_ir)
         self.assertIn('unreachable', main_ir)
         self.assertNotIn('ret i64 0', ir)
@@ -3085,7 +3065,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         self.assertEqual(execute_linked_main_value(ir), 29)
 
-    def test_uncaught_user_exception_except_binding_reraise_cleans_payload_before_trap(self):
+    def test_uncaught_user_exception_except_binding_reraise_cleans_payload_before_rethrow(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -3103,9 +3083,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        uncaught_ir = main_ir[main_ir.index("main_uncaught_trap:"):]
-        self.assertLess(uncaught_ir.index('call void @"MyError____del__"'), uncaught_ir.rindex('call void @"cy_panic_null_ref"()'))
-        self.assertIn('call void @"cy_dealloc"', uncaught_ir)
+        uncaught_block = ir_block(main_ir, "main_uncaught_trap")
+        done_block = ir_block(main_ir, "payload_cleanup_done")
+        self.assertIn('label %"payload_cleanup_MyError"', uncaught_block)
+        self.assertIn('call void @"cy_rethrow"', done_block)
+        self.assertIn('call void @"MyError____del__"', main_ir)
+        self.assertIn('call void @"cy_dealloc"', main_ir)
 
     def test_user_exception_payload_is_destroyed_after_except_body(self):
         module, ir = compile_source("""
@@ -3268,7 +3251,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('call void @"cy_dealloc"', main_ir)
         self.assertEqual(execute_linked_main_value(ir), 1)
 
-    def test_uncaught_user_exception_payload_is_destroyed_before_trap(self):
+    def test_uncaught_user_exception_payload_is_destroyed_before_rethrow(self):
         module, ir = compile_source("""
             class MyError(Exception):
                 def __init__(self, code: int64):
@@ -3283,7 +3266,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertLess(main_ir.index('call void @"MyError____del__"'), main_ir.rindex('call void @"cy_panic_null_ref"()'))
+        uncaught_block = ir_block(main_ir, "main_uncaught_trap")
+        done_block = ir_block(main_ir, "payload_cleanup_done")
+        self.assertIn('label %"payload_cleanup_MyError"', uncaught_block)
+        self.assertIn('call void @"cy_rethrow"', done_block)
+        self.assertIn('call void @"MyError____del__"', main_ir)
         self.assertIn('call void @"cy_dealloc"', main_ir)
 
     def test_try_except_as_name_is_scoped_to_except_body(self):
@@ -3341,8 +3328,10 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exception_cleanup", main_ir)
         self.assertIn('invoke i64 @"fail"()', main_ir)
         self.assertIn('unwind label %"main_uncaught_landing"', main_ir)
-        self.assertIn("main_uncaught_trap:", main_ir)
-        self.assertIn('call void @"cy_end_catch"()', main_ir)
+        self.assertIn("main_uncaught_landing:", main_ir)
+        uncaught_block = ir_block(main_ir, "main_uncaught_trap")
+        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
 
     def test_try_except_handles_builtin_exception_through_call_chain(self):
         module, ir = compile_source("""
@@ -4693,7 +4682,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", make_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
-    def test_uncaught_constructor_exception_in_main_lowers_to_trap_after_call(self):
+    def test_uncaught_constructor_exception_in_main_rethrows_to_safe_entry_after_call(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self):
@@ -4709,9 +4698,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke void @"Box____init__"({i64}* %"b_addr")', main_ir)
         self.assertIn('unwind label %"main_uncaught_landing"', main_ir)
         self.assertIn("main_uncaught_landing:", main_ir)
-        self.assertIn("main_uncaught_trap:", main_ir)
-        self.assertIn('call void @"cy_end_catch"()', main_ir)
-        self.assertIn('call void @"cy_panic_null_ref"()', main_ir)
+        uncaught_block = ir_block(main_ir, "main_uncaught_trap")
+        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
@@ -4906,7 +4895,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('ret i64 7'))
         self.assertEqual(execute_linked_main(ir), 7)
 
-    def test_raise_inside_except_without_outer_try_lowers_to_trap(self):
+    def test_raise_inside_except_without_outer_try_rethrows_to_safe_entry(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
@@ -4918,8 +4907,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         except_entry_ir = ir_block(main_ir, "zero_try_catch_0_ValueError")
-        self.assertIn('main_uncaught_trap:', main_ir)
-        self.assertIn('call void @"cy_panic_null_ref"()', main_ir)
+        uncaught_block = ir_block(main_ir, "main_uncaught_trap")
+        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
         self.assertIn("unreachable", main_ir)
         self.assertNotIn('br label %"zero_try_after"', except_entry_ir)
 
@@ -4960,7 +4950,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_bare_raise_inside_except_without_outer_try_lowers_to_trap(self):
+    def test_bare_raise_inside_except_without_outer_try_rethrows_to_safe_entry(self):
         module, ir = compile_source("""
             def main() -> int64:
                 try:
@@ -5538,7 +5528,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", inner_ir + del_ir)
         self.assertEqual(execute_linked_main(ir), 7)
 
-    def test_destructor_throw_during_active_unwind_terminates(self):
+    def test_destructor_throw_during_active_unwind_reports_uncaught_exception(self):
         module, ir = compile_source("""
             class Box:
                 def __del__(self):
@@ -5561,7 +5551,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn('invoke void @"Box____del__"', cleanup_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
-        self.assertLess(execute_linked_main(ir), 0)
+        with self.assertRaises(Exception) as raised:
+            execute_linked_main(ir)
+        self.assertEqual(raised.exception.__class__.__name__, "UncaughtJITExceptionError")
 
     def test_destructor_can_call_static_no_unwind_helper(self):
         module, ir = compile_source("""

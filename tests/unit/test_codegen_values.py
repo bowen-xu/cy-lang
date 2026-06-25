@@ -1,7 +1,7 @@
 import unittest
 
-import llvmlite.binding as llvm
-import llvmlite.ir as ll
+from cyc.lljit_loader import load_lljit
+from cyc.codegen import ir as ll
 
 from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
 from cyc.codegen.llvm_gen import LLVMCodeGen
@@ -14,6 +14,10 @@ from cyc.vref_abi import (
     VREF_WITNESS_LOOKUP_COUNT_SYMBOL,
     VREF_WITNESS_LOOKUP_INDEX_SYMBOL,
 )
+
+
+def _verify_ir(ir: str) -> None:
+    load_lljit().verify_ir(ir, module_name="test_codegen_values")
 
 
 class InlineConversionCodegen(InlineBuiltinCodegenMixin):
@@ -35,8 +39,7 @@ class CodegenValueTests(unittest.TestCase):
 
         self.assertIn(f'@"{VREF_WITNESS_LOOKUP_INDEX_SYMBOL}" = internal constant', ir)
         self.assertIn(f'@"{VREF_WITNESS_LOOKUP_COUNT_SYMBOL}" = internal constant i64 0', ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_inline_primitive_conversion_float_to_unsigned_uses_saturating_target_signedness(self):
         codegen = InlineConversionCodegen()
@@ -60,8 +63,7 @@ class CodegenValueTests(unittest.TestCase):
         self.assertIn('define i64 @"convert_float_to_uint64"', ir)
         self.assertIn("llvm.fptoui.sat.i64.f64", ir)
         self.assertNotIn("llvm.fptosi.sat.i64.f64", ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_inline_float_to_integer_saturating_intrinsics_cover_widths_and_float_types(self):
         cases = [
@@ -95,8 +97,7 @@ class CodegenValueTests(unittest.TestCase):
                         unexpected = f"llvm.fpto{'s' if target_unsigned else 'u'}i.sat.i{width}.{float_suffix}"
                         self.assertIn(expected, ir)
                         self.assertNotIn(unexpected, ir)
-                        parsed = llvm.parse_assembly(ir)
-                        parsed.verify()
+                        _verify_ir(ir)
 
     def test_float_to_unsigned_return_uses_saturating_fptoui(self):
         float64_type = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
@@ -120,8 +121,7 @@ class CodegenValueTests(unittest.TestCase):
 
         self.assertIn("llvm.fptoui.sat.i64.f64", ir)
         self.assertNotIn("llvm.fptosi.sat.i64.f64", ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_float_to_unsigned_store_uses_saturating_fptoui(self):
         float64_type = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
@@ -160,8 +160,7 @@ class CodegenValueTests(unittest.TestCase):
 
         self.assertIn("llvm.fptoui.sat.i64.f64", ir)
         self.assertNotIn("llvm.fptosi.sat.i64.f64", ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_float_to_unsigned_bitcast_uses_saturating_fptoui(self):
         float64_type = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
@@ -194,8 +193,7 @@ class CodegenValueTests(unittest.TestCase):
 
         self.assertIn("llvm.fptoui.sat.i64.f64", ir)
         self.assertNotIn("llvm.fptosi.sat.i64.f64", ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_type_object_owned_result_destroy_opcode_calls_runtime_helper(self):
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -217,8 +215,7 @@ class CodegenValueTests(unittest.TestCase):
 
         self.assertIn('declare void @"cy_type_object_owned_result_destroy"', ir)
         self.assertIn('call void @"cy_type_object_owned_result_destroy"', ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_type_object_result_layout_lookup_scans_layout_index(self):
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -274,8 +271,7 @@ class CodegenValueTests(unittest.TestCase):
         self.assertIn("type_object_result_layout_actual_type_id", ir)
         self.assertIn("type_object_result_layout_match", ir)
         self.assertIn("call void @\"cy_panic_null_ref\"()", ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_type_object_owned_result_field_opcode_extracts_header_fields(self):
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -319,8 +315,7 @@ class CodegenValueTests(unittest.TestCase):
         self.assertIn("type_object_owned_result_actual_type_id_ptr", ir)
         self.assertIn("type_object_owned_result_data_ptr", ir)
         self.assertIn("type_object_owned_result_layout_ptr", ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_type_object_owned_result_vref_opcode_builds_view_from_header(self):
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -354,8 +349,7 @@ class CodegenValueTests(unittest.TestCase):
         self.assertIn("vref_witness_lookup_actual_match", ir)
         self.assertIn("__cy_vtable_Dog_as_Target", ir)
         self.assertIn("bad_type_object_owned_result_vref", ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
     def test_type_object_constructor_call_can_return_owned_result(self):
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -446,8 +440,7 @@ class CodegenValueTests(unittest.TestCase):
         self.assertIn("type_object_owned_ctor_scratch_tag", ir)
         self.assertIn("type_object_ctor_box_fn", ir)
         self.assertNotIn("type_object_ctor_variant_data", ir)
-        parsed = llvm.parse_assembly(ir)
-        parsed.verify()
+        _verify_ir(ir)
 
 
 if __name__ == "__main__":

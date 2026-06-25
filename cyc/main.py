@@ -8,17 +8,20 @@ JIT, and object emission live in ``cyc.support``. See
 
 Usage:
     python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
-    python -m cyc.main build [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy> [-o output]
+    python -m cyc.main build [-O0|-O1|-O2|-O3] [--emit executable|object|static-archive|shared-library] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy> [-o output]
     python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main lljit-status [--json] [--enforce-complete] [--producer-plan] [--producer-plan-top-files N] [--linker-details]
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -556,6 +559,142 @@ def _usage_error(message: str) -> None:
     sys.exit(1)
 
 
+def show_lljit_status(
+    *,
+    json_output: bool = False,
+    enforce_complete: bool = False,
+    producer_plan: bool = False,
+    producer_plan_top_files: int = 10,
+    linker_details: bool = False,
+) -> int:
+    """Print the current Cy LLJIT migration status and return a process code."""
+
+    from tools.audit_cy_lljit_backend import (
+        cy_lljit_migration_status_dict,
+        format_producer_ir_migration_plan,
+        producer_ir_migration_plan_dict,
+        scan_producer_ir_surface,
+    )
+
+    root = Path(PROJECT_ROOT)
+    status = cy_lljit_migration_status_dict(root)
+    if json_output:
+        print(json.dumps(status, indent=2, sort_keys=True))
+    else:
+        _print_lljit_status_summary(status)
+        if linker_details:
+            print()
+            _print_lljit_linker_details(status)
+        if producer_plan:
+            print()
+            print(
+                format_producer_ir_migration_plan(
+                    producer_ir_migration_plan_dict(scan_producer_ir_surface(root), root=root),
+                    top_files=producer_plan_top_files,
+                )
+            )
+    if enforce_complete and not bool(status["completion"]["complete"]):
+        return 1
+    return 0
+
+
+def _print_lljit_status_summary(status: dict) -> None:
+    completion = status["completion"]
+    gates = status["gates"]
+    print("Cy LLJIT migration status")
+    print(f"complete: {str(bool(completion['complete'])).lower()}")
+    progress = completion.get("progress")
+    if isinstance(progress, dict):
+        completed = progress.get("completed", 0)
+        total = progress.get("total", 0)
+        percent = progress.get("percent", 0.0)
+        print(f"verified progress: {completed}/{total} gates ({percent}%)")
+    print("gates:")
+    for name in sorted(gates):
+        print(f"  {name}: {str(bool(gates[name])).lower()}")
+    gaps = completion.get("remaining_major_gaps", ())
+    print("remaining major gaps:")
+    if gaps:
+        for gap in gaps:
+            print(f"  - {gap}")
+    else:
+        print("  none")
+    blockers = completion.get("blockers", ())
+    if blockers:
+        print("blockers:")
+        for blocker in blockers:
+            gap = blocker.get("gap", "unknown")
+            message = blocker.get("message", "")
+            hint = blocker.get("diagnostic_hint", "")
+            print(f"  - {gap}: {message}")
+            if hint:
+                print(f"    hint: {hint}")
+
+
+def _print_lljit_linker_details(status: dict) -> None:
+    """Print the native final-artifact linker probe details."""
+
+    capabilities = status.get("capabilities", {})
+    linker_capabilities = (
+        ("executable", capabilities.get("build_executable_linker")),
+        ("shared-library", capabilities.get("build_shared_library_linker")),
+    )
+    print("in-process linker details:")
+    for label, capability in linker_capabilities:
+        if not isinstance(capability, dict):
+            print(f"  {label}: unavailable (missing capability report)")
+            continue
+        print(f"  {label}:")
+        print(f"    available: {str(bool(capability.get('available', False))).lower()}")
+        print(
+            "    strict_no_external_linker: "
+            f"{str(bool(capability.get('strict_no_external_linker', True))).lower()}"
+        )
+        missing = capability.get("missing", ())
+        if missing:
+            print(f"    missing: {', '.join(str(item) for item in missing)}")
+        message = capability.get("message", "")
+        if message:
+            print(f"    message: {message}")
+        details = capability.get("details", {})
+        if isinstance(details, dict) and details:
+            print("    probe:")
+            for key in _LLJIT_LINKER_DETAIL_KEYS:
+                if key not in details:
+                    continue
+                value = details[key]
+                if value in (None, ""):
+                    continue
+                print(f"      {key}: {_format_status_detail(value)}")
+        hint = capability.get("diagnostic_hint", "")
+        if hint:
+            print(f"    hint: {hint}")
+
+
+_LLJIT_LINKER_DETAIL_KEYS = (
+    "lld_config_found",
+    "lld_headers_found",
+    "lld_link_libraries_found",
+    "macho_lld_linker_found",
+    "lld_root",
+    "lld_include_dir",
+    "lld_common_library",
+    "lld_macho_library",
+    "darwin_arch",
+    "macos_sysroot",
+    "macos_min_version",
+    "support_runtime_archive_found",
+    "support_runtime_archive_path",
+    "support_runtime_archive_count",
+)
+
+
+def _format_status_detail(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
 def run_file(
     filepath: str,
     *,
@@ -598,7 +737,7 @@ def run_file(
         linked_ir = link_support_into_module(
             ir_str,
             dependency_ir_modules=_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
-            linkable_interface_abi_ir_modules=dependency_source_import_abi_irs,
+            interface_abi_materialization_ir_modules=dependency_source_import_abi_irs,
             interface_abi_ir_modules=_read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI"),
             opt_level=opt_level,
             profiler=profiler,
@@ -655,16 +794,16 @@ def emit_ir(
             typeflow_return_gate=typeflow_return_gate,
         )
         abi_only_irs = _read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI")
-        linkable_abi_irs = [
+        interface_abi_materialization_irs = [
             *dependency_object_abi_irs,
             *dependency_source_artifacts.interface_abi_irs,
             *dependency_source_import_abi_irs,
         ]
-        if opt_level or dependency_irs or linkable_abi_irs or abi_only_irs:
+        if opt_level or dependency_irs or interface_abi_materialization_irs or abi_only_irs:
             ir_str = link_support_into_module(
                 ir_str,
                 dependency_ir_modules=dependency_irs,
-                linkable_interface_abi_ir_modules=linkable_abi_irs,
+                interface_abi_materialization_ir_modules=interface_abi_materialization_irs,
                 interface_abi_ir_modules=abi_only_irs,
                 opt_level=opt_level,
                 profiler=profiler,
@@ -681,6 +820,7 @@ def build_file(
     filepath: str,
     output: str | None = None,
     *,
+    emit: str = "executable",
     opt_level: int = 0,
     profile_config=None,
     link_inputs: LinkInputPaths | None = None,
@@ -688,7 +828,7 @@ def build_file(
 ) -> None:
     from cyc.compiler import CompileError
     from cyc.profiler import create_compiler_profiler
-    from cyc.support import compile_to_exe
+    from cyc.support import compile_to_exe, compile_to_object, compile_to_shared_library, compile_to_static_archive
 
     profiler = create_compiler_profiler(
         command="build",
@@ -697,7 +837,24 @@ def build_file(
         config=profile_config,
     )
     try:
+        if emit not in {"executable", "object", "static-archive", "shared-library"}:
+            raise ValueError(f"invalid build emit kind: {emit}")
         link_inputs = link_inputs or LinkInputPaths()
+        final_linker_capability = None
+        if emit == "executable":
+            from cyc.build_backend import require_in_process_linker
+
+            final_linker_capability = require_in_process_linker(
+                profiler=profiler,
+                context="cy build executable generation",
+            )
+        elif emit == "shared-library":
+            from cyc.build_backend import require_in_process_shared_library_linker
+
+            final_linker_capability = require_in_process_shared_library_linker(
+                profiler=profiler,
+                context="cy build shared-library generation",
+            )
         from cyc.compiler import compile_file
 
         dependency_source_import_artifacts = _dependency_source_import_artifacts(
@@ -725,27 +882,68 @@ def build_file(
             *dependency_source_artifacts.object_paths,
             *dependency_source_import_artifacts.object_paths,
         )
-        exe = compile_to_exe(
-            filepath,
-            output,
-            main_ir=ir_str,
-            dependency_ir_modules=_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
-            linkable_interface_abi_ir_modules=[
-                *_dependency_object_abi_irs(link_inputs),
-                *dependency_source_artifacts.interface_abi_irs,
-                *dependency_source_import_artifacts.interface_abi_irs,
-            ],
-            interface_abi_ir_modules=_read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI"),
-            dependency_object_paths=dependency_object_paths,
-            opt_level=opt_level,
-            profiler=profiler,
-        )
+        dependency_ir_modules = _read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
+        interface_abi_materialization_ir_modules = [
+            *_dependency_object_abi_irs(link_inputs),
+            *dependency_source_artifacts.interface_abi_irs,
+            *dependency_source_import_artifacts.interface_abi_irs,
+        ]
+        interface_abi_ir_modules = _read_ir_inputs(link_inputs.interface_abi_ir_paths, label="interface ABI")
+        if emit == "executable":
+            artifact = compile_to_exe(
+                filepath,
+                output,
+                main_ir=ir_str,
+                dependency_ir_modules=dependency_ir_modules,
+                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                interface_abi_ir_modules=interface_abi_ir_modules,
+                dependency_object_paths=dependency_object_paths,
+                opt_level=opt_level,
+                profiler=profiler,
+                linker_capability=final_linker_capability,
+            )
+        elif emit == "object":
+            artifact = compile_to_object(
+                filepath,
+                output,
+                main_ir=ir_str,
+                dependency_ir_modules=dependency_ir_modules,
+                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                interface_abi_ir_modules=interface_abi_ir_modules,
+                opt_level=opt_level,
+                profiler=profiler,
+            )
+        elif emit == "static-archive":
+            artifact = compile_to_static_archive(
+                filepath,
+                output,
+                main_ir=ir_str,
+                dependency_ir_modules=dependency_ir_modules,
+                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                interface_abi_ir_modules=interface_abi_ir_modules,
+                dependency_object_paths=dependency_object_paths,
+                opt_level=opt_level,
+                profiler=profiler,
+            )
+        else:
+            artifact = compile_to_shared_library(
+                filepath,
+                output,
+                main_ir=ir_str,
+                dependency_ir_modules=dependency_ir_modules,
+                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                interface_abi_ir_modules=interface_abi_ir_modules,
+                dependency_object_paths=dependency_object_paths,
+                opt_level=opt_level,
+                profiler=profiler,
+                linker_capability=final_linker_capability,
+            )
     except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
         print(str(e), file=sys.stderr)
         sys.exit(1)
     profiler.finish()
-    print(f"Built: {exe}")
+    print(f"Built: {artifact}")
 
 
 def main() -> None:
@@ -781,6 +979,21 @@ def main() -> None:
     if command == "build" and len(sys.argv) >= 3:
         args, options = _parse_common_args(sys.argv[2:])
         output = None
+        emit = "executable"
+        if "--emit" in args:
+            idx = args.index("--emit")
+            if idx + 1 >= len(args):
+                _usage_error("build --emit expects executable, object, static-archive, or shared-library")
+            emit = args[idx + 1]
+            args = args[:idx] + args[idx + 2:]
+        else:
+            for idx, arg in enumerate(args):
+                if arg.startswith("--emit="):
+                    emit = arg.split("=", 1)[1]
+                    args = args[:idx] + args[idx + 1:]
+                    break
+        if emit not in {"executable", "object", "static-archive", "shared-library"}:
+            _usage_error("build --emit expects executable, object, static-archive, or shared-library")
         if "-o" in args:
             idx = args.index("-o")
             if idx + 1 >= len(args):
@@ -792,12 +1005,59 @@ def main() -> None:
         build_file(
             args[0],
             output,
+            emit=emit,
             opt_level=options.opt_level,
             profile_config=options.profile_config,
             link_inputs=options.link_inputs,
             typeflow_return_gate=options.typeflow_return_gate,
         )
         return
+    if command == "lljit-status":
+        args = sys.argv[2:]
+        json_output = False
+        enforce_complete = False
+        producer_plan = False
+        producer_plan_top_files = 10
+        linker_details = False
+        i = 0
+        while i < len(args):
+            arg = args[i]
+            if arg == "--json":
+                json_output = True
+            elif arg == "--enforce-complete":
+                enforce_complete = True
+            elif arg == "--producer-plan":
+                producer_plan = True
+            elif arg == "--linker-details":
+                linker_details = True
+            elif arg == "--producer-plan-top-files":
+                i += 1
+                if i >= len(args):
+                    _usage_error("--producer-plan-top-files expects an integer")
+                try:
+                    producer_plan_top_files = int(args[i])
+                except ValueError:
+                    _usage_error("--producer-plan-top-files expects an integer")
+            elif arg.startswith("--producer-plan-top-files="):
+                try:
+                    producer_plan_top_files = int(arg.split("=", 1)[1])
+                except ValueError:
+                    _usage_error("--producer-plan-top-files expects an integer")
+            else:
+                _usage_error(
+                    "lljit-status expects only --json, --enforce-complete, "
+                    "--producer-plan, --producer-plan-top-files, and --linker-details"
+                )
+            i += 1
+        sys.exit(
+            show_lljit_status(
+                json_output=json_output,
+                enforce_complete=enforce_complete,
+                producer_plan=producer_plan,
+                producer_plan_top_files=producer_plan_top_files,
+                linker_details=linker_details,
+            )
+        )
 
     print(f"Unknown command: {command}")
     print(__doc__)

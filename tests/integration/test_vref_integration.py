@@ -1,25 +1,16 @@
-import os
-import subprocess
-import tempfile
 import unittest
 
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirReturn, HirVrefType
 from cyc.compiler import CompileError
 from cyc.hir.class_layout import class_base_field_offset, is_interface_only_class
-from cyc.support import emit_object, execute_linked_ir, jit_execute, link_exe, link_support_into_module, reset_jit_state
+from cyc.support import execute_linked_ir, jit_execute, link_support_into_module, reset_jit_state
+from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
 from tests.integration.ref_model_helpers import compile_source, function, ir_block, ir_function
 
 
 def execute_linked_main_returncode(ir: str) -> int:
-    linked = link_support_into_module(ir)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        obj_path = os.path.join(tmpdir, "case.o")
-        exe_path = os.path.join(tmpdir, "case")
-        emit_object(linked, obj_path)
-        link_exe(obj_path, exe_path)
-        result = subprocess.run([exe_path], text=True, capture_output=True)
-    return result.returncode
+    return run_linked_main_result_isolated(ir, module_name="vref_integration").returncode
 
 
 def class_decl(module, name: str) -> HirClass:
@@ -1038,8 +1029,10 @@ class VrefIntegrationTests(unittest.TestCase):
         main_ir = ir[ir.index('define i64 @"main"'):]
         cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
         self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
-        self.assertIn("cy_list_free", cleanup_ir)
-        self.assertLess(cleanup_ir.index("cy_type_object_owned_result_destroy"), cleanup_ir.index("cy_list_free"))
+        self.assertLess(cleanup_ir.index("cy_type_object_owned_result_destroy"), cleanup_ir.index("cy_rethrow"))
+        ctor_ir = ir_function(ir, "Dog____init__")
+        self.assertIn("cy_list_free", ctor_ir)
+        self.assertLess(ctor_ir.index("cy_list_free"), ctor_ir.index("cy_throw"))
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         linked = link_support_into_module(ir)
@@ -1087,7 +1080,10 @@ class VrefIntegrationTests(unittest.TestCase):
         handle_ir = ir_function(ir, "handle")
         cleanup_ir = ir_block(handle_ir, "call_exception_cleanup")
         self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
-        self.assertIn("cy_list_free", cleanup_ir)
+        self.assertLess(cleanup_ir.index("cy_type_object_owned_result_destroy"), cleanup_ir.index("cy_rethrow"))
+        ctor_ir = ir_function(ir, "Dog____init__")
+        self.assertIn("cy_list_free", ctor_ir)
+        self.assertLess(ctor_ir.index("cy_list_free"), ctor_ir.index("cy_throw"))
         self.assertIn('call void @"MyError____del__"', handle_ir)
         self.assertNotIn("__cy_legacy_exc_state", handle_ir)
         self.assertNotIn("call_exc_flag", handle_ir)
@@ -3597,8 +3593,8 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertRegex(
             ir,
             r'@"__cy_vtable_Impl_as_Parser__Item_int64_clean_slots" = internal constant \[2 x i8\*\] '
-            r'\[i8\* bitcast .*"__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov1".*, '
-            r'i8\* bitcast .*"__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2"',
+            r'\[i8\* bitcast .*"__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov1[^"]*".*, '
+            r'i8\* bitcast .*"__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2[^"]*"',
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "associated_interface_overload"), 42)

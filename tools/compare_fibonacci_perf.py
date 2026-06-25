@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import re
 import statistics
@@ -53,6 +54,19 @@ def _reported_time(output: str) -> float:
 
 def _samples(cmd: list[str], runs: int) -> list[float]:
     return [_reported_time(_run(cmd)) for _ in range(runs)]
+
+
+def resolve_cpp_baseline_exe(cpp_exe: Path | None) -> Path:
+    env_path = os.environ.get("CY_FIBONACCI_CPP_EXE")
+    selected = cpp_exe or (Path(env_path) if env_path else ROOT / "fibonacci_cpp")
+    if not selected.is_absolute():
+        selected = ROOT / selected
+    if not selected.is_file():
+        raise FileNotFoundError(
+            f"C++ fibonacci baseline executable not found: {selected}. "
+            "Build it outside this benchmark script and pass --cpp-exe, or set CY_FIBONACCI_CPP_EXE."
+        )
+    return selected
 
 
 def ratio_limit_violation(ratio: float, max_ratio: float | None) -> str | None:
@@ -436,6 +450,15 @@ def main() -> int:
         help="Fail if the best reported Cy time divided by the best reported C++ time exceeds this value.",
     )
     parser.add_argument(
+        "--cpp-exe",
+        type=Path,
+        default=None,
+        help=(
+            "Path to a prebuilt C++ fibonacci baseline executable. Defaults to "
+            "CY_FIBONACCI_CPP_EXE or ./fibonacci_cpp. This script does not invoke clang++."
+        ),
+    )
+    parser.add_argument(
         "--summary-json",
         type=Path,
         default=None,
@@ -457,11 +480,12 @@ def main() -> int:
         skip_native_guard=args.skip_native_guard,
     )
 
-    with tempfile.TemporaryDirectory(prefix="cy-fibonacci-") as tmp:
-        cpp_exe = Path(tmp) / "fibonacci"
-        _run(["clang++", "-O2", "fibonacci.cpp", "-o", str(cpp_exe)])
-        cpp = _samples([str(cpp_exe)], args.runs)
-        cy = _samples(["./cy", "run", args.cy_opt, "fibonacci.cy"], args.runs)
+    try:
+        cpp_exe = resolve_cpp_baseline_exe(args.cpp_exe)
+    except FileNotFoundError as exc:
+        raise SystemExit(str(exc)) from exc
+    cpp = _samples([str(cpp_exe)], args.runs)
+    cy = _samples(["./cy", "run", args.cy_opt, "fibonacci.cy"], args.runs)
 
     cpp_best = min(cpp)
     cy_best = min(cy)

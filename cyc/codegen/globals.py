@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.hir.nodes import HirFuncType, HirTupleType
 from cyc.mir.ir import MirGlobalVar
 
@@ -51,14 +49,14 @@ class GlobalCodegenMixin:
             )
         else:
             llvm_type = self._llvm_type(global_var.type)
-        if isinstance(llvm_type, ll.VoidType):
+        if self._is_void_type(llvm_type):
             raise TypeError(f"Cannot declare global variable {global_var.name} with void type")
-        storage = ll.GlobalVariable(self._llvm_module, llvm_type, name=name)
+        storage = self._global_variable(name, llvm_type)
         if global_var.is_external_declaration:
             storage.linkage = "external"
         else:
             storage.linkage = "internal"
-            storage.initializer = ll.Constant(llvm_type, None)
+            storage.initializer = self._null(llvm_type)
         self._var_cache[global_var.symbol] = storage
 
     def _declare_global_vars(self, global_vars: list[MirGlobalVar]) -> None:

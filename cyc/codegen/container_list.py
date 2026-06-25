@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
 from cyc.codegen.callable_storage_meta import bind_list_element_metadata_from_meta
@@ -56,7 +54,7 @@ class ListContainerCodegenMixin:
             llvm_elem_type = self._llvm_list_elem_type_from_meta(meta)
             create = self._llvm_module.get_global("cy_list_create")
             list_ptr = self._builder.call(create, [
-                ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
+                self._const_i64(self._abi_sizeof(llvm_elem_type)),
             ], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, list_ptr)
             self._bind_list_metadata_from_meta(instr.dest, meta)
@@ -157,9 +155,7 @@ class ListContainerCodegenMixin:
             idx = self._coerce_index_to_i64(self._get_operand(MirOperand(kind="var", value=meta.get("index"))))
             fn = self._llvm_module.get_global("cy_list_get_ref")
             raw = self._builder.call(fn, [list_ptr, idx], name="list_elem_raw")
-            elem_ptr_type = ll.PointerType(
-                self._llvm_list_elem_type_from_meta(meta)
-            )
+            elem_ptr_type = self._ptr_to(self._llvm_list_elem_type_from_meta(meta))
             self._bind_list_element_metadata_from_meta(instr.dest, meta)
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, elem_ptr_type, name=instr.dest.name.strip("%")))
             return True
@@ -188,7 +184,7 @@ class ListContainerCodegenMixin:
             llvm_elem_type = self._llvm_list_elem_type_from_meta(meta)
             create = self._llvm_module.get_global("cy_list_create")
             result = self._builder.call(create, [
-                ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)),
+                self._const_i64(self._abi_sizeof(llvm_elem_type)),
             ], name=instr.dest.name.strip("%"))
             get_fn = self._llvm_module.get_global("cy_list_get_ref")
             len_fn = self._llvm_module.get_global("cy_list_len")
@@ -327,16 +323,17 @@ class ListContainerCodegenMixin:
                     elem_dict_value_tuple_elem_dict_value_callable_abis=meta.get("elem_dict_value_tuple_elem_dict_value_callable_abis"),
                 )
                 replacement = replacement_clone
-            if replacement.type != ll.PointerType(self._int8):
-                replacement = self._builder.bitcast(replacement, ll.PointerType(self._int8), name="list_slice_repl")
+            i8_ptr = self._ptr_to(self._int8)
+            if replacement.type != i8_ptr:
+                replacement = self._builder.bitcast(replacement, i8_ptr, name="list_slice_repl")
             args.append(replacement)
             fn = self._llvm_module.get_global("cy_list_set_slice")
             self._builder.call(fn, args)
             if replacement_clone is not None:
                 free_fn = self._llvm_module.get_global("cy_list_free")
                 raw_clone = replacement_clone
-                if raw_clone.type != ll.PointerType(self._int8):
-                    raw_clone = self._builder.bitcast(raw_clone, ll.PointerType(self._int8), name="list_slice_repl_retain_raw")
+                if raw_clone.type != i8_ptr:
+                    raw_clone = self._builder.bitcast(raw_clone, i8_ptr, name="list_slice_repl_retain_raw")
                 self._builder.call(free_fn, [raw_clone])
             return True
 
@@ -366,17 +363,17 @@ class ListContainerCodegenMixin:
 
     def _slice_flag_i1(self, value, name: str):
         if isinstance(value, bool):
-            return ll.Constant(self._int1, int(value))
+            return self._const_i1(value)
         flag = self._get_operand(MirOperand(kind="var", value=value))
         if flag.type == self._int1:
             return flag
-        return self._builder.icmp_unsigned("!=", flag, ll.Constant(flag.type, 0), name=name)
+        return self._builder.icmp_unsigned("!=", flag, self._const(flag.type, 0), name=name)
 
     def _slice_flag_i64(self, value, name: str):
         flag = self._slice_flag_i1(value, name)
         return self._builder.zext(flag, self._int64, name=f"{name}_i64")
 
-    def _emit_list_append(self, list_ptr: ll.Value, value: ll.Value, elem_type: ll.Type) -> None:
+    def _emit_list_append(self, list_ptr, value, elem_type) -> None:
         erased = self._emit_temp_ptr(value, elem_type, "list_append_elem")
         fn = self._llvm_module.get_global("cy_list_append")
         self._builder.call(fn, [list_ptr, erased])
@@ -390,7 +387,7 @@ class ListContainerCodegenMixin:
         ref_inner_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
-    ) -> ll.Type:
+    ):
         ref_child_abi = ref_inner_callable_storage_abi(callable_storage_abi)
         if isinstance(hir_type, HirFuncType) and (
             clean_callable
@@ -408,7 +405,7 @@ class ListContainerCodegenMixin:
                 )
             )
         ):
-            return ll.PointerType(self._llvm_clean_callable_type(hir_type.inner))
+            return self._ptr_to(self._llvm_clean_callable_type(hir_type.inner))
         if isinstance(hir_type, HirTupleType) and (
             tuple_elem_callable_abis is not None
             or tuple_elem_tuple_elem_callable_abis is not None
@@ -437,7 +434,7 @@ class ListContainerCodegenMixin:
             "tuple_elem_tuple_elem_callable_abis": meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
         }
 
-    def _llvm_list_elem_type_from_meta(self, meta: dict) -> ll.Type:
+    def _llvm_list_elem_type_from_meta(self, meta: dict):
         return self._llvm_list_elem_type(
             meta.get("elem_type"),
             **self._list_element_type_metadata(meta),
@@ -445,7 +442,7 @@ class ListContainerCodegenMixin:
 
     def _retain_value_for_container_boundary(
         self,
-        value: ll.Value,
+        value,
         hir_type,
         source_var=None,
         *,
@@ -462,7 +459,7 @@ class ListContainerCodegenMixin:
         dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         callable_storage_abi = callable_storage_abi or getattr(source_var, "callable_storage_abi", None)
         projected = with_projected_callable_storage_fields(
             {"callable_storage_abi": callable_storage_abi}
@@ -646,12 +643,12 @@ class ListContainerCodegenMixin:
 
     def _retain_array_for_value_boundary(
         self,
-        value: ll.Value,
+        value,
         array_type: HirArrayType,
         source_var=None,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> ll.Value:
+    ):
         size = getattr(array_type, "size", None)
         if size == "..." or size is None:
             raise TypeError(f"Cannot copy array value without concrete size: {array_type}")
@@ -661,7 +658,7 @@ class ListContainerCodegenMixin:
         llvm_array_type = self._llvm_type_for_callable_storage_abi(array_type, callable_storage_abi) if callable_storage_abi is not None else self._llvm_type(array_type)
         if getattr(getattr(value, "type", None), "pointee", None) == llvm_array_type:
             value = self._builder.load(value, name="array_retain_load")
-        result = ll.Constant(llvm_array_type, None)
+        result = self._null(llvm_array_type)
         for index in range(int(size)):
             element = self._builder.extract_value(value, index, name=f"array_retain_elem_{index}")
             retained = self._retain_value_for_container_boundary(
@@ -685,7 +682,7 @@ class ListContainerCodegenMixin:
 
     def _retain_list_for_value_boundary(
         self,
-        list_ptr: ll.Value,
+        list_ptr,
         list_type: HirListType,
         source_var=None,
         *,
@@ -702,7 +699,7 @@ class ListContainerCodegenMixin:
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         if bool(getattr(source_var, "_list_owned", False)):
             source_var._list_moved = True
             return list_ptr
@@ -780,7 +777,7 @@ class ListContainerCodegenMixin:
 
     def _emit_list_copy_value(
         self,
-        list_ptr: ll.Value,
+        list_ptr,
         list_type: HirListType,
         name: str,
         *,
@@ -797,7 +794,7 @@ class ListContainerCodegenMixin:
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         projected = projected_list_element_fields(callable_storage_abi)
         elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
         elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
@@ -855,7 +852,7 @@ class ListContainerCodegenMixin:
 
     def _retain_list_elements_in_place(
         self,
-        list_ptr: ll.Value,
+        list_ptr,
         elem_hir_type,
         name: str,
         *,
@@ -945,7 +942,7 @@ class ListContainerCodegenMixin:
 
     def _clone_list_with_retained_values(
         self,
-        list_ptr: ll.Value,
+        list_ptr,
         elem_hir_type,
         name: str,
         *,
@@ -962,7 +959,7 @@ class ListContainerCodegenMixin:
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         projected = projected_list_element_fields(callable_storage_abi)
         elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
         elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
@@ -1009,7 +1006,7 @@ class ListContainerCodegenMixin:
         )
         create = self._llvm_module.get_global("cy_list_create")
         clone = self._builder.call(create, [
-            ll.Constant(self._int64, self._abi_sizeof(elem_type)),
+            self._const_i64(self._abi_sizeof(elem_type)),
         ], name=name)
         len_fn = self._llvm_module.get_global("cy_list_len")
         get_fn = self._llvm_module.get_global("cy_list_get_ref")
@@ -1040,8 +1037,8 @@ class ListContainerCodegenMixin:
 
     def _emit_list_retain_loop(
         self,
-        list_ptr: ll.Value,
-        length: ll.Value,
+        list_ptr,
+        length,
         get_fn,
         elem_hir_type,
         elem_type,
@@ -1066,7 +1063,7 @@ class ListContainerCodegenMixin:
         body_block = current_func.append_basic_block(f"{name}_body")
         done_block = current_func.append_basic_block(f"{name}_done")
         idx_slot = self._builder.alloca(self._int64, name=f"{name}_idx")
-        self._builder.store(ll.Constant(self._int64, 0), idx_slot)
+        self._builder.store(self._const_i64(0), idx_slot)
         self._builder.branch(cond_block)
 
         self._builder.position_at_end(cond_block)
@@ -1076,7 +1073,7 @@ class ListContainerCodegenMixin:
 
         self._builder.position_at_end(body_block)
         raw = self._builder.call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
-        elem_ptr = self._builder.bitcast(raw, ll.PointerType(elem_type), name=f"{name}_elem")
+        elem_ptr = self._builder.bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
         elem = self._builder.load(elem_ptr, name=f"{name}_value")
         retained = self._retain_value_for_container_boundary(
             elem,
@@ -1096,7 +1093,7 @@ class ListContainerCodegenMixin:
             dict_value_tuple_elem_dict_value_callable_abis=dict_value_tuple_elem_dict_value_callable_abis,
         )
         self._builder.store(retained, elem_ptr)
-        next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")
+        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next_idx")
         self._builder.store(next_idx, idx_slot)
         self._builder.branch(cond_block)
 
@@ -1104,9 +1101,9 @@ class ListContainerCodegenMixin:
 
     def _emit_list_clone_loop(
         self,
-        clone: ll.Value,
-        source: ll.Value,
-        length: ll.Value,
+        clone,
+        source,
+        length,
         get_fn,
         elem_hir_type,
         elem_type,
@@ -1131,7 +1128,7 @@ class ListContainerCodegenMixin:
         body_block = current_func.append_basic_block(f"{name}_body")
         done_block = current_func.append_basic_block(f"{name}_done")
         idx_slot = self._builder.alloca(self._int64, name=f"{name}_idx")
-        self._builder.store(ll.Constant(self._int64, 0), idx_slot)
+        self._builder.store(self._const_i64(0), idx_slot)
         self._builder.branch(cond_block)
 
         self._builder.position_at_end(cond_block)
@@ -1141,7 +1138,7 @@ class ListContainerCodegenMixin:
 
         self._builder.position_at_end(body_block)
         raw = self._builder.call(get_fn, [source, idx], name=f"{name}_elem_raw")
-        elem_ptr = self._builder.bitcast(raw, ll.PointerType(elem_type), name=f"{name}_elem")
+        elem_ptr = self._builder.bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
         elem = self._builder.load(elem_ptr, name=f"{name}_value")
         retained = self._retain_value_for_container_boundary(
             elem,
@@ -1161,7 +1158,7 @@ class ListContainerCodegenMixin:
             dict_value_tuple_elem_dict_value_callable_abis=dict_value_tuple_elem_dict_value_callable_abis,
         )
         self._emit_list_append(clone, retained, elem_type)
-        next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")
+        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next_idx")
         self._builder.store(next_idx, idx_slot)
         self._builder.branch(cond_block)
 

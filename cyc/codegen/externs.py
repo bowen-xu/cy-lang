@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.eh_abi import (
     EH_BEGIN_CATCH_SYMBOL,
     EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL,
@@ -25,17 +23,20 @@ from cyc.vref_abi import (
 class ExternDeclCodegenMixin:
     """Declare C/runtime functions used by generated LLVM IR."""
 
+    def _declare_runtime_function(self, name: str, ret_type, arg_types=()):
+        return self._create_function(name, ret_type, arg_types)
+
     def _llvm_type_name(self, name: str):
         mapping = {
             "int8": self._int8,
             "uint8": self._int8,
-            "int16": ll.IntType(16),
-            "uint16": ll.IntType(16),
+            "int16": self._int16,
+            "uint16": self._int16,
             "int32": self._int32,
             "uint32": self._int32,
             "int64": self._int64,
             "uint64": self._int64,
-            "float32": ll.FloatType(),
+            "float32": self._float,
             "float64": self._double,
             "bool": self._int1,
             "str": self._str_type,
@@ -45,127 +46,102 @@ class ExternDeclCodegenMixin:
         return mapping.get(name, self._int64)
 
     def _declare_externs(self) -> None:
-        self._str_llvm_type = ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
+        self._str_llvm_type = self._struct_type([self._ptr_to(self._int8), self._int64])
         for grounded in all_grounded_functions():
             if is_supported_inline_primitive(grounded):
                 continue
-            ll.Function(
-                self._llvm_module,
-                ll.FunctionType(
-                    self._llvm_type_name(grounded.return_type),
-                    [self._llvm_type_name(t) for t in grounded.params],
-                ),
+            self._declare_runtime_function(
                 grounded.c_symbol or grounded.name,
+                self._llvm_type_name(grounded.return_type),
+                [self._llvm_type_name(t) for t in grounded.params],
             )
         self._declare_memory_externs()
         self._declare_list_externs()
         self._declare_dict_externs()
         self._declare_set_externs()
         self._declare_eh_externs()
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, []), "cy_panic_null_ref")
+        self._declare_runtime_function("cy_panic_null_ref", self._void)
 
     def _declare_memory_externs(self) -> None:
-        ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int64), [self._int64]), "malloc")
-        ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int8), [self._int64, self._int64]), "cy_alloc")
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_dealloc")
-        ll.Function(
-            self._llvm_module,
-            ll.FunctionType(
-                ll.PointerType(self._int8),
-                [
-                    ll.PointerType(self._type_object_owned_result_type),
-                    ll.PointerType(self._type_object_result_layout_descriptor_type),
-                ],
-            ),
+        i8_ptr = self._ptr_to(self._int8)
+        self._declare_runtime_function("malloc", self._ptr_to(self._int64), [self._int64])
+        self._declare_runtime_function("cy_alloc", i8_ptr, [self._int64, self._int64])
+        self._declare_runtime_function("cy_dealloc", self._void, [i8_ptr])
+        self._declare_runtime_function(
             TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL,
+            i8_ptr,
+            [
+                self._ptr_to(self._type_object_owned_result_type),
+                self._ptr_to(self._type_object_result_layout_descriptor_type),
+            ],
         )
-        ll.Function(
-            self._llvm_module,
-            ll.FunctionType(self._void, [ll.PointerType(self._type_object_owned_result_type)]),
+        self._declare_runtime_function(
             TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL,
+            self._void,
+            [self._ptr_to(self._type_object_owned_result_type)],
         )
 
     def _declare_list_externs(self) -> None:
-        ll.Function(self._llvm_module, ll.FunctionType(ll.PointerType(self._int8), [self._int64]), "cy_list_create")
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, [ll.PointerType(self._int8)]), "cy_list_free")
-        ll.Function(
-            self._llvm_module,
-            ll.FunctionType(self._void, [ll.PointerType(self._int8), ll.PointerType(self._int8)]),
-            "cy_list_append",
-        )
-        ll.Function(
-            self._llvm_module,
-            ll.FunctionType(ll.PointerType(self._int8), [ll.PointerType(self._int8), self._int64]),
-            "cy_list_get_ref",
-        )
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [ll.PointerType(self._int8)]), "cy_list_len")
-        ll.Function(
-            self._llvm_module,
-            ll.FunctionType(
-                ll.PointerType(self._int8),
-                [
-                    ll.PointerType(self._int8),
-                    self._int64,
-                    self._int64,
-                    self._int64,
-                    self._int64,
-                    self._int64,
-                ],
-            ),
+        i8_ptr = self._ptr_to(self._int8)
+        self._declare_runtime_function("cy_list_create", i8_ptr, [self._int64])
+        self._declare_runtime_function("cy_list_free", self._void, [i8_ptr])
+        self._declare_runtime_function("cy_list_append", self._void, [i8_ptr, i8_ptr])
+        self._declare_runtime_function("cy_list_get_ref", i8_ptr, [i8_ptr, self._int64])
+        self._declare_runtime_function("cy_list_len", self._int64, [i8_ptr])
+        self._declare_runtime_function(
             "cy_list_slice",
+            i8_ptr,
+            [i8_ptr, self._int64, self._int64, self._int64, self._int64, self._int64],
         )
-        ll.Function(
-            self._llvm_module,
-            ll.FunctionType(
-                self._void,
-                [
-                    ll.PointerType(self._int8),
-                    self._int64,
-                    self._int64,
-                    self._int64,
-                    self._int64,
-                    self._int64,
-                    ll.PointerType(self._int8),
-                ],
-            ),
+        self._declare_runtime_function(
             "cy_list_set_slice",
+            self._void,
+            [i8_ptr, self._int64, self._int64, self._int64, self._int64, self._int64, i8_ptr],
         )
 
     def _declare_dict_externs(self) -> None:
-        i8_ptr = ll.PointerType(self._int8)
-        hash_fn = ll.PointerType(ll.FunctionType(self._int64, [i8_ptr]))
-        eq_fn = ll.PointerType(ll.FunctionType(self._int64, [i8_ptr, i8_ptr]))
-        dtor_fn = ll.PointerType(ll.FunctionType(self._void, [i8_ptr]))
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [self._int64, self._int64, self._int64, hash_fn, eq_fn, dtor_fn]), "cy_dict_create")
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), "cy_dict_free")
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr, i8_ptr, i8_ptr]), "cy_dict_set")
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, i8_ptr]), "cy_dict_get_ref")
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, self._int64]), "cy_dict_key_ref")
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, self._int64]), "cy_dict_value_ref")
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_dict_contains")
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_dict_remove")
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), "cy_dict_len")
+        i8_ptr = self._ptr_to(self._int8)
+        hash_fn = self._fn_ptr_type(self._int64, [i8_ptr])
+        eq_fn = self._fn_ptr_type(self._int64, [i8_ptr, i8_ptr])
+        dtor_fn = self._fn_ptr_type(self._void, [i8_ptr])
+        self._declare_runtime_function(
+            "cy_dict_create",
+            i8_ptr,
+            [self._int64, self._int64, self._int64, hash_fn, eq_fn, dtor_fn],
+        )
+        self._declare_runtime_function("cy_dict_free", self._void, [i8_ptr])
+        self._declare_runtime_function("cy_dict_set", self._void, [i8_ptr, i8_ptr, i8_ptr])
+        self._declare_runtime_function("cy_dict_get_ref", i8_ptr, [i8_ptr, i8_ptr])
+        self._declare_runtime_function("cy_dict_key_ref", i8_ptr, [i8_ptr, self._int64])
+        self._declare_runtime_function("cy_dict_value_ref", i8_ptr, [i8_ptr, self._int64])
+        self._declare_runtime_function("cy_dict_contains", self._int64, [i8_ptr, i8_ptr])
+        self._declare_runtime_function("cy_dict_remove", self._int64, [i8_ptr, i8_ptr])
+        self._declare_runtime_function("cy_dict_len", self._int64, [i8_ptr])
 
     def _declare_set_externs(self) -> None:
-        i8_ptr = ll.PointerType(self._int8)
-        hash_fn = ll.PointerType(ll.FunctionType(self._int64, [i8_ptr]))
-        eq_fn = ll.PointerType(ll.FunctionType(self._int64, [i8_ptr, i8_ptr]))
-        dtor_fn = ll.PointerType(ll.FunctionType(self._void, [i8_ptr]))
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [self._int64, self._int64, hash_fn, eq_fn, dtor_fn]), "cy_set_create")
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), "cy_set_free")
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr, i8_ptr]), "cy_set_add")
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr, self._int64]), "cy_set_elem_ref")
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_set_contains")
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr, i8_ptr]), "cy_set_remove")
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), "cy_set_len")
+        i8_ptr = self._ptr_to(self._int8)
+        hash_fn = self._fn_ptr_type(self._int64, [i8_ptr])
+        eq_fn = self._fn_ptr_type(self._int64, [i8_ptr, i8_ptr])
+        dtor_fn = self._fn_ptr_type(self._void, [i8_ptr])
+        self._declare_runtime_function(
+            "cy_set_create",
+            i8_ptr,
+            [self._int64, self._int64, hash_fn, eq_fn, dtor_fn],
+        )
+        self._declare_runtime_function("cy_set_free", self._void, [i8_ptr])
+        self._declare_runtime_function("cy_set_add", self._void, [i8_ptr, i8_ptr])
+        self._declare_runtime_function("cy_set_elem_ref", i8_ptr, [i8_ptr, self._int64])
+        self._declare_runtime_function("cy_set_contains", self._int64, [i8_ptr, i8_ptr])
+        self._declare_runtime_function("cy_set_remove", self._int64, [i8_ptr, i8_ptr])
+        self._declare_runtime_function("cy_set_len", self._int64, [i8_ptr])
 
     def _declare_eh_externs(self) -> None:
-        i8_ptr = ll.PointerType(self._int8)
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), EH_THROW_SYMBOL)
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, [i8_ptr]), EH_RETHROW_SYMBOL)
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr]), EH_BEGIN_CATCH_SYMBOL)
-        ll.Function(self._llvm_module, ll.FunctionType(self._void, []), EH_END_CATCH_SYMBOL)
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL)
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr]), EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL)
-        ll.Function(self._llvm_module, ll.FunctionType(self._int64, [i8_ptr]), EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL)
-        ll.Function(self._llvm_module, ll.FunctionType(i8_ptr, [i8_ptr]), EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL)
+        i8_ptr = self._ptr_to(self._int8)
+        self._declare_runtime_function(EH_THROW_SYMBOL, self._void, [i8_ptr])
+        self._declare_runtime_function(EH_RETHROW_SYMBOL, self._void, [i8_ptr])
+        self._declare_runtime_function(EH_BEGIN_CATCH_SYMBOL, i8_ptr, [i8_ptr])
+        self._declare_runtime_function(EH_END_CATCH_SYMBOL, self._void)
+        self._declare_runtime_function(EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL, self._int64, [i8_ptr])
+        self._declare_runtime_function(EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL, i8_ptr, [i8_ptr])
+        self._declare_runtime_function(EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL, self._int64, [i8_ptr])
+        self._declare_runtime_function(EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL, i8_ptr, [i8_ptr])

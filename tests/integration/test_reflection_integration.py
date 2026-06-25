@@ -182,14 +182,14 @@ entry:
         linked = link_support_into_module(main_ir, interface_abi_ir_modules=[dependency_ir])
         self.assertEqual(jit_execute(linked, "abi_only_static_type_object_entries"), -1)
 
-    def test_support_link_materializes_linkable_sidecar_static_type_object_entries(self):
+    def test_support_link_materializes_sidecar_static_type_object_entries_without_linking_body(self):
         main_ir, dependency_ir = self._dependency_static_type_object_ir()
         linked = link_support_into_module(
             main_ir,
-            linkable_interface_abi_ir_modules=[dependency_ir],
+            interface_abi_materialization_ir_modules=[dependency_ir],
         )
 
-        self.assertIn('declare i64 @B__version(i64)', linked)
+        self.assertNotIn("define i64 @B__version(i64", linked)
         self.assertIn('{ i64, ptr } { i64 202, ptr @B__version }', linked)
         self.assertIn('i64 2, ptr @__cy_type_object_static_witness_Versioned_version_0_entries', linked)
 

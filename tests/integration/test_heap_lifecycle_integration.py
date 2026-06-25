@@ -1,22 +1,13 @@
-import os
-import subprocess
-import tempfile
 import unittest
 
 from cyc.hir.modules import ModuleLoadError
-from cyc.support import emit_object, jit_execute, link_exe, link_support_into_module
+from cyc.support import jit_execute, link_support_into_module
+from tests.integration.lljit_execution_helpers import run_linked_main
 from tests.integration.ref_model_helpers import compile_source, ir_block
 
 
 def execute_linked_main(ir: str) -> int:
-    linked = link_support_into_module(ir)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        obj_path = os.path.join(tmpdir, "case.o")
-        exe_path = os.path.join(tmpdir, "case")
-        emit_object(linked, obj_path)
-        link_exe(obj_path, exe_path)
-        result = subprocess.run([exe_path], text=True, capture_output=True)
-    return result.returncode
+    return run_linked_main(ir, module_name="heap_lifecycle_main")
 
 
 class HeapLifecycleIntegrationTests(unittest.TestCase):

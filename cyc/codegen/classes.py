@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.hir.class_layout import class_inheritance_chain, ordered_class_field_names, ordered_class_field_types
 from cyc.hir.nodes import HirFuncType, HirTupleType
 
@@ -22,9 +20,9 @@ class ClassTypeCodegenMixin:
 
         if not field_types:
             field_types = [self._int64]
-        self._class_types[cls.name] = ll.LiteralStructType(field_types)
+        self._class_types[cls.name] = self._struct_type(field_types)
 
-    def _llvm_class_field_type(self, cls, field_name: str, field_type) -> ll.Type:
+    def _llvm_class_field_type(self, cls, field_name: str, field_type):
         storage_abi = self._class_field_clean_storage_abi(cls, field_name)
         if storage_abi is not None:
             return self._llvm_type_for_callable_storage_abi(field_type, storage_abi)

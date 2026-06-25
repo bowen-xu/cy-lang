@@ -3,10 +3,10 @@ import os
 import re
 import tempfile
 import textwrap
-import subprocess
 
-import llvmlite.binding as llvm
-import llvmlite.ir as ll
+from cyc.lljit_loader import load_lljit
+from cyc.target_info import default_triple
+from cyc.codegen import ir as ll
 
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.compiler import CompileError, compile_file
@@ -21,7 +21,8 @@ from cyc.eh_abi import (
     EH_THROW_SYMBOL,
 )
 from cyc.grounding.grounding_space import support_sources
-from cyc.support import emit_object, link_exe, link_support_into_module
+from cyc.support import link_support_into_module
+from tests.integration.lljit_execution_helpers import run_linked_main_result
 from cyc.hir.nodes import (
     HirFuncType,
     HirFunction,
@@ -73,6 +74,18 @@ def ir_function(ir: str, name: str) -> str:
         start = line_end + 1
 
 
+class _VerifiedIR:
+    def __init__(self, ir: str):
+        self._ir = ir
+
+    def verify(self) -> None:
+        load_lljit().verify_ir(self._ir, module_name="test_codegen_eh")
+
+
+def _parse_ir(ir: str) -> _VerifiedIR:
+    return _VerifiedIR(ir)
+
+
 class CodegenEHTests(unittest.TestCase):
     def test_static_varargs_instance_with_try_except_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -111,14 +124,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -170,14 +178,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -222,14 +225,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", generic_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -274,14 +272,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", duck_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -326,14 +319,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", union_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -371,14 +359,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -430,14 +413,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -476,14 +454,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", add_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -538,14 +511,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", make_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -594,14 +562,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dict_free"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -652,14 +615,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dict_free"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -708,14 +666,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -763,14 +716,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dict_free"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -822,14 +770,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -876,14 +819,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", choose_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -964,7 +902,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call i64 @"inc"(i64 %".2")', thunk_ir)
         self.assertNotIn("__cy_legacy_exc_state", thunk_ir)
         self.assertNotIn("call_exc_flag", thunk_ir)
-        llvm.parse_assembly(str(codegen._llvm_module)).verify()
+        _parse_ir(str(codegen._llvm_module)).verify()
 
     def test_clean_callable_thunk_rejects_legacy_explicit_target(self):
         codegen = LLVMCodeGen("clean_callable_thunk_legacy_target")
@@ -1140,7 +1078,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertEqual(str(value.type), str(codegen._llvm_clean_callable_type(callable_type)))
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', str(codegen._llvm_module))
         self.assertNotIn(str(codegen._llvm_legacy_exception_state_param_type()), str(value.type))
-        llvm.parse_assembly(str(codegen._llvm_module)).verify()
+        _parse_ir(str(codegen._llvm_module)).verify()
 
     def test_callable_storage_abi_function_ptr_value_uses_clean_thunk_type(self):
         codegen = LLVMCodeGen("callable_storage_abi_function_ptr_value")
@@ -1177,7 +1115,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertEqual(str(value.type), str(codegen._llvm_clean_callable_type(callable_type)))
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', str(codegen._llvm_module))
         self.assertNotIn(str(codegen._llvm_legacy_exception_state_param_type()), str(value.type))
-        llvm.parse_assembly(str(codegen._llvm_module)).verify()
+        _parse_ir(str(codegen._llvm_module)).verify()
 
     def test_clean_callable_indirect_call_omits_exception_state_arg(self):
         codegen = LLVMCodeGen("clean_callable_indirect_call")
@@ -1213,7 +1151,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn(str(codegen._llvm_legacy_exception_state_param_type()), caller_ir)
         self.assertNotIn("__cy_legacy_exc_state", caller_ir)
         self.assertNotIn("call_exc_flag", caller_ir)
-        llvm.parse_assembly(str(codegen._llvm_module)).verify()
+        _parse_ir(str(codegen._llvm_module)).verify()
 
     def test_legacy_callable_indirect_call_is_rejected_before_codegen(self):
         codegen = LLVMCodeGen("legacy_callable_indirect_call_rejected")
@@ -1267,7 +1205,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('resume {i8*, i32}', ir)
         self.assertIn('personality i32 (i32, i32, i64, i8*, i8*)* @"__cy_personality_v0"', ir)
 
-        parsed = llvm.parse_assembly(ir)
+        parsed = _parse_ir(ir)
         parsed.verify()
 
     def test_indirect_invoke_function_pointer_ir_verifies(self):
@@ -1314,7 +1252,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertIn('define i64 @"caller"(i64 ()* %"fn") personality', ir)
         self.assertIn('invoke i64 %"fn"()', ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_landingpad_catch_clause_emits_typeinfo_symbol(self):
         may_throw = MirFunction(name="may_throw", return_type=None)
@@ -1347,7 +1285,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertIn('@"__cy_typeinfo_ValueError" = external global i8', ir)
         self.assertIn('catch i8* @"__cy_typeinfo_ValueError"', ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_throw_terminator_emits_throw_invoke_to_landingpad(self):
         caller = MirFunction(
@@ -1375,7 +1313,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertIn(f'invoke void @"{EH_THROW_SYMBOL}"', ir)
         self.assertIn('landingpad {i8*, i32}', ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_explicit_state_mir_does_not_add_personality(self):
         main = MirFunction(
@@ -1584,12 +1522,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         grow_ir = ir_function(ir, "grow")
         make_ir = ir_function(ir, "make_values")
@@ -1600,7 +1533,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", grow_ir)
         self.assertNotIn("call_exc_flag", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 34)
 
     def test_trivial_set_parameter_and_return_use_zero_cost_signature(self):
@@ -1624,12 +1557,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         grow_ir = ir_function(ir, "grow")
         make_ir = ir_function(ir, "make_values")
@@ -1640,7 +1568,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", grow_ir)
         self.assertNotIn("call_exc_flag", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 34)
 
     def test_trivial_dict_parameter_and_return_use_zero_cost_signature(self):
@@ -1664,12 +1592,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         grow_ir = ir_function(ir, "grow")
         make_ir = ir_function(ir, "make_values")
@@ -1680,7 +1603,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", grow_ir)
         self.assertNotIn("call_exc_flag", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 34)
 
     def test_constructor_call_to_container_helper_that_directly_raises_uses_zero_cost(self):
@@ -1745,14 +1668,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", ctor_ir)
             self.assertNotIn("call_exc_flag", make_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -1819,14 +1737,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", ctor_ir)
             self.assertNotIn("call_exc_flag", make_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -1865,14 +1778,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -1914,14 +1822,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
             self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -1965,14 +1868,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -2003,12 +1901,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             dep_ir = ir_function(ir, "fail")
             run_ir = ir_function(ir, "run")
@@ -2021,7 +1914,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", dep_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -2055,12 +1948,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
@@ -2076,7 +1964,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -2103,12 +1991,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn('invoke i64 @"Box____add__"', run_ir)
@@ -2118,7 +2001,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -2145,12 +2028,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn('invoke i64 @"Box__use"', run_ir)
@@ -2160,7 +2038,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -2190,12 +2068,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
@@ -2211,7 +2084,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -2253,14 +2126,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', ctor_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -2310,14 +2178,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -2479,14 +2342,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', main_ir)
             self.assertIn('call void @"cy_end_catch"()', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -2554,7 +2412,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', fini_ir)
         self.assertNotIn("__cy_legacy_exc_state", fini_ir)
         self.assertNotIn("call_exc_flag", fini_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_unrelated_generic_class_does_not_disable_module_lifecycle_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -2711,14 +2569,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -2768,14 +2621,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -2821,14 +2669,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -2877,14 +2720,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"()', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -2928,14 +2766,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define void @"Box____assign__"', assign_ir)
             self.assertNotIn("__cy_legacy_exc_state", assign_ir)
             self.assertNotIn("call_exc_flag", assign_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3092,14 +2925,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"callable_code" = extractvalue {i64 (i8*, i64)*, i8*}', box_run_ir)
             self.assertIn('call i64 %"callable_code"(i8* %"callable_env", i64 41)', box_run_ir)
             self.assertNotIn("__cy_legacy_exc_state", box_run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3154,14 +2982,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3222,14 +3045,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3284,14 +3102,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3347,14 +3160,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dict_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3413,14 +3221,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", get_handlers_ir)
             self.assertIn('define void @"Box____init__"({i8*, i8*}* %"self", i8* %"funcs", i8* %"handlers")', box_init_ir)
             self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3475,14 +3278,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", get_funcs_ir)
             self.assertIn('define i8* @"Box__get_handlers"({i8*, i8*}* %"self")', get_handlers_ir)
             self.assertNotIn("__cy_legacy_exc_state", get_handlers_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3550,14 +3348,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3624,14 +3417,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3686,14 +3474,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", get_funcs_ir)
             self.assertIn('define i8* @"Box__get_handlers"({i8*, i8*}* %"self")', get_handlers_ir)
             self.assertNotIn("__cy_legacy_exc_state", get_handlers_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3754,14 +3537,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"convert"()', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 41)
 
@@ -3818,14 +3596,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", box_init_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_inc_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3880,14 +3653,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Holder____init__"({{i8*, {i8**, i8**, i64, i64}*}}* %"self", {i8*, {i8**, i8**, i64, i64}*} %"item")', holder_init_ir)
             self.assertNotIn("__cy_legacy_exc_state", holder_init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -3942,14 +3710,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", init_ir)
             self.assertIn('define void @"Holder____init__"({{{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}}}* %"self", {{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}} %"items")', holder_init_ir)
             self.assertNotIn("__cy_legacy_exc_state", holder_init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -4008,14 +3771,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -4074,14 +3832,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define void @"__cy_module_fini"()', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -4143,14 +3896,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -4213,14 +3961,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -4291,14 +4034,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', fini_ir)
             self.assertIn('call void @"cy_dict_free"', fini_ir)
             self.assertNotIn("__cy_legacy_exc_state", fini_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -4360,14 +4098,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", get_list_ir)
             self.assertIn('define i8* @"Holder__get_dict_items"({i8*, i8*}* %"self")', get_dict_ir)
             self.assertNotIn("__cy_legacy_exc_state", get_dict_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -4580,7 +4313,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('legacy_call_exception:', init_ir)
         self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("entry_exc_state", init_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_main_local_try_with_clean_function_module_global_initializer_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -4665,7 +4398,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("resume {i8*, i32}", cleanup_ir)
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_main_local_try_with_class_global_constructor_arg_exception_rolls_back_prior_global(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -4723,7 +4456,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("resume {i8*, i32}", cleanup_ir)
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_main_local_try_with_clean_class_global_assign_initializer_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -4764,7 +4497,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"Box____assign__"', init_ir)
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_main_local_try_with_class_global_assign_arg_exception_rolls_back_prior_global(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -4831,7 +4564,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("resume {i8*, i32}", cleanup_ir)
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("call_exc_flag", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_main_local_try_with_container_leaf_class_global_assign_initializer_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -4949,7 +4682,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', init_ir)
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_main_local_try_with_clean_class_global_assign_uses_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5026,7 +4759,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', init_ir)
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_main_local_try_with_clean_module_global_initializer_uses_cleanup_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5092,7 +4825,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', init_ir)
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_main_local_try_with_imported_legacy_module_global_initializer_uses_bridge(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5154,7 +4887,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', init_ir)
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("entry_exc_state", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_callable_parameter_without_dynamic_call_uses_zero_cost_signature(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5201,7 +4934,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", inc_ir)
         self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("call_exc_flag", make_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_forwarded_callable_parameter_preserves_clean_callable_abi(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5245,14 +4978,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", forward_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5297,14 +5025,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", forward_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5343,7 +5066,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", dec_ir)
         self.assertNotIn("__cy_legacy_exc_state", choose_ir)
         self.assertNotIn("call_exc_flag", choose_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_local_callable_variable_uses_clean_indirect_invoke_in_try(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5368,12 +5091,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         fail_ir = ir_function(ir, "fail")
         apply_ir = ir_function(ir, "apply")
@@ -5386,7 +5104,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", fail_ir)
         self.assertNotIn("__cy_legacy_exc_state", apply_ir)
         self.assertNotIn("call_exc_flag", apply_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_callable_field_storage_uses_clean_callable_abi(self):
@@ -5435,14 +5153,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5491,14 +5204,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5549,14 +5257,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5591,12 +5294,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_fail")
         ctor_ir = ir_function(ir, "Box____init__")
@@ -5621,7 +5319,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", make_ir)
         self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
         self.assertNotIn("call_exc_flag", ctor_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_callable_field_returned_from_method_preserves_clean_callable_abi(self):
@@ -5676,14 +5374,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", get_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5721,7 +5414,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", get_ir)
         self.assertNotIn("__cy_legacy_exc_state", use_ir)
         self.assertNotIn("call_exc_flag", use_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_inherited_class_value_call_result_can_feed_by_value_param(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -5753,19 +5446,14 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
             make_ir = ir_function(ir, "make")
             use_ir = ir_function(ir, "use__class_item_Child")
             self.assertIn('define {i64, i64} @"make"', make_ir)
             self.assertIn('define i64 @"use__class_item_Child"({i64, i64}* %"item"', use_ir)
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 83)
 
@@ -5820,14 +5508,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", get_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5875,14 +5558,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", nested_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5933,14 +5611,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"caller"()', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", caller_ir)
             self.assertNotIn("call_exc_flag", caller_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -5988,7 +5661,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
             self.assertNotIn("legacy_call_exception", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_zero_cost_caller_uses_clean_callable_value_exception_state(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -6032,14 +5705,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
             self.assertNotIn("legacy_call_exception", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6084,14 +5752,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
             self.assertNotIn("legacy_call_exception", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6135,14 +5798,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
             self.assertNotIn("legacy_call_exception", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6198,14 +5856,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
             self.assertNotIn("legacy_call_exception", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6263,14 +5916,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
             self.assertNotIn("legacy_call_exception", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6319,14 +5967,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_finally_cleanup:', consume_ir)
             self.assertNotIn('%"legacy_call_flag', consume_ir)
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6372,14 +6015,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', apply_ir)
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -6425,14 +6063,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
             self.assertNotIn('%"legacy_call_flag', consume_ir)
             self.assertNotIn("__cy_legacy_exc_state", consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6481,14 +6114,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6537,14 +6165,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
             self.assertNotIn('%"legacy_call_flag', consume_ir)
             self.assertNotIn("__cy_legacy_exc_state", consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6572,7 +6195,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('%"f_addr"', alias_ir)
         self.assertNotIn("__cy_legacy_exc_state", alias_ir)
         self.assertNotIn("call_exc_flag", alias_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_module_qualified_compile_time_function_alias_does_not_force_callable_abi(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -6611,14 +6234,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"inc"(i64 41)', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6655,14 +6273,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('%"f_addr"', factory_ir)
             self.assertNotIn("__cy_legacy_exc_state", factory_ir)
             self.assertNotIn("call_exc_flag", factory_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6696,14 +6309,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 41)', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6739,7 +6347,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", use_ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', ir)
         self.assertIn('call i64 @"inc"(i64 %".2")', ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_runtime_callable_param_call_uses_clean_indirect_invoke_for_param_cleanup(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -6778,14 +6386,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6833,14 +6436,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -6888,14 +6486,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 49)
 
@@ -6951,14 +6544,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 49)
 
@@ -6989,14 +6577,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 2)
 
@@ -7045,14 +6628,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -7102,14 +6680,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -7154,14 +6727,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"__cy_list_dtor_', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -7206,14 +6774,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"__cy_list_dtor_', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -7258,14 +6821,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -7309,14 +6867,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -7343,12 +6896,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         fail_ir = ir_function(ir, "fail")
         apply_ir = ir_function(ir, "apply")
@@ -7363,7 +6911,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('__cy_legacy_exc_state', fail_ir)
         self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_list_callable_saved_iterator_uses_clean_callable_storage_and_indirect_invoke(self):
@@ -7390,12 +6938,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_ir = ir_function(ir, "apply")
         self.assertIn('define i64 @"apply"(i8* %"values") personality', apply_ir)
@@ -7403,7 +6946,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
         self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_catch_body_uses_pre_try_clean_callable_list_context(self):
@@ -7434,12 +6977,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"() personality', run_ir)
@@ -7447,7 +6985,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
         self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_catch_body_uses_pre_try_clean_callable_list_iterator_context(self):
@@ -7478,12 +7016,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"() personality', run_ir)
@@ -7491,7 +7024,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
         self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_catch_body_uses_pre_try_clean_callable_tuple_context(self):
@@ -7520,12 +7053,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"() personality', run_ir)
@@ -7533,7 +7061,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
         self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_catch_body_uses_pre_try_clean_callable_dict_context(self):
@@ -7562,12 +7090,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"() personality', run_ir)
@@ -7575,7 +7098,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
         self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_catch_body_uses_pre_try_clean_callable_tuple_iterator_context(self):
@@ -7606,12 +7129,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"() personality', run_ir)
@@ -7619,7 +7137,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
         self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_catch_body_uses_pre_try_clean_callable_dict_values_iterator_context(self):
@@ -7650,12 +7168,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"() personality', run_ir)
@@ -7663,7 +7176,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
         self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_catch_body_uses_pre_try_clean_callable_dict_items_iterator_context(self):
@@ -7694,12 +7207,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         self.assertIn('define i64 @"run"() personality', run_ir)
@@ -7707,7 +7215,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', run_ir)
         self.assertNotIn('__cy_legacy_exc_state', run_ir)
         self.assertNotIn('call_exc_flag', run_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_returned_list_callable_direct_loop_uses_clean_callable_storage_and_indirect_invoke(self):
@@ -7736,12 +7244,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_ir = ir_function(ir, "apply")
         self.assertIn('define i64 @"apply"() personality', apply_ir)
@@ -7749,7 +7252,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
         self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_returned_list_callable_direct_loop_unwinds_to_outer_handler(self):
@@ -7781,12 +7284,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"() personality', handle_ir)
@@ -7795,7 +7293,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_returned_list_callable_iter_loop_unwinds_to_outer_handler(self):
@@ -7838,12 +7336,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         iter_ir = ir_function(ir, "handle_iter")
         enumerate_ir = ir_function(ir, "handle_enumerate_iter")
@@ -7853,7 +7346,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_empty_list_callable_append_uses_clean_callable_storage_and_bridge(self):
@@ -7882,12 +7375,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         fail_ir = ir_function(ir, "fail")
         apply_ir = ir_function(ir, "apply")
@@ -7910,7 +7398,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"__cy_callable_clean_dtor_', apply_ir)
         self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_returned_list_callable_copy_preserves_clean_callable_storage(self):
@@ -7943,12 +7431,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_values")
         apply_ir = ir_function(ir, "apply")
@@ -7963,7 +7446,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('__cy_legacy_exc_state', make_ir)
         self.assertNotIn('__cy_legacy_exc_state', apply_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_list_callable_local_copy_preserves_clean_callable_storage(self):
@@ -7989,12 +7472,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         fail_ir = ir_function(ir, "fail")
         apply_ir = ir_function(ir, "apply")
@@ -8007,7 +7485,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call_exc_flag', apply_ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
         self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_list_callable_rebind_preserves_clean_callable_storage(self):
@@ -8046,14 +7524,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8093,14 +7566,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8142,14 +7610,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8191,14 +7654,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8239,14 +7697,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8292,14 +7745,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8340,14 +7788,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8387,14 +7830,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8439,14 +7877,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8492,14 +7925,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8543,14 +7971,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8602,14 +8025,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8659,14 +8077,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call void @"cy_throw"', clean_thunk_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8720,14 +8133,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8771,14 +8179,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8823,14 +8226,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8880,14 +8278,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("call_exc_flag", consume_ir)
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8932,14 +8325,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             self.assertIn('call i64 @"cy_caught_exception_type_id"', legacy_ir)
             self.assertIn('call void @"cy_end_catch"', legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -8985,14 +8373,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             self.assertIn('call i64 @"cy_caught_exception_type_id"', legacy_ir)
             self.assertIn('call void @"cy_end_catch"', legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9045,14 +8428,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
             self.assertIn('call i64 @"cy_caught_exception_type_id"', legacy_ir)
             self.assertIn('call void @"cy_end_catch"', legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9122,14 +8500,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_try_landing", legacy_static_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_method_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_static_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9178,14 +8551,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail"()', legacy_ir)
             self.assertIn("zero_try_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9259,14 +8627,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"Cell____assign__"', legacy_assign_ir)
             self.assertIn("zero_try_landing", legacy_ctor_ir)
             self.assertIn("zero_try_landing", legacy_assign_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9314,14 +8677,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"Seq____getitem__"', legacy_ir)
             self.assertIn("zero_try_landing", legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9365,14 +8723,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke void @"Seq____setitem__"', legacy_ir)
             self.assertIn("zero_try_landing", legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9431,14 +8784,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"vref_fn', legacy_ir)
             self.assertIn("zero_try_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9489,14 +8837,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void %"vref_fn', legacy_ir)
             self.assertIn("zero_try_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9546,14 +8889,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke i64 @"Box____add__"', legacy_ir)
             self.assertIn("zero_try_landing", legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9636,14 +8974,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn("for_iter_next_eh_stop", helper_ir)
                 self.assertIn("for_iter_next_eh_unmatched", helper_ir)
                 self.assertIn("zero_try_landing", helper_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9739,14 +9072,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn("for_iter_next_eh_stop", helper_ir)
                 self.assertIn("for_iter_next_eh_unmatched", helper_ir)
                 self.assertIn("zero_try_landing", helper_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9811,14 +9139,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} %"vref_fn', legacy_ir)
             self.assertIn("zero_try_landing", legacy_ir)
             self.assertIn('call i8* @"cy_begin_catch"', legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9867,14 +9190,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", legacy_ir)
             self.assertIn('invoke {i64}* @"Iter____iter__"', legacy_ir)
             self.assertIn("zero_try_landing", legacy_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9913,14 +9231,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -9959,14 +9272,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10011,14 +9319,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10074,12 +9377,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         values_ir = ir_function(ir, "handle_values")
         items_ir = ir_function(ir, "handle_items")
@@ -10090,7 +9388,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 63)
 
     def test_zero_cost_catch_body_returned_dict_callable_view_iterators_unwind_to_outer_handler(self):
@@ -10133,12 +9431,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         values_ir = ir_function(ir, "handle_values")
         items_ir = ir_function(ir, "handle_items")
@@ -10148,7 +9441,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_local_dict_callable_view_iterators_unwind_to_outer_handler(self):
@@ -10193,12 +9486,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         values_ir = ir_function(ir, "handle_values")
         items_ir = ir_function(ir, "handle_items")
@@ -10208,7 +9496,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_dict_callable_value_local_copy_preserves_clean_callable_storage(self):
@@ -10247,14 +9535,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10295,14 +9578,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10345,14 +9623,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"apply"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10395,14 +9668,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"apply"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10442,14 +9710,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10489,14 +9752,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10536,14 +9794,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10583,14 +9836,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10631,14 +9879,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10679,14 +9922,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10727,14 +9965,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"(i8*', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10781,14 +10014,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10835,14 +10063,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10881,14 +10104,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"({{i64 (i8*, i64)*, i8*}}', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10933,14 +10151,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -10984,12 +10197,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         iter_ir = ir_function(ir, "handle_iter")
         enumerate_ir = ir_function(ir, "handle_enumerate_iter")
@@ -10999,7 +10207,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_local_tuple_callable_iter_loop_unwinds_to_outer_handler(self):
@@ -11044,12 +10252,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         iter_ir = ir_function(ir, "handle_iter")
         enumerate_ir = ir_function(ir, "handle_enumerate_iter")
@@ -11059,7 +10262,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_tuple_callable_local_copy_preserves_clean_callable_storage(self):
@@ -11098,14 +10301,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11146,14 +10344,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11193,14 +10386,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11242,14 +10430,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11289,14 +10472,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"({{i64 (i8*, i64)*, i8*}}', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11336,14 +10514,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertIn('invoke i64 @"consume"({{i64 (i8*, i64)*, i8*}}', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11392,14 +10565,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"fail"(i64 %".2")', clean_thunk_ir)
             self.assertNotIn("__cy_legacy_exc_state", clean_thunk_ir)
             self.assertIn('invoke i64 @"consume"({i64 (i8*, i64)*, i8*}', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11426,14 +10594,9 @@ class CodegenEHTests(unittest.TestCase):
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11474,14 +10637,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"consume"({i64 (i8*, i64)*, i8*}', main_ir)
             self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -11532,14 +10690,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", forward_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11576,14 +10729,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"Tool__consume"({i64 (i8*, i64)*, i8*}', main_ir)
             self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -11630,14 +10778,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", forward_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11674,14 +10817,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"Tool__consume"({i64}* %"tool_addr", {i64 (i8*, i64)*, i8*}', main_ir)
             self.assertNotIn('__cy_legacy_exc_state', consume_ir)
             self.assertNotIn('call_exc_flag', consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -11731,14 +10869,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', run_ir)
             self.assertIn('function_ptr', main_ir)
             self.assertIn('@"__cy_callable_clean_thunk_fail_', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -11800,14 +10933,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("legacy_callable_exc_state", apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11865,14 +10993,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('define internal i64 @"__cy_vref_wrap_Impl_as_Runner_run"', ir)
             self.assertNotIn('__cy_legacy_callable_clean_adapter_', ir)
             self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Impl_as_Runner_run"(i8* %"obj", {i64 (i8*, i64)*, i8*}', clean_wrapper_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11935,14 +11058,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handle_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", handle_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -11970,14 +11088,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 82)
 
@@ -12014,14 +11127,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i8* @"cy_begin_catch"', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 82)
 
@@ -12066,14 +11174,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i8* @"cy_begin_catch"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 82)
 
@@ -12119,14 +11222,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i8* @"cy_begin_catch"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 82)
 
@@ -12173,14 +11271,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i8* @"cy_begin_catch"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 82)
         self.assertEqual(result.stdout, "41\n41\n")
@@ -12217,14 +11310,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", use_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 82)
 
@@ -12267,14 +11355,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn(']* %"values", [2 x ', function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 164)
 
@@ -12425,14 +11508,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertNotIn("call_exc_flag", function_ir)
                 self.assertNotIn("legacy_call_exc_state", function_ir)
                 self.assertNotIn("legacy_callable_exc_state", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 235)
 
@@ -12498,14 +11576,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
             self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -12541,12 +11614,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"({i8*, {i8**, i8**, i64, i64}*} %"runner") personality', handle_ir)
@@ -12556,7 +11624,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_list_vref_copy_call_unwinds_to_outer_handler(self):
@@ -12592,12 +11660,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"items") personality', handle_ir)
@@ -12607,7 +11670,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_dict_vref_copy_call_unwinds_to_outer_handler(self):
@@ -12643,12 +11706,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"items") personality', handle_ir)
@@ -12658,7 +11716,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_tuple_vref_copy_call_unwinds_to_outer_handler(self):
@@ -12694,12 +11752,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn(
@@ -12714,7 +11767,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_list_tuple_vref_copy_call_unwinds_to_outer_handler(self):
@@ -12750,12 +11803,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"items", i64 %"idx") personality', handle_ir)
@@ -12767,7 +11815,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_dict_tuple_vref_copy_call_unwinds_to_outer_handler(self):
@@ -12803,12 +11851,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"items", i64 %"idx") personality', handle_ir)
@@ -12820,7 +11863,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_deep_nested_vref_copy_call_unwinds_to_outer_handler(self):
@@ -12867,12 +11910,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_list_ir = ir_function(ir, "handle_list")
         handle_dict_ir = ir_function(ir, "handle_dict")
@@ -12887,7 +11925,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
             self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_vref_call_cleans_user_payload_before_outer_handler(self):
@@ -12931,12 +11969,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn("personality", handle_ir)
@@ -12947,7 +11980,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 1)
 
     def test_zero_cost_catch_body_deep_nested_vref_method_result_call_cleans_temp(self):
@@ -13007,12 +12040,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_list_ir = ir_function(ir, "handle_list")
         handle_dict_ir = ir_function(ir, "handle_dict")
@@ -13029,7 +12057,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', handle_list_ir)
         self.assertIn('call void @"cy_dict_free"', handle_dict_ir)
         self.assertIn('call void @"__cy_list_dtor_', handle_dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_deep_nested_vref_method_result_throwing_index_cleans_temp(self):
@@ -13093,12 +12121,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_list_ir = ir_function(ir, "handle_list")
         handle_dict_ir = ir_function(ir, "handle_dict")
@@ -13112,7 +12135,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', handle_list_ir)
         self.assertIn('call void @"cy_dict_free"', handle_dict_ir)
         self.assertIn('call void @"__cy_list_dtor_', handle_dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_deep_nested_vref_method_result_owned_args_cleanup(self):
@@ -13172,12 +12195,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_list_ir = ir_function(ir, "handle_list")
         handle_dict_ir = ir_function(ir, "handle_dict")
@@ -13199,7 +12217,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
             self.assertNotIn('__cy_legacy_exc_state', handle_ir)
             self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_method_result_direct_chain_cleans_temp(self):
@@ -13237,12 +12255,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn("personality", handle_ir)
@@ -13254,7 +12267,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_call_unwinds_to_outer_handler(self):
@@ -13282,12 +12295,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"({i64 (i8*, i64)*, i8*} %"f") personality', handle_ir)
@@ -13296,7 +12304,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_list_element_call_unwinds_to_outer_handler(self):
@@ -13324,12 +12332,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -13338,7 +12341,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_nested_callable_list_element_call_uses_clean_storage(self):
@@ -13366,12 +12369,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -13380,7 +12378,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_nested_callable_list_loop_targets_use_clean_storage(self):
@@ -13424,12 +12422,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle_loop", "handle_saved_iter"):
             fn_ir = ir_function(ir, name)
@@ -13439,7 +12432,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_zero_cost_catch_body_deep_callable_list_uses_clean_storage(self):
@@ -13505,12 +12498,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_loop", "handle_saved_iter", "handle_return"):
             fn_ir = ir_function(ir, name)
@@ -13520,7 +12508,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
         self.assertIn('define i8* @"make_values"()', ir_function(ir, "make_values"))
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 174)
 
     def test_zero_cost_catch_body_dict_list_callable_values_use_clean_storage(self):
@@ -13574,12 +12562,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_values_loop", "handle_saved_values_iter"):
             fn_ir = ir_function(ir, name)
@@ -13589,7 +12572,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 123)
 
     def test_zero_cost_catch_body_dict_tuple_list_callable_values_use_clean_storage(self):
@@ -13628,12 +12611,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_tuple"):
             fn_ir = ir_function(ir, name)
@@ -13645,7 +12623,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 81)
 
     def test_zero_cost_catch_body_dict_tuple_dict_callable_values_use_clean_storage(self):
@@ -13684,12 +12662,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_tuple"):
             fn_ir = ir_function(ir, name)
@@ -13701,7 +12674,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 81)
 
     def test_zero_cost_catch_body_dict_dict_callable_values_use_clean_storage(self):
@@ -13740,12 +12713,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_inner"):
             fn_ir = ir_function(ir, name)
@@ -13758,7 +12726,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 81)
 
     def test_zero_cost_catch_body_dict_tuple_dict_dict_callable_values_use_clean_storage(self):
@@ -13797,12 +12765,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_tuple"):
             fn_ir = ir_function(ir, name)
@@ -13814,7 +12777,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 81)
 
     def test_zero_cost_catch_body_dict_tuple_dict_tuple_dict_callable_values_use_clean_storage(self):
@@ -13853,12 +12816,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_tuple"):
             fn_ir = ir_function(ir, name)
@@ -13870,7 +12828,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 81)
 
     def test_zero_cost_catch_body_dict_tuple_dict_tuple_tuple_callable_values_use_clean_storage(self):
@@ -13909,12 +12867,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_tuple"):
             fn_ir = ir_function(ir, name)
@@ -13926,7 +12879,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 81)
 
     def test_zero_cost_catch_body_deep_tuple_callable_storage_uses_clean_storage(self):
@@ -13955,12 +12908,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         main_ir = ir_function(ir, "main")
@@ -13975,7 +12923,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('legacy_callable_exc_state', handle_ir)
         self.assertNotIn('legacy_call_exception:', handle_ir)
         self.assertNotIn('cy_call_legacy_callable_bridge', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 40)
 
     def test_zero_cost_catch_body_deep_list_tuple_callable_storage_uses_clean_storage(self):
@@ -14004,12 +12952,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         main_ir = ir_function(ir, "main")
@@ -14024,7 +12967,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('legacy_callable_exc_state', handle_ir)
         self.assertNotIn('legacy_call_exception:', handle_ir)
         self.assertNotIn('cy_call_legacy_callable_bridge', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 40)
 
     def test_zero_cost_catch_body_deep_dict_tuple_callable_storage_uses_clean_storage(self):
@@ -14053,12 +12996,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         main_ir = ir_function(ir, "main")
@@ -14073,7 +13011,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('legacy_callable_exc_state', handle_ir)
         self.assertNotIn('legacy_call_exception:', handle_ir)
         self.assertNotIn('cy_call_legacy_callable_bridge', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 40)
 
     def test_zero_cost_top_level_tuple_raw_callable_storage_is_opaque_data(self):
@@ -14105,12 +13043,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_values")
         legacy_ir = ir_function(ir, "legacy")
@@ -14131,7 +13064,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke {i8*} @"make_values"()', main_ir)
         self.assertIn('invoke i64 @"handle"({i8*}', main_ir)
         self.assertNotIn('__cy_legacy_exc_state', main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_variant_callable_storage_arg_is_copied_before_throwing_call(self):
@@ -14163,12 +13096,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_values")
         legacy_ir = ir_function(ir, "legacy")
@@ -14190,7 +13118,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke {i64, [8 x i8]} @"make_values"()', main_ir)
         self.assertIn('invoke i64 @"handle"({i64, [8 x i8]}', main_ir)
         self.assertNotIn('__cy_legacy_exc_state', main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_list_tuple_dict_callable_values_use_clean_storage(self):
@@ -14229,12 +13157,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_tuple"):
             fn_ir = ir_function(ir, name)
@@ -14246,7 +13169,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 81)
 
     def test_zero_cost_catch_body_dict_list_dict_callable_values_use_clean_storage(self):
@@ -14339,12 +13262,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_list", "handle_loop", "handle_saved_iter", "handle_reassigned", "handle_rebound_iter"):
             fn_ir = ir_function(ir, name)
@@ -14355,7 +13273,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
             self.assertNotIn('cy_call_legacy_callable_bridge', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 255)
 
     def test_zero_cost_catch_body_list_dict_tuple_container_callable_values_use_clean_storage(self):
@@ -14395,12 +13313,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle_tuple_list", "handle_tuple_dict"):
             fn_ir = ir_function(ir, name)
@@ -14414,7 +13327,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_callable_exc_state', fn_ir)
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
         self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 81)
 
     def test_zero_cost_catch_body_dict_deep_callable_list_values_use_clean_storage(self):
@@ -14483,12 +13396,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         expected_invoke_args = {
             "handle": "i64 1",
@@ -14509,7 +13417,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 166)
 
     def test_zero_cost_catch_body_dict_nested_dict_callable_list_values_use_clean_storage(self):
@@ -14575,12 +13483,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         for name in ("handle", "handle_values_loop", "handle_saved_values_iter", "handle_items_loop"):
             fn_ir = ir_function(ir, name)
@@ -14596,7 +13499,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_BaseException:', fn_ir)
             self.assertNotIn('__cy_legacy_exc_state', fn_ir)
             self.assertNotIn('call_exc_flag', fn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 166)
 
     def test_zero_cost_catch_body_callable_list_element_alias_call_unwinds_to_outer_handler(self):
@@ -14625,12 +13528,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14639,7 +13537,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_list_local_copy_call_unwinds_to_outer_handler(self):
@@ -14668,12 +13566,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14684,7 +13577,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_list_saved_iterator_unwinds_to_outer_handler(self):
@@ -14714,12 +13607,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14728,7 +13616,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_list_saved_iterator_enumerate_unwinds_to_outer_handler(self):
@@ -14758,12 +13646,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14772,7 +13655,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_dict_local_copy_call_unwinds_to_outer_handler(self):
@@ -14801,12 +13684,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14817,7 +13695,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_dict_free"', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_dict_values_loop_unwinds_to_outer_handler(self):
@@ -14846,12 +13724,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14860,7 +13733,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_dict_values_saved_iterator_unwinds_to_outer_handler(self):
@@ -14890,12 +13763,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14904,7 +13772,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_dict_items_loop_unwinds_to_outer_handler(self):
@@ -14933,12 +13801,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14947,7 +13810,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_dict_items_saved_iterator_unwinds_to_outer_handler(self):
@@ -14977,12 +13840,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
@@ -14991,7 +13849,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_tuple_local_copy_call_unwinds_to_outer_handler(self):
@@ -15020,12 +13878,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"({{i64 (i8*, i64)*, i8*}} %"values") personality', handle_ir)
@@ -15035,7 +13888,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_0_catch_cleanup_landing:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_tuple_loop_unwinds_to_outer_handler(self):
@@ -15064,12 +13917,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"({{i64 (i8*, i64)*, i8*}} %"values") personality', handle_ir)
@@ -15078,7 +13926,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_tuple_saved_iterator_unwinds_to_outer_handler(self):
@@ -15108,12 +13956,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"({{i64 (i8*, i64)*, i8*}} %"values") personality', handle_ir)
@@ -15122,7 +13965,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_alias_call_unwinds_to_outer_handler(self):
@@ -15151,12 +13994,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"({i64 (i8*, i64)*, i8*} %"f") personality', handle_ir)
@@ -15165,7 +14003,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_static_callable_alias_uses_precise_outer_handler(self):
@@ -15194,12 +14032,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"() personality', handle_ir)
@@ -15208,7 +14041,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_static_callable_list_uses_precise_outer_handler(self):
@@ -15237,12 +14070,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"() personality', handle_ir)
@@ -15251,7 +14079,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_alias_assignment_in_if_branches_unwinds_to_outer_handler(self):
@@ -15284,12 +14112,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"({i64 (i8*, i64)*, i8*} %"f", i1 %"flag") personality', handle_ir)
@@ -15298,7 +14121,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_callable_alias_if_branch_var_decl_call_uses_clean_gate(self):
@@ -15332,12 +14155,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handle_ir = ir_function(ir, "handle")
         self.assertIn('define i64 @"handle"({i64 (i8*, i64)*, i8*} %"f", i1 %"flag") personality', handle_ir)
@@ -15346,7 +14164,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_BaseException:', handle_ir)
         self.assertNotIn('__cy_legacy_exc_state', handle_ir)
         self.assertNotIn('call_exc_flag', handle_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_class_vref_clean_slot_to_clean_tuple_callable_storage_uses_clean_callable_value(self):
@@ -15396,14 +14214,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', run_ir)
             self.assertIn('function_ptr', main_ir)
             self.assertIn('@"__cy_callable_clean_thunk_fail_', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -15470,14 +14283,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
             self.assertNotIn('__cy_legacy_exc_state', handled_ir)
             self.assertNotIn('call_exc_flag', handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -15512,12 +14320,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             apply_ir = ir_function(ir, "apply")
             run_ir = ir_function(ir, "Impl__run")
@@ -15533,7 +14336,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 131)
 
@@ -15575,14 +14378,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -15625,14 +14423,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertRegex(main_ir, r'%"call\d+" = invoke i64 @"handle"\(i8\* %"[^\"]+"\)')
             self.assertNotIn('legacy_call_exc_state', main_ir)
             self.assertNotIn('__cy_legacy_exc_state', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -15686,14 +14479,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 49)
 
@@ -15747,14 +14535,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 49)
 
@@ -15814,14 +14597,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 49)
 
@@ -15879,14 +14657,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -15944,14 +14717,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -16015,14 +14783,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -16078,14 +14841,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 61)
 
@@ -16143,14 +14901,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -16205,14 +14958,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 49)
 
@@ -16271,14 +15019,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -16331,14 +15074,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -16396,14 +15134,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -16456,14 +15189,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -16516,14 +15244,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 49)
 
@@ -16581,14 +15304,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -16633,14 +15351,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', identity_ir)
             self.assertIn('call {i64, [8 x i8]} @"identity"', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 28)
 
@@ -16689,14 +15402,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
             self.assertIn('invoke i64 @"run"()', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -16751,14 +15459,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exc_state', run_ir)
             self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertIn('invoke i64 @"run"()', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 43)
 
@@ -16808,14 +15511,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('@"legacy"(i8*', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
             self.assertNotIn('__cy_legacy_exc_state', run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -16868,14 +15566,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"legacy"', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
             self.assertNotIn('__cy_legacy_exc_state', run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 43)
 
@@ -16923,14 +15616,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 2)
 
@@ -16974,14 +15662,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"mark"()', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -17035,14 +15718,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"legacy"', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
             self.assertNotIn('__cy_legacy_exc_state', run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -17118,14 +15796,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('invoke i64 @"legacy"', function_ir)
                 self.assertNotIn('legacy_call_exc_state', function_ir)
                 self.assertNotIn('__cy_legacy_exc_state', function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 48)
 
@@ -17295,14 +15968,9 @@ class CodegenEHTests(unittest.TestCase):
                     self.assertIn(f'invoke i64 @"{callee}"', main_ir)
                     self.assertNotIn('legacy_call_exc_state', main_ir)
                     self.assertNotIn('__cy_legacy_exc_state', main_ir)
-                    llvm.parse_assembly(ir).verify()
+                    _parse_ir(ir).verify()
 
-                    linked = link_support_into_module(ir)
-                    obj_path = os.path.join(tmpdir, f"{name}.o")
-                    exe_path = os.path.join(tmpdir, name)
-                    emit_object(linked, obj_path)
-                    link_exe(obj_path, exe_path)
-                    result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+                    result = run_linked_main_result(ir, module_name="test_codegen_eh")
                     self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_iterator_next_to_clean_finally_callable_callee_preserves_stop_iteration_dispatch(self):
@@ -17382,14 +16050,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('for_iter_next_eh_unmatched:', helper_ir)
                 self.assertIn('invoke void @"cy_rethrow"', helper_ir)
                 self.assertNotIn('__cy_legacy_exc_state', helper_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -17445,14 +16108,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('legacy_call_exc_state', call_ir)
             self.assertNotIn('legacy_call_exception:', call_ir)
             self.assertNotIn('__cy_legacy_exc_state', call_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -17504,14 +16162,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"type_object_static_call_fn"', call_ir)
             self.assertIn("zero_try_landing", call_ir)
             self.assertIn('call i8* @"cy_begin_catch"', call_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -17543,12 +16196,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             call_ir = ir_function(ir, "call")
             actual_ir = ir_function(ir, "A__run")
@@ -17558,7 +16206,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('to i64 ({i64 (i8*, i64)*, i8*})*', call_ir)
             self.assertIn('call i64 %"type_object_static_call_fn"({i64 (i8*, i64)*, i8*} %"callable_copy_value"', call_ir)
             self.assertNotIn("__cy_legacy_exc_state", call_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -17590,12 +16238,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             call_ir = ir_function(ir, "call")
             actual_ir = ir_function(ir, "A__run")
@@ -17608,7 +16251,7 @@ class CodegenEHTests(unittest.TestCase):
                 r'call i64 %"type_object_static_call_fn"\(\{\{i64 \(i8\*, i64\)\*, i8\*\}\} %"[^"]+"\)',
             )
             self.assertNotIn("__cy_legacy_exc_state", call_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -17641,12 +16284,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             call_ir = ir_function(ir, "call")
             actual_ir = ir_function(ir, "A__run")
@@ -17661,7 +16299,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", actual_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", call_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", actual_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -17694,12 +16332,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             call_ir = ir_function(ir, "call")
             actual_ir = ir_function(ir, "A__run")
@@ -17714,7 +16347,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", actual_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", call_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", actual_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -17749,12 +16382,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             call_ir = ir_function(ir, "call")
             actual_ir = ir_function(ir, "A__run")
@@ -17767,7 +16395,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('{i64 (i8*, i64)*, i8*} %"function_ptr', call_ir)
             self.assertNotIn("legacy_call_exc_state", call_ir)
             self.assertNotIn("__cy_legacy_exc_state", call_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 131)
 
@@ -17804,12 +16432,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -17819,7 +16442,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -17856,12 +16479,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -17871,7 +16489,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -17909,12 +16527,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_make", ir)
@@ -17923,7 +16536,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -17961,12 +16574,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_make", ir)
@@ -17975,7 +16583,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18015,12 +16623,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -18030,7 +16633,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18071,12 +16674,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("__cy_vref_clean_wrap_Impl_as_Provider_make", ir)
@@ -18085,7 +16683,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18122,12 +16720,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -18136,7 +16729,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18176,12 +16769,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -18190,7 +16778,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18222,12 +16810,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -18237,7 +16820,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18270,12 +16853,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -18284,7 +16862,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18329,12 +16907,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -18345,7 +16918,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18378,12 +16951,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("vref_vtable", run_ir)
@@ -18393,7 +16961,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18423,12 +16991,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -18437,7 +17000,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18477,12 +17040,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("vref_obj", run_ir)
@@ -18493,7 +17051,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18538,12 +17096,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -18553,7 +17106,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18595,12 +17148,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("vref_obj", run_ir)
@@ -18611,7 +17159,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18658,12 +17206,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -18673,7 +17216,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18718,12 +17261,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -18733,7 +17271,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18780,12 +17318,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -18795,7 +17328,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", run_ir)
             self.assertNotIn("legacy_call_exc_state", run_ir)
             self.assertNotIn("legacy_callable_exc_state", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18818,12 +17351,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn('call i64 @"Box__count"', run_ir)
@@ -18832,7 +17360,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertLess(run_ir.index('call i64 @"Box__count"'), run_ir.index('call void @"cy_list_free"'))
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
@@ -18859,12 +17387,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn('invoke i64 @"Box__count"', run_ir)
@@ -18875,7 +17398,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18905,12 +17428,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
@@ -18926,7 +17444,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -18953,12 +17471,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -18967,7 +17480,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
@@ -18998,12 +17511,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -19015,7 +17523,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19049,12 +17557,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
@@ -19071,7 +17574,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19100,12 +17603,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -19114,7 +17612,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
@@ -19147,12 +17645,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
@@ -19164,7 +17657,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19200,12 +17693,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
@@ -19222,7 +17710,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19254,12 +17742,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_type_ctor_case0:", run_ir)
@@ -19273,7 +17756,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call void @"cy_list_free"', merge_to_case)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19321,12 +17804,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             make_ir = ir_function(ir, "make")
             self.assertIn("type_object_ctor_box_fn", make_ir)
@@ -19353,7 +17831,7 @@ class CodegenEHTests(unittest.TestCase):
             )
             self.assertNotIn("__cy_legacy_exc_state", make_ir)
             self.assertNotIn("call_exc_flag", make_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
@@ -19403,12 +17881,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             make_ir = ir_function(ir, "make")
             main_ir = ir_function(ir, "main")
@@ -19431,7 +17904,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_try_catch_0_ValueError:", main_ir)
             self.assertNotIn("__cy_legacy_exc_state", make_ir)
             self.assertNotIn("call_exc_flag", make_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19460,12 +17933,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -19482,7 +17950,7 @@ class CodegenEHTests(unittest.TestCase):
             )
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
@@ -19515,12 +17983,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -19532,7 +17995,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19564,12 +18027,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
@@ -19579,7 +18037,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
@@ -19615,12 +18073,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
@@ -19639,7 +18092,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19677,12 +18130,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             make_ir = ir_function(ir, "make")
             self.assertIn("type_object_ctor_box_fn", make_ir)
@@ -19692,7 +18140,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
             self.assertIn("__cy_type_object_constructor_box_", ir)
             self.assertNotIn("__cy_legacy_exc_state", make_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19735,12 +18183,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             make_ir = ir_function(ir, "make_and_speak")
             self.assertIn("type_object_ctor_box_fn", make_ir)
@@ -19749,7 +18192,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("__cy_type_object_constructor_box_", ir)
             self.assertNotIn("__cy_legacy_exc_state", make_ir)
             self.assertNotIn("call_exc_flag", make_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19803,12 +18246,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             make_ir = ir_function(ir, "make_and_speak")
             speak_ir = ir_function(ir, "Dog__speak")
@@ -19821,7 +18259,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", make_ir)
             self.assertNotIn("call_exc_flag", speak_ir)
             self.assertNotIn("legacy_callable_exc_state", speak_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19859,12 +18297,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             make_ir = ir_function(ir, "make")
             init_ir = ir_function(ir, "Dog____init__")
@@ -19874,7 +18307,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("to void (i64*, i8*, i64, {{i64 (i8*, i64)*, i8*}})*", make_ir)
             self.assertIn('call void %"type_object_ctor_box_fn"', make_ir)
             self.assertNotIn("__cy_legacy_exc_state", make_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19913,12 +18346,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             make_ir = ir_function(ir, "make")
             init_ir = ir_function(ir, "Dog____init__")
@@ -19933,7 +18361,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", make_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -19972,12 +18400,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             make_ir = ir_function(ir, "make")
             init_ir = ir_function(ir, "Dog____init__")
@@ -19992,7 +18415,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", init_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", make_ir)
             self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", init_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
@@ -20030,12 +18453,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             main_ir = ir_function(ir, "main")
             init_ir = ir_function(ir, "Dog____init__")
@@ -20047,7 +18465,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('{i64 (i8*, i64)*, i8*} %"f"', init_ir)
             self.assertNotIn("legacy_call_exc_state", main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 131)
 
@@ -20102,14 +18520,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void %"type_object_ctor_box_fn"', call_ir)
             self.assertIn("zero_try_landing", call_ir)
             self.assertIn('call i8* @"cy_begin_catch"', call_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -20206,14 +18619,9 @@ class CodegenEHTests(unittest.TestCase):
                     self.assertNotIn('%"legacy_call_flag', main_ir)
                     self.assertNotIn('legacy_call_exception:', main_ir)
                     self.assertNotIn('__cy_legacy_exc_state', main_ir)
-                    llvm.parse_assembly(ir).verify()
+                    _parse_ir(ir).verify()
 
-                    linked = link_support_into_module(ir)
-                    obj_path = os.path.join(tmpdir, f"{name}.o")
-                    exe_path = os.path.join(tmpdir, name)
-                    emit_object(linked, obj_path)
-                    link_exe(obj_path, exe_path)
-                    result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+                    result = run_linked_main_result(ir, module_name="test_codegen_eh")
                     self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_constructor_body_deep_callable_storage_helper_uses_clean_invoke(self):
@@ -20272,14 +18680,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 104)
 
@@ -20318,14 +18721,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('%"legacy_call_flag', main_ir)
             self.assertNotIn('legacy_call_exception:', main_ir)
             self.assertNotIn('__cy_legacy_exc_state', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -20380,14 +18778,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('%"legacy_call_exc_state"', main_ir)
             self.assertNotIn('legacy_call_exception:', main_ir)
             self.assertNotIn('__cy_legacy_exc_state', main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -20454,14 +18847,9 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_end = main_ir.index('zero_try_0_catch_cleanup_landing:', cleanup_start)
             placement_cleanup_ir = main_ir[cleanup_start:cleanup_end]
             self.assertNotIn("new_array_ctor_failed_ptr", placement_cleanup_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -20521,14 +18909,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -20582,14 +18965,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -20658,14 +19036,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -20724,14 +19097,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 13)
 
@@ -20821,14 +19189,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_list_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 28)
 
@@ -20888,14 +19251,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 9)
 
@@ -20952,14 +19310,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 11)
 
@@ -21005,7 +19358,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('__cy_unimplemented_Impl_as_Base_run_Base__run', ir)
         self.assertNotIn('define internal i64 @"__cy_vref_wrap_Impl_as_Base_Base__run"', ir)
         self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Impl_as_Base_Base__run"(i8* %"obj")', ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_immediate_vref_call_uses_clean_slot_without_legacy_wrapper(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21031,12 +19384,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', run_ir)
@@ -21051,7 +19399,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("landingpad", clean_wrapper_ir)
         self.assertNotIn("resume", clean_wrapper_ir)
         self.assertNotIn("__cy_unimplemented_Impl_as_Base_run_Base__run", ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 7)
 
     def test_try_immediate_vref_call_uses_clean_indirect_invoke(self):
@@ -21083,12 +19431,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         handled_ir = ir_function(ir, "handled")
         self.assertIn('define i64 @"handled"({i64}* %"x") personality', handled_ir)
@@ -21105,7 +19448,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call void @"cy_throw"', clean_wrapper_ir)
         self.assertIn('call i64 @"Impl__fail', clean_wrapper_ir)
         self.assertNotIn("__cy_unimplemented_Impl_as_Base_fail_Base__fail", ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_vref_param_uses_clean_indirect_invoke(self):
@@ -21143,12 +19486,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         start = ir.index('define i64 @"dyn"')
         end = ir.find("\ndefine ", start + 1)
@@ -21161,7 +19499,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_vref_param_and_clean_helper_arg_uses_clean_indirect_invoke(self):
@@ -21197,12 +19535,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         seed_ir = ir_function(ir, "seed")
@@ -21217,7 +19550,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_param_call_with_owned_local_uses_function_cleanup_landing(self):
@@ -21260,12 +19593,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_ir = ir_function(ir, "apply")
         handled_ir = ir_function(ir, "handled")
@@ -21281,7 +19609,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
         self.assertNotIn('__cy_legacy_exc_state', handled_ir)
         self.assertNotIn('call_exc_flag', apply_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_storage_call_with_owned_local_uses_function_cleanup_landing(self):
@@ -21332,12 +19660,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_list_ir = ir_function(ir, "apply_list")
         apply_dict_ir = ir_function(ir, "apply_dict")
@@ -21359,7 +19682,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call_exc_flag', handled_list_ir)
         self.assertNotIn('__cy_legacy_exc_state', handled_dict_ir)
         self.assertNotIn('call_exc_flag', handled_dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 68)
 
     def test_vref_storage_call_with_multiple_owned_args_uses_function_cleanup_landing(self):
@@ -21410,12 +19733,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_list_ir = ir_function(ir, "apply_list")
         apply_dict_ir = ir_function(ir, "apply_dict")
@@ -21440,7 +19758,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call_exc_flag', handled_list_ir)
         self.assertNotIn('__cy_legacy_exc_state', handled_dict_ir)
         self.assertNotIn('call_exc_flag', handled_dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 68)
 
     def test_vref_param_call_with_owned_local_and_clean_helper_arg_uses_cleanup_landing(self):
@@ -21497,12 +19815,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_seed_ir = ir_function(ir, "apply_seed")
         apply_method_ir = ir_function(ir, "apply_method")
@@ -21524,7 +19837,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_method_ir)
         self.assertNotIn('__cy_legacy_exc_state', apply_method_ir)
         self.assertNotIn('call_exc_flag', apply_method_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_param_call_with_owned_list_arg_uses_cleanup_landing(self):
@@ -21556,12 +19869,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -21577,7 +19885,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_storage_call_with_owned_list_arg_uses_cleanup_landing(self):
@@ -21618,12 +19926,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_list_ir = ir_function(ir, "dyn_list")
         dyn_dict_ir = ir_function(ir, "dyn_dict")
@@ -21640,7 +19943,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_vref_storage_call_with_multiple_owned_args_uses_cleanup_landing(self):
@@ -21681,12 +19984,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_list_ir = ir_function(ir, "dyn_list")
         dyn_dict_ir = ir_function(ir, "dyn_dict")
@@ -21710,7 +20008,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_vref_storage_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -21751,12 +20049,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_list_ir = ir_function(ir, "dyn_list")
         dyn_dict_ir = ir_function(ir, "dyn_dict")
@@ -21784,7 +20077,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_returned_vref_storage_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -21833,12 +20126,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         list_ir = ir_function(ir, "dyn_list")
         dict_ir = ir_function(ir, "dyn_dict")
@@ -21876,7 +20164,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertGreaterEqual(list_ir.count('call void @"cy_list_free"'), 2)
         self.assertGreaterEqual(dict_ir.count('call void @"cy_dict_free"'), 2)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_returned_vref_storage_call_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -21935,12 +20223,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         list_ir = ir_function(ir, "apply_list")
         dict_ir = ir_function(ir, "apply_dict")
@@ -21976,7 +20259,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 @"apply_dict"', handled_dict_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_list_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_method_result_vref_storage_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -22031,12 +20314,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         list_ir = ir_function(ir, "dyn_list")
         dict_ir = ir_function(ir, "dyn_dict")
@@ -22076,7 +20354,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertGreaterEqual(list_ir.count('call void @"cy_list_free"'), 2)
         self.assertGreaterEqual(dict_ir.count('call void @"cy_dict_free"'), 2)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_method_result_vref_storage_call_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -22141,12 +20419,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         list_ir = ir_function(ir, "apply_list")
         dict_ir = ir_function(ir, "apply_dict")
@@ -22182,7 +20455,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 @"apply_dict"', handled_dict_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_list_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_method_result_vref_storage_receiver_throwing_index_keeps_clean_abi(self):
@@ -22246,12 +20519,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         list_ir = ir_function(ir, "dyn_list")
         dict_ir = ir_function(ir, "dyn_dict")
@@ -22267,7 +20535,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('call void @"cy_dict_free"', dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_method_result_vref_storage_receiver_throwing_index_uses_function_cleanup_landing(self):
@@ -22341,12 +20609,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         list_ir = ir_function(ir, "apply_list")
         dict_ir = ir_function(ir, "apply_dict")
@@ -22368,7 +20631,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 @"apply_dict"', handled_dict_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_list_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_nested_method_result_vref_storage_receiver_keeps_clean_abi(self):
@@ -22423,12 +20686,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         list_ir = ir_function(ir, "dyn_list")
         dict_ir = ir_function(ir, "dyn_dict")
@@ -22445,7 +20703,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('call void @"cy_dict_free"', dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_nested_method_result_vref_storage_receiver_uses_function_cleanup_landing(self):
@@ -22510,12 +20768,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         list_ir = ir_function(ir, "apply_list")
         dict_ir = ir_function(ir, "apply_dict")
@@ -22537,7 +20790,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 @"apply_dict"', handled_dict_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_list_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_dict_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_vref_storage_call_with_owned_list_arg_cleans_normal_path(self):
@@ -22569,12 +20822,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_list_ir = ir_function(ir, "dyn_list")
         dyn_dict_ir = ir_function(ir, "dyn_dict")
@@ -22587,7 +20835,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 5)
 
     def test_vref_param_call_with_owned_list_arg_cleans_normal_path(self):
@@ -22614,12 +20862,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -22631,7 +20874,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 2)
 
     def test_vref_call_result_with_owned_list_arg_uses_cleanup_landing(self):
@@ -22666,12 +20909,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         make_ir = ir_function(ir, "make_runner")
@@ -22689,7 +20927,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_method_result_with_owned_list_arg_uses_cleanup_landing(self):
@@ -22731,12 +20969,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         get_ir = ir_function(ir, "Holder__get")
@@ -22754,7 +20987,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_call_result_with_nested_owned_args_cleans_inner_containers(self):
@@ -22806,12 +21039,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         call_result_ir = ir_function(ir, "dyn_call_result")
         method_result_ir = ir_function(ir, "dyn_method_result")
@@ -22845,7 +21073,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_vref_call_result_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -22907,12 +21135,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         call_result_ir = ir_function(ir, "apply_call_result")
         method_result_ir = ir_function(ir, "apply_method_result")
@@ -22946,7 +21169,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call_exc_flag', handled_call_ir)
         self.assertNotIn('__cy_legacy_exc_state', handled_method_ir)
         self.assertNotIn('call_exc_flag', handled_method_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_vref_param_call_with_multiple_owned_args_uses_cleanup_landing(self):
@@ -22978,12 +21201,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -23005,7 +21223,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_list_free"', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_param_call_with_nested_owned_list_arg_cleans_inner_lists(self):
@@ -23037,12 +21255,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -23065,7 +21278,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"__cy_list_dtor_', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_param_call_with_dict_of_owned_lists_arg_cleans_values(self):
@@ -23097,12 +21310,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -23124,7 +21332,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"__cy_list_dtor_', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_param_call_with_list_of_tuple_lists_arg_cleans_inner_lists(self):
@@ -23156,12 +21364,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -23184,7 +21387,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_param_call_with_tuple_dict_set_args_cleans_inner_containers(self):
@@ -23216,12 +21419,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -23241,7 +21439,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_param_call_with_tuple_set_class_arg_runs_set_element_dtors(self):
@@ -23292,12 +21490,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -23321,7 +21514,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke void @"cy_rethrow"', dyn_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 49)
 
     def test_vref_param_call_with_owned_set_arg_cleans_elements(self):
@@ -23372,12 +21565,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
@@ -23389,7 +21577,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call i8* @"cy_set_elem_ref"', dyn_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 49)
 
     def test_try_function_with_ref_vref_param_uses_clean_indirect_invoke(self):
@@ -23427,12 +21615,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         start = ir.index('define i64 @"dyn_slot"')
         end = ir.find("\ndefine ", start + 1)
@@ -23447,7 +21630,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_cref_vref_param_uses_clean_indirect_invoke(self):
@@ -23485,12 +21668,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         start = ir.index('define i64 @"dyn_slot"')
         end = ir.find("\ndefine ", start + 1)
@@ -23505,7 +21683,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_nested_ref_vref_static_index_uses_clean_indirect_invoke(self):
@@ -23538,12 +21716,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         start = ir.index('define i64 @"dyn_slot"')
         end = ir.find("\ndefine ", start + 1)
@@ -23557,7 +21730,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_nested_ref_vref_dynamic_index_uses_clean_indirect_invoke(self):
@@ -23590,12 +21763,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"({{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}}* %"x", i64 %"idx") personality', dyn_ir)
@@ -23605,7 +21773,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_nested_cref_vref_dynamic_index_uses_clean_indirect_invoke(self):
@@ -23638,12 +21806,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"({{i8*, {i8**, i8**, i64, i64}*}, {i8*, {i8**, i8**, i64, i64}*}}* %"x", i64 %"idx") personality', dyn_ir)
@@ -23653,7 +21816,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_ref_cref_vref_param_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -23693,12 +21856,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         ref_ir = ir_function(ir, "dyn_ref")
         cref_ir = ir_function(ir, "dyn_cref")
@@ -23727,7 +21885,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_ref_cref_vref_param_call_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -23777,12 +21935,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         ref_ir = ir_function(ir, "apply_ref")
         cref_ir = ir_function(ir, "apply_cref")
@@ -23811,7 +21964,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 @"apply_cref"', handled_cref_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_ref_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_cref_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_ref_cref_tuple_vref_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -23852,12 +22005,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         ref_ir = ir_function(ir, "dyn_ref")
         cref_ir = ir_function(ir, "dyn_cref")
@@ -23888,7 +22036,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_ref_cref_tuple_vref_call_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -23939,12 +22087,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         ref_ir = ir_function(ir, "apply_ref")
         cref_ir = ir_function(ir, "apply_cref")
@@ -23975,7 +22118,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 @"apply_cref"', handled_cref_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_ref_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_cref_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_try_function_with_tuple_vref_static_index_uses_clean_indirect_invoke(self):
@@ -24008,12 +22151,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"', dyn_ir)
@@ -24024,7 +22162,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_tuple_vref_dynamic_index_uses_clean_indirect_invoke(self):
@@ -24057,12 +22195,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"', dyn_ir)
@@ -24075,7 +22208,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_tuple_vref_param_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -24116,12 +22249,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         static_ir = ir_function(ir, "dyn_static")
         dynamic_ir = ir_function(ir, "dyn_dynamic")
@@ -24151,7 +22279,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn("tuple_dyn_case0:", dynamic_ir)
         self.assertIn("tuple_dyn_case1:", dynamic_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_tuple_vref_param_call_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -24202,12 +22330,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         static_ir = ir_function(ir, "apply_static")
         dynamic_ir = ir_function(ir, "apply_dynamic")
@@ -24237,7 +22360,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 @"apply_dynamic"', handled_dynamic_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_static_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_dynamic_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_try_function_with_list_vref_dynamic_index_uses_clean_indirect_invoke(self):
@@ -24269,12 +22392,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -24284,7 +22402,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_local_copy_list_vref_uses_clean_indirect_invoke(self):
@@ -24317,12 +22435,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -24332,7 +22445,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_returned_list_vref_local_uses_clean_indirect_invoke(self):
@@ -24368,12 +22481,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
@@ -24386,7 +22494,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_list_tuple_vref_dynamic_index_uses_clean_indirect_invoke(self):
@@ -24418,12 +22526,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -24435,7 +22538,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_returned_list_tuple_vref_local_uses_clean_indirect_invoke(self):
@@ -24471,12 +22574,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
@@ -24491,7 +22589,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_dict_vref_value_uses_clean_indirect_invoke(self):
@@ -24523,12 +22621,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"(i8* %"items", i64 %"key") personality', dyn_ir)
@@ -24538,7 +22631,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_dict_tuple_vref_dynamic_index_uses_clean_indirect_invoke(self):
@@ -24570,12 +22663,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"(i8* %"items", i64 %"key", i64 %"idx") personality', dyn_ir)
@@ -24587,7 +22675,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_returned_dict_tuple_vref_local_uses_clean_indirect_invoke(self):
@@ -24623,12 +22711,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
@@ -24643,7 +22726,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_returned_dict_vref_value_uses_clean_indirect_invoke(self):
@@ -24679,12 +22762,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
@@ -24697,7 +22775,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_list_vref_loop_target_uses_clean_indirect_invoke(self):
@@ -24730,12 +22808,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
@@ -24745,7 +22818,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_list_tuple_vref_loop_target_uses_clean_indirect_invoke(self):
@@ -24778,12 +22851,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -24795,7 +22863,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_returned_list_tuple_vref_loop_target_uses_clean_indirect_invoke(self):
@@ -24832,12 +22900,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_loop")
@@ -24852,7 +22915,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_dict_vref_values_loop_target_uses_clean_indirect_invoke(self):
@@ -24885,12 +22948,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
@@ -24900,7 +22958,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_dict_tuple_vref_values_loop_target_uses_clean_indirect_invoke(self):
@@ -24933,12 +22991,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -24950,7 +23003,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_list_vref_enumerate_target_uses_clean_indirect_invoke(self):
@@ -24983,12 +23036,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
@@ -24998,7 +23046,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_list_tuple_vref_enumerate_target_uses_clean_indirect_invoke(self):
@@ -25031,12 +23079,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -25048,7 +23091,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_dict_vref_items_loop_target_uses_clean_indirect_invoke(self):
@@ -25081,12 +23124,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
@@ -25096,7 +23134,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_dict_tuple_vref_items_loop_target_uses_clean_indirect_invoke(self):
@@ -25129,12 +23167,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -25146,7 +23179,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_saved_list_vref_iterator_uses_clean_indirect_invoke(self):
@@ -25180,12 +23213,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
@@ -25195,7 +23223,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_saved_list_tuple_vref_iterator_uses_clean_indirect_invoke(self):
@@ -25229,12 +23257,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -25246,7 +23269,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_saved_dict_vref_values_iterator_uses_clean_indirect_invoke(self):
@@ -25280,12 +23303,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
@@ -25295,7 +23313,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_saved_dict_tuple_vref_values_iterator_uses_clean_indirect_invoke(self):
@@ -25329,12 +23347,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -25346,7 +23359,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_saved_dict_vref_items_iterator_uses_clean_indirect_invoke(self):
@@ -25380,12 +23393,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items") personality', dyn_ir)
@@ -25395,7 +23403,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_saved_dict_tuple_vref_items_iterator_uses_clean_indirect_invoke(self):
@@ -25429,12 +23437,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_loop")
         self.assertIn('define i64 @"dyn_loop"(i8* %"items", i64 %"idx") personality', dyn_ir)
@@ -25446,7 +23449,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_returned_dict_tuple_vref_saved_items_iterator_uses_clean_indirect_invoke(self):
@@ -25484,12 +23487,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_loop")
@@ -25504,7 +23502,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_returned_tuple_vref_local_uses_clean_indirect_invoke(self):
@@ -25540,12 +23538,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         make_ir = ir_function(ir, "make_items")
         dyn_ir = ir_function(ir, "dyn_slot")
@@ -25560,7 +23553,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_tuple_vref_call_result_dynamic_index_uses_clean_indirect_invoke(self):
@@ -25595,12 +23588,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p", i64 %"idx") personality', dyn_ir)
@@ -25612,7 +23600,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_tuple_vref_call_result_static_index_uses_clean_indirect_invoke(self):
@@ -25647,12 +23635,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p") personality', dyn_ir)
@@ -25663,7 +23646,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_tuple_vref_method_call_result_dynamic_index_uses_clean_indirect_invoke(self):
@@ -25706,12 +23689,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         get_items_ir = ir_function(ir, "Box__get_items")
         dyn_ir = ir_function(ir, "dyn_slot")
@@ -25726,7 +23704,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"zero_try_landing"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_tuple_vref_call_result_with_nested_owned_args_cleans_inner_containers(self):
@@ -25781,12 +23759,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         call_result_ir = ir_function(ir, "dyn_call_result")
         method_result_ir = ir_function(ir, "dyn_method_result")
@@ -25822,7 +23795,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_tuple_vref_call_result_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -25887,12 +23860,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         call_result_ir = ir_function(ir, "apply_call_result")
         method_result_ir = ir_function(ir, "apply_method_result")
@@ -25926,7 +23894,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 @"apply_method_result"', handled_method_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_call_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_method_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_try_function_with_unused_nested_cref_vref_param_uses_zero_cost_signature(self):
@@ -25959,7 +23927,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError', dyn_ir)
         self.assertNotIn("__cy_legacy_exc_state", dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_try_function_with_unused_nested_ref_vref_param_uses_zero_cost_signature(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -25991,7 +23959,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError', dyn_ir)
         self.assertNotIn("__cy_legacy_exc_state", dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_try_function_with_unused_ref_callable_param_uses_zero_cost_signature(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -26018,7 +23986,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError', keep_ir)
         self.assertNotIn("__cy_legacy_exc_state", keep_ir)
         self.assertNotIn("call_exc_flag", keep_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_ref_callable_deref_call_uses_clean_callable_abi(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -26039,12 +24007,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ir = ir_function(ir, "read_slot")
         main_ir = ir_function(ir, "main")
@@ -26053,7 +24016,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_ref_cref_tuple_callable_deref_call_uses_clean_callable_abi(self):
@@ -26079,12 +24042,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ref_ir = ir_function(ir, "read_ref")
         read_cref_ir = ir_function(ir, "read_cref")
@@ -26099,7 +24057,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_ref_cref_tuple_list_callable_deref_call_uses_clean_callable_abi(self):
@@ -26124,12 +24082,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ref_ir = ir_function(ir, "read_ref")
         read_cref_ir = ir_function(ir, "read_cref")
@@ -26141,7 +24094,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_ref_cref_nested_dict_callable_deref_call_uses_clean_callable_abi(self):
@@ -26168,12 +24121,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ref_ir = ir_function(ir, "read_ref")
         read_cref_ir = ir_function(ir, "read_cref")
@@ -26185,7 +24133,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_tuple_ref_cref_callable_element_deref_call_uses_clean_callable_abi(self):
@@ -26212,12 +24160,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ref_ir = ir_function(ir, "read_ref")
         read_cref_ir = ir_function(ir, "read_cref")
@@ -26232,7 +24175,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_tuple_ref_cref_tuple_list_callable_element_deref_call_uses_clean_callable_abi(self):
@@ -26258,12 +24201,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ref_ir = ir_function(ir, "read_ref")
         read_cref_ir = ir_function(ir, "read_cref")
@@ -26275,7 +24213,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_list_dict_ref_cref_callable_element_deref_call_uses_clean_callable_abi(self):
@@ -26302,12 +24240,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_list_ir = ir_function(ir, "read_list")
         read_dict_ir = ir_function(ir, "read_dict")
@@ -26319,7 +24252,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_nested_list_dict_ref_cref_callable_element_deref_call_uses_clean_callable_abi(self):
@@ -26345,12 +24278,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_list_ir = ir_function(ir, "read_list")
         read_dict_ir = ir_function(ir, "read_dict")
@@ -26362,7 +24290,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_list_dict_ref_cref_nested_dict_callable_element_deref_call_uses_clean_callable_abi(self):
@@ -26391,12 +24319,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_list_ir = ir_function(ir, "read_list")
         read_dict_ir = ir_function(ir, "read_dict")
@@ -26408,7 +24331,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_tuple_array_ref_cref_nested_dict_callable_element_deref_call_uses_clean_callable_abi(self):
@@ -26440,12 +24363,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_tuple_ir = ir_function(ir, "read_tuple")
         read_array_ir = ir_function(ir, "read_array")
@@ -26458,7 +24376,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 64)
 
     def test_variant_callable_match_binding_call_uses_clean_callable_abi(self):
@@ -26488,12 +24406,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "run")
         main_ir = ir_function(ir, "main")
@@ -26504,7 +24417,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("legacy_call_exc_state", run_ir)
         self.assertNotIn("legacy_callable_exc_state", run_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_returned_ref_callable_storage_preserves_clean_callable_abi(self):
@@ -26537,12 +24450,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         identity_callable_ir = ir_function(ir, "identity_callable")
         identity_tuple_ir = ir_function(ir, "identity_tuple")
@@ -26559,7 +24467,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_returned_ref_cref_nested_dict_callable_storage_preserves_clean_callable_abi(self):
@@ -26591,12 +24499,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         identity_ref_ir = ir_function(ir, "identity_ref")
         identity_cref_ir = ir_function(ir, "identity_cref")
@@ -26611,7 +24514,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("legacy_call_exc_state", function_ir)
             self.assertNotIn("legacy_callable_exc_state", function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 43)
 
     def test_zero_cost_catch_body_ref_callable_deref_call_unwinds_to_outer_handler(self):
@@ -26641,12 +24544,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         inner_ir = ir_function(ir, "inner")
         main_ir = ir_function(ir, "main")
@@ -26656,7 +24554,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", inner_ir)
         self.assertNotIn("call_exc_flag", inner_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_cref_callable_deref_call_unwinds_to_outer_handler(self):
@@ -26686,12 +24584,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         inner_ir = ir_function(ir, "inner")
         main_ir = ir_function(ir, "main")
@@ -26701,7 +24594,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", inner_ir)
         self.assertNotIn("call_exc_flag", inner_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_catch_body_cref_nested_dict_callable_deref_call_unwinds_to_outer_handler(self):
@@ -26731,12 +24624,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         inner_ir = ir_function(ir, "inner")
         main_ir = ir_function(ir, "main")
@@ -26746,7 +24634,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", inner_ir)
         self.assertNotIn("call_exc_flag", inner_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 7)
 
     def test_zero_cost_finally_ref_callable_deref_call_runs_finally_then_unwinds(self):
@@ -26779,12 +24667,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         inner_ir = ir_function(ir, "inner")
         main_ir = ir_function(ir, "main")
@@ -26794,7 +24677,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", inner_ir)
         self.assertNotIn("call_exc_flag", inner_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_finally_cref_callable_deref_call_runs_finally_then_unwinds(self):
@@ -26827,12 +24710,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         inner_ir = ir_function(ir, "inner")
         main_ir = ir_function(ir, "main")
@@ -26842,7 +24720,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", inner_ir)
         self.assertNotIn("call_exc_flag", inner_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_finally_cref_nested_dict_callable_deref_call_runs_finally_then_unwinds(self):
@@ -26877,12 +24755,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         inner_ir = ir_function(ir, "inner")
         main_ir = ir_function(ir, "main")
@@ -26892,7 +24765,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", inner_ir)
         self.assertNotIn("call_exc_flag", inner_ir)
         self.assertNotIn("legacy_call_exc_state", main_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 9)
 
     def test_try_function_with_owned_runtime_containers_uses_zero_cost(self):
@@ -26939,14 +24812,9 @@ class CodegenEHTests(unittest.TestCase):
                     """))
 
                 ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-                llvm.parse_assembly(ir).verify()
+                _parse_ir(ir).verify()
 
-                linked = link_support_into_module(ir)
-                obj_path = os.path.join(tmpdir, "case.o")
-                exe_path = os.path.join(tmpdir, "case")
-                emit_object(linked, obj_path)
-                link_exe(obj_path, exe_path)
-                result = subprocess.run([exe_path], text=True, capture_output=True)
+                result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             func_ir = ir_function(ir, name)
             self.assertIn('personality i32 (i32, i32, i64, i8*, i8*)* @"__cy_personality_v0"', func_ir)
@@ -27301,12 +25169,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         run_ir = ir_function(ir, "drive")
         read_ir = ir_function(ir, "Box__read")
@@ -27319,7 +25182,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', run_ir)
         self.assertIn('invoke i64 @"Box__read"', run_ir)
         self.assertNotIn("call_exc_flag", run_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_vref_field_dynamic_call_uses_clean_indirect_invoke(self):
@@ -27357,12 +25220,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ir = ir_function(ir, "Box__read")
         self.assertIn('define i64 @"Box__read"({{i8*, {i8**, i8**, i64, i64}*}}* %"self") personality', read_ir)
@@ -27371,7 +25229,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', read_ir)
         self.assertIn('unwind label %"zero_try_landing"', read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_nested_vref_field_dynamic_call_uses_clean_indirect_invoke(self):
@@ -27416,12 +25274,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ir = ir_function(ir, "Box__read")
         self.assertIn('define i64 @"Box__read"', read_ir)
@@ -27431,7 +25284,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', read_ir)
         self.assertIn('unwind label %"zero_try_landing"', read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_vref_field_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -27485,12 +25338,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         call_item_ir = ir_function(ir, "Box__call_item")
         call_nested_ir = ir_function(ir, "Outer__call_nested")
@@ -27518,7 +25366,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_vref_field_call_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -27582,12 +25430,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_item_ir = ir_function(ir, "Box__apply_item")
         apply_nested_ir = ir_function(ir, "Outer__apply_nested")
@@ -27617,7 +25460,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call_exc_flag', handled_item_ir)
         self.assertNotIn('__cy_legacy_exc_state', handled_nested_ir)
         self.assertNotIn('call_exc_flag', handled_nested_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_try_function_with_tuple_vref_field_dynamic_call_uses_clean_indirect_invoke(self):
@@ -27657,12 +25500,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         read_ir = ir_function(ir, "Box__read")
         self.assertIn('define i64 @"Box__read"', read_ir)
@@ -27674,7 +25512,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke i64 %"vref_fn', read_ir)
         self.assertIn('unwind label %"zero_try_landing"', read_ir)
         self.assertNotIn("call_exc_flag", read_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_tuple_vref_field_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -27729,12 +25567,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         call_item_ir = ir_function(ir, "Box__call_item")
         call_nested_ir = ir_function(ir, "Outer__call_nested")
@@ -27764,7 +25597,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_tuple_vref_field_call_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -27829,12 +25662,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_item_ir = ir_function(ir, "Box__apply_item")
         apply_nested_ir = ir_function(ir, "Outer__apply_nested")
@@ -27866,7 +25694,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call_exc_flag', handled_item_ir)
         self.assertNotIn('__cy_legacy_exc_state', handled_nested_ir)
         self.assertNotIn('call_exc_flag', handled_nested_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_try_function_with_ref_deref_vref_field_dynamic_call_uses_clean_indirect_invoke(self):
@@ -27904,12 +25732,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"({{i8*, {i8**, i8**, i64, i64}*}}* %"box") personality', dyn_ir)
@@ -27919,7 +25742,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_ref_call_result_vref_field_dynamic_call_uses_clean_indirect_invoke(self):
@@ -27960,12 +25783,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         make_box_ir = ir_function(ir, "make_box")
@@ -27979,7 +25797,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_new_ref_vref_field_dynamic_call_uses_clean_indirect_invoke(self):
@@ -28017,12 +25835,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         box_init_ir = ir_function(ir, "Box____init__")
@@ -28034,7 +25847,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_cleanup_new_ref_vref_field_dynamic_call_uses_clean_invoke(self):
@@ -28075,12 +25888,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p") personality', dyn_ir)
@@ -28090,7 +25898,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_throwing_ctor_new_ref_vref_field_dynamic_call_uses_clean_invoke(self):
@@ -28130,12 +25938,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         box_init_ir = ir_function(ir, "Box____init__")
@@ -28152,7 +25955,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
     def test_new_ref_vref_field_dynamic_call_with_owned_local_uses_cleanup_landing(self):
@@ -28195,12 +25998,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_ir = ir_function(ir, "apply")
         handled_ir = ir_function(ir, "handled")
@@ -28215,7 +26013,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", apply_ir)
         self.assertIn('invoke i64 @"apply"', handled_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_clean_helper_arg_new_ref_vref_field_dynamic_call_uses_clean_invoke(self):
@@ -28256,12 +26054,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         make_runner_ir = ir_function(ir, "make_runner")
@@ -28275,7 +26068,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("__cy_legacy_exc_state", make_runner_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_try_function_with_vref_call_result_dynamic_call_uses_clean_indirect_invoke(self):
@@ -28310,12 +26103,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         make_runner_ir = ir_function(ir, "make_runner")
@@ -28329,7 +26117,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_new_ref_vref_field_call_with_nested_owned_args_cleans_inner_containers(self):
@@ -28367,12 +26155,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn_slot")
         self.assertIn('define i64 @"dyn_slot"({i64}* %"p") personality', dyn_ir)
@@ -28399,7 +26182,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_new_ref_vref_field_call_with_nested_owned_args_uses_function_cleanup_landing(self):
@@ -28442,12 +26225,7 @@ class CodegenEHTests(unittest.TestCase):
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         apply_ir = ir_function(ir, "apply")
         handled_ir = ir_function(ir, "handled")
@@ -28470,7 +26248,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", apply_ir)
         self.assertIn('invoke i64 @"apply"', handled_ir)
         self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
     def test_type_object_for_dynamic_class_uses_zero_cost_signature(self):
@@ -28656,14 +26434,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', read_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -28701,14 +26474,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('call_exc_flag', read_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -28833,14 +26601,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -28878,14 +26641,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -28919,14 +26677,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -28967,14 +26720,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"normal"()', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", normal_ir)
             self.assertNotIn("call_exc_flag", normal_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 31)
 
@@ -29008,14 +26756,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -29066,14 +26809,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("personality", outer_ir)
             self.assertNotIn("landingpad", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -29126,14 +26864,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -29187,14 +26920,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 11)
 
@@ -29252,14 +26980,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 13)
 
@@ -29321,14 +27044,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -29391,14 +27109,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -29459,14 +27172,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -29527,14 +27235,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -29591,14 +27294,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("personality", wrapper_ir)
             self.assertNotIn("call_exc_flag", wrapper_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 10)
 
@@ -29643,14 +27341,9 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[inner_end:ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"inner"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -29708,14 +27401,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -29773,14 +27461,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -29844,14 +27527,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertNotIn("__cy_legacy_exc_state", inner_ir)
                 self.assertNotIn("call_exc_flag", inner_ir)
                 self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-                llvm.parse_assembly(ir).verify()
+                _parse_ir(ir).verify()
 
-                linked = link_support_into_module(ir)
-                obj_path = os.path.join(tmpdir, "case.o")
-                exe_path = os.path.join(tmpdir, "case")
-                emit_object(linked, obj_path)
-                link_exe(obj_path, exe_path)
-                result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+                result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
             self.assertEqual(result.returncode, 7)
 
@@ -29897,14 +27575,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"inner"()', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -29957,14 +27630,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 10)
 
@@ -30011,14 +27679,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"inner"()', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -30059,14 +27722,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"inner"()', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 31)
 
@@ -30118,14 +27776,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", wrapper_ir)
             self.assertNotIn("call_exc_flag", wrapper_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 23)
 
@@ -30168,14 +27821,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -30219,14 +27867,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 37)
 
@@ -30263,14 +27906,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('payload_cleanup_done:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -30312,14 +27950,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('payload_cleanup_done:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -30360,14 +27993,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('payload_cleanup_done:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotRegex(handled_ir, r"(?:call_exc_flag|explicit_call_flag)")
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 37)
 
@@ -30416,14 +28044,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 23)
 
@@ -30471,14 +28094,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 37)
 
@@ -30526,14 +28144,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 39)
 
@@ -30588,14 +28201,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 41)
 
@@ -30646,14 +28254,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 29)
 
@@ -30703,14 +28306,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 31)
 
@@ -30764,14 +28362,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 33)
 
@@ -30825,14 +28418,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 35)
 
@@ -30884,14 +28472,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -30927,14 +28510,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_ValueError', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -30977,14 +28555,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"handled"()', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31017,14 +28590,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_rethrow"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31060,14 +28628,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31105,14 +28668,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31158,14 +28716,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31210,14 +28763,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", wrapped_ir)
             self.assertNotIn("call_exc_flag", wrapped_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31251,14 +28799,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31310,14 +28853,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", wrapped_ir)
             self.assertNotIn("call_exc_flag", wrapped_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31360,14 +28898,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31417,14 +28950,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", wrapped_ir)
             self.assertNotIn("call_exc_flag", wrapped_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31465,14 +28993,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31531,14 +29054,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_Replacement:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 141)
 
@@ -31599,14 +29117,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 104)
 
@@ -31646,14 +29159,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31693,14 +29201,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31742,14 +29245,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31789,14 +29287,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31841,14 +29334,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31893,14 +29381,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -31951,14 +29434,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", wrapped_ir)
             self.assertNotIn("call_exc_flag", wrapped_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32012,14 +29490,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_1_MyError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32081,14 +29554,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_1_MyError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 103)
 
@@ -32147,14 +29615,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
             self.assertIn('call i64 @"fail"', ctor_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32205,14 +29668,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"convert"()', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
             self.assertNotIn("call_exc_flag", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32263,14 +29721,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 103)
 
@@ -32324,14 +29777,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 103)
 
@@ -32383,14 +29831,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 104)
 
@@ -32428,14 +29871,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32488,14 +29926,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 104)
 
@@ -32554,14 +29987,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', main_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 104)
 
@@ -32610,14 +30038,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"MyError____del__"', handled_ir)
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -32672,14 +30095,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 104)
 
@@ -32726,14 +30144,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32788,14 +30201,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32839,14 +30247,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', handled_ir)
             self.assertNotIn("call_exc_flag", helper_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 2)
 
@@ -32881,14 +30284,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", helper_ir)
             self.assertNotIn("call_exc_flag", helper_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32936,14 +30334,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertIn('invoke i64 @"inner"', handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -32991,14 +30384,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -33054,14 +30442,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -33120,14 +30503,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -33186,14 +30564,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -33256,14 +30629,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 2)
 
@@ -33301,14 +30669,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -33355,14 +30718,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 17)
 
@@ -33410,14 +30768,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 19)
 
@@ -33472,14 +30825,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 23)
 
@@ -33528,14 +30876,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 21)
 
@@ -33579,14 +30922,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 31)
 
@@ -33636,14 +30974,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 37)
 
@@ -33680,14 +31013,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 13)
 
@@ -33725,14 +31053,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 29)
 
@@ -33778,14 +31101,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 33)
 
@@ -33826,14 +31144,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 11)
 
@@ -33866,14 +31179,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 3)
 
@@ -33907,14 +31215,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 19)
 
@@ -33949,14 +31252,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 23)
 
@@ -33989,14 +31287,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 3)
 
@@ -34051,14 +31344,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -34095,14 +31383,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -34141,14 +31424,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 29)
 
@@ -34186,14 +31464,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -34232,14 +31505,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -34281,14 +31549,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -34329,7 +31592,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_base_exception_binding_record_copy_chain_payload_field_uses_zero_cost_for_unique_user_payload(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -34369,7 +31632,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_base_exception_binding_record_copy_payload_cast_uses_zero_cost_for_unique_user_payload(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -34409,14 +31672,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"p_addr" = alloca {i64}*', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 31)
 
@@ -34459,14 +31717,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"p_addr" = alloca {i64}*', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 37)
 
@@ -34509,14 +31762,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail_any"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 2)
 
@@ -34567,14 +31815,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('payload_cleanup_done:', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotRegex(swallow_ir, r"(?:call_exc_flag|explicit_call_flag)")
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 31)
 
@@ -34643,14 +31886,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('label %"payload_cleanup_OtherError"', function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 80)
 
@@ -34685,14 +31923,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("payload_cleanup_MyError", swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 3)
 
@@ -34742,14 +31975,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 43)
 
@@ -34800,14 +32028,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 47)
 
@@ -34851,14 +32074,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -34901,14 +32119,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -34946,14 +32159,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -34991,14 +32199,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -35036,14 +32239,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -35095,14 +32293,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dict_free"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotRegex(swallow_ir, r"(?:call_exc_flag|explicit_call_flag)")
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 31)
 
@@ -35173,14 +32366,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('label %"payload_cleanup_OtherError"', function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 80)
 
@@ -35256,14 +32444,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('label %"payload_cleanup_OtherError"', function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 80)
 
@@ -35355,14 +32538,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('label %"payload_cleanup_OtherError"', function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 124)
 
@@ -35429,14 +32607,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 76)
 
@@ -35510,14 +32683,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 114)
 
@@ -35607,14 +32775,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -35696,14 +32859,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('label %"payload_cleanup_MyError"', function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -35755,14 +32913,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -35851,14 +33004,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -35906,14 +33054,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -35961,14 +33104,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36019,14 +33157,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36075,14 +33208,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36134,14 +33262,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36185,14 +33308,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_MyError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36242,14 +33360,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity2_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36297,14 +33410,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36352,14 +33460,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36407,14 +33510,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36465,14 +33563,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36522,14 +33615,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36581,14 +33669,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36641,14 +33724,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36700,14 +33778,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36756,14 +33829,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36813,14 +33881,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36873,14 +33936,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -36933,7 +33991,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", identity2_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_base_exception_binding_record_copy_chain_call_to_view_only_helper_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -36976,14 +34034,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -37031,14 +34084,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 37)
 
@@ -37139,14 +34187,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 38)
 
@@ -37198,14 +34241,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 38)
 
@@ -37257,14 +34295,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 38)
 
@@ -37317,14 +34350,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('label %"payload_cleanup_OtherError"', swallow_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 38)
 
@@ -37409,14 +34437,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_array_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 131)
 
@@ -37555,14 +34578,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read2_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -37611,14 +34629,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -37667,14 +34680,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -37724,14 +34732,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 39)
 
@@ -37795,14 +34798,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 38)
 
@@ -37866,14 +34864,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 38)
 
@@ -37916,7 +34909,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_base_exception_binding_recursive_record_helper_unused_list_uses_zero_cost(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -37959,14 +34952,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_loop_ir)
             self.assertNotIn("__cy_legacy_exc_state", swallow_ir)
             self.assertNotIn("call_exc_flag", swallow_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -38014,14 +35002,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", mark_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -38076,14 +35059,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 5)
 
@@ -38136,14 +35114,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 6)
 
@@ -38187,14 +35160,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -38248,14 +35216,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 38)
 
@@ -38309,14 +35272,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 4)
 
@@ -38385,14 +35343,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('resume {i8*, i32}', function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 25)
 
@@ -38463,14 +35416,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('resume {i8*, i32}', function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 25)
 
@@ -38531,14 +35479,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 7)
 
@@ -38596,14 +35539,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 25)
 
@@ -38667,14 +35605,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 25)
 
@@ -38741,14 +35674,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 25)
 
@@ -38843,14 +35771,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_tuple_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 48)
 
@@ -38945,14 +35868,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_list_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 56)
 
@@ -39047,14 +35965,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_list_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 56)
 
@@ -39097,14 +36010,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_0_MyError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39162,14 +36070,9 @@ class CodegenEHTests(unittest.TestCase):
             for function_ir in (inner_ir, handled_ir):
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 13)
 
@@ -39221,14 +36124,9 @@ class CodegenEHTests(unittest.TestCase):
             for function_ir in (inner_ir, handled_ir):
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 13)
 
@@ -39295,14 +36193,9 @@ class CodegenEHTests(unittest.TestCase):
             for function_ir in (inner_ir, handled_ir):
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 18)
 
@@ -39347,14 +36240,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_1_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39406,14 +36294,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39458,7 +36341,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail"()', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
     def test_zero_cost_try_finally_runs_before_return(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -39488,14 +36371,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39524,14 +36402,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39564,14 +36437,9 @@ class CodegenEHTests(unittest.TestCase):
             function_ir = ir[ir.index('define i64 @"final_call"()'):ir.index('define i64 @"main"')]
             self.assertIn('call i64 @"mark"', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39612,14 +36480,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", mark_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39654,14 +36517,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39695,14 +36553,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39737,14 +36590,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 41)
 
@@ -39784,14 +36632,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 43)
 
@@ -39837,14 +36680,9 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"final_return_value_exception"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -39887,14 +36725,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -39937,14 +36770,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -39990,14 +36818,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("zero_finally_cleanup", function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -40055,14 +36878,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn("zero_finally_cleanup", function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 12)
 
@@ -40128,14 +36946,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"mark"', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40176,14 +36989,9 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"final_call"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40229,14 +37037,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('invoke i64 @"final_raise"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40271,14 +37074,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('zero_try_catch_1_RuntimeError:', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40309,14 +37107,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40354,14 +37147,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40397,14 +37185,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40439,14 +37222,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40481,14 +37259,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 40)
 
@@ -40526,14 +37299,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('try_landing:', function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40573,14 +37341,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("resume", function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40628,14 +37391,9 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke i64 @"final_break_try_call_exception"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40697,14 +37455,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 17)
 
@@ -40736,14 +37489,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40785,14 +37533,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("resume", function_ir)
             self.assertNotIn("__cy_legacy_exc_state", function_ir)
             self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -40856,14 +37599,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 19)
 
@@ -40961,14 +37699,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_list_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_dict_ir)
             self.assertNotIn("call_exc_flag", handled_dict_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 52)
 
@@ -41064,14 +37797,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", handled_return_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_continue_ir)
             self.assertNotIn("call_exc_flag", handled_continue_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 68)
 
@@ -41111,14 +37839,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("call_exc_flag", function_ir)
             self.assertNotIn("personality", function_ir)
             self.assertNotIn("landingpad", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -41180,14 +37903,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('landingpad {i8*, i32}', ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -41217,14 +37935,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('landingpad {i8*, i32}', ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -41260,14 +37973,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"cy_caught_exception_message_len"', ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 113)
 
@@ -41306,14 +38014,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 43)
 
@@ -41351,14 +38054,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 53)
 
@@ -41386,14 +38084,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', handled_ir)
             self.assertIn('ret i64', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 93)
 
@@ -41435,14 +38128,9 @@ class CodegenEHTests(unittest.TestCase):
                 handled_ir.rindex('call void @"cy_end_catch"()'),
             )
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -41485,14 +38173,9 @@ class CodegenEHTests(unittest.TestCase):
                 handled_ir.rindex('call void @"cy_end_catch"()'),
             )
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -41543,14 +38226,9 @@ class CodegenEHTests(unittest.TestCase):
                 r'br label %"payload_cleanup_done(?:_\d+)?"',
             )
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -41589,14 +38267,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 63)
 
@@ -41641,14 +38314,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 63)
 
@@ -41693,14 +38361,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 63)
 
@@ -41772,14 +38435,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 69)
 
@@ -41823,14 +38481,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 84)
 
@@ -41862,14 +38515,9 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('call i8* @"cy_alloc"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -41905,14 +38553,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('bitcast i8* %"zero_try_payload" to {i64}*', handled_ir)
             self.assertNotIn("e_record_message_slot", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -41962,14 +38605,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', ir)
             self.assertIn('%"zero_try_payload" = call i8* @"cy_caught_exception_payload"', ir)
             self.assertNotIn("__cy_legacy_exc_state", ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 133)
 
@@ -42113,14 +38751,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"Reader__read"', ir)
             self.assertIn('invoke i64 @"StaticReader__read"', ir)
             self.assertNotIn("__cy_legacy_exc_state", ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 309 % 256)
 
@@ -42183,14 +38816,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke [1 x {i64}*] @"wrap_array"', ir)
             self.assertIn('invoke i8* @"wrap_outer"', ir)
             self.assertNotIn("__cy_legacy_exc_state", ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 106)
 
@@ -42314,14 +38942,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i8* @"MyError__as_list_alias"', ir)
             self.assertIn('invoke i8* @"MyError__as_list_branch"', ir)
             self.assertNotIn("__cy_legacy_exc_state", ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 169)
 
@@ -42431,14 +39054,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {i64}* @"MyError__as_ref_branch"', ir)
             self.assertIn('invoke {i64}* @"MyError__as_cref"', ir)
             self.assertNotIn("__cy_legacy_exc_state", ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 186)
 
@@ -43074,14 +39692,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"tuple_holder_local_read"() personality', ir)
             self.assertIn('define i64 @"array_holder_local_read"() personality', ir)
             self.assertNotIn("__cy_legacy_exc_state", ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 86)
 
@@ -44237,14 +40850,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44281,14 +40889,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44330,14 +40933,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44379,14 +40977,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44422,14 +41015,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44466,14 +41054,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44510,14 +41093,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44557,14 +41135,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44603,14 +41176,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44655,14 +41223,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 4)
 
@@ -44703,14 +41266,9 @@ class CodegenEHTests(unittest.TestCase):
             ctor_ir = ir[ir.index('define void @"MyError____init__"'):ir.index('define i64 @"handled"')]
             self.assertIn('call i64 @"normalize"', ctor_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44762,14 +41320,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"MyError____init__"', handled_ir)
             self.assertIn('zero_try_catch_0_MyError', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 43)
 
@@ -44824,14 +41377,9 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke void @"inner"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -44891,14 +41439,9 @@ class CodegenEHTests(unittest.TestCase):
             handled_ir = ir[ir.index('define i64 @"handled"()'):ir.index('define i64 @"main"')]
             self.assertIn('invoke void @"inner"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -44955,14 +41498,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"inner"()', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -45003,14 +41541,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('ret i64', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -45059,14 +41592,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"inner"(i1 %"override")', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 47)
 
@@ -45118,14 +41646,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"inner"(i1 %"override")', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -45169,14 +41692,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('call i64 @"report"()', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -45228,14 +41746,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"inner"()', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -45286,14 +41799,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -45349,14 +41857,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -45400,14 +41903,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -45448,14 +41946,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', loop_ir)
             self.assertIn('call void @"cy_end_catch"()', loop_ir)
             self.assertNotIn("__cy_legacy_exc_state", loop_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -45498,14 +41991,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_dealloc"', loop_ir)
             self.assertIn('call void @"cy_end_catch"()', loop_ir)
             self.assertNotIn("__cy_legacy_exc_state", loop_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 1)
 
@@ -45554,14 +42042,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_rethrow"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -45612,14 +42095,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_rethrow"', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 46)
 
@@ -45667,14 +42145,9 @@ class CodegenEHTests(unittest.TestCase):
             ctor_ir = ir[ir.index('define void @"MyError____init__"'):ir.index('define i64 @"handled"')]
             self.assertIn('call i64 @"fail"', ctor_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -45732,14 +42205,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 44)
 
@@ -45803,14 +42271,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 104)
 
@@ -45857,14 +42320,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -45921,14 +42379,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 142)
 
@@ -45992,14 +42445,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 103)
 
@@ -46060,14 +42508,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 103)
 
@@ -46128,14 +42571,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", ctor_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 73)
 
@@ -46185,14 +42623,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 73)
 
@@ -46238,14 +42671,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertLess(temp_cleanup, final_cleanup)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 251)
 
@@ -46321,14 +42749,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", success_ir)
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("call_exc_flag", fail_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 43)
 
@@ -46395,14 +42818,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertLess(tuple_free_pos, tuple_store_pos)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 0)
 
@@ -46517,14 +42935,9 @@ class CodegenEHTests(unittest.TestCase):
             for function_ir in (list_ir, dict_ir, variant_ir, tuple_ir):
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 56)
 
@@ -46569,14 +42982,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("call_exc_flag", apply_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 45)
 
@@ -46621,14 +43029,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("__cy_legacy_exc_state", outer_ir)
             self.assertNotIn("__cy_legacy_exc_state", read_ir)
             self.assertNotIn("call_exc_flag", outer_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 45)
 
@@ -46689,14 +43092,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {i64 (i8*)*, i8*} @"fail_func"', fail_ir)
             self.assertNotIn("legacy_callable_exc_state", fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 78)
 
@@ -46744,14 +43142,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("legacy_callable_exc_state", consume_ir)
             self.assertNotIn("__cy_legacy_exc_state", consume_ir)
             self.assertNotIn("cy_call_legacy_callable_bridge", consume_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -46796,14 +43189,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"Tracked____del__"', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 73)
 
@@ -46868,14 +43256,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call i64 @"fail"', ctor_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 104)
 
@@ -46967,14 +43350,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"inner"', handled_ir)
             self.assertIn('%"e_addr" = alloca {i64}*', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -47017,14 +43395,9 @@ class CodegenEHTests(unittest.TestCase):
             inner_ir = ir[ir.index('define i64 @"inner"()'):ir.index('define i64 @"handled"')]
             self.assertIn('call void @"cy_rethrow"', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -47079,14 +43452,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_end_catch"()', inner_ir)
             self.assertIn('invoke void @"cy_throw"', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 52)
 
@@ -47120,14 +43488,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke void @"cy_throw"', handled_ir)
             self.assertIn('call void @"cy_end_catch"()', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 47)
 
@@ -47177,14 +43540,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertLess(cleanup_dtor, cleanup_resume)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
             self.assertNotIn("call_exc_flag", handled_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 3)
 
@@ -47244,14 +43602,9 @@ class CodegenEHTests(unittest.TestCase):
             for function_ir in (break_ir, continue_ir):
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 6)
 
@@ -47336,14 +43689,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn("zero_finally_cleanup:", function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 12)
 
@@ -47428,14 +43776,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn("zero_finally_cleanup:", function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 12)
 
@@ -47551,14 +43894,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn("zero_finally_cleanup:", function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 12)
 
@@ -47659,14 +43997,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn("zero_finally_cleanup_1:", function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 24)
 
@@ -47768,14 +44101,9 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn("zero_finally_cleanup:", function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
-            llvm.parse_assembly(ir).verify()
+            _parse_ir(ir).verify()
 
-            linked = link_support_into_module(ir)
-            obj_path = os.path.join(tmpdir, "case.o")
-            exe_path = os.path.join(tmpdir, "case")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True, timeout=10)
+            result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 16)
 
@@ -47824,13 +44152,7 @@ class CodegenEHTests(unittest.TestCase):
         module = MirModule(name="eh_runtime", functions=[main])
         ir = LLVMCodeGen("eh_runtime").generate_ir(module)
 
-        linked = link_support_into_module(ir)
-        with tempfile.TemporaryDirectory() as tmpdir:
-            obj_path = os.path.join(tmpdir, "eh_runtime.o")
-            exe_path = os.path.join(tmpdir, "eh_runtime")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+        result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 42)
 
@@ -47896,7 +44218,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn(f'call i8* @"{EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL}"', ir)
         self.assertIn(f'call i64 @"{EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL}"', ir)
         self.assertIn(f'call i8* @"{EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL}"', ir)
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_catch_dispatch_terminator_emits_type_id_switch(self):
         may_throw = MirFunction(name="may_throw", return_type=None)
@@ -47941,7 +44263,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertRegex(ir, r'switch i64 %"?caught_type"?, label %"?catch_all"?')
         self.assertRegex(ir, r'i64 77, label %"?catch_value"?')
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_try_catch_layout_unmatched_block_rethrows_current_exception(self):
         may_throw = MirFunction(name="may_throw", return_type=None)
@@ -47974,12 +44296,12 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('call void @"cy_rethrow"', ir)
         self.assertIn("unreachable", ir)
         self.assertRegex(ir, r'i64 77, label %"?try0_catch_value"?')
-        llvm.parse_assembly(ir).verify()
+        _parse_ir(ir).verify()
 
     def test_linked_runtime_catch_helpers_read_thrown_exception_fields(self):
         ir = textwrap.dedent(f"""
             ; ModuleID = "eh_runtime_fields"
-            target triple = "{llvm.get_default_triple()}"
+            target triple = "{default_triple()}"
             @message = private unnamed_addr constant [2 x i8] c"ok"
             @payload = private global i8 0
 
@@ -48030,13 +44352,7 @@ class CodegenEHTests(unittest.TestCase):
             }}
         """).strip()
 
-        linked = link_support_into_module(ir)
-        with tempfile.TemporaryDirectory() as tmpdir:
-            obj_path = os.path.join(tmpdir, "eh_runtime_fields.o")
-            exe_path = os.path.join(tmpdir, "eh_runtime_fields")
-            emit_object(linked, obj_path)
-            link_exe(obj_path, exe_path)
-            result = subprocess.run([exe_path], text=True, capture_output=True)
+        result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         self.assertEqual(result.returncode, 37)
 

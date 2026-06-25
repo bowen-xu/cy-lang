@@ -5,6 +5,9 @@ from __future__ import annotations
 import re
 from typing import Literal
 
+from cyc.lljit_loader import load_lljit
+from cyc.support_runtime_policy import inline_primitive_symbols
+
 
 OptimizationLevel = Literal[0, 1, 2, 3]
 
@@ -37,33 +40,8 @@ def optimize_ir(ir_str: str, opt_level: str | int | None = 0) -> str:
     level = parse_optimization_level(opt_level)
     if level == 0:
         return ir_str
-
-    import llvmlite.binding as llvm
-
-    _init_llvm()
-    mod = llvm.parse_assembly(ir_str)
-    mod.verify()
-
-    target = llvm.Target.from_triple(mod.triple or llvm.get_default_triple())
-    target_machine = target.create_target_machine(opt=level)
-    pto = llvm.PipelineTuningOptions(speed_level=level, size_level=0)
-    pass_builder = llvm.create_pass_builder(target_machine, pto)
-    module_pass_manager = pass_builder.getModulePassManager()
-    module_pass_manager.run(mod, pass_builder)
-    mod.verify()
-    return str(mod)
-
-
-def inline_primitive_symbols() -> frozenset[str]:
-    """Return grounded primitive symbols that must not survive optimized IR as calls."""
-    from cyc.grounding.grounded import is_supported_inline_primitive
-    from cyc.grounding.grounding_space import all_grounded_functions
-
-    return frozenset(
-        grounded.c_symbol or grounded.name
-        for grounded in all_grounded_functions()
-        if is_supported_inline_primitive(grounded)
-    )
+    lljit = load_lljit()
+    return lljit.optimize_ir(ir_str, opt_level=level, module_name="<cy-optimize>")
 
 
 def llvm_global_name_reference_pattern(symbols: frozenset[str]) -> re.Pattern[str] | None:
@@ -158,12 +136,3 @@ def matched_llvm_global_name(
     unquoted_group: int = 2,
 ) -> str:
     return match.group(quoted_group) or match.group(unquoted_group)
-
-
-def _init_llvm() -> None:
-    import llvmlite.binding as llvm
-
-    if not getattr(_init_llvm, "_done", False):
-        llvm.initialize_native_target()
-        llvm.initialize_native_asmprinter()
-        _init_llvm._done = True

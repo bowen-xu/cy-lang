@@ -1,7 +1,5 @@
 """LLVM lowering helpers for Cy variant values."""
 
-import llvmlite.ir as ll
-
 from cyc.codegen.callable_storage_meta import bind_tuple_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_storage_value_metadata_from_meta
 from cyc.codegen.callable_storage_meta import tuple_child_callable_storage_metadata
@@ -44,21 +42,21 @@ class VariantCodegenMixin:
         slot = self._builder.alloca(llvm_variant_type, name=instr.dest.name.strip("%") + "_slot")
         tag_ptr = self._builder.gep(
             slot,
-            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 0)],
+            [self._const_i32(0), self._const_i32(0)],
             name="variant_tag_ptr",
         )
-        self._builder.store(ll.Constant(self._int64, selected_index), tag_ptr)
+        self._builder.store(self._const_i64(selected_index), tag_ptr)
 
         data_ptr = self._builder.gep(
             slot,
-            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            [self._const_i32(0), self._const_i32(1)],
             name="variant_data_ptr",
         )
         llvm_value_type = self._llvm_variant_member_value_type_from_meta(value_type, meta)
-        if not isinstance(llvm_value_type, ll.VoidType):
+        if not self._is_void_type(llvm_value_type):
             typed_data_ptr = self._builder.bitcast(
                 data_ptr,
-                ll.PointerType(llvm_value_type),
+                self._ptr_to(llvm_value_type),
                 name="variant_value_ptr",
             )
             if hasattr(value.type, "pointee") and str(value.type.pointee) == str(llvm_value_type):
@@ -90,7 +88,7 @@ class VariantCodegenMixin:
         callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
-    ) -> ll.Type:
+    ):
         if isinstance(value_type, HirFuncType) and self._callable_metadata_uses_clean_abi(
             callable_abi=callable_abi,
             callable_storage_abi=callable_storage_abi,
@@ -124,7 +122,7 @@ class VariantCodegenMixin:
             "tuple_elem_tuple_elem_callable_abis": meta.get("tuple_elem_tuple_elem_callable_abis"),
         }
 
-    def _llvm_variant_member_value_type_from_meta(self, value_type, meta: dict) -> ll.Type:
+    def _llvm_variant_member_value_type_from_meta(self, value_type, meta: dict):
         return self._llvm_variant_member_value_type(
             value_type,
             **self._variant_member_value_type_metadata(meta),
@@ -134,7 +132,7 @@ class VariantCodegenMixin:
         self,
         value_type,
         callable_storage_abi: CallableStorageAbi | None,
-    ) -> ll.Type:
+    ):
         return self._llvm_variant_member_value_type_from_meta(
             value_type,
             {"callable_storage_abi": callable_storage_abi},
@@ -157,17 +155,17 @@ class VariantCodegenMixin:
             0,
             name=instr.dest.name.strip("%") + "_tag",
         )
-        result = ll.Constant(self._int64, type_ids[0] if type_ids else 0)
+        result = self._const_i64(type_ids[0] if type_ids else 0)
         for index, type_id in enumerate(type_ids[1:], start=1):
             is_index = self._builder.icmp_signed(
                 "==",
                 tag,
-                ll.Constant(self._int64, index),
+                self._const_i64(index),
                 name=f"{instr.dest.name.strip('%')}_is_{index}",
             )
             result = self._builder.select(
                 is_index,
-                ll.Constant(self._int64, type_id),
+                self._const_i64(type_id),
                 result,
                 name=f"{instr.dest.name.strip('%')}_sel_{index}",
             )
@@ -182,17 +180,17 @@ class VariantCodegenMixin:
             0,
             name=instr.dest.name.strip("%") + "_tag",
         )
-        result = ll.Constant(self._int1, bool(member_results[0]) if member_results else False)
+        result = self._const_i1(bool(member_results[0]) if member_results else False)
         for index, has_member in enumerate(member_results[1:], start=1):
             is_index = self._builder.icmp_signed(
                 "==",
                 tag,
-                ll.Constant(self._int64, index),
+                self._const_i64(index),
                 name=f"{instr.dest.name.strip('%')}_is_{index}",
             )
             result = self._builder.select(
                 is_index,
-                ll.Constant(self._int1, bool(has_member)),
+                self._const_i1(bool(has_member)),
                 result,
                 name=f"{instr.dest.name.strip('%')}_sel_{index}",
             )
@@ -213,7 +211,7 @@ class VariantCodegenMixin:
         self._builder.store(data, data_slot)
         typed_data_ptr = self._builder.bitcast(
             data_slot,
-            ll.PointerType(llvm_member_type),
+            self._ptr_to(llvm_member_type),
             name=instr.dest.name.strip("%") + "_ptr",
         )
         value = self._builder.load(typed_data_ptr, name=instr.dest.name.strip("%"))
@@ -246,12 +244,12 @@ class VariantCodegenMixin:
             variant_ptr = slot
         data_ptr = self._builder.gep(
             variant_ptr,
-            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            [self._const_i32(0), self._const_i32(1)],
             name="variant_member_addr_data_ptr",
         )
         typed_data_ptr = self._builder.bitcast(
             data_ptr,
-            ll.PointerType(llvm_member_type),
+            self._ptr_to(llvm_member_type),
             name="variant_member_addr",
         )
         self._bind_mir_var(instr.dest, typed_data_ptr)
@@ -420,7 +418,7 @@ class VariantCodegenMixin:
             is_member = self._builder.icmp_signed(
                 "==",
                 tag,
-                ll.Constant(self._int64, member_index),
+                self._const_i64(member_index),
                 name="variant_copy_is_member",
             )
             self._builder.cbranch(is_member, copy_block, next_block)
@@ -428,7 +426,7 @@ class VariantCodegenMixin:
             self._builder.position_at_end(copy_block)
             data_ptr = self._builder.gep(
                 slot,
-                [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+                [self._const_i32(0), self._const_i32(1)],
                 name="variant_copy_data_ptr",
             )
             member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, member_index)
@@ -443,7 +441,7 @@ class VariantCodegenMixin:
             )
             typed_data_ptr = self._builder.bitcast(
                 data_ptr,
-                ll.PointerType(llvm_member_type),
+                self._ptr_to(llvm_member_type),
                 name="variant_copy_member_ptr",
             )
             member_value = self._builder.load(typed_data_ptr, name="variant_copy_member_value")
@@ -543,7 +541,7 @@ class VariantCodegenMixin:
                 continue
             elem_ptr = self._builder.gep(
                 tuple_ptr,
-                [ll.Constant(self._int32, 0), ll.Constant(self._int32, index)],
+                [self._const_i32(0), self._const_i32(index)],
                 name="tuple_destroy_elem_ptr",
             )
             self._emit_owned_value_cleanup_from_ptr_with_meta(
@@ -602,7 +600,7 @@ class VariantCodegenMixin:
 
         tag_ptr = self._builder.gep(
             variant_ptr,
-            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 0)],
+            [self._const_i32(0), self._const_i32(0)],
             name="variant_destroy_tag_ptr",
         )
         tag = self._builder.load(tag_ptr, name="variant_destroy_tag")
@@ -616,7 +614,7 @@ class VariantCodegenMixin:
             is_member = self._builder.icmp_signed(
                 "==",
                 tag,
-                ll.Constant(self._int64, member_index),
+                self._const_i64(member_index),
                 name="variant_destroy_is_member",
             )
             self._builder.cbranch(is_member, call_block, next_block)
@@ -634,7 +632,7 @@ class VariantCodegenMixin:
             is_member = self._builder.icmp_signed(
                 "==",
                 tag,
-                ll.Constant(self._int64, member_index),
+                self._const_i64(member_index),
                 name="variant_destroy_is_member",
             )
             self._builder.cbranch(is_member, call_block, next_block)
@@ -708,12 +706,12 @@ class VariantCodegenMixin:
             return
         data_ptr = self._builder.gep(
             variant_ptr,
-            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            [self._const_i32(0), self._const_i32(1)],
             name="variant_destroy_data_ptr",
         )
         class_ptr = self._builder.bitcast(
             data_ptr,
-            ll.PointerType(self._class_types[class_name]),
+            self._ptr_to(self._class_types[class_name]),
             name="variant_destroy_obj",
         )
         self._builder.call(dtor, [class_ptr])
@@ -727,7 +725,7 @@ class VariantCodegenMixin:
     ) -> None:
         data_ptr = self._builder.gep(
             variant_ptr,
-            [ll.Constant(self._int32, 0), ll.Constant(self._int32, 1)],
+            [self._const_i32(0), self._const_i32(1)],
             name="variant_destroy_owned_data_ptr",
         )
         llvm_member_type = self._llvm_variant_member_value_type_from_storage_abi(
@@ -736,7 +734,7 @@ class VariantCodegenMixin:
         )
         typed_data_ptr = self._builder.bitcast(
             data_ptr,
-            ll.PointerType(llvm_member_type),
+            self._ptr_to(llvm_member_type),
             name="variant_destroy_owned_ptr",
         )
         self._emit_owned_value_cleanup_from_ptr_with_meta(
@@ -907,7 +905,7 @@ class VariantCodegenMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None = None,
-    ) -> ll.LiteralStructType:
+    ):
         original_members = tuple(getattr(hir_type, "members", ()) or ())
         hir_type = normalize_variant_family_type(hir_type, lambda typ: typ)
         if member_callable_storage_abis is None:
@@ -917,7 +915,7 @@ class VariantCodegenMixin:
             member_callable_storage_abis,
         )
 
-        def member_llvm_type(index: int, member) -> ll.Type:
+        def member_llvm_type(index: int, member):
             member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, index)
             return self._llvm_variant_member_value_type_from_storage_abi(
                 member,
@@ -928,4 +926,4 @@ class VariantCodegenMixin:
             (self._abi_sizeof(member_llvm_type(index, member)) for index, member in enumerate(hir_type.members)),
             default=1,
         )
-        return ll.LiteralStructType([self._int64, ll.ArrayType(self._int8, max_size)])
+        return self._struct_type([self._int64, self._array_type(self._int8, max_size)])

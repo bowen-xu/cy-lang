@@ -2,26 +2,9 @@
 #include <stdlib.h>
 #include <unwind.h>
 
-struct cy_runtime_exception
-{
-    int64_t type_id;
-    void *message_ptr;
-    int64_t message_len;
-    void *payload;
-};
+#include "eh.hpp"
 
 extern "C" {
-
-struct cy_eh_exception_object
-{
-    int64_t type_id;
-    struct
-    {
-        void *ptr;
-        int64_t len;
-    } message;
-    void *payload;
-};
 
 _Unwind_Reason_Code __gxx_personality_v0(
     int version,

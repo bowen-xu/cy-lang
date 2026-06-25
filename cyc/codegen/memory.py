@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import sys
 
-import llvmlite.ir as ll
-
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
 from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
@@ -60,17 +58,17 @@ class MemoryCodegenMixin:
     def _emit_slice_new(self, instr) -> None:
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         slice_type = self._llvm_type(instr.dest.type)
-        value = ll.Constant(slice_type, None)
+        value = self._null(slice_type)
         for index, key in enumerate(("start", "stop", "step")):
             part = meta.get(key)
             if part is None:
-                field = ll.Constant(self._int64, 0)
+                field = self._const_i64(0)
             else:
                 field = self._get_operand(MirOperand(kind="var", value=part))
                 field = self._coerce_value_to_type(field, self._int64)
             value = self._builder.insert_value(value, field, index, name=f"{instr.dest.name.strip('%')}_{key}")
         for index, key in enumerate(("has_start", "has_stop", "has_step"), start=3):
-            field = ll.Constant(self._int1, 1 if meta.get(key) else 0)
+            field = self._const_i1(bool(meta.get(key)))
             value = self._builder.insert_value(value, field, index, name=f"{instr.dest.name.strip('%')}_{key}")
         self._bind_mir_var(instr.dest, value)
 
@@ -83,7 +81,7 @@ class MemoryCodegenMixin:
                 alloc_type = self._class_types[cls_name]
         elif instr.dest.type is not None:
             alloc_type = self._llvm_type_for_mir_var(instr.dest)
-            if isinstance(alloc_type, ll.VoidType):
+            if self._is_void_type(alloc_type):
                 alloc_type = self._llvm_param_type(instr.dest.type)
         result = self._builder.alloca(alloc_type, name=var_name)
         self._bind_mir_var(instr.dest, result)
@@ -92,14 +90,14 @@ class MemoryCodegenMixin:
     def _emit_store(self, instr) -> None:
         src = self._get_operand(instr.lhs)
         dst = self._get_operand(instr.rhs)
-        if isinstance(dst, ll.Value) and isinstance(dst.type, ll.IntType):
+        if self._is_llvm_value(dst) and self._is_int_type(dst.type):
             self._trap_if_null(dst, "null_ref_store")
-            dst = self._builder.inttoptr(dst, ll.PointerType(self._int64))
+            dst = self._builder.inttoptr(dst, self._ptr_to(self._int64))
         elif self._is_nullable_ref_value(dst):
             self._trap_if_null(dst, "null_ref_store")
 
-        if isinstance(src, ll.Value) and isinstance(dst, ll.Value):
-            if hasattr(dst, "type") and hasattr(dst.type, "pointee"):
+        if self._is_llvm_value(src) and self._is_llvm_value(dst):
+            if hasattr(dst, "type") and self._is_pointer_type(dst.type):
                 target_var = instr.rhs.value if instr.rhs.kind == "var" else None
                 src = self._coerce_store_value(src, dst.type.pointee, getattr(target_var, "type", None))
                 lhs_var = instr.lhs.value if instr.lhs.kind == "var" else None
@@ -192,7 +190,7 @@ class MemoryCodegenMixin:
 
     def _retain_tuple_for_value_boundary(
         self,
-        tuple_value: ll.Value,
+        tuple_value,
         tuple_type: HirTupleType,
         source_var=None,
         *,
@@ -201,8 +199,8 @@ class MemoryCodegenMixin:
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
-        if hasattr(tuple_value.type, "pointee"):
+    ):
+        if self._is_pointer_type(tuple_value.type):
             tuple_value = self._builder.load(tuple_value, name="tuple_value")
         if bool(getattr(source_var, "_tuple_env_owned", False)):
             source_var._tuple_env_moved = True
@@ -226,17 +224,17 @@ class MemoryCodegenMixin:
             ),
         )
 
-    def _store_is_pointer_value(self, src: ll.Value, dst: ll.Value) -> bool:
+    def _store_is_pointer_value(self, src, dst) -> bool:
         return (
-            hasattr(src.type, "pointee")
-            and hasattr(dst.type, "pointee")
-            and hasattr(dst.type.pointee, "pointee")
+            self._is_pointer_type(src.type)
+            and self._is_pointer_type(dst.type)
+            and self._is_pointer_type(dst.type.pointee)
             and src.type == dst.type.pointee
         )
 
     def _emit_tuple_copy_value(
         self,
-        tuple_value: ll.Value,
+        tuple_value,
         tuple_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -244,7 +242,7 @@ class MemoryCodegenMixin:
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         copied = tuple_value
         for index, element_type in enumerate(tuple_type.elements):
             elem_meta = tuple_child_callable_storage_metadata(
@@ -277,7 +275,7 @@ class MemoryCodegenMixin:
 
     def _emit_tuple_element_copy(
         self,
-        tuple_value: ll.Value,
+        tuple_value,
         index: int,
         element_type,
         *,
@@ -286,7 +284,7 @@ class MemoryCodegenMixin:
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
-    ) -> ll.Value:
+    ):
         if isinstance(element_type, HirFuncType):
             clean = self._callable_metadata_uses_clean_abi(
                 callable_abi=callable_abi,
@@ -391,16 +389,16 @@ class MemoryCodegenMixin:
             return self._builder.insert_value(tuple_value, copied, index, name="tuple_copy_value")
         return tuple_value
 
-    def _coerce_store_value(self, src: ll.Value, dst_pointee: ll.Type, dst_hir_type=None) -> ll.Value:
-        if hasattr(src.type, "pointee") and str(src.type.pointee) == str(dst_pointee):
+    def _coerce_store_value(self, src, dst_pointee, dst_hir_type=None):
+        if self._is_pointer_type(src.type) and str(src.type.pointee) == str(dst_pointee):
             src = self._builder.load(src, name="agg_copy")
-        if isinstance(src.type, ll.IntType) and isinstance(dst_pointee, ll.LiteralStructType) and str(dst_pointee) == str(self._vref_type):
-            src = ll.Constant(self._vref_type, None)
-        if isinstance(dst_pointee, ll.IntType) and hasattr(src.type, "pointee"):
+        if self._is_int_type(src.type) and self._is_literal_struct_type(dst_pointee) and str(dst_pointee) == str(self._vref_type):
+            src = self._null(self._vref_type)
+        if self._is_int_type(dst_pointee) and self._is_pointer_type(src.type):
             return self._builder.ptrtoint(src, dst_pointee)
-        if isinstance(src.type, ll.IntType) and hasattr(dst_pointee, "pointee"):
+        if self._is_int_type(src.type) and self._is_pointer_type(dst_pointee):
             return self._builder.inttoptr(src, dst_pointee)
-        if hasattr(src.type, "pointee") and src.type != dst_pointee:
+        if self._is_pointer_type(src.type) and src.type != dst_pointee:
             return self._builder.bitcast(src, dst_pointee)
         if hasattr(src.type, "elements") and hasattr(dst_pointee, "elements") and str(src.type) == str(dst_pointee):
             return src
@@ -414,12 +412,12 @@ class MemoryCodegenMixin:
 
     def _emit_load(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)
-        if isinstance(ptr.type, ll.IntType):
+        if self._is_int_type(ptr.type):
             self._trap_if_null(ptr, "null_ref_load")
-            ptr = self._builder.inttoptr(ptr, ll.PointerType(self._int64))
+            ptr = self._builder.inttoptr(ptr, self._ptr_to(self._int64))
         elif self._is_nullable_ref_value(ptr):
             self._trap_if_null(ptr, "null_ref_load")
-        if isinstance(ptr, ll.AllocaInstr) or hasattr(ptr, "type") and hasattr(ptr.type, "pointee"):
+        if self._is_alloca_value(ptr) or hasattr(ptr, "type") and self._is_pointer_type(ptr.type):
             result = self._builder.load(ptr, name=instr.dest.name.strip("%"))
             self._mark_unsigned(result, instr.dest.type)
         elif hasattr(ptr, "type"):
@@ -431,16 +429,16 @@ class MemoryCodegenMixin:
     def _emit_ptr_add(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)
         offset = self._get_operand(instr.rhs)
-        if isinstance(ptr.type, ll.IntType):
+        if self._is_int_type(ptr.type):
             self._trap_if_null(ptr, "null_ref_ptradd")
             target_type = self._llvm_type_for_mir_var(instr.dest)
-            ptr_type = target_type if hasattr(target_type, "pointee") else ll.PointerType(self._int64)
+            ptr_type = target_type if self._is_pointer_type(target_type) else self._ptr_to(self._int64)
             ptr = self._builder.inttoptr(ptr, ptr_type)
         elif self._is_nullable_ref_value(ptr):
             self._trap_if_null(ptr, "null_ref_ptradd")
-        if not hasattr(ptr.type, "pointee"):
+        if not self._is_pointer_type(ptr.type):
             raise TypeError(f"PTR_ADD requires pointer, got {ptr.type}")
-        if not isinstance(offset.type, ll.IntType):
+        if not self._is_int_type(offset.type):
             raise TypeError(f"PTR_ADD offset must be integer, got {offset.type}")
         if offset.type.width != self._int64.width:
             offset = self._coerce_value_to_type(offset, self._int64)
@@ -450,7 +448,7 @@ class MemoryCodegenMixin:
     def _emit_ptr_diff(self, instr) -> None:
         left = self._get_operand(instr.lhs)
         right = self._get_operand(instr.rhs)
-        if not hasattr(left.type, "pointee") or not hasattr(right.type, "pointee"):
+        if not self._is_pointer_type(left.type) or not self._is_pointer_type(right.type):
             raise TypeError(f"PTR_DIFF requires pointers, got {left.type} and {right.type}")
         self._trap_if_null(left, "null_ref_ptrdiff_left")
         self._trap_if_null(right, "null_ref_ptrdiff_right")
@@ -458,23 +456,23 @@ class MemoryCodegenMixin:
         right_addr = self._builder.ptrtoint(right, self._int64, name=f"{instr.dest.name.strip('%')}_right_addr")
         byte_diff = self._builder.sub(left_addr, right_addr, name=f"{instr.dest.name.strip('%')}_byte_diff")
         elem_size = self._abi_sizeof(left.type.pointee)
-        result = self._builder.sdiv(byte_diff, ll.Constant(self._int64, elem_size), name=instr.dest.name.strip("%"))
+        result = self._builder.sdiv(byte_diff, self._const_i64(elem_size), name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, result)
 
     def _emit_raw_alloc(self, instr) -> None:
         count = self._get_operand(instr.lhs)
-        if not isinstance(count.type, ll.IntType):
+        if not self._is_int_type(count.type):
             raise TypeError(f"alloc count must be integer, got {count.type}")
         if count.type.width != self._int64.width:
             count = self._coerce_value_to_type(count, self._int64)
         elem_type = instr.rhs.value if instr.rhs is not None else None
         result_type = self._llvm_type_for_mir_var(instr.dest)
-        llvm_elem_type = result_type.pointee if hasattr(result_type, "pointee") else self._llvm_type(elem_type)
-        if isinstance(llvm_elem_type, ll.VoidType):
+        llvm_elem_type = result_type.pointee if self._is_pointer_type(result_type) else self._llvm_type(elem_type)
+        if self._is_void_type(llvm_elem_type):
             llvm_elem_type = self._int8
         raw = self._builder.call(
             self._llvm_module.get_global("cy_alloc"),
-            [ll.Constant(self._int64, self._abi_sizeof(llvm_elem_type)), count],
+            [self._const_i64(self._abi_sizeof(llvm_elem_type)), count],
             name=f"{instr.dest.name.strip('%')}_raw",
         )
         result = self._builder.bitcast(raw, result_type, name=instr.dest.name.strip("%"))
@@ -482,14 +480,14 @@ class MemoryCodegenMixin:
 
     def _emit_raw_dealloc(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)
-        if isinstance(ptr.type, ll.IntType):
+        if self._is_int_type(ptr.type):
             self._trap_if_null(ptr, "null_dealloc")
-            ptr = self._builder.inttoptr(ptr, ll.PointerType(self._int8))
+            ptr = self._builder.inttoptr(ptr, self._ptr_to(self._int8))
         elif self._is_nullable_ref_value(ptr):
             self._trap_if_null(ptr, "null_dealloc")
-        if not hasattr(ptr.type, "pointee"):
+        if not self._is_pointer_type(ptr.type):
             raise TypeError(f"dealloc requires pointer, got {ptr.type}")
-        raw = self._builder.bitcast(ptr, ll.PointerType(self._int8), name="raw_dealloc_ptr")
+        raw = self._builder.bitcast(ptr, self._ptr_to(self._int8), name="raw_dealloc_ptr")
         self._builder.call(self._llvm_module.get_global("cy_dealloc"), [raw])
 
     def _emit_gep(self, instr) -> None:
@@ -497,12 +495,12 @@ class MemoryCodegenMixin:
         idx_value = instr.rhs.value if instr.rhs else 0
         if instr.rhs and instr.rhs.kind == "var":
             idx = self._get_operand(instr.rhs)
-            if isinstance(idx.type, ll.IntType) and idx.type.width != self._int32.width:
+            if self._is_int_type(idx.type) and idx.type.width != self._int32.width:
                 idx = self._coerce_value_to_type(idx, self._int32)
         else:
-            idx = ll.Constant(self._int32, idx_value)
+            idx = self._const_i32(idx_value)
         try:
-            result = self._builder.gep(ptr, [ll.Constant(self._int32, 0), idx], name=instr.dest.name.strip("%"))
+            result = self._builder.gep(ptr, [self._const_i32(0), idx], name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, result)
         except Exception:
             print(f"GEP ERROR: ptr={ptr}, ptr.type={ptr.type if hasattr(ptr,'type') else 'N/A'}", file=sys.stderr)
@@ -517,7 +515,7 @@ class MemoryCodegenMixin:
         target_name = self._type_name(meta.get("target_type"))
         adjusted = self._adjust_class_pointer(ptr, actual_name, target_name)
         target_type = self._llvm_type(instr.dest.type)
-        if not hasattr(target_type, "pointee"):
-            target_type = ll.PointerType(target_type)
+        if not self._is_pointer_type(target_type):
+            target_type = self._ptr_to(target_type)
         adjusted = self._coerce_value_to_type(adjusted, target_type)
         self._bind_mir_var(instr.dest, adjusted)

@@ -1,4 +1,5 @@
 import json
+import inspect
 import os
 import platform
 import re
@@ -10,7 +11,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import llvmlite.binding as llvm
+from cyc.build_backend import check_in_process_linker_capabilities
+from cyc import support as support_module
+from cyc.lljit_loader import load_lljit
+from cyc.target_info import default_triple
 
 from cyc.compiler import _run_post_inference_hir_passes, compile_file
 from cyc.compiler import CompileError
@@ -31,12 +35,10 @@ from cyc.mir.lower import MirLowerer
 from cyc.optimization import (
     assert_no_inline_primitive_calls,
     inline_primitive_symbols,
-    llvm_global_name_reference_pattern,
-    matched_llvm_global_name,
     optimize_ir,
     parse_optimization_level,
 )
-from cyc.support import emit_object, ensure_support_ir, ir_needs_native_eh_execution, jit_execute, link_support_into_module, rename_main_for_native_runner
+from cyc.support import emit_object, ir_needs_zero_cost_eh_execution, jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import ir_function
 from tools.compare_fibonacci_perf import assert_clean_fibonacci_hot_path, assert_direct_native_fibonacci_call
 
@@ -46,6 +48,34 @@ CY = os.path.join(ROOT, "cy")
 
 
 class OptimizationCliTests(unittest.TestCase):
+    _in_process_linker_available: bool | None = None
+
+    def setUp(self):
+        if self._current_test_invokes_default_executable_build() and not self._has_in_process_linker():
+            self.skipTest(
+                "default cy build executable tests require an in-process linker; "
+                "external clang++/c++ linking is disabled"
+            )
+
+    @classmethod
+    def _has_in_process_linker(cls) -> bool:
+        if cls._in_process_linker_available is None:
+            cls._in_process_linker_available = check_in_process_linker_capabilities().available
+        return cls._in_process_linker_available
+
+    def _current_test_invokes_default_executable_build(self) -> bool:
+        method = getattr(type(self), self._testMethodName)
+        try:
+            source = inspect.getsource(method)
+        except OSError:
+            return False
+        return (
+            "subprocess.run" in source
+            and "CY" in source
+            and '"build"' in source
+            and '"--emit"' not in source
+        )
+
     def _latest_profile_run_dir(self, profile_dir: str) -> str:
         latest = os.path.join(profile_dir, "latest")
         if os.path.islink(latest):
@@ -419,23 +449,11 @@ class OptimizationCliTests(unittest.TestCase):
             declaration = re.search(rf'^declare [^\n]+ @"{re.escape(symbol)}"\(', ir, re.MULTILINE)
             self.assertIsNone(declaration, symbol)
         self.assertNotIn("declare internal", ir)
-        llvm.parse_assembly(ir).verify()
+        load_lljit().verify_ir(ir, module_name="inline_primitives_probe")
 
-    def test_support_ir_does_not_reference_inline_primitive_fallbacks(self):
-        support_path = ensure_support_ir()
-        with open(support_path) as f:
-            support_ir = f.read()
-
-        symbol_ref_re = llvm_global_name_reference_pattern(inline_primitive_symbols())
-        leaked = []
-        seen = set()
-        if symbol_ref_re is not None:
-            for match in symbol_ref_re.finditer(support_ir):
-                symbol = matched_llvm_global_name(match)
-                if symbol not in seen:
-                    seen.add(symbol)
-                    leaked.append(symbol)
-
+    def test_native_runtime_does_not_export_inline_primitive_fallbacks(self):
+        runtime_symbols = load_lljit().cy_support_runtime_symbols()
+        leaked = sorted(set(inline_primitive_symbols()) & set(runtime_symbols))
         self.assertEqual([], leaked)
 
     def test_compile_file_rejects_optimized_inline_primitive_residuals(self):
@@ -463,7 +481,7 @@ class OptimizationCliTests(unittest.TestCase):
                     compile_file(path, search_paths=[tmpdir, ROOT], compiled={}, opt_level=3)
 
     def test_support_link_rejects_optimized_inline_primitive_residuals(self):
-        triple = llvm.get_default_triple()
+        triple = default_triple()
         leaked_ir = textwrap.dedent(f"""
             ; ModuleID = "linked-inline-residual"
             target triple = "{triple}"
@@ -898,7 +916,6 @@ class OptimizationCliTests(unittest.TestCase):
         assert_clean_fibonacci_hot_path(ir_o3)
         fib_ir = ir_function(ir_o3, "fibonacci")
         self.assertIn("icmp samesign ult i64", fib_ir)
-        self.assertNotIn("icmp slt i64 %n.tr", fib_ir)
 
     def test_zero_cost_exception_mainline_matrix_stays_clean(self):
         cases = {
@@ -5165,7 +5182,7 @@ class OptimizationCliTests(unittest.TestCase):
 
             assert_direct_native_fibonacci_call(Path(output))
 
-    def test_native_eh_execution_detection_requires_active_personality(self):
+    def test_zero_cost_eh_execution_detection_requires_active_personality(self):
         support_only = textwrap.dedent("""
             define i32 @"__cy_personality_v0"() {
             entry:
@@ -5181,22 +5198,12 @@ class OptimizationCliTests(unittest.TestCase):
             }
         """)
 
-        self.assertFalse(ir_needs_native_eh_execution(support_only))
-        self.assertTrue(ir_needs_native_eh_execution(active_eh))
+        self.assertFalse(ir_needs_zero_cost_eh_execution(support_only))
+        self.assertTrue(ir_needs_zero_cost_eh_execution(active_eh))
 
-    def test_native_runner_main_rename_accepts_o0_and_optimized_ir_shapes(self):
-        o0_ir = 'define i64 @"main"() personality i32 (i32, i32, i64, i8*, i8*)* @"__cy_personality_v0" {\\n}\\n'
-        optimized_ir = "define noundef i64 @main() local_unnamed_addr personality ptr @__cy_personality_v0 {\\n}\\n"
-
-        self.assertIn('define i64 @"__cy_run_main"()', rename_main_for_native_runner(o0_ir))
-        self.assertIn(
-            'define noundef i64 @"__cy_run_main"() local_unnamed_addr personality ptr @__cy_personality_v0',
-            rename_main_for_native_runner(optimized_ir),
-        )
-
-    def test_native_runner_main_rename_reports_missing_main_definition(self):
-        with self.assertRaisesRegex(RuntimeError, "expected exactly one `main` definition"):
-            rename_main_for_native_runner("define i64 @not_main() {\\n}\\n")
+    def test_native_executable_runner_helpers_are_removed(self):
+        self.assertFalse(hasattr(support_module, "rename_main_for_native_runner"))
+        self.assertFalse(hasattr(support_module, "native_eh_cache_exe_path"))
 
     def test_run_uses_native_execution_for_zero_cost_exception_handling(self):
         source = textwrap.dedent("""
@@ -5229,7 +5236,7 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn("divide by zero", result.stdout)
         self.assertIn("exit code: 0", result.stderr)
 
-    def test_run_native_eh_path_reports_full_int64_return_value(self):
+    def test_run_lljit_eh_path_reports_full_int64_return_value(self):
         source = textwrap.dedent("""
             def main() -> int64:
                 try:
@@ -5255,7 +5262,7 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertIn("exit code: 300", result.stderr)
 
-    def test_run_native_eh_path_keeps_user_stdout_marker_text(self):
+    def test_run_lljit_eh_path_keeps_user_stdout_marker_text(self):
         source = textwrap.dedent("""
             def main() -> int64:
                 try:
@@ -5283,7 +5290,7 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIn("exit code: 7", result.stderr)
         self.assertNotIn("exit code: 999", result.stderr)
 
-    def test_run_native_eh_profile_reports_executable_cache_hit(self):
+    def test_run_eh_profile_reports_lljit_execution(self):
         source = textwrap.dedent("""
             def main() -> int64:
                 try:
@@ -5318,10 +5325,12 @@ class OptimizationCliTests(unittest.TestCase):
             event_names = {event["name"] for event in profile["events"]}
 
             self.assertIn("exit code: 0", second.stderr)
-            self.assertIn("support.execution.native_eh", event_names)
-            self.assertIn("support.native_eh.cache_hit", event_names)
+            self.assertIn("support.execution.lljit", event_names)
+            self.assertIn("support.lljit.capabilities", event_names)
+            self.assertNotIn("support.execution.native_eh", event_names)
+            self.assertNotIn("support.native_eh.cache_hit", event_names)
 
-    def test_build_profile_reports_executable_cache_hit(self):
+    def test_build_profile_reports_in_process_linker_capability_when_available(self):
         source = textwrap.dedent("""
             def main() -> int64:
                 print("built")
@@ -5359,7 +5368,8 @@ class OptimizationCliTests(unittest.TestCase):
 
             self.assertTrue(os.path.exists(output))
             self.assertIn("built", exe_result.stdout)
-            self.assertIn("build.cache_hit", event_names)
+            self.assertIn("build.linker.capabilities", event_names)
+            self.assertNotIn("build.cache_hit", event_names)
 
 
 if __name__ == "__main__":

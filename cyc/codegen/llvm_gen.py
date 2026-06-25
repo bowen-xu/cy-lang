@@ -6,8 +6,6 @@ LLVM. Codegen may use HIR class/interface surfaces for layout and ABI tables,
 but it should not re-run semantic resolution.
 """
 
-import llvmlite.ir as ll
-import llvmlite.binding as llvm
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.classes import ClassTypeCodegenMixin
@@ -18,6 +16,7 @@ from cyc.codegen.externs import ExternDeclCodegenMixin
 from cyc.codegen.functions import FunctionCodegenMixin
 from cyc.codegen.globals import GlobalCodegenMixin
 from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
+from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.memory import MemoryCodegenMixin
 from cyc.codegen.numeric import NumericCodegenMixin
 from cyc.codegen.objects import ObjectLifecycleCodegenMixin
@@ -30,6 +29,7 @@ from cyc.mir.ir import (
     Opcode,
 )
 from cyc.hir.nodes import HirClass
+from cyc.target_info import default_triple
 
 
 class LLVMCodeGen(
@@ -56,111 +56,115 @@ class LLVMCodeGen(
     the backend pass order.
     """
     
-    def __init__(self, module_name: str = "main"):
+    def __init__(self, module_name: str = "main", *, ir_backend_provider: IRBackendProvider | None = None):
         self._module_name = module_name
-        self._llvm_module = ll.Module(name=module_name)
-        self._llvm_module.triple = llvm.get_default_triple()
-        self._var_cache: dict[str, ll.Value] = {}
-        self._mir_var_cache: dict[int, ll.Value] = {}
-        self._block_cache: dict[str, ll.Block] = {}
-        self._func_cache: dict[str, ll.Function] = {}
+        if ir_backend_provider is not None:
+            self._ir_backend = ir_backend_provider
+        self._llvm_module = self._create_module(module_name)
+        self._llvm_module.triple = default_triple()
+        self._var_cache: dict[str, object] = {}
+        self._mir_var_cache: dict[int, object] = {}
+        self._block_cache: dict[str, object] = {}
+        self._func_cache: dict[str, object] = {}
         self._mir_function_cache = {}
-        self._global_var_cache: dict[str, ll.Value] = {}
+        self._global_var_cache: dict[str, object] = {}
         self._extra_personality_functions: dict[str, str] = {}
-        self._class_types: dict[str, ll.Type] = {}
+        self._class_types: dict[str, object] = {}
         self._hir_classes: list[HirClass] = []
         self._hir_class_map: dict[str, HirClass] = {}
         self._hir_protocol_map: dict[str, object] = {}
-        self._vref_witness_descriptors: dict[str, ll.GlobalVariable] = {}
-        self._vref_witness_lookup_entries: dict[tuple[int, int], ll.GlobalVariable] = {}
-        self._type_object_static_witness_table_descriptors: dict[str, ll.GlobalVariable] = {}
-        self._type_object_constructor_table_descriptors: dict[str, ll.GlobalVariable] = {}
-        self._type_object_result_layout_descriptors: dict[str, ll.GlobalVariable] = {}
+        self._vref_witness_descriptors: dict[str, object] = {}
+        self._vref_witness_lookup_entries: dict[tuple[int, int], object] = {}
+        self._type_object_static_witness_table_descriptors: dict[str, object] = {}
+        self._type_object_constructor_table_descriptors: dict[str, object] = {}
+        self._type_object_result_layout_descriptors: dict[str, object] = {}
         self._external_dependency_value_type_origins: dict[str, str] = {}
-        self._builder: ll.IRBuilder | None = None
+        self._builder: object | None = None
         self._global_strs: list = []
         self._unsigned_values: set[str] = set()
         self._grounding = grounding_for_module(module_name)
         
-        self._int64 = ll.IntType(64)
-        self._int32 = ll.IntType(32)
-        self._int8 = ll.IntType(8)
-        self._int1 = ll.IntType(1)
-        self._double = ll.DoubleType()
-        self._void = ll.VoidType()
-        self._ptr = ll.PointerType(self._int64)
+        self._int64 = self._int_type(64)
+        self._int32 = self._int_type(32)
+        self._int16 = self._int_type(16)
+        self._int8 = self._int_type(8)
+        self._int1 = self._int_type(1)
+        self._float = self._float_type()
+        self._double = self._double_type()
+        self._void = self._void_type()
+        self._ptr = self._ptr_to(self._int64)
         
         # str type: {i8*, i64}
-        self._str_type = ll.LiteralStructType([ll.PointerType(self._int8), self._int64])
-        self._vfn_ptr_type = ll.PointerType(self._int8)
+        self._str_type = self._struct_type([self._ptr_to(self._int8), self._int64])
+        self._vfn_ptr_type = self._ptr_to(self._int8)
         # vtable: { legacy erased function slots, clean erased function slots, slot count, concrete runtime type id }
-        self._vtable_type = ll.LiteralStructType([
-            ll.PointerType(self._vfn_ptr_type),
-            ll.PointerType(self._vfn_ptr_type),
+        self._vtable_type = self._struct_type([
+            self._ptr_to(self._vfn_ptr_type),
+            self._ptr_to(self._vfn_ptr_type),
             self._int64,
             self._int64,
         ])
-        self._vref_witness_descriptor_type = ll.LiteralStructType([
+        self._vref_witness_descriptor_type = self._struct_type([
             self._int64,  # ABI version
             self._int64,  # target interface key hash
             self._int64,  # slot count
             self._int64,  # concrete runtime type id
-            ll.PointerType(self._vfn_ptr_type),
-            ll.PointerType(self._vfn_ptr_type),
-            ll.PointerType(self._vtable_type),
+            self._ptr_to(self._vfn_ptr_type),
+            self._ptr_to(self._vfn_ptr_type),
+            self._ptr_to(self._vtable_type),
         ])
-        self._vref_witness_lookup_entry_type = ll.LiteralStructType([
+        self._vref_witness_lookup_entry_type = self._struct_type([
             self._int64,  # target interface key hash
             self._int64,  # concrete runtime type id
-            ll.PointerType(self._vtable_type),
+            self._ptr_to(self._vtable_type),
         ])
-        self._type_object_static_witness_entry_type = ll.LiteralStructType([
+        self._type_object_static_witness_entry_type = self._struct_type([
             self._int64,
-            ll.PointerType(self._int8),
+            self._ptr_to(self._int8),
         ])
-        self._type_object_constructor_entry_type = ll.LiteralStructType([
+        self._type_object_constructor_entry_type = self._struct_type([
             self._int64,
             self._int64,
-            ll.PointerType(self._int8),
+            self._ptr_to(self._int8),
         ])
-        self._type_object_dispatch_table_descriptor_type = ll.LiteralStructType([
+        self._type_object_dispatch_table_descriptor_type = self._struct_type([
             self._int64,
             self._int64,
             self._int64,
             self._int64,
-            ll.PointerType(self._int8),
+            self._ptr_to(self._int8),
         ])
-        self._type_object_result_layout_descriptor_type = ll.LiteralStructType([
+        self._type_object_result_layout_descriptor_type = self._struct_type([
             self._int64,  # layout ABI version
             self._int64,  # actual type id
             self._int64,  # ABI size in bytes
             self._int64,  # ABI alignment in bytes
-            ll.PointerType(self._int8),  # void(i8*) drop-value helper
+            self._ptr_to(self._int8),  # void(i8*) drop-value helper
         ])
-        self._type_object_owned_result_type = ll.LiteralStructType([
+        self._type_object_owned_result_type = self._struct_type([
             self._int64,  # actual type id
-            ll.PointerType(self._int8),  # owned erased data pointer
-            ll.PointerType(self._type_object_result_layout_descriptor_type),  # layout descriptor
+            self._ptr_to(self._int8),  # owned erased data pointer
+            self._ptr_to(self._type_object_result_layout_descriptor_type),  # layout descriptor
         ])
-        self._interface_abi_module_manifest_type = ll.LiteralStructType([
+        self._interface_abi_module_manifest_type = self._struct_type([
             self._int64,  # manifest ABI version
             self._int64,  # module identity hash
             self._int64,  # vref witness descriptor count
-            ll.PointerType(self._int8),
+            self._ptr_to(self._int8),
             self._int64,  # static witness table descriptor count
-            ll.PointerType(self._int8),
+            self._ptr_to(self._int8),
             self._int64,  # constructor table descriptor count
-            ll.PointerType(self._int8),
+            self._ptr_to(self._int8),
         ])
-        self._vref_type = ll.LiteralStructType([ll.PointerType(self._int8), ll.PointerType(self._vtable_type)])
+        self._vref_type = self._struct_type([self._ptr_to(self._int8), self._ptr_to(self._vtable_type)])
         
         self._declare_externs()
-    
+
     @property
-    def module(self) -> ll.Module:
+    def module(self):
         return self._llvm_module
     
-    def generate(self, mir: MirModule) -> ll.Module:
+    def generate(self, mir: MirModule):
         """Generate LLVM IR for entire MIR module."""
         self._external_dependency_value_type_origins = dict(
             getattr(mir, "external_dependency_value_type_origins", ()) or ()

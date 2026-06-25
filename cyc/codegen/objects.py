@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand
@@ -21,10 +19,10 @@ class ObjectLifecycleCodegenMixin:
 
         alloc = self._llvm_module.get_global("cy_alloc")
         raw = self._builder.call(alloc, [
-            ll.Constant(self._int64, self._abi_sizeof(struct_type)),
-            ll.Constant(self._int64, 1),
+            self._const_i64(self._abi_sizeof(struct_type)),
+            self._const_i64(1),
         ], name="new_raw")
-        obj_ptr = self._builder.bitcast(raw, ll.PointerType(struct_type), name=instr.dest.name.strip("%"))
+        obj_ptr = self._builder.bitcast(raw, self._ptr_to(struct_type), name=instr.dest.name.strip("%"))
         copy_from = meta.get("copy_from")
         if copy_from is not None:
             source = self._get_operand(MirOperand(kind="var", value=copy_from))
@@ -51,10 +49,10 @@ class ObjectLifecycleCodegenMixin:
         llvm_array_type = self._llvm_array_storage_type(array_type, meta)
         alloc = self._llvm_module.get_global("cy_alloc")
         raw = self._builder.call(alloc, [
-            ll.Constant(self._int64, self._abi_sizeof(llvm_array_type)),
-            ll.Constant(self._int64, 1),
+            self._const_i64(self._abi_sizeof(llvm_array_type)),
+            self._const_i64(1),
         ], name="new_array_raw")
-        array_ptr = self._builder.bitcast(raw, ll.PointerType(llvm_array_type), name=instr.dest.name.strip("%"))
+        array_ptr = self._builder.bitcast(raw, self._ptr_to(llvm_array_type), name=instr.dest.name.strip("%"))
         self._initialize_array_storage(array_ptr, array_type, meta)
         self._bind_mir_var(instr.dest, array_ptr)
 
@@ -63,18 +61,18 @@ class ObjectLifecycleCodegenMixin:
         array_type = meta.get("array_type")
         llvm_array_type = self._llvm_array_storage_type(array_type, meta)
         array_ptr = self._get_operand(instr.lhs)
-        array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
+        array_ptr = self._coerce_value_to_type(array_ptr, self._ptr_to(llvm_array_type))
         self._initialize_array_storage(array_ptr, array_type, meta)
 
     def _initialize_array_storage(self, array_ptr, array_type, meta: dict) -> None:
         llvm_array_type = self._llvm_array_storage_type(array_type, meta)
-        self._builder.store(ll.Constant(llvm_array_type, None), array_ptr)
+        self._builder.store(self._null(llvm_array_type), array_ptr)
         self._emit_default_array_element_ctors(array_ptr, array_type, meta)
         elem_storage_abi = array_element_callable_storage_abi(array_type, meta.get("callable_storage_abi"))
         for idx, value_var in enumerate(meta.get("values", [])):
             elem_ptr = self._builder.gep(
                 array_ptr,
-                [ll.Constant(self._int32, 0), ll.Constant(self._int32, idx)],
+                [self._const_i32(0), self._const_i32(idx)],
                 name="new_array_elem",
             )
             value = self._get_operand(MirOperand(kind="var", value=value_var))
@@ -97,7 +95,7 @@ class ObjectLifecycleCodegenMixin:
         if struct_type is None:
             raise TypeError(f"Unknown class for del: {class_name}")
 
-        obj = self._coerce_value_to_type(obj, ll.PointerType(struct_type))
+        obj = self._coerce_value_to_type(obj, self._ptr_to(struct_type))
         self._trap_if_null(obj, "null_del")
         dtor = self._class_destructor_function(class_name)
         if dtor is not None:
@@ -108,7 +106,7 @@ class ObjectLifecycleCodegenMixin:
         array_ptr = self._get_operand(instr.lhs)
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         llvm_array_type = self._llvm_array_storage_type(meta.get("array_type"), meta)
-        array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
+        array_ptr = self._coerce_value_to_type(array_ptr, self._ptr_to(llvm_array_type))
         self._trap_if_null(array_ptr, "null_del_array")
         self._emit_array_element_dtors(array_ptr, meta.get("array_type"), meta)
         self._emit_dealloc(array_ptr, "del_array_ptr")
@@ -118,7 +116,7 @@ class ObjectLifecycleCodegenMixin:
         meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
         array_type = meta.get("array_type")
         llvm_array_type = self._llvm_array_storage_type(meta.get("array_type"), meta)
-        array_ptr = self._coerce_value_to_type(array_ptr, ll.PointerType(llvm_array_type))
+        array_ptr = self._coerce_value_to_type(array_ptr, self._ptr_to(llvm_array_type))
         self._emit_array_element_dtors_prefix(
             array_ptr,
             array_type,
@@ -141,7 +139,7 @@ class ObjectLifecycleCodegenMixin:
         for idx in range(count):
             elem_ptr = self._builder.gep(
                 array_ptr,
-                [ll.Constant(self._int32, 0), ll.Constant(self._int32, idx)],
+                [self._const_i32(0), self._const_i32(idx)],
                 name="new_array_ctor_elem",
             )
             args = [elem_ptr]
@@ -170,7 +168,7 @@ class ObjectLifecycleCodegenMixin:
         for idx in range(count - 1, -1, -1):
             elem_ptr = self._builder.gep(
                 array_ptr,
-                [ll.Constant(self._int32, 0), ll.Constant(self._int32, idx)],
+                [self._const_i32(0), self._const_i32(idx)],
                 name="del_array_elem",
             )
             self._emit_owned_value_cleanup_from_ptr(
@@ -192,7 +190,7 @@ class ObjectLifecycleCodegenMixin:
             raise TypeError(f"Cannot lower array lifetime without concrete size: {array_type}")
         return int(size)
 
-    def _llvm_array_storage_type(self, array_type, meta: dict) -> ll.Type:
+    def _llvm_array_storage_type(self, array_type, meta: dict):
         storage_abi = meta.get("callable_storage_abi") or clean_callable_storage_abi_for_type(array_type)
         if storage_abi is not None:
             return self._llvm_type_for_callable_storage_abi(array_type, storage_abi)
@@ -200,5 +198,5 @@ class ObjectLifecycleCodegenMixin:
 
     def _emit_dealloc(self, ptr, name: str) -> None:
         dealloc = self._llvm_module.get_global("cy_dealloc")
-        erased = self._builder.bitcast(ptr, ll.PointerType(self._int8), name=name)
+        erased = self._builder.bitcast(ptr, self._ptr_to(self._int8), name=name)
         self._builder.call(dealloc, [erased])

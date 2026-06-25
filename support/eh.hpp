@@ -1,0 +1,40 @@
+#pragma once
+
+#include <stdint.h>
+
+struct cy_runtime_exception
+{
+    int64_t type_id;
+    void *message_ptr;
+    int64_t message_len;
+    void *payload;
+};
+
+extern "C" {
+
+struct cy_eh_exception_object
+{
+    int64_t type_id;
+    struct
+    {
+        void *ptr;
+        int64_t len;
+    } message;
+    void *payload;
+};
+
+__attribute__((noreturn)) void cy_throw(cy_eh_exception_object *object);
+__attribute__((noreturn)) void cy_rethrow(void *object);
+void *cy_begin_catch(void *exception_object);
+void cy_end_catch(void);
+int64_t cy_caught_exception_type_id(void *caught_exception);
+void *cy_caught_exception_message_ptr(void *caught_exception);
+int64_t cy_caught_exception_message_len(void *caught_exception);
+void *cy_caught_exception_payload(void *caught_exception);
+
+extern char __cy_typeinfo_BaseException;
+extern char __cy_typeinfo_Exception;
+extern char __cy_typeinfo_ValueError;
+extern char __cy_typeinfo_StopIteration;
+
+}

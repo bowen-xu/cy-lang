@@ -27,6 +27,11 @@ from tools.compare_fibonacci_perf import (
 
 
 class CompareFibonacciPerfTests(unittest.TestCase):
+    def _fake_cpp_exe(self, tmp: str | Path) -> Path:
+        path = Path(tmp) / "fibonacci_cpp"
+        path.write_text("# fake executable for mocked benchmark samples\n", encoding="utf-8")
+        return path
+
     def test_extract_ir_function_isolates_requested_body(self):
         ir = textwrap.dedent("""
             define i64 @fibonacci(i64 %n) {
@@ -524,36 +529,8 @@ class CompareFibonacciPerfTests(unittest.TestCase):
         self.assertEqual(guards["native"]["skip_reason"], "disabled")
 
     def test_cli_max_ratio_returns_nonzero_when_threshold_is_exceeded(self):
-        argv = [
-            "compare_fibonacci_perf.py",
-            "--runs",
-            "1",
-            "--skip-ir-guard",
-            "--skip-native-guard",
-            "--max-ratio",
-            "1.10",
-        ]
-        stdout = io.StringIO()
-        stderr = io.StringIO()
-        with (
-            mock.patch("sys.argv", argv),
-            mock.patch("tools.compare_fibonacci_perf._run"),
-            mock.patch(
-                "tools.compare_fibonacci_perf._samples",
-                side_effect=([1.0], [1.25]),
-            ),
-            contextlib.redirect_stdout(stdout),
-            contextlib.redirect_stderr(stderr),
-        ):
-            exit_code = compare_fibonacci_main()
-
-        self.assertEqual(exit_code, 1)
-        self.assertIn("Cy/C++ best ratio: 1.250x", stdout.getvalue())
-        self.assertIn("Cy/C++ best ratio 1.250x exceeds max allowed 1.100x", stderr.getvalue())
-
-    def test_cli_writes_summary_json_even_when_ratio_gate_fails(self):
-        with tempfile.TemporaryDirectory(prefix="cy-fibonacci-summary-test-") as tmp:
-            summary_path = Path(tmp) / "summary.json"
+        with tempfile.TemporaryDirectory(prefix="cy-fibonacci-cpp-test-") as tmp:
+            cpp_exe = self._fake_cpp_exe(tmp)
             argv = [
                 "compare_fibonacci_perf.py",
                 "--runs",
@@ -562,6 +539,41 @@ class CompareFibonacciPerfTests(unittest.TestCase):
                 "--skip-native-guard",
                 "--max-ratio",
                 "1.10",
+                "--cpp-exe",
+                str(cpp_exe),
+            ]
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with (
+                mock.patch("sys.argv", argv),
+                mock.patch("tools.compare_fibonacci_perf._run"),
+                mock.patch(
+                    "tools.compare_fibonacci_perf._samples",
+                    side_effect=([1.0], [1.25]),
+                ),
+                contextlib.redirect_stdout(stdout),
+                contextlib.redirect_stderr(stderr),
+            ):
+                exit_code = compare_fibonacci_main()
+
+        self.assertEqual(exit_code, 1)
+        self.assertIn("Cy/C++ best ratio: 1.250x", stdout.getvalue())
+        self.assertIn("Cy/C++ best ratio 1.250x exceeds max allowed 1.100x", stderr.getvalue())
+
+    def test_cli_writes_summary_json_even_when_ratio_gate_fails(self):
+        with tempfile.TemporaryDirectory(prefix="cy-fibonacci-summary-test-") as tmp:
+            summary_path = Path(tmp) / "summary.json"
+            cpp_exe = self._fake_cpp_exe(tmp)
+            argv = [
+                "compare_fibonacci_perf.py",
+                "--runs",
+                "1",
+                "--skip-ir-guard",
+                "--skip-native-guard",
+                "--max-ratio",
+                "1.10",
+                "--cpp-exe",
+                str(cpp_exe),
                 "--summary-json",
                 str(summary_path),
             ]

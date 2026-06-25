@@ -1,24 +1,26 @@
-"""Native support linking, JIT execution, and executable emission.
+"""Native support symbol linking, JIT execution, and artifact emission.
 
 Reading guide: this module sits after ``cyc.compiler.compile_file``. Read it to
-understand how generated LLVM IR is linked with C++ support IR, optimized again,
-and then executed by JIT or emitted as native artifacts.
+understand how generated LLVM IR is linked with dependency/interface ABI IR,
+validated against the native Cy support runtime, and then executed by LLJIT or
+emitted as native artifacts.
 """
 
 from __future__ import annotations
 
-import ctypes
-import hashlib
 import os
-import platform
 import re
-import shutil
-import subprocess
-import sys
 import tempfile
-from contextlib import suppress
 
+from cyc.build_backend import (
+    create_static_archive_in_process,
+    link_executable_in_process,
+    link_shared_library_in_process,
+    require_in_process_linker,
+    require_in_process_shared_library_linker,
+)
 from cyc.compiler import compile_file
+from cyc import legacy_llvm_backend
 from cyc.interface_abi import (
     collect_interface_abi_manifests,
     materialize_linked_vref_witness_lookup_index,
@@ -27,44 +29,51 @@ from cyc.interface_abi import (
     materialize_linked_type_object_static_tables,
     skipped_linked_type_object_constructor_entries,
 )
-from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level
+from cyc.lljit_loader import load_lljit
+from cyc.optimization import assert_no_inline_primitive_calls, parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
+from cyc.support_runtime_policy import (
+    ZERO_COST_EH_PERSONALITY_SYMBOL,
+    support_runtime_policy_report,
+    validate_native_runtime_symbols,
+    validate_native_runtime_symbol_table,
+)
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_JIT_ENGINES = []
-ZERO_COST_EH_PERSONALITY_SYMBOL = "__cy_personality_v0"
 ZERO_COST_EH_PERSONALITY_RE = re.compile(
     rf"\bpersonality\b[^\n@]*@\"?{re.escape(ZERO_COST_EH_PERSONALITY_SYMBOL)}\"?"
 )
-CY_RUN_MAIN_SYMBOL = "__cy_run_main"
-CY_MAIN_DEFINE_RE = re.compile(r'define\s+([^@\n]*\bi64\s+)@(?:"main"|main)\(')
-CY_RUN_NATIVE_CACHE_VERSION = "cy-run-native-eh-v1"
-CY_BUILD_NATIVE_CACHE_VERSION = "cy-build-native-v1"
 
 
 def link_support_into_module(
     main_ir: str,
     *,
     dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
     linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     profiler=None,
 ) -> str:
-    """Link compiler-emitted IR with support/dependency/interface ABI modules.
+    """Link compiler-emitted IR with dependency IR and interface ABI metadata.
 
     Read this after ``compile_file()``: it materializes cross-object interface
-    ABI tables, links dependency and support LLVM modules, then runs the same
-    residual checks used for optimized compiler output.
+    ABI tables, links dependency LLVM modules, validates runtime symbols, then
+    runs the same residual checks used for optimized compiler output. Interface
+    ABI materialization inputs are metadata sidecars; they are not linked as
+    executable LLVM modules.
     """
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
     dependency_irs = list(dependency_ir_modules or ())
-    linkable_abi_irs = list(linkable_interface_abi_ir_modules or ())
+    materialization_abi_irs = _interface_abi_materialization_inputs(
+        interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+        linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+    )
     abi_only_irs = list(interface_abi_ir_modules or ())
     with profiler.stage("support.interface_abi.validate"):
-        interface_abi_inputs = [main_ir, *dependency_irs, *linkable_abi_irs, *abi_only_irs]
+        interface_abi_inputs = [main_ir, *dependency_irs, *materialization_abi_irs, *abi_only_irs]
         interface_abi = collect_interface_abi_manifests(interface_abi_inputs)
         profiler.event(
             "support.interface_abi.manifests",
@@ -78,11 +87,11 @@ def link_support_into_module(
             merged_static_count=len(interface_abi.merged_static_tables),
             merged_constructor_count=len(interface_abi.merged_constructor_tables),
             dependency_ir_count=len(dependency_irs),
-            linkable_abi_ir_count=len(linkable_abi_irs),
+            materialization_abi_ir_count=len(materialization_abi_irs),
             abi_only_ir_count=len(abi_only_irs),
         )
         main_interface_abi = None
-        if dependency_irs or linkable_abi_irs or abi_only_irs:
+        if dependency_irs or materialization_abi_irs or abi_only_irs:
             main_interface_abi = collect_interface_abi_manifests([main_ir])
             skipped_constructor_entries = skipped_linked_type_object_constructor_entries(
                 main_collection=main_interface_abi,
@@ -94,10 +103,10 @@ def link_support_into_module(
                     skipped_count=len(skipped_constructor_entries),
                     entries=skipped_constructor_entries,
                 )
-        if dependency_irs or linkable_abi_irs:
+        if dependency_irs or materialization_abi_irs:
             if main_interface_abi is None:
                 main_interface_abi = collect_interface_abi_manifests([main_ir])
-            linkable_interface_abi = collect_interface_abi_manifests([main_ir, *dependency_irs, *linkable_abi_irs])
+            linkable_interface_abi = collect_interface_abi_manifests([main_ir, *dependency_irs, *materialization_abi_irs])
             materialized_main_ir = materialize_linked_type_object_static_tables(
                 main_ir,
                 main_collection=main_interface_abi,
@@ -126,349 +135,196 @@ def link_support_into_module(
                     merged_constructor_count=len(linkable_interface_abi.merged_constructor_tables),
                 )
                 main_ir = materialized_main_ir
-    support_ll = ensure_support_ir(profiler=profiler)
-    with profiler.stage("support.read_ir", path=support_ll):
-        with open(support_ll) as f:
-            support_ir = f.read()
+    from cyc.jit_backend import check_lljit_backend_capabilities
 
-    support_ir = re.sub(r'\s*"probe-stack"="[^"]*"', "", support_ir)
-    support_ir = re.sub(r'\s*"stack-protector-buffer-size"="\d+"', "", support_ir)
+    capabilities = check_lljit_backend_capabilities(profiler=profiler)
+    if not capabilities.available:
+        raise RuntimeError(f"LLJIT backend unavailable during support linking: {capabilities.message}")
+    lljit = load_lljit()
+    runtime_symbols = (
+        lljit.cy_support_runtime_symbols()
+        if hasattr(lljit, "cy_support_runtime_symbols")
+        else {}
+    )
+    if not runtime_symbols:
+        profiler.event(
+            "support.native_runtime_symbols_missing",
+            link_support_ir=False,
+        )
+        raise RuntimeError(
+            "Cy LLJIT backend requires built-in Cy support runtime symbols; "
+            "refusing support/support.ll fallback"
+        )
+    profiler.event(
+        "support.native_runtime_symbols",
+        symbol_count=len(runtime_symbols),
+        link_support_ir=False,
+    )
+    validate_native_runtime_symbol_table(runtime_symbols, profiler=profiler)
 
-    import llvmlite.binding as llvm
-
-    with profiler.stage("support.parse_ir"):
-        main_mod = llvm.parse_assembly(main_ir)
-        dependency_mods = [llvm.parse_assembly(ir) for ir in dependency_irs]
-        support_mod = llvm.parse_assembly(support_ir)
-    for index, dependency_mod in enumerate(dependency_mods):
-        with profiler.stage("support.link_dependency_ir", index=index):
-            main_mod.link_in(dependency_mod)
-    with profiler.stage("support.link_ir"):
-        main_mod.link_in(support_mod)
-
-    init_llvm()
-    target = llvm.Target.from_triple(main_mod.triple)
-    target_machine = target.create_target_machine()
-    main_mod.data_layout = str(target_machine.target_data)
-
-    with profiler.stage("support.optimize_ir", opt_level=normalized_opt_level):
-        linked_ir = optimize_ir(str(main_mod), normalized_opt_level)
+    try:
+        with profiler.stage(
+            "support.native_link_ir",
+            dependency_count=len(dependency_irs),
+            support_ir=False,
+            opt_level=normalized_opt_level,
+        ):
+            # Interface ABI sidecars contribute manifests and materialized
+            # lookup tables above, but they are not executable modules. Linking
+            # them as normal LLVM IR can duplicate module lifecycle symbols
+            # such as ``__cy_module_init`` and pull dependency definitions into
+            # an IR-only view of object artifacts.
+            linked_modules = [*dependency_irs]
+            linked_ir = lljit.link_ir_modules(
+                main_ir,
+                linked_modules,
+                opt_level=normalized_opt_level,
+                module_name="<cy-support>",
+            )
+    except Exception as exc:
+        profiler.event(
+            "support.native_link_ir_failed",
+            error=f"{type(exc).__name__}: {exc}",
+            fallback=False,
+        )
+        raise RuntimeError(f"native LLJIT IR linking failed: {exc}") from exc
+    with profiler.stage("support.native_runtime_symbol_check"):
+        policy_report = support_runtime_policy_report(linked_ir, runtime_symbols)
+        profiler.event(
+            "support.runtime_policy_report",
+            ok=policy_report.ok,
+            declared_count=len(policy_report.declared),
+            native_runtime_declared_count=len(policy_report.declared_by_tier["native_runtime"]),
+            bitcode_fragment_declared_count=len(policy_report.unsupported_bitcode_fragments),
+            native_runtime_missing_count=len(policy_report.native_runtime_missing),
+            forbidden_inline_primitive_count=len(policy_report.forbidden_inline_primitives),
+            forbidden_bitcode_fragment_count=len(policy_report.forbidden_bitcode_fragments),
+        )
+        validate_native_runtime_symbols(linked_ir, runtime_symbols, profiler=profiler)
     profiler.snapshot("support.linked_ir", linked_ir, kind="llvm-ir")
     with profiler.stage("support.inline_primitive_check", opt_level=normalized_opt_level):
         assert_no_inline_primitive_calls(linked_ir, normalized_opt_level)
     return linked_ir
 
 
-def ensure_support_ir(*, profiler=None) -> str:
-    profiler = profiler or NULL_COMPILER_PROFILER
-    from cyc.grounding.grounding_space import support_sources
+def _interface_abi_materialization_inputs(
+    *,
+    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None,
+    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
+) -> list[str]:
+    """Normalize the new materialization-only ABI input name and old alias."""
 
-    support_ll = os.path.join(PROJECT_ROOT, "support", "support.ll")
-    support_cs = [os.path.join(PROJECT_ROOT, src) for src in support_sources()]
-    include_dir = os.path.join(PROJECT_ROOT, "support")
-    needs_rebuild = not os.path.exists(support_ll) or any(
-        os.path.getmtime(src) > os.path.getmtime(support_ll) for src in support_cs
+    if interface_abi_materialization_ir_modules is not None and linkable_interface_abi_ir_modules is not None:
+        raise ValueError(
+            "pass only interface_abi_materialization_ir_modules; "
+            "linkable_interface_abi_ir_modules is a deprecated compatibility alias"
+        )
+    return list(
+        interface_abi_materialization_ir_modules
+        if interface_abi_materialization_ir_modules is not None
+        else (linkable_interface_abi_ir_modules or ())
     )
-    profiler.event("support.ir_cache_hit" if not needs_rebuild else "support.ir_cache_miss", path=support_ll)
-    if needs_rebuild:
-        import llvmlite.binding as llvm
-
-        default_triple = llvm.get_default_triple()
-        with profiler.stage("support.aggregate_sources", source_count=len(support_cs)):
-            with tempfile.NamedTemporaryFile("w", suffix=".cpp", delete=False) as f:
-                aggregate_source = f.name
-                for src in support_cs:
-                    f.write(f'#include "{src}"\n')
-        try:
-            with profiler.stage("support.emit_ir", target=default_triple):
-                subprocess.run([
-                    "clang",
-                    "-std=c++23",
-                    "-S",
-                    "-emit-llvm",
-                    "-O1",
-                    "-fno-stack-protector",
-                    "-target",
-                    default_triple,
-                    "-I",
-                    include_dir,
-                    aggregate_source,
-                    "-o",
-                    support_ll,
-                ], check=True)
-        finally:
-            try:
-                os.unlink(aggregate_source)
-            except OSError:
-                pass
-    return support_ll
 
 
 def init_llvm() -> None:
-    import llvmlite.binding as llvm
-
-    if not getattr(init_llvm, "_done", False):
-        llvm.initialize_native_target()
-        llvm.initialize_native_asmprinter()
-        init_llvm._done = True
+    raise RuntimeError("legacy llvmlite/MCJIT initialization has been removed; use the native LLJIT backend")
 
 
 def reset_jit_state(*, shutdown_llvm: bool = False) -> None:
-    """Release MCJIT engines retained by prior in-process JIT executions."""
-    while _JIT_ENGINES:
-        engine = _JIT_ENGINES.pop()
-        if not getattr(engine, "closed", False):
-            with suppress(Exception):
-                engine.close()
-
     if shutdown_llvm:
-        import llvmlite.binding as llvm
-
-        if getattr(init_llvm, "_done", False):
-            llvm.shutdown()
-            init_llvm._done = False
-
-
-def _internalize_jit_definitions(mod) -> None:
-    """Keep repeated test modules from exporting colliding MCJIT symbols."""
-    import llvmlite.binding as llvm
-
-    for fn in mod.functions:
-        if fn.is_declaration:
-            continue
-        if fn.linkage == llvm.Linkage.external:
-            fn.linkage = llvm.Linkage.internal
-
-    for global_var in mod.global_variables:
-        if global_var.is_declaration or global_var.name.startswith("llvm."):
-            continue
-        if global_var.linkage == llvm.Linkage.external:
-            global_var.linkage = llvm.Linkage.internal
+        raise RuntimeError("legacy llvmlite shutdown has been removed; use LLJIT resource teardown")
+    legacy_llvm_backend.reset_jit_state(shutdown_llvm=shutdown_llvm)
 
 
 def jit_execute(ir_str: str, module_name: str, *, opt_level: str | int | None = 0, profiler=None) -> int:
     profiler = profiler or NULL_COMPILER_PROFILER
-    import llvmlite.binding as llvm
-
-    with profiler.stage("support.jit.init_llvm"):
-        init_llvm()
     normalized_opt_level = parse_optimization_level(opt_level)
-    with profiler.stage("support.jit.parse_verify_ir", opt_level=normalized_opt_level):
-        mod = llvm.parse_assembly(ir_str)
-        _internalize_jit_definitions(mod)
-        mod.verify()
-
-    with profiler.stage("support.jit.create_engine", opt_level=normalized_opt_level):
-        target = llvm.Target.from_default_triple()
-        target_machine = target.create_target_machine(opt=normalized_opt_level)
-        engine = llvm.create_mcjit_compiler(mod, target_machine)
-    _JIT_ENGINES.append(engine)
-    try:
-        with profiler.stage("support.jit.finalize_object"):
-            engine.finalize_object()
-
-        with profiler.stage("support.jit.lookup_main"):
-            func_ptr = engine.get_function_address("main")
-        if not func_ptr:
-            raise RuntimeError(f"no entry point `main` found in {module_name}")
-
-        main_fn = ctypes.CFUNCTYPE(ctypes.c_int64)(func_ptr)
-        with profiler.stage("support.jit_execute"):
-            return main_fn()
-    finally:
-        with suppress(Exception):
-            engine.close()
-        with suppress(ValueError):
-            _JIT_ENGINES.remove(engine)
+    return _execute_with_lljit_backend(
+        ir_str,
+        module_name,
+        opt_level=normalized_opt_level,
+        require_eh=ir_needs_zero_cost_eh_execution(ir_str),
+        profiler=profiler,
+    )
 
 
-def _native_object_target_machine(target, *, opt_level: int):
-    kwargs = {"opt": opt_level}
-    if platform.system() == "Darwin":
-        kwargs.update({"reloc": "pic", "codemodel": "small"})
-    return target.create_target_machine(**kwargs)
+def ir_needs_zero_cost_eh_execution(ir_str: str) -> bool:
+    """Return whether IR contains active Cy zero-cost EH personality use."""
 
-
-def ir_needs_native_eh_execution(ir_str: str) -> bool:
     return bool(ZERO_COST_EH_PERSONALITY_RE.search(ir_str))
 
 
-def rename_main_for_native_runner(ir_str: str) -> str:
-    rewritten, count = CY_MAIN_DEFINE_RE.subn(
-        rf'define \1@"{CY_RUN_MAIN_SYMBOL}"(',
-        ir_str,
-        count=1,
-    )
-    if count != 1:
-        raise RuntimeError("native EH execution expected exactly one `main` definition")
-    return rewritten
+def ir_needs_native_eh_execution(ir_str: str) -> bool:
+    """Compatibility alias for the old native-executable EH path name."""
+
+    return ir_needs_zero_cost_eh_execution(ir_str)
 
 
 def _cy_cache_root() -> str:
     return os.environ.get("CY_CACHE_DIR", os.path.join(PROJECT_ROOT, ".cache", "cy"))
 
 
-def _native_executable_cache_key(
+def _execute_with_lljit_backend(
     ir_str: str,
-    *,
-    opt_level: int,
-    cache_version: str,
-    extra_input_paths: list[str] | tuple[str, ...] | None = None,
-    profiler=None,
-) -> str:
-    import llvmlite.binding as llvm
-
-    support_ll = ensure_support_ir(profiler=profiler)
-    support_stat = os.stat(support_ll)
-    hasher = hashlib.sha256()
-    for value in (
-        cache_version,
-        f"opt={opt_level}",
-        f"triple={llvm.get_default_triple()}",
-        f"platform={platform.platform()}",
-        f"support_mtime_ns={support_stat.st_mtime_ns}",
-        f"support_size={support_stat.st_size}",
-    ):
-        hasher.update(value.encode("utf-8"))
-        hasher.update(b"\0")
-    hasher.update(ir_str.encode("utf-8"))
-    for path in sorted(os.path.abspath(path) for path in (extra_input_paths or ())):
-        with open(path, "rb") as f:
-            data = f.read()
-        hasher.update(b"\0extra-input\0")
-        hasher.update(path.encode("utf-8"))
-        hasher.update(b"\0")
-        hasher.update(hashlib.sha256(data).digest())
-    return hasher.hexdigest()
-
-
-def _native_eh_cache_key(ir_str: str, *, opt_level: int, profiler=None) -> str:
-    return _native_executable_cache_key(
-        ir_str,
-        opt_level=opt_level,
-        cache_version=CY_RUN_NATIVE_CACHE_VERSION,
-        profiler=profiler,
-    )
-
-
-def native_eh_cache_exe_path(ir_str: str, *, opt_level: str | int | None = 0, profiler=None) -> str:
-    normalized_opt_level = parse_optimization_level(opt_level)
-    key = _native_eh_cache_key(ir_str, opt_level=normalized_opt_level, profiler=profiler)
-    return os.path.join(_cy_cache_root(), "run", key, "program")
-
-
-def native_build_cache_exe_path(
-    ir_str: str,
-    *,
-    opt_level: str | int | None = 0,
-    dependency_object_paths: list[str] | tuple[str, ...] | None = None,
-    profiler=None,
-) -> str:
-    normalized_opt_level = parse_optimization_level(opt_level)
-    key = _native_executable_cache_key(
-        ir_str,
-        opt_level=normalized_opt_level,
-        cache_version=CY_BUILD_NATIVE_CACHE_VERSION,
-        extra_input_paths=dependency_object_paths,
-        profiler=profiler,
-    )
-    return os.path.join(_cy_cache_root(), "build", key, "program")
-
-
-def _write_native_eh_runner(path: str) -> None:
-    with open(path, "w") as f:
-        f.write(
-            '#include <iostream>\n'
-            f'extern "C" long long {CY_RUN_MAIN_SYMBOL}();\n'
-            'int main() {\n'
-            f'  long long result = {CY_RUN_MAIN_SYMBOL}();\n'
-            '  std::cerr << "__CY_EXIT_CODE__" << result << "\\n";\n'
-            '  return 0;\n'
-            '}\n'
-        )
-
-
-def _build_cached_native_eh_executable(
-    executable_ir: str,
     module_name: str,
-    exe_path: str,
     *,
     opt_level: int,
-    profiler=None,
-) -> str:
-    profiler = profiler or NULL_COMPILER_PROFILER
-    if os.path.exists(exe_path):
-        profiler.event("support.native_eh.cache_hit", executable=exe_path)
-        return exe_path
+    require_eh: bool,
+    profiler,
+) -> int:
+    from cyc.jit_backend import CyJITOptions, execute_linked_ir_with_lljit
 
-    profiler.event("support.native_eh.cache_miss", executable=exe_path)
-    cache_dir = os.path.dirname(exe_path)
-    os.makedirs(cache_dir, exist_ok=True)
-    cache_parent = os.path.dirname(cache_dir)
-    with tempfile.TemporaryDirectory(prefix=".build-", dir=cache_parent) as tmpdir:
-        obj_path = os.path.join(tmpdir, f"{module_name}.o")
-        runner_path = os.path.join(tmpdir, "runner.cpp")
-        built_exe_path = os.path.join(tmpdir, "program")
-        _write_native_eh_runner(runner_path)
-        with profiler.stage("support.native_eh.emit_object", output=obj_path, opt_level=opt_level):
-            emit_object(executable_ir, obj_path, opt_level=opt_level)
-        with profiler.stage("support.native_eh.link_exe", output=built_exe_path):
-            link_exe(obj_path, built_exe_path, extra_sources=[runner_path])
-        try:
-            os.replace(built_exe_path, exe_path)
-        except FileNotFoundError:
-            if not os.path.exists(exe_path):
-                raise
-    return exe_path
+    profiler.event(
+        "support.execution.lljit",
+        module=module_name,
+        opt_level=opt_level,
+        require_eh=require_eh,
+        use_jitlink=True,
+        legacy_fallback=False,
+        external_tool_subprocess=False,
+    )
+    try:
+        result = execute_linked_ir_with_lljit(
+            ir_str,
+            options=CyJITOptions(
+                opt_level=opt_level,
+                require_eh=require_eh,
+                module_name=module_name,
+            ),
+            profiler=profiler,
+        )
+        return result.exit_code
+    except Exception as exc:
+        profiler.event(
+            "support.execution.lljit_failed",
+            module=module_name,
+            error=f"{type(exc).__name__}: {exc}",
+            fallback=False,
+        )
+        raise RuntimeError(f"LLJIT backend failed for {module_name}") from exc
 
 
 def execute_linked_ir(ir_str: str, module_name: str, *, opt_level: str | int | None = 0, profiler=None) -> int:
     profiler = profiler or NULL_COMPILER_PROFILER
-    with profiler.stage("support.execution.select"):
-        needs_native_eh = ir_needs_native_eh_execution(ir_str)
-    if not needs_native_eh:
-        profiler.event("support.execution.jit", module=module_name)
-        return jit_execute(ir_str, module_name, opt_level=opt_level, profiler=profiler)
-
     normalized_opt_level = parse_optimization_level(opt_level)
-    profiler.event("support.execution.native_eh", module=module_name)
-    with profiler.stage("support.native_eh.prepare_ir"):
-        executable_ir = rename_main_for_native_runner(ir_str)
-    with profiler.stage("support.native_eh.cache_lookup", opt_level=normalized_opt_level):
-        exe_path = native_eh_cache_exe_path(
-            executable_ir,
+    with profiler.stage("support.execution.select", module=module_name, opt_level=normalized_opt_level):
+        needs_zero_cost_eh = ir_needs_zero_cost_eh_execution(ir_str)
+        profiler.event(
+            "support.execution.selected",
+            module=module_name,
+            backend="lljit",
             opt_level=normalized_opt_level,
-            profiler=profiler,
+            require_eh=needs_zero_cost_eh,
+            legacy_fallback=False,
+            external_tool_subprocess=False,
         )
-    _build_cached_native_eh_executable(
-        executable_ir,
+    return _execute_with_lljit_backend(
+        ir_str,
         module_name,
-        exe_path,
         opt_level=normalized_opt_level,
+        require_eh=needs_zero_cost_eh,
         profiler=profiler,
     )
-    with profiler.stage("support.native_eh.run_exe", executable=exe_path):
-        result = subprocess.run([exe_path], text=True, capture_output=True)
-    if result.returncode < 0:
-        raise RuntimeError(f"{module_name} terminated by signal {-result.returncode}")
-    if result.returncode != 0:
-        raise RuntimeError(f"{module_name} exited with status {result.returncode}")
-    stdout = result.stdout or ""
-    marker = "__CY_EXIT_CODE__"
-    stderr = result.stderr or ""
-    marker_index = stderr.rfind(marker)
-    if marker_index == -1:
-        print(stdout, end="")
-        if stderr:
-            print(stderr, end="", file=sys.stderr)
-        raise RuntimeError(f"{module_name} did not report a Cy exit code")
-    print(stdout, end="", flush=True)
-    print(stderr[:marker_index], end="", file=sys.stderr)
-    tail = stderr[marker_index + len(marker):]
-    line, _, rest = tail.partition("\n")
-    if rest:
-        print(rest, end="", file=sys.stderr)
-    return int(line.strip())
 
 
 def compile_to_exe(
@@ -477,15 +333,21 @@ def compile_to_exe(
     *,
     main_ir: str | None = None,
     dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
     linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     dependency_object_paths: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
+    linker_capability=None,
     profiler=None,
 ) -> str:
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
+    if linker_capability is None:
+        linker_capability = require_in_process_linker(profiler=profiler, context="cy build executable generation")
+    elif not getattr(linker_capability, "available", False):
+        raise RuntimeError(f"cy build executable generation requires in-process executable linking: {linker_capability.message}")
     dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
     for path in dependency_objects:
         if not os.path.exists(path):
@@ -501,61 +363,203 @@ def compile_to_exe(
     linked_ir = link_support_into_module(
         ir_str,
         dependency_ir_modules=dependency_ir_modules,
-        linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        interface_abi_materialization_ir_modules=_interface_abi_materialization_inputs(
+            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        ),
         interface_abi_ir_modules=interface_abi_ir_modules,
         opt_level=normalized_opt_level,
         profiler=profiler,
     )
 
     exe_file = os.path.abspath(output or filepath.replace(".cy", ""))
-    with profiler.stage("build.cache_lookup", opt_level=normalized_opt_level):
-        cached_exe = native_build_cache_exe_path(
-            linked_ir,
-            opt_level=normalized_opt_level,
-            dependency_object_paths=dependency_objects,
-            profiler=profiler,
-        )
-        cache_hit = os.path.exists(cached_exe)
-    if cache_hit:
-        profiler.event("build.cache_hit", executable=cached_exe)
-        with profiler.stage("build.copy_cached_exe", source=cached_exe, output=exe_file):
-            shutil.copy2(cached_exe, exe_file)
-        return exe_file
-
-    profiler.event("build.cache_miss", executable=cached_exe)
-    cache_dir = os.path.dirname(cached_exe)
-    os.makedirs(cache_dir, exist_ok=True)
-    cache_parent = os.path.dirname(cache_dir)
-
-    with tempfile.TemporaryDirectory(prefix=".build-", dir=cache_parent) as tmpdir:
+    exe_parent = os.path.dirname(exe_file) or "."
+    os.makedirs(exe_parent, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".build-exe-", dir=exe_parent) as tmpdir:
         obj_file = os.path.join(tmpdir, os.path.basename(exe_file) + ".o")
-        built_exe = os.path.join(tmpdir, "program")
         with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
             emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
-        with profiler.stage("build.link_exe", output=built_exe):
-            link_exe(obj_file, built_exe, extra_objects=list(dependency_objects))
-        with profiler.stage("build.store_cache", executable=cached_exe):
-            try:
-                os.replace(built_exe, cached_exe)
-            except FileNotFoundError:
-                if not os.path.exists(cached_exe):
-                    raise
-    with profiler.stage("build.copy_cached_exe", source=cached_exe, output=exe_file):
-        shutil.copy2(cached_exe, exe_file)
+        with profiler.stage("build.link_exe", output=exe_file):
+            link_exe(obj_file, exe_file, extra_objects=list(dependency_objects), profiler=profiler)
     return exe_file
 
 
-def emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 0) -> None:
-    import llvmlite.binding as llvm
+def compile_to_shared_library(
+    filepath: str,
+    output: str | None = None,
+    *,
+    main_ir: str | None = None,
+    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
+    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    dependency_object_paths: list[str] | tuple[str, ...] | None = None,
+    opt_level: str | int | None = 0,
+    typeflow_return_gate: str | None = None,
+    linker_capability=None,
+    profiler=None,
+) -> str:
+    """Compile a Cy module to a shared library without invoking external tools."""
 
-    init_llvm()
+    profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
-    mod = llvm.parse_assembly(ir_str)
-    mod.verify()
-    target = llvm.Target.from_default_triple()
-    target_machine = _native_object_target_machine(target, opt_level=normalized_opt_level)
-    with open(output_path, "wb") as f:
-        f.write(target_machine.emit_object(mod))
+    if linker_capability is None:
+        linker_capability = require_in_process_shared_library_linker(
+            profiler=profiler,
+            context="cy build shared-library generation",
+        )
+    elif not getattr(linker_capability, "available", False):
+        raise RuntimeError(
+            "cy build shared-library generation requires in-process shared-library linking: "
+            f"{linker_capability.message}"
+        )
+    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
+    for path in dependency_objects:
+        if not os.path.exists(path):
+            raise RuntimeError(f"dependency object file not found: {path}")
+    ir_str = main_ir
+    if ir_str is None:
+        ir_str = compile_file(
+            filepath,
+            opt_level=normalized_opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+        )
+    linked_ir = link_support_into_module(
+        ir_str,
+        dependency_ir_modules=dependency_ir_modules,
+        interface_abi_materialization_ir_modules=_interface_abi_materialization_inputs(
+            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        ),
+        interface_abi_ir_modules=interface_abi_ir_modules,
+        opt_level=normalized_opt_level,
+        profiler=profiler,
+    )
+
+    shared_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".so")
+    shared_parent = os.path.dirname(shared_file) or "."
+    os.makedirs(shared_parent, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".build-shared-", dir=shared_parent) as tmpdir:
+        obj_file = os.path.join(tmpdir, os.path.basename(shared_file) + ".o")
+        with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
+            emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
+        with profiler.stage("build.link_shared_library", output=shared_file):
+            link_shared_library(
+                obj_file,
+                shared_file,
+                extra_objects=list(dependency_objects),
+                profiler=profiler,
+            )
+    return shared_file
+
+
+def compile_to_object(
+    filepath: str,
+    output: str | None = None,
+    *,
+    main_ir: str | None = None,
+    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
+    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    opt_level: str | int | None = 0,
+    typeflow_return_gate: str | None = None,
+    profiler=None,
+) -> str:
+    """Compile a Cy module to a native object without invoking external tools."""
+
+    profiler = profiler or NULL_COMPILER_PROFILER
+    normalized_opt_level = parse_optimization_level(opt_level)
+    ir_str = main_ir
+    if ir_str is None:
+        ir_str = compile_file(
+            filepath,
+            opt_level=normalized_opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+        )
+    linked_ir = link_support_into_module(
+        ir_str,
+        dependency_ir_modules=dependency_ir_modules,
+        interface_abi_materialization_ir_modules=_interface_abi_materialization_inputs(
+            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        ),
+        interface_abi_ir_modules=interface_abi_ir_modules,
+        opt_level=normalized_opt_level,
+        profiler=profiler,
+    )
+    object_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".o")
+    with profiler.stage("build.emit_object", output=object_file, opt_level=normalized_opt_level):
+        emit_object(linked_ir, object_file, opt_level=normalized_opt_level)
+    return object_file
+
+
+def compile_to_static_archive(
+    filepath: str,
+    output: str | None = None,
+    *,
+    main_ir: str | None = None,
+    dependency_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None = None,
+    linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
+    dependency_object_paths: list[str] | tuple[str, ...] | None = None,
+    opt_level: str | int | None = 0,
+    typeflow_return_gate: str | None = None,
+    profiler=None,
+) -> str:
+    """Compile a Cy module and dependency objects into a static archive."""
+
+    profiler = profiler or NULL_COMPILER_PROFILER
+    normalized_opt_level = parse_optimization_level(opt_level)
+    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
+    for path in dependency_objects:
+        if not os.path.exists(path):
+            raise RuntimeError(f"dependency object file not found: {path}")
+
+    archive_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".a")
+    archive_parent = os.path.dirname(archive_file) or "."
+    os.makedirs(archive_parent, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".build-archive-", dir=archive_parent) as tmpdir:
+        object_file = os.path.join(tmpdir, os.path.splitext(os.path.basename(filepath))[0] + ".o")
+        compile_to_object(
+            filepath,
+            object_file,
+            main_ir=main_ir,
+            dependency_ir_modules=dependency_ir_modules,
+            interface_abi_materialization_ir_modules=_interface_abi_materialization_inputs(
+                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+            ),
+            interface_abi_ir_modules=interface_abi_ir_modules,
+            opt_level=normalized_opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+        )
+        with profiler.stage("build.create_static_archive", output=archive_file):
+            create_static_archive_in_process(
+                archive_file,
+                (object_file, *dependency_objects),
+                profiler=profiler,
+            )
+    return archive_file
+
+
+def emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 0) -> None:
+    normalized_opt_level = parse_optimization_level(opt_level)
+    lljit = load_lljit()
+    try:
+        lljit.emit_object_file(
+            ir_str,
+            output_path,
+            opt_level=normalized_opt_level,
+            module_name=os.path.basename(output_path) or "<cy-object>",
+        )
+        return
+    except Exception as exc:
+        raise RuntimeError("native LLJIT object emission failed") from exc
 
 
 def link_exe(
@@ -564,9 +568,29 @@ def link_exe(
     *,
     extra_sources: list[str] | None = None,
     extra_objects: list[str] | None = None,
+    profiler=None,
 ) -> None:
-    inputs = [obj_path] + list(extra_objects or []) + list(extra_sources or [])
-    if platform.system() == "Darwin":
-        subprocess.run(["clang++", *inputs, "-o", exe_path], check=True)
-    else:
-        subprocess.run(["c++", *inputs, "-o", exe_path], check=True)
+    link_executable_in_process(
+        obj_path,
+        exe_path,
+        extra_sources=extra_sources,
+        extra_objects=extra_objects,
+        profiler=profiler,
+    )
+
+
+def link_shared_library(
+    obj_path: str,
+    shared_library_path: str,
+    *,
+    extra_sources: list[str] | None = None,
+    extra_objects: list[str] | None = None,
+    profiler=None,
+) -> None:
+    link_shared_library_in_process(
+        obj_path,
+        shared_library_path,
+        extra_sources=extra_sources,
+        extra_objects=extra_objects,
+        profiler=profiler,
+    )

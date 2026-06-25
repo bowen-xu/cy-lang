@@ -80,6 +80,7 @@ from cyc.mir.eh import (
     MirEHRegion,
     MirEndCatchInstr,
     MirLandingPad,
+    MirRethrowTerminator,
     build_catch_landing_sequence,
 )
 from cyc.mir.exception_abi import (
@@ -3771,8 +3772,10 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         previous_block = self._current_block
         self._current_block = trap_block
         self._emit_exception_payload_dynamic_value_cleanup(sequence.payload, sequence.type_id)
-        self._current_block.instructions.append(MirEndCatchInstr())
-        self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+        self._current_block.terminator = MirRethrowTerminator(
+            caught_exception=sequence.caught_exception,
+            unwind_label=None,
+        )
         self._current_block = previous_block
         return MirEHRegion(
             name="main_uncaught",
@@ -3974,6 +3977,8 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         for base_name in direct_nominal_base_names(cls):
             base = classes.get(base_name)
             if base is None:
+                if self._missing_imported_dependency_base_supports_zero_cost_storage(cls):
+                    continue
                 return False
             if is_interface_only_class(base, classes):
                 continue
@@ -3985,6 +3990,19 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             if not self._class_nominal_bases_support_zero_cost_storage(base, seen):
                 return False
         return True
+
+    def _missing_imported_dependency_base_supports_zero_cost_storage(self, cls: HirClass) -> bool:
+        """Allow imported dependency classes whose base layout is owned elsewhere.
+
+        When a module consumes an imported class through type-object constructor
+        tables, the current module may see the concrete class but not every
+        nominal base declaration from the origin module. Rejecting that missing
+        base would incorrectly force the caller onto the legacy exception ABI.
+        Local classes still require all nominal bases to be present here.
+        """
+
+        origin_module = getattr(cls, "_origin_module_name", None)
+        return origin_module is not None and origin_module != getattr(self, "_module_name", None)
 
     def _class_fields_support_zero_cost_fast_path(self, cls: HirClass) -> bool:
         fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
@@ -5420,7 +5438,7 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         clean_vref_list_iterator_names: set[str] | None = None,
         clean_vref_dict_view_iterator_names: set[str] | None = None,
     ) -> bool:
-        typ = stmt.type_annotation or stmt.resolved_type
+        typ = getattr(stmt, "resolved_type", None) or stmt.type_annotation
         typ = self._canonical_type(typ)
         if isinstance(typ, HirFuncType):
             if stmt.initializer is None:

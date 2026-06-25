@@ -257,6 +257,17 @@ class ExpressionLoweringMixin:
         lv, _ = self._lower_expr(expr.left)
         rv, _ = self._lower_expr(expr.right)
 
+        if self._is_type_object_equality_expr(expr):
+            v = mf.new_var("type_object_cmp")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(MirInstr(
+                opcode=self._map_binop(expr.op),
+                dest=v,
+                lhs=MirOperand(kind="var", value=lv),
+                rhs=MirOperand(kind="var", value=rv),
+            ))
+            return v, expr.resolved_type
+
         if (
             isinstance(getattr(expr.left, "resolved_type", None), HirRefType)
             and isinstance(getattr(expr.right, "resolved_type", None), HirPrimitiveType)
@@ -348,6 +359,23 @@ class ExpressionLoweringMixin:
             rhs=MirOperand(kind="var", value=rv),
         ))
         return v, expr.resolved_type
+
+    def _is_type_object_equality_expr(self, expr: HirBinOp) -> bool:
+        if expr.op not in {"==", "!="}:
+            return False
+        left_type = self._canonical_type(getattr(expr.left, "resolved_type", None))
+        right_type = self._canonical_type(getattr(expr.right, "resolved_type", None))
+        left_is_type_object = isinstance(left_type, HirTypeObjectType)
+        right_is_type_object = isinstance(right_type, HirTypeObjectType)
+        left_is_type_id_expr = isinstance(expr.left, HirTypeExpr)
+        right_is_type_id_expr = isinstance(expr.right, HirTypeExpr)
+        return (
+            left_is_type_object
+            and (right_is_type_object or right_is_type_id_expr)
+        ) or (
+            right_is_type_object
+            and (left_is_type_object or left_is_type_id_expr)
+        )
 
     def _requires_inline_primitive_binop(self, expr: HirBinOp) -> bool:
         comparison_ops = {"==", "!=", "<", "<=", ">", ">="}

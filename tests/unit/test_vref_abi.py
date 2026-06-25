@@ -1,6 +1,6 @@
 import unittest
 
-import llvmlite.ir as ll
+from cyc.codegen import ir as ll
 
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.hir.nodes import HirFunction, HirPrimitiveType, PrimitiveKind

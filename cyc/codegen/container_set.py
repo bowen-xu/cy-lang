@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import llvmlite.ir as ll
-
 from cyc.codegen.callable_storage_meta import bind_set_element_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_set_metadata_from_meta
 from cyc.codegen.callable_storage_meta import projected_set_element_fields
@@ -50,8 +48,8 @@ class SetContainerCodegenMixin:
                 tuple_elem_dict_value_callable_abis=meta.get("elem_tuple_elem_dict_value_callable_abis"),
             )
             set_ptr = self._builder.call(create, [
-                ll.Constant(self._int64, self._abi_sizeof(elem_type)),
-                ll.Constant(self._int64, self._hash_key_kind(meta.get("elem_type"))),
+                self._const_i64(self._abi_sizeof(elem_type)),
+                self._const_i64(self._hash_key_kind(meta.get("elem_type"))),
                 hash_fn,
                 eq_fn,
                 dtor_fn,
@@ -147,7 +145,7 @@ class SetContainerCodegenMixin:
             fn = self._llvm_module.get_global("cy_set_elem_ref")
             raw = self._builder.call(fn, [set_ptr, idx], name="set_elem_raw")
             elem_storage_abi = set_element_callable_storage_abi(meta)
-            elem_ptr_type = ll.PointerType(self._llvm_set_elem_type_from_meta(meta))
+            elem_ptr_type = self._ptr_to(self._llvm_set_elem_type_from_meta(meta))
             self._bind_set_element_metadata_from_meta(instr.dest, meta, elem_storage_abi)
             self._bind_mir_var(instr.dest, self._builder.bitcast(raw, elem_ptr_type, name=instr.dest.name.strip("%")))
             return True
@@ -205,7 +203,7 @@ class SetContainerCodegenMixin:
         clean_callable: bool = False,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
-    ) -> ll.Type:
+    ):
         if isinstance(hir_type, HirFuncType) and (
             clean_callable
             or self._callable_metadata_uses_clean_abi(callable_storage_abi=callable_storage_abi)
@@ -239,20 +237,20 @@ class SetContainerCodegenMixin:
             "tuple_elem_tuple_elem_callable_abis": meta.get("elem_tuple_elem_tuple_elem_callable_abis"),
         }
 
-    def _llvm_set_elem_type_from_meta(self, meta: dict) -> ll.Type:
+    def _llvm_set_elem_type_from_meta(self, meta: dict):
         return self._llvm_set_elem_type(
             meta.get("elem_type"),
             **self._set_element_type_metadata(meta),
         )
 
-    def _emit_set_add(self, set_ptr: ll.Value, value: ll.Value, elem_type: ll.Type) -> None:
+    def _emit_set_add(self, set_ptr, value, elem_type) -> None:
         value_ptr = self._emit_temp_ptr(value, elem_type, "set_add_value")
         fn = self._llvm_module.get_global("cy_set_add")
         self._builder.call(fn, [set_ptr, value_ptr])
 
     def _retain_set_for_value_boundary(
         self,
-        set_ptr: ll.Value,
+        set_ptr,
         set_type: HirSetType,
         source_var=None,
         *,
@@ -269,7 +267,7 @@ class SetContainerCodegenMixin:
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         if bool(getattr(source_var, "_set_owned", False)):
             source_var._set_moved = True
             return set_ptr
@@ -347,7 +345,7 @@ class SetContainerCodegenMixin:
 
     def _emit_set_copy_value(
         self,
-        set_ptr: ll.Value,
+        set_ptr,
         set_type: HirSetType,
         name: str,
         *,
@@ -364,7 +362,7 @@ class SetContainerCodegenMixin:
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> ll.Value:
+    ):
         projected = projected_set_element_fields(callable_storage_abi)
         elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
         elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
@@ -420,15 +418,15 @@ class SetContainerCodegenMixin:
             tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
         )
         copied = self._builder.call(create, [
-            ll.Constant(self._int64, self._abi_sizeof(elem_type)),
-            ll.Constant(self._int64, self._hash_key_kind(set_type.inner)),
+            self._const_i64(self._abi_sizeof(elem_type)),
+            self._const_i64(self._hash_key_kind(set_type.inner)),
             hash_fn,
             eq_fn,
             dtor_fn,
         ], name=name)
         length = self._builder.call(self._llvm_module.get_global("cy_set_len"), [set_ptr], name=f"{name}_len")
         idx_slot = self._builder.alloca(self._int64, name=f"{name}_idx")
-        self._builder.store(ll.Constant(self._int64, 0), idx_slot)
+        self._builder.store(self._const_i64(0), idx_slot)
 
         current_func = self._builder.function
         cond_block = current_func.append_basic_block(f"{name}_cond")
@@ -443,7 +441,7 @@ class SetContainerCodegenMixin:
 
         self._builder.position_at_end(body_block)
         raw = self._builder.call(self._llvm_module.get_global("cy_set_elem_ref"), [set_ptr, idx], name=f"{name}_elem_raw")
-        elem_ptr = self._builder.bitcast(raw, ll.PointerType(elem_type), name=f"{name}_elem")
+        elem_ptr = self._builder.bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
         value = self._builder.load(elem_ptr, name=f"{name}_value")
         value = self._retain_value_for_container_boundary(
             value,
@@ -463,7 +461,7 @@ class SetContainerCodegenMixin:
             dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
         )
         self._emit_set_add(copied, value, elem_type)
-        next_idx = self._builder.add(idx, ll.Constant(self._int64, 1), name=f"{name}_next_idx")
+        next_idx = self._builder.add(idx, self._const_i64(1), name=f"{name}_next_idx")
         self._builder.store(next_idx, idx_slot)
         self._builder.branch(cond_block)
 

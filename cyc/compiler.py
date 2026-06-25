@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import os
 
+from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.hir.canonicalize import HirCanonicalizer
 from cyc.hir.module_dependencies import append_resolved_import_dependencies
@@ -37,6 +38,7 @@ def compile_file(
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
     profiler=None,
+    ir_backend_provider: IRBackendProvider | None = None,
 ) -> str:
     """Compile a .cy file and return LLVM IR as a string.
 
@@ -59,7 +61,8 @@ def compile_file(
     cache_key = (
         f"llvm:{abs_path}:{source_hash}:entry={include_entry_declarations}:"
         f"external_imports={externalize_imported_dependencies}:O{normalized_opt_level}:"
-        f"typeflow_return_gate={normalized_typeflow_return_gate}"
+        f"typeflow_return_gate={normalized_typeflow_return_gate}:"
+        f"ir_backend_provider={_ir_backend_provider_cache_key(ir_backend_provider)}"
     )
     with profiler.stage("compile.cache.lookup", cache_key=cache_key):
         if cache_key in compiled:
@@ -103,7 +106,7 @@ def compile_file(
         profiler.snapshot("mir.after_lowering", mir_module, kind="mir")
     except (TypeError, NotImplementedError, ValueError) as e:
         raise CompileError(str(e)) from e
-    codegen = LLVMCodeGen(module_name)
+    codegen = LLVMCodeGen(module_name, ir_backend_provider=ir_backend_provider)
     # Codegen still needs HIR class/interface surfaces for layout, vref tables,
     # reflection metadata, and imported/nested class surfaces not explicit in MIR.
     codegen.set_hir_classes(_module_class_declarations(hir_module))
@@ -244,3 +247,12 @@ def _module_class_declarations(hir_module):
 def _source_hash(filepath: str) -> str:
     with open(filepath, "r") as f:
         return hashlib.sha256(f.read().encode()).hexdigest()
+
+
+def _ir_backend_provider_cache_key(provider: IRBackendProvider | None) -> str:
+    """Return the compile cache discriminator for the optional IR provider."""
+
+    if provider is None:
+        return "default"
+    provider_type = type(provider)
+    return f"{provider_type.__module__}.{provider_type.__qualname__}:{id(provider)}"

@@ -1422,29 +1422,33 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         self.assertIn("TypeFlow return enforcement failed", proc.stderr)
         self.assertIn("dep.dep: pending_write", proc.stderr)
 
-    def test_compile_to_exe_forwards_typeflow_return_gate_when_compiling_main_ir(self):
+    def test_compile_to_object_forwards_typeflow_return_gate_when_compiling_main_ir(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             source = os.path.join(tmpdir, "case.cy")
-            output = os.path.join(tmpdir, "case")
-            cached = os.path.join(tmpdir, "cached")
+            output = os.path.join(tmpdir, "case.o")
             with open(source, "w") as f:
                 f.write("def main() -> int64:\n    return 1\n")
-            with open(cached, "w") as f:
-                f.write("cached")
 
             with (
                 mock.patch("cyc.support.compile_file", return_value="raw-ir") as compile_mock,
-                mock.patch("cyc.support.link_support_into_module", return_value="linked-ir"),
-                mock.patch("cyc.support.native_build_cache_exe_path", return_value=cached),
-                mock.patch("cyc.support.shutil.copy2") as copy_mock,
+                mock.patch("cyc.support.link_support_into_module", return_value="linked-ir") as link_support,
+                mock.patch("cyc.support.emit_object") as emit_object,
             ):
-                result = cy_support.compile_to_exe(
+                result = cy_support.compile_to_object(
                     source,
                     output,
                     typeflow_return_gate="apply",
                 )
 
-        self.assertEqual(result, output)
+        self.assertEqual(result, os.path.abspath(output))
         compile_mock.assert_called_once()
         self.assertEqual(compile_mock.call_args.kwargs["typeflow_return_gate"], "apply")
-        copy_mock.assert_called_once_with(cached, output)
+        link_support.assert_called_once_with(
+            "raw-ir",
+            dependency_ir_modules=None,
+            interface_abi_materialization_ir_modules=[],
+            interface_abi_ir_modules=None,
+            opt_level=0,
+            profiler=mock.ANY,
+        )
+        emit_object.assert_called_once_with("linked-ir", os.path.abspath(output), opt_level=0)

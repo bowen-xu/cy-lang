@@ -1,6 +1,5 @@
 import os
 import re
-import subprocess
 import tempfile
 import textwrap
 import unittest
@@ -9,28 +8,14 @@ from cyc.compiler import compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
 from cyc.optimization import inline_primitive_symbols
-from cyc.support import emit_object, ensure_support_ir, jit_execute, link_support_into_module, reset_jit_state
+from cyc.support import jit_execute, link_support_into_module, reset_jit_state
+from cyc.lljit_loader import load_lljit
+from tests.integration.lljit_execution_helpers import run_linked_main_value
 from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block, ir_function
 
 
 def execute_linked_main_value(ir: str) -> int:
-    linked = link_support_into_module(ir)
-    linked = re.sub(r'define\s+i64\s+@(?:"main"|main)\(', 'define i64 @"cy_test_main"(', linked, count=1)
-    with tempfile.TemporaryDirectory() as tmpdir:
-        obj_path = os.path.join(tmpdir, "case.o")
-        runner_path = os.path.join(tmpdir, "runner.cpp")
-        exe_path = os.path.join(tmpdir, "case")
-        emit_object(linked, obj_path)
-        with open(runner_path, "w") as f:
-            f.write(
-                '#include <cstdint>\n'
-                '#include <iostream>\n'
-                'extern "C" int64_t cy_test_main();\n'
-                'int main() { std::cout << cy_test_main(); return 0; }\n'
-            )
-        subprocess.run(["clang++", obj_path, runner_path, "-o", exe_path], check=True)
-        result = subprocess.run([exe_path], text=True, capture_output=True, check=True)
-    return int(result.stdout)
+    return run_linked_main_value(ir, module_name="ref_model_value")
 
 
 class RefModelIntegrationTests(unittest.TestCase):
@@ -2834,15 +2819,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "variant_ref_class_members"), 3)
 
     def test_arithmetic_support_symbols_are_inline_builtins_not_runtime_support(self):
-        support_ll = ensure_support_ir()
-        with open(support_ll) as f:
-            support_ir = f.read()
-
-        leaked_defs = [
-            symbol
-            for symbol in sorted(inline_primitive_symbols())
-            if f"@{symbol}(" in support_ir or f'@"{symbol}"(' in support_ir
-        ]
+        runtime_symbols = load_lljit().cy_support_runtime_symbols()
+        leaked_defs = sorted(set(inline_primitive_symbols()) & set(runtime_symbols))
         self.assertEqual([], leaked_defs)
 
         _, ir_o0 = compile_source("""
@@ -2871,32 +2849,32 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertNotIn("_add_int64_int64", ir_function(ir_o3, "math"))
 
     def test_memory_support_symbols_are_defined(self):
-        support_ll = ensure_support_ir()
-        with open(support_ll) as f:
-            support_ir = f.read()
-
-        self.assertRegex(support_ir, r"define .*@cy_alloc")
-        self.assertIn("define void @cy_dealloc", support_ir)
-        self.assertRegex(support_ir, r"define .*@cy_list_create")
-        self.assertIn("define void @cy_list_append", support_ir)
-        self.assertRegex(support_ir, r"define .*@cy_list_get_ref")
-        self.assertIn("define i64 @cy_list_len", support_ir)
-        self.assertRegex(support_ir, r"define .*@cy_list_slice")
-        self.assertIn("define void @cy_list_set_slice", support_ir)
-        self.assertRegex(support_ir, r"define .*@cy_dict_create")
-        self.assertIn("define void @cy_dict_set", support_ir)
-        self.assertRegex(support_ir, r"define .*@cy_dict_get_ref")
-        self.assertRegex(support_ir, r"define .*@cy_dict_key_ref")
-        self.assertRegex(support_ir, r"define .*@cy_dict_value_ref")
-        self.assertRegex(support_ir, r"define .*@cy_dict_contains")
-        self.assertRegex(support_ir, r"define .*@cy_dict_remove")
-        self.assertRegex(support_ir, r"define .*@cy_dict_len")
-        self.assertRegex(support_ir, r"define .*@cy_set_create")
-        self.assertIn("define void @cy_set_add", support_ir)
-        self.assertRegex(support_ir, r"define .*@cy_set_elem_ref")
-        self.assertRegex(support_ir, r"define .*@cy_set_contains")
-        self.assertRegex(support_ir, r"define .*@cy_set_remove")
-        self.assertRegex(support_ir, r"define .*@cy_set_len")
+        runtime_symbols = load_lljit().cy_support_runtime_symbols()
+        required = {
+            "cy_alloc",
+            "cy_dealloc",
+            "cy_list_create",
+            "cy_list_append",
+            "cy_list_get_ref",
+            "cy_list_len",
+            "cy_list_slice",
+            "cy_list_set_slice",
+            "cy_dict_create",
+            "cy_dict_set",
+            "cy_dict_get_ref",
+            "cy_dict_key_ref",
+            "cy_dict_value_ref",
+            "cy_dict_contains",
+            "cy_dict_remove",
+            "cy_dict_len",
+            "cy_set_create",
+            "cy_set_add",
+            "cy_set_elem_ref",
+            "cy_set_contains",
+            "cy_set_remove",
+            "cy_set_len",
+        }
+        self.assertEqual(set(), required - set(runtime_symbols))
 
     def test_fixed_array_constructor_indexing_and_assignment(self):
         module, ir = compile_source("""

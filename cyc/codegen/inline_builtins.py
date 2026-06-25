@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-import llvmlite.ir as ll
+from cyc.codegen.types import LLVMTypeCodegenMixin
+from cyc.codegen.type_predicates import LLVMTypePredicateMixin
 
 from cyc.grounding.grounded import GroundedFunction, Purity, inline_primitive_opcode, is_supported_inline_primitive
 
@@ -18,13 +19,13 @@ _COMPARE_PREDICATES = {
 }
 
 
-class InlineBuiltinCodegenMixin:
+class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
     """Emit internal always-inline LLVM bodies for selected grounded builtins."""
 
-    def _define_inline_builtin(self, grounded: GroundedFunction) -> ll.Function:
+    def _define_inline_builtin(self, grounded: GroundedFunction):
         symbol = grounded.c_symbol or grounded.name
         existing = self._llvm_module.globals.get(symbol)
-        if isinstance(existing, ll.Function) and not existing.is_declaration:
+        if self._is_function_value(existing) and not existing.is_declaration:
             return existing
         opcode = inline_primitive_opcode(grounded)
         if opcode is None:
@@ -32,10 +33,10 @@ class InlineBuiltinCodegenMixin:
 
         ret_type = self._llvm_type_name(grounded.return_type)
         arg_types = [self._llvm_type_name(t) for t in grounded.params]
-        if isinstance(existing, ll.Function):
+        if self._is_function_value(existing):
             fn = existing
         else:
-            fn = ll.Function(self._llvm_module, ll.FunctionType(ret_type, arg_types), symbol)
+            fn = self._create_function(symbol, ret_type, arg_types)
         fn.linkage = "internal"
         fn.attributes.add("alwaysinline")
         fn.attributes.add("nounwind")
@@ -44,7 +45,7 @@ class InlineBuiltinCodegenMixin:
 
         block = fn.append_basic_block("entry")
         saved_builder = self._builder
-        self._builder = ll.IRBuilder(block)
+        self._builder = self._ir_builder_at(block)
         if opcode == "pos":
             (operand,) = fn.args
             operand.name = "operand"
@@ -125,22 +126,22 @@ class InlineBuiltinCodegenMixin:
         self._builder = saved_builder
         return fn
 
-    def _emit_inline_neg(self, operand: ll.Value, grounded: GroundedFunction) -> ll.Value:
+    def _emit_inline_neg(self, operand, grounded: GroundedFunction):
         if self._is_float(operand):
-            return self._builder.fsub(ll.Constant(operand.type, 0.0), operand, name="result")
-        return self._builder.sub(ll.Constant(operand.type, 0), operand, name="result")
+            return self._builder.fsub(self._const(operand.type, 0.0), operand, name="result")
+        return self._builder.sub(self._const(operand.type, 0), operand, name="result")
 
-    def _emit_inline_invert(self, operand: ll.Value) -> ll.Value:
-        return self._builder.xor(operand, ll.Constant(operand.type, -1), name="result")
+    def _emit_inline_invert(self, operand):
+        return self._builder.xor(operand, self._const(operand.type, -1), name="result")
 
     def _emit_inline_add_sub_mul(
         self,
         opcode: str,
-        lhs: ll.Value,
-        rhs: ll.Value,
-        ret_type: ll.Type,
+        lhs,
+        rhs,
+        ret_type,
         grounded: GroundedFunction,
-    ) -> ll.Value:
+    ):
         lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
         if self._is_float(lhs):
             if opcode == "add":
@@ -154,10 +155,10 @@ class InlineBuiltinCodegenMixin:
     def _emit_inline_integer_arithmetic(
         self,
         opcode: str,
-        lhs: ll.Value,
-        rhs: ll.Value,
+        lhs,
+        rhs,
         grounded: GroundedFunction,
-    ) -> ll.Value:
+    ):
         if opcode == "add":
             result = self._builder.add(lhs, rhs, name="result")
         elif opcode == "sub":
@@ -171,11 +172,11 @@ class InlineBuiltinCodegenMixin:
     def _emit_inline_bitwise(
         self,
         opcode: str,
-        lhs: ll.Value,
-        rhs: ll.Value,
-        ret_type: ll.Type,
+        lhs,
+        rhs,
+        ret_type,
         grounded: GroundedFunction,
-    ) -> ll.Value:
+    ):
         lhs, rhs = self._coerce_inline_arithmetic_operands(lhs, rhs, ret_type, grounded)
         if opcode == "and":
             return self._builder.and_(lhs, rhs, name="result")
@@ -188,11 +189,11 @@ class InlineBuiltinCodegenMixin:
     def _emit_inline_shift(
         self,
         opcode: str,
-        lhs: ll.Value,
-        rhs: ll.Value,
-        ret_type: ll.Type,
+        lhs,
+        rhs,
+        ret_type,
         grounded: GroundedFunction,
-    ) -> ll.Value:
+    ):
         lhs = self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type)
         rhs = self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type)
         if opcode == "shl":
@@ -205,12 +206,12 @@ class InlineBuiltinCodegenMixin:
 
     def _coerce_inline_arithmetic_operands(
         self,
-        lhs: ll.Value,
-        rhs: ll.Value,
-        ret_type: ll.Type,
+        lhs,
+        rhs,
+        ret_type,
         grounded: GroundedFunction,
-    ) -> tuple[ll.Value, ll.Value]:
-        if isinstance(ret_type, (ll.FloatType, ll.DoubleType)):
+    ):
+        if self._is_float_type(ret_type):
             return (
                 self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type),
                 self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type),
@@ -222,11 +223,11 @@ class InlineBuiltinCodegenMixin:
 
     def _coerce_inline_division_operands(
         self,
-        lhs: ll.Value,
-        rhs: ll.Value,
-        ret_type: ll.Type,
+        lhs,
+        rhs,
+        ret_type,
         grounded: GroundedFunction,
-    ) -> tuple[ll.Value, ll.Value]:
+    ):
         return (
             self._coerce_inline_value_to_type(lhs, ret_type, grounded.params[0], grounded.return_type),
             self._coerce_inline_value_to_type(rhs, ret_type, grounded.params[1], grounded.return_type),
@@ -235,16 +236,16 @@ class InlineBuiltinCodegenMixin:
     def _emit_inline_compare(
         self,
         opcode: str,
-        lhs: ll.Value,
-        rhs: ll.Value,
+        lhs,
+        rhs,
         grounded: GroundedFunction,
-    ) -> ll.Value:
+    ):
         compare_type = self._inline_common_numeric_type(grounded.params[0], grounded.params[1])
         compare_type_name = self._inline_common_numeric_type_name(grounded.params[0], grounded.params[1])
         lhs = self._coerce_inline_value_to_type(lhs, compare_type, grounded.params[0], compare_type_name)
         rhs = self._coerce_inline_value_to_type(rhs, compare_type, grounded.params[1], compare_type_name)
         predicate = _COMPARE_PREDICATES[opcode]
-        if isinstance(compare_type, (ll.FloatType, ll.DoubleType)):
+        if self._is_float_type(compare_type):
             return self._builder.fcmp_ordered(predicate, lhs, rhs, name="result")
         if opcode in {"lt", "le", "gt", "ge"} and self._inline_type_is_unsigned(self._inline_common_numeric_type_name(grounded.params[0], grounded.params[1])):
             return self._builder.icmp_unsigned(predicate, lhs, rhs, name="result")
@@ -252,11 +253,11 @@ class InlineBuiltinCodegenMixin:
 
     def _coerce_inline_value_to_type(
         self,
-        value: ll.Value,
-        target_type: ll.Type,
+        value,
+        target_type,
         source_type_name: str,
         target_type_name: str | None = None,
-    ) -> ll.Value:
+    ):
         converted = self._emit_inline_scalar_conversion(
             value,
             target_type,
@@ -267,12 +268,12 @@ class InlineBuiltinCodegenMixin:
 
     def _emit_inline_primitive_conversion(
         self,
-        value: ll.Value,
-        target_type: ll.Type,
+        value,
+        target_type,
         *,
         source_unsigned: bool = False,
         target_unsigned: bool = False,
-    ) -> ll.Value | None:
+    ):
         """Emit a primitive scalar conversion, or return None when not applicable."""
         return self._emit_inline_scalar_conversion(
             value,
@@ -283,31 +284,31 @@ class InlineBuiltinCodegenMixin:
 
     def _emit_inline_scalar_conversion(
         self,
-        value: ll.Value,
-        target_type: ll.Type,
+        value,
+        target_type,
         *,
         source_unsigned: bool = False,
         target_unsigned: bool = False,
-    ) -> ll.Value | None:
+    ):
         if value.type == target_type:
             return value
-        if isinstance(value.type, ll.IntType) and isinstance(target_type, ll.IntType):
+        if self._is_int_type(value.type) and self._is_int_type(target_type):
             if value.type.width < target_type.width:
                 return self._builder.zext(value, target_type) if source_unsigned else self._builder.sext(value, target_type)
             if value.type.width > target_type.width:
                 return self._builder.trunc(value, target_type)
             return value
-        if isinstance(value.type, ll.IntType) and isinstance(target_type, (ll.FloatType, ll.DoubleType)):
+        if self._is_int_type(value.type) and self._is_float_type(target_type):
             return self._builder.uitofp(value, target_type) if source_unsigned else self._builder.sitofp(value, target_type)
-        if isinstance(value.type, (ll.FloatType, ll.DoubleType)) and isinstance(target_type, ll.IntType):
+        if self._is_float_type(value.type) and self._is_int_type(target_type):
             return self._emit_float_to_int_saturating_conversion(
                 value,
                 target_type,
                 target_unsigned=target_unsigned,
             )
-        if isinstance(value.type, ll.FloatType) and isinstance(target_type, ll.DoubleType):
+        if self._is_float32_type(value.type) and self._is_float64_type(target_type):
             return self._builder.fpext(value, target_type)
-        if isinstance(value.type, ll.DoubleType) and isinstance(target_type, ll.FloatType):
+        if self._is_float64_type(value.type) and self._is_float32_type(target_type):
             return self._builder.fptrunc(value, target_type)
         return None
 
@@ -324,11 +325,11 @@ class InlineBuiltinCodegenMixin:
 
     def _emit_float_to_int_saturating_conversion(
         self,
-        value: ll.Value,
-        target_type: ll.IntType,
+        value,
+        target_type,
         *,
         target_unsigned: bool,
-    ) -> ll.Value:
+    ):
         intrinsic_name = (
             f"llvm.fpto{'u' if target_unsigned else 's'}i.sat."
             f"{self._llvm_intrinsic_int_suffix(target_type)}."
@@ -336,20 +337,16 @@ class InlineBuiltinCodegenMixin:
         )
         intrinsic = self._llvm_module.globals.get(intrinsic_name)
         if intrinsic is None:
-            intrinsic = ll.Function(
-                self._llvm_module,
-                ll.FunctionType(target_type, [value.type]),
-                intrinsic_name,
-            )
+            intrinsic = self._create_function(intrinsic_name, target_type, [value.type])
         return self._builder.call(intrinsic, [value], name="fptoui_sat" if target_unsigned else "fptosi_sat")
 
-    def _llvm_intrinsic_int_suffix(self, typ: ll.IntType) -> str:
+    def _llvm_intrinsic_int_suffix(self, typ) -> str:
         return f"i{typ.width}"
 
-    def _llvm_intrinsic_float_suffix(self, typ: ll.Type) -> str:
-        if isinstance(typ, ll.FloatType):
+    def _llvm_intrinsic_float_suffix(self, typ) -> str:
+        if self._is_float32_type(typ):
             return "f32"
-        if isinstance(typ, ll.DoubleType):
+        if self._is_float64_type(typ):
             return "f64"
         raise TypeError(f"unsupported floating-point LLVM type for conversion intrinsic: {typ}")
 
@@ -368,17 +365,17 @@ class InlineBuiltinCodegenMixin:
             return f"uint{width}"
         return f"int{width}"
 
-    def _inline_common_numeric_type(self, lhs_type: str, rhs_type: str) -> ll.Type:
+    def _inline_common_numeric_type(self, lhs_type: str, rhs_type: str):
         return self._llvm_type_name(self._inline_common_numeric_type_name(lhs_type, rhs_type))
 
-    def _emit_float_trunc(self, value: ll.Value, name: str) -> ll.Value:
-        if isinstance(value.type, ll.DoubleType):
+    def _emit_float_trunc(self, value, name: str):
+        if self._is_float64_type(value.type):
             intrinsic_name = "llvm.trunc.f64"
-        elif isinstance(value.type, ll.FloatType):
+        elif self._is_float32_type(value.type):
             intrinsic_name = "llvm.trunc.f32"
         else:
             raise TypeError(f"llvm.trunc requires a floating-point value, got {value.type}")
         fn = self._llvm_module.globals.get(intrinsic_name)
-        if not isinstance(fn, ll.Function):
-            fn = ll.Function(self._llvm_module, ll.FunctionType(value.type, [value.type]), intrinsic_name)
+        if not self._is_function_value(fn):
+            fn = self._create_function(intrinsic_name, value.type, [value.type])
         return self._builder.call(fn, [value], name=name)
