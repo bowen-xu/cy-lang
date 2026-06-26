@@ -730,12 +730,21 @@ entry:
     def test_link_exe_forbids_external_linker(self):
         profiler = types.SimpleNamespace(events=[], event=lambda name, **meta: profiler.events.append((name, meta)))
         with mock.patch("subprocess.run") as run:
-            with self.assertRaisesRegex(RuntimeError, "requires in-process executable linking"):
-                support.link_exe("module.o", "program", profiler=profiler)
+            with mock.patch(
+                "cyc.support.link_executable_in_process",
+                side_effect=RuntimeError("requires in-process executable linking"),
+            ) as link:
+                with self.assertRaisesRegex(RuntimeError, "requires in-process executable linking"):
+                    support.link_exe("module.o", "program", profiler=profiler)
 
         run.assert_not_called()
-        self.assertEqual(profiler.events[0][0], "build.linker.capabilities")
-        self.assertFalse(profiler.events[0][1]["available"])
+        link.assert_called_once_with(
+            "module.o",
+            "program",
+            extra_sources=None,
+            extra_objects=None,
+            profiler=profiler,
+        )
 
     def test_legacy_native_executable_cache_helpers_are_removed(self):
         self.assertFalse(hasattr(support, "native_eh_cache_exe_path"))
@@ -746,13 +755,28 @@ entry:
         with tempfile.TemporaryDirectory() as tmp:
             source = str(Path(tmp) / "main.cy")
             Path(source).write_text("def main() -> int64:\n    return 42\n", encoding="utf-8")
-            with mock.patch("cyc.support.compile_file") as compile_file:
-                with mock.patch("cyc.support.link_support_into_module") as link_support:
-                    with self.assertRaisesRegex(RuntimeError, "requires in-process executable linking"):
-                        support.compile_to_exe(source, opt_level=2)
+            with mock.patch(
+                "cyc.support.require_in_process_linker",
+                side_effect=RuntimeError("requires in-process executable linking"),
+            ):
+                with mock.patch("cyc.support.compile_file") as compile_file:
+                    with mock.patch("cyc.support.link_support_into_module") as link_support:
+                        with self.assertRaisesRegex(RuntimeError, "requires in-process executable linking"):
+                            support.compile_to_exe(source, opt_level=2)
 
-        compile_file.assert_not_called()
-        link_support.assert_not_called()
+            compile_file.assert_not_called()
+            link_support.assert_not_called()
+
+    def test_compile_to_exe_propagates_native_object_failure_when_linker_available(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = str(Path(tmp) / "main.cy")
+            Path(source).write_text("def main() -> int64:\n    return 42\n", encoding="utf-8")
+            with mock.patch("cyc.support.compile_file", return_value=MINIMAL_MAIN_IR):
+                with mock.patch("cyc.support.link_support_into_module", return_value=MINIMAL_MAIN_IR):
+                    with mock.patch("cyc.support.emit_object", side_effect=RuntimeError("native LLJIT object emission failed")):
+                        capability = types.SimpleNamespace(available=True)
+                        with self.assertRaisesRegex(RuntimeError, "native LLJIT object emission failed"):
+                            support.compile_to_exe(source, opt_level=2, linker_capability=capability)
 
     def test_removed_fallback_env_still_requires_in_process_linker(self):
         with mock.patch.dict(

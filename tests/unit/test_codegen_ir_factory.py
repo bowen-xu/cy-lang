@@ -20,14 +20,6 @@ from cyc.codegen.ir_backend_registry import (
     default_ir_backend_provider_cache_key,
     selected_ir_backend_provider_name,
 )
-from cyc.codegen.llvmlite_ir_provider import (
-    LLVMLiteIRBackendProvider,
-    LLVMLiteIRBuilderProviderMixin,
-    LLVMLiteIRConstantProviderMixin,
-    LLVMLiteIREHProviderMixin,
-    LLVMLiteIRModuleProviderMixin,
-    LLVMLiteIRTypeProviderMixin,
-)
 from cyc.codegen.llvm_gen import LLVMCodeGen
 
 
@@ -398,7 +390,7 @@ class ConstructorRecordingIRBackend(RecordingIRBackend):
 
 class LLVMIRFactoryProviderTests(unittest.TestCase):
     def test_provider_contract_accepts_current_and_recording_providers(self):
-        providers = (RecordingIRBackend(), LLVMLiteIRBackendProvider())
+        providers = (RecordingIRBackend(),)
         protocols = (
             IRBackendTypeProvider,
             IRBackendModuleProvider,
@@ -411,15 +403,6 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
             for protocol in protocols:
                 with self.subTest(provider=type(provider).__name__, protocol=protocol.__name__):
                     self.assertIsInstance(provider, protocol)
-
-    def test_llvmlite_provider_implementation_is_grouped_by_migration_area(self):
-        provider = LLVMLiteIRBackendProvider()
-
-        self.assertIsInstance(provider, LLVMLiteIRTypeProviderMixin)
-        self.assertIsInstance(provider, LLVMLiteIRModuleProviderMixin)
-        self.assertIsInstance(provider, LLVMLiteIRBuilderProviderMixin)
-        self.assertIsInstance(provider, LLVMLiteIRConstantProviderMixin)
-        self.assertIsInstance(provider, LLVMLiteIREHProviderMixin)
 
     def test_factory_helpers_delegate_to_provider(self):
         factory = TestFactory()
@@ -698,8 +681,8 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
 
     def test_default_provider_registry_reports_configured_cache_key(self):
         with patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(selected_ir_backend_provider_name(), "llvmlite")
-            self.assertEqual(default_ir_backend_provider_cache_key(), "llvmlite-ir-provider")
+            self.assertEqual(selected_ir_backend_provider_name(), "native")
+            self.assertEqual(default_ir_backend_provider_cache_key(), "native-ir-provider")
 
         with patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
             self.assertEqual(selected_ir_backend_provider_name(), "native")
@@ -718,8 +701,8 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
         try:
             self.assertEqual(provider.cache_key(), "native-ir-provider")
             self.assertEqual(provider.int_type(64).kind, "type")
-            with self.assertRaisesRegex(NativeIRProviderNotImplementedError, "bitcast_value"):
-                provider.bitcast_value(None, None)
+            with self.assertRaisesRegex(NativeIRProviderNotImplementedError, "integer, floating, null, bytes, and aggregate"):
+                provider.constant(provider.int_type(64), object())
         finally:
             provider.close()
 

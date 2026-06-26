@@ -323,6 +323,12 @@ class EHCodegenMixin:
             self._set_linkage(existing, "external")
         return existing
 
+    def _function_value_type(self, callee):
+        function_type = getattr(callee, "function_type", None)
+        if function_type is not None:
+            return function_type
+        return self._fn_type(self._function_return_type(callee), self._function_arg_types(callee))
+
     def _resolve_invoke_callee(self, terminator: MirInvokeTerminator):
         if terminator.callee.kind == "var":
             callee = self._get_operand(terminator.callee)
@@ -335,17 +341,17 @@ class EHCodegenMixin:
                     raise TypeError(f"Callable invoke code pointer must have function type, got {code!r}")
                 return code, pointee, [env]
             if self._is_function_value(callee):
-                return callee, callee.function_type, []
+                return callee, self._function_value_type(callee), []
             pointee = getattr(callee.type, "pointee", None)
             if not self._is_function_type(pointee):
                 raise TypeError(f"Invoke callee must resolve to a function or function pointer, got {callee!r}")
             return callee, pointee, []
         if terminator.callee.kind == "const":
             callee_name = terminator.callee.value
-            callee = self._find_global(callee_name)
+            callee = self._func_cache.get(callee_name) or self._find_global(callee_name)
             if not self._is_function_value(callee):
                 raise KeyError(f"Unknown invoke callee: {callee_name}")
-            return callee, callee.function_type, []
+            return callee, self._function_value_type(callee), []
         raise TypeError(f"Unsupported invoke callee operand kind: {terminator.callee.kind}")
 
     def _get_invoke_arg(self, arg, *, target_type=None):

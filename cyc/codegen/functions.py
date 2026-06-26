@@ -182,7 +182,7 @@ class FunctionCodegenMixin:
 
         self._builder = self._ir_builder_at(llvm_bb)
         landing_pad = getattr(self, "_current_landing_blocks", {}).get(bb.label)
-        if landing_pad is not None and not llvm_bb.instructions:
+        if landing_pad is not None and self._block_is_empty(llvm_bb):
             self._emit_landing_pad(landing_pad)
         for instr in bb.instructions:
             if self._translate_eh_instr(instr):

@@ -31,10 +31,16 @@ EXTERNAL_BUILD_TOOLS: frozenset[str] = COMPILER_TOOLS | LINKER_AND_ARCHIVE_TOOLS
 COMPILER_TOOL_WRAPPERS: frozenset[str] = frozenset({"env", "xcrun"})
 CURRENT_ALLOWED_HITS: tuple[tuple[str, str, str, str], ...] = (
     (
-        "cyc/codegen/llvmlite_ir_provider.py",
+        "tests/unit/codegen_ir_helpers.py",
         "llvmlite_ir_import",
         "llvmlite.ir",
-        "producer_codegen",
+        "tests",
+    ),
+    (
+        "tools/codegen_ir_helpers.py",
+        "llvmlite_ir_import",
+        "llvmlite.ir",
+        "tooling",
     ),
 )
 CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS: frozenset[str] = frozenset(
@@ -1706,13 +1712,19 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, Any]:
         from cyc.build_backend import (
             check_in_process_linker_capabilities,
             check_in_process_shared_library_linker_capabilities,
+            planned_executable_linker_args_in_process,
+            planned_shared_library_linker_args_in_process,
         )
 
         if artifact_kind == "shared-library":
             report = check_in_process_shared_library_linker_capabilities()
+            planned_fn = planned_shared_library_linker_args_in_process
+            planned_args = planned_fn("main.o", "libmain.dylib")
         else:
             report = check_in_process_linker_capabilities()
-        return _selected_attrs_dict(
+            planned_fn = planned_executable_linker_args_in_process
+            planned_args = planned_fn("main.o", "program")
+        data = _selected_attrs_dict(
             report,
             (
                 "available",
@@ -1725,8 +1737,10 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, Any]:
                 "diagnostic_hint",
             ),
         )
+        data["planned_args"] = list(planned_args)
+        return data
     except Exception as exc:
-        return {
+        data = {
             "available": False,
             "backend": "lljit",
             "missing": ("cyc.build_backend",),
@@ -1736,6 +1750,34 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, Any]:
             "details": {},
             "diagnostic_hint": "",
         }
+        try:
+            from cyc.build_backend import (
+                check_in_process_linker_capabilities,
+                check_in_process_shared_library_linker_capabilities,
+            )
+
+            report = (
+                check_in_process_shared_library_linker_capabilities()
+                if artifact_kind == "shared-library"
+                else check_in_process_linker_capabilities()
+            )
+            data.update(_selected_attrs_dict(
+                report,
+                (
+                    "available",
+                    "backend",
+                    "missing",
+                    "message",
+                    "artifact_kind",
+                    "strict_no_external_linker",
+                    "details",
+                    "diagnostic_hint",
+                ),
+            ))
+        except Exception:
+            pass
+        data["planned_args_error"] = f"{type(exc).__name__}: {exc}"
+        return data
 
 
 def _producer_backend_capability_dict() -> dict[str, Any]:

@@ -646,11 +646,77 @@ class NativeIRProviderTests(unittest.TestCase):
         self.assertIn("%second = extractvalue { i64, i64 } %updated, 1", ir)
         self.assertIn("%result = add i64 %first, %second", ir)
 
-    def test_unimplemented_native_provider_methods_remain_method_specific(self):
+    def test_native_provider_constant_expression_slice(self):
         provider = self._create_native_provider()
         try:
-            with self.assertRaisesRegex(NativeIRProviderNotImplementedError, "bitcast_value"):
-                provider.bitcast_value(None, None)
+            i8 = provider.int_type(8)
+            i32 = provider.int_type(32)
+            i64 = provider.int_type(64)
+            i8_ptr = provider.pointer_type(i8)
+            i64_ptr = provider.pointer_type(i64)
+            array_type = provider.array_type(i64, 2)
+            void_type = provider.void_type()
+            callback_type = provider.function_type(void_type, [])
+            module = provider.module("native_provider_constant_expr")
+
+            data = provider.global_variable(module, array_type, "data")
+            provider.set_global_constant(data, True)
+            second_ptr = provider.global_variable(module, i64_ptr, "second_ptr")
+            callback = provider.function(module, callback_type, "callback")
+            callback_erased = provider.global_variable(module, i8_ptr, "callback_erased")
+
+            zero = provider.constant(i32, 0)
+            one = provider.constant(i32, 1)
+            second = provider.gep_value(data, [zero, one])
+            callback_as_i8 = provider.bitcast_value(callback, i8_ptr)
+            provider.set_initializer(second_ptr, second)
+            provider.set_initializer(callback_erased, callback_as_i8)
+            ir = provider.module_ir(module)
+        finally:
+            provider.close()
+
+        self.assertIn("@second_ptr = global ptr getelementptr", ir)
+        self.assertIn("[2 x i64], ptr @data, i32 0, i32 1", ir)
+        self.assertIn("@callback_erased = global ptr @callback", ir)
+
+    def test_native_provider_structured_constant_slice(self):
+        provider = self._create_native_provider()
+        try:
+            i8 = provider.int_type(8)
+            i64 = provider.int_type(64)
+            bytes_type = provider.array_type(i8, 3)
+            i64_array_type = provider.array_type(i64, 2)
+            pair_type = provider.literal_struct_type([i64, i64_array_type])
+            module = provider.module("native_provider_structured_constants")
+
+            bytes_global = provider.global_variable(module, bytes_type, "bytes")
+            array_global = provider.global_variable(module, i64_array_type, "numbers")
+            pair_global = provider.global_variable(module, pair_type, "pair")
+
+            array_constant = provider.constant(
+                i64_array_type,
+                [provider.constant(i64, 40), provider.constant(i64, 2)],
+            )
+            pair_constant = provider.constant(
+                pair_type,
+                [provider.constant(i64, 7), array_constant],
+            )
+            provider.set_initializer(bytes_global, provider.constant(bytes_type, bytearray(b"cy!")))
+            provider.set_initializer(array_global, array_constant)
+            provider.set_initializer(pair_global, pair_constant)
+            ir = provider.module_ir(module)
+        finally:
+            provider.close()
+
+        self.assertIn('@bytes = global [3 x i8] c"cy!"', ir)
+        self.assertIn("@numbers = global [2 x i64] [i64 40, i64 2]", ir)
+        self.assertIn("@pair = global { i64, [2 x i64] } { i64 7, [2 x i64] [i64 40, i64 2] }", ir)
+
+    def test_unsupported_native_provider_constants_remain_specific(self):
+        provider = self._create_native_provider()
+        try:
+            with self.assertRaisesRegex(NativeIRProviderNotImplementedError, "integer, floating, null, bytes, and aggregate"):
+                provider.constant(provider.int_type(64), object())
         finally:
             provider.close()
 

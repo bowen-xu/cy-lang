@@ -14,20 +14,37 @@ def _status(*, complete: bool) -> dict:
             "gap": "in_process_executable_linker",
             "message": "in-process executable linking is not implemented",
             "diagnostic_hint": "install LLD",
-        }
+        },
+        {
+            "gap": "in_process_shared_library_linker",
+            "message": "in-process shared-library linking is not implemented",
+            "diagnostic_hint": "install LLD",
+        },
     ]
     linker_details = {
         "available": complete,
         "missing": [] if complete else ["link_executable", "in_process_lld"],
         "message": "ok" if complete else "missing LLD",
         "diagnostic_hint": "" if complete else "install LLD",
+        "planned_args": [
+            "ld64.lld",
+            "-arch",
+            "arm64",
+            "-o",
+            "program",
+            "main.o",
+            "/tmp/liblljit_cy_support_runtime.a",
+        ],
         "details": {
             "lld_config_found": complete,
             "lld_headers_found": complete,
             "lld_link_libraries_found": complete,
             "macho_lld_linker_found": complete,
+            "lld_library_dir": "/lld/lib",
             "darwin_arch": "arm64",
             "macos_sysroot": "/SDK",
+            "cxx_standard_library": "c++",
+            "clang_rt_osx_library": "/SDK/usr/lib/libclang_rt.osx.a",
             "support_runtime_archive_found": True,
             "support_runtime_archive_path": "/tmp/liblljit_cy_support_runtime.a",
             "support_runtime_archive_count": 1,
@@ -51,16 +68,20 @@ def _status(*, complete: bool) -> dict:
             "runtime_backend_ready": True,
             "eh_available": True,
             "executable_linker_available": complete,
+            "shared_library_linker_available": complete,
         },
         "completion": {
             "complete": complete,
             "progress": {
-                "completed": 10 if complete else 7,
+                "completed": 10 if complete else 8,
                 "total": 10,
-                "percent": 100.0 if complete else 70.0,
+                "percent": 100.0 if complete else 80.0,
                 "items": {},
             },
-            "remaining_major_gaps": [] if complete else ["in_process_executable_linker"],
+            "remaining_major_gaps": [] if complete else [
+                "in_process_executable_linker",
+                "in_process_shared_library_linker",
+            ],
             "blockers": blockers,
         },
     }
@@ -80,7 +101,7 @@ class MainLLJITStatusTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         self.assertIn("Cy LLJIT migration status", output)
         self.assertIn("complete: false", output)
-        self.assertIn("verified progress: 7/10 gates (70.0%)", output)
+        self.assertIn("verified progress: 8/10 gates (80.0%)", output)
         self.assertIn("runtime_backend_ready: true", output)
         self.assertIn("in_process_executable_linker", output)
         self.assertIn("hint: install LLD", output)
@@ -138,8 +159,13 @@ class MainLLJITStatusTests(unittest.TestCase):
         self.assertIn("executable:", output)
         self.assertIn("missing: link_executable, in_process_lld", output)
         self.assertIn("lld_config_found: false", output)
+        self.assertIn("lld_library_dir: /lld/lib", output)
+        self.assertIn("cxx_standard_library: c++", output)
+        self.assertIn("clang_rt_osx_library: /SDK/usr/lib/libclang_rt.osx.a", output)
         self.assertIn("support_runtime_archive_found: true", output)
         self.assertIn("support_runtime_archive_path: /tmp/liblljit_cy_support_runtime.a", output)
+        self.assertIn("planned_args: ld64.lld -arch arm64 -o program main.o", output)
+        self.assertIn("/tmp/liblljit_cy_support_runtime.a", output)
 
     def test_show_lljit_status_enforce_complete_fails_when_incomplete(self):
         with mock.patch(

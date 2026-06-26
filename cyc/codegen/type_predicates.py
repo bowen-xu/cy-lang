@@ -8,6 +8,10 @@ class LLVMTypePredicateMixin:
     def _is_void_type(self, llvm_type) -> bool:
         """Return whether a generated LLVM type is the current backend void type."""
 
+        if self._is_backend_instance(llvm_type, "VoidType"):
+            return True
+        if self._is_backend_instance(llvm_type, "Type"):
+            return False
         return isinstance(llvm_type, type(self._void))
 
     def _is_int_type(self, llvm_type) -> bool:

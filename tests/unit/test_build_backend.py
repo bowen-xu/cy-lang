@@ -249,6 +249,35 @@ class BuildBackendTests(unittest.TestCase):
         self.assertTrue(profiler.events[0][1]["strict_no_external_linker"])
         self.assertFalse(profiler.events[0][1]["external_tool_subprocess"])
 
+    def test_link_executable_in_process_rejects_source_like_object_inputs(self):
+        profiler = RecordingProfiler()
+        with self.assertRaisesRegex(RuntimeError, "prebuilt object/archive inputs"):
+            build_backend.link_executable_in_process(
+                "main.o",
+                "program",
+                extra_objects=["runner.cpp"],
+                profiler=profiler,
+            )
+
+        self.assertEqual(profiler.events[0][0], "build.linker.capabilities")
+        self.assertEqual(profiler.events[0][1]["missing"], ["prebuilt_object_inputs"])
+        self.assertEqual(profiler.events[0][1]["artifact_kind"], "executable")
+        self.assertFalse(profiler.events[0][1]["external_tool_subprocess"])
+
+    def test_link_shared_library_in_process_rejects_ir_object_inputs(self):
+        profiler = RecordingProfiler()
+        with self.assertRaisesRegex(RuntimeError, "prebuilt object/archive inputs"):
+            build_backend.link_shared_library_in_process(
+                "main.ll",
+                "libmain.dylib",
+                profiler=profiler,
+            )
+
+        self.assertEqual(profiler.events[0][0], "build.linker.capabilities")
+        self.assertEqual(profiler.events[0][1]["missing"], ["prebuilt_object_inputs"])
+        self.assertEqual(profiler.events[0][1]["artifact_kind"], "shared-library")
+        self.assertTrue(profiler.events[0][1]["strict_no_external_linker"])
+
     def test_link_executable_in_process_calls_future_lljit_api(self):
         native_report = types.SimpleNamespace(
             available=True,
@@ -276,6 +305,72 @@ class BuildBackendTests(unittest.TestCase):
             "program",
             extra_objects=["dep.o", str(archive)],
         )
+
+    def test_planned_executable_linker_args_include_support_runtime_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "liblljit_cy_support_runtime.a"
+            archive.write_bytes(b"!<arch>\n")
+
+            def planned(obj_path, exe_path, *, extra_objects=()):
+                return ("ld64.lld", "-o", exe_path, obj_path, *extra_objects)
+
+            fake_lljit = types.SimpleNamespace(
+                planned_executable_linker_args=mock.Mock(side_effect=planned),
+                cy_support_runtime_link_artifacts=mock.Mock(return_value=(str(archive),)),
+            )
+            profiler = RecordingProfiler()
+            with mock.patch("cyc.build_backend.load_lljit", return_value=fake_lljit):
+                args = build_backend.planned_executable_linker_args_in_process(
+                    "main.o",
+                    "program",
+                    extra_objects=["dep.o"],
+                    profiler=profiler,
+                )
+
+        self.assertEqual(args, ("ld64.lld", "-o", "program", "main.o", "dep.o", str(archive)))
+        fake_lljit.planned_executable_linker_args.assert_called_once_with(
+            "main.o",
+            "program",
+            extra_objects=["dep.o", str(archive)],
+        )
+        self.assertEqual(profiler.events[0][0], "build.linker.plan")
+        self.assertTrue(profiler.events[0][1]["available"])
+        self.assertEqual(profiler.events[0][1]["artifact_kind"], "executable")
+        self.assertFalse(profiler.events[0][1]["external_tool_subprocess"])
+        self.assertEqual(profiler.events[0][1]["argument_count"], len(args))
+
+    def test_planned_executable_linker_args_rejects_source_like_inputs(self):
+        profiler = RecordingProfiler()
+        with self.assertRaisesRegex(RuntimeError, "prebuilt object/archive inputs"):
+            build_backend.planned_executable_linker_args_in_process(
+                "main.o",
+                "program",
+                extra_objects=["dep.ll"],
+                profiler=profiler,
+            )
+
+        self.assertEqual(profiler.events[0][0], "build.linker.capabilities")
+        self.assertEqual(profiler.events[0][1]["missing"], ["prebuilt_object_inputs"])
+        self.assertFalse(profiler.events[0][1]["external_tool_subprocess"])
+
+    def test_planned_executable_linker_args_requires_support_runtime_archive(self):
+        fake_lljit = types.SimpleNamespace(
+            planned_executable_linker_args=mock.Mock(return_value=("ld64.lld",)),
+            cy_support_runtime_link_artifacts=mock.Mock(return_value=()),
+        )
+        profiler = RecordingProfiler()
+        with mock.patch("cyc.build_backend.load_lljit", return_value=fake_lljit):
+            with self.assertRaisesRegex(RuntimeError, "support runtime archive"):
+                build_backend.planned_executable_linker_args_in_process(
+                    "main.o",
+                    "program",
+                    profiler=profiler,
+                )
+
+        fake_lljit.planned_executable_linker_args.assert_not_called()
+        self.assertEqual(profiler.events[0][0], "build.linker.plan")
+        self.assertFalse(profiler.events[0][1]["available"])
+        self.assertEqual(profiler.events[0][1]["missing"], ["cy_support_runtime_archive"])
 
     def test_link_shared_library_in_process_calls_future_lljit_api(self):
         native_report = types.SimpleNamespace(
@@ -305,6 +400,41 @@ class BuildBackendTests(unittest.TestCase):
             extra_objects=["dep.o", str(archive)],
         )
 
+    def test_planned_shared_library_linker_args_include_support_runtime_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "liblljit_cy_support_runtime.a"
+            archive.write_bytes(b"!<arch>\n")
+
+            def planned(obj_path, dylib_path, *, extra_objects=()):
+                return ("ld64.lld", "-dylib", "-o", dylib_path, obj_path, *extra_objects)
+
+            fake_lljit = types.SimpleNamespace(
+                planned_shared_library_linker_args=mock.Mock(side_effect=planned),
+                cy_support_runtime_link_artifacts=mock.Mock(return_value=(str(archive),)),
+            )
+            profiler = RecordingProfiler()
+            with mock.patch("cyc.build_backend.load_lljit", return_value=fake_lljit):
+                args = build_backend.planned_shared_library_linker_args_in_process(
+                    "main.o",
+                    "libmain.dylib",
+                    extra_objects=["dep.o"],
+                    profiler=profiler,
+                )
+
+        self.assertEqual(
+            args,
+            ("ld64.lld", "-dylib", "-o", "libmain.dylib", "main.o", "dep.o", str(archive)),
+        )
+        fake_lljit.planned_shared_library_linker_args.assert_called_once_with(
+            "main.o",
+            "libmain.dylib",
+            extra_objects=["dep.o", str(archive)],
+        )
+        self.assertEqual(profiler.events[0][0], "build.linker.plan")
+        self.assertTrue(profiler.events[0][1]["available"])
+        self.assertEqual(profiler.events[0][1]["artifact_kind"], "shared-library")
+        self.assertFalse(profiler.events[0][1]["external_tool_subprocess"])
+
     def test_create_static_archive_in_process_rejects_empty_inputs(self):
         profiler = RecordingProfiler()
         with self.assertRaisesRegex(RuntimeError, "at least one object"):
@@ -312,6 +442,15 @@ class BuildBackendTests(unittest.TestCase):
 
         self.assertEqual(profiler.events[0][0], "build.archive.capabilities")
         self.assertEqual(profiler.events[0][1]["missing"], ["object_inputs"])
+        self.assertFalse(profiler.events[0][1]["external_tool_subprocess"])
+
+    def test_create_static_archive_in_process_rejects_source_like_inputs(self):
+        profiler = RecordingProfiler()
+        with self.assertRaisesRegex(RuntimeError, "prebuilt object inputs"):
+            build_backend.create_static_archive_in_process("libmain.a", ["main.bc"], profiler=profiler)
+
+        self.assertEqual(profiler.events[0][0], "build.archive.capabilities")
+        self.assertEqual(profiler.events[0][1]["missing"], ["prebuilt_object_inputs"])
         self.assertFalse(profiler.events[0][1]["external_tool_subprocess"])
 
     def test_create_static_archive_in_process_reports_missing_lljit_api(self):

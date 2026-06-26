@@ -669,6 +669,12 @@ def _print_lljit_linker_details(status: dict) -> None:
         hint = capability.get("diagnostic_hint", "")
         if hint:
             print(f"    hint: {hint}")
+        planned_args = capability.get("planned_args")
+        if isinstance(planned_args, list) and planned_args:
+            print(f"    planned_args: {_format_status_argv(planned_args)}")
+        planned_args_error = capability.get("planned_args_error", "")
+        if planned_args_error:
+            print(f"    planned_args_error: {planned_args_error}")
 
 
 _LLJIT_LINKER_DETAIL_KEYS = (
@@ -678,11 +684,14 @@ _LLJIT_LINKER_DETAIL_KEYS = (
     "macho_lld_linker_found",
     "lld_root",
     "lld_include_dir",
+    "lld_library_dir",
     "lld_common_library",
     "lld_macho_library",
     "darwin_arch",
     "macos_sysroot",
     "macos_min_version",
+    "cxx_standard_library",
+    "clang_rt_osx_library",
     "support_runtime_archive_found",
     "support_runtime_archive_path",
     "support_runtime_archive_count",
@@ -693,6 +702,14 @@ def _format_status_detail(value: object) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     return str(value)
+
+
+def _format_status_argv(argv: list[object], *, limit: int = 14) -> str:
+    parts = [str(item) for item in argv]
+    if len(parts) <= limit:
+        return " ".join(parts)
+    omitted = len(parts) - limit
+    return f"{' '.join(parts[:limit])} ... (+{omitted} more)"
 
 
 def run_file(

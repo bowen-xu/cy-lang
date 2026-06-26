@@ -158,6 +158,8 @@ class IRBackendBuilderProvider(Protocol):
 
     def block_is_terminated(self, block) -> bool: ...
 
+    def block_is_empty(self, block) -> bool: ...
+
     def block_name(self, block) -> str: ...
 
     def builder_branch(self, builder, target_block): ...
@@ -269,6 +271,7 @@ IR_BACKEND_PROVIDER_MIGRATION_TARGETS = MappingProxyType({
     "builder_current_block": "llvm::IRBuilder<>::GetInsertBlock()",
     "builder_current_function": "llvm::IRBuilder<>::GetInsertBlock()->getParent()",
     "block_is_terminated": "llvm::BasicBlock::getTerminator() != nullptr",
+    "block_is_empty": "llvm::BasicBlock::empty()",
     "block_name": "llvm::BasicBlock::getName()",
     "builder_branch": "llvm::IRBuilder<>::CreateBr(target_block)",
     "builder_conditional_branch": "llvm::IRBuilder<>::CreateCondBr(condition, true_block, false_block)",
@@ -359,6 +362,7 @@ IR_BACKEND_PROVIDER_MIGRATION_GROUPS = MappingProxyType({
     "builder_current_block": "builder",
     "builder_current_function": "builder",
     "block_is_terminated": "builder",
+    "block_is_empty": "builder",
     "block_name": "builder",
     "builder_branch": "builder",
     "builder_conditional_branch": "builder",

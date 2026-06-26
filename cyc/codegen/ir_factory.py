@@ -71,6 +71,7 @@ IR_FACTORY_METHOD_MIGRATION_TARGETS = MappingProxyType({
     "_global_variable": "new llvm::GlobalVariable(module, type, is_constant, linkage, initializer, name)",
     "_current_block": "llvm::IRBuilder<>::GetInsertBlock()",
     "_current_function": "llvm::IRBuilder<>::GetInsertBlock()->getParent()",
+    "_block_is_empty": "llvm::BasicBlock::empty()",
     "_block_is_terminated": "llvm::BasicBlock::getTerminator() != nullptr",
     "_block_name": "llvm::BasicBlock::getName()",
     "_branch": "llvm::IRBuilder<>::CreateBr(target_block)",
@@ -163,6 +164,7 @@ IR_FACTORY_METHOD_MIGRATION_GROUPS = MappingProxyType({
     "_global_variable": "module_function",
     "_current_block": "builder",
     "_current_function": "builder",
+    "_block_is_empty": "builder",
     "_block_is_terminated": "builder",
     "_block_name": "builder",
     "_branch": "builder",
@@ -537,6 +539,13 @@ class LLVMIRBuilderFactoryMixin:
 
     def _block_is_terminated(self, block=None):
         return self._get_ir_backend().block_is_terminated(self._current_block() if block is None else block)
+
+    def _block_is_empty(self, block):
+        backend = self._get_ir_backend()
+        checker = getattr(backend, "block_is_empty", None)
+        if checker is not None:
+            return checker(block)
+        return not bool(getattr(block, "instructions", ()))
 
     def _block_name(self, block):
         return self._get_ir_backend().block_name(block)

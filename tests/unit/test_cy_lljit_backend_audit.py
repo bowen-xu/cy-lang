@@ -193,7 +193,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             status = cy_lljit_migration_status_dict(root)
 
         self.assertFalse(status["completion"]["complete"])
-        self.assertEqual(status["source_audit"]["total"], 1)
+        self.assertEqual(status["source_audit"]["total"], 2)
         self.assertEqual(status["external_build_tools"]["total"], 0)
         self.assertTrue(status["gates"]["source_inventory_current"])
         self.assertTrue(status["gates"]["external_build_tools_clean"])
@@ -211,133 +211,27 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertNotIn("cyc/codegen/llvmlite_ir_provider.py", status["producer_ir_shim_imports"]["by_path"])
         self.assertTrue(status["producer_ir_import_time_isolation"]["clean"])
         producer_backend = status["capabilities"]["producer_backend"]
-        self.assertEqual(producer_backend["backend"], "llvmlite")
-        self.assertEqual(producer_backend["cache_key"], "llvmlite-ir-provider")
-        self.assertFalse(producer_backend["native_replacement"])
-        self.assertEqual(producer_backend["missing"], ["native_ir_provider"])
+        self.assertEqual(producer_backend["backend"], "native")
+        self.assertEqual(producer_backend["cache_key"], "native-ir-provider")
+        self.assertTrue(producer_backend["native_replacement"])
+        self.assertEqual(producer_backend["missing"], [])
         self.assertEqual(status["producer_ir_import_time_isolation"]["leaked_modules"], [])
         self.assertEqual(status["producer_ir_import_time_isolation"]["failed_imports"], [])
         progress = status["completion"]["progress"]
-        self.assertEqual(progress["completed"], 7)
+        self.assertEqual(progress["completed"], 8)
         self.assertEqual(progress["total"], 10)
-        self.assertEqual(progress["percent"], 70.0)
+        self.assertEqual(progress["percent"], 80.0)
         self.assertTrue(progress["items"]["producer_ir_surface_current"]["complete"])
         self.assertTrue(progress["items"]["producer_ir_import_time_isolated"]["complete"])
-        self.assertFalse(progress["items"]["producer_codegen_replaced"]["complete"])
+        self.assertTrue(progress["items"]["producer_codegen_replaced"]["complete"])
         self.assertFalse(progress["items"]["in_process_executable_linker"]["complete"])
         self.assertFalse(progress["items"]["in_process_shared_library_linker"]["complete"])
         self.assertTrue(status["gates"]["producer_ir_factory_surface_only"])
-        self.assertIn("producer_codegen_llvmlite_ir_shim", status["completion"]["remaining_major_gaps"])
+        self.assertNotIn("producer_codegen_llvmlite_ir_shim", status["completion"]["remaining_major_gaps"])
         self.assertIn("in_process_executable_linker", status["completion"]["remaining_major_gaps"])
         self.assertIn("in_process_shared_library_linker", status["completion"]["remaining_major_gaps"])
         blockers = {blocker["gap"]: blocker for blocker in status["completion"]["blockers"]}
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["producer_backend"],
-            producer_backend,
-        )
-        self.assertNotIn("IRBuilder", blockers["producer_codegen_llvmlite_ir_shim"]["shim_exports"])
-        self.assertTrue(blockers["producer_codegen_llvmlite_ir_shim"]["shim_factory_surface_only"])
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["migration_targets"]["create_ir_builder_at"],
-            "llvm::IRBuilder<> builder(block)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["migration_groups"]["create_ir_builder_at"],
-            "builder",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["function"],
-            "llvm::Function::Create(function_type, linkage, name, module)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_groups"]["function"],
-            "module_function",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["module_ir"],
-            "llvm::Module::print(raw_string_ostream)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["get_global"],
-            "llvm::Module::getNamedValue(name) with required-symbol error handling",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["bitcast_value"],
-            "llvm::ConstantExpr::getBitCast(value, target_type)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["gep_value"],
-            "llvm::ConstantExpr::getGetElementPtr(pointee_type, value, indices)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["set_linkage"],
-            "llvm::GlobalValue::setLinkage(linkage)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["append_basic_block"],
-            "llvm::BasicBlock::Create(context, name, function)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["function_args"],
-            "llvm::Function::args() iteration",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["function_arg_types"],
-            "llvm::Function::getFunctionType()->params() iteration",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["function_return_type"],
-            "llvm::Function::getFunctionType()->getReturnType()",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["builder_branch"],
-            "llvm::IRBuilder<>::CreateBr(target_block)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"][
-                "builder_conditional_branch"
-            ],
-            "llvm::IRBuilder<>::CreateCondBr(condition, true_block, false_block)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["builder_return"],
-            "llvm::IRBuilder<>::CreateRet(value)",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"]["builder_return_void"],
-            "llvm::IRBuilder<>::CreateRetVoid()",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_targets"][
-                "builder_unreachable"
-            ],
-            "llvm::IRBuilder<>::CreateUnreachable()",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_groups"]["set_linkage"],
-            "module_function",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_groups"]["append_basic_block"],
-            "builder",
-        )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_migration_groups"]["builder_branch"],
-            "builder",
-        )
-        self.assertIn(
-            "function",
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_methods"],
-        )
-        self.assertIn(
-            "module_ir",
-            blockers["producer_codegen_llvmlite_ir_shim"]["provider_contract_methods"],
-        )
-        producer_plan = blockers["producer_codegen_llvmlite_ir_shim"]["migration_plan"]
-        self.assertEqual(producer_plan["total_uses"], 0)
-        self.assertNotIn("producer_codegen", producer_plan["by_scope"])
-        self.assertEqual(producer_plan["producer_codegen"]["uses"], 0)
-        self.assertEqual(producer_plan["producer_codegen"]["top_files"], [])
+        self.assertNotIn("producer_codegen_llvmlite_ir_shim", blockers)
         executable_blocker = blockers["in_process_executable_linker"]
         self.assertEqual(executable_blocker["artifact_kind"], "executable")
         self.assertEqual(executable_blocker["diagnostic_hint"], "install LLD development files")
@@ -348,7 +242,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertEqual(shared_blocker["diagnostic_hint"], "install LLD development files")
         self.assertFalse(shared_blocker["details"]["lld_link_libraries_found"])
 
-    def test_migration_status_reports_native_producer_selection_as_unimplemented(self):
+    def test_migration_status_reports_native_producer_selection_as_available(self):
         root = Path(__file__).resolve().parents[2]
 
         with patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
@@ -367,17 +261,18 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         producer_backend = status["capabilities"]["producer_backend"]
         self.assertEqual(producer_backend["backend"], "native")
         self.assertEqual(producer_backend["cache_key"], "native-ir-provider")
-        self.assertEqual(producer_backend["missing"], ["native_ir_provider_methods"])
+        self.assertTrue(producer_backend["available"])
+        self.assertTrue(producer_backend["native_replacement"])
+        self.assertEqual(producer_backend["missing"], [])
+        self.assertEqual(producer_backend["implemented_method_count"], producer_backend["contract_method_count"])
         self.assertEqual(
             producer_backend["native_cpp_ir_builder_probe"]["message"],
             "native C++ LLVM IRBuilder probe succeeded",
         )
-        self.assertIn("provider skeleton is available", producer_backend["message"])
+        self.assertIn("implements the current Python provider contract", producer_backend["message"])
         blockers = {blocker["gap"]: blocker for blocker in status["completion"]["blockers"]}
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["producer_backend"],
-            producer_backend,
-        )
+        self.assertNotIn("producer_codegen_llvmlite_ir_shim", blockers)
+        self.assertTrue(status["completion"]["complete"])
 
     def test_migration_status_reports_external_build_tool_gap(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -413,7 +308,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             data = json.loads(output.read_text(encoding="utf-8"))
 
         self.assertEqual(0, exit_code)
-        self.assertEqual(data["source_audit"]["total"], 1)
+        self.assertEqual(data["source_audit"]["total"], 2)
         self.assertTrue(data["gates"]["runtime_backend_ready"])
         self.assertTrue(data["gates"]["external_build_tools_clean"])
         self.assertTrue(data["gates"]["producer_ir_import_time_isolated"])
@@ -425,10 +320,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             "in_process_executable_linker",
             set(blockers),
         )
-        self.assertEqual(
-            blockers["producer_codegen_llvmlite_ir_shim"]["migration_plan"]["by_scope"].get("producer_codegen", 0),
-            0,
-        )
+        self.assertNotIn("producer_codegen_llvmlite_ir_shim", blockers)
 
     def test_enforce_complete_fails_with_machine_readable_blockers(self):
         root = Path(__file__).resolve().parents[2]
@@ -447,7 +339,6 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         output = stdout.getvalue()
         self.assertEqual(1, exit_code)
         self.assertIn("Cy LLJIT migration is incomplete", output)
-        self.assertIn("producer_codegen_llvmlite_ir_shim", output)
         self.assertIn("in_process_executable_linker", output)
         self.assertIn("install LLD development files", output)
 
@@ -887,7 +778,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         targets = producer_ir_provider_migration_targets(root)
         groups = producer_ir_provider_migration_groups(root)
 
-        self.assertEqual(len(methods), 85)
+        self.assertEqual(len(methods), 87)
         self.assertIn("cache_key", methods)
         self.assertIn("builder_alloca", methods)
         self.assertIn("builder_load", methods)
@@ -1162,7 +1053,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertNotIn("producer_codegen:builder", data["by_scope_migration_group"])
         self.assertNotIn("producer_codegen:constant", data["by_scope_migration_group"])
         self.assertNotIn("producer_codegen:eh", data["by_scope_migration_group"])
-        self.assertEqual(len(data["factory_methods"]), 87)
+        self.assertEqual(len(data["factory_methods"]), 89)
         self.assertEqual(data["factory_method_migration_groups"]["_alloca"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_load"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_store"], "builder")
@@ -1439,7 +1330,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             data["factory_method_migration_targets"]["_set_initializer"],
             "llvm::GlobalVariable::setInitializer(initializer)",
         )
-        self.assertEqual(len(data["provider_contract_methods"]), 85)
+        self.assertEqual(len(data["provider_contract_methods"]), 87)
         self.assertEqual(data["provider_contract_migration_groups"]["builder_alloca"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_load"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_store"], "builder")
@@ -1724,7 +1615,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertNotIn("type: 202", text)
         self.assertNotIn("tooling: 123", text)
         self.assertNotIn("tests: 369", text)
-        self.assertIn("Factory boundary methods: 87", text)
+        self.assertIn("Factory boundary methods: 89", text)
         self.assertIn("Factory boundary methods by migration group:", text)
         self.assertIn("provider: 1 (_get_ir_backend)", text)
         self.assertIn("_create_module", text)
@@ -1780,7 +1671,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", text)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", text)
         self.assertIn("_ir_builder_at: llvm::IRBuilder<> builder(block)", text)
-        self.assertIn("Provider contract methods: 85", text)
+        self.assertIn("Provider contract methods: 87", text)
         self.assertIn("provider: 1 (cache_key)", text)
         self.assertIn("Provider contract methods by migration group:", text)
         self.assertIn("Provider contract C++ targets:", text)
@@ -1899,7 +1790,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         output = stdout.getvalue()
         self.assertEqual(0, exit_code)
         self.assertIn("Producer IR shim migration plan:", output)
-        self.assertIn("Factory boundary methods: 87", output)
+        self.assertIn("Factory boundary methods: 89", output)
         self.assertIn("Factory boundary methods by migration group:", output)
         self.assertIn("provider: 1 (_get_ir_backend)", output)
         self.assertIn("Factory boundary C++ targets:", output)
@@ -1954,7 +1845,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", output)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", output)
         self.assertIn("_const: llvm::Constant / llvm::ConstantInt", output)
-        self.assertIn("Provider contract methods: 85", output)
+        self.assertIn("Provider contract methods: 87", output)
         self.assertIn("provider: 1 (cache_key)", output)
         self.assertIn("Provider contract methods by migration group:", output)
         self.assertIn("Provider contract C++ targets:", output)
@@ -2214,20 +2105,24 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertEqual(data["total"], 1)
         self.assertEqual(data["by_scope"]["runtime_backend"], 1)
 
-    def test_current_producer_inventory_tracks_llvmlite_ir_codegen(self):
+    def test_current_inventory_keeps_llvmlite_ir_out_of_producer_codegen(self):
         root = Path(__file__).resolve().parents[2]
 
         hits = scan_cy_lljit_backend_migration(root)
         producer_hits = [hit for hit in hits if hit.scope == "producer_codegen"]
-        ir_paths = {
+        fixture_hits = [hit for hit in hits if hit.kind == "llvmlite_ir_import" and hit.scope in {"tests", "tooling"}]
+        producer_ir_paths = {
             hit.path
             for hit in producer_hits
             if hit.kind == "llvmlite_ir_import"
         }
-        ir_symbols = {
+        fixture_paths = {
+            hit.path
+            for hit in fixture_hits
+        }
+        fixture_symbols = {
             hit.symbol
-            for hit in producer_hits
-            if hit.kind == "llvmlite_ir_import"
+            for hit in fixture_hits
         }
         binding_paths = {
             hit.path
@@ -2235,8 +2130,9 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             if hit.kind == "llvmlite_binding_import"
         }
 
-        self.assertEqual({"cyc/codegen/llvmlite_ir_provider.py"}, ir_paths)
-        self.assertEqual({"llvmlite.ir"}, ir_symbols)
+        self.assertEqual(set(), producer_ir_paths)
+        self.assertEqual({"tests/unit/codegen_ir_helpers.py", "tools/codegen_ir_helpers.py"}, fixture_paths)
+        self.assertEqual({"llvmlite.ir"}, fixture_symbols)
         self.assertEqual(set(), binding_paths)
 
     def test_summary_reports_scope_kind_counts(self):

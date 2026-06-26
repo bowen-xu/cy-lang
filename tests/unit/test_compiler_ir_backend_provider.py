@@ -122,18 +122,18 @@ class CompilerIRBackendProviderTests(unittest.TestCase):
             path = Path(tmp) / "main.cy"
             path.write_text("def main() -> int64:\n    return 0\n", encoding="utf-8")
 
-            with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "llvmlite"}):
-                result_llvmlite = self._compile_with_patches(path, compiled=compiled, provider=None)
             with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
                 result_native = self._compile_with_patches(path, compiled=compiled, provider=None)
-            with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "llvmlite"}):
-                result_llvmlite_cached = self._compile_with_patches(path, compiled=compiled, provider=None)
+            with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "cpp"}):
+                result_cpp = self._compile_with_patches(path, compiled=compiled, provider=None)
+            with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
+                result_native_cached = self._compile_with_patches(path, compiled=compiled, provider=None)
 
-        self.assertEqual(result_llvmlite, result_llvmlite_cached)
-        self.assertEqual(result_llvmlite, result_native)
-        self.assertEqual(len(FakeCodeGen.instances), 2)
+        self.assertEqual(result_native, result_native_cached)
+        self.assertEqual(result_native, result_cpp)
+        self.assertEqual(len(FakeCodeGen.instances), 1)
 
-    def test_native_producer_capability_reports_irbuilder_probe_without_enabling_provider(self):
+    def test_native_producer_capability_reports_complete_provider_contract(self):
         from cyc.codegen import ir_backend_registry
 
         with mock.patch.dict(os.environ, {PRODUCER_BACKEND_ENV: "native"}):
@@ -148,11 +148,12 @@ class CompilerIRBackendProviderTests(unittest.TestCase):
             ):
                 report = ir_backend_registry.ir_backend_provider_capabilities()
 
-        self.assertFalse(report["available"])
-        self.assertFalse(report["native_replacement"])
-        self.assertEqual(report["missing"], ["native_ir_provider_methods"])
+        self.assertTrue(report["available"])
+        self.assertTrue(report["native_replacement"])
+        self.assertEqual(report["missing"], [])
+        self.assertEqual(report["implemented_method_count"], report["contract_method_count"])
         self.assertEqual(report["native_cpp_ir_builder_probe"]["module_ir_bytes"], 128)
-        self.assertIn("provider skeleton is available", report["message"])
+        self.assertIn("implements the current Python provider contract", report["message"])
 
     def test_native_producer_capability_reports_irbuilder_probe_failures(self):
         from cyc.codegen import ir_backend_registry

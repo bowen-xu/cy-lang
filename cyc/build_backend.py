@@ -196,6 +196,11 @@ def link_executable_in_process(
             "in-process executable linking cannot compile C++ source inputs; "
             "pass prebuilt object files instead"
         )
+    _reject_source_like_link_inputs(
+        artifact_kind="executable",
+        paths=[obj_path, *(extra_objects or ())],
+        profiler=profiler,
+    )
 
     require_in_process_linker(profiler=profiler, context="cy build executable linking")
     lljit = load_lljit()
@@ -206,6 +211,57 @@ def link_executable_in_process(
         exe_path,
         extra_objects=link_objects,
     )
+
+
+def planned_executable_linker_args_in_process(
+    obj_path: str,
+    exe_path: str,
+    *,
+    extra_objects: Sequence[str] | None = None,
+    profiler=None,
+) -> tuple[str, ...]:
+    """Return the final executable linker argv that Cy would hand to LLJIT.
+
+    This is a diagnostics/planning helper. It does not require LLD to be
+    available and it never invokes an external linker, but it uses the same
+    input contract as ``link_executable_in_process``: callers must provide
+    prebuilt artifacts and the backend appends the package-built Cy support
+    runtime archive.
+    """
+
+    profiler = profiler or NULL_COMPILER_PROFILER
+    _reject_source_like_link_inputs(
+        artifact_kind="executable",
+        paths=[obj_path, *(extra_objects or ())],
+        profiler=profiler,
+    )
+    lljit = load_lljit()
+    planned_fn = getattr(lljit, "planned_executable_linker_args", None)
+    if planned_fn is None:
+        _emit_link_plan_event(
+            profiler,
+            artifact_kind="executable",
+            available=False,
+            missing=("planned_executable_linker_args",),
+            message="the Cy LLJIT backend does not expose executable linker argument planning",
+        )
+        raise RuntimeError("the Cy LLJIT backend does not expose executable linker argument planning")
+    link_objects = _with_existing_cy_support_runtime_link_artifacts(
+        lljit,
+        extra_objects or (),
+        artifact_kind="executable",
+        profiler=profiler,
+    )
+    args = tuple(str(arg) for arg in planned_fn(obj_path, exe_path, extra_objects=link_objects))
+    _emit_link_plan_event(
+        profiler,
+        artifact_kind="executable",
+        available=True,
+        missing=(),
+        message="ok",
+        argument_count=len(args),
+    )
+    return args
 
 
 def link_shared_library_in_process(
@@ -234,6 +290,11 @@ def link_shared_library_in_process(
             "in-process shared-library linking cannot compile C++ source inputs; "
             "pass prebuilt object files instead"
         )
+    _reject_source_like_link_inputs(
+        artifact_kind="shared-library",
+        paths=[obj_path, *(extra_objects or ())],
+        profiler=profiler,
+    )
 
     require_in_process_shared_library_linker(profiler=profiler, context="cy build shared-library linking")
     lljit = load_lljit()
@@ -244,6 +305,50 @@ def link_shared_library_in_process(
         shared_library_path,
         extra_objects=link_objects,
     )
+
+
+def planned_shared_library_linker_args_in_process(
+    obj_path: str,
+    shared_library_path: str,
+    *,
+    extra_objects: Sequence[str] | None = None,
+    profiler=None,
+) -> tuple[str, ...]:
+    """Return the final shared-library linker argv that Cy would hand to LLJIT."""
+
+    profiler = profiler or NULL_COMPILER_PROFILER
+    _reject_source_like_link_inputs(
+        artifact_kind="shared-library",
+        paths=[obj_path, *(extra_objects or ())],
+        profiler=profiler,
+    )
+    lljit = load_lljit()
+    planned_fn = getattr(lljit, "planned_shared_library_linker_args", None)
+    if planned_fn is None:
+        _emit_link_plan_event(
+            profiler,
+            artifact_kind="shared-library",
+            available=False,
+            missing=("planned_shared_library_linker_args",),
+            message="the Cy LLJIT backend does not expose shared-library linker argument planning",
+        )
+        raise RuntimeError("the Cy LLJIT backend does not expose shared-library linker argument planning")
+    link_objects = _with_existing_cy_support_runtime_link_artifacts(
+        lljit,
+        extra_objects or (),
+        artifact_kind="shared-library",
+        profiler=profiler,
+    )
+    args = tuple(str(arg) for arg in planned_fn(obj_path, shared_library_path, extra_objects=link_objects))
+    _emit_link_plan_event(
+        profiler,
+        artifact_kind="shared-library",
+        available=True,
+        missing=(),
+        message="ok",
+        argument_count=len(args),
+    )
+    return args
 
 
 def create_static_archive_in_process(
@@ -265,6 +370,7 @@ def create_static_archive_in_process(
             external_tool_subprocess=False,
         )
         raise RuntimeError("static archive creation requires at least one object file")
+    _reject_source_like_archive_inputs(object_paths, profiler=profiler)
 
     lljit = load_lljit()
     archive_fn = getattr(lljit, "create_static_archive", None)
@@ -288,6 +394,65 @@ def create_static_archive_in_process(
         external_tool_subprocess=False,
     )
     return int(archive_fn(archive_path, list(object_paths)))
+
+
+_SOURCE_LIKE_LINK_SUFFIXES = {
+    ".c",
+    ".cc",
+    ".cpp",
+    ".cxx",
+    ".m",
+    ".mm",
+    ".cy",
+    ".ll",
+    ".bc",
+}
+
+
+def _reject_source_like_link_inputs(*, artifact_kind: str, paths: Sequence[str], profiler) -> None:
+    bad_path = _first_source_like_path(paths)
+    if bad_path is None:
+        return
+    profiler.event(
+        "build.linker.capabilities",
+        available=False,
+        backend="lljit",
+        missing=["prebuilt_object_inputs"],
+        message=f"in-process {artifact_kind} linking requires prebuilt object/archive inputs",
+        artifact_kind=artifact_kind,
+        strict_no_external_linker=True,
+        external_tool_subprocess=False,
+    )
+    raise RuntimeError(
+        f"in-process {artifact_kind} linking requires prebuilt object/archive inputs; "
+        f"got source or IR input {bad_path!r}"
+    )
+
+
+def _reject_source_like_archive_inputs(paths: Sequence[str], *, profiler) -> None:
+    bad_path = _first_source_like_path(paths)
+    if bad_path is None:
+        return
+    profiler.event(
+        "build.archive.capabilities",
+        available=False,
+        backend="lljit",
+        missing=["prebuilt_object_inputs"],
+        message="static archive creation requires prebuilt object inputs",
+        external_tool_subprocess=False,
+    )
+    raise RuntimeError(
+        "static archive creation requires prebuilt object inputs; "
+        f"got source or IR input {bad_path!r}"
+    )
+
+
+def _first_source_like_path(paths: Sequence[str]) -> str | None:
+    for path in paths:
+        suffix = Path(str(path)).suffix.lower()
+        if suffix in _SOURCE_LIKE_LINK_SUFFIXES:
+            return str(path)
+    return None
 
 
 def _emit_capability_event(profiler, report: CyBuildLinkCapabilityReport) -> None:
@@ -367,6 +532,55 @@ def _with_cy_support_runtime_link_artifacts(lljit, extra_objects: Sequence[str])
     return objects
 
 
+def _with_existing_cy_support_runtime_link_artifacts(
+    lljit,
+    extra_objects: Sequence[str],
+    *,
+    artifact_kind: str,
+    profiler,
+) -> list[str]:
+    missing, details = _support_runtime_archive_status(lljit)
+    if missing:
+        _emit_link_plan_event(
+            profiler,
+            artifact_kind=artifact_kind,
+            available=False,
+            missing=missing,
+            message=f"in-process {artifact_kind} linker planning requires a package-built Cy support runtime archive",
+            details=details,
+        )
+        raise RuntimeError(
+            f"in-process {artifact_kind} linker planning requires a package-built "
+            "Cy support runtime archive"
+        )
+    return _with_cy_support_runtime_link_artifacts(lljit, extra_objects)
+
+
+def _emit_link_plan_event(
+    profiler,
+    *,
+    artifact_kind: str,
+    available: bool,
+    missing: tuple[str, ...],
+    message: str,
+    details: dict[str, object] | None = None,
+    argument_count: int | None = None,
+) -> None:
+    meta = {
+        "available": available,
+        "backend": "lljit",
+        "missing": list(missing),
+        "message": message,
+        "artifact_kind": artifact_kind,
+        "strict_no_external_linker": True,
+        "external_tool_subprocess": False,
+        "details": dict(details or {}),
+    }
+    if argument_count is not None:
+        meta["argument_count"] = argument_count
+    profiler.event("build.linker.plan", **meta)
+
+
 def _format_unavailable_linker_message(report: CyBuildLinkCapabilityReport) -> str:
     detail_summary = _format_linker_details(report.details)
     suffix_parts = []
@@ -387,6 +601,7 @@ def _format_linker_details(details: dict[str, object]) -> str:
         "support_runtime_archive_found",
         "support_runtime_archive_path",
         "lld_include_dir",
+        "lld_library_dir",
         "lld_common_library",
         "lld_macho_library",
     )
@@ -417,7 +632,8 @@ def _linker_diagnostic_hint(missing: tuple[str, ...], details: dict[str, object]
     if "in_process_lld" in missing or _lld_probe_incomplete(details):
         return (
             "install an LLVM/LLD build that includes LLD headers and libraries, "
-            "then rebuild lljit with LLJIT_LLD_ROOT or LLJIT_LLD_INCLUDE_DIR/"
+            "then rebuild lljit with lld_DIR, CMAKE_PREFIX_PATH, LLJIT_LLD_ROOT, "
+            "LLJIT_LLD_INCLUDE_DIR plus LLJIT_LLD_LIBRARY_DIR, or explicit "
             "LLJIT_LLD_COMMON_LIBRARY/LLJIT_LLD_MACHO_LIBRARY"
         )
     if any(item.startswith("link_") for item in missing):

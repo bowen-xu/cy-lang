@@ -14,7 +14,7 @@ from cyc.codegen.ir_backend_provider import IRBackendProvider
 
 
 PRODUCER_BACKEND_ENV = "CY_LLJIT_PRODUCER_BACKEND"
-_DEFAULT_BACKEND = "llvmlite"
+_DEFAULT_BACKEND = "native"
 _NATIVE_BACKEND_NAMES = frozenset({"native", "cpp", "c++"})
 
 
@@ -28,12 +28,10 @@ def default_ir_backend_provider_cache_key() -> str:
     """Return the cache discriminator for the configured default provider."""
 
     name = selected_ir_backend_provider_name()
-    if name == "llvmlite":
-        return "llvmlite-ir-provider"
     if name in _NATIVE_BACKEND_NAMES:
         return "native-ir-provider"
     raise ValueError(
-        f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'llvmlite' or 'native'"
+        f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'native'"
     )
 
 
@@ -41,16 +39,6 @@ def ir_backend_provider_capabilities() -> dict[str, object]:
     """Return a provider-selection report without instantiating the provider."""
 
     name = selected_ir_backend_provider_name()
-    if name == "llvmlite":
-        return {
-            "available": True,
-            "backend": "llvmlite",
-            "cache_key": "llvmlite-ir-provider",
-            "native_replacement": False,
-            "missing": ["native_ir_provider"],
-            "message": "default producer backend is still llvmlite.ir-backed",
-            "env_var": PRODUCER_BACKEND_ENV,
-        }
     if name in _NATIVE_BACKEND_NAMES:
         from cyc.codegen.native_ir_provider import native_ir_provider_capabilities
 
@@ -62,7 +50,7 @@ def ir_backend_provider_capabilities() -> dict[str, object]:
         "cache_key": None,
         "native_replacement": False,
         "missing": ["unsupported_producer_backend"],
-        "message": f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'llvmlite' or 'native'",
+        "message": f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'native'",
         "env_var": PRODUCER_BACKEND_ENV,
     }
 
@@ -70,21 +58,16 @@ def ir_backend_provider_capabilities() -> dict[str, object]:
 def create_default_ir_backend_provider() -> IRBackendProvider:
     """Return the current default IR backend provider.
 
-    The import stays lazy so importing codegen factories does not load
-    ``llvmlite.ir``. The only remaining default provider is still llvmlite-backed;
-    replacing this function is the producer-side migration cutover point.
+    The import stays lazy so importing codegen factories does not load the
+    native extension until a default provider is actually needed.
     """
 
     name = selected_ir_backend_provider_name()
-    if name == "llvmlite":
-        from cyc.codegen.llvmlite_ir_provider import create_default_ir_backend_provider as create_llvmlite_provider
-
-        return create_llvmlite_provider()
     if name in _NATIVE_BACKEND_NAMES:
         from cyc.codegen.native_ir_provider import create_default_ir_backend_provider as create_native_provider
 
         return create_native_provider()
 
     raise ValueError(
-        f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'llvmlite' or 'native'"
+        f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'native'"
     )

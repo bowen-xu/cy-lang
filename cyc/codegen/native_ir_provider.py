@@ -18,11 +18,13 @@ from cyc.lljit_loader import load_lljit
 _IMPLEMENTED_METHODS = frozenset({
     "append_basic_block",
     "array_type",
+    "bitcast_value",
     "builder_add",
     "builder_alloca",
     "builder_and_",
     "builder_at",
     "builder_bitcast",
+    "block_is_empty",
     "block_is_terminated",
     "block_name",
     "builder_branch",
@@ -87,6 +89,7 @@ _IMPLEMENTED_METHODS = frozenset({
     "function_type",
     "function_type_arg_types",
     "function_type_return_type",
+    "gep_value",
     "get_global",
     "global_variable",
     "int_type",
@@ -112,7 +115,7 @@ class _NativeIRCatchClause:
     value: object
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class _NativeIRHandle:
     ptr: int
     kind: str
@@ -121,6 +124,35 @@ class _NativeIRHandle:
     supports_add_incoming: bool = False
     supports_add_clause: bool = False
     supports_add_case: bool = False
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, _NativeIRHandle) and self.kind == other.kind and self.ptr == other.ptr
+
+    def __hash__(self) -> int:
+        return hash((self.kind, self.ptr))
+
+    @property
+    def type(self):
+        if self.owner is None:
+            raise AttributeError("native Cy IR handle is detached from its provider")
+        return self.owner._value_type(self)
+
+    @property
+    def width(self) -> int:
+        if self.owner is None:
+            raise AttributeError("native Cy IR handle is detached from its provider")
+        return self.owner._type_int_width(self)
+
+    @property
+    def pointee(self):
+        if self.owner is None:
+            raise AttributeError("native Cy IR handle is detached from its provider")
+        try:
+            return self.owner._type_pointee_type(self)
+        except RuntimeError as exc:
+            if "does not carry pointee metadata" in str(exc):
+                raise AttributeError("native Cy IR type does not carry pointee metadata") from exc
+            raise
 
     def add_incoming(self, value, block) -> None:
         if not self.supports_add_incoming or self.owner is None:
@@ -227,7 +259,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             value,
             kind,
             tuple(class_names),
-            owner=self if supports_add_incoming or supports_add_clause or supports_add_case else None,
+            owner=self,
             supports_add_incoming=supports_add_incoming,
             supports_add_clause=supports_add_clause,
             supports_add_case=supports_add_case,
@@ -258,6 +290,67 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             supports_add_clause=supports_add_clause,
             supports_add_case=supports_add_case,
         )
+
+    def _value_class_names(self, ptr) -> tuple[str, ...]:
+        value = ptr.value if isinstance(ptr, ctypes.c_void_p) else int(ptr)
+        if not value:
+            return ("Value",)
+        native_ptr = ctypes.c_void_p(value)
+        if self._native.lljit_cy_ir_value_is_function(native_ptr):
+            return ("Function", "Value")
+        if self._native.lljit_cy_ir_value_is_global_variable(native_ptr):
+            return ("GlobalVariable", "Value")
+        return ("Value",)
+
+    def _type_class_names(self, ptr) -> tuple[str, ...]:
+        value = ptr.value if isinstance(ptr, ctypes.c_void_p) else int(ptr)
+        if not value:
+            return ("Type",)
+        native_ptr = ctypes.c_void_p(value)
+        names = []
+        if self._native.lljit_cy_ir_type_is_void(native_ptr):
+            names.append("VoidType")
+        if self._native.lljit_cy_ir_type_is_int(native_ptr):
+            names.append("IntType")
+        if self._native.lljit_cy_ir_type_is_float(native_ptr):
+            names.append("FloatType")
+        if self._native.lljit_cy_ir_type_is_double(native_ptr):
+            names.append("DoubleType")
+        if self._native.lljit_cy_ir_type_is_pointer(native_ptr):
+            names.append("PointerType")
+        if self._native.lljit_cy_ir_type_is_array(native_ptr):
+            names.append("ArrayType")
+        if self._native.lljit_cy_ir_type_is_literal_struct(native_ptr):
+            names.append("LiteralStructType")
+        if self._native.lljit_cy_ir_type_is_function(native_ptr):
+            names.append("FunctionType")
+        names.append("Type")
+        return tuple(names)
+
+    def _value_type(self, value):
+        self._require_open()
+        error = self._error_out()
+        ptr = self._native.lljit_cy_ir_value_type(
+            ctypes.c_void_p(value.ptr),
+            ctypes.byref(error),
+        )
+        if not ptr:
+            raise RuntimeError(self._take_error_message(error))
+        return self._track(ptr, "type", self._type_class_names(ptr))
+
+    def _type_int_width(self, typ) -> int:
+        return self._take_u64_result(self._native.lljit_cy_ir_type_int_width(ctypes.c_void_p(typ.ptr)))
+
+    def _type_pointee_type(self, typ):
+        self._require_open()
+        error = self._error_out()
+        ptr = self._native.lljit_cy_ir_type_pointee_type(
+            ctypes.c_void_p(typ.ptr),
+            ctypes.byref(error),
+        )
+        if not ptr:
+            raise RuntimeError(self._take_error_message(error))
+        return self._track(ptr, "type", self._type_class_names(ptr))
 
     def _call_status(self, function, *args) -> None:
         self._require_open()
@@ -407,13 +500,16 @@ class NativeIRProviderSkeleton(IRBackendProvider):
         return self._take_string_result(self._native.lljit_cy_ir_module_ir(ctypes.c_void_p(module.ptr)))
 
     def get_global(self, module, name: str):
-        return self._call_handle(
-            self._native.lljit_cy_ir_module_get_global,
+        self._require_open()
+        error = self._error_out()
+        ptr = self._native.lljit_cy_ir_module_get_global(
             ctypes.c_void_p(module.ptr),
             str(name).encode("utf-8"),
-            kind="value",
-            class_names=("Value",),
+            ctypes.byref(error),
         )
+        if error:
+            raise RuntimeError(self._take_error_message(error))
+        return self._track(ptr, "value", self._value_class_names(ptr))
 
     def find_global(self, module, name: str):
         self._require_open()
@@ -427,7 +523,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             raise RuntimeError(self._take_error_message(error))
         if not ptr:
             return None
-        return self._track(ptr, "value", ("Value",))
+        return self._track(ptr, "value", self._value_class_names(ptr))
 
     def constant(self, typ, value):
         if value is None:
@@ -447,15 +543,65 @@ class NativeIRProviderSkeleton(IRBackendProvider):
                 kind="value",
                 class_names=("Constant", "Value"),
             )
+        if isinstance(value, (bytes, bytearray)):
+            payload = bytes(value)
+            return self._call_handle(
+                self._native.lljit_cy_ir_const_bytes,
+                ctypes.c_void_p(self._context),
+                ctypes.c_void_p(typ.ptr),
+                payload,
+                len(payload),
+                kind="value",
+                class_names=("Constant", "Value"),
+            )
+        if isinstance(value, (list, tuple)):
+            elements = tuple(value)
+            array = None
+            if elements:
+                array_type = ctypes.c_void_p * len(elements)
+                array = array_type(*(ctypes.c_void_p(element.ptr) for element in elements))
+            return self._call_handle(
+                self._native.lljit_cy_ir_const_aggregate,
+                ctypes.c_void_p(self._context),
+                ctypes.c_void_p(typ.ptr),
+                array,
+                len(elements),
+                kind="value",
+                class_names=("Constant", "Value"),
+            )
         if not isinstance(value, int):
             raise NativeIRProviderNotImplementedError(
-                "minimal native/C++ producer currently supports integer, floating, and null constants only"
+                "minimal native/C++ producer currently supports integer, floating, null, bytes, and aggregate constants only"
             )
         return self._call_handle(
             self._native.lljit_cy_ir_const_int,
             ctypes.c_void_p(self._context),
             ctypes.c_void_p(typ.ptr),
             int(value),
+            kind="value",
+            class_names=("Constant", "Value"),
+        )
+
+    def bitcast_value(self, value, target_type):
+        return self._call_handle(
+            self._native.lljit_cy_ir_const_bitcast,
+            ctypes.c_void_p(value.ptr),
+            ctypes.c_void_p(target_type.ptr),
+            kind="value",
+            class_names=("Constant", "Value"),
+        )
+
+    def gep_value(self, value, indices):
+        index_values = tuple(indices)
+        array = None
+        if index_values:
+            array_type = ctypes.c_void_p * len(index_values)
+            array = array_type(*(ctypes.c_void_p(index.ptr) for index in index_values))
+        return self._call_handle(
+            self._native.lljit_cy_ir_const_gep,
+            ctypes.c_void_p(value.ptr),
+            array,
+            len(index_values),
             kind="value",
             class_names=("Constant", "Value"),
         )
@@ -556,6 +702,9 @@ class NativeIRProviderSkeleton(IRBackendProvider):
 
     def block_is_terminated(self, block) -> bool:
         return bool(self._take_u64_result(self._native.lljit_cy_ir_block_is_terminated(ctypes.c_void_p(block.ptr))))
+
+    def block_is_empty(self, block) -> bool:
+        return bool(self._take_u64_result(self._native.lljit_cy_ir_block_is_empty(ctypes.c_void_p(block.ptr))))
 
     def block_name(self, block) -> str:
         self._require_open()
@@ -1009,18 +1158,26 @@ def native_ir_provider_capabilities() -> dict[str, object]:
     """Return the current native producer capability report."""
 
     provider = NativeIRProviderSkeleton()
-    probe_report = provider.probe_report()
+    try:
+        probe_report = provider.probe_report()
+        missing_methods = sorted(set(IR_BACKEND_PROVIDER_MIGRATION_TARGETS) - set(_IMPLEMENTED_METHODS))
+        available = bool(probe_report.get("available") and probe_report.get("ok") and not missing_methods)
+        if available:
+            message = "native/C++ producer provider implements the current Python provider contract"
+        elif missing_methods:
+            message = "native/C++ producer provider skeleton is available; IR construction methods are incomplete"
+        else:
+            message = "native/C++ producer provider skeleton is available but probe failed"
+    finally:
+        provider.close()
     return {
-        "available": False,
+        "available": available,
         "backend": "native",
         "cache_key": provider.cache_key(),
-        "native_replacement": False,
+        "native_replacement": available,
         "native_cpp_ir_builder_probe": probe_report,
-        "missing": ["native_ir_provider_methods"],
-        "message": (
-            "native/C++ producer provider skeleton is available; "
-            "IR construction methods are not implemented yet"
-            if probe_report.get("available") and probe_report.get("ok")
-            else "native/C++ producer provider skeleton is available but probe failed"
-        ),
+        "missing": ["native_ir_provider_methods"] if missing_methods else [],
+        "implemented_method_count": len(_IMPLEMENTED_METHODS),
+        "contract_method_count": len(IR_BACKEND_PROVIDER_MIGRATION_TARGETS),
+        "message": message,
     }
