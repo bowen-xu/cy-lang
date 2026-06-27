@@ -23,6 +23,11 @@ class ContainerRuntimeUtilsMixin:
             value = self._load(value, name=name + "_value")
         if value.type != target_type:
             value = self._coerce_value_to_type(value, target_type)
+        if (
+            self._is_pointer_type(value.type)
+            and (self._is_array_type(target_type) or self._is_literal_struct_type(target_type))
+        ):
+            value = self._coerce_store_value(value, target_type)
         slot = self._alloca(target_type, name=name + "_tmp")
         self._store(value, slot)
         return self._bitcast(slot, self._ptr_to(self._int8), name=name)

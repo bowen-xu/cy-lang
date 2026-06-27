@@ -61,6 +61,8 @@ class IRBackendModuleProvider(Protocol):
 
     def function_set_personality(self, function, personality) -> None: ...
 
+    def function_add_attribute(self, function, attribute: str) -> None: ...
+
     def set_linkage(self, value, linkage: str) -> None: ...
 
     def set_global_constant(self, global_value, is_constant: bool) -> None: ...
@@ -293,6 +295,7 @@ IR_BACKEND_PROVIDER_MIGRATION_TARGETS = MappingProxyType({
     "function_args": "llvm::Function::args() iteration",
     "function_arg_types": "llvm::Function::getFunctionType()->params() iteration",
     "function_return_type": "llvm::Function::getFunctionType()->getReturnType()",
+    "function_add_attribute": "llvm::Function::addFnAttr(attribute)",
     "function_set_personality": "llvm::Function::setPersonalityFn(personality_function)",
     "function_type": "llvm::FunctionType::get(return_type, arg_types, is_var_arg)",
     "function_type_arg_types": "llvm::FunctionType::params() iteration",
@@ -385,6 +388,7 @@ IR_BACKEND_PROVIDER_MIGRATION_GROUPS = MappingProxyType({
     "function_args": "module_function",
     "function_arg_types": "module_function",
     "function_return_type": "module_function",
+    "function_add_attribute": "module_function",
     "function_set_personality": "module_function",
     "function_type": "type",
     "function_type_arg_types": "type",

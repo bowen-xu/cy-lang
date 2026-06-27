@@ -59,7 +59,14 @@ class VariantCodegenMixin:
                 self._ptr_to(llvm_value_type),
                 name="variant_value_ptr",
             )
-            if hasattr(value.type, "pointee") and str(value.type.pointee) == str(llvm_value_type):
+            if (
+                isinstance(value_type, HirUnresolvedType)
+                and value_type.name in self._class_types
+                and hasattr(value.type, "pointee")
+            ):
+                value_ptr = self._bitcast(value, self._ptr_to(llvm_value_type), name="variant_class_value_ptr")
+                value = self._load(value_ptr, name="variant_value")
+            elif hasattr(value.type, "pointee") and str(value.type.pointee) == str(llvm_value_type):
                 value = self._load(value, name="variant_value")
             value = self._retain_value_for_container_boundary(
                 value,

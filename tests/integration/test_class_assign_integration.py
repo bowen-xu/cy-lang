@@ -12,8 +12,17 @@ def execute_linked_main_value(ir: str) -> int:
 
 
 class ClassAssignIntegrationTests(unittest.TestCase):
+    def _symbol_pattern(self, name: str) -> str:
+        return rf'@"?{re.escape(name)}"?'
+
+    def _normalize_ir_refs(self, ir: str) -> str:
+        normalized = re.sub(r'([%@])"([^"]+)"', r'\1\2', ir)
+        normalized = re.sub(r'\{\s*i64\s*\}\*', "ptr", normalized)
+        normalized = re.sub(r'\{\s*i8\*,\s*i32\s*\}', "{ ptr, i32 }", normalized)
+        return normalized
+
     def irFunctionWithPrefix(self, ir: str, name: str) -> str:
-        pattern = re.compile(rf'define\s+.*@"{re.escape(name)}(?:__[^"]*)?"')
+        pattern = re.compile(rf'define\s+.*@("?){re.escape(name)}(?:__[^\s"]*)?\1')
         match = pattern.search(ir)
         if match is None:
             self.fail(f"missing function with prefix {name}")
@@ -22,27 +31,45 @@ class ClassAssignIntegrationTests(unittest.TestCase):
             return ir[match.start():]
         return ir[match.start():next_define]
 
+    def assertInstructionCall(self, ir: str, opcode: str, return_type: str, name: str):
+        pattern = rf'\b{opcode}\s+{return_type}\s+{self._symbol_pattern(name)}\('
+        self.assertRegex(ir, pattern)
+
+    def assertFunctionDefinition(self, ir: str, return_type: str, name: str):
+        pattern = rf'define\s+{return_type}\s+{self._symbol_pattern(name)}\('
+        self.assertRegex(ir, pattern)
+
     def assertAssignCall(self, ir: str, target: str, source: str):
+        normalized_ir = self._normalize_ir_refs(ir)
+        normalized_target = self._normalize_ir_refs(target)
+        normalized_source = self._normalize_ir_refs(source)
         assign_lines = [
             line.strip()
-            for line in ir.splitlines()
+            for line in normalized_ir.splitlines()
             if (
-                line.strip().startswith('call void @"Box____assign__"')
-                or line.strip().startswith('invoke void @"Box____assign__"')
+                line.strip().startswith('call void @Box____assign__')
+                or line.strip().startswith('invoke void @Box____assign__')
             )
         ]
         for line in assign_lines:
-            if f'{{i64}}* {target}, ' not in line:
+            if f'ptr {normalized_target}, ' not in line:
                 continue
-            if f'{{i64}}* {source}' in line:
+            if f'ptr {normalized_source}' in line:
                 return
-            temp_match = re.search(r', \{i64\}\* (%"[^"]+")\)', line)
+            temp_match = re.search(r', ptr (%[A-Za-z0-9_.]+)\)', line)
             if temp_match is None:
                 continue
             temp = temp_match.group(1)
-            source_gep_i64 = f'{temp} = getelementptr {{i64}}, {{i64}}* {source}, i64 0'
-            source_gep_i32 = f'{temp} = getelementptr {{i64}}, {{i64}}* {source}, i32 0'
-            if source_gep_i64 in ir or source_gep_i32 in ir:
+            source_gep_i64 = f'{temp} = getelementptr {{ i64 }}, ptr {normalized_source}, i64 0'
+            source_gep_i32 = f'{temp} = getelementptr {{ i64 }}, ptr {normalized_source}, i32 0'
+            source_gep_i64_compact = f'{temp} = getelementptr {{i64}}, ptr {normalized_source}, i64 0'
+            source_gep_i32_compact = f'{temp} = getelementptr {{i64}}, ptr {normalized_source}, i32 0'
+            if (
+                source_gep_i64 in normalized_ir
+                or source_gep_i32 in normalized_ir
+                or source_gep_i64_compact in normalized_ir
+                or source_gep_i32_compact in normalized_ir
+            ):
                 return
         self.fail(f"missing Box.__assign__ call from {source} to {target}")
 
@@ -195,7 +222,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         assign_to_ref_ir = ir_function(ir, "assign_to_ref")
-        self.assertIn('call void @"Box____assign__"', assign_to_ref_ir)
+        self.assertInstructionCall(assign_to_ref_ir, "call", "void", "Box____assign__")
         self.assertNotIn('store {i64} %"agg_copy"', assign_to_ref_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_ref_target"), 42)
@@ -221,7 +248,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn('store {i64} %"agg_copy"', main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_attr_target"), 52)
@@ -252,7 +279,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn('store {i64} %"agg_copy"', main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_ref_getitem_target"), 62)
@@ -274,7 +301,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_array_elem_target"), 72)
 
@@ -295,7 +322,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         linked = link_support_into_module(ir)
@@ -318,7 +345,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         linked = link_support_into_module(ir)
@@ -346,7 +373,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", assign_ir)
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
@@ -377,7 +404,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", assign_ir)
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
@@ -413,8 +440,8 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", assign_ir)
-        self.assertIn('invoke {i64}* @"Shelf____getitem__"', main_ir)
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", r"(?:ptr|\{i64\}\*)", "Shelf____getitem__")
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
@@ -442,7 +469,7 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", assign_ir)
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main_value(ir), 42)
@@ -473,8 +500,8 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        self.assertIn('invoke void @"Shelf____setitem__"', main_ir)
-        self.assertNotIn('call void @"Box____assign__"({i64}* %"seq_setitem', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Shelf____setitem__")
+        self.assertNotRegex(self._normalize_ir_refs(main_ir), r'call void @Box____assign__\(ptr %seq_setitem')
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_setitem_precedence"), 42)
 
@@ -500,9 +527,9 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
-        self.assertIn('define void @"Box____assign__"', assign_ir)
+        self.assertFunctionDefinition(assign_ir, "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", assign_ir)
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         linked = link_support_into_module(ir)
@@ -530,9 +557,9 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
-        self.assertIn('define void @"Box____assign__"', assign_ir)
+        self.assertFunctionDefinition(assign_ir, "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", assign_ir)
-        self.assertIn('invoke void @"Box____assign__"', main_ir)
+        self.assertInstructionCall(main_ir, "invoke", "void", "Box____assign__")
         self.assertIn('landingpad', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
@@ -563,12 +590,12 @@ class ClassAssignIntegrationTests(unittest.TestCase):
         make_ir = self.irFunctionWithPrefix(ir, "assign_then_fail")
         main_ir = ir_function(ir, "main")
         assign_ir = ir_function(ir, "Box____assign__")
-        self.assertIn('define void @"Box____assign__"', assign_ir)
+        self.assertFunctionDefinition(assign_ir, "void", "Box____assign__")
         self.assertNotIn("__cy_legacy_exc_state", assign_ir)
-        self.assertRegex(make_ir, r'define void @"assign_then_fail(?:__[^"]*)?"')
+        self.assertRegex(make_ir, rf'define void {self._symbol_pattern("assign_then_fail")}')
         self.assertNotIn("__cy_legacy_exc_state", make_ir)
-        self.assertIn('call void @"Box____assign__"', make_ir)
-        self.assertRegex(main_ir, r'invoke void @"assign_then_fail(?:__[^"]*)?"')
+        self.assertInstructionCall(make_ir, "call", "void", "Box____assign__")
+        self.assertRegex(main_ir, rf'invoke void {self._symbol_pattern("assign_then_fail")}')
         self.assertEqual(execute_linked_main_value(ir), 42)
 
     def test_class_value_parameter_is_copied_with_assign_method(self):
@@ -610,11 +637,13 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         init_ir = ir_function(ir, "__cy_module_init")
-        self.assertIn('define void @"__cy_module_init"()', init_ir)
-        self.assertIn('invoke void @"__cy_module_init"()', main_ir)
-        self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
-        self.assertIn('invoke void @"Box____init__"({i64}* @"case__g", i64 7', init_ir)
-        self.assertNotIn('invoke void @"Box____init__"({i64}* @"case__g", i64 7', main_ir)
+        normalized_init = self._normalize_ir_refs(init_ir)
+        normalized_main = self._normalize_ir_refs(main_ir)
+        self.assertFunctionDefinition(init_ir, "void", "__cy_module_init")
+        self.assertInstructionCall(main_ir, "invoke", "void", "__cy_module_init")
+        self.assertInstructionCall(main_ir, "invoke", "void", "__cy_module_fini")
+        self.assertRegex(normalized_init, r'invoke void @Box____init__\(ptr @case__g, i64 7')
+        self.assertNotRegex(normalized_main, r'invoke void @Box____init__\(ptr @case__g, i64 7')
         self.assertNotIn("__cy_legacy_exc_state", init_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         linked = link_support_into_module(ir)
@@ -659,20 +688,22 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         fini_ir = ir_function(ir, "__cy_module_fini")
-        self.assertIn('define void @"__cy_module_fini"()', fini_ir)
-        self.assertIn('invoke void @"__cy_module_fini"()', main_ir)
-        self.assertNotIn('call void @"Box____del__"({i64}* @"case__g")', main_ir)
-        self.assertIn('call void @"Box____del__"({i64}* @"case__g")', fini_ir)
+        normalized_main = self._normalize_ir_refs(main_ir)
+        normalized_fini = self._normalize_ir_refs(fini_ir)
+        self.assertFunctionDefinition(fini_ir, "void", "__cy_module_fini")
+        self.assertInstructionCall(main_ir, "invoke", "void", "__cy_module_fini")
+        self.assertNotRegex(normalized_main, r'call void @Box____del__\(ptr @case__g\)')
+        self.assertRegex(normalized_fini, r'call void @Box____del__\(ptr @case__g\)')
         self.assertNotIn("__cy_legacy_exc_state", fini_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         fini_match = re.search(
-            r'invoke void @"__cy_module_fini"\(\)\n\s+to label %"([^"]+)" unwind',
-            main_ir,
+            r'invoke void @__cy_module_fini\(\)\n\s+to label %([A-Za-z0-9_.]+) unwind',
+            normalized_main,
         )
         self.assertIsNotNone(fini_match)
         ret_label = f"{fini_match.group(1)}:"
-        self.assertIn(ret_label, main_ir)
-        ret_region = main_ir[main_ir.index(ret_label):]
+        self.assertIn(ret_label, normalized_main)
+        ret_region = normalized_main[normalized_main.index(ret_label):]
         self.assertIn("ret i64", ret_region)
 
     def test_module_global_class_value_rolls_back_on_later_initializer_exception(self):
@@ -695,13 +726,19 @@ class ClassAssignIntegrationTests(unittest.TestCase):
 
         init_ir = ir_function(ir, "__cy_module_init")
         cleanup_ir = ir_block(init_ir, "module_global_ctor_cleanup_landing_1")
-        self.assertIn('define void @"__cy_module_init"() personality', init_ir)
-        self.assertIn('invoke void @"Box____init__"({i64}* @"case__first", i64 1)', init_ir)
-        self.assertIn('invoke void @"Box____init__"({i64}* @"case__second", i64 2)', init_ir)
-        self.assertIn('call void @"Box____del__"({i64}* @"case__first")', cleanup_ir)
-        self.assertNotIn('call void @"Box____del__"({i64}* @"case__second")', cleanup_ir)
-        self.assertIn("resume {i8*, i32}", cleanup_ir)
-        self.assertNotIn('call void @"cy_panic_null_ref"()', cleanup_ir)
+        normalized_init = self._normalize_ir_refs(init_ir)
+        normalized_cleanup = re.split(
+            r"\n\n[A-Za-z0-9_.]+:\s+; preds =",
+            self._normalize_ir_refs(cleanup_ir),
+            maxsplit=1,
+        )[0]
+        self.assertRegex(normalized_init, r'define void @__cy_module_init\(\) personality')
+        self.assertRegex(normalized_init, r'invoke void @Box____init__\(ptr @case__first, i64 1\)')
+        self.assertRegex(normalized_init, r'invoke void @Box____init__\(ptr @case__second, i64 2\)')
+        self.assertRegex(normalized_cleanup, r'call void @Box____del__\(ptr @case__first\)')
+        self.assertNotRegex(normalized_cleanup, r'call void @Box____del__\(ptr @case__second\)')
+        self.assertRegex(normalized_cleanup, r"resume \{ (?:ptr|i8\*), i32 \}")
+        self.assertNotRegex(normalized_cleanup, r'call void @cy_panic_null_ref\(\)')
         self.assertNotIn("__cy_legacy_exc_state", init_ir)
 
 

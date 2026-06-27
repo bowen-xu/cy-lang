@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import sys
-
 from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
 from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
 from cyc.codegen.callable_storage_meta import tuple_child_callable_storage_metadata
-from cyc.hir.nodes import HirArrayType, HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType
+from cyc.hir.nodes import HirArrayType, HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirUrefType
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
@@ -99,7 +97,10 @@ class MemoryCodegenMixin:
         if self._is_llvm_value(src) and self._is_llvm_value(dst):
             if hasattr(dst, "type") and self._is_pointer_type(dst.type):
                 target_var = instr.rhs.value if instr.rhs.kind == "var" else None
-                src = self._coerce_store_value(src, dst.type.pointee, getattr(target_var, "type", None))
+                dst_pointee = dst.type.pointee
+                if isinstance(getattr(target_var, "type", None), (HirRefType, HirCrefType, HirUrefType)):
+                    dst_pointee = self._llvm_type_for_mir_var(target_var)
+                src = self._coerce_store_value(src, dst_pointee, getattr(target_var, "type", None))
                 lhs_var = instr.lhs.value if instr.lhs.kind == "var" else None
                 if isinstance(getattr(lhs_var, "type", None), HirFuncType):
                     clean_callable = (
@@ -148,6 +149,7 @@ class MemoryCodegenMixin:
                     )
                 elif (
                     isinstance(getattr(lhs_var, "type", None), HirArrayType)
+                    and not isinstance(getattr(target_var, "type", None), (HirRefType, HirCrefType, HirUrefType))
                     and not bool(getattr(lhs_var, "_address_value", False))
                     and not self._store_is_pointer_value(src, dst)
                 ):
@@ -162,6 +164,7 @@ class MemoryCodegenMixin:
                     )
                 elif (
                     isinstance(getattr(lhs_var, "type", None), HirTupleType)
+                    and not isinstance(getattr(target_var, "type", None), (HirRefType, HirCrefType, HirUrefType))
                     and not bool(getattr(lhs_var, "_address_value", False))
                     and not self._store_is_pointer_value(src, dst)
                 ):
@@ -390,8 +393,15 @@ class MemoryCodegenMixin:
         return tuple_value
 
     def _coerce_store_value(self, src, dst_pointee, dst_hir_type=None):
-        if self._is_pointer_type(src.type) and str(src.type.pointee) == str(dst_pointee):
+        if (
+            self._is_pointer_type(src.type)
+            and not self._is_pointer_type(dst_pointee)
+            and hasattr(src.type, "pointee")
+            and str(src.type.pointee) == str(dst_pointee)
+        ):
             src = self._load(src, name="agg_copy")
+        elif self._is_pointer_type(src.type) and (self._is_array_type(dst_pointee) or self._is_literal_struct_type(dst_pointee)):
+            src = self._load(self._bitcast(src, self._ptr_to(dst_pointee), name="agg_copy_ptr"), name="agg_copy")
         if self._is_int_type(src.type) and self._is_literal_struct_type(dst_pointee) and str(dst_pointee) == str(self._vref_type):
             src = self._null(self._vref_type)
         if self._is_int_type(dst_pointee) and self._is_pointer_type(src.type):
@@ -419,12 +429,34 @@ class MemoryCodegenMixin:
             self._trap_if_null(ptr, "null_ref_load")
         if self._is_alloca_value(ptr) or hasattr(ptr, "type") and self._is_pointer_type(ptr.type):
             result = self._load(ptr, name=instr.dest.name.strip("%"))
+            result = self._annotate_pointer_from_hir_type(result, instr.dest)
             self._mark_unsigned(result, instr.dest.type)
         elif hasattr(ptr, "type"):
             raise TypeError(f"Cannot load from non-pointer value {ptr} of type {ptr.type}")
         else:
             raise TypeError(f"Cannot load from operand without LLVM type: {ptr}")
         self._bind_mir_var(instr.dest, result)
+
+    def _annotate_pointer_from_hir_type(self, value, var):
+        """Reattach Cy pointee metadata to an opaque pointer value when MIR knows it."""
+
+        if not (hasattr(value, "type") and self._is_pointer_type(value.type)):
+            return value
+        if hasattr(value.type, "pointee"):
+            return value
+        hir_type = getattr(var, "type", None)
+        target_pointee = None
+        if isinstance(hir_type, (HirRefType, HirCrefType, HirUrefType)):
+            target_pointee = self._llvm_type(hir_type.inner)
+        elif isinstance(hir_type, (HirArrayType, HirTupleType)) or is_variant_family_type(hir_type):
+            target_pointee = self._llvm_type_for_mir_var(var)
+        if target_pointee is None:
+            return value
+        return self._bitcast(
+            value,
+            self._ptr_to(target_pointee),
+            name=f"{getattr(var, 'name', 'ptr').strip('%')}_typed",
+        )
 
     def _emit_ptr_add(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)
@@ -492,6 +524,7 @@ class MemoryCodegenMixin:
 
     def _emit_gep(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)
+        ptr = self._annotate_pointer_from_hir_type(ptr, getattr(instr.lhs, "value", None))
         idx_value = instr.rhs.value if instr.rhs else 0
         if instr.rhs and instr.rhs.kind == "var":
             idx = self._get_operand(instr.rhs)
@@ -499,14 +532,8 @@ class MemoryCodegenMixin:
                 idx = self._coerce_value_to_type(idx, self._int32)
         else:
             idx = self._const_i32(idx_value)
-        try:
-            result = self._gep(ptr, [self._const_i32(0), idx], name=instr.dest.name.strip("%"))
-            self._bind_mir_var(instr.dest, result)
-        except Exception:
-            print(f"GEP ERROR: ptr={ptr}, ptr.type={ptr.type if hasattr(ptr,'type') else 'N/A'}", file=sys.stderr)
-            print(f"  lhs={instr.lhs}", file=sys.stderr)
-            print(f"  cache keys: {list(self._var_cache.keys())}", file=sys.stderr)
-            raise
+        result = self._gep(ptr, [self._const_i32(0), idx], name=instr.dest.name.strip("%"))
+        self._bind_mir_var(instr.dest, result)
 
     def _emit_class_base_addr(self, instr) -> None:
         ptr = self._get_operand(instr.lhs)

@@ -85,6 +85,7 @@ _IMPLEMENTED_METHODS = frozenset({
     "function_arg_types",
     "function_args",
     "function_return_type",
+    "function_add_attribute",
     "function_set_personality",
     "function_type",
     "function_type_arg_types",
@@ -106,6 +107,9 @@ _IMPLEMENTED_METHODS = frozenset({
 })
 
 
+_UNKNOWN_CONSTANT_VALUE = object()
+
+
 class NativeIRProviderNotImplementedError(NotImplementedError):
     """Raised when the native provider skeleton receives an unimplemented call."""
 
@@ -115,7 +119,7 @@ class _NativeIRCatchClause:
     value: object
 
 
-@dataclass(frozen=True, eq=False)
+@dataclass(eq=False)
 class _NativeIRHandle:
     ptr: int
     kind: str
@@ -124,12 +128,31 @@ class _NativeIRHandle:
     supports_add_incoming: bool = False
     supports_add_clause: bool = False
     supports_add_case: bool = False
+    constant: object = field(default=_UNKNOWN_CONSTANT_VALUE, repr=False, compare=False)
 
     def __eq__(self, other) -> bool:
         return isinstance(other, _NativeIRHandle) and self.kind == other.kind and self.ptr == other.ptr
 
     def __hash__(self) -> int:
         return hash((self.kind, self.ptr))
+
+    @property
+    def name(self) -> str:
+        if self.owner is None:
+            raise AttributeError("native Cy IR handle is detached from its provider")
+        return self.owner._value_name(self)
+
+    @name.setter
+    def name(self, value: str) -> None:
+        if self.owner is None:
+            raise AttributeError("native Cy IR handle is detached from its provider")
+        self.owner._value_set_name(self, value)
+
+    @property
+    def is_declaration(self) -> bool:
+        if self.owner is None:
+            raise AttributeError("native Cy IR handle is detached from its provider")
+        return self.owner._function_is_declaration(self)
 
     @property
     def type(self):
@@ -154,6 +177,33 @@ class _NativeIRHandle:
                 raise AttributeError("native Cy IR type does not carry pointee metadata") from exc
             raise
 
+    @property
+    def elements(self):
+        if self.owner is None:
+            raise AttributeError("native Cy IR handle is detached from its provider")
+        try:
+            return self.owner._type_elements(self)
+        except RuntimeError as exc:
+            if "does not have elements" in str(exc):
+                raise AttributeError("native Cy IR type does not have elements") from exc
+            raise
+
+    @property
+    def element(self):
+        elements = self.elements
+        if not elements:
+            raise AttributeError("native Cy IR type does not have an element type")
+        return elements[0]
+
+    @property
+    def count(self) -> int:
+        return len(self.elements)
+
+    def _builder_binary(self, method_name: str, lhs, rhs, *, name: str = ""):
+        if self.owner is None:
+            raise AttributeError("native Cy IR builder handle is detached from its provider")
+        return getattr(self.owner, method_name)(self, lhs, rhs, name=name)
+
     def add_incoming(self, value, block) -> None:
         if not self.supports_add_incoming or self.owner is None:
             raise AttributeError("native Cy IR handle does not support add_incoming")
@@ -168,6 +218,47 @@ class _NativeIRHandle:
         if not self.supports_add_case or self.owner is None:
             raise AttributeError("native Cy IR handle does not support add_case")
         self.owner._switch_add_case(self, value, block)
+
+
+_BUILDER_BINARY_METHODS = {
+    "add": "builder_add",
+    "sub": "builder_sub",
+    "mul": "builder_mul",
+    "fadd": "builder_fadd",
+    "fsub": "builder_fsub",
+    "fmul": "builder_fmul",
+    "fdiv": "builder_fdiv",
+    "sdiv": "builder_sdiv",
+    "udiv": "builder_udiv",
+    "srem": "builder_srem",
+    "urem": "builder_urem",
+    "and_": "builder_and_",
+    "or_": "builder_or_",
+    "xor": "builder_xor",
+    "shl": "builder_shl",
+    "lshr": "builder_lshr",
+    "ashr": "builder_ashr",
+}
+
+
+def _make_builder_binary_method(provider_method_name: str):
+    def method(self, lhs, rhs, *, name: str = ""):
+        return self._builder_binary(provider_method_name, lhs, rhs, name=name)
+
+    return method
+
+
+for _method_name, _provider_method_name in _BUILDER_BINARY_METHODS.items():
+    setattr(_NativeIRHandle, _method_name, _make_builder_binary_method(_provider_method_name))
+
+
+def _builder_not(self, value, *, name: str = ""):
+    if self.owner is None:
+        raise AttributeError("native Cy IR builder handle is detached from its provider")
+    return self.owner.builder_not_(self, value, name=name)
+
+
+setattr(_NativeIRHandle, "not_", _builder_not)
 
 
 def native_ir_builder_probe_report() -> dict[str, object]:
@@ -250,6 +341,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
         supports_add_incoming: bool = False,
         supports_add_clause: bool = False,
         supports_add_case: bool = False,
+        constant: object = _UNKNOWN_CONSTANT_VALUE,
     ):
         self._require_open()
         value = ptr.value if isinstance(ptr, ctypes.c_void_p) else int(ptr)
@@ -263,6 +355,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             supports_add_incoming=supports_add_incoming,
             supports_add_clause=supports_add_clause,
             supports_add_case=supports_add_case,
+            constant=constant,
         )
         self._handles.append(handle)
         return handle
@@ -276,12 +369,15 @@ class NativeIRProviderSkeleton(IRBackendProvider):
         supports_add_incoming: bool = False,
         supports_add_clause: bool = False,
         supports_add_case: bool = False,
+        constant: object = _UNKNOWN_CONSTANT_VALUE,
     ):
         self._require_open()
         error = self._error_out()
         ptr = function(*args, ctypes.byref(error))
         if not ptr:
             raise RuntimeError(self._take_error_message(error))
+        if class_names is None:
+            class_names = self._type_class_names(ptr) if kind == "type" else self._value_class_names(ptr)
         return self._track(
             ptr,
             kind,
@@ -289,6 +385,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             supports_add_incoming=supports_add_incoming,
             supports_add_clause=supports_add_clause,
             supports_add_case=supports_add_case,
+            constant=constant,
         )
 
     def _value_class_names(self, ptr) -> tuple[str, ...]:
@@ -338,6 +435,19 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             raise RuntimeError(self._take_error_message(error))
         return self._track(ptr, "type", self._type_class_names(ptr))
 
+    def _value_name(self, value) -> str:
+        return self._take_string_result(self._native.lljit_cy_ir_value_name(ctypes.c_void_p(value.ptr)))
+
+    def _value_set_name(self, value, name: str) -> None:
+        self._call_status(
+            self._native.lljit_cy_ir_value_set_name,
+            ctypes.c_void_p(value.ptr),
+            str(name).encode("utf-8"),
+        )
+
+    def _function_is_declaration(self, value) -> bool:
+        return bool(self._native.lljit_cy_ir_function_is_declaration(ctypes.c_void_p(value.ptr)))
+
     def _type_int_width(self, typ) -> int:
         return self._take_u64_result(self._native.lljit_cy_ir_type_int_width(ctypes.c_void_p(typ.ptr)))
 
@@ -351,6 +461,21 @@ class NativeIRProviderSkeleton(IRBackendProvider):
         if not ptr:
             raise RuntimeError(self._take_error_message(error))
         return self._track(ptr, "type", self._type_class_names(ptr))
+
+    def _type_elements(self, typ):
+        count = self._take_u64_result(
+            self._native.lljit_cy_ir_type_element_count(ctypes.c_void_p(typ.ptr))
+        )
+        return tuple(
+            self._call_handle(
+                self._native.lljit_cy_ir_type_element_type,
+                ctypes.c_void_p(typ.ptr),
+                index,
+                kind="type",
+                class_names=None,
+            )
+            for index in range(count)
+        )
 
     def _call_status(self, function, *args) -> None:
         self._require_open()
@@ -466,7 +591,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
                 ctypes.c_void_p(function_type.ptr),
                 index,
                 kind="type",
-                class_names=("Type",),
+                class_names=None,
             )
             for index in range(count)
         )
@@ -476,7 +601,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             self._native.lljit_cy_ir_function_type_return_type,
             ctypes.c_void_p(function_type.ptr),
             kind="type",
-            class_names=("Type",),
+            class_names=None,
         )
 
     def module(self, name: str):
@@ -533,6 +658,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
                 ctypes.c_void_p(typ.ptr),
                 kind="value",
                 class_names=("Constant", "Value"),
+                constant=None,
             )
         if isinstance(value, float):
             return self._call_handle(
@@ -542,6 +668,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
                 float(value),
                 kind="value",
                 class_names=("Constant", "Value"),
+                constant=value,
             )
         if isinstance(value, (bytes, bytearray)):
             payload = bytes(value)
@@ -553,6 +680,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
                 len(payload),
                 kind="value",
                 class_names=("Constant", "Value"),
+                constant=payload,
             )
         if isinstance(value, (list, tuple)):
             elements = tuple(value)
@@ -568,6 +696,33 @@ class NativeIRProviderSkeleton(IRBackendProvider):
                 len(elements),
                 kind="value",
                 class_names=("Constant", "Value"),
+                constant=elements,
+            )
+        if isinstance(value, int) and value == 0 and (
+            self.is_backend_instance(typ, "ArrayType")
+            or self.is_backend_instance(typ, "LiteralStructType")
+            or self.is_backend_instance(typ, "PointerType")
+        ):
+            return self._call_handle(
+                self._native.lljit_cy_ir_const_null,
+                ctypes.c_void_p(self._context),
+                ctypes.c_void_p(typ.ptr),
+                kind="value",
+                class_names=("Constant", "Value"),
+                constant=None,
+            )
+        if isinstance(value, int) and (
+            self.is_backend_instance(typ, "FloatType")
+            or self.is_backend_instance(typ, "DoubleType")
+        ):
+            return self._call_handle(
+                self._native.lljit_cy_ir_const_float,
+                ctypes.c_void_p(self._context),
+                ctypes.c_void_p(typ.ptr),
+                float(value),
+                kind="value",
+                class_names=("Constant", "Value"),
+                constant=float(value),
             )
         if not isinstance(value, int):
             raise NativeIRProviderNotImplementedError(
@@ -580,6 +735,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             int(value),
             kind="value",
             class_names=("Constant", "Value"),
+            constant=int(value),
         )
 
     def bitcast_value(self, value, target_type):
@@ -640,7 +796,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
                 ctypes.c_void_p(function.ptr),
                 index,
                 kind="type",
-                class_names=("Type",),
+                class_names=None,
             )
             for index in range(count)
         )
@@ -650,7 +806,7 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             self._native.lljit_cy_ir_function_return_type,
             ctypes.c_void_p(function.ptr),
             kind="type",
-            class_names=("Type",),
+            class_names=None,
         )
 
     def function_set_personality(self, function, personality) -> None:
@@ -658,6 +814,13 @@ class NativeIRProviderSkeleton(IRBackendProvider):
             self._native.lljit_cy_ir_function_set_personality,
             ctypes.c_void_p(function.ptr),
             ctypes.c_void_p(personality.ptr),
+        )
+
+    def function_add_attribute(self, function, attribute: str) -> None:
+        self._call_status(
+            self._native.lljit_cy_ir_function_add_attribute,
+            ctypes.c_void_p(function.ptr),
+            str(attribute).encode("utf-8"),
         )
 
     def global_variable(self, module, typ, name: str):

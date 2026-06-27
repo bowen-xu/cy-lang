@@ -97,6 +97,7 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         fn = self._current_function()
         load_block = self._append_basic_block(fn, "vref_match_type_load")
         done_block = self._append_basic_block(fn, "vref_match_type_done")
+        current = self._current_block()
         self._cbranch(has_ref, load_block, done_block)
 
         self._position_at_end(load_block)
@@ -200,6 +201,11 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         vtable_ptr_type = self._ptr_to(self._vtable_type)
         entry_ptr_global, count_global = self._ensure_vref_witness_lookup_globals()
         entries = self._load(entry_ptr_global, name="vref_witness_lookup_entries")
+        entries = self._bitcast(
+            entries,
+            self._ptr_to(self._vref_witness_lookup_entry_type),
+            name="vref_witness_lookup_entries_typed",
+        )
         entry_count = self._load(count_global, name="vref_witness_lookup_count")
         result_slot = self._alloca(vtable_ptr_type, name="vref_witness_lookup_result")
         self._store(self._null(vtable_ptr_type), result_slot)
@@ -340,8 +346,10 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
             self._mark_unsigned(result, instr.dest.type)
 
     def _vref_table_slots(self, vtable_ptr, *, clean: bool, name: str):
+        vtable_ptr = self._bitcast(vtable_ptr, self._ptr_to(self._vtable_type), name=f"{name}_table_ptr")
         vtable = self._load(vtable_ptr, name="vtable")
-        return self._extract_value(vtable, 1 if clean else 0, name=name)
+        slots = self._extract_value(vtable, 1 if clean else 0, name=name)
+        return self._bitcast(slots, self._ptr_to(self._vfn_ptr_type), name=f"{name}_ptr")
 
     def _vref_table_type_id(self, vtable, *, name: str):
         return self._extract_value(vtable, 3, name=name)

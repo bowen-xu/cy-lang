@@ -51,6 +51,94 @@ class NativeIRProviderTests(unittest.TestCase):
 
         self.assertIn('@answer = internal constant i64 42', ir)
 
+    def test_native_provider_load_preserves_nested_pointer_metadata(self):
+        provider = self._create_native_provider()
+        try:
+            i64 = provider.int_type(64)
+            i64_ptr = provider.pointer_type(i64)
+            fn_type = provider.function_type(i64, [])
+            module = provider.module("native_provider_nested_pointer")
+            function = provider.function(module, fn_type, "nested_pointer")
+            entry = provider.append_basic_block(function, "entry")
+            builder = provider.builder_at(entry)
+            slot = provider.builder_alloca(builder, i64_ptr, name="slot")
+            null_ptr = provider.constant(i64_ptr, None)
+            provider.builder_store(builder, null_ptr, slot)
+            loaded = provider.builder_load(builder, slot, name="loaded")
+            self.assertTrue(provider.is_backend_instance(loaded.type.pointee, "IntType"))
+            self.assertEqual(loaded.type.pointee.width, 64)
+            provider.builder_return(builder, provider.constant(i64, 42))
+            ir = provider.module_ir(module)
+        finally:
+            provider.close()
+
+        self.assertIn("%loaded = load ptr, ptr %slot", ir)
+
+    def test_native_provider_gep_into_pointer_field_preserves_loaded_pointee_metadata(self):
+        provider = self._create_native_provider()
+        try:
+            i64 = provider.int_type(64)
+            tuple_type = provider.literal_struct_type([i64, i64, i64])
+            tuple_ptr = provider.pointer_type(tuple_type)
+            iterator_storage = provider.literal_struct_type([tuple_ptr, i64])
+            fn_type = provider.function_type(i64, [])
+            module = provider.module("native_provider_pointer_field_gep_metadata")
+            function = provider.function(module, fn_type, "main")
+            entry = provider.append_basic_block(function, "entry")
+            builder = provider.builder_at(entry)
+
+            storage = provider.builder_alloca(builder, iterator_storage, name="iter")
+            tuple_slot = provider.builder_gep(
+                builder,
+                storage,
+                [provider.constant(provider.int_type(32), 0), provider.constant(provider.int_type(32), 0)],
+                name="tuple_slot",
+            )
+            loaded_tuple = provider.builder_load(builder, tuple_slot, name="loaded_tuple")
+            first_item = provider.builder_gep(
+                builder,
+                loaded_tuple,
+                [provider.constant(provider.int_type(32), 0), provider.constant(provider.int_type(32), 0)],
+                name="first_item",
+            )
+            provider.builder_store(builder, provider.constant(i64, 42), first_item)
+            provider.builder_return(builder, provider.constant(i64, 0))
+            ir = provider.module_ir(module)
+        finally:
+            provider.close()
+
+        self.assertIn("%tuple_slot = getelementptr { ptr, i64 }, ptr %iter, i32 0, i32 0", ir)
+        self.assertIn("%loaded_tuple = load ptr, ptr %tuple_slot", ir)
+        self.assertIn("%first_item = getelementptr { i64, i64, i64 }, ptr %loaded_tuple, i32 0, i32 0", ir)
+
+    def test_native_provider_function_arg_aggregate_preserves_pointer_element_metadata(self):
+        provider = self._create_native_provider()
+        try:
+            i8 = provider.int_type(8)
+            i64 = provider.int_type(64)
+            erased_ptr = provider.pointer_type(i8)
+            erased_fn_ptr = provider.pointer_type(erased_ptr)
+            vtable_type = provider.literal_struct_type([erased_fn_ptr, erased_fn_ptr, i64, i64])
+            vref_type = provider.literal_struct_type([erased_ptr, provider.pointer_type(vtable_type)])
+            fn_type = provider.function_type(i64, [vref_type])
+            module = provider.module("native_provider_vref_arg_metadata")
+            function = provider.function(module, fn_type, "read_type_id")
+            (vref_value,) = provider.function_args(function)
+            entry = provider.append_basic_block(function, "entry")
+            builder = provider.builder_at(entry)
+
+            vtable_ptr = provider.builder_extract_value(builder, vref_value, 1, name="vtable_ptr")
+            vtable = provider.builder_load(builder, vtable_ptr, name="vtable")
+            type_id = provider.builder_extract_value(builder, vtable, 3, name="type_id")
+            provider.builder_return(builder, type_id)
+            ir = provider.module_ir(module)
+        finally:
+            provider.close()
+
+        self.assertIn("%vtable_ptr = extractvalue { ptr, ptr } %0, 1", ir)
+        self.assertIn("%vtable = load { ptr, ptr, i64, i64 }, ptr %vtable_ptr", ir)
+        self.assertIn("ret i64 %type_id", ir)
+
     def test_native_provider_function_metadata_and_global_lookup(self):
         provider = self._create_native_provider()
         try:
@@ -61,6 +149,10 @@ class NativeIRProviderTests(unittest.TestCase):
             function = provider.function(module, fn_type, "takes_args")
             global_value = provider.global_variable(module, i64, "answer")
 
+            self.assertTrue(function.is_declaration)
+            self.assertEqual(function.name, "takes_args")
+            function.name = "renamed_takes_args"
+            self.assertEqual(function.name, "renamed_takes_args")
             self.assertTrue(provider.is_backend_instance(i64, "IntType"))
             self.assertTrue(provider.is_backend_instance(ptr, "PointerType"))
             self.assertTrue(provider.is_backend_instance(fn_type, "FunctionType"))
@@ -73,9 +165,31 @@ class NativeIRProviderTests(unittest.TestCase):
             self.assertTrue(provider.is_backend_instance(provider.function_return_type(function), "Type"))
             self.assertIsNotNone(provider.find_global(module, "answer"))
             self.assertIsNone(provider.find_global(module, "missing"))
-            self.assertTrue(provider.is_backend_instance(provider.get_global(module, "takes_args"), "Value"))
+            self.assertTrue(provider.is_backend_instance(provider.get_global(module, "renamed_takes_args"), "Value"))
         finally:
             provider.close()
+
+    def test_native_provider_function_attributes_slice(self):
+        provider = self._create_native_provider()
+        try:
+            i64 = provider.int_type(64)
+            fn_type = provider.function_type(i64, [])
+            module = provider.module("native_provider_function_attributes")
+            function = provider.function(module, fn_type, "attr_main")
+            provider.function_add_attribute(function, "alwaysinline")
+            provider.function_add_attribute(function, "nounwind")
+            provider.function_add_attribute(function, "readnone")
+            entry = provider.append_basic_block(function, "entry")
+            builder = provider.builder_at(entry)
+            provider.builder_return(builder, provider.constant(i64, 42))
+            ir = provider.module_ir(module)
+        finally:
+            provider.close()
+
+        self.assertIn("define i64 @attr_main()", ir)
+        self.assertIn("alwaysinline", ir)
+        self.assertIn("nounwind", ir)
+        self.assertIn("readnone", ir)
 
     def test_native_provider_builder_arithmetic_and_bitwise_slice(self):
         provider = self._create_native_provider()
@@ -140,6 +254,38 @@ class NativeIRProviderTests(unittest.TestCase):
         self.assertIn("%shifted_arithmetic = ashr i64 %shifted_logical, %1", ir)
         self.assertIn("%inverted = xor i64 %shifted_arithmetic, -1", ir)
         self.assertIn("%result = xor i64 %inverted, %unsigned_rem", ir)
+
+    def test_native_provider_builder_handle_exposes_llvmlite_style_arithmetic_methods(self):
+        provider = self._create_native_provider()
+        try:
+            i64 = provider.int_type(64)
+            fn_type = provider.function_type(i64, [i64, i64])
+            module = provider.module("native_provider_builder_methods")
+            function = provider.function(module, fn_type, "builder_methods")
+            lhs, rhs = provider.function_args(function)
+            entry = provider.append_basic_block(function, "entry")
+            builder = provider.builder_at(entry)
+
+            added = builder.add(lhs, rhs, name="added")
+            masked = builder.and_(added, rhs, name="masked")
+            provider.builder_return(builder, masked)
+            ir = provider.module_ir(module)
+        finally:
+            provider.close()
+
+        self.assertIn("%added = add i64", ir)
+        self.assertIn("%masked = and i64", ir)
+
+    def test_native_provider_array_type_exposes_element_and_count(self):
+        provider = self._create_native_provider()
+        try:
+            i64 = provider.int_type(64)
+            i64_array = provider.array_type(i64, 4)
+            self.assertEqual(i64_array.count, 4)
+            self.assertTrue(provider.is_backend_instance(i64_array.element, "IntType"))
+            self.assertEqual(i64_array.element.width, 64)
+        finally:
+            provider.close()
 
     def test_native_provider_branch_and_return_void_slice(self):
         provider = self._create_native_provider()
@@ -452,6 +598,38 @@ class NativeIRProviderTests(unittest.TestCase):
         self.assertIn("store i64 42, ptr %elem", ir)
         self.assertIn("%loaded = load i64, ptr %elem", ir)
 
+    def test_native_provider_pointer_to_aggregate_bitcast_reannotates_pointee_metadata(self):
+        provider = self._create_native_provider()
+        try:
+            i32 = provider.int_type(32)
+            i64 = provider.int_type(64)
+            struct_type = provider.literal_struct_type([i64])
+            fn_type = provider.function_type(i64, [])
+            module = provider.module("native_provider_pointer_reannotation")
+            function = provider.function(module, fn_type, "pointer_reannotation")
+            entry = provider.append_basic_block(function, "entry")
+            builder = provider.builder_at(entry)
+
+            slot = provider.builder_alloca(builder, struct_type, name="slot")
+            typed_slot = provider.builder_bitcast(builder, slot, struct_type, name="typed_slot")
+            self.assertTrue(provider.is_backend_instance(typed_slot.type.pointee, "LiteralStructType"))
+            field = provider.builder_gep(
+                builder,
+                typed_slot,
+                [provider.constant(i32, 0), provider.constant(i32, 0)],
+                name="field",
+            )
+            provider.builder_store(builder, provider.constant(i64, 42), field)
+            loaded = provider.builder_load(builder, field, name="loaded")
+            provider.builder_return(builder, loaded)
+            ir = provider.module_ir(module)
+        finally:
+            provider.close()
+
+        self.assertNotIn("bitcast ptr %slot to { i64 }", ir)
+        self.assertIn("%field = getelementptr { i64 }, ptr %slot, i32 0, i32 0", ir)
+        self.assertIn("ret i64 %loaded", ir)
+
     def test_native_provider_integer_comparison_and_cast_slice(self):
         provider = self._create_native_provider()
         try:
@@ -592,6 +770,27 @@ class NativeIRProviderTests(unittest.TestCase):
         self.assertIn("define i64 @add_two(i64 %0, i64 %1)", ir)
         self.assertIn("%result = call i64 @add_two(i64 40, i64 2)", ir)
         self.assertIn("ret i64 %result", ir)
+
+    def test_native_provider_function_arg_and_return_types_keep_specific_class_names(self):
+        provider = self._create_native_provider()
+        try:
+            i64 = provider.int_type(64)
+            i64_ptr = provider.pointer_type(i64)
+            fn_type = provider.function_type(i64, [i64, i64_ptr])
+            module = provider.module("native_provider_fn_type_metadata")
+            function = provider.function(module, fn_type, "uses_types")
+
+            self.assertTrue(provider.is_backend_instance(provider.function_type_return_type(fn_type), "IntType"))
+            arg_types = provider.function_type_arg_types(fn_type)
+            self.assertTrue(provider.is_backend_instance(arg_types[0], "IntType"))
+            self.assertTrue(provider.is_backend_instance(arg_types[1], "PointerType"))
+
+            self.assertTrue(provider.is_backend_instance(provider.function_return_type(function), "IntType"))
+            function_arg_types = provider.function_arg_types(function)
+            self.assertTrue(provider.is_backend_instance(function_arg_types[0], "IntType"))
+            self.assertTrue(provider.is_backend_instance(function_arg_types[1], "PointerType"))
+        finally:
+            provider.close()
 
     def test_native_provider_call_through_function_pointer_slice(self):
         provider = self._create_native_provider()

@@ -53,7 +53,8 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         if iterator_type is None:
             return
         iter_ptr = self._get_operand(instr.lhs)
-        if hasattr(iter_ptr, "type") and hasattr(iter_ptr.type, "pointee") and hasattr(iter_ptr.type.pointee, "pointee"):
+        lhs_var = instr.lhs.value if instr.lhs and instr.lhs.kind == "var" else None
+        if self._iterator_cleanup_operand_is_storage_slot(lhs_var, iter_ptr):
             iter_ptr = self._load(iter_ptr, name="iterator_cleanup_value")
         typed_iter = self._bitcast(iter_ptr, self._ptr_to(self._llvm_type(self._iterator_storage_type(iterator_type))), name="iterator_cleanup")
         owned = self._load_iterator_i64_slot(typed_iter, 2, "iterator_owned")
@@ -74,6 +75,26 @@ class ContainerCleanupCodegenMixin(ContainerSliceCleanupCodegenMixin):
         )
         self._branch(done)
         self._position_at_end(done)
+
+    def _iterator_cleanup_operand_is_storage_slot(self, lhs_var, iter_ptr) -> bool:
+        lhs_type = getattr(lhs_var, "type", None) if lhs_var is not None else None
+        if lhs_type is not None and any(
+            self._is_codegen_iterator_type(lhs_type, name)
+            for name in (
+                "list.iterator",
+                "dict.iterator",
+                "set.iterator",
+                "dict.values.iterator",
+                "dict.items.iterator",
+                "tuple.iterator",
+            )
+        ):
+            return True
+        return (
+            hasattr(iter_ptr, "type")
+            and hasattr(iter_ptr.type, "pointee")
+            and hasattr(iter_ptr.type.pointee, "pointee")
+        )
 
     def _load_iterator_container(self, iter_ptr):
         raw_ptr = self._load_iterator_raw_slot(iter_ptr, 0, "iterator_container")

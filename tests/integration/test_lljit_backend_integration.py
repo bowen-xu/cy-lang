@@ -733,6 +733,16 @@ def main() -> int64:
 
                 self.assertEqual(result, expected)
 
+    def test_lljit_backend_executes_repository_fibonacci(self):
+        self._require_lljit_backend(("run_ir", "link_ir_modules", "cy_support_runtime_symbols"))
+
+        result = self._execute_cy_file(
+            ROOT / "fibonacci.cy",
+            "lljit_repository_fibonacci",
+        )
+
+        self.assertEqual(result, 0)
+
     def test_default_backend_repeated_runs_do_not_collide(self):
         self._require_lljit_backend(("run_ir", "link_ir_modules", "cy_support_runtime_symbols"))
 

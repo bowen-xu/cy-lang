@@ -61,6 +61,7 @@ IR_FACTORY_METHOD_MIGRATION_TARGETS = MappingProxyType({
     "_fn_type": "llvm::FunctionType::get(return_type, arg_types, is_var_arg)",
     "_function_type_arg_types": "llvm::FunctionType::params() iteration",
     "_function_type_return_type": "llvm::FunctionType::getReturnType()",
+    "_function_add_attribute": "llvm::Function::addFnAttr(attribute)",
     "_function_set_personality": "llvm::Function::setPersonalityFn(personality_function)",
     "_function_args": "llvm::Function::args() iteration",
     "_function_arg_types": "llvm::Function::getFunctionType()->params() iteration",
@@ -154,6 +155,7 @@ IR_FACTORY_METHOD_MIGRATION_GROUPS = MappingProxyType({
     "_fn_type": "type",
     "_function_type_arg_types": "type",
     "_function_type_return_type": "type",
+    "_function_add_attribute": "module_function",
     "_function_set_personality": "module_function",
     "_function_args": "module_function",
     "_function_arg_types": "module_function",
@@ -293,6 +295,9 @@ class LLVMIRModuleFactoryMixin:
             return False
         setter(function, personality)
         return True
+
+    def _function_add_attribute(self, function, attribute: str) -> None:
+        self._get_ir_backend().function_add_attribute(function, attribute)
 
     def _set_linkage(self, value, linkage: str) -> None:
         self._get_ir_backend().set_linkage(value, linkage)

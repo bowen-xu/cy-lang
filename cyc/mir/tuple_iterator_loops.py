@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirFuncType, HirPrimitiveType, HirType, PrimitiveKind
+from cyc.hir.nodes import HirFor, HirFuncType, HirPrimitiveType, HirRefType, HirType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -256,7 +256,7 @@ class TupleIteratorLoweringMixin:
 
     def _tuple_iterator_tuple_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
         slot = self._current_func.new_var("tuple_iter_tuple_slot")
-        slot.type = self._tuple_iterator_tuple_type(iterator_type)
+        slot.type = HirRefType(inner=self._tuple_iterator_tuple_type(iterator_type))
         self._copy_callable_storage_abi(slot, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,

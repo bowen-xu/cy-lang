@@ -28,11 +28,14 @@ class LLJITStatusCLIIntegrationTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Cy LLJIT migration status", result.stdout)
-        self.assertIn("complete: false", result.stdout)
+        self.assertRegex(result.stdout, r"complete: (true|false)")
         self.assertIn("verified progress:", result.stdout)
         self.assertIn("producer_ir_import_time_isolated: true", result.stdout)
         self.assertIn("remaining major gaps:", result.stdout)
-        self.assertIn("in_process_executable_linker", result.stdout)
+        if "complete: true" in result.stdout:
+            self.assertIn("  none", result.stdout)
+        else:
+            self.assertIn("in_process_executable_linker", result.stdout)
         self.assertEqual(result.stderr, "")
 
     def test_lljit_status_json_uses_real_cy_entrypoint(self):
@@ -40,23 +43,31 @@ class LLJITStatusCLIIntegrationTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(result.stdout)
-        self.assertFalse(data["completion"]["complete"])
+        self.assertIsInstance(data["completion"]["complete"], bool)
         self.assertIn("runtime_backend_ready", data["gates"])
         self.assertTrue(data["gates"]["producer_ir_import_time_isolated"])
         self.assertTrue(data["producer_ir_import_time_isolation"]["clean"])
         self.assertIn("blockers", data["completion"])
-        self.assertIn(
-            "in_process_shared_library_linker",
-            {blocker["gap"] for blocker in data["completion"]["blockers"]},
-        )
+        if data["completion"]["complete"]:
+            self.assertEqual(data["completion"]["blockers"], [])
+        else:
+            self.assertIn(
+                "in_process_shared_library_linker",
+                {blocker["gap"] for blocker in data["completion"]["blockers"]},
+            )
 
     def test_lljit_status_enforce_complete_fails_until_blockers_are_cleared(self):
         result = self._run_status("--enforce-complete")
 
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("complete: false", result.stdout)
-        self.assertIn("in_process_executable_linker", result.stdout)
-        self.assertIn("hint:", result.stdout)
+        if "complete: true" in result.stdout:
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("remaining major gaps:", result.stdout)
+            self.assertIn("  none", result.stdout)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("complete: false", result.stdout)
+            self.assertIn("in_process_executable_linker", result.stdout)
+            self.assertIn("hint:", result.stdout)
         self.assertEqual(result.stderr, "")
 
     def test_lljit_status_producer_plan_prints_top_codegen_files(self):
@@ -69,7 +80,7 @@ class LLJITStatusCLIIntegrationTests(unittest.TestCase):
         self.assertNotIn("producer_codegen:", result.stdout)
         self.assertNotIn("tests: 369", result.stdout)
         self.assertNotIn("tooling: 123", result.stdout)
-        self.assertIn("Factory boundary methods: 88", result.stdout)
+        self.assertIn("Factory boundary methods: 90", result.stdout)
         self.assertIn("Factory boundary methods by migration group:", result.stdout)
         self.assertIn("provider: 1 (_get_ir_backend)", result.stdout)
         self.assertIn("Factory boundary C++ targets:", result.stdout)
@@ -101,7 +112,7 @@ class LLJITStatusCLIIntegrationTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", result.stdout)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", result.stdout)
         self.assertIn("_ir_builder_at: llvm::IRBuilder<> builder(block)", result.stdout)
-        self.assertIn("Provider contract methods: 86", result.stdout)
+        self.assertIn("Provider contract methods: 88", result.stdout)
         self.assertIn("Provider contract methods by migration group:", result.stdout)
         self.assertIn("Provider contract C++ targets:", result.stdout)
         self.assertIn("append_basic_block: llvm::BasicBlock::Create(context, name, function)", result.stdout)

@@ -123,6 +123,9 @@ class RecordingIRBackend:
     def function_set_personality(self, function, personality) -> None:
         self.calls.append(("function_set_personality", function, personality))
 
+    def function_add_attribute(self, function, attribute: str) -> None:
+        self.calls.append(("function_add_attribute", function, attribute))
+
     def set_linkage(self, value, linkage: str) -> None:
         self.calls.append(("set_linkage", value, linkage))
 
@@ -304,6 +307,10 @@ class RecordingIRBackend:
         self.calls.append(("block_is_terminated", block))
         return block == "done"
 
+    def block_is_empty(self, block) -> bool:
+        self.calls.append(("block_is_empty", block))
+        return block == "empty"
+
     def block_name(self, block) -> str:
         self.calls.append(("block_name", block))
         return f"{block}_name"
@@ -441,6 +448,7 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
         self.assertEqual(factory._function_arg_types("fn"), ("i64", "i8*"))
         self.assertEqual(factory._function_return_type("fn"), "i64")
         self.assertTrue(factory._function_set_personality("fn", "personality"))
+        self.assertIsNone(factory._function_add_attribute("fn", "alwaysinline"))
         self.assertIsNone(factory._set_linkage("glob", "internal"))
         self.assertIsNone(factory._set_global_constant("glob", True))
         self.assertIsNone(factory._set_initializer("glob", "zero"))
@@ -565,6 +573,7 @@ class LLVMIRFactoryProviderTests(unittest.TestCase):
         self.assertIn("function_arg_types", call_names)
         self.assertIn("function_return_type", call_names)
         self.assertIn("function_set_personality", call_names)
+        self.assertIn("function_add_attribute", call_names)
         self.assertIn("set_linkage", call_names)
         self.assertIn("set_global_constant", call_names)
         self.assertIn("set_initializer", call_names)

@@ -186,6 +186,24 @@ def _patched_capability_reports(*, runtime_available: bool, linker_available: bo
 
 
 class CyLLJITBackendAuditTests(unittest.TestCase):
+    def test_production_codegen_does_not_use_llvmlite_function_attribute_proxy(self):
+        root = Path(__file__).resolve().parents[2]
+        violations = []
+        for path in (root / "cyc" / "codegen").rglob("*.py"):
+            source = path.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                if not isinstance(node.func, ast.Attribute) or node.func.attr != "add":
+                    continue
+                owner = node.func.value
+                if not isinstance(owner, ast.Attribute) or owner.attr != "attributes":
+                    continue
+                violations.append((path.relative_to(root).as_posix(), node.lineno, source.splitlines()[node.lineno - 1].strip()))
+
+        self.assertEqual([], violations)
+
     def test_migration_status_reports_current_gates_and_major_gaps(self):
         root = Path(__file__).resolve().parents[2]
 
@@ -778,7 +796,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         targets = producer_ir_provider_migration_targets(root)
         groups = producer_ir_provider_migration_groups(root)
 
-        self.assertEqual(len(methods), 87)
+        self.assertEqual(len(methods), 88)
         self.assertIn("cache_key", methods)
         self.assertIn("builder_alloca", methods)
         self.assertIn("builder_load", methods)
@@ -1053,7 +1071,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertNotIn("producer_codegen:builder", data["by_scope_migration_group"])
         self.assertNotIn("producer_codegen:constant", data["by_scope_migration_group"])
         self.assertNotIn("producer_codegen:eh", data["by_scope_migration_group"])
-        self.assertEqual(len(data["factory_methods"]), 89)
+        self.assertEqual(len(data["factory_methods"]), 90)
         self.assertEqual(data["factory_method_migration_groups"]["_alloca"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_load"], "builder")
         self.assertEqual(data["factory_method_migration_groups"]["_store"], "builder")
@@ -1330,7 +1348,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             data["factory_method_migration_targets"]["_set_initializer"],
             "llvm::GlobalVariable::setInitializer(initializer)",
         )
-        self.assertEqual(len(data["provider_contract_methods"]), 87)
+        self.assertEqual(len(data["provider_contract_methods"]), 88)
         self.assertEqual(data["provider_contract_migration_groups"]["builder_alloca"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_load"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_store"], "builder")
@@ -1615,7 +1633,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertNotIn("type: 202", text)
         self.assertNotIn("tooling: 123", text)
         self.assertNotIn("tests: 369", text)
-        self.assertIn("Factory boundary methods: 89", text)
+        self.assertIn("Factory boundary methods: 90", text)
         self.assertIn("Factory boundary methods by migration group:", text)
         self.assertIn("provider: 1 (_get_ir_backend)", text)
         self.assertIn("_create_module", text)
@@ -1671,7 +1689,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", text)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", text)
         self.assertIn("_ir_builder_at: llvm::IRBuilder<> builder(block)", text)
-        self.assertIn("Provider contract methods: 87", text)
+        self.assertIn("Provider contract methods: 88", text)
         self.assertIn("provider: 1 (cache_key)", text)
         self.assertIn("Provider contract methods by migration group:", text)
         self.assertIn("Provider contract C++ targets:", text)
@@ -1790,7 +1808,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         output = stdout.getvalue()
         self.assertEqual(0, exit_code)
         self.assertIn("Producer IR shim migration plan:", output)
-        self.assertIn("Factory boundary methods: 89", output)
+        self.assertIn("Factory boundary methods: 90", output)
         self.assertIn("Factory boundary methods by migration group:", output)
         self.assertIn("provider: 1 (_get_ir_backend)", output)
         self.assertIn("Factory boundary C++ targets:", output)
@@ -1845,7 +1863,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", output)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", output)
         self.assertIn("_const: llvm::Constant / llvm::ConstantInt", output)
-        self.assertIn("Provider contract methods: 87", output)
+        self.assertIn("Provider contract methods: 88", output)
         self.assertIn("provider: 1 (cache_key)", output)
         self.assertIn("Provider contract methods by migration group:", output)
         self.assertIn("Provider contract C++ targets:", output)

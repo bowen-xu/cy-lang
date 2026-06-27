@@ -622,18 +622,21 @@ class CallCodegenMixin:
         if self._is_void_type(self._function_return_type(fn)):
             self._call(fn, args)
         else:
-            result = self._call(fn, args, name=instr.dest.name.strip("%"))
-            self._bind_mir_var(instr.dest, result)
-            if isinstance(getattr(instr.dest, "type", None), HirFuncType):
-                instr.dest._callable_env_owned = True
-            elif isinstance(getattr(instr.dest, "type", None), HirListType):
-                instr.dest._list_owned = True
-            elif isinstance(getattr(instr.dest, "type", None), HirDictType):
-                instr.dest._dict_owned = True
-            elif isinstance(getattr(instr.dest, "type", None), HirSetType):
-                instr.dest._set_owned = True
-            elif isinstance(getattr(instr.dest, "type", None), HirTupleType):
-                instr.dest._tuple_env_owned = True
+            dest = instr.dest
+            result = self._call(fn, args, name=dest.name.strip("%") if dest is not None else "")
+            if dest is None:
+                return
+            self._bind_mir_var(dest, result)
+            if isinstance(getattr(dest, "type", None), HirFuncType):
+                dest._callable_env_owned = True
+            elif isinstance(getattr(dest, "type", None), HirListType):
+                dest._list_owned = True
+            elif isinstance(getattr(dest, "type", None), HirDictType):
+                dest._dict_owned = True
+            elif isinstance(getattr(dest, "type", None), HirSetType):
+                dest._set_owned = True
+            elif isinstance(getattr(dest, "type", None), HirTupleType):
+                dest._tuple_env_owned = True
 
     def _call_arg_mixes_legacy_callable_value_with_clean_param(self, arg: MirVar, target_type) -> bool:
         hir_type = getattr(arg, "type", None)

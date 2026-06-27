@@ -10,16 +10,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, Opcode
 class FunctionCodegenMixin:
     """Declare LLVM functions and translate MIR blocks/terminators."""
 
-    def _declare_function(self, func: MirFunction):
-        """Declare LLVM function stub for forward references."""
-        is_method = bool(getattr(func, "is_method", False))
-        binds_receiver = bool(getattr(func, "binds_receiver", False))
-        struct_type = None
-        if is_method and binds_receiver:
-            cls_name = getattr(func.params[0], "type_hint", None) if func.params else None
-            cls_name = cls_name or func.name.split("__")[0]
-            struct_type = self._class_types.get(cls_name)
-
+    def _llvm_return_type_for_function(self, func: MirFunction):
         ret_type = self._void
         if func.return_type is not None:
             if getattr(func, "return_callable_abi", None) == "clean":
@@ -69,6 +60,19 @@ class FunctionCodegenMixin:
                 ret_type = self._llvm_type(func.return_type)
             if isinstance(func.return_type, HirUnresolvedType) and func.return_type.name in self._class_types:
                 ret_type = self._class_types[func.return_type.name]
+        return ret_type
+
+    def _declare_function(self, func: MirFunction):
+        """Declare LLVM function stub for forward references."""
+        is_method = bool(getattr(func, "is_method", False))
+        binds_receiver = bool(getattr(func, "binds_receiver", False))
+        struct_type = None
+        if is_method and binds_receiver:
+            cls_name = getattr(func.params[0], "type_hint", None) if func.params else None
+            cls_name = cls_name or func.name.split("__")[0]
+            struct_type = self._class_types.get(cls_name)
+
+        ret_type = self._llvm_return_type_for_function(func)
         if is_method and "init" in func.name.lower():
             ret_type = self._void
 
@@ -136,7 +140,7 @@ class FunctionCodegenMixin:
         llvm_func_type = self._fn_type(ret_type, param_types)
         llvm_func = self._create_function_from_type(func.name, llvm_func_type)
         for attr in sorted(getattr(func, "attributes", ())):
-            llvm_func.attributes.add(attr)
+            self._function_add_attribute(llvm_func, attr)
         self._func_cache[func.name] = llvm_func
 
     def _generate_function(self, func: MirFunction):
@@ -204,12 +208,18 @@ class FunctionCodegenMixin:
         if instr.opcode == Opcode.RET:
             val = self._get_operand(instr.lhs) if instr.lhs else None
             if val:
-                ret_type = self._function_return_type(self._current_function())
+                current_mir_function = getattr(self, "_current_mir_function", None)
+                mir_return_type = getattr(current_mir_function, "return_type", None)
+                ret_type = (
+                    self._llvm_return_type_for_function(current_mir_function)
+                    if current_mir_function is not None and mir_return_type is not None
+                    else self._function_return_type(self._current_function())
+                )
                 if val.type != ret_type:
                     val = self._coerce_value_to_type(
                         val,
                         ret_type,
-                        target_unsigned=self._is_unsigned_type(getattr(self._current_mir_function, "return_type", None)),
+                        target_unsigned=self._is_unsigned_type(mir_return_type),
                     )
                 self._ret(val, builder=builder)
             else:

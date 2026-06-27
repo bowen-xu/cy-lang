@@ -1131,6 +1131,11 @@ class VrefTableCodegenMixin(VrefWrapperCodegenMixin):
             name="type_object_result_layout_slot",
         )
         layout_ptr = self._load(layout_ptr_ptr, name="type_object_result_layout")
+        layout_ptr = self._bitcast(
+            layout_ptr,
+            entry_ptr_type,
+            name="type_object_result_layout_typed",
+        )
         actual_type_id_ptr = self._gep(
             layout_ptr,
             [self._const_i32(0), self._const_i32(1)],

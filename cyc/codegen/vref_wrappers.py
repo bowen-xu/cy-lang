@@ -621,7 +621,11 @@ class VrefWrapperCodegenMixin:
         return result
 
     def _constant_from_hir_expr(self, expr, target_type):
-        if isinstance(expr, HirLiteral):
+        if isinstance(expr, HirLiteral) or (
+            expr.__class__.__name__ == "HirLiteral"
+            and hasattr(expr, "kind")
+            and hasattr(expr, "value")
+        ):
             value = expr.value
             if expr.kind == "none":
                 value = 0

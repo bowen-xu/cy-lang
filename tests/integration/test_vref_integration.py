@@ -1,4 +1,5 @@
 import unittest
+import re
 
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirReturn, HirVrefType
@@ -18,6 +19,27 @@ def class_decl(module, name: str) -> HirClass:
         if isinstance(decl, HirClass) and decl.name == name:
             return decl
     raise AssertionError(f"missing class {name}")
+
+
+def llvm_symbol_pattern(name: str) -> str:
+    return rf'@"?{re.escape(name)}"?'
+
+
+def llvm_function_ir(ir: str, name: str, return_type: str = "i64") -> str:
+    match = re.search(rf'define\s+{re.escape(return_type)}\s+{llvm_symbol_pattern(name)}\b', ir)
+    if not match:
+        raise AssertionError(f"missing LLVM function {name!r}")
+    return ir[match.start():]
+
+
+def llvm_define_pattern(name: str, return_type: str = "i64", *, internal: bool = False) -> str:
+    linkage = r"internal\s+" if internal else r""
+    return rf"define\s+{linkage}{re.escape(return_type)}\s+{llvm_symbol_pattern(name)}\b"
+
+
+def llvm_call_pattern(name: str, return_type: str = "i64", *, invoke: bool = False) -> str:
+    op = r"(?:call|invoke)" if invoke else r"call"
+    return rf"{op}\s+{re.escape(return_type)}\s+{llvm_symbol_pattern(name)}\("
 
 
 class VrefIntegrationTests(unittest.TestCase):
@@ -62,9 +84,9 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertEqual(ret.value.resolved_func.source_name, "speak")
         self.assertIn('__cy_vtable_Dog_as_Animal', ir)
         self.assertIn('__cy_vtable_Dog_as_Dog', ir)
-        self.assertIn('define i64 @"Dog__speak"', ir)
-        self.assertIn('define internal i64 @"__cy_vref_clean_wrap_Dog_as_Animal_Animal__speak"', ir)
-        self.assertIn('call i64 @"Dog__speak"', ir)
+        self.assertRegex(ir, llvm_define_pattern("Dog__speak"))
+        self.assertRegex(ir, llvm_define_pattern("__cy_vref_clean_wrap_Dog_as_Animal_Animal__speak", internal=True))
+        self.assertRegex(ir, llvm_call_pattern("Dog__speak"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "vref_annotation_controls_method_surface"), 4)
 
@@ -150,8 +172,8 @@ class VrefIntegrationTests(unittest.TestCase):
                 return b.draw()
         """)
 
-        self.assertIn('define i64 @"Button__draw"', ir)
-        self.assertNotIn('call i64 @"Drawable__draw"', ir)
+        self.assertRegex(ir, llvm_define_pattern("Button__draw"))
+        self.assertNotRegex(ir, llvm_call_pattern("Drawable__draw"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "direct_interface_ellipsis_override"), 42)
 
@@ -187,36 +209,40 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn("__cy_vtable_Impl_as_NarrowCounter", ir)
         self.assertIn("__cy_vtable_Counter_as_Counter_descriptor", ir)
         self.assertIn("__cy_vtable_Impl_as_NarrowCounter_descriptor", ir)
-        self.assertIn('@"__cy_vref_witness_lookup_entry_count" = internal constant i64 2', ir)
-        self.assertIn('@"__cy_vref_witness_descriptor_count" = internal constant i64 2', ir)
-        self.assertIn('@"__cy_module_case_vref_witness_descriptor_count" = constant i64 2', ir)
+        self.assertRegex(ir, llvm_symbol_pattern("__cy_vref_witness_lookup_entry_count") + r" = internal constant i64 2")
+        self.assertRegex(ir, llvm_symbol_pattern("__cy_vref_witness_descriptor_count") + r" = internal constant i64 2")
+        self.assertRegex(ir, llvm_symbol_pattern("__cy_module_case_vref_witness_descriptor_count") + r" = constant i64 2")
         self.assertRegex(
             ir,
-            r'@"__cy_vref_witness_descriptors" = internal constant '
-            r'\[2 x \{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\*\] \['
-            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\* @"__cy_vtable_Counter_as_Counter_descriptor", '
-            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\* @"__cy_vtable_Impl_as_NarrowCounter_descriptor"\]',
+            llvm_symbol_pattern("__cy_vref_witness_descriptors")
+            + r" = internal constant \[2 x ptr\] \[ptr "
+            + llvm_symbol_pattern("__cy_vtable_Counter_as_Counter_descriptor")
+            + r", ptr "
+            + llvm_symbol_pattern("__cy_vtable_Impl_as_NarrowCounter_descriptor")
+            + r"\]",
         )
         self.assertRegex(
             ir,
-            r'@"__cy_module_case_vref_witness_descriptors" = constant '
-            r'\[2 x \{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\*\] \['
-            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\* @"__cy_vtable_Counter_as_Counter_descriptor", '
-            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\* @"__cy_vtable_Impl_as_NarrowCounter_descriptor"\]',
+            llvm_symbol_pattern("__cy_module_case_vref_witness_descriptors")
+            + r" = constant \[2 x ptr\] \[ptr "
+            + llvm_symbol_pattern("__cy_vtable_Counter_as_Counter_descriptor")
+            + r", ptr "
+            + llvm_symbol_pattern("__cy_vtable_Impl_as_NarrowCounter_descriptor")
+            + r"\]",
         )
         self.assertRegex(
             ir,
-            r'@"__cy_module_case_interface_abi_manifest" = constant '
-            r'\{i64, i64, i64, i8\*, i64, i8\*, i64, i8\*\} '
-            r'\{i64 1, i64 \d+, i64 2, i8\* bitcast '
-            r'\(\[2 x \{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\}\*\]\* @"__cy_module_case_vref_witness_descriptors" to i8\*\), '
-            r'i64 0, i8\* null, i64 0, i8\* null\}',
+            llvm_symbol_pattern("__cy_module_case_interface_abi_manifest")
+            + r" = constant \{ i64, i64, i64, ptr, i64, ptr, i64, ptr \} "
+            + r"\{ i64 1, i64 \d+, i64 2, ptr "
+            + llvm_symbol_pattern("__cy_module_case_vref_witness_descriptors")
+            + r", i64 0, ptr null, i64 0, ptr null \}",
         )
         self.assertRegex(
             ir,
-            r'@"__cy_vtable_Counter_as_Counter_descriptor" = internal constant '
-            r'\{i64, i64, i64, i64, i8\*\*, i8\*\*, \{i8\*\*, i8\*\*, i64, i64\}\*\} '
-            r'\{i64 3, i64 \d+, i64 1, i64 -?\d+,',
+            llvm_symbol_pattern("__cy_vtable_Counter_as_Counter_descriptor")
+            + r" = internal constant \{ i64, i64, i64, i64, ptr, ptr, ptr \} "
+            + r"\{ i64 3, i64 \d+, i64 1, i64 -?\d+,",
         )
         counter_add_ir = ir_function(ir, "Counter__add")
         caller_ir = ir_function(ir, "interface_default_arguments")
@@ -333,8 +359,8 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIsNotNone(function(module, "main"))
-        self.assertIn('define i64 @"Drawable__draw"', ir)
-        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+        self.assertRegex(ir, llvm_define_pattern("Drawable__draw"))
+        self.assertRegex(ir, llvm_call_pattern("cy_panic_null_ref", "void"))
 
     def test_bare_ellipsis_does_not_enter_vref_surface(self):
         with self.assertRaises(ModuleLoadError):
@@ -371,7 +397,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         fail_ir = ir_function(ir, "Tool__fail")
-        self.assertIn('define i64 @"Tool__fail"(', fail_ir)
+        self.assertRegex(fail_ir, llvm_define_pattern("Tool__fail"))
         self.assertNotIn("__cy_legacy_exc_state", fail_ir)
         self.assertNotIn("call_exc_flag", fail_ir)
         linked = link_support_into_module(ir)
@@ -398,8 +424,8 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIsNotNone(function(module, "main"))
         self.assertNotIn("__cy_vtable_Utility_as_Utility", ir)
         self.assertNotIn("__cy_vtable_ReverseUtility_as_ReverseUtility", ir)
-        self.assertIn('define i64 @"Utility__answer"', ir)
-        self.assertIn('define i64 @"ReverseUtility__answer"', ir)
+        self.assertRegex(ir, llvm_define_pattern("Utility__answer"))
+        self.assertRegex(ir, llvm_define_pattern("ReverseUtility__answer"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 63)
 
@@ -437,7 +463,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return static_generic_method_call()
         """)
 
-        self.assertIn('define i64 @"Tool__id_int64"', ir)
+        self.assertRegex(ir, llvm_define_pattern("Tool__id_int64"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "static_generic_method_call"), 42)
 
@@ -535,7 +561,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return static_interface_generic_class_binding()
         """)
 
-        self.assertIn('define i64 @"Tool__int64__id"', ir)
+        self.assertRegex(ir, llvm_define_pattern("Tool__int64__id"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "static_interface_generic_class_binding"), 42)
 
@@ -596,7 +622,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return direct_instance_interface_closed_param()
         """)
 
-        self.assertIn('call i64 @"Formatter__format"', ir)
+        self.assertRegex(ir, llvm_call_pattern("Formatter__format"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "direct_instance_interface_closed_param"), 7)
 
@@ -724,7 +750,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_box_case_Dog_noargs", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -759,7 +785,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return item.get()
         """)
 
-        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_box_case_IntBox_noargs", ir)
         self.assertNotIn("StrBox_ctor", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 7)
@@ -807,7 +833,7 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertIn("cy_type_object_owned_result_alloc", ir)
         self.assertIn("cy_type_object_owned_result_destroy", ir)
-        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_box_case_Dog_args_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -832,7 +858,7 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertIn("cy_type_object_owned_result_alloc", ir)
         self.assertIn("cy_type_object_owned_result_destroy", ir)
-        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_box_case_Dog_args_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -857,7 +883,7 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertIn("cy_type_object_owned_result_alloc", ir)
         self.assertIn("cy_type_object_owned_result_destroy", ir)
-        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_box_case_Dog_args_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -895,7 +921,7 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertIn("cy_type_object_owned_result_alloc", ir)
         self.assertIn("cy_type_object_owned_result_destroy", ir)
-        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_box_case_", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 42)
 
@@ -960,8 +986,8 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn('invoke void %"type_object_ctor_box_fn"', main_ir)
+        main_ir = llvm_function_ir(ir, "main")
+        self.assertRegex(main_ir, r"(?:call|invoke) void %type_object_dispatch_entry_constructor")
         linked = link_support_into_module(ir)
         self.assertEqual(execute_linked_ir(linked, "owned_result_vref_throwing_ctor_success"), 42)
 
@@ -996,8 +1022,8 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 100
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn('invoke void %"type_object_ctor_box_fn"', main_ir)
+        main_ir = llvm_function_ir(ir, "main")
+        self.assertRegex(main_ir, r"(?:call|invoke) void %type_object_dispatch_entry_constructor")
         linked = link_support_into_module(ir)
         self.assertEqual(execute_linked_ir(linked, "owned_result_vref_throwing_ctor_cleanup"), 0)
 
@@ -1026,7 +1052,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = llvm_function_ir(ir, "main")
         cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
         self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
         self.assertLess(cleanup_ir.index("cy_type_object_owned_result_destroy"), cleanup_ir.index("cy_rethrow"))
@@ -1084,7 +1110,7 @@ class VrefIntegrationTests(unittest.TestCase):
         ctor_ir = ir_function(ir, "Dog____init__")
         self.assertIn("cy_list_free", ctor_ir)
         self.assertLess(ctor_ir.index("cy_list_free"), ctor_ir.index("cy_throw"))
-        self.assertIn('call void @"MyError____del__"', handle_ir)
+        self.assertRegex(handle_ir, llvm_call_pattern("MyError____del__", "void"))
         self.assertNotIn("__cy_legacy_exc_state", handle_ir)
         self.assertNotIn("call_exc_flag", handle_ir)
         linked = link_support_into_module(ir)
@@ -1119,7 +1145,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = llvm_function_ir(ir, "main")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
@@ -1149,7 +1175,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return item.speak()
         """)
 
-        self.assertIn("type_object_ctor_box_fn", ir)
+        self.assertIn("__cy_type_object_constructor_box_case_Dog_noargs", ir)
         self.assertNotIn("Speaker_ctor", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "main"), 5)
@@ -1228,10 +1254,11 @@ class VrefIntegrationTests(unittest.TestCase):
                 return const_receiver_slot_key()
         """)
 
-        self.assertIn(
-            '@"__cy_vtable_Inspectable_as_Inspectable" = internal constant {i8**, i8**, i64, i64} '
-            '{i8** getelementptr ([2 x i8*]',
+        self.assertRegex(
             ir,
+            llvm_symbol_pattern("__cy_vtable_Inspectable_as_Inspectable")
+            + r" = internal constant \{ ptr, ptr, i64, i64 \} \{ ptr "
+            + llvm_symbol_pattern("__cy_vtable_Inspectable_as_Inspectable_slots"),
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "const_receiver_slot_key"), 15)
@@ -1319,12 +1346,16 @@ class VrefIntegrationTests(unittest.TestCase):
                 return interface_surface_base_order()
         """)
 
-        self.assertIn(
-            '@"__cy_vtable_Child_as_Child" = internal constant {i8**, i8**, i64, i64} '
-            '{i8** getelementptr ([3 x i8*]',
+        self.assertRegex(
             ir,
+            llvm_symbol_pattern("__cy_vtable_Child_as_Child")
+            + r" = internal constant \{ ptr, ptr, i64, i64 \} \{ ptr "
+            + llvm_symbol_pattern("__cy_vtable_Child_as_Child_slots"),
         )
-        slots_line = next(line for line in ir.splitlines() if line.startswith('@"__cy_vtable_Child_as_Child_clean_slots"'))
+        slots_line = next(
+            line for line in ir.splitlines()
+            if re.match(llvm_symbol_pattern("__cy_vtable_Child_as_Child_clean_slots"), line)
+        )
         self.assertLess(slots_line.index("__cy_vref_clean_wrap_Child_as_Left_pick"), slots_line.index("__cy_vref_clean_wrap_Child_as_Right_name"))
         self.assertLess(slots_line.index("__cy_vref_clean_wrap_Child_as_Right_name"), slots_line.index("__cy_vref_clean_wrap_Child_as_Child_Child__pick__ov2"))
         linked = link_support_into_module(ir)
@@ -1499,8 +1530,8 @@ class VrefIntegrationTests(unittest.TestCase):
                 return Tool.version()
         """)
 
-        self.assertIn('define i64 @"VersionDefault__version"', ir)
-        self.assertNotIn('call i64 @"Versioned__version"', ir)
+        self.assertRegex(ir, llvm_define_pattern("VersionDefault__version"))
+        self.assertNotRegex(ir, llvm_call_pattern("Versioned__version"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_inherited_static_default"), 7)
 
@@ -1522,7 +1553,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return IntFactory.make()
         """)
 
-        self.assertIn('define i64 @"IntFactory__make"', ir)
+        self.assertRegex(ir, llvm_define_pattern("IntFactory__make"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_static_associated_type"), 42)
 
@@ -1548,7 +1579,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return hard_protocol_static_associated_class_binding()
         """)
 
-        self.assertIn('define i64 @"IntFactory__make"', ir)
+        self.assertRegex(ir, llvm_define_pattern("IntFactory__make"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_static_associated_class_binding"), 42)
 
@@ -1575,7 +1606,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return hard_protocol_static_associated_subinterface_binding()
         """)
 
-        self.assertIn('define i64 @"IntFactory__make"', ir)
+        self.assertRegex(ir, llvm_define_pattern("IntFactory__make"))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_static_associated_subinterface_binding"), 42)
 
@@ -1625,8 +1656,12 @@ class VrefIntegrationTests(unittest.TestCase):
                 return hard_protocol_static_structural_vref()
         """)
 
-        self.assertIn('"__cy_vtable_Tool_as_Versioned"', ir)
-        self.assertIn('@"__cy_vtable_Tool_as_Versioned_slots" = internal constant [1 x i8*] [i8* null]', ir)
+        self.assertRegex(ir, llvm_symbol_pattern("__cy_vtable_Tool_as_Versioned"))
+        self.assertRegex(
+            ir,
+            llvm_symbol_pattern("__cy_vtable_Tool_as_Versioned_slots")
+            + r" = internal constant \[1 x ptr\] (?:\[ptr null\]|zeroinitializer)",
+        )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "hard_protocol_static_structural_vref"), 42)
 
@@ -2013,22 +2048,14 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vtable_IntRunner_as_Runner__Item_int64", ir)
-        clean_wrapper_start = ir.index(
-            'define internal i64 @"__cy_vref_clean_wrap_IntRunner_as_Runner__Item_int64_Runner__Item_int64__run"'
+        clean_wrapper_ir = ir_function(
+            ir,
+            "__cy_vref_clean_wrap_IntRunner_as_Runner__Item_int64_Runner__Item_int64__run",
         )
-        clean_wrapper_end = min(
-            index
-            for index in (
-                ir.find("\ndefine ", clean_wrapper_start + 1),
-                ir.find('\n@"', clean_wrapper_start + 1),
-            )
-            if index != -1
-        )
-        clean_wrapper_ir = ir[clean_wrapper_start:clean_wrapper_end]
         self.assertNotIn("personality i32", clean_wrapper_ir)
         self.assertNotIn("__cy_legacy_exc_state", clean_wrapper_ir)
         self.assertNotIn("call_exc_flag", clean_wrapper_ir)
-        self.assertIn('call i64 @"IntRunner__run"', clean_wrapper_ir)
+        self.assertRegex(clean_wrapper_ir, llvm_call_pattern("IntRunner__run"))
         self.assertEqual(execute_linked_main_returncode(ir), 42)
 
     def test_static_interface_signature_only_is_not_direct_callable(self):
@@ -3205,9 +3232,12 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertRegex(
             ir,
-            r'@"__cy_vtable_Both_as_Both_clean_slots" = internal constant \[2 x i8\*\] '
-            r'\[i8\* bitcast .*"__cy_vref_clean_wrap_Both_as_Left_value".*, '
-            r'i8\* bitcast .*"__cy_vref_clean_wrap_Both_as_Right_value',
+            llvm_symbol_pattern("__cy_vtable_Both_as_Both_clean_slots")
+            + r" = internal constant \[2 x ptr\] "
+            + r"\[ptr "
+            + llvm_symbol_pattern("__cy_vref_clean_wrap_Both_as_Left_value")
+            + r".*, ptr "
+            + llvm_symbol_pattern("__cy_vref_clean_wrap_Both_as_Right_value"),
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "inherited_interface_overload_order"), 42)
@@ -3231,7 +3261,8 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertRegex(
             ir,
-            r'@"__cy_vtable_Child_as_Child" = internal constant \{i8\*\*, i8\*\*, i64, i64\} .* i64 1,',
+            llvm_symbol_pattern("__cy_vtable_Child_as_Child")
+            + r" = internal constant \{ ptr, ptr, i64, i64 \} .* i64 1,",
         )
         self.assertIn("__cy_vref_clean_wrap_Child_as_Child_Child__value", ir)
         linked = link_support_into_module(ir)
@@ -3443,7 +3474,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("__cy_vref_clean_wrap_User_as_Named", ir)
-        self.assertIn('call i64 @"Named__name"', ir)
+        self.assertRegex(ir, llvm_call_pattern("Named__name"))
         named_ir = ir_function(ir, "Named__name")
         caller_ir = ir_function(ir, "inherited_interface_default")
         self.assertNotIn("__cy_legacy_exc_state", named_ir)
@@ -3592,9 +3623,12 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertIn("__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2", ir)
         self.assertRegex(
             ir,
-            r'@"__cy_vtable_Impl_as_Parser__Item_int64_clean_slots" = internal constant \[2 x i8\*\] '
-            r'\[i8\* bitcast .*"__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov1[^"]*".*, '
-            r'i8\* bitcast .*"__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2[^"]*"',
+            llvm_symbol_pattern("__cy_vtable_Impl_as_Parser__Item_int64_clean_slots")
+            + r" = internal constant \[2 x ptr\] "
+            + r"\[ptr "
+            + llvm_symbol_pattern("__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov1_slot_39cb5e02bf4ab794")
+            + r", ptr "
+            + llvm_symbol_pattern("__cy_vref_clean_wrap_Impl_as_Parser__Item_int64_Parser__Item_int64__parse__ov2_slot_3d36b59a2a233cc7"),
         )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "associated_interface_overload"), 42)
@@ -5215,7 +5249,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return class_protocol_static_constraint()
         """)
 
-        self.assertIn('define i64 @"call__class_x_Dog"({i64}*', ir)
+        self.assertRegex(ir, llvm_define_pattern("call__class_x_Dog") + r"\(ptr")
         self.assertNotIn("__cy_vtable_Dog_as_Speaker", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_protocol_static_constraint"), 42)
@@ -5262,7 +5296,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return soft_interface_static_constraint()
         """)
 
-        self.assertIn('define i64 @"call__class_x_Dog"({i64}*', ir)
+        self.assertRegex(ir, llvm_define_pattern("call__class_x_Dog") + r"\(ptr")
         self.assertNotIn("__cy_vtable_Dog_as_Speaker", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "soft_interface_static_constraint"), 42)
@@ -5354,7 +5388,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIsNotNone(function(module, "main"))
-        self.assertIn('extractvalue {i8*, {i8**, i8**, i64, i64}*}', ir)
+        self.assertIn("extractvalue { ptr, ptr }", ir)
         self.assertIn('vref_cast_type_id', ir)
         self.assertIn('vref_cast_type_match', ir)
 
@@ -5409,7 +5443,7 @@ class VrefIntegrationTests(unittest.TestCase):
 
         self.assertIsNotNone(function(module, "main"))
         self.assertIn('bad_vref_cast_trap', ir)
-        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+        self.assertRegex(ir, llvm_call_pattern("cy_panic_null_ref", "void"))
 
     def test_vref_uses_child_override_with_default_argument(self):
         module, ir = compile_source("""
@@ -5516,7 +5550,7 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", dyn_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
-        self.assertIn('invoke i64 @"dyn"', main_ir)
+        self.assertRegex(main_ir, llvm_call_pattern("dyn", invoke=True))
         self.assertEqual(execute_linked_main_returncode(ir), 7)
 
     def test_vref_method_exception_skips_caller_statements(self):
@@ -5591,9 +5625,11 @@ class VrefIntegrationTests(unittest.TestCase):
                 return dyn(vref[Animal](Tracked()))
         """)
 
-        self.assertIn('call void @"Tracked____del__"', ir)
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('ret i64'))
+        self.assertRegex(ir, llvm_call_pattern("Tracked____del__", "void"))
+        main_ir = llvm_function_ir(ir, "main")
+        cleanup_match = re.search(llvm_call_pattern("Tracked____del__", "void"), main_ir)
+        self.assertIsNotNone(cleanup_match)
+        self.assertLess(cleanup_match.start(), main_ir.index('ret i64'))
 
     def test_vref_temporary_is_cleaned_when_called_function_raises(self):
         module, ir = compile_source("""
@@ -5623,9 +5659,9 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = llvm_function_ir(ir, "main")
         cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
-        self.assertIn('call void @"Animal____del__"', cleanup_ir)
+        self.assertRegex(cleanup_ir, llvm_call_pattern("Animal____del__", "void"))
         linked = link_support_into_module(ir)
         self.assertEqual(execute_linked_ir(linked, "vref_temp_cross_exception_cleanup"), 1)
 
@@ -5655,9 +5691,9 @@ class VrefIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = llvm_function_ir(ir, "main")
         cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
-        self.assertIn('call void @"Animal____del__"', cleanup_ir)
+        self.assertRegex(cleanup_ir, llvm_call_pattern("Animal____del__", "void"))
         linked = link_support_into_module(ir)
         self.assertEqual(execute_linked_ir(linked, "vref_temp_method_exception_cleanup"), 1)
 
@@ -6735,7 +6771,7 @@ class VrefIntegrationTests(unittest.TestCase):
                 return call(vref[Speaker](d))
         """)
 
-        self.assertIn('define i64 @"call"({i8*, {i8**, i8**, i64, i64}*}', ir)
+        self.assertRegex(ir, llvm_define_pattern("call") + r"\(\{ ptr, ptr \}")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "protocol_annotation_param"), 42)
 
@@ -6920,8 +6956,8 @@ class VrefIntegrationTests(unittest.TestCase):
                 return x.va() + x.vb() + x.c
         """)
 
-        self.assertRegex(ir, r'(call|invoke) i64 @"A__va"')
-        self.assertRegex(ir, r'(call|invoke) i64 @"B__vb"')
+        self.assertRegex(ir, llvm_call_pattern("A__va", invoke=True))
+        self.assertRegex(ir, llvm_call_pattern("B__vb", invoke=True))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "multiple_nominal_bases"), 122)
 

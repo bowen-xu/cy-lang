@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirPrimitiveType, HirType, PrimitiveKind
+from cyc.hir.nodes import HirFor, HirPrimitiveType, HirRefType, HirType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -171,7 +171,7 @@ class ArrayIteratorLoopLoweringMixin:
 
     def _array_iterator_array_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
         slot = self._current_func.new_var("array_iter_array_slot")
-        slot.type = self._array_iterator_array_type(iterator_type)
+        slot.type = HirRefType(inner=self._array_iterator_array_type(iterator_type))
         self._copy_callable_storage_abi(slot, iter_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,

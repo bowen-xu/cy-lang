@@ -38,10 +38,10 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
         else:
             fn = self._create_function(symbol, ret_type, arg_types)
         self._set_linkage(fn, "internal")
-        fn.attributes.add("alwaysinline")
-        fn.attributes.add("nounwind")
+        self._function_add_attribute(fn, "alwaysinline")
+        self._function_add_attribute(fn, "nounwind")
         if grounded.purity == Purity.READNONE:
-            fn.attributes.add("readnone")
+            self._function_add_attribute(fn, "readnone")
 
         block = self._append_basic_block(fn, "entry")
         saved_builder = self._builder
