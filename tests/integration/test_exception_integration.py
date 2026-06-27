@@ -54,6 +54,26 @@ class ExceptionIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_add_concat"), 11)
 
+    def test_str_add_concatenates_class_field_value(self):
+        module, ir = compile_source("""
+            class Dog:
+                def __init__(self, name: str):
+                    self.name = name
+
+                def speak(self) -> str:
+                    return "woof " + self.name
+
+            def main() -> int64:
+                dog = Dog("cy")
+                text = dog.speak()
+                if text == "woof cy":
+                    return len(text)
+                return 0
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "str_add_class_field"), 7)
+
     def test_duck_function_can_infer_str_concat_return(self):
         module, ir = compile_source("""
             def twice(x):

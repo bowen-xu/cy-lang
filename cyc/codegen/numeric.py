@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirRefType, HirCrefType, HirUnresolvedType
+from cyc.hir.nodes import HirPrimitiveType, HirRefType, HirCrefType, HirUnresolvedType, PrimitiveKind
 from cyc.mir.ir import Opcode
 
 
@@ -60,7 +60,7 @@ class NumericCodegenMixin:
         if instr.opcode == Opcode.ADD:
             left = self._get_operand(instr.lhs)
             right = self._get_operand(instr.rhs)
-            if self._is_str_value(left) and self._is_str_value(right):
+            if self._is_str_operand(instr.lhs, left) and self._is_str_operand(instr.rhs, right):
                 result = self._emit_str_concat(left, right, name)
                 self._bind_mir_var(instr.dest, result)
                 return
@@ -118,7 +118,7 @@ class NumericCodegenMixin:
             self._bind_mir_var(instr.dest, result)
             return
 
-        if self._is_str_value(left) and self._is_str_value(right):
+        if self._is_str_operand(instr.lhs, left) and self._is_str_operand(instr.rhs, right):
             result = self._emit_str_compare(left, right, instr.opcode, name)
             self._bind_mir_var(instr.dest, result)
             return
@@ -142,8 +142,26 @@ class NumericCodegenMixin:
 
         self._bind_mir_var(instr.dest, result)
 
-    def _is_str_value(self, value) -> bool:
-        return self._is_literal_struct_type(value.type) and str(value.type) == str(self._str_type)
+    def _is_str_operand(self, operand, value) -> bool:
+        hir_type = self._mir_operand_hir_type(operand)
+        if hir_type is not None:
+            return self._is_str_hir_type(hir_type)
+        return self._is_str_llvm_value(value)
+
+    def _is_str_hir_type(self, hir_type) -> bool:
+        return isinstance(hir_type, HirPrimitiveType) and hir_type.kind == PrimitiveKind.STR
+
+    def _is_str_llvm_value(self, value) -> bool:
+        typ = getattr(value, "type", None)
+        if not self._is_literal_struct_type(typ):
+            return False
+        try:
+            elements = tuple(typ.elements)
+        except AttributeError:
+            return str(typ) == str(self._str_type)
+        if len(elements) != 2:
+            return False
+        return self._is_pointer_type(elements[0]) and self._is_int_type(elements[1]) and getattr(elements[1], "width", None) == 64
 
     def _coerce_pointer_compare_pair(self, lhs, rhs):
         if self._is_pointer_type(lhs.type) and self._is_int_type(rhs.type):
@@ -200,9 +218,9 @@ class NumericCodegenMixin:
         return self._not_(eq, name=name)
 
     def _emit_str_concat(self, left, right, name: str):
-        left_ptr = self._extract_value(left, 0, name=f"{name}_left_ptr")
+        left_ptr = self._str_data_ptr(self._extract_value(left, 0, name=f"{name}_left_ptr"), f"{name}_left")
         left_len = self._extract_value(left, 1, name=f"{name}_left_len")
-        right_ptr = self._extract_value(right, 0, name=f"{name}_right_ptr")
+        right_ptr = self._str_data_ptr(self._extract_value(right, 0, name=f"{name}_right_ptr"), f"{name}_right")
         right_len = self._extract_value(right, 1, name=f"{name}_right_len")
         total_len = self._add(left_len, right_len, name=f"{name}_len")
         raw = self._call(
@@ -210,6 +228,7 @@ class NumericCodegenMixin:
             [total_len, self._const_i64(1)],
             name=f"{name}_raw",
         )
+        raw = self._bitcast(raw, self._ptr_to(self._int8), name=f"{name}_raw_bytes")
         self._emit_str_copy_loop(raw, left_ptr, left_len, f"{name}_left")
         right_dest = self._gep(raw, [left_len], name=f"{name}_right_dest")
         self._emit_str_copy_loop(right_dest, right_ptr, right_len, f"{name}_right")
@@ -243,9 +262,9 @@ class NumericCodegenMixin:
         self._position_at_end(done_block)
 
     def _emit_str_equal(self, left, right, name: str):
-        left_ptr = self._extract_value(left, 0, name=f"{name}_left_ptr")
+        left_ptr = self._str_data_ptr(self._extract_value(left, 0, name=f"{name}_left_ptr"), f"{name}_left")
         left_len = self._extract_value(left, 1, name=f"{name}_left_len")
-        right_ptr = self._extract_value(right, 0, name=f"{name}_right_ptr")
+        right_ptr = self._str_data_ptr(self._extract_value(right, 0, name=f"{name}_right_ptr"), f"{name}_right")
         right_len = self._extract_value(right, 1, name=f"{name}_right_len")
         len_eq = self._icmp_signed("==", left_len, right_len, name=f"{name}_len_eq")
 
@@ -287,6 +306,9 @@ class NumericCodegenMixin:
         result.add_incoming(self._const_i1(False), mismatch_incoming)
         result.add_incoming(self._const_i1(True), equal_incoming)
         return result
+
+    def _str_data_ptr(self, value, name: str):
+        return self._bitcast(value, self._ptr_to(self._int8), name=f"{name}_bytes")
 
     def _emit_bitwise_instr(self, instr) -> None:
         left = self._get_operand(instr.lhs)
