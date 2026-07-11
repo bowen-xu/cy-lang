@@ -8,7 +8,7 @@ from cyc.lljit_loader import load_lljit
 from cyc.target_info import default_triple
 from tests.unit import codegen_ir_helpers as ll
 
-from cyc.codegen.llvm_gen import LLVMCodeGen
+from tests.unit.codegen_ir_helpers import LLVMCodeGen
 from cyc.compiler import CompileError, compile_file
 from cyc.eh_abi import (
     EH_BEGIN_CATCH_SYMBOL,
@@ -21,7 +21,6 @@ from cyc.eh_abi import (
     EH_THROW_SYMBOL,
 )
 from cyc.grounding.grounding_space import support_sources
-from cyc.support import link_support_into_module
 from tests.integration.lljit_execution_helpers import run_linked_main_result
 from cyc.hir.nodes import (
     HirFuncType,
@@ -36,7 +35,6 @@ from cyc.hir.nodes import (
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
-    MirCatchDispatchTerminator,
     MirCaughtExceptionField,
     MirCaughtExceptionFieldInstr,
     MirCatchClause,

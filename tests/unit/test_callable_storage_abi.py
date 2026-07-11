@@ -2,7 +2,7 @@ import unittest
 
 from tests.unit import codegen_ir_helpers as ll
 
-from cyc.codegen.llvm_gen import LLVMCodeGen
+from tests.unit.codegen_ir_helpers import LLVMCodeGen
 from cyc.codegen.callable_storage_meta import bind_dict_value_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_list_element_metadata_from_meta
 from cyc.codegen.callable_storage_meta import bind_list_metadata_from_meta

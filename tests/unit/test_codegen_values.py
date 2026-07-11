@@ -4,7 +4,7 @@ from cyc.lljit_loader import load_lljit
 from tests.unit import codegen_ir_helpers as ll
 
 from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
-from cyc.codegen.llvm_gen import LLVMCodeGen
+from tests.unit.codegen_ir_helpers import LLVMCodeGen
 from cyc.hir.nodes import HirClass, HirPrimitiveType, HirUrefType, HirUnresolvedType, HirVrefType, PrimitiveKind
 from cyc.mir.ir import MirFunction, MirInstr, MirModule, MirOperand, MirVar, Opcode
 from cyc.vref_abi import (
@@ -22,6 +22,7 @@ def _verify_ir(ir: str) -> None:
 
 class InlineConversionCodegen(InlineBuiltinCodegenMixin):
     def __init__(self):
+        self._ir_backend = ll.create_test_ir_backend_provider()
         self._llvm_module = ll.create_module("inline_conversion_codegen")
         self._builder = None
 

@@ -2,7 +2,7 @@ import unittest
 
 from tests.unit import codegen_ir_helpers as ll
 
-from cyc.codegen.llvm_gen import LLVMCodeGen
+from tests.unit.codegen_ir_helpers import LLVMCodeGen
 from cyc.hir.nodes import HirFunction, HirPrimitiveType, PrimitiveKind
 from cyc.vref_abi import (
     INTERFACE_ABI_MANIFEST_COUNT_SYMBOL,
