@@ -91,7 +91,10 @@ from cyc.mir.exception_abi import (
     ExceptionLoweringMode,
 )
 from cyc.mir.exception_context import ExceptionAbiContextMixin
-from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
+from cyc.mir.callable_storage_abi import (
+    CallableStorageAbi,
+    project_callable_storage_fields_for_abi,
+)
 from cyc.mir.ir import (
     MirFunction,
     MirInstr,
@@ -1221,16 +1224,18 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             else None
         )
         if isinstance(expr, HirListLiteral):
-            element_expected = expected_type.inner if isinstance(expected_type, (HirListType, HirSetType)) else None
-            element_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "list", 0)
-            element_allow_clean = element_storage_abi is not None and element_storage_abi.has_clean_callable()
-            for element in expr.elements:
-                self._collect_legacy_callable_storage_target_names_from_expr(
-                    element,
-                    names,
-                    expected_type=element_expected,
-                    allow_clean_callable=element_allow_clean,
-                )
+            element_expected = (
+                expected_type.inner
+                if isinstance(expected_type, (HirListType, HirSetType))
+                else None
+            )
+            self._collect_legacy_callable_storage_target_names_from_sequence(
+                expr.elements,
+                names,
+                element_expected=element_expected,
+                storage_abi=expected_storage_abi,
+                storage_kind="list",
+            )
             return
         if isinstance(expr, HirTupleLiteral):
             expected_elements = expected_type.elements if isinstance(expected_type, HirTupleType) else []
@@ -1250,28 +1255,30 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 )
             return
         if isinstance(expr, HirSetLiteral):
-            element_expected = expected_type.inner if isinstance(expected_type, HirSetType) else None
-            element_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "set", 0)
-            element_allow_clean = element_storage_abi is not None and element_storage_abi.has_clean_callable()
-            for element in expr.elements:
-                self._collect_legacy_callable_storage_target_names_from_expr(
-                    element,
-                    names,
-                    expected_type=element_expected,
-                    allow_clean_callable=element_allow_clean,
-                )
+            element_expected = (
+                expected_type.inner if isinstance(expected_type, HirSetType) else None
+            )
+            self._collect_legacy_callable_storage_target_names_from_sequence(
+                expr.elements,
+                names,
+                element_expected=element_expected,
+                storage_abi=expected_storage_abi,
+                storage_kind="set",
+            )
             return
         if isinstance(expr, HirArrayConsExpr):
-            element_expected = expected_type.inner if isinstance(expected_type, HirArrayType) else expr.element_type
-            element_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "array", 0)
-            element_allow_clean = element_storage_abi is not None and element_storage_abi.has_clean_callable()
-            for element in expr.elements:
-                self._collect_legacy_callable_storage_target_names_from_expr(
-                    element,
-                    names,
-                    expected_type=element_expected,
-                    allow_clean_callable=element_allow_clean,
-                )
+            element_expected = (
+                expected_type.inner
+                if isinstance(expected_type, HirArrayType)
+                else expr.element_type
+            )
+            self._collect_legacy_callable_storage_target_names_from_sequence(
+                expr.elements,
+                names,
+                element_expected=element_expected,
+                storage_abi=expected_storage_abi,
+                storage_kind="array",
+            )
             return
         if isinstance(expr, HirDictLiteral):
             key_expected = expected_type.key if isinstance(expected_type, HirDictType) else None
@@ -1356,8 +1363,41 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 continue
             self._collect_legacy_callable_storage_target_names_from_expr(node, names)
 
-    def _clean_callable_storage_child_abi(self, abi, kind: str, index: int):
-        if abi is None or getattr(abi, "kind", None) != kind:
+    def _collect_legacy_callable_storage_target_names_from_sequence(
+        self,
+        elements: list[HirExpression],
+        names: set[str],
+        *,
+        element_expected: HirType | None,
+        storage_abi: CallableStorageAbi | None,
+        storage_kind: str,
+    ) -> None:
+        """按同一元素 ABI 递归扫描 list、set 或 array literal。"""
+
+        element_storage_abi = self._clean_callable_storage_child_abi(
+            storage_abi,
+            storage_kind,
+            0,
+        )
+        allow_clean_callable = (
+            element_storage_abi is not None
+            and element_storage_abi.has_clean_callable()
+        )
+        for element in elements:
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                element,
+                names,
+                expected_type=element_expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+
+    def _clean_callable_storage_child_abi(
+        self,
+        abi: CallableStorageAbi | None,
+        kind: str,
+        index: int,
+    ) -> CallableStorageAbi | None:
+        if abi is None or abi.kind != kind:
             return None
         return abi.child_at(kind, index)
 
