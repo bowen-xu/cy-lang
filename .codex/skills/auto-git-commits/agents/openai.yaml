@@ -1,0 +1,4 @@
+interface:
+  display_name: "Automatic Git Commits"
+  short_description: "Commit completed changes and manage Goal branches"
+  default_prompt: "Use $auto-git-commits to commit each completed change safely."
