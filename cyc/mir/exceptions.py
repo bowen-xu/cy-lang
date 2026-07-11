@@ -166,6 +166,26 @@ class _TryCallableContext:
             values = getattr(self, field_name)
             values.intersection_update(*(getattr(path, field_name) for path in paths))
 
+    def as_zero_cost_support_context(self) -> dict[str, set[str]]:
+        """适配旧 support helper 的短键名，同时保持集合引用可原地更新。"""
+
+        return {
+            "callable": self.clean_callable_names,
+            "callable_list": self.clean_callable_list_names,
+            "callable_dict": self.clean_callable_dict_names,
+            "callable_set": self.clean_callable_set_names,
+            "callable_tuple": self.clean_callable_tuple_names,
+            "callable_array": self.clean_callable_array_names,
+            "callable_list_iterator": self.clean_callable_list_iterator_names,
+            "callable_set_iterator": self.clean_callable_set_iterator_names,
+            "callable_tuple_iterator": self.clean_callable_tuple_iterator_names,
+            "callable_array_iterator": self.clean_callable_array_iterator_names,
+            "callable_dict_view_iterator": self.clean_callable_dict_view_iterator_names,
+            "legacy_callable_boundary": self.legacy_callable_boundary_names,
+            "vref_list_iterator": set(),
+            "vref_dict_view_iterator": set(),
+        }
+
 
 class ExceptionLoweringMixin(
     CallableTrackingMixin,
@@ -3090,9 +3110,27 @@ class ExceptionLoweringMixin(
         clean_callable_tuple_iterator_names = clean_context["clean_callable_tuple_iterator_names"]
         clean_callable_array_iterator_names = clean_context["clean_callable_array_iterator_names"]
         clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
-        legacy_callable_boundary_names = legacy_callable_boundary_names or set()
+        legacy_callable_boundary_names = (
+            legacy_callable_boundary_names
+            if legacy_callable_boundary_names is not None
+            else set()
+        )
         record_view_reraise_names = set() if record_view_reraise_names is None else record_view_reraise_names
         record_view_container_names = set() if record_view_container_names is None else record_view_container_names
+        context = _TryCallableContext(
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_array_names=clean_callable_array_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
+        )
         if isinstance(stmt, HirRaise):
             if stmt.expr is None:
                 return None if bare_raise_exception_names is None else set(bare_raise_exception_names)
@@ -3219,227 +3257,70 @@ class ExceptionLoweringMixin(
             return None
         names = set(expr_names)
         if isinstance(stmt, HirIf):
-            incoming_clean_callable_names = set(clean_callable_names)
-            incoming_clean_callable_list_names = set(clean_callable_list_names)
-            incoming_clean_callable_dict_names = set(clean_callable_dict_names)
-            incoming_clean_callable_set_names = set(clean_callable_set_names)
-            incoming_clean_callable_tuple_names = set(clean_callable_tuple_names)
-            incoming_clean_callable_set_iterator_names = set(clean_callable_set_iterator_names)
-            branch_clean_callable_names: list[set[str]] = []
-            branch_clean_callable_list_names: list[set[str]] = []
-            branch_clean_callable_dict_names: list[set[str]] = []
-            branch_clean_callable_set_names: list[set[str]] = []
-            branch_clean_callable_tuple_names: list[set[str]] = []
-            branch_clean_callable_set_iterator_names: list[set[str]] = []
-            then_clean_callable_names = set(incoming_clean_callable_names)
-            then_clean_callable_list_names = set(incoming_clean_callable_list_names)
-            then_clean_callable_dict_names = set(incoming_clean_callable_dict_names)
-            then_clean_callable_set_names = set(incoming_clean_callable_set_names)
-            then_clean_callable_tuple_names = set(incoming_clean_callable_tuple_names)
-            then_clean_callable_set_iterator_names = set(incoming_clean_callable_set_iterator_names)
-            branch_names = self._body_unwind_exception_names_in_zero_cost_context(
-                stmt.then_body,
-                current_func,
-                visiting,
-                clean_callable_names=then_clean_callable_names,
-                clean_callable_list_names=then_clean_callable_list_names,
-                clean_callable_dict_names=then_clean_callable_dict_names,
-                clean_callable_set_names=then_clean_callable_set_names,
-                clean_callable_tuple_names=then_clean_callable_tuple_names,
-                clean_callable_list_iterator_names=set(clean_callable_list_iterator_names),
-                clean_callable_set_iterator_names=then_clean_callable_set_iterator_names,
-                clean_callable_tuple_iterator_names=set(clean_callable_tuple_iterator_names),
-                clean_callable_dict_view_iterator_names=set(clean_callable_dict_view_iterator_names),
-                bare_raise_exception_names=bare_raise_exception_names,
-            )
-            if branch_names is None:
-                return None
-            names.update(branch_names)
-            branch_clean_callable_names.append(then_clean_callable_names)
-            branch_clean_callable_list_names.append(then_clean_callable_list_names)
-            branch_clean_callable_dict_names.append(then_clean_callable_dict_names)
-            branch_clean_callable_set_names.append(then_clean_callable_set_names)
-            branch_clean_callable_tuple_names.append(then_clean_callable_tuple_names)
-            branch_clean_callable_set_iterator_names.append(then_clean_callable_set_iterator_names)
-            for _, elif_body in stmt.elif_clauses:
-                elif_clean_callable_names = set(incoming_clean_callable_names)
-                elif_clean_callable_list_names = set(incoming_clean_callable_list_names)
-                elif_clean_callable_dict_names = set(incoming_clean_callable_dict_names)
-                elif_clean_callable_set_names = set(incoming_clean_callable_set_names)
-                elif_clean_callable_tuple_names = set(incoming_clean_callable_tuple_names)
-                elif_clean_callable_set_iterator_names = set(incoming_clean_callable_set_iterator_names)
-                branch_names = self._body_unwind_exception_names_in_zero_cost_context(
-                    elif_body,
-                    current_func,
-                    visiting,
-                    clean_callable_names=elif_clean_callable_names,
-                    clean_callable_list_names=elif_clean_callable_list_names,
-                    clean_callable_dict_names=elif_clean_callable_dict_names,
-                    clean_callable_set_names=elif_clean_callable_set_names,
-                    clean_callable_tuple_names=elif_clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=set(clean_callable_list_iterator_names),
-                    clean_callable_set_iterator_names=elif_clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=set(clean_callable_tuple_iterator_names),
-                    clean_callable_dict_view_iterator_names=set(clean_callable_dict_view_iterator_names),
-                    bare_raise_exception_names=bare_raise_exception_names,
-                )
-                if branch_names is None:
-                    return None
-                names.update(branch_names)
-                branch_clean_callable_names.append(elif_clean_callable_names)
-                branch_clean_callable_list_names.append(elif_clean_callable_list_names)
-                branch_clean_callable_dict_names.append(elif_clean_callable_dict_names)
-                branch_clean_callable_set_names.append(elif_clean_callable_set_names)
-                branch_clean_callable_tuple_names.append(elif_clean_callable_tuple_names)
-                branch_clean_callable_set_iterator_names.append(elif_clean_callable_set_iterator_names)
+            # 第一步：所有条件分支从相同入口证明开始，分别累计可能抛出的异常。
+            branch_bodies = [stmt.then_body]
+            branch_bodies.extend(elif_body for _, elif_body in stmt.elif_clauses)
             if stmt.else_body:
-                else_clean_callable_names = set(incoming_clean_callable_names)
-                else_clean_callable_list_names = set(incoming_clean_callable_list_names)
-                else_clean_callable_dict_names = set(incoming_clean_callable_dict_names)
-                else_clean_callable_set_names = set(incoming_clean_callable_set_names)
-                else_clean_callable_tuple_names = set(incoming_clean_callable_tuple_names)
-                else_clean_callable_set_iterator_names = set(incoming_clean_callable_set_iterator_names)
+                branch_bodies.append(stmt.else_body)
+            branch_contexts: list[_TryCallableContext] = []
+            for branch_body in branch_bodies:
+                branch_context = context.copy()
                 branch_names = self._body_unwind_exception_names_in_zero_cost_context(
-                    stmt.else_body,
+                    branch_body,
                     current_func,
                     visiting,
-                    clean_callable_names=else_clean_callable_names,
-                    clean_callable_list_names=else_clean_callable_list_names,
-                    clean_callable_dict_names=else_clean_callable_dict_names,
-                    clean_callable_set_names=else_clean_callable_set_names,
-                    clean_callable_tuple_names=else_clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=set(clean_callable_list_iterator_names),
-                    clean_callable_set_iterator_names=else_clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=set(clean_callable_tuple_iterator_names),
-                    clean_callable_dict_view_iterator_names=set(clean_callable_dict_view_iterator_names),
+                    **branch_context.as_mutable_support_kwargs(),
                     bare_raise_exception_names=bare_raise_exception_names,
                 )
                 if branch_names is None:
                     return None
                 names.update(branch_names)
-                branch_clean_callable_names.append(else_clean_callable_names)
-                branch_clean_callable_list_names.append(else_clean_callable_list_names)
-                branch_clean_callable_dict_names.append(else_clean_callable_dict_names)
-                branch_clean_callable_set_names.append(else_clean_callable_set_names)
-                branch_clean_callable_tuple_names.append(else_clean_callable_tuple_names)
-                branch_clean_callable_set_iterator_names.append(else_clean_callable_set_iterator_names)
-            else:
-                branch_clean_callable_names.append(set(incoming_clean_callable_names))
-                branch_clean_callable_list_names.append(set(incoming_clean_callable_list_names))
-                branch_clean_callable_dict_names.append(set(incoming_clean_callable_dict_names))
-                branch_clean_callable_set_names.append(set(incoming_clean_callable_set_names))
-                branch_clean_callable_tuple_names.append(set(incoming_clean_callable_tuple_names))
-                branch_clean_callable_set_iterator_names.append(set(incoming_clean_callable_set_iterator_names))
-            if branch_clean_callable_names:
-                clean_callable_names.clear()
-                clean_callable_names.update(set.intersection(*branch_clean_callable_names))
-                clean_callable_list_names.clear()
-                clean_callable_list_names.update(set.intersection(*branch_clean_callable_list_names))
-                clean_callable_dict_names.clear()
-                clean_callable_dict_names.update(set.intersection(*branch_clean_callable_dict_names))
-                clean_callable_set_names.clear()
-                clean_callable_set_names.update(set.intersection(*branch_clean_callable_set_names))
-                clean_callable_tuple_names.clear()
-                clean_callable_tuple_names.update(set.intersection(*branch_clean_callable_tuple_names))
-                clean_callable_set_iterator_names.clear()
-                clean_callable_set_iterator_names.update(
-                    set.intersection(*branch_clean_callable_set_iterator_names)
-                )
+                branch_contexts.append(branch_context)
+
+            # 第二步：无 else 时保留条件均不命中的入口路径，再求共同证明。
+            if not stmt.else_body:
+                branch_contexts.append(context.copy())
+            context.retain_common_proofs(branch_contexts)
         elif isinstance(stmt, HirMatch):
             for case in stmt.cases:
-                case_context = {
-                    "callable": set(clean_callable_names),
-                    "callable_list": set(clean_callable_list_names),
-                    "callable_dict": set(clean_callable_dict_names),
-                    "callable_set": set(clean_callable_set_names),
-                    "callable_tuple": set(clean_callable_tuple_names),
-                    "callable_array": set(clean_callable_array_names),
-                    "callable_list_iterator": set(clean_callable_list_iterator_names),
-                    "callable_set_iterator": set(clean_callable_set_iterator_names),
-                    "callable_tuple_iterator": set(clean_callable_tuple_iterator_names),
-                    "callable_array_iterator": set(clean_callable_array_iterator_names),
-                    "callable_dict_view_iterator": set(clean_callable_dict_view_iterator_names),
-                    "legacy_callable_boundary": set(legacy_callable_boundary_names),
-                    "vref_list_iterator": set(),
-                    "vref_dict_view_iterator": set(),
-                }
-                self._update_zero_cost_support_context_from_match_case(case, case_context)
+                case_context = context.copy()
+                self._update_zero_cost_support_context_from_match_case(
+                    case,
+                    case_context.as_zero_cost_support_context(),
+                )
                 branch_names = self._body_unwind_exception_names_in_zero_cost_context(
                     case.body,
                     current_func,
                     visiting,
-                    clean_callable_names=case_context["callable"],
-                    clean_callable_list_names=case_context["callable_list"],
-                    clean_callable_dict_names=case_context["callable_dict"],
-                    clean_callable_set_names=case_context["callable_set"],
-                    clean_callable_tuple_names=case_context["callable_tuple"],
-                    clean_callable_array_names=case_context["callable_array"],
-                    clean_callable_list_iterator_names=case_context["callable_list_iterator"],
-                    clean_callable_set_iterator_names=case_context["callable_set_iterator"],
-                    clean_callable_tuple_iterator_names=case_context["callable_tuple_iterator"],
-                    clean_callable_array_iterator_names=case_context["callable_array_iterator"],
-                    clean_callable_dict_view_iterator_names=case_context["callable_dict_view_iterator"],
-                    legacy_callable_boundary_names=case_context["legacy_callable_boundary"],
+                    **case_context.as_mutable_support_kwargs(),
                     bare_raise_exception_names=bare_raise_exception_names,
                 )
                 if branch_names is None:
                     return None
                 names.update(branch_names)
         elif isinstance(stmt, HirWhile):
+            body_context = context.copy()
             body_names = self._body_unwind_exception_names_in_zero_cost_context(
                 stmt.body,
                 current_func,
                 visiting,
-                clean_callable_names=set(clean_callable_names),
-                clean_callable_list_names=set(clean_callable_list_names),
-                clean_callable_dict_names=set(clean_callable_dict_names),
-                clean_callable_set_names=set(clean_callable_set_names),
-                clean_callable_tuple_names=set(clean_callable_tuple_names),
-                clean_callable_array_names=set(clean_callable_array_names),
-                clean_callable_list_iterator_names=set(clean_callable_list_iterator_names),
-                clean_callable_set_iterator_names=set(clean_callable_set_iterator_names),
-                clean_callable_tuple_iterator_names=set(clean_callable_tuple_iterator_names),
-                clean_callable_array_iterator_names=set(clean_callable_array_iterator_names),
-                clean_callable_dict_view_iterator_names=set(clean_callable_dict_view_iterator_names),
+                **body_context.as_mutable_support_kwargs(),
                 bare_raise_exception_names=bare_raise_exception_names,
             )
             if body_names is None:
                 return None
             names.update(body_names)
         elif isinstance(stmt, HirFor):
-            body_context = {
-                "callable": set(clean_callable_names),
-                "callable_list": set(clean_callable_list_names),
-                "callable_dict": set(clean_callable_dict_names),
-                "callable_set": set(clean_callable_set_names),
-                "callable_tuple": set(clean_callable_tuple_names),
-                "callable_array": set(clean_callable_array_names),
-                "callable_list_iterator": set(clean_callable_list_iterator_names),
-                "callable_set_iterator": set(clean_callable_set_iterator_names),
-                "callable_tuple_iterator": set(clean_callable_tuple_iterator_names),
-                "callable_array_iterator": set(clean_callable_array_iterator_names),
-                "callable_dict_view_iterator": set(clean_callable_dict_view_iterator_names),
-                "legacy_callable_boundary": set(legacy_callable_boundary_names),
-                "vref_list_iterator": set(),
-                "vref_dict_view_iterator": set(),
-            }
-            self._update_zero_cost_support_context_from_for_targets(stmt, body_context)
+            body_context = context.copy()
+            self._update_zero_cost_support_context_from_for_targets(
+                stmt,
+                body_context.as_zero_cost_support_context(),
+            )
             body_names = self._body_unwind_exception_names_in_zero_cost_context(
                 stmt.body,
                 current_func,
                 visiting,
-                clean_callable_names=body_context["callable"],
-                clean_callable_list_names=body_context["callable_list"],
-                clean_callable_dict_names=body_context["callable_dict"],
-                clean_callable_set_names=body_context["callable_set"],
-                clean_callable_tuple_names=body_context["callable_tuple"],
-                clean_callable_array_names=body_context["callable_array"],
-                clean_callable_list_iterator_names=body_context["callable_list_iterator"],
-                clean_callable_set_iterator_names=body_context["callable_set_iterator"],
-                clean_callable_tuple_iterator_names=body_context["callable_tuple_iterator"],
-                clean_callable_array_iterator_names=body_context["callable_array_iterator"],
-                clean_callable_dict_view_iterator_names=body_context["callable_dict_view_iterator"],
-                legacy_callable_boundary_names=body_context["legacy_callable_boundary"],
+                **body_context.as_mutable_support_kwargs(),
                 bare_raise_exception_names=bare_raise_exception_names,
             )
             if body_names is None:
