@@ -38,8 +38,24 @@ class OwnedResultVariantLowerer(VariantLoweringMixin):
     def _canonical_type(self, typ):
         return typ
 
-    def _enable_type_object_constructor_table_helpers(self, *, table_symbol, cases, arg_types):
-        self.enabled_helper_requests.append((table_symbol, tuple(cases), tuple(arg_types)))
+    def _enable_type_object_constructor_table_helpers(
+        self,
+        *,
+        table_symbol,
+        cases,
+        arg_types,
+        arg_callable_abis,
+        arg_callable_storage_abis,
+    ):
+        self.enabled_helper_requests.append(
+            (
+                table_symbol,
+                tuple(cases),
+                tuple(arg_types),
+                tuple(arg_callable_abis),
+                tuple(arg_callable_storage_abis),
+            )
+        )
 
 
 class MirOwnedResultTests(unittest.TestCase):
@@ -82,7 +98,10 @@ class MirOwnedResultTests(unittest.TestCase):
         self.assertEqual(instr.opcode, Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL)
         self.assertEqual(instr.rhs.value["result_kind"], "owned")
         self.assertEqual(instr.rhs.value["variant_type"].name, "__cy_type_object_owned_result")
-        self.assertEqual(lowerer.enabled_helper_requests, [("owned_ctor_table", tuple(cases), ())])
+        self.assertEqual(
+            lowerer.enabled_helper_requests,
+            [("owned_ctor_table", tuple(cases), (), (), ())],
+        )
 
     def test_owned_constructor_table_call_can_be_stored_in_cleanup_local(self):
         lowerer = OwnedResultVariantLowerer()

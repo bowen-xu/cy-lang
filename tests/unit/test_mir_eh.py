@@ -714,9 +714,11 @@ class MirEHModelTests(unittest.TestCase):
             "callable_dict": set(),
             "callable_set": set(),
             "callable_tuple": set(),
+            "callable_array": set(),
             "callable_list_iterator": set(),
             "callable_set_iterator": {"it"},
             "callable_tuple_iterator": set(),
+            "callable_array_iterator": set(),
             "callable_dict_view_iterator": set(),
             "legacy_callable_boundary": set(),
             "vref_list_iterator": set(),
@@ -1770,6 +1772,12 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
 
         class Lowerer(FunctionLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
+            def _callable_storage_abi_for_clean_signature(self, typ):
+                return None
+
             def _call_target_functions(self, expr):
                 return [clean_target, legacy_target]
 
