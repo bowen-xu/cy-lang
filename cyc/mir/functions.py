@@ -2766,53 +2766,15 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
     ) -> bool:
         if isinstance(expr, HirNameRef):
             return expr.name in (clean_dict_names or set())
+        # 容器元素读取沿来源 storage 递归证明，避免在 dispatcher 内混合类型组合。
         if isinstance(expr, HirSubscript):
-            result_type = self._canonical_type(getattr(expr, "resolved_type", None))
-            obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
-            if (
-                isinstance(result_type, HirDictType)
-                and isinstance(obj_type, HirDictType)
-                and self._type_is_top_level_callable_dict_value(result_type)
-                and self._type_is_top_level_callable_dict_value(obj_type)
-            ):
-                return self._expr_is_clean_callable_dict_value(
-                    expr.obj,
-                    clean_locals,
-                    clean_dict_names=clean_dict_names,
-                    clean_tuple_names=clean_tuple_names,
-                    clean_list_names=clean_list_names,
-                )
-            if (
-                isinstance(result_type, HirDictType)
-                and isinstance(obj_type, HirListType)
-                and self._type_is_top_level_callable_dict_value(result_type)
-                and (
-                    self._list_elem_dict_value_callable_abi_for_clean_signature(obj_type) is not None
-                    or self._list_elem_dict_tuple_callable_abis_for_clean_signature(obj_type) is not None
-                    or self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
-                )
-            ):
-                return self._expr_is_clean_callable_list_value(
-                    expr.obj,
-                    clean_locals,
-                    clean_list_names=clean_list_names,
-                    clean_tuple_names=clean_tuple_names,
-                    clean_dict_names=clean_dict_names,
-                )
-            if (
-                isinstance(result_type, HirDictType)
-                and isinstance(obj_type, HirTupleType)
-                and self._type_is_top_level_callable_dict_value(result_type)
-                and self._tuple_type_dict_value_callable_abis_for_clean_signature(obj_type) is not None
-            ):
-                return self._expr_is_clean_callable_tuple_value(
-                    expr.obj,
-                    clean_locals,
-                    clean_tuple_names,
-                    clean_list_names=clean_list_names,
-                    clean_dict_names=clean_dict_names,
-                )
-            return False
+            return self._expr_is_clean_callable_dict_subscript(
+                expr,
+                clean_locals,
+                clean_dict_names,
+                clean_tuple_names,
+                clean_list_names,
+            )
         if isinstance(expr, HirAttr):
             field_type = self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None)
             class_hint = self._class_hint_for_expr(expr.obj)
@@ -2856,6 +2818,81 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
             return bool(targets) and all(self._function_returns_clean_callable_dict_value(resolved) for resolved in targets)
         if not isinstance(expr, HirDictLiteral):
             return False
+        return self._expr_is_clean_callable_dict_literal(
+            expr,
+            clean_locals,
+            clean_dict_names,
+            clean_tuple_names,
+            clean_list_names,
+        )
+
+    def _expr_is_clean_callable_dict_subscript(
+        self,
+        expr: HirSubscript,
+        clean_locals: set[str] | None,
+        clean_dict_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_list_names: set[str] | None,
+    ) -> bool:
+        """证明 dict subscript 结果继承来源容器的 clean callable storage。"""
+
+        result_type = self._canonical_type(getattr(expr, "resolved_type", None))
+        obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+        if (
+            isinstance(result_type, HirDictType)
+            and isinstance(obj_type, HirDictType)
+            and self._type_is_top_level_callable_dict_value(result_type)
+            and self._type_is_top_level_callable_dict_value(obj_type)
+        ):
+            return self._expr_is_clean_callable_dict_value(
+                expr.obj,
+                clean_locals,
+                clean_dict_names=clean_dict_names,
+                clean_tuple_names=clean_tuple_names,
+                clean_list_names=clean_list_names,
+            )
+        if (
+            isinstance(result_type, HirDictType)
+            and isinstance(obj_type, HirListType)
+            and self._type_is_top_level_callable_dict_value(result_type)
+            and (
+                self._list_elem_dict_value_callable_abi_for_clean_signature(obj_type) is not None
+                or self._list_elem_dict_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                or self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+            )
+        ):
+            return self._expr_is_clean_callable_list_value(
+                expr.obj,
+                clean_locals,
+                clean_list_names=clean_list_names,
+                clean_tuple_names=clean_tuple_names,
+                clean_dict_names=clean_dict_names,
+            )
+        if (
+            isinstance(result_type, HirDictType)
+            and isinstance(obj_type, HirTupleType)
+            and self._type_is_top_level_callable_dict_value(result_type)
+            and self._tuple_type_dict_value_callable_abis_for_clean_signature(obj_type) is not None
+        ):
+            return self._expr_is_clean_callable_tuple_value(
+                expr.obj,
+                clean_locals,
+                clean_tuple_names,
+                clean_list_names=clean_list_names,
+                clean_dict_names=clean_dict_names,
+            )
+        return False
+
+    def _expr_is_clean_callable_dict_literal(
+        self,
+        expr: HirDictLiteral,
+        clean_locals: set[str] | None,
+        clean_dict_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_list_names: set[str] | None,
+    ) -> bool:
+        """按 value 的递归 storage 形态证明 dict literal 的 callable ABI。"""
+
         dict_type = self._canonical_type(getattr(expr, "resolved_type", None))
         if not isinstance(dict_type, HirDictType):
             return False
