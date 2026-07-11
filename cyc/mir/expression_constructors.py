@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -37,6 +39,24 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
 __all__: list[str] = ["ConstructorExpressionLoweringMixin"]
+
+
+def _shared_non_none_attribute(
+    values: Iterable[object],
+    attribute: str,
+) -> object | None:
+    """返回所有 value 共有的非空属性值，否则返回 ``None``。"""
+
+    iterator = iter(values)
+    first_value = next(iterator, None)
+    if first_value is None:
+        return None
+    candidate = getattr(first_value, attribute, None)
+    if candidate is None:
+        return None
+    if all(getattr(value, attribute, None) == candidate for value in iterator):
+        return candidate
+    return None
 
 
 class ConstructorExpressionLoweringMixin:
@@ -269,33 +289,25 @@ class ConstructorExpressionLoweringMixin:
             ):
                 elem_callable_abi = "clean"
             if elem_tuple_elem_callable_abis is None and values:
-                first_tuple_abis = getattr(values[0], "tuple_elem_callable_abis", None)
-                if first_tuple_abis is not None and all(
-                    getattr(value, "tuple_elem_callable_abis", None) == first_tuple_abis
-                    for value in values
-                ):
-                    elem_tuple_elem_callable_abis = first_tuple_abis
+                elem_tuple_elem_callable_abis = _shared_non_none_attribute(
+                    values,
+                    "tuple_elem_callable_abis",
+                )
             if elem_tuple_elem_list_elem_callable_abis is None and values:
-                first_tuple_list_abis = getattr(values[0], "tuple_elem_list_elem_callable_abis", None)
-                if first_tuple_list_abis is not None and all(
-                    getattr(value, "tuple_elem_list_elem_callable_abis", None) == first_tuple_list_abis
-                    for value in values
-                ):
-                    elem_tuple_elem_list_elem_callable_abis = first_tuple_list_abis
+                elem_tuple_elem_list_elem_callable_abis = _shared_non_none_attribute(
+                    values,
+                    "tuple_elem_list_elem_callable_abis",
+                )
             if elem_tuple_elem_tuple_elem_callable_abis is None and values:
-                first_tuple_tuple_abis = getattr(values[0], "tuple_elem_tuple_elem_callable_abis", None)
-                if first_tuple_tuple_abis is not None and all(
-                    getattr(value, "tuple_elem_tuple_elem_callable_abis", None) == first_tuple_tuple_abis
-                    for value in values
-                ):
-                    elem_tuple_elem_tuple_elem_callable_abis = first_tuple_tuple_abis
+                elem_tuple_elem_tuple_elem_callable_abis = _shared_non_none_attribute(
+                    values,
+                    "tuple_elem_tuple_elem_callable_abis",
+                )
             if elem_tuple_elem_dict_value_callable_abis is None and values:
-                first_tuple_dict_abis = getattr(values[0], "tuple_elem_dict_value_callable_abis", None)
-                if first_tuple_dict_abis is not None and all(
-                    getattr(value, "tuple_elem_dict_value_callable_abis", None) == first_tuple_dict_abis
-                    for value in values
-                ):
-                    elem_tuple_elem_dict_value_callable_abis = first_tuple_dict_abis
+                elem_tuple_elem_dict_value_callable_abis = _shared_non_none_attribute(
+                    values,
+                    "tuple_elem_dict_value_callable_abis",
+                )
             if elem_list_elem_callable_abi is not None and values and not all(
                 self._list_value_matches_elem_list_callable_abi(value, list_type.inner)
                 for value in values
@@ -482,33 +494,25 @@ class ConstructorExpressionLoweringMixin:
             ):
                 value_callable_abi = "clean"
             if value_tuple_elem_callable_abis is None and entries:
-                first_tuple_abis = getattr(entries[0][1], "tuple_elem_callable_abis", None)
-                if first_tuple_abis is not None and all(
-                    getattr(value, "tuple_elem_callable_abis", None) == first_tuple_abis
-                    for _, value in entries
-                ):
-                    value_tuple_elem_callable_abis = first_tuple_abis
+                value_tuple_elem_callable_abis = _shared_non_none_attribute(
+                    (value for _, value in entries),
+                    "tuple_elem_callable_abis",
+                )
             if value_tuple_elem_list_elem_callable_abis is None and entries:
-                first_tuple_list_abis = getattr(entries[0][1], "tuple_elem_list_elem_callable_abis", None)
-                if first_tuple_list_abis is not None and all(
-                    getattr(value, "tuple_elem_list_elem_callable_abis", None) == first_tuple_list_abis
-                    for _, value in entries
-                ):
-                    value_tuple_elem_list_elem_callable_abis = first_tuple_list_abis
+                value_tuple_elem_list_elem_callable_abis = _shared_non_none_attribute(
+                    (value for _, value in entries),
+                    "tuple_elem_list_elem_callable_abis",
+                )
             if value_tuple_elem_tuple_elem_callable_abis is None and entries:
-                first_tuple_tuple_abis = getattr(entries[0][1], "tuple_elem_tuple_elem_callable_abis", None)
-                if first_tuple_tuple_abis is not None and all(
-                    getattr(value, "tuple_elem_tuple_elem_callable_abis", None) == first_tuple_tuple_abis
-                    for _, value in entries
-                ):
-                    value_tuple_elem_tuple_elem_callable_abis = first_tuple_tuple_abis
+                value_tuple_elem_tuple_elem_callable_abis = _shared_non_none_attribute(
+                    (value for _, value in entries),
+                    "tuple_elem_tuple_elem_callable_abis",
+                )
             if value_tuple_elem_dict_value_callable_abis is None and entries:
-                first_tuple_dict_abis = getattr(entries[0][1], "tuple_elem_dict_value_callable_abis", None)
-                if first_tuple_dict_abis is not None and all(
-                    getattr(value, "tuple_elem_dict_value_callable_abis", None) == first_tuple_dict_abis
-                    for _, value in entries
-                ):
-                    value_tuple_elem_dict_value_callable_abis = first_tuple_dict_abis
+                value_tuple_elem_dict_value_callable_abis = _shared_non_none_attribute(
+                    (value for _, value in entries),
+                    "tuple_elem_dict_value_callable_abis",
+                )
             if value_list_elem_callable_abi is not None and entries and not all(
                 self._value_matches_dict_value_list_callable_abi(value, dict_type.value)
                 for _, value in entries
