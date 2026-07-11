@@ -124,7 +124,8 @@ MODULE_FINI_FUNCTION_NAME = "__cy_module_fini"
 class _CleanCallableContext:
     """一条线性 HIR 路径上已证明采用 clean callable storage 的名称集合。
 
-    dataclass 只冻结集合之间的对应关系；lowering 仍按语句顺序更新集合内容。
+    dataclass 只冻结集合之间的对应关系；
+    lowering 仍按语句顺序更新集合内容。
     """
 
     callable_names: set[str]
@@ -138,6 +139,28 @@ class _CleanCallableContext:
     tuple_iterator_names: set[str] | None
     array_iterator_names: set[str] | None
     dict_view_iterator_names: set[str] | None
+
+
+@dataclass(frozen=True, slots=True)
+class _LegacyCallableScanContext:
+    """legacy callable target 扫描在当前 storage 边界上的类型与 ABI 约束。"""
+
+    expected_type: HirType | None
+    storage_abi: CallableStorageAbi | None
+    is_callable_boundary: bool
+
+    def child_abi(self, kind: str, index: int) -> CallableStorageAbi | None:
+        """仅在当前 ABI kind 匹配时返回指定 child。"""
+
+        if self.storage_abi is None or self.storage_abi.kind != kind:
+            return None
+        return self.storage_abi.child_at(kind, index)
+
+    def child_allows_clean_callable(self, kind: str, index: int) -> bool:
+        """报告指定 child 是否已经证明可使用 clean callable storage。"""
+
+        child = self.child_abi(kind, index)
+        return child is not None and child.has_clean_callable()
 
 
 class FunctionLoweringMixin(ExceptionAbiContextMixin):
@@ -1203,165 +1226,258 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         expected_type: HirType | None = None,
         allow_clean_callable: bool = True,
     ) -> None:
-        expected_type = self._canonical_type(expected_type)
-        callable_context = isinstance(expected_type, HirFuncType)
-        if callable_context:
-            target = getattr(expr, "_function_value_target", None)
-            if not isinstance(target, HirFunction) and isinstance(expr, HirNameRef):
-                if isinstance(expr.resolved_def, HirFunction):
-                    target = expr.resolved_def
-                elif isinstance(expr.resolved_def, HirVarDecl):
-                    target = getattr(expr.resolved_def, "_function_alias", None)
-            if isinstance(target, HirFunction):
-                if not self._callable_target_can_use_clean_abi(target):
-                    names.add(self._lowered_function_name(target))
-        expr_type = self._canonical_type(getattr(expr, "resolved_type", None))
-        if expected_type is None:
-            expected_type = expr_type
-        expected_storage_abi = (
-            self._callable_storage_abi_for_clean_signature(expected_type)
-            if allow_clean_callable
-            else None
+        context = self._legacy_callable_scan_context(
+            expr,
+            expected_type,
+            allow_clean_callable=allow_clean_callable,
         )
+
+        # 第一步：callable 边界先记录无法使用 clean ABI 的静态函数目标。
+        if context.is_callable_boundary:
+            self._collect_legacy_callable_boundary_target(expr, names)
+
+        # 第二步：storage 构造按 child 规则递归，处理后不再重复遍历后代。
         if isinstance(expr, HirListLiteral):
             element_expected = (
-                expected_type.inner
-                if isinstance(expected_type, (HirListType, HirSetType))
+                context.expected_type.inner
+                if isinstance(context.expected_type, (HirListType, HirSetType))
                 else None
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
                 expr.elements,
                 names,
                 element_expected=element_expected,
-                storage_abi=expected_storage_abi,
+                context=context,
                 storage_kind="list",
             )
             return
         if isinstance(expr, HirTupleLiteral):
-            expected_elements = expected_type.elements if isinstance(expected_type, HirTupleType) else []
-            for index, element in enumerate(expr.elements):
-                element_storage_abi = self._clean_callable_storage_child_abi(
-                    expected_storage_abi,
-                    "tuple",
-                    index,
-                )
-                self._collect_legacy_callable_storage_target_names_from_expr(
-                    element,
-                    names,
-                    expected_type=expected_elements[index] if index < len(expected_elements) else None,
-                    allow_clean_callable=(
-                        element_storage_abi is not None and element_storage_abi.has_clean_callable()
-                    ),
-                )
+            self._collect_legacy_callable_storage_target_names_from_tuple(expr, names, context)
             return
         if isinstance(expr, HirSetLiteral):
             element_expected = (
-                expected_type.inner if isinstance(expected_type, HirSetType) else None
+                context.expected_type.inner
+                if isinstance(context.expected_type, HirSetType)
+                else None
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
                 expr.elements,
                 names,
                 element_expected=element_expected,
-                storage_abi=expected_storage_abi,
+                context=context,
                 storage_kind="set",
             )
             return
         if isinstance(expr, HirArrayConsExpr):
             element_expected = (
-                expected_type.inner
-                if isinstance(expected_type, HirArrayType)
+                context.expected_type.inner
+                if isinstance(context.expected_type, HirArrayType)
                 else expr.element_type
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
                 expr.elements,
                 names,
                 element_expected=element_expected,
-                storage_abi=expected_storage_abi,
+                context=context,
                 storage_kind="array",
             )
             return
         if isinstance(expr, HirDictLiteral):
-            key_expected = expected_type.key if isinstance(expected_type, HirDictType) else None
-            value_expected = expected_type.value if isinstance(expected_type, HirDictType) else None
-            value_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "dict_value", 0)
-            value_allow_clean = value_storage_abi is not None and value_storage_abi.has_clean_callable()
-            for key, value in expr.entries:
-                self._collect_legacy_callable_storage_target_names_from_expr(
-                    key,
-                    names,
-                    expected_type=key_expected,
-                    allow_clean_callable=False,
-                )
-                self._collect_legacy_callable_storage_target_names_from_expr(
-                    value,
-                    names,
-                    expected_type=value_expected,
-                    allow_clean_callable=value_allow_clean,
-                )
+            self._collect_legacy_callable_storage_target_names_from_dict(expr, names, context)
             return
         if isinstance(expr, HirVariantConsExpr):
-            index = getattr(expr, "selected_index", None)
-            variant_type = (
-                expected_type
-                if is_variant_family_type(expected_type)
-                else expr.variant_type
-            )
-            member_expected = (
-                variant_type.members[index]
-                if is_variant_family_type(variant_type)
-                and index is not None
-                and 0 <= index < len(variant_type.members)
-                else None
-            )
-            member_storage_abi = (
-                self._clean_callable_storage_child_abi(expected_storage_abi, "variant", index)
-                if index is not None
-                else None
-            )
-            self._collect_legacy_callable_storage_target_names_from_expr(
-                expr.value,
-                names,
-                expected_type=member_expected,
-                allow_clean_callable=member_storage_abi is not None and member_storage_abi.has_clean_callable(),
-            )
+            self._collect_legacy_callable_storage_target_names_from_variant(expr, names, context)
             return
         if isinstance(expr, (HirRefExpr, HirCrefExpr)):
-            target_expected = (
-                expected_type.inner
-                if isinstance(expected_type, (HirRefType, HirCrefType))
-                else None
-            )
-            target_storage_abi = self._clean_callable_storage_child_abi(expected_storage_abi, "ref", 0)
-            self._collect_legacy_callable_storage_target_names_from_expr(
-                expr.target,
-                names,
-                expected_type=target_expected,
-                allow_clean_callable=target_storage_abi is not None and target_storage_abi.has_clean_callable(),
-            )
+            self._collect_legacy_callable_storage_target_names_from_reference(expr, names, context)
             return
         if isinstance(expr, HirCrefLoadExpr):
-            source_expected = (
-                HirCrefType(inner=expected_type)
-                if expected_type is not None
-                else None
-            )
-            self._collect_legacy_callable_storage_target_names_from_expr(
-                expr.source,
-                names,
-                expected_type=source_expected,
-                allow_clean_callable=expected_storage_abi is not None and expected_storage_abi.has_clean_callable(),
-            )
+            self._collect_legacy_callable_storage_target_names_from_cref_load(expr, names, context)
             return
+
+        # 第三步：call/new 消费 resolved metadata；非 callable 值再兜底遍历后代。
         if isinstance(expr, HirCall):
             self._collect_legacy_callable_storage_target_names_from_call(expr, names)
         if isinstance(expr, HirNewExpr):
             self._collect_legacy_callable_storage_target_names_from_new(expr, names)
-        if callable_context:
+        if context.is_callable_boundary:
             return
         for node in self._walk_expressions(expr):
             if node is expr:
                 continue
             self._collect_legacy_callable_storage_target_names_from_expr(node, names)
+
+    def _legacy_callable_scan_context(
+        self,
+        expr: HirExpression,
+        expected_type: HirType | None,
+        *,
+        allow_clean_callable: bool,
+    ) -> _LegacyCallableScanContext:
+        """规范化当前表达式的期望类型，并建立递归 storage 扫描约束。"""
+
+        normalized_expected = self._canonical_type(expected_type)
+        is_callable_boundary = isinstance(normalized_expected, HirFuncType)
+        if normalized_expected is None:
+            normalized_expected = self._canonical_type(getattr(expr, "resolved_type", None))
+        storage_abi = (
+            self._callable_storage_abi_for_clean_signature(normalized_expected)
+            if allow_clean_callable
+            else None
+        )
+        return _LegacyCallableScanContext(
+            expected_type=normalized_expected,
+            storage_abi=storage_abi,
+            is_callable_boundary=is_callable_boundary,
+        )
+
+    def _collect_legacy_callable_boundary_target(
+        self,
+        expr: HirExpression,
+        names: set[str],
+    ) -> None:
+        """记录当前 callable 边界上必须保留 legacy storage 的静态函数目标。"""
+
+        target = getattr(expr, "_function_value_target", None)
+        if not isinstance(target, HirFunction) and isinstance(expr, HirNameRef):
+            if isinstance(expr.resolved_def, HirFunction):
+                target = expr.resolved_def
+            elif isinstance(expr.resolved_def, HirVarDecl):
+                target = getattr(expr.resolved_def, "_function_alias", None)
+        if isinstance(target, HirFunction) and not self._callable_target_can_use_clean_abi(target):
+            names.add(self._lowered_function_name(target))
+
+    def _collect_legacy_callable_storage_target_names_from_tuple(
+        self,
+        expr: HirTupleLiteral,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """按 tuple 下标传播期望类型与对应 child ABI。"""
+
+        expected_elements = (
+            context.expected_type.elements
+            if isinstance(context.expected_type, HirTupleType)
+            else []
+        )
+        for index, element in enumerate(expr.elements):
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                element,
+                names,
+                expected_type=(
+                    expected_elements[index] if index < len(expected_elements) else None
+                ),
+                allow_clean_callable=context.child_allows_clean_callable("tuple", index),
+            )
+
+    def _collect_legacy_callable_storage_target_names_from_dict(
+        self,
+        expr: HirDictLiteral,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """分别按 key 与 value 的 storage 约束扫描 dict literal。"""
+
+        key_expected = (
+            context.expected_type.key
+            if isinstance(context.expected_type, HirDictType)
+            else None
+        )
+        value_expected = (
+            context.expected_type.value
+            if isinstance(context.expected_type, HirDictType)
+            else None
+        )
+        value_allows_clean = context.child_allows_clean_callable("dict_value", 0)
+        for key, value in expr.entries:
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                key,
+                names,
+                expected_type=key_expected,
+                allow_clean_callable=False,
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                value,
+                names,
+                expected_type=value_expected,
+                allow_clean_callable=value_allows_clean,
+            )
+
+    def _collect_legacy_callable_storage_target_names_from_variant(
+        self,
+        expr: HirVariantConsExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """按已选择的 variant member 传播类型与 child ABI。"""
+
+        selected_index = getattr(expr, "selected_index", None)
+        variant_type = (
+            context.expected_type
+            if is_variant_family_type(context.expected_type)
+            else expr.variant_type
+        )
+        member_expected = (
+            variant_type.members[selected_index]
+            if is_variant_family_type(variant_type)
+            and selected_index is not None
+            and 0 <= selected_index < len(variant_type.members)
+            else None
+        )
+        allow_clean_callable = (
+            context.child_allows_clean_callable("variant", selected_index)
+            if selected_index is not None
+            else False
+        )
+        self._collect_legacy_callable_storage_target_names_from_expr(
+            expr.value,
+            names,
+            expected_type=member_expected,
+            allow_clean_callable=allow_clean_callable,
+        )
+
+    def _collect_legacy_callable_storage_target_names_from_reference(
+        self,
+        expr: HirRefExpr | HirCrefExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """将 ref/cref storage 的 inner 类型与 ABI 传播给目标表达式。"""
+
+        target_expected = (
+            context.expected_type.inner
+            if isinstance(context.expected_type, (HirRefType, HirCrefType))
+            else None
+        )
+        self._collect_legacy_callable_storage_target_names_from_expr(
+            expr.target,
+            names,
+            expected_type=target_expected,
+            allow_clean_callable=context.child_allows_clean_callable("ref", 0),
+        )
+
+    def _collect_legacy_callable_storage_target_names_from_cref_load(
+        self,
+        expr: HirCrefLoadExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """把 cref load 的结果约束还原为 source cref storage 约束。"""
+
+        source_expected = (
+            HirCrefType(inner=context.expected_type)
+            if context.expected_type is not None
+            else None
+        )
+        self._collect_legacy_callable_storage_target_names_from_expr(
+            expr.source,
+            names,
+            expected_type=source_expected,
+            allow_clean_callable=(
+                context.storage_abi is not None
+                and context.storage_abi.has_clean_callable()
+            ),
+        )
 
     def _collect_legacy_callable_storage_target_names_from_sequence(
         self,
@@ -1369,20 +1485,12 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         names: set[str],
         *,
         element_expected: HirType | None,
-        storage_abi: CallableStorageAbi | None,
+        context: _LegacyCallableScanContext,
         storage_kind: str,
     ) -> None:
         """按同一元素 ABI 递归扫描 list、set 或 array literal。"""
 
-        element_storage_abi = self._clean_callable_storage_child_abi(
-            storage_abi,
-            storage_kind,
-            0,
-        )
-        allow_clean_callable = (
-            element_storage_abi is not None
-            and element_storage_abi.has_clean_callable()
-        )
+        allow_clean_callable = context.child_allows_clean_callable(storage_kind, 0)
         for element in elements:
             self._collect_legacy_callable_storage_target_names_from_expr(
                 element,
@@ -1390,16 +1498,6 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                 expected_type=element_expected,
                 allow_clean_callable=allow_clean_callable,
             )
-
-    def _clean_callable_storage_child_abi(
-        self,
-        abi: CallableStorageAbi | None,
-        kind: str,
-        index: int,
-    ) -> CallableStorageAbi | None:
-        if abi is None or abi.kind != kind:
-            return None
-        return abi.child_at(kind, index)
 
     def _collect_legacy_callable_storage_target_names_from_call(self, expr: HirCall, names: set[str]) -> None:
         if self._collect_legacy_callable_storage_target_names_from_vref_call(expr, names):
