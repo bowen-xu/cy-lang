@@ -5,6 +5,7 @@ import unittest
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.lljit_execution_helpers import run_linked_main_value
 from tests.integration.ref_model_helpers import compile_source, ir_block, ir_function
+from tests.llvm_ir_assertions import ir_symbol_pattern, normalize_ir_identifiers
 
 
 def execute_linked_main_value(ir: str) -> int:
@@ -13,10 +14,10 @@ def execute_linked_main_value(ir: str) -> int:
 
 class ClassAssignIntegrationTests(unittest.TestCase):
     def _symbol_pattern(self, name: str) -> str:
-        return rf'@"?{re.escape(name)}"?'
+        return ir_symbol_pattern(name)
 
     def _normalize_ir_refs(self, ir: str) -> str:
-        normalized = re.sub(r'([%@])"([^"]+)"', r'\1\2', ir)
+        normalized = normalize_ir_identifiers(ir)
         normalized = re.sub(r'\{\s*i64\s*\}\*', "ptr", normalized)
         normalized = re.sub(r'\{\s*i8\*,\s*i32\s*\}', "{ ptr, i32 }", normalized)
         return normalized

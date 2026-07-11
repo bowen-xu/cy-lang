@@ -9,20 +9,7 @@ from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.lljit_execution_helpers import run_linked_main_result
 from tests.integration.ref_model_helpers import compile_source, function
-
-
-def ir_function(ir: str, name: str) -> str:
-    start = ir.index("define ")
-    while True:
-        define_start = ir.index("define ", start)
-        line_end = ir.index("\n", define_start)
-        header = ir[define_start:line_end]
-        if f'@"{name}"' in header or f"@{name}" in header:
-            next_define = ir.find("\ndefine ", line_end)
-            if next_define == -1:
-                return ir[define_start:]
-            return ir[define_start:next_define]
-        start = line_end + 1
+from tests.llvm_ir_assertions import extract_ir_function as ir_function
 
 
 def compile_source_to_executable_result(source: str):

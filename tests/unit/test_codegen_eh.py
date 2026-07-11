@@ -1,14 +1,9 @@
-import unittest
 import os
 import re
 import tempfile
 import textwrap
+import unittest
 
-from cyc.lljit_loader import load_lljit
-from cyc.target_info import default_triple
-from tests.unit import codegen_ir_helpers as ll
-
-from tests.unit.codegen_ir_helpers import LLVMCodeGen
 from cyc.compiler import CompileError, compile_file
 from cyc.eh_abi import (
     EH_BEGIN_CATCH_SYMBOL,
@@ -21,7 +16,6 @@ from cyc.eh_abi import (
     EH_THROW_SYMBOL,
 )
 from cyc.grounding.grounding_space import support_sources
-from tests.integration.lljit_execution_helpers import run_linked_main_result
 from cyc.hir.nodes import (
     HirFuncType,
     HirFunction,
@@ -32,6 +26,8 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.lljit_loader import load_lljit
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
@@ -46,9 +42,13 @@ from cyc.mir.eh import (
     build_catch_landing_sequence,
     build_try_catch_layout,
 )
-from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.exception_abi import ExceptionLoweringMode
 from cyc.mir.ir import MirFunction, MirInstr, MirModule, MirOperand, MirVar, Opcode
+from cyc.target_info import default_triple
+from tests.integration.lljit_execution_helpers import run_linked_main_result
+from tests.llvm_ir_assertions import extract_ir_function as ir_function
+from tests.unit import codegen_ir_helpers as ll
+from tests.unit.codegen_ir_helpers import LLVMCodeGen
 
 
 LEGACY_EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
@@ -56,20 +56,6 @@ LEGACY_EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
 
 def legacy_exception_state_param_type() -> HirRefType:
     return HirRefType(HirUnresolvedType(name=LEGACY_EXCEPTION_STATE_TYPE_NAME))
-
-
-def ir_function(ir: str, name: str) -> str:
-    start = ir.index("define ")
-    while True:
-        define_start = ir.index("define ", start)
-        line_end = ir.index("\n", define_start)
-        header = ir[define_start:line_end]
-        if f'@"{name}"' in header or f"@{name}" in header:
-            next_define = ir.find("\ndefine ", line_end)
-            if next_define == -1:
-                return ir[define_start:]
-            return ir[define_start:next_define]
-        start = line_end + 1
 
 
 class _VerifiedIR:
