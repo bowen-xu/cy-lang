@@ -151,6 +151,21 @@ class _TryCallableContext:
             for field_name in self.__slots__
         }
 
+    def as_mutable_support_kwargs(self) -> dict[str, set[str]]:
+        """以原集合传递路径状态，供递归校验原地推进当前分支。"""
+
+        return {
+            field_name: getattr(self, field_name)
+            for field_name in self.__slots__
+        }
+
+    def retain_common_proofs(self, paths: list["_TryCallableContext"]) -> None:
+        """仅保留所有后继路径都成立的 callable storage 证明。"""
+
+        for field_name in self.__slots__:
+            values = getattr(self, field_name)
+            values.intersection_update(*(getattr(path, field_name) for path in paths))
+
 
 class ExceptionLoweringMixin(
     CallableTrackingMixin,
@@ -5431,7 +5446,25 @@ class ExceptionLoweringMixin(
         clean_callable_dict_view_iterator_names: set[str],
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        legacy_callable_boundary_names = legacy_callable_boundary_names or set()
+        context = _TryCallableContext(
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_array_names=clean_callable_array_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=(
+                legacy_callable_boundary_names
+                if legacy_callable_boundary_names is not None
+                else set()
+            ),
+        )
+        legacy_callable_boundary_names = context.legacy_callable_boundary_names
         for nested in body:
             if isinstance(nested, HirFor):
                 clean_callable_names.update(
@@ -5536,6 +5569,7 @@ class ExceptionLoweringMixin(
                         clean_callable_dict_view_iterator_names,
                     )
                 )
+                loop_context = context.copy()
                 if not self._zero_cost_catch_body_supports_fast_path(
                     nested.body,
                     caught_name=caught_name,
@@ -5544,21 +5578,11 @@ class ExceptionLoweringMixin(
                     record_view_aliases=record_view_aliases,
                     current_func=current_func,
                     visiting=visiting,
-                    clean_callable_names=set(clean_callable_names),
-                    clean_callable_list_names=set(clean_callable_list_names),
-                    clean_callable_dict_names=set(clean_callable_dict_names),
-                    clean_callable_set_names=set(clean_callable_set_names),
-                    clean_callable_tuple_names=set(clean_callable_tuple_names),
-                    clean_callable_array_names=set(clean_callable_array_names),
-                    clean_callable_list_iterator_names=set(clean_callable_list_iterator_names),
-                    clean_callable_set_iterator_names=set(clean_callable_set_iterator_names),
-                    clean_callable_tuple_iterator_names=set(clean_callable_tuple_iterator_names),
-                    clean_callable_array_iterator_names=set(clean_callable_array_iterator_names),
-                    clean_callable_dict_view_iterator_names=set(clean_callable_dict_view_iterator_names),
-                    legacy_callable_boundary_names=set(legacy_callable_boundary_names),
+                    **loop_context.as_mutable_support_kwargs(),
                 ):
                     return False
             if isinstance(nested, HirWhile):
+                loop_context = context.copy()
                 if not self._zero_cost_catch_body_supports_fast_path(
                     nested.body,
                     caught_name=caught_name,
@@ -5567,18 +5591,7 @@ class ExceptionLoweringMixin(
                     record_view_aliases=record_view_aliases,
                     current_func=current_func,
                     visiting=visiting,
-                    clean_callable_names=set(clean_callable_names),
-                    clean_callable_list_names=set(clean_callable_list_names),
-                    clean_callable_dict_names=set(clean_callable_dict_names),
-                    clean_callable_set_names=set(clean_callable_set_names),
-                    clean_callable_tuple_names=set(clean_callable_tuple_names),
-                    clean_callable_array_names=set(clean_callable_array_names),
-                    clean_callable_list_iterator_names=set(clean_callable_list_iterator_names),
-                    clean_callable_set_iterator_names=set(clean_callable_set_iterator_names),
-                    clean_callable_tuple_iterator_names=set(clean_callable_tuple_iterator_names),
-                    clean_callable_array_iterator_names=set(clean_callable_array_iterator_names),
-                    clean_callable_dict_view_iterator_names=set(clean_callable_dict_view_iterator_names),
-                    legacy_callable_boundary_names=set(legacy_callable_boundary_names),
+                    **loop_context.as_mutable_support_kwargs(),
                 ):
                     return False
             if isinstance(nested, HirIf):
@@ -5605,133 +5618,31 @@ class ExceptionLoweringMixin(
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
                 ):
                     return False
-                incoming = {
-                    "names": set(clean_callable_names),
-                    "lists": set(clean_callable_list_names),
-                    "dicts": set(clean_callable_dict_names),
-                    "sets": set(clean_callable_set_names),
-                    "tuples": set(clean_callable_tuple_names),
-                    "arrays": set(clean_callable_array_names),
-                    "list_iterators": set(clean_callable_list_iterator_names),
-                    "set_iterators": set(clean_callable_set_iterator_names),
-                    "tuple_iterators": set(clean_callable_tuple_iterator_names),
-                    "array_iterators": set(clean_callable_array_iterator_names),
-                    "dict_view_iterators": set(clean_callable_dict_view_iterator_names),
-                    "legacy_callable_boundary": set(legacy_callable_boundary_names),
-                }
-                branch_sets: list[dict[str, set[str]]] = []
-                then_context = {key: set(value) for key, value in incoming.items()}
-                if not self._zero_cost_catch_body_supports_fast_path(
-                    nested.then_body,
-                    caught_name=caught_name,
-                    as_name=as_name,
-                    thrown_names=thrown_names,
-                    record_view_aliases=record_view_aliases,
-                    current_func=current_func,
-                    visiting=visiting,
-                    clean_callable_names=then_context["names"],
-                    clean_callable_list_names=then_context["lists"],
-                    clean_callable_dict_names=then_context["dicts"],
-                    clean_callable_set_names=then_context["sets"],
-                    clean_callable_tuple_names=then_context["tuples"],
-                    clean_callable_array_names=then_context["arrays"],
-                    clean_callable_list_iterator_names=then_context["list_iterators"],
-                    clean_callable_set_iterator_names=then_context["set_iterators"],
-                    clean_callable_tuple_iterator_names=then_context["tuple_iterators"],
-                    clean_callable_array_iterator_names=then_context["array_iterators"],
-                    clean_callable_dict_view_iterator_names=then_context["dict_view_iterators"],
-                    legacy_callable_boundary_names=then_context["legacy_callable_boundary"],
-                ):
-                    return False
-                branch_sets.append(then_context)
-                for _, elif_body in nested.elif_clauses:
-                    elif_context = {key: set(value) for key, value in incoming.items()}
-                    if not self._zero_cost_catch_body_supports_fast_path(
-                        elif_body,
-                        caught_name=caught_name,
-                        as_name=as_name,
-                        thrown_names=thrown_names,
-                        record_view_aliases=record_view_aliases,
-                        current_func=current_func,
-                        visiting=visiting,
-                        clean_callable_names=elif_context["names"],
-                        clean_callable_list_names=elif_context["lists"],
-                        clean_callable_dict_names=elif_context["dicts"],
-                        clean_callable_set_names=elif_context["sets"],
-                        clean_callable_tuple_names=elif_context["tuples"],
-                        clean_callable_array_names=elif_context["arrays"],
-                        clean_callable_list_iterator_names=elif_context["list_iterators"],
-                        clean_callable_set_iterator_names=elif_context["set_iterators"],
-                        clean_callable_tuple_iterator_names=elif_context["tuple_iterators"],
-                        clean_callable_array_iterator_names=elif_context["array_iterators"],
-                        clean_callable_dict_view_iterator_names=elif_context["dict_view_iterators"],
-                        legacy_callable_boundary_names=elif_context["legacy_callable_boundary"],
-                    ):
-                        return False
-                    branch_sets.append(elif_context)
+                # 第一步：每个分支从同一份入口证明开始，避免兄弟分支相互污染。
+                branch_bodies = [nested.then_body]
+                branch_bodies.extend(elif_body for _, elif_body in nested.elif_clauses)
                 if nested.else_body:
-                    else_context = {key: set(value) for key, value in incoming.items()}
+                    branch_bodies.append(nested.else_body)
+                branch_contexts: list[_TryCallableContext] = []
+                for branch_body in branch_bodies:
+                    branch_context = context.copy()
                     if not self._zero_cost_catch_body_supports_fast_path(
-                        nested.else_body,
+                        branch_body,
                         caught_name=caught_name,
                         as_name=as_name,
                         thrown_names=thrown_names,
                         record_view_aliases=record_view_aliases,
                         current_func=current_func,
                         visiting=visiting,
-                        clean_callable_names=else_context["names"],
-                        clean_callable_list_names=else_context["lists"],
-                        clean_callable_dict_names=else_context["dicts"],
-                        clean_callable_set_names=else_context["sets"],
-                        clean_callable_tuple_names=else_context["tuples"],
-                        clean_callable_array_names=else_context["arrays"],
-                        clean_callable_list_iterator_names=else_context["list_iterators"],
-                        clean_callable_set_iterator_names=else_context["set_iterators"],
-                        clean_callable_tuple_iterator_names=else_context["tuple_iterators"],
-                        clean_callable_array_iterator_names=else_context["array_iterators"],
-                        clean_callable_dict_view_iterator_names=else_context["dict_view_iterators"],
-                        legacy_callable_boundary_names=else_context["legacy_callable_boundary"],
+                        **branch_context.as_mutable_support_kwargs(),
                     ):
                         return False
-                    branch_sets.append(else_context)
-                else:
-                    branch_sets.append({key: set(value) for key, value in incoming.items()})
-                clean_callable_names.clear()
-                clean_callable_names.update(set.intersection(*(branch["names"] for branch in branch_sets)))
-                clean_callable_list_names.clear()
-                clean_callable_list_names.update(set.intersection(*(branch["lists"] for branch in branch_sets)))
-                clean_callable_dict_names.clear()
-                clean_callable_dict_names.update(set.intersection(*(branch["dicts"] for branch in branch_sets)))
-                clean_callable_set_names.clear()
-                clean_callable_set_names.update(set.intersection(*(branch["sets"] for branch in branch_sets)))
-                clean_callable_tuple_names.clear()
-                clean_callable_tuple_names.update(set.intersection(*(branch["tuples"] for branch in branch_sets)))
-                clean_callable_array_names.clear()
-                clean_callable_array_names.update(set.intersection(*(branch["arrays"] for branch in branch_sets)))
-                clean_callable_list_iterator_names.clear()
-                clean_callable_list_iterator_names.update(
-                    set.intersection(*(branch["list_iterators"] for branch in branch_sets))
-                )
-                clean_callable_set_iterator_names.clear()
-                clean_callable_set_iterator_names.update(
-                    set.intersection(*(branch["set_iterators"] for branch in branch_sets))
-                )
-                clean_callable_tuple_iterator_names.clear()
-                clean_callable_tuple_iterator_names.update(
-                    set.intersection(*(branch["tuple_iterators"] for branch in branch_sets))
-                )
-                clean_callable_array_iterator_names.clear()
-                clean_callable_array_iterator_names.update(
-                    set.intersection(*(branch["array_iterators"] for branch in branch_sets))
-                )
-                clean_callable_dict_view_iterator_names.clear()
-                clean_callable_dict_view_iterator_names.update(
-                    set.intersection(*(branch["dict_view_iterators"] for branch in branch_sets))
-                )
-                legacy_callable_boundary_names.clear()
-                legacy_callable_boundary_names.update(
-                    set.intersection(*(branch["legacy_callable_boundary"] for branch in branch_sets))
-                )
+                    branch_contexts.append(branch_context)
+
+                # 第二步：没有 else 时还存在“不进入任何分支”的入口路径。
+                if not nested.else_body:
+                    branch_contexts.append(context.copy())
+                context.retain_common_proofs(branch_contexts)
                 continue
             if isinstance(nested, HirMatch):
                 if not self._zero_cost_catch_stmt_supports_fast_path(
@@ -5758,18 +5669,8 @@ class ExceptionLoweringMixin(
                 ):
                     return False
                 for case in nested.cases:
-                    case_names = set(clean_callable_names)
-                    case_list_names = set(clean_callable_list_names)
-                    case_dict_names = set(clean_callable_dict_names)
-                    case_set_names = set(clean_callable_set_names)
-                    case_tuple_names = set(clean_callable_tuple_names)
-                    case_array_names = set(clean_callable_array_names)
-                    case_list_iterator_names = set(clean_callable_list_iterator_names)
-                    case_set_iterator_names = set(clean_callable_set_iterator_names)
-                    case_tuple_iterator_names = set(clean_callable_tuple_iterator_names)
-                    case_array_iterator_names = set(clean_callable_array_iterator_names)
-                    case_dict_view_iterator_names = set(clean_callable_dict_view_iterator_names)
-                    case_legacy_callable_boundary_names = set(legacy_callable_boundary_names)
+                    # match case 只校验各自路径；case 内产生的证明不会流到 match 之后。
+                    case_context = context.copy()
                     if not self._zero_cost_catch_body_supports_fast_path(
                         case.body,
                         caught_name=caught_name,
@@ -5778,18 +5679,7 @@ class ExceptionLoweringMixin(
                         record_view_aliases=record_view_aliases,
                         current_func=current_func,
                         visiting=visiting,
-                        clean_callable_names=case_names,
-                        clean_callable_list_names=case_list_names,
-                        clean_callable_dict_names=case_dict_names,
-                        clean_callable_set_names=case_set_names,
-                        clean_callable_tuple_names=case_tuple_names,
-                        clean_callable_array_names=case_array_names,
-                        clean_callable_list_iterator_names=case_list_iterator_names,
-                        clean_callable_set_iterator_names=case_set_iterator_names,
-                        clean_callable_tuple_iterator_names=case_tuple_iterator_names,
-                        clean_callable_array_iterator_names=case_array_iterator_names,
-                        clean_callable_dict_view_iterator_names=case_dict_view_iterator_names,
-                        legacy_callable_boundary_names=case_legacy_callable_boundary_names,
+                        **case_context.as_mutable_support_kwargs(),
                     ):
                         return False
                 continue
