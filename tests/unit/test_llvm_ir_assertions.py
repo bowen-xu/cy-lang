@@ -4,6 +4,8 @@ import unittest
 
 from tests.llvm_ir_assertions import (
     extract_ir_function,
+    ir_call_pattern,
+    ir_define_pattern,
     ir_symbol_pattern,
     normalize_ir_identifiers,
 )
@@ -25,6 +27,21 @@ class LLVMIRAssertionHelperTests(unittest.TestCase):
 
         self.assertRegex("define i64 @main()", pattern)
         self.assertRegex('define i64 @"main"()', pattern)
+
+    def test_define_pattern_supports_linkage_and_custom_return_type(self) -> None:
+        pattern = ir_define_pattern("cleanup", "void", internal=True)
+
+        self.assertRegex("define internal void @cleanup()", pattern)
+        self.assertRegex('define internal void @"cleanup"()', pattern)
+        self.assertNotRegex("define void @cleanup()", pattern)
+
+    def test_call_pattern_can_include_invoke(self) -> None:
+        call_only = ir_call_pattern("work", "void")
+        call_or_invoke = ir_call_pattern("work", "void", invoke=True)
+
+        self.assertRegex("call void @work()", call_only)
+        self.assertNotRegex("invoke void @work()", call_only)
+        self.assertRegex('invoke void @"work"()', call_or_invoke)
 
     def test_extracts_only_requested_function(self) -> None:
         ir = (

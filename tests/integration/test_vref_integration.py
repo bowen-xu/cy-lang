@@ -8,6 +8,12 @@ from cyc.hir.class_layout import class_base_field_offset, is_interface_only_clas
 from cyc.support import execute_linked_ir, jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
 from tests.integration.ref_model_helpers import compile_source, function, ir_block, ir_function
+from tests.llvm_ir_assertions import (
+    extract_ir_function as llvm_function_ir,
+    ir_call_pattern as llvm_call_pattern,
+    ir_define_pattern as llvm_define_pattern,
+    ir_symbol_pattern as llvm_symbol_pattern,
+)
 
 
 def execute_linked_main_returncode(ir: str) -> int:
@@ -19,27 +25,6 @@ def class_decl(module, name: str) -> HirClass:
         if isinstance(decl, HirClass) and decl.name == name:
             return decl
     raise AssertionError(f"missing class {name}")
-
-
-def llvm_symbol_pattern(name: str) -> str:
-    return rf'@"?{re.escape(name)}"?'
-
-
-def llvm_function_ir(ir: str, name: str, return_type: str = "i64") -> str:
-    match = re.search(rf'define\s+{re.escape(return_type)}\s+{llvm_symbol_pattern(name)}\b', ir)
-    if not match:
-        raise AssertionError(f"missing LLVM function {name!r}")
-    return ir[match.start():]
-
-
-def llvm_define_pattern(name: str, return_type: str = "i64", *, internal: bool = False) -> str:
-    linkage = r"internal\s+" if internal else r""
-    return rf"define\s+{linkage}{re.escape(return_type)}\s+{llvm_symbol_pattern(name)}\b"
-
-
-def llvm_call_pattern(name: str, return_type: str = "i64", *, invoke: bool = False) -> str:
-    op = r"(?:call|invoke)" if invoke else r"call"
-    return rf"{op}\s+{re.escape(return_type)}\s+{llvm_symbol_pattern(name)}\("
 
 
 class VrefIntegrationTests(unittest.TestCase):

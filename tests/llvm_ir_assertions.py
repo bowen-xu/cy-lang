@@ -20,6 +20,30 @@ def ir_symbol_pattern(name: str) -> str:
     return rf'@"?{re.escape(name)}"?'
 
 
+def ir_define_pattern(
+    name: str,
+    return_type: str = "i64",
+    *,
+    internal: bool = False,
+) -> str:
+    """返回匹配 LLVM 函数定义头的正则片段。"""
+
+    linkage = r"internal\s+" if internal else ""
+    return rf"define\s+{linkage}{re.escape(return_type)}\s+{ir_symbol_pattern(name)}\b"
+
+
+def ir_call_pattern(
+    name: str,
+    return_type: str = "i64",
+    *,
+    invoke: bool = False,
+) -> str:
+    """返回匹配 LLVM ``call``（或 ``call``/``invoke``）的正则片段。"""
+
+    operation = r"(?:call|invoke)" if invoke else "call"
+    return rf"{operation}\s+{re.escape(return_type)}\s+{ir_symbol_pattern(name)}\("
+
+
 def extract_ir_function(ir: str, name: str) -> str:
     """按稳定 symbol 名提取单个 LLVM 函数定义。
 
