@@ -10072,8 +10072,10 @@ class ExceptionLoweringMixin(
         clean_context = self._clean_callable_context_before_try(stmt, current_func)
         if stmt.except_clauses or not getattr(stmt, "finally_body", None):
             return False
+        # normal-only try 不会从 body 提前退出；finally return 可直接成为当前路径终止符。
         if not self._finally_body_supports_zero_cost_cleanup(
             stmt.finally_body,
+            allow_return=True,
             allow_calls=True,
             visiting=visiting,
             current_func=current_func,
