@@ -1,6 +1,6 @@
 """Name resolution entry point."""
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import HirClass, HirModule, HirProtocol, HirScope
 from cyc.hir.semantic_analysis.name_resolution_bodies import BodyNameResolutionMixin
 from cyc.hir.semantic_analysis.name_resolution_bindings import TopLevelNameBindingMixin
 from cyc.hir.semantic_analysis.name_resolution_captures import CaptureNameResolutionMixin

@@ -5,7 +5,34 @@ from __future__ import annotations
 from typing import Any
 
 from cyc.hir.class_layout import class_base_field_offset
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayConsExpr,
+    HirCall,
+    HirCrefExpr,
+    HirCrefLoadExpr,
+    HirCrefType,
+    HirDictLiteral,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirListLiteral,
+    HirListType,
+    HirNameRef,
+    HirNewExpr,
+    HirPrimitiveType,
+    HirRefExpr,
+    HirRefType,
+    HirSetLiteral,
+    HirSetType,
+    HirTupleLiteral,
+    HirTupleType,
+    HirUnresolvedType,
+    HirUnsafeCastExpr,
+    HirVariantConsExpr,
+    HirVrefExpr,
+    HirVrefType,
+    PrimitiveKind,
+)
 from cyc.mir.callable_storage_abi import CallableStorageAbi, project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 

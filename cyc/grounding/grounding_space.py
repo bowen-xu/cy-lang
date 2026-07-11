@@ -12,7 +12,7 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Mapping
 
-from .grounded import *
+from .grounded import GroundedFunction, GroundedFunctionKind, InlinePolicy
 from .primitive_types import PRIMITIVE_TYPES
 
 GLOBAL_FUNCTIONS: dict[str, GroundedFunction] = {

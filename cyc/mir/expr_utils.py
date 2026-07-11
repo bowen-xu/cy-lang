@@ -2,9 +2,29 @@
 
 from __future__ import annotations
 
+from dataclasses import field
 from typing import Any
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAttr,
+    HirCall,
+    HirClass,
+    HirCrefType,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirFunction,
+    HirListType,
+    HirNameRef,
+    HirRefType,
+    HirSetType,
+    HirTupleLiteral,
+    HirTupleType,
+    HirType,
+    HirUnresolvedType,
+    HirVrefType,
+)
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type, project_callable_storage_fields_for_abi
 from cyc.mir.exception_abi import exception_record_field_index, is_exception_record_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode

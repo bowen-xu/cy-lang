@@ -2,7 +2,45 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayConsExpr,
+    HirArrayType,
+    HirAttr,
+    HirClass,
+    HirCrefExpr,
+    HirCrefLoadExpr,
+    HirCrefType,
+    HirDictLiteral,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirFunction,
+    HirListLiteral,
+    HirListType,
+    HirLiteral,
+    HirModule,
+    HirNameRef,
+    HirParam,
+    HirPrimitiveType,
+    HirRefExpr,
+    HirRefType,
+    HirSetLiteral,
+    HirSetType,
+    HirSlice,
+    HirSubscript,
+    HirTupleLiteral,
+    HirTupleType,
+    HirType,
+    HirUnresolvedType,
+    HirUnsafeCastExpr,
+    HirUrefType,
+    HirVarDecl,
+    HirVariantConsExpr,
+    HirVariantType,
+    HirVrefExpr,
+    HirVrefType,
+    PrimitiveKind,
+)
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.semantic_analysis.call_resolution import (
     lookup_module_decl,

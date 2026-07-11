@@ -3,7 +3,27 @@
 from __future__ import annotations
 
 from cyc.hir.match_narrowing import match_expr_key
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssign,
+    HirAttr,
+    HirBinOp,
+    HirCall,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirListType,
+    HirNameRef,
+    HirPrimitiveType,
+    HirSetType,
+    HirSlice,
+    HirSubscript,
+    HirTupleLiteral,
+    HirTupleType,
+    HirUnresolvedType,
+    HirVarDecl,
+    PrimitiveKind,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 

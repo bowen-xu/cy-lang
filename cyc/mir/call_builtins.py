@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirCall,
+    HirCrefType,
+    HirDictType,
+    HirExpression,
+    HirPrimitiveType,
+    HirRefType,
+    HirSetType,
+    HirTupleType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 

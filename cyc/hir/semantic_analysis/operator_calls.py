@@ -1,6 +1,15 @@
 """Operator overload inference for class values."""
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirBinOp,
+    HirClass,
+    HirExpression,
+    HirFunction,
+    HirPrimitiveType,
+    HirType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 
 

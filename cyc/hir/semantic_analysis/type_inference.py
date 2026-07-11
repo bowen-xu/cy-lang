@@ -2,7 +2,33 @@
 
 import copy
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirClass,
+    HirConstType,
+    HirCrefType,
+    HirDictType,
+    HirFuncType,
+    HirFunction,
+    HirGenericClassType,
+    HirGenericParam,
+    HirIListType,
+    HirListType,
+    HirModule,
+    HirNode,
+    HirProtocol,
+    HirRefType,
+    HirSetType,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirTypeObjectType,
+    HirUnionType,
+    HirVarDecl,
+    HirVariantType,
+    HirVrefType,
+    PrimitiveKind,
+)
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin

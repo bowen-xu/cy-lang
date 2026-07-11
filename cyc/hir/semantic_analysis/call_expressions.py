@@ -1,11 +1,76 @@
 """Call-expression inference helpers."""
 
 import copy
+from dataclasses import field
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.class_layout import class_linearization, is_interface_only_class
 from cyc.hir.decorators import decorators_mark_const_method, decorators_mark_staticmethod
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayConsExpr,
+    HirAssign,
+    HirAssociatedTypeDecl,
+    HirAssociatedTypeRef,
+    HirAttr,
+    HirBinOp,
+    HirBreak,
+    HirCall,
+    HirClass,
+    HirContinue,
+    HirCrefExpr,
+    HirCrefLoadExpr,
+    HirCrefType,
+    HirDictLiteral,
+    HirDictType,
+    HirExprStmt,
+    HirExpression,
+    HirFor,
+    HirFuncType,
+    HirFunction,
+    HirGenericClassConsExpr,
+    HirGenericClassType,
+    HirGenericClassTypeObjectExpr,
+    HirGlobal,
+    HirHasattr,
+    HirIf,
+    HirIsinstance,
+    HirKwStarArg,
+    HirListLiteral,
+    HirLiteral,
+    HirMatch,
+    HirModule,
+    HirNameRef,
+    HirNewExpr,
+    HirNonlocal,
+    HirPass,
+    HirPrimitiveType,
+    HirProtocol,
+    HirRaise,
+    HirRefExpr,
+    HirRefType,
+    HirReturn,
+    HirScope,
+    HirSetLiteral,
+    HirSlice,
+    HirStarArg,
+    HirSubscript,
+    HirTernary,
+    HirTupleLiteral,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirTypeExpr,
+    HirTypeObjectType,
+    HirUnaryOp,
+    HirUnresolvedType,
+    HirUnsafeCastExpr,
+    HirVarDecl,
+    HirVariantConsExpr,
+    HirVariantType,
+    HirVrefType,
+    HirWhile,
+    PrimitiveKind,
+)
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
 
 BUILTIN_CALL_NAMES = {"range", "len", "enumerate", "iter", "alloc", "dealloc"}

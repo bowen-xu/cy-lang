@@ -2,7 +2,40 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import *
+from dataclasses import field
+
+from cyc.hir.nodes import (
+    HirAssign,
+    HirAttr,
+    HirBinOp,
+    HirCall,
+    HirCrefExpr,
+    HirCrefLoadExpr,
+    HirDictLiteral,
+    HirExprStmt,
+    HirFor,
+    HirFunction,
+    HirIf,
+    HirListLiteral,
+    HirMatch,
+    HirNameRef,
+    HirNewExpr,
+    HirRaise,
+    HirRefExpr,
+    HirReturn,
+    HirSetLiteral,
+    HirSlice,
+    HirSubscript,
+    HirTernary,
+    HirTry,
+    HirTupleLiteral,
+    HirUnaryOp,
+    HirUnsafeCastExpr,
+    HirVarDecl,
+    HirVariantConsExpr,
+    HirVrefExpr,
+    HirWhile,
+)
 
 
 class CaptureNameResolutionMixin:

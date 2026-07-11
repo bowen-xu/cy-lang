@@ -1,6 +1,7 @@
 """Function, class, and variable body resolution helpers."""
 
 import copy
+from dataclasses import field
 
 from cyc.hir.decorators import (
     DecoratorSemanticError,
@@ -16,7 +17,39 @@ from cyc.hir.interface_keys import (
     interface_method_slot_key,
     interface_type_signature_key,
 )
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssign,
+    HirAssociatedTypeDecl,
+    HirAttr,
+    HirClass,
+    HirConstType,
+    HirConstrainedProtocolType,
+    HirCrefType,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirFunction,
+    HirGenericClassType,
+    HirIListType,
+    HirListType,
+    HirNameRef,
+    HirNode,
+    HirParam,
+    HirProtocol,
+    HirRefType,
+    HirScope,
+    HirSetType,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirTypeObjectType,
+    HirUnionType,
+    HirUnresolvedType,
+    HirVarDecl,
+    HirVariantType,
+    HirVrefType,
+)
 from cyc.hir.protocol_defaults import protocol_default_function
 
 

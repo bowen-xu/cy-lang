@@ -4,7 +4,25 @@ from __future__ import annotations
 
 from cyc.hir.class_layout import class_base_field_offset, class_linearization
 from cyc.hir.decorators import decorators_mark_staticmethod
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirCall,
+    HirClass,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirFunction,
+    HirListType,
+    HirModule,
+    HirNameRef,
+    HirPrimitiveType,
+    HirSetType,
+    HirTupleType,
+    HirUnresolvedType,
+    HirUrefType,
+    HirVarDecl,
+    HirVrefType,
+    PrimitiveKind,
+)
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 

@@ -5,8 +5,49 @@ specific type arguments. Uses lazy instantiation — only creates
 instances for types actually used at call sites.
 """
 
-from cyc.hir.nodes import *
 import copy
+from dataclasses import field
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssign,
+    HirAttr,
+    HirBinOp,
+    HirCall,
+    HirConstType,
+    HirCrefType,
+    HirDictType,
+    HirExprStmt,
+    HirExpression,
+    HirFor,
+    HirFunction,
+    HirGenericClassType,
+    HirIListType,
+    HirIf,
+    HirListType,
+    HirLiteral,
+    HirMatch,
+    HirModule,
+    HirNameRef,
+    HirNewExpr,
+    HirNode,
+    HirParam,
+    HirPrimitiveType,
+    HirRefType,
+    HirReturn,
+    HirSetType,
+    HirTupleType,
+    HirType,
+    HirTypeObjectType,
+    HirUnaryOp,
+    HirUnionType,
+    HirUnresolvedType,
+    HirVarDecl,
+    HirVariantType,
+    HirVrefType,
+    HirWhile,
+    PrimitiveKind,
+)
 
 
 class Monomorphizer:

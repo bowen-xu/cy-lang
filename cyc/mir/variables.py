@@ -2,7 +2,23 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirAssign,
+    HirCall,
+    HirCrefType,
+    HirExpression,
+    HirFuncType,
+    HirFunction,
+    HirNameRef,
+    HirParam,
+    HirRefType,
+    HirSubscript,
+    HirTupleLiteral,
+    HirTupleType,
+    HirUrefType,
+    HirVarDecl,
+    HirVrefType,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 

@@ -5,7 +5,23 @@ variables are initialized after function/class signatures have been loaded, so
 their initializers may contain runtime expressions such as function calls.
 """
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirBinOp,
+    HirClass,
+    HirExpression,
+    HirFor,
+    HirFunction,
+    HirIf,
+    HirLiteral,
+    HirModule,
+    HirNameRef,
+    HirNode,
+    HirStatement,
+    HirTry,
+    HirUnaryOp,
+    HirVarDecl,
+    HirWhile,
+)
 
 
 class ConstEvalError(Exception):

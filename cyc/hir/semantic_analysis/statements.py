@@ -1,7 +1,48 @@
 """Statement inference for HIR type analysis."""
 
 from cyc.hir.match_narrowing import match_expr_key
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssign,
+    HirAttr,
+    HirCall,
+    HirClass,
+    HirCrefType,
+    HirDel,
+    HirDictLiteral,
+    HirDictType,
+    HirExprStmt,
+    HirExpression,
+    HirFor,
+    HirFunction,
+    HirGlobal,
+    HirIf,
+    HirListLiteral,
+    HirListType,
+    HirMatch,
+    HirNameRef,
+    HirNonlocal,
+    HirRaise,
+    HirRefType,
+    HirReturn,
+    HirSetLiteral,
+    HirSlice,
+    HirStatement,
+    HirSubscript,
+    HirTry,
+    HirTupleLiteral,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirUnresolvedType,
+    HirUrefType,
+    HirVarDecl,
+    HirVariantConsExpr,
+    HirVariantType,
+    HirVrefExpr,
+    HirVrefType,
+    HirWhile,
+)
 
 
 class StatementInferenceMixin:

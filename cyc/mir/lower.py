@@ -14,7 +14,39 @@ which mixin owns each language feature. Lowering should consume resolved HIR
 metadata rather than redo name/type/overload decisions.
 """
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssign,
+    HirBreak,
+    HirClass,
+    HirContinue,
+    HirCrefType,
+    HirDel,
+    HirDictType,
+    HirExprStmt,
+    HirFor,
+    HirFuncType,
+    HirFunction,
+    HirGlobal,
+    HirIf,
+    HirListType,
+    HirMatch,
+    HirNonlocal,
+    HirPass,
+    HirRaise,
+    HirRefType,
+    HirReturn,
+    HirSetType,
+    HirStatement,
+    HirTry,
+    HirTupleLiteral,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirVarDecl,
+    HirVrefType,
+    HirWhile,
+)
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi

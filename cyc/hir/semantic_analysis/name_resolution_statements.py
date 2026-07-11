@@ -1,8 +1,56 @@
 """Statement-level name resolution helpers."""
 
 import copy
+from dataclasses import field
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirAssign,
+    HirBinOp,
+    HirBreak,
+    HirCall,
+    HirClass,
+    HirContinue,
+    HirDel,
+    HirDictLiteral,
+    HirDictType,
+    HirExprStmt,
+    HirExpression,
+    HirFor,
+    HirFunction,
+    HirGenericClassType,
+    HirGlobal,
+    HirIf,
+    HirListLiteral,
+    HirListType,
+    HirLiteral,
+    HirMatch,
+    HirMatchCase,
+    HirNameRef,
+    HirNonlocal,
+    HirPrimitiveType,
+    HirRaise,
+    HirRefType,
+    HirReturn,
+    HirScope,
+    HirSetLiteral,
+    HirSetType,
+    HirStatement,
+    HirSubscript,
+    HirTernary,
+    HirTry,
+    HirTupleLiteral,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirTypeObjectType,
+    HirUnaryOp,
+    HirUnionType,
+    HirUnresolvedType,
+    HirVarDecl,
+    HirVariantType,
+    HirWhile,
+    PrimitiveKind,
+)
 from cyc.mir.exception_abi import exception_record_value_type
 
 

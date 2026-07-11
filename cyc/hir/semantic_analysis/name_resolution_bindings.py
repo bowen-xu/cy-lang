@@ -3,7 +3,18 @@
 from cyc.hir.builtin_symbols import GLOBAL_BUILTIN_NAMES
 from cyc.hir.decorators import decorators_mark_interface, decorators_mark_overload, function_decorator_binding_mode
 from cyc.hir.interface_keys import interface_type_signature_key
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirClass,
+    HirFunction,
+    HirImport,
+    HirModule,
+    HirNameRef,
+    HirNode,
+    HirProtocol,
+    HirScope,
+    HirTypeAlias,
+    HirVarDecl,
+)
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
 
 

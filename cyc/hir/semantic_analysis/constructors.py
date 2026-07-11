@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirCall,
+    HirClass,
+    HirFunction,
+    HirListLiteral,
+    HirListType,
+    HirNameRef,
+    HirNewExpr,
+    HirRefType,
+    HirType,
+    HirUnresolvedType,
+)
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
 
 

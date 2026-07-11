@@ -2,7 +2,36 @@
 
 import copy
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirCall,
+    HirClass,
+    HirCrefExpr,
+    HirCrefType,
+    HirDictLiteral,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirFunction,
+    HirGenericClassConsExpr,
+    HirGenericClassType,
+    HirGenericClassTypeObjectExpr,
+    HirListLiteral,
+    HirListType,
+    HirNameRef,
+    HirPrimitiveType,
+    HirRefExpr,
+    HirSetLiteral,
+    HirSetType,
+    HirType,
+    HirTypeAlias,
+    HirTypeObjectType,
+    HirUnionType,
+    HirUnresolvedType,
+    HirVarDecl,
+    HirVariantConsExpr,
+    HirVariantType,
+    PrimitiveKind,
+)
 from cyc.hir.typed_direct_init import build_typed_direct_init, direct_init_args_from_call
 
 

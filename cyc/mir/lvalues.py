@@ -5,7 +5,27 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAttr,
+    HirCall,
+    HirCrefLoadExpr,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirListType,
+    HirLiteral,
+    HirNameRef,
+    HirPrimitiveType,
+    HirRefType,
+    HirSetType,
+    HirSlice,
+    HirSubscript,
+    HirTupleType,
+    HirUnresolvedType,
+    HirVarDecl,
+    PrimitiveKind,
+)
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode

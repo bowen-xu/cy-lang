@@ -7,7 +7,37 @@ import itertools
 
 from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.decorators import decorators_mark_staticmethod
-from cyc.hir.nodes import *
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssociatedTypeRef,
+    HirClass,
+    HirConstType,
+    HirConstrainedProtocolType,
+    HirCrefType,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirFunction,
+    HirGenericClassType,
+    HirIListType,
+    HirListType,
+    HirLiteral,
+    HirNameRef,
+    HirPrimitiveType,
+    HirRefType,
+    HirSetType,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirTypeObjectType,
+    HirUnionType,
+    HirUnresolvedType,
+    HirUrefType,
+    HirVarDecl,
+    HirVariantType,
+    HirVrefType,
+    PrimitiveKind,
+)
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.type_normalization import normalize_union_type, normalize_variant_type
