@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from collections.abc import Iterator
+from dataclasses import dataclass
 from enum import Enum
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches, exception_matches
@@ -49,6 +50,7 @@ from cyc.hir.nodes import (
     HirRefType,
     HirSetLiteral,
     HirSetType,
+    HirStatement,
     HirSubscript,
     HirTry,
     HirType,
@@ -112,6 +114,42 @@ class _ExceptBindingUseKind(Enum):
     ZERO_COST_RECORD_VIEW = "zero_cost_record_view"
     PAYLOAD_FIELD = "payload_field"
     DYNAMIC_PAYLOAD = "dynamic_payload"
+
+
+@dataclass(slots=True)
+class _TryCallableContext:
+    """到达目标 try 前，一条控制流路径上已证明的 callable storage 状态。"""
+
+    clean_callable_names: set[str]
+    clean_callable_list_names: set[str]
+    clean_callable_dict_names: set[str]
+    clean_callable_set_names: set[str]
+    clean_callable_tuple_names: set[str]
+    clean_callable_array_names: set[str]
+    clean_callable_list_iterator_names: set[str]
+    clean_callable_set_iterator_names: set[str]
+    clean_callable_tuple_iterator_names: set[str]
+    clean_callable_array_iterator_names: set[str]
+    clean_callable_dict_view_iterator_names: set[str]
+    legacy_callable_boundary_names: set[str]
+
+    def copy(self) -> "_TryCallableContext":
+        """复制路径状态，防止分支内证明泄漏到兄弟路径。"""
+
+        return _TryCallableContext(
+            **{
+                field_name: set(getattr(self, field_name))
+                for field_name in self.__slots__
+            }
+        )
+
+    def as_support_kwargs(self) -> dict[str, set[str]]:
+        """复制为现有 zero-cost support 判定 API 接受的关键字参数。"""
+
+        return {
+            field_name: set(getattr(self, field_name))
+            for field_name in self.__slots__
+        }
 
 
 class ExceptionLoweringMixin(
@@ -4476,54 +4514,22 @@ class ExceptionLoweringMixin(
         target: HirTry,
         current_func: HirFunction | None,
     ) -> dict[str, set[str]]:
-        def make_context() -> dict[str, set[str]]:
-            return {
-                "clean_callable_names": self._clean_callable_param_names(current_func),
-                "clean_callable_list_names": self._clean_callable_list_param_names(current_func),
-                "clean_callable_dict_names": self._clean_callable_dict_param_names(current_func),
-                "clean_callable_set_names": self._clean_callable_set_param_names(current_func),
-                "clean_callable_tuple_names": self._clean_callable_tuple_param_names(current_func),
-                "clean_callable_array_names": self._clean_callable_array_param_names(current_func),
-                "clean_callable_list_iterator_names": set(),
-                "clean_callable_set_iterator_names": set(),
-                "clean_callable_tuple_iterator_names": set(),
-                "clean_callable_array_iterator_names": set(),
-                "clean_callable_dict_view_iterator_names": set(),
-                "legacy_callable_boundary_names": self._legacy_callable_boundary_param_names(current_func),
-            }
-
-        def copy_context(context: dict[str, set[str]]) -> dict[str, set[str]]:
-            return {key: set(value) for key, value in context.items()}
-
-        def support_context(context: dict[str, set[str]]) -> dict[str, set[str]]:
-            return {
-                "clean_callable_names": set(context["clean_callable_names"]),
-                "clean_callable_list_names": set(context["clean_callable_list_names"]),
-                "clean_callable_dict_names": set(context["clean_callable_dict_names"]),
-                "clean_callable_set_names": set(context["clean_callable_set_names"]),
-                "clean_callable_tuple_names": set(context["clean_callable_tuple_names"]),
-                "clean_callable_array_names": set(context["clean_callable_array_names"]),
-                "clean_callable_list_iterator_names": set(context["clean_callable_list_iterator_names"]),
-                "clean_callable_set_iterator_names": set(context["clean_callable_set_iterator_names"]),
-                "clean_callable_tuple_iterator_names": set(context["clean_callable_tuple_iterator_names"]),
-                "clean_callable_array_iterator_names": set(context["clean_callable_array_iterator_names"]),
-                "clean_callable_dict_view_iterator_names": set(context["clean_callable_dict_view_iterator_names"]),
-                "legacy_callable_boundary_names": set(context["legacy_callable_boundary_names"]),
-            }
-
-        def update_context_for_stmt(stmt, context: dict[str, set[str]]) -> None:
-            clean_callable_names = context["clean_callable_names"]
-            clean_callable_list_names = context["clean_callable_list_names"]
-            clean_callable_dict_names = context["clean_callable_dict_names"]
-            clean_callable_set_names = context["clean_callable_set_names"]
-            clean_callable_tuple_names = context["clean_callable_tuple_names"]
-            clean_callable_array_names = context["clean_callable_array_names"]
-            clean_callable_list_iterator_names = context["clean_callable_list_iterator_names"]
-            clean_callable_set_iterator_names = context["clean_callable_set_iterator_names"]
-            clean_callable_tuple_iterator_names = context["clean_callable_tuple_iterator_names"]
-            clean_callable_array_iterator_names = context["clean_callable_array_iterator_names"]
-            clean_callable_dict_view_iterator_names = context["clean_callable_dict_view_iterator_names"]
-            legacy_callable_boundary_names = context["legacy_callable_boundary_names"]
+        def update_context_for_stmt(
+            stmt: HirStatement,
+            context: _TryCallableContext,
+        ) -> None:
+            clean_callable_names = context.clean_callable_names
+            clean_callable_list_names = context.clean_callable_list_names
+            clean_callable_dict_names = context.clean_callable_dict_names
+            clean_callable_set_names = context.clean_callable_set_names
+            clean_callable_tuple_names = context.clean_callable_tuple_names
+            clean_callable_array_names = context.clean_callable_array_names
+            clean_callable_list_iterator_names = context.clean_callable_list_iterator_names
+            clean_callable_set_iterator_names = context.clean_callable_set_iterator_names
+            clean_callable_tuple_iterator_names = context.clean_callable_tuple_iterator_names
+            clean_callable_array_iterator_names = context.clean_callable_array_iterator_names
+            clean_callable_dict_view_iterator_names = context.clean_callable_dict_view_iterator_names
+            legacy_callable_boundary_names = context.legacy_callable_boundary_names
             if isinstance(stmt, HirFor):
                 clean_callable_names.update(
                     self._clean_callable_targets_from_list_loop(
@@ -4840,33 +4846,36 @@ class ExceptionLoweringMixin(
                     else:
                         clean_callable_dict_view_iterator_names.discard(target_name)
 
-        def visit_body(body, context: dict[str, set[str]]) -> dict[str, set[str]] | None:
+        def visit_body(
+            body: list[HirStatement],
+            context: _TryCallableContext,
+        ) -> dict[str, set[str]] | None:
             for stmt in body:
                 if stmt is target:
-                    return support_context(context)
+                    return context.as_support_kwargs()
                 if isinstance(stmt, HirIf):
-                    found = visit_body(stmt.then_body, copy_context(context))
+                    found = visit_body(stmt.then_body, context.copy())
                     if found is not None:
                         return found
                     for _, elif_body in stmt.elif_clauses:
-                        found = visit_body(elif_body, copy_context(context))
+                        found = visit_body(elif_body, context.copy())
                         if found is not None:
                             return found
                     if stmt.else_body:
-                        found = visit_body(stmt.else_body, copy_context(context))
+                        found = visit_body(stmt.else_body, context.copy())
                         if found is not None:
                             return found
                     update_context_for_stmt(stmt, context)
                     continue
                 if isinstance(stmt, HirMatch):
                     for case in stmt.cases:
-                        found = visit_body(case.body, copy_context(context))
+                        found = visit_body(case.body, context.copy())
                         if found is not None:
                             return found
                     update_context_for_stmt(stmt, context)
                     continue
                 if isinstance(stmt, HirFor):
-                    loop_context = copy_context(context)
+                    loop_context = context.copy()
                     update_context_for_stmt(stmt, loop_context)
                     found = visit_body(stmt.body, loop_context)
                     if found is not None:
@@ -4874,20 +4883,20 @@ class ExceptionLoweringMixin(
                     update_context_for_stmt(stmt, context)
                     continue
                 if isinstance(stmt, HirWhile):
-                    found = visit_body(stmt.body, copy_context(context))
+                    found = visit_body(stmt.body, context.copy())
                     if found is not None:
                         return found
                     update_context_for_stmt(stmt, context)
                     continue
                 if isinstance(stmt, HirTry):
-                    found = visit_body(stmt.body, copy_context(context))
+                    found = visit_body(stmt.body, context.copy())
                     if found is not None:
                         return found
                     for _, _, except_body in stmt.except_clauses:
-                        found = visit_body(except_body, copy_context(context))
+                        found = visit_body(except_body, context.copy())
                         if found is not None:
                             return found
-                    found = visit_body(stmt.finally_body, copy_context(context))
+                    found = visit_body(stmt.finally_body, context.copy())
                     if found is not None:
                         return found
                     update_context_for_stmt(stmt, context)
@@ -4895,10 +4904,28 @@ class ExceptionLoweringMixin(
                 update_context_for_stmt(stmt, context)
             return None
 
-        context = make_context()
+        context = _TryCallableContext(
+            clean_callable_names=self._clean_callable_param_names(current_func),
+            clean_callable_list_names=self._clean_callable_list_param_names(current_func),
+            clean_callable_dict_names=self._clean_callable_dict_param_names(current_func),
+            clean_callable_set_names=self._clean_callable_set_param_names(current_func),
+            clean_callable_tuple_names=self._clean_callable_tuple_param_names(current_func),
+            clean_callable_array_names=self._clean_callable_array_param_names(current_func),
+            clean_callable_list_iterator_names=set(),
+            clean_callable_set_iterator_names=set(),
+            clean_callable_tuple_iterator_names=set(),
+            clean_callable_array_iterator_names=set(),
+            clean_callable_dict_view_iterator_names=set(),
+            legacy_callable_boundary_names=(
+                self._legacy_callable_boundary_param_names(current_func)
+            ),
+        )
         if current_func is None:
-            return support_context(context)
-        return visit_body(getattr(current_func, "body", []), context) or support_context(context)
+            return context.as_support_kwargs()
+        return (
+            visit_body(getattr(current_func, "body", []), context)
+            or context.as_support_kwargs()
+        )
 
     def _try_supports_zero_cost_fast_path(
         self,
