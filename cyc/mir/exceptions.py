@@ -66,6 +66,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.hir.traversal import direct_hir_children
+from cyc.mir.callable_tracking import CallableTrackingMixin
 from cyc.mir.exception_abi import (
     ExceptionObjectSlots,
     ExceptionLoweringMode,
@@ -113,7 +114,12 @@ class _ExceptBindingUseKind(Enum):
     DYNAMIC_PAYLOAD = "dynamic_payload"
 
 
-class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin, ScalarSlotLoweringMixin):
+class ExceptionLoweringMixin(
+    CallableTrackingMixin,
+    ExceptionAbiContextMixin,
+    ExplicitExceptionOpsMixin,
+    ScalarSlotLoweringMixin,
+):
     """Lower local ``try``/``except`` with built-in exception type matching."""
 
     def _init_exception_lowering_state(self) -> None:
@@ -4109,235 +4115,6 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             clean_callable_names.add(target_name)
         else:
             clean_callable_names.discard(target_name)
-
-    def _update_clean_callable_context_from_stmt(
-        self,
-        stmt,
-        clean_callable_names: set[str],
-        *,
-        clean_callable_list_names: set[str] | None = None,
-        clean_callable_dict_names: set[str] | None = None,
-        clean_callable_set_names: set[str] | None = None,
-        clean_callable_tuple_names: set[str] | None = None,
-        clean_callable_array_names: set[str] | None = None,
-        clean_callable_list_iterator_names: set[str] | None = None,
-        clean_callable_set_iterator_names: set[str] | None = None,
-        clean_callable_tuple_iterator_names: set[str] | None = None,
-        clean_callable_array_iterator_names: set[str] | None = None,
-        clean_callable_dict_view_iterator_names: set[str] | None = None,
-    ) -> None:
-        if clean_callable_list_names is not None and isinstance(stmt, HirVarDecl):
-            if self._list_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_names,
-                clean_list_names=clean_callable_list_names,
-                clean_tuple_names=clean_callable_tuple_names,
-                clean_dict_names=clean_callable_dict_names,
-            ):
-                clean_callable_list_names.add(stmt.name)
-            else:
-                clean_callable_list_names.discard(stmt.name)
-        if clean_callable_dict_names is not None and isinstance(stmt, HirVarDecl):
-            if self._dict_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_names,
-                clean_list_names=clean_callable_list_names,
-                clean_dict_names=clean_callable_dict_names,
-                clean_tuple_names=clean_callable_tuple_names,
-            ):
-                clean_callable_dict_names.add(stmt.name)
-            else:
-                clean_callable_dict_names.discard(stmt.name)
-        if clean_callable_set_names is not None and isinstance(stmt, HirVarDecl):
-            if self._set_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_names,
-                clean_callable_set_names,
-            ):
-                clean_callable_set_names.add(stmt.name)
-            else:
-                clean_callable_set_names.discard(stmt.name)
-        if clean_callable_tuple_names is not None and isinstance(stmt, HirVarDecl):
-            if self._tuple_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_names,
-                clean_callable_tuple_names,
-                clean_list_names=clean_callable_list_names,
-                clean_dict_names=clean_callable_dict_names,
-            ):
-                clean_callable_tuple_names.add(stmt.name)
-            else:
-                clean_callable_tuple_names.discard(stmt.name)
-        if clean_callable_array_names is not None and isinstance(stmt, HirVarDecl):
-            if self._array_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_names,
-                clean_callable_array_names,
-            ):
-                clean_callable_array_names.add(stmt.name)
-            else:
-                clean_callable_array_names.discard(stmt.name)
-        if clean_callable_list_iterator_names is not None and isinstance(stmt, HirVarDecl):
-            if self._list_iterator_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_list_names,
-                clean_callable_list_iterator_names,
-                clean_callable_dict_names,
-                clean_callable_tuple_names,
-            ):
-                clean_callable_list_iterator_names.add(stmt.name)
-            else:
-                clean_callable_list_iterator_names.discard(stmt.name)
-        if clean_callable_set_iterator_names is not None and isinstance(stmt, HirVarDecl):
-            if self._set_iterator_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_set_names,
-                clean_callable_set_iterator_names,
-            ):
-                clean_callable_set_iterator_names.add(stmt.name)
-            else:
-                clean_callable_set_iterator_names.discard(stmt.name)
-        if clean_callable_tuple_iterator_names is not None and isinstance(stmt, HirVarDecl):
-            if self._tuple_iterator_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_tuple_names,
-                clean_callable_tuple_iterator_names,
-            ):
-                clean_callable_tuple_iterator_names.add(stmt.name)
-            else:
-                clean_callable_tuple_iterator_names.discard(stmt.name)
-        if clean_callable_array_iterator_names is not None and isinstance(stmt, HirVarDecl):
-            if self._array_iterator_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_array_names,
-                clean_callable_array_iterator_names,
-            ):
-                clean_callable_array_iterator_names.add(stmt.name)
-            else:
-                clean_callable_array_iterator_names.discard(stmt.name)
-        if clean_callable_dict_view_iterator_names is not None and isinstance(stmt, HirVarDecl):
-            if self._dict_view_iterator_decl_uses_clean_callable_storage(
-                stmt,
-                clean_callable_dict_names,
-                clean_callable_dict_view_iterator_names,
-            ):
-                clean_callable_dict_view_iterator_names.add(stmt.name)
-            else:
-                clean_callable_dict_view_iterator_names.discard(stmt.name)
-        if isinstance(stmt, HirAssign) and isinstance(stmt.target, HirNameRef):
-            target_name = stmt.target.name
-            target_type = self._canonical_type(self._runtime_callable_assignment_target_type(stmt.target, None))
-            if clean_callable_list_names is not None and isinstance(target_type, HirListType):
-                if self._expr_is_clean_callable_list_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_list_names,
-                    clean_callable_tuple_names,
-                    clean_callable_dict_names,
-                ):
-                    clean_callable_list_names.add(target_name)
-                else:
-                    clean_callable_list_names.discard(target_name)
-            if clean_callable_dict_names is not None and isinstance(target_type, HirDictType):
-                if self._expr_is_clean_callable_dict_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_dict_names,
-                    clean_callable_tuple_names,
-                    clean_callable_list_names,
-                ):
-                    clean_callable_dict_names.add(target_name)
-                else:
-                    clean_callable_dict_names.discard(target_name)
-            if clean_callable_set_names is not None and isinstance(target_type, HirSetType):
-                if self._expr_is_clean_callable_set_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_set_names,
-                ):
-                    clean_callable_set_names.add(target_name)
-                else:
-                    clean_callable_set_names.discard(target_name)
-            if clean_callable_tuple_names is not None and isinstance(target_type, HirTupleType):
-                if self._expr_is_clean_callable_tuple_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_tuple_names,
-                    clean_list_names=clean_callable_list_names,
-                    clean_dict_names=clean_callable_dict_names,
-                ):
-                    clean_callable_tuple_names.add(target_name)
-                else:
-                    clean_callable_tuple_names.discard(target_name)
-            if clean_callable_array_names is not None and isinstance(target_type, HirArrayType):
-                if self._expr_is_clean_callable_array_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_array_names,
-                ):
-                    clean_callable_array_names.add(target_name)
-                else:
-                    clean_callable_array_names.discard(target_name)
-            if clean_callable_list_iterator_names is not None and self._is_list_iterator_type(target_type):
-                if self._expr_is_clean_callable_list_iterator_value(
-                    stmt.value,
-                    clean_callable_list_names,
-                    clean_callable_list_iterator_names,
-                    clean_callable_dict_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_list_iterator_names.add(target_name)
-                else:
-                    clean_callable_list_iterator_names.discard(target_name)
-            if clean_callable_set_iterator_names is not None and self._is_set_iterator_type(target_type):
-                if self._expr_is_clean_callable_set_iterator_value(
-                    stmt.value,
-                    clean_callable_set_names,
-                    clean_callable_set_iterator_names,
-                ):
-                    clean_callable_set_iterator_names.add(target_name)
-                else:
-                    clean_callable_set_iterator_names.discard(target_name)
-            if clean_callable_tuple_iterator_names is not None and self._is_tuple_iterator_type(target_type):
-                if self._expr_is_clean_callable_tuple_iterator_value(
-                    stmt.value,
-                    clean_callable_tuple_names,
-                    clean_callable_tuple_iterator_names,
-                ):
-                    clean_callable_tuple_iterator_names.add(target_name)
-                else:
-                    clean_callable_tuple_iterator_names.discard(target_name)
-            if clean_callable_array_iterator_names is not None and self._is_array_iterator_type(target_type):
-                if self._expr_is_clean_callable_array_iterator_value(
-                    stmt.value,
-                    clean_callable_array_names,
-                    clean_callable_array_iterator_names,
-                ):
-                    clean_callable_array_iterator_names.add(target_name)
-                else:
-                    clean_callable_array_iterator_names.discard(target_name)
-            if clean_callable_dict_view_iterator_names is not None and self._is_dict_view_iterator_type(target_type):
-                if self._expr_is_clean_callable_dict_view_iterator_value(
-                    stmt.value,
-                    clean_callable_dict_names,
-                    clean_callable_dict_view_iterator_names,
-                ):
-                    clean_callable_dict_view_iterator_names.add(target_name)
-                else:
-                    clean_callable_dict_view_iterator_names.discard(target_name)
-        self._update_clean_callable_names_from_stmt(
-            stmt,
-            clean_callable_names,
-            clean_callable_list_names=clean_callable_list_names,
-            clean_callable_dict_names=clean_callable_dict_names,
-            clean_callable_tuple_names=clean_callable_tuple_names,
-            clean_callable_array_names=clean_callable_array_names,
-            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-        )
 
     def _vref_call_unwind_exception_names(self, call: HirCall, visiting: set[int]) -> set[str] | None:
         if not self._vref_dynamic_call_can_use_clean_abi(call):
