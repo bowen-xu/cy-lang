@@ -1,9 +1,4 @@
-"""Template/generic monomorphization pass.
-
-Creates concrete instances of generic functions when called with
-specific type arguments. Uses lazy instantiation — only creates
-instances for types actually used at call sites.
-"""
+"""模板函数与静态 varargs 的按需单态化。"""
 
 import copy
 
@@ -26,6 +21,7 @@ from cyc.hir.nodes import (
     HirListType,
     HirLiteral,
     HirMatch,
+    HirMatchCase,
     HirModule,
     HirNameRef,
     HirNewExpr,
@@ -35,6 +31,7 @@ from cyc.hir.nodes import (
     HirRefType,
     HirReturn,
     HirSetType,
+    HirStatement,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -48,132 +45,221 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 
+__all__: list[str] = ["Monomorphizer"]
+
+
+def _named_declarations(module: HirModule) -> set[str]:
+    """返回模块中具有稳定名称的顶层声明集合。"""
+
+    return {
+        name
+        for declaration in module.declarations
+        if isinstance(name := getattr(declaration, "name", None), str)
+    }
+
+
+def _queue_instance(
+    instance: HirFunction,
+    pending: list[HirFunction],
+    existing_names: set[str],
+    pending_names: set[str],
+) -> None:
+    """按首次发现顺序登记尚未进入模块的 specialization。"""
+
+    if instance.name in existing_names or instance.name in pending_names:
+        return
+    pending_names.add(instance.name)
+    pending.append(instance)
+
+
+def _bind_call_to_instance(
+    expression: HirCall,
+    callee: HirNameRef,
+    instance: HirFunction,
+    *,
+    consume_kwargs: bool,
+) -> None:
+    """让调用点的名称与解析结果共同指向生成实例。"""
+
+    expression.resolved_func = instance
+    callee.resolved_def = instance
+    callee.name = instance.name
+    if consume_kwargs:
+        expression.kwargs = {}
+
 
 class Monomorphizer:
-    """Monorphizes generic functions at call sites."""
-    
-    def __init__(self):
-        self._instances: dict[str, HirFunction] = {}  # (func_name, type_key) → instance
-    
+    """扫描静态调用点，并为实际使用的类型生成具体函数。"""
+
+    def __init__(self) -> None:
+        self._instances: dict[str, HirFunction] = {}
+
     def process(self, module: HirModule) -> HirModule:
-        """Scan module for generic calls and monomorphize."""
-        new_funcs = []
+        """在模块内生成并附加首次出现的 specialization。
+
+        Args:
+            module: 已完成初次名称解析和类型推导的 HIR 模块。
+
+        Returns:
+            附加生成函数后的同一个模块对象。
+        """
+
+        existing_names = _named_declarations(module)
+        pending_names: set[str] = set()
+        pending: list[HirFunction] = []
         for decl in module.declarations:
             if isinstance(decl, HirFunction):
-                instances = self._find_and_monomorphize(decl, module)
-                new_funcs.extend(instances)
-        
-        for func in new_funcs:
-            names = [d.name for d in module.declarations if hasattr(d, 'name')]
-            if func.name not in names:
-                module.declarations.append(func)
-        
+                self._find_and_monomorphize(
+                    decl,
+                    pending,
+                    existing_names,
+                    pending_names,
+                )
+
+        module.declarations.extend(pending)
         return module
-    
-    def _find_and_monomorphize(self, func: HirFunction, module: HirModule) -> list[HirFunction]:
-        """Find generic calls in function body and create instances."""
-        instances = []
+
+    def _find_and_monomorphize(
+        self,
+        func: HirFunction,
+        pending: list[HirFunction],
+        existing_names: set[str],
+        pending_names: set[str],
+    ) -> None:
         for stmt in func.body:
-            self._scan_stmt(stmt, instances, module)
-        return instances
-    
-    def _scan_stmt(self, stmt, instances, module):
+            self._scan_stmt(stmt, pending, existing_names, pending_names)
+
+    def _scan_stmt(
+        self,
+        stmt: HirStatement,
+        pending: list[HirFunction],
+        existing_names: set[str],
+        pending_names: set[str],
+    ) -> None:
         if isinstance(stmt, HirExprStmt):
-            self._scan_expr(stmt.expr, instances, module)
+            self._scan_expr(stmt.expr, pending, existing_names, pending_names)
         elif isinstance(stmt, HirReturn):
-            if stmt.value:
-                self._scan_expr(stmt.value, instances, module)
+            if stmt.value is not None:
+                self._scan_expr(stmt.value, pending, existing_names, pending_names)
         elif isinstance(stmt, HirVarDecl):
-            if stmt.initializer:
-                self._scan_expr(stmt.initializer, instances, module)
+            if stmt.initializer is not None:
+                self._scan_expr(stmt.initializer, pending, existing_names, pending_names)
         elif isinstance(stmt, HirAssign):
-            self._scan_expr(stmt.value, instances, module)
+            self._scan_expr(stmt.value, pending, existing_names, pending_names)
         elif isinstance(stmt, HirIf):
-            self._scan_expr(stmt.cond, instances, module)
-            for s in stmt.then_body: self._scan_stmt(s, instances, module)
+            self._scan_expr(stmt.cond, pending, existing_names, pending_names)
+            for nested in stmt.then_body:
+                self._scan_stmt(nested, pending, existing_names, pending_names)
             for _, body in stmt.elif_clauses:
-                for s in body: self._scan_stmt(s, instances, module)
-            if stmt.else_body:
-                for s in stmt.else_body: self._scan_stmt(s, instances, module)
+                for nested in body:
+                    self._scan_stmt(nested, pending, existing_names, pending_names)
+            for nested in stmt.else_body or ():
+                self._scan_stmt(nested, pending, existing_names, pending_names)
         elif isinstance(stmt, HirMatch):
-            self._scan_expr(stmt.subject, instances, module)
+            self._scan_expr(stmt.subject, pending, existing_names, pending_names)
             for case in stmt.cases:
                 if case.pattern_expr is not None:
-                    self._scan_expr(case.pattern_expr, instances, module)
+                    self._scan_expr(case.pattern_expr, pending, existing_names, pending_names)
                 if case.guard is not None:
-                    self._scan_expr(case.guard, instances, module)
-                for s in case.body:
-                    self._scan_stmt(s, instances, module)
+                    self._scan_expr(case.guard, pending, existing_names, pending_names)
+                for nested in case.body:
+                    self._scan_stmt(nested, pending, existing_names, pending_names)
         elif isinstance(stmt, HirWhile):
-            self._scan_expr(stmt.cond, instances, module)
-            for s in stmt.body: self._scan_stmt(s, instances, module)
+            self._scan_expr(stmt.cond, pending, existing_names, pending_names)
+            for nested in stmt.body:
+                self._scan_stmt(nested, pending, existing_names, pending_names)
         elif isinstance(stmt, HirFor):
-            self._scan_expr(stmt.iterable, instances, module)
-            for s in stmt.body: self._scan_stmt(s, instances, module)
-    
-    def _scan_expr(self, expr, instances, module):
+            self._scan_expr(stmt.iterable, pending, existing_names, pending_names)
+            for nested in stmt.body:
+                self._scan_stmt(nested, pending, existing_names, pending_names)
+
+    def _scan_expr(
+        self,
+        expr: HirExpression,
+        pending: list[HirFunction],
+        existing_names: set[str],
+        pending_names: set[str],
+    ) -> None:
         if isinstance(expr, HirCall):
             if isinstance(expr.callee, HirNameRef):
                 target = expr.resolved_func or expr.callee.resolved_def
                 if isinstance(target, HirFunction) and any(p.is_args for p in target.params):
                     instance = self._get_or_create_varargs_instance(target, expr.args, expr.kwargs)
-                    if instance and instance.name not in [d.name for d in module.declarations if hasattr(d, 'name')]:
-                        instances.append(instance)
-                    if instance:
-                        expr.resolved_func = instance
-                        expr.callee.resolved_def = instance
-                        expr.callee.name = instance.name
-                        expr.kwargs = {}
+                    if instance is not None:
+                        _queue_instance(instance, pending, existing_names, pending_names)
+                        _bind_call_to_instance(
+                            expr,
+                            expr.callee,
+                            instance,
+                            consume_kwargs=True,
+                        )
                 elif isinstance(target, HirFunction) and target.generic_params:
                     type_args = self._infer_type_args(target, expr.args)
                     if type_args:
                         instance = self._get_or_create_instance(target, type_args)
-                        if instance and instance.name not in [d.name for d in module.declarations if hasattr(d, 'name')]:
-                            instances.append(instance)
-                            expr.resolved_func = instance
-                            expr.callee.resolved_def = instance
-                            expr.callee.name = instance.name
+                        if instance.name not in existing_names:
+                            _queue_instance(instance, pending, existing_names, pending_names)
+                            _bind_call_to_instance(
+                                expr,
+                                expr.callee,
+                                instance,
+                                consume_kwargs=False,
+                            )
             for arg in expr.args:
-                self._scan_expr(arg, instances, module)
+                self._scan_expr(arg, pending, existing_names, pending_names)
             for arg in expr.kwargs.values():
-                self._scan_expr(arg, instances, module)
+                self._scan_expr(arg, pending, existing_names, pending_names)
         elif isinstance(expr, HirBinOp):
-            self._scan_expr(expr.left, instances, module)
-            self._scan_expr(expr.right, instances, module)
+            self._scan_expr(expr.left, pending, existing_names, pending_names)
+            self._scan_expr(expr.right, pending, existing_names, pending_names)
         elif isinstance(expr, HirUnaryOp):
-            self._scan_expr(expr.operand, instances, module)
-    
-    def _infer_type_args(self, func: HirFunction, args: list) -> dict[str, HirType] | None:
-        """Infer concrete types for generic params from call args."""
-        if len(func.generic_params) == 0:
+            self._scan_expr(expr.operand, pending, existing_names, pending_names)
+
+    def _infer_type_args(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+    ) -> dict[str, HirType] | None:
+        if not func.generic_params:
             return None
-        type_args = {}
+        type_args: dict[str, HirType] = {}
         for i, gp in enumerate(func.generic_params):
             if i < len(args):
                 arg = args[i]
                 if isinstance(arg, HirLiteral):
                     k = arg.kind
-                    if k == 'int': type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.INT64)
-                    elif k == 'float': type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
-                    elif k == 'bool': type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-                    elif k == 'str': type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.STR)
+                    if k == "int":
+                        type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.INT64)
+                    elif k == "float":
+                        type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
+                    elif k == "bool":
+                        type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+                    elif k == "str":
+                        type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.STR)
                 elif isinstance(arg, HirNameRef) and arg.resolved_def:
                     if isinstance(arg.resolved_def, HirVarDecl) and arg.resolved_def.resolved_type:
                         type_args[gp.name] = arg.resolved_def.resolved_type
         return type_args if len(type_args) == len(func.generic_params) else None
     
-    def _get_or_create_instance(self, func: HirFunction, type_args: dict[str, HirType]) -> HirFunction | None:
-        """Get or create a monomorphized instance."""
-        type_key = "_".join(str(v).replace(' ', '') for v in type_args.values())
+    def _get_or_create_instance(
+        self,
+        func: HirFunction,
+        type_args: dict[str, HirType],
+    ) -> HirFunction:
+        type_key = "_".join(str(value).replace(" ", "") for value in type_args.values())
         key = f"{func.name}_{type_key}"
         if key in self._instances:
             return self._instances[key]
-        
+
         instance = copy.deepcopy(func)
         instance.name = key
         instance.generic_params = []
         instance.is_template = False
-        instance.return_type = self._substitute_type_args(instance.return_type, type_args) if instance.return_type else None
+        instance.return_type = (
+            self._substitute_type_args(instance.return_type, type_args)
+            if instance.return_type is not None
+            else None
+        )
         for param in instance.params:
             if param.type_annotation is not None:
                 param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
@@ -185,9 +271,24 @@ class Monomorphizer:
         if isinstance(typ, HirUnresolvedType) and typ.name in type_args:
             return copy.deepcopy(type_args[typ.name])
         if isinstance(typ, HirGenericClassType):
-            typ.type_args = [self._substitute_type_args(type_arg, type_args) for type_arg in typ.type_args]
+            typ.type_args = [
+                self._substitute_type_args(type_arg, type_args)
+                for type_arg in typ.type_args
+            ]
             return typ
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType, HirListType, HirIListType, HirSetType)):
+        if isinstance(
+            typ,
+            (
+                HirRefType,
+                HirCrefType,
+                HirVrefType,
+                HirConstType,
+                HirTypeObjectType,
+                HirListType,
+                HirIListType,
+                HirSetType,
+            ),
+        ):
             typ.inner = self._substitute_type_args(typ.inner, type_args)
             return typ
         if isinstance(typ, HirDictType):
@@ -195,7 +296,10 @@ class Monomorphizer:
             typ.value = self._substitute_type_args(typ.value, type_args)
             return typ
         if isinstance(typ, HirTupleType):
-            typ.elements = [self._substitute_type_args(element, type_args) for element in typ.elements]
+            typ.elements = [
+                self._substitute_type_args(element, type_args)
+                for element in typ.elements
+            ]
             return typ
         if isinstance(typ, HirArrayType):
             typ.inner = self._substitute_type_args(typ.inner, type_args)
@@ -205,26 +309,47 @@ class Monomorphizer:
             return typ
         return typ
 
-    def _get_or_create_varargs_instance(self, func: HirFunction, args: list[HirExpression], kwargs: dict[str, HirExpression] | None = None) -> HirFunction | None:
+    def _get_or_create_varargs_instance(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+    ) -> HirFunction | None:
         kwargs = kwargs or {}
         vararg_index = next((i for i, p in enumerate(func.params) if p.is_args), None)
         if vararg_index is None:
             return None
         fixed_prefix = func.params[:vararg_index]
         vararg_args = args[vararg_index:]
-        type_key = "_".join(self._type_key(getattr(arg, 'resolved_type', None)) for arg in vararg_args) or "empty"
-        kw_key = "_".join(f"{name}_{self._expr_key(value)}" for name, value in sorted(kwargs.items()))
-        key = f"{func.name}__va_{len(vararg_args)}_{type_key}" + (f"__kw_{kw_key}" if kw_key else "")
+        type_key = "_".join(
+            self._type_key(getattr(arg, "resolved_type", None))
+            for arg in vararg_args
+        ) or "empty"
+        kw_key = "_".join(
+            f"{name}_{self._expr_key(value)}"
+            for name, value in sorted(kwargs.items())
+        )
+        key = (
+            f"{func.name}__va_{len(vararg_args)}_{type_key}"
+            f"{'__kw_' + kw_key if kw_key else ''}"
+        )
         if key in self._instances:
             return self._instances[key]
 
         instance = copy.deepcopy(func)
         vararg_name = func.params[vararg_index].name
         generated_params = [
-            HirParam(name=f"_{vararg_name}_{i}", type_annotation=getattr(arg, 'resolved_type', None))
+            HirParam(
+                name=f"_{vararg_name}_{i}",
+                type_annotation=getattr(arg, "resolved_type", None),
+            )
             for i, arg in enumerate(vararg_args)
         ]
-        post_defaults = {p.name: copy.deepcopy(p.default) for p in func.params[vararg_index + 1:] if p.default is not None}
+        post_defaults = {
+            param.name: copy.deepcopy(param.default)
+            for param in func.params[vararg_index + 1 :]
+            if param.default is not None
+        }
         for name, value in kwargs.items():
             if name in post_defaults:
                 post_defaults[name] = copy.deepcopy(value)
@@ -236,43 +361,82 @@ class Monomorphizer:
         instance.is_template = False
         instance._varargs_instance = True
         instance._varargs_template = func
-        instance.body = self._rewrite_varargs_body(instance.body, vararg_name, generated_params, post_defaults, func.name)
+        instance.body = self._rewrite_varargs_body(
+            instance.body,
+            vararg_name,
+            generated_params,
+            post_defaults,
+            func.name,
+        )
         for stmt in instance.body:
             self._clear_inferred(stmt)
         self._instances[key] = instance
         return instance
 
-    def _rewrite_varargs_body(self, body, vararg_name: str, generated_params: list[HirParam], defaults: dict[str, HirExpression], func_name: str):
-        rewritten = []
+    def _rewrite_varargs_body(
+        self,
+        body: list[HirStatement],
+        vararg_name: str,
+        generated_params: list[HirParam],
+        defaults: dict[str, HirExpression],
+        func_name: str,
+    ) -> list[HirStatement]:
+        """展开静态 varargs 循环，并替换调用点已消费的默认参数。"""
+
+        rewritten: list[HirStatement] = []
         for stmt in body:
-            if isinstance(stmt, HirFor) and isinstance(stmt.iterable, HirNameRef) and stmt.iterable.name == vararg_name:
+            if (
+                isinstance(stmt, HirFor)
+                and isinstance(stmt.iterable, HirNameRef)
+                and stmt.iterable.name == vararg_name
+            ):
                 for i, param in enumerate(generated_params):
                     loop_body = copy.deepcopy(stmt.body)
-                    if func_name == 'print':
+                    if func_name == "print":
                         loop_body = self._without_print_sep(loop_body)
-                        if i > 0 and 'sep' in defaults:
-                            rewritten.append(HirExprStmt(expr=HirCall(callee=HirNameRef(name='_print'), args=[copy.deepcopy(defaults['sep'])])))
+                        if i > 0 and "sep" in defaults:
+                            rewritten.append(
+                                HirExprStmt(
+                                    expr=HirCall(
+                                        callee=HirNameRef(name="_print"),
+                                        args=[copy.deepcopy(defaults["sep"])],
+                                    )
+                                )
+                            )
                     replacement = HirNameRef(name=param.name)
                     replacement.resolved_type = param.type_annotation
                     for inner in loop_body:
-                        rewritten.append(self._substitute_names(inner, {stmt.target: replacement, **defaults}))
+                        rewritten.append(
+                            self._substitute_names(
+                                inner,
+                                {stmt.target: replacement, **defaults},
+                            )
+                        )
             else:
                 rewritten.append(self._substitute_names(copy.deepcopy(stmt), defaults))
         return rewritten
 
-    def _without_print_sep(self, body):
-        result = []
+    def _without_print_sep(self, body: list[HirStatement]) -> list[HirStatement]:
+        result: list[HirStatement] = []
         for stmt in body:
             if isinstance(stmt, HirExprStmt) and isinstance(stmt.expr, HirCall):
                 call = stmt.expr
-                if isinstance(call.callee, HirNameRef) and call.callee.name == '_print' and len(call.args) == 1:
+                if (
+                    isinstance(call.callee, HirNameRef)
+                    and call.callee.name == "_print"
+                    and len(call.args) == 1
+                ):
                     arg = call.args[0]
-                    if isinstance(arg, HirNameRef) and arg.name == 'sep':
+                    if isinstance(arg, HirNameRef) and arg.name == "sep":
                         continue
             result.append(stmt)
         return result
 
-    def _substitute_names(self, node, replacements: dict[str, HirExpression]):
+    def _substitute_names(
+        self,
+        node: HirNode,
+        replacements: dict[str, HirExpression],
+    ) -> HirNode:
         if isinstance(node, HirNameRef) and node.name in replacements:
             return copy.deepcopy(replacements[node.name])
         if isinstance(node, HirVarDecl):
@@ -293,13 +457,19 @@ class Monomorphizer:
         if isinstance(node, HirCall):
             node.callee = self._substitute_names(node.callee, replacements)
             node.args = [self._substitute_names(arg, replacements) for arg in node.args]
-            node.kwargs = {name: self._substitute_names(arg, replacements) for name, arg in node.kwargs.items()}
+            node.kwargs = {
+                name: self._substitute_names(arg, replacements)
+                for name, arg in node.kwargs.items()
+            }
             return node
         if isinstance(node, HirNewExpr):
             if node.placement is not None:
                 node.placement = self._substitute_names(node.placement, replacements)
             node.args = [self._substitute_names(arg, replacements) for arg in node.args]
-            node.kwargs = {name: self._substitute_names(arg, replacements) for name, arg in node.kwargs.items()}
+            node.kwargs = {
+                name: self._substitute_names(arg, replacements)
+                for name, arg in node.kwargs.items()
+            }
             return node
         if isinstance(node, HirAttr):
             node.obj = self._substitute_names(node.obj, replacements)
@@ -314,9 +484,18 @@ class Monomorphizer:
         if isinstance(node, HirIf):
             node.cond = self._substitute_names(node.cond, replacements)
             node.then_body = [self._substitute_names(s, replacements) for s in node.then_body]
-            node.elif_clauses = [(self._substitute_names(c, replacements), [self._substitute_names(s, replacements) for s in b]) for c, b in node.elif_clauses]
+            node.elif_clauses = [
+                (
+                    self._substitute_names(condition, replacements),
+                    [self._substitute_names(stmt, replacements) for stmt in body],
+                )
+                for condition, body in node.elif_clauses
+            ]
             if node.else_body:
-                node.else_body = [self._substitute_names(s, replacements) for s in node.else_body]
+                node.else_body = [
+                    self._substitute_names(stmt, replacements)
+                    for stmt in node.else_body
+                ]
             return node
         if isinstance(node, HirMatch):
             node.subject = self._substitute_names(node.subject, replacements)
@@ -324,34 +503,52 @@ class Monomorphizer:
                 self._substitute_match_pattern_names(case, replacements)
                 if case.guard is not None:
                     case.guard = self._substitute_names(case.guard, replacements)
-                case.body = [self._substitute_names(s, replacements) for s in case.body]
+                case.body = [
+                    self._substitute_names(stmt, replacements)
+                    for stmt in case.body
+                ]
             return node
         return node
 
-    def _substitute_match_pattern_names(self, case, replacements) -> None:
+    def _substitute_match_pattern_names(
+        self,
+        case: HirMatchCase,
+        replacements: dict[str, HirExpression],
+    ) -> None:
         if case.pattern_expr is not None:
             case.pattern_expr = self._substitute_names(case.pattern_expr, replacements)
         for element in getattr(case, "pattern_elements", []):
             self._substitute_match_pattern_names(element, replacements)
-        for field in getattr(case, "pattern_fields", []):
-            self._substitute_match_pattern_names(field, replacements)
+        for pattern_field in getattr(case, "pattern_fields", []):
+            self._substitute_match_pattern_names(pattern_field, replacements)
 
-    def _type_key(self, typ) -> str:
+    def _type_key(self, typ: HirType | None) -> str:
         if typ is None:
-            return 'unknown'
-        return str(typ).replace(' ', '').replace('[', '').replace(']', '').replace(',', '_')
+            return "unknown"
+        return (
+            str(typ)
+            .replace(" ", "")
+            .replace("[", "")
+            .replace("]", "")
+            .replace(",", "_")
+        )
 
-    def _expr_key(self, expr) -> str:
+    def _expr_key(self, expr: HirExpression) -> str:
         if isinstance(expr, HirLiteral):
-            return f"{expr.kind}_{repr(expr.value)}".replace(' ', '').replace('/', '_').replace('\\', 'bs')
-        return self._type_key(getattr(expr, 'resolved_type', None))
+            return (
+                f"{expr.kind}_{expr.value!r}"
+                .replace(" ", "")
+                .replace("/", "_")
+                .replace("\\", "bs")
+            )
+        return self._type_key(getattr(expr, "resolved_type", None))
 
-    def _clear_inferred(self, node):
+    def _clear_inferred(self, node: HirNode) -> None:
         if isinstance(node, HirExpression):
             node.resolved_type = None
         if isinstance(node, HirNameRef):
             node.resolved_def = None
-        for value in getattr(node, '__dict__', {}).values():
+        for value in getattr(node, "__dict__", {}).values():
             if isinstance(value, HirNode):
                 self._clear_inferred(value)
             elif isinstance(value, list):
