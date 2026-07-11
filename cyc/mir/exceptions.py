@@ -10263,6 +10263,10 @@ class ExceptionLoweringMixin(
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
+        context = _TryCallableContext.from_normalized_context(
+            clean_context,
+            clean_context["legacy_callable_boundary_names"],
+        )
         clean_callable_names = clean_context["clean_callable_names"]
         clean_callable_list_names = clean_context["clean_callable_list_names"]
         clean_callable_dict_names = clean_context["clean_callable_dict_names"]

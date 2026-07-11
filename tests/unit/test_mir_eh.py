@@ -763,6 +763,25 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertEqual(thrown_names, {"BaseException"})
 
+    def test_finally_return_scan_initializes_context_before_if_branches(self):
+        lowerer = MirLowerer()
+        i64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        branch = HirIf(
+            cond=HirLiteral(value=True, kind="bool"),
+            then_body=[HirReturn(value=HirLiteral(value=1, kind="int"))],
+            else_body=[HirReturn(value=HirLiteral(value=2, kind="int"))],
+        )
+        func = HirFunction(name="subject", params=[], return_type=i64, body=[branch])
+
+        supported, saw_return = lowerer._try_finally_return_body_supports_zero_cost(
+            func.body,
+            func,
+            set(),
+        )
+
+        self.assertTrue(supported)
+        self.assertTrue(saw_return)
+
     def test_owned_container_fast_path_does_not_leak_clean_callable_context_from_if_branch(self):
         lowerer = MirLowerer()
         callable_type = HirFuncType(params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64))
