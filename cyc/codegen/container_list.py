@@ -2,18 +2,29 @@
 
 from __future__ import annotations
 
-from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
-from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
-from cyc.codegen.callable_storage_meta import bind_list_element_metadata_from_meta
-from cyc.codegen.callable_storage_meta import bind_list_metadata_from_meta
-from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
-from cyc.codegen.callable_storage_meta import projected_list_element_fields
-from cyc.codegen.callable_storage_meta import ref_inner_callable_storage_abi
-from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
-from cyc.hir.nodes import HirArrayType, HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType
+from cyc.codegen.callable_storage_meta import (
+    array_element_callable_storage_abi,
+    bind_list_element_metadata_from_meta,
+    bind_list_metadata_from_meta,
+    dict_value_callable_storage_abi,
+    list_element_callable_storage_abi,
+    projected_list_element_fields,
+    with_projected_callable_storage_fields,
+)
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirDictType,
+    HirFuncType,
+    HirListType,
+    HirSetType,
+    HirTupleType,
+    HirType,
+)
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirOperand, Opcode
+
+__all__: list[str] = ["ListContainerCodegenMixin"]
 
 
 class ListContainerCodegenMixin:
@@ -380,50 +391,22 @@ class ListContainerCodegenMixin:
 
     def _llvm_list_elem_type(
         self,
-        hir_type,
+        hir_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         ref_inner_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
-    ):
-        ref_child_abi = ref_inner_callable_storage_abi(callable_storage_abi)
-        if isinstance(hir_type, HirFuncType) and (
-            clean_callable
-            or self._callable_metadata_uses_clean_abi(callable_storage_abi=callable_storage_abi)
-        ):
-            return self._llvm_clean_callable_type(hir_type)
-        if (
-            isinstance(hir_type, (HirRefType, HirCrefType))
-            and isinstance(getattr(hir_type, "inner", None), HirFuncType)
-            and (
-                ref_inner_callable_abi == "clean"
-                or (
-                    ref_child_abi is not None
-                    and ref_child_abi.kind == "callable"
-                )
-            )
-        ):
-            return self._ptr_to(self._llvm_clean_callable_type(hir_type.inner))
-        if isinstance(hir_type, HirTupleType) and (
-            tuple_elem_callable_abis is not None
-            or tuple_elem_tuple_elem_callable_abis is not None
-            or (callable_storage_abi is not None and callable_storage_abi.kind == "tuple")
-        ):
-            return self._llvm_tuple_type_for_abi(
-                hir_type,
-                callable_storage_abi=callable_storage_abi if callable_storage_abi is not None and callable_storage_abi.kind == "tuple" else None,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-            )
-        if (
-            isinstance(hir_type, HirArrayType)
-            and callable_storage_abi is not None
-            and callable_storage_abi.kind == "array"
-        ):
-            return self._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
-        return self._llvm_type(hir_type)
+    ) -> object:
+        return self._llvm_container_storage_type(
+            hir_type,
+            callable_storage_abi=callable_storage_abi,
+            clean_callable=clean_callable,
+            ref_inner_callable_abi=ref_inner_callable_abi,
+            tuple_elem_callable_abis=tuple_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+        )
 
     def _list_element_type_metadata(self, meta: dict) -> dict[str, object]:
         return {

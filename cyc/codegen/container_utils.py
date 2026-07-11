@@ -4,19 +4,90 @@ from __future__ import annotations
 
 import re
 
-from cyc.codegen.callable_storage_meta import variant_member_callable_storage_abi
-from cyc.codegen.callable_storage_meta import variant_member_callable_storage_abis
-from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
-from cyc.hir.nodes import HirCrefType, HirFuncType, HirPrimitiveType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType, PrimitiveKind
+from cyc.codegen.callable_storage_meta import (
+    ref_inner_callable_storage_abi,
+    variant_member_callable_storage_abi,
+    variant_member_callable_storage_abis,
+    with_projected_callable_storage_fields,
+)
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirCrefType,
+    HirFuncType,
+    HirPrimitiveType,
+    HirRefType,
+    HirTupleType,
+    HirType,
+    HirUnionType,
+    HirUnresolvedType,
+    HirVariantType,
+    PrimitiveKind,
+)
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.hir.type_normalization import normalize_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.vref_abi import abi_identity_hash
 
+__all__: list[str] = ["ContainerRuntimeUtilsMixin"]
+
 
 class ContainerRuntimeUtilsMixin:
     """Shared utilities used by list/dict/set runtime codegen."""
+
+    def _llvm_container_storage_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        ref_inner_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+    ) -> object:
+        """按 callable-storage ABI 解析容器元素的 LLVM 存储类型。
+
+        list 元素和 dict value 必须遵守同一套递归 ABI 规则。将规则集中在
+        容器协作 mixin 中，可避免两条 lowering 路径随 ABI 演进而产生偏差。
+        """
+        ref_child_abi = ref_inner_callable_storage_abi(callable_storage_abi)
+        if isinstance(hir_type, HirFuncType) and (
+            clean_callable
+            or self._callable_metadata_uses_clean_abi(callable_storage_abi=callable_storage_abi)
+        ):
+            return self._llvm_clean_callable_type(hir_type)
+        if (
+            isinstance(hir_type, (HirRefType, HirCrefType))
+            and isinstance(getattr(hir_type, "inner", None), HirFuncType)
+            and (
+                ref_inner_callable_abi == "clean"
+                or (ref_child_abi is not None and ref_child_abi.kind == "callable")
+            )
+        ):
+            return self._ptr_to(self._llvm_clean_callable_type(hir_type.inner))
+        if isinstance(hir_type, HirTupleType) and (
+            tuple_elem_callable_abis is not None
+            or tuple_elem_tuple_elem_callable_abis is not None
+            or (callable_storage_abi is not None and callable_storage_abi.kind == "tuple")
+        ):
+            tuple_storage_abi = (
+                callable_storage_abi
+                if callable_storage_abi is not None and callable_storage_abi.kind == "tuple"
+                else None
+            )
+            return self._llvm_tuple_type_for_abi(
+                hir_type,
+                callable_storage_abi=tuple_storage_abi,
+                elem_callable_abis=tuple_elem_callable_abis,
+                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+            )
+        if (
+            isinstance(hir_type, HirArrayType)
+            and callable_storage_abi is not None
+            and callable_storage_abi.kind == "array"
+        ):
+            return self._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
+        return self._llvm_type(hir_type)
 
     def _emit_temp_ptr(self, value, target_type, name: str):
         if hasattr(value.type, "pointee") and str(value.type.pointee) == str(target_type):
