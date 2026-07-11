@@ -46,10 +46,39 @@ class ConstructorExpressionLoweringMixin:
         self,
         expr: HirExpression,
     ) -> tuple[MirVar, HirType | None] | None:
+        """把 constructor-like HIR 节点分派到对应 lowering 路径。"""
+
         if isinstance(expr, HirTupleLiteral):
             return self._lower_tuple_literal(expr)
+        if isinstance(expr, (HirListLiteral, HirDictLiteral)):
+            return self._lower_list_or_dict_literal(expr)
+        if isinstance(expr, HirSetLiteral):
+            return self._lower_set_literal(expr)
+        if isinstance(expr, HirArrayConsExpr):
+            return self._lower_array_constructor(expr)
+        if isinstance(expr, HirVariantConsExpr):
+            return self._lower_variant_constructor(expr)
+        if isinstance(expr, HirRefExpr):
+            return self._lower_ref_constructor(expr)
+        if isinstance(expr, HirCrefExpr):
+            return self._lower_cref_constructor(expr)
+        if isinstance(expr, HirCrefLoadExpr):
+            return self._lower_cref_load(expr)
+        if isinstance(expr, HirVrefExpr):
+            return self._lower_vref_constructor(expr)
+        if isinstance(expr, HirUnsafeCastExpr):
+            return self._lower_unsafe_cast(expr)
+        if isinstance(expr, HirNewExpr):
+            return self._lower_new_expr(expr)
+        return None
 
-        elif isinstance(expr, HirListLiteral):
+    def _lower_list_or_dict_literal(
+        self,
+        expr: HirListLiteral | HirDictLiteral,
+    ) -> tuple[MirVar, HirType | None]:
+        """降低仍共享递归 callable metadata 推导的 list/dict literal。"""
+
+        if isinstance(expr, HirListLiteral):
             list_type = self._canonical_type(expr.resolved_type)
             expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
             expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
@@ -522,35 +551,6 @@ class ConstructorExpressionLoweringMixin:
             ))
             v._dict_owned = True
             return v, expr.resolved_type
-
-        elif isinstance(expr, HirSetLiteral):
-            return self._lower_set_literal(expr)
-
-        elif isinstance(expr, HirArrayConsExpr):
-            return self._lower_array_constructor(expr)
-
-        elif isinstance(expr, HirVariantConsExpr):
-            return self._lower_variant_constructor(expr)
-
-        elif isinstance(expr, HirRefExpr):
-            return self._lower_ref_constructor(expr)
-
-        elif isinstance(expr, HirCrefExpr):
-            return self._lower_cref_constructor(expr)
-
-        elif isinstance(expr, HirCrefLoadExpr):
-            return self._lower_cref_load(expr)
-
-        elif isinstance(expr, HirVrefExpr):
-            return self._lower_vref_constructor(expr)
-
-        elif isinstance(expr, HirUnsafeCastExpr):
-            return self._lower_unsafe_cast(expr)
-
-        elif isinstance(expr, HirNewExpr):
-            return self._lower_new_expr(expr)
-
-        return None
 
     def _lower_tuple_literal(
         self,
