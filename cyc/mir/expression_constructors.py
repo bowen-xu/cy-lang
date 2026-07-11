@@ -780,11 +780,10 @@ class ConstructorExpressionLoweringMixin:
                     elem_val = self._zero_value(mf, expr.element_type)
                     elem_addr = self._current_func.new_var("arr_gep")
                     elem_addr.type = expr.element_type
-                    elem_addr.callable_storage_abi = None if force_legacy_callable else elem_storage_abi
-                    self._apply_projected_callable_storage_metadata(
+                    self._apply_array_element_callable_storage_metadata(
                         elem_addr,
                         expr.element_type,
-                        {} if force_legacy_callable else elem_metadata,
+                        tmp_var,
                     )
                     self._current_block.instructions.append(MirInstr(
                         opcode=Opcode.GEP, dest=elem_addr,
