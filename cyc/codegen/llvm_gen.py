@@ -1,4 +1,4 @@
-"""MIR → LLVM IR code generation using llvmlite.
+"""通过可替换 IR provider 将 MIR lower 为 LLVM IR。
 
 Reading guide: this is the backend dispatcher after ``MirLowerer``. Read
 ``cyc.mir.ir`` first, then map each MIR opcode to the codegen mixin that emits
@@ -28,8 +28,10 @@ from cyc.mir.ir import (
     MirInstr,
     Opcode,
 )
-from cyc.hir.nodes import HirClass
+from cyc.hir.nodes import HirClass, HirProtocol
 from cyc.target_info import default_triple
+
+__all__: list[str] = ["LLVMCodeGen"]
 
 
 class LLVMCodeGen(
@@ -56,7 +58,13 @@ class LLVMCodeGen(
     the backend pass order.
     """
     
-    def __init__(self, module_name: str = "main", *, ir_backend_provider: IRBackendProvider | None = None):
+    def __init__(
+        self,
+        module_name: str = "main",
+        *,
+        ir_backend_provider: IRBackendProvider | None = None,
+    ) -> None:
+        # 第一步：固定 provider 与 module，后续所有 IR 对象必须来自同一个 backend context。
         self._module_name = module_name
         if ir_backend_provider is not None:
             self._ir_backend = ir_backend_provider
@@ -83,7 +91,17 @@ class LLVMCodeGen(
         self._global_strs: list = []
         self._unsigned_values: set[str] = set()
         self._grounding = grounding_for_module(module_name)
-        
+
+        # 第二步：先创建 primitive 类型，作为 runtime aggregate ABI 的稳定叶节点。
+        self._initialize_primitive_types()
+
+        # 第三步：按依赖顺序创建 runtime aggregate，并在类型闭合后声明 extern symbols。
+        self._initialize_runtime_abi_types()
+        self._declare_externs()
+
+    def _initialize_primitive_types(self) -> None:
+        """创建 codegen 全程复用的 primitive LLVM 类型。"""
+
         self._int64 = self._int_type(64)
         self._int32 = self._int_type(32)
         self._int16 = self._int_type(16)
@@ -93,11 +111,13 @@ class LLVMCodeGen(
         self._double = self._double_type()
         self._void = self._void_type()
         self._ptr = self._ptr_to(self._int64)
-        
-        # str type: {i8*, i64}
+
+    def _initialize_runtime_abi_types(self) -> None:
+        """按字段依赖顺序创建 runtime 与 interface ABI aggregate 类型。"""
+
         self._str_type = self._struct_type([self._ptr_to(self._int8), self._int64])
         self._vfn_ptr_type = self._ptr_to(self._int8)
-        # vtable: { legacy erased function slots, clean erased function slots, slot count, concrete runtime type id }
+        # vtable 同时保存 legacy/clean erased slots、slot 数量与 concrete type id。
         self._vtable_type = self._struct_type([
             self._ptr_to(self._vfn_ptr_type),
             self._ptr_to(self._vfn_ptr_type),
@@ -156,57 +176,56 @@ class LLVMCodeGen(
             self._int64,  # constructor table descriptor count
             self._ptr_to(self._int8),
         ])
-        self._vref_type = self._struct_type([self._ptr_to(self._int8), self._ptr_to(self._vtable_type)])
-        
-        self._declare_externs()
+        self._vref_type = self._struct_type(
+            [self._ptr_to(self._int8), self._ptr_to(self._vtable_type)]
+        )
 
     @property
-    def module(self):
+    def module(self) -> object:
         return self._llvm_module
-    
-    def generate(self, mir: MirModule):
-        """Generate LLVM IR for entire MIR module."""
+
+    def generate(self, mir: MirModule) -> object:
+        """生成完整 MIR module 对应的 backend module。"""
         self._external_dependency_value_type_origins = dict(
             getattr(mir, "external_dependency_value_type_origins", ()) or ()
         )
         self._mir_function_cache = {func.name: func for func in mir.functions}
-        # Backend pass order matters: declare types/storage/functions first so
-        # later bodies can emit cross-references, EH tables, and ABI descriptors.
-        # First pass: declare all struct types
+        # 第一步：先声明类型、全局存储和函数壳，建立 body 与 ABI table 的交叉引用。
         for cls in self._hir_classes:
             self._declare_class_type(cls)
-        # Pass 0: declare module-level storage slots
         self._declare_global_vars(mir.global_vars)
-        # Pass 1: declare all function stubs
         for func in mir.functions:
             self._declare_function(func)
         self._declare_eh_personalities(mir.functions)
         self._emit_type_object_dispatch_tables(mir)
-        # Pass 2: generate function bodies
+
+        # 第二步：仅在所有 symbol 可见后生成函数体，确保递归与跨函数引用稳定。
         for func in mir.functions:
             if getattr(func, "is_external_declaration", False):
                 continue
             self._generate_function(func)
+
+        # 第三步：函数体收集完 descriptor 后，再生成 module-level ABI 索引与 manifest。
         self._emit_vref_witness_lookup_index()
         self._emit_vref_witness_descriptor_index()
         self._emit_interface_abi_module_manifest()
         return self._llvm_module
 
     def generate_ir(self, mir: MirModule) -> str:
-        """Generate LLVM IR text, including EH metadata not modeled by llvmlite."""
+        """生成包含 EH metadata 的 LLVM IR 文本。"""
         self.generate(mir)
         return self._llvm_ir_with_personalities(mir.functions)
     
-    def set_hir_classes(self, classes: list):
-        """Set HIR class definitions for type generation."""
+    def set_hir_classes(self, classes: list[HirClass]) -> None:
+        """设置 type layout 与 class ABI 生成所需的 HIR 类。"""
         self._hir_classes = classes
         self._hir_class_map = {cls.name: cls for cls in classes}
 
-    def set_hir_protocols(self, protocols: list):
-        """Set HIR protocol definitions for vref interface generation."""
+    def set_hir_protocols(self, protocols: list[HirProtocol]) -> None:
+        """设置 vref interface 生成所需的 HIR protocol。"""
         self._hir_protocol_map = {protocol.name: protocol for protocol in protocols}
     
-    def _translate_instr(self, instr: MirInstr):
+    def _translate_instr(self, instr: MirInstr) -> None:
         if self._emit_memory_instr(instr):
             pass
 
