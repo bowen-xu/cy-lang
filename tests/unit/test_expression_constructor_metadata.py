@@ -3,10 +3,29 @@
 import unittest
 from types import SimpleNamespace
 
-from cyc.mir.expression_constructors import _shared_non_none_attribute
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_constructors import (
+    _DictLiteralMetadata,
+    _shared_non_none_attribute,
+)
 
 
 class ExpressionConstructorMetadataTests(unittest.TestCase):
+    def _dict_metadata(
+        self,
+        *,
+        value_list_element_callable_abi: str | None = None,
+        value_tuple_element_callable_abis: object | None = None,
+    ) -> _DictLiteralMetadata:
+        return _DictLiteralMetadata(
+            allows_direct_callable=False,
+            value_list_element_callable_abi=value_list_element_callable_abi,
+            value_tuple_element_callable_abis=value_tuple_element_callable_abis,
+            value_tuple_element_list_element_callable_abis=None,
+            value_tuple_element_tuple_element_callable_abis=None,
+            value_tuple_element_dict_value_callable_abis=None,
+        )
+
     def test_empty_values_have_no_shared_metadata(self) -> None:
         self.assertIsNone(_shared_non_none_attribute([], "tuple_abis"))
 
@@ -36,6 +55,32 @@ class ExpressionConstructorMetadataTests(unittest.TestCase):
         ]
 
         self.assertIsNone(_shared_non_none_attribute(values, "tuple_abis"))
+
+    def test_dict_metadata_accepts_storage_or_nested_clean_candidate(self) -> None:
+        empty = self._dict_metadata()
+        nested = self._dict_metadata(value_tuple_element_callable_abis=("clean",))
+
+        self.assertFalse(empty.allows_clean_lowering(None))
+        self.assertTrue(nested.allows_clean_lowering(None))
+        self.assertTrue(
+            empty.allows_clean_lowering(CallableStorageAbi.callable())
+        )
+
+    def test_dict_metadata_preserves_legacy_field_names(self) -> None:
+        metadata = self._dict_metadata(
+            value_list_element_callable_abi="clean",
+            value_tuple_element_callable_abis=("clean", None),
+        )
+        metadata.value_callable_abi = "clean"
+
+        fields = metadata.as_legacy_fields()
+
+        self.assertEqual(fields["value_callable_abi"], "clean")
+        self.assertEqual(fields["value_list_elem_callable_abi"], "clean")
+        self.assertEqual(
+            fields["value_tuple_elem_callable_abis"],
+            ("clean", None),
+        )
 
 
 if __name__ == "__main__":
