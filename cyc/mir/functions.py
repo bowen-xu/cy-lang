@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
+from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import (
     decorators_mark_const_method,
@@ -4059,21 +4059,12 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
         return False
 
     def _exception_class_matches_builtin_base(self, cls_name: str) -> bool:
-        seen: set[str] = set()
-        stack = [cls_name]
-        while stack:
-            current_name = stack.pop()
-            if current_name in seen:
-                continue
-            seen.add(current_name)
-            current = self._classes.get(current_name)
-            if current is None:
-                continue
-            for base_name in direct_nominal_base_names(current):
-                if base_name in BUILTIN_EXCEPTIONS:
-                    return exception_matches(base_name, "BaseException")
-                stack.append(base_name)
-        return False
+        return exception_class_matches(
+            cls_name,
+            "BaseException",
+            self._classes,
+            direct_nominal_base_names,
+        )
 
     def _function_supports_zero_cost_fast_path(self, func: HirFunction) -> bool:
         support_stack = getattr(self, "_zero_cost_support_stack", set())

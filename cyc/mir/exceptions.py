@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from collections.abc import Iterator
 from enum import Enum
 
-from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
+from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches, exception_matches
 from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.nodes import (
@@ -13013,23 +13013,12 @@ class ExceptionLoweringMixin(ExceptionAbiContextMixin, ExplicitExceptionOpsMixin
             return self._is_subclass_name(raised_class, caught_name)
         if caught_name not in BUILTIN_EXCEPTIONS:
             return False
-        seen: set[str] = set()
-        stack = [raised_class]
-        while stack:
-            class_name = stack.pop()
-            if class_name in seen:
-                continue
-            seen.add(class_name)
-            current = self._classes.get(class_name)
-            if current is None:
-                continue
-            for base_name in direct_nominal_base_names(current):
-                if base_name in self._classes:
-                    stack.append(base_name)
-                    continue
-                if base_name in BUILTIN_EXCEPTIONS:
-                    return exception_matches(base_name, caught_name)
-        return False
+        return exception_class_matches(
+            raised_class,
+            caught_name,
+            self._classes,
+            direct_nominal_base_names,
+        )
 
     def _store_exception_payload(self, state, stmt: HirRaise) -> None:
         message_var = self._raise_message_value(stmt)
