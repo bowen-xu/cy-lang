@@ -1,4 +1,4 @@
-"""MIR lowering for class iterator-protocol for-loops."""
+"""class iterator protocol for-loop 的 MIR lowering。"""
 
 from __future__ import annotations
 
@@ -16,12 +16,14 @@ from cyc.mir.eh import (
     MirRethrowTerminator,
     build_iterator_next_eh_layout,
 )
-from cyc.mir.exception_context import ExceptionAbiContextMixin
+from cyc.mir.exception_context import CleanVrefInvokeMixin
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+__all__: list[str] = ["IteratorLoopLoweringMixin"]
 
-class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
-    """Lower `__iter__`/`__next__` loops with StopIteration termination."""
+
+class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
+    """Lower 使用 `__iter__`/`__next__` 且以 StopIteration 结束的循环。"""
 
     def _lower_for_iterator_protocol(self, stmt: HirFor, iterable_type: HirType) -> None:
         iter_obj = self._lower_iterator_object(stmt.iterable, stmt._iterator_iter_func)
@@ -310,7 +312,7 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
     ) -> None:
         if self._is_vref_type(obj_var.type):
             if self._iterator_vref_call_uses_clean_abi(method):
-                if self._emit_clean_vref_iterator_method_invoke(obj_var, method, args, result):
+                if self._emit_clean_vref_method_invoke(obj_var, method, args, result):
                     return
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.VREF_CALL,
@@ -354,50 +356,6 @@ class IteratorLoopLoweringMixin(ExceptionAbiContextMixin):
         if not self._uses_zero_cost_exceptions():
             return False
         return method is not None
-
-    def _emit_clean_vref_iterator_method_invoke(
-        self,
-        obj_var: MirVar,
-        method,
-        args: list[MirVar],
-        result: MirVar,
-    ) -> bool:
-        active_unwind_label = self._active_zero_cost_call_unwind_label()
-        cleanup_unwind_label = None
-        if active_unwind_label is None and self._zero_cost_function_needs_cleanup():
-            cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
-        unwind_label = active_unwind_label or cleanup_unwind_label
-        if unwind_label is None:
-            return False
-        target_type = self._canonical_type(obj_var.type).inner
-        raw_obj = self._current_func.new_var("vref_obj")
-        raw_obj.type = HirUrefType()
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.VREF_CALL,
-            dest=raw_obj,
-            lhs=MirOperand(kind="var", value=obj_var),
-            rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
-        ))
-        fn_var = self._current_func.new_var("vref_fn")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.VREF_CALL,
-            dest=fn_var,
-            lhs=MirOperand(kind="var", value=obj_var),
-            rhs=MirOperand(kind="const", value={
-                "extract_method_ptr": True,
-                "method": method,
-                "target_type": target_type,
-                "vref_abi": "clean",
-            }),
-        ))
-        self._emit_zero_cost_invoke_call(
-            callee=MirOperand(kind="var", value=fn_var),
-            args=[raw_obj, *args],
-            dest=result,
-            return_type=result.type,
-            unwind_label=unwind_label,
-        )
-        return True
 
     def _iterator_next_value_type(self, next_method):
         return self._canonical_type(next_method.return_type) if next_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
