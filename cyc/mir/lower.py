@@ -245,12 +245,8 @@ class MirLowerer(
         mf = self._current_func
         if stmt.value and self._is_none_type(mf.return_type):
             self._lower_expr(stmt.value)
-            self._emit_active_finally_bodies()
-            if self._current_block.terminator is not None:
+            if not self._emit_return_exit_cleanups():
                 return
-            self._emit_active_zero_cost_end_catch()
-            self._emit_active_caught_exception_payload_cleanup()
-            self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
         elif stmt.value:
             val, val_type = self._lower_expr(stmt.value)
@@ -465,22 +461,27 @@ class MirLowerer(
                         }),
                     ))
                     val = copy_v
-            self._emit_active_finally_bodies()
-            if self._current_block.terminator is not None:
+            if not self._emit_return_exit_cleanups():
                 return
-            self._emit_active_zero_cost_end_catch()
-            self._emit_active_caught_exception_payload_cleanup()
-            self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.RET,
                 lhs=MirOperand(kind='var', value=val),
             )
         else:
-            self._emit_active_finally_bodies()
-            if self._current_block.terminator is not None:
+            if not self._emit_return_exit_cleanups():
                 return
-            self._emit_active_zero_cost_end_catch()
-            self._emit_active_caught_exception_payload_cleanup()
-            self._emit_function_exit_cleanups()
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
-    
+
+    def _emit_return_exit_cleanups(self) -> bool:
+        """按 ABI 顺序执行 return 前清理，并报告当前路径是否仍可发出 RET。"""
+
+        # 1. finally 可以用 return/raise 覆盖原 return；覆盖后不得继续当前路径。
+        self._emit_active_finally_bodies()
+        if self._current_block.terminator is not None:
+            return False
+
+        # 2. 确认路径仍返回后，再结束 catch 并按所有权顺序清理 payload 与局部值。
+        self._emit_active_zero_cost_end_catch()
+        self._emit_active_caught_exception_payload_cleanup()
+        self._emit_function_exit_cleanups()
+        return True
