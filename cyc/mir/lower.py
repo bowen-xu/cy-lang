@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirDel,
     HirDictType,
+    HirExpression,
     HirExprStmt,
     HirFor,
     HirFuncType,
@@ -237,240 +238,432 @@ class MirLowerer(
             self._try_stack = saved_try_stack
             self._exc_state = saved_exc_state
 
-    def _lower_return(self, stmt: HirReturn):
+    def _lower_return(self, stmt: HirReturn) -> None:
         self._emit_finally_override_exception_cleanup()
         self._emit_zero_cost_finally_override_exception_cleanup()
         if self._current_block.terminator is not None:
             return
-        mf = self._current_func
-        if stmt.value and self._is_none_type(mf.return_type):
+
+        mir_function = self._current_func
+        assert mir_function is not None, "return lowering requires an active MIR function"
+        if stmt.value and self._is_none_type(mir_function.return_type):
             self._lower_expr(stmt.value)
             if not self._emit_return_exit_cleanups():
                 return
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
         elif stmt.value:
-            val, val_type = self._lower_expr(stmt.value)
-            # If returning a struct alloca, load the struct value
-            if hasattr(val, 'type_hint') and val.type_hint and not isinstance(mf.return_type, (HirRefType, HirCrefType, HirVrefType)):
-                load_v = mf.new_var("retval")
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.LOAD, dest=load_v,
-                    lhs=MirOperand(kind='var', value=val),
-                ))
-                val = load_v
-            elif isinstance(stmt.value, HirTupleLiteral):
-                load_v = mf.new_var("retval")
-                load_v.type = val_type
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.LOAD, dest=load_v,
-                    lhs=MirOperand(kind='var', value=val),
-                ))
-                val = load_v
-            elif isinstance(self._canonical_type(mf.return_type), HirArrayType):
-                load_v = mf.new_var("retval")
-                load_v.type = mf.return_type
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.LOAD, dest=load_v,
-                    lhs=MirOperand(kind='var', value=val),
-                ))
-                self._copy_callable_storage_abi_preserving_existing(load_v, val)
-                return_storage_abi = (
-                    getattr(load_v, "callable_storage_abi", None)
-                    or getattr(val, "callable_storage_abi", None)
-                    or getattr(mf, "return_callable_storage_abi", None)
-                )
-                copy_v = mf.new_var("array_ret")
-                copy_v.type = mf.return_type
-                self._copy_callable_storage_abi_preserving_existing(copy_v, load_v)
-                copy_v.callable_storage_abi = return_storage_abi
-                return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
-                self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.ARRAY_COPY,
-                    dest=copy_v,
-                    lhs=MirOperand(kind='var', value=load_v),
-                    rhs=MirOperand(kind='const', value={
-                        "type": mf.return_type,
-                        "callable_storage_abi": return_storage_abi,
-                        **return_metadata,
-                    }),
-                ))
-                val = copy_v
-            elif isinstance(self._canonical_type(mf.return_type), HirFuncType):
-                if bool(getattr(val, "_callable_env_owned", False)):
-                    val._callable_env_moved = True
-                else:
-                    copy_v = mf.new_var("callable_ret")
-                    copy_v.type = mf.return_type
-                    self._copy_callable_storage_abi(copy_v, val)
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.CALLABLE_COPY,
-                        dest=copy_v,
-                        lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={
-                            "type": mf.return_type,
-                            "callable_storage_abi": getattr(val, "callable_storage_abi", None),
-                        }),
-                    ))
-                    val = copy_v
-            elif isinstance(self._canonical_type(mf.return_type), HirListType):
-                if bool(getattr(val, "_list_owned", False)):
-                    val._list_moved = True
-                else:
-                    return_storage_abi = (
-                        getattr(val, "callable_storage_abi", None)
-                        or getattr(mf, "return_callable_storage_abi", None)
-                    )
-                    return_metadata = self._project_list_element_callable_metadata(val, return_storage_abi)
-                    copy_v = mf.new_var("list_ret")
-                    copy_v.type = mf.return_type
-                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
-                    copy_v.callable_storage_abi = return_storage_abi
-                    self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.LIST_COPY,
-                        dest=copy_v,
-                        lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={
-                            "type": mf.return_type,
-                            **return_metadata,
-                            "callable_storage_abi": return_storage_abi,
-                        }),
-                    ))
-                    val = copy_v
-            elif isinstance(self._canonical_type(mf.return_type), HirDictType):
-                if bool(getattr(val, "_dict_owned", False)):
-                    val._dict_moved = True
-                else:
-                    return_storage_abi = (
-                        getattr(val, "callable_storage_abi", None)
-                        or getattr(mf, "return_callable_storage_abi", None)
-                    )
-                    return_metadata = self._project_dict_value_callable_metadata(val, return_storage_abi)
-                    copy_v = mf.new_var("dict_ret")
-                    copy_v.type = mf.return_type
-                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
-                    copy_v.callable_storage_abi = return_storage_abi
-                    self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.DICT_COPY,
-                        dest=copy_v,
-                        lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={
-                            "type": mf.return_type,
-                            **return_metadata,
-                            "callable_storage_abi": return_storage_abi,
-                        }),
-                    ))
-                    val = copy_v
-            elif isinstance(self._canonical_type(mf.return_type), HirSetType):
-                if bool(getattr(val, "_set_owned", False)):
-                    val._set_moved = True
-                else:
-                    return_storage_abi = (
-                        getattr(val, "callable_storage_abi", None)
-                        or getattr(mf, "return_callable_storage_abi", None)
-                    )
-                    return_metadata = self._project_set_element_callable_metadata(val, return_storage_abi)
-                    copy_v = mf.new_var("set_ret")
-                    copy_v.type = mf.return_type
-                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
-                    copy_v.callable_storage_abi = return_storage_abi
-                    self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.SET_COPY,
-                        dest=copy_v,
-                        lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={
-                            "type": mf.return_type,
-                            **return_metadata,
-                            "callable_storage_abi": return_storage_abi,
-                        }),
-                    ))
-                    val = copy_v
-            elif isinstance(self._canonical_type(mf.return_type), HirTupleType):
-                return_storage_abi = (
-                    getattr(val, "callable_storage_abi", None)
-                    or getattr(mf, "return_callable_storage_abi", None)
-                )
-                return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
-                tuple_elem_callable_abis = (
-                    getattr(val, "tuple_elem_callable_abis", None)
-                    or getattr(mf, "return_tuple_elem_callable_abis", None)
-                    or return_metadata.get("tuple_elem_callable_abis")
-                )
-                tuple_elem_list_elem_callable_abis = (
-                    getattr(val, "tuple_elem_list_elem_callable_abis", None)
-                    or return_metadata.get("tuple_elem_list_elem_callable_abis")
-                )
-                tuple_elem_tuple_elem_callable_abis = (
-                    getattr(val, "tuple_elem_tuple_elem_callable_abis", None)
-                    or return_metadata.get("tuple_elem_tuple_elem_callable_abis")
-                )
-                tuple_elem_dict_value_callable_abis = (
-                    getattr(val, "tuple_elem_dict_value_callable_abis", None)
-                    or return_metadata.get("tuple_elem_dict_value_callable_abis")
-                )
-                if bool(getattr(val, "_tuple_env_owned", False)):
-                    val._tuple_env_moved = True
-                else:
-                    copy_v = mf.new_var("tuple_ret")
-                    copy_v.type = mf.return_type
-                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
-                    copy_v.callable_storage_abi = return_storage_abi
-                    copy_v.tuple_elem_callable_abis = tuple_elem_callable_abis
-                    copy_v.tuple_elem_list_elem_callable_abis = tuple_elem_list_elem_callable_abis
-                    copy_v.tuple_elem_tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis
-                    copy_v.tuple_elem_dict_value_callable_abis = tuple_elem_dict_value_callable_abis
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.TUPLE_COPY,
-                        dest=copy_v,
-                        lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={
-                            "type": mf.return_type,
-                            "callable_storage_abi": return_storage_abi,
-                            "tuple_elem_callable_abis": tuple_elem_callable_abis,
-                            "tuple_elem_list_elem_callable_abis": tuple_elem_list_elem_callable_abis,
-                            "tuple_elem_tuple_elem_callable_abis": tuple_elem_tuple_elem_callable_abis,
-                            "tuple_elem_dict_value_callable_abis": tuple_elem_dict_value_callable_abis,
-                        }),
-                    ))
-                    val = copy_v
-            elif is_variant_family_type(self._canonical_type(mf.return_type)):
-                if bool(getattr(val, "_variant_owned", False)):
-                    val._variant_moved = True
-                else:
-                    return_storage_abi = (
-                        getattr(val, "callable_storage_abi", None)
-                        or getattr(mf, "return_callable_storage_abi", None)
-                    )
-                    return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
-                    copy_v = mf.new_var("variant_ret")
-                    copy_v.type = mf.return_type
-                    self._copy_callable_storage_abi_preserving_existing(copy_v, val)
-                    copy_v.callable_storage_abi = return_storage_abi
-                    self._apply_projected_callable_storage_metadata(copy_v, mf.return_type, return_metadata)
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.VARIANT_COPY,
-                        dest=copy_v,
-                        lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='const', value={
-                            "variant_type": mf.return_type,
-                            "callable_storage_abi": return_storage_abi,
-                            **return_metadata,
-                        }),
-                    ))
-                    val = copy_v
+            value, value_type = self._lower_expr(stmt.value)
+            value = self._prepare_return_value(
+                source_expr=stmt.value,
+                value=value,
+                value_type=value_type,
+                mir_function=mir_function,
+            )
             if not self._emit_return_exit_cleanups():
                 return
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.RET,
-                lhs=MirOperand(kind='var', value=val),
+                lhs=MirOperand(kind="var", value=value),
             )
         else:
             if not self._emit_return_exit_cleanups():
                 return
             self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+
+    def _prepare_return_value(
+        self,
+        *,
+        source_expr: HirExpression,
+        value: MirVar,
+        value_type: HirType | None,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """将表达式结果转换为符合函数返回所有权约定的 MIR 值。"""
+
+        # 第一步：class/tuple 地址临时值只需物化；它们已有独立返回所有权。
+        materialized = self._materialize_direct_return_value(
+            source_expr=source_expr,
+            value=value,
+            value_type=value_type,
+            mir_function=mir_function,
+        )
+        if materialized is not None:
+            return materialized
+
+        # 第二步：按返回类型选择 copy/move 规则，并同步递归 callable ABI metadata。
+        return_type = self._canonical_type(mir_function.return_type)
+        if isinstance(return_type, HirArrayType):
+            return self._prepare_array_return_value(value, mir_function)
+        if isinstance(return_type, HirFuncType):
+            return self._prepare_callable_return_value(value, mir_function)
+        if isinstance(return_type, HirListType):
+            return self._prepare_list_return_value(value, mir_function)
+        if isinstance(return_type, HirDictType):
+            return self._prepare_dict_return_value(value, mir_function)
+        if isinstance(return_type, HirSetType):
+            return self._prepare_set_return_value(value, mir_function)
+        if isinstance(return_type, HirTupleType):
+            return self._prepare_tuple_return_value(value, mir_function)
+        if is_variant_family_type(return_type):
+            return self._prepare_variant_return_value(value, mir_function)
+        return value
+
+    def _materialize_direct_return_value(
+        self,
+        *,
+        source_expr: HirExpression,
+        value: MirVar,
+        value_type: HirType | None,
+        mir_function: MirFunction,
+    ) -> MirVar | None:
+        """物化已有独立所有权的地址值；其他值交给类型专属路径。"""
+
+        is_reference_return = isinstance(
+            mir_function.return_type,
+            (HirRefType, HirCrefType, HirVrefType),
+        )
+        if value.type_hint and not is_reference_return:
+            loaded_value = mir_function.new_var("retval")
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=loaded_value,
+                    lhs=MirOperand(kind="var", value=value),
+                )
+            )
+            return loaded_value
+
+        if not isinstance(source_expr, HirTupleLiteral):
+            return None
+
+        loaded_value = mir_function.new_var("retval")
+        loaded_value.type = value_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=loaded_value,
+                lhs=MirOperand(kind="var", value=value),
+            )
+        )
+        return loaded_value
+
+    def _prepare_array_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """复制 array 返回值，并保留元素的递归 callable ABI metadata。"""
+
+        loaded_value = mir_function.new_var("retval")
+        loaded_value.type = mir_function.return_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=loaded_value,
+                lhs=MirOperand(kind="var", value=value),
+            )
+        )
+        self._copy_callable_storage_abi_preserving_existing(loaded_value, value)
+        return_storage_abi = (
+            loaded_value.callable_storage_abi
+            or value.callable_storage_abi
+            or mir_function.return_callable_storage_abi
+        )
+        copied_value = mir_function.new_var("array_ret")
+        copied_value.type = mir_function.return_type
+        self._copy_callable_storage_abi_preserving_existing(copied_value, loaded_value)
+        copied_value.callable_storage_abi = return_storage_abi
+        return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
+        self._apply_projected_callable_storage_metadata(
+            copied_value,
+            mir_function.return_type,
+            return_metadata,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ARRAY_COPY,
+                dest=copied_value,
+                lhs=MirOperand(kind="var", value=loaded_value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "type": mir_function.return_type,
+                        "callable_storage_abi": return_storage_abi,
+                        **return_metadata,
+                    },
+                ),
+            )
+        )
+        return copied_value
+
+    def _prepare_callable_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """移动自有 callable 环境；借用值则复制环境后再返回。"""
+
+        if bool(getattr(value, "_callable_env_owned", False)):
+            value._callable_env_moved = True
+            return value
+
+        copied_value = mir_function.new_var("callable_ret")
+        copied_value.type = mir_function.return_type
+        self._copy_callable_storage_abi(copied_value, value)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CALLABLE_COPY,
+                dest=copied_value,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "type": mir_function.return_type,
+                        "callable_storage_abi": value.callable_storage_abi,
+                    },
+                ),
+            )
+        )
+        return copied_value
+
+    def _prepare_list_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """移动自有 list；借用值则复制 storage 与元素 ABI metadata。"""
+
+        if bool(getattr(value, "_list_owned", False)):
+            value._list_moved = True
+            return value
+
+        return_storage_abi = (
+            value.callable_storage_abi or mir_function.return_callable_storage_abi
+        )
+        return_metadata = self._project_list_element_callable_metadata(
+            value,
+            return_storage_abi,
+        )
+        copied_value = mir_function.new_var("list_ret")
+        copied_value.type = mir_function.return_type
+        self._copy_callable_storage_abi_preserving_existing(copied_value, value)
+        copied_value.callable_storage_abi = return_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            copied_value,
+            mir_function.return_type,
+            return_metadata,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LIST_COPY,
+                dest=copied_value,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "type": mir_function.return_type,
+                        **return_metadata,
+                        "callable_storage_abi": return_storage_abi,
+                    },
+                ),
+            )
+        )
+        return copied_value
+
+    def _prepare_dict_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """移动自有 dict；借用值则复制 storage 与 value ABI metadata。"""
+
+        if bool(getattr(value, "_dict_owned", False)):
+            value._dict_moved = True
+            return value
+
+        return_storage_abi = (
+            value.callable_storage_abi or mir_function.return_callable_storage_abi
+        )
+        return_metadata = self._project_dict_value_callable_metadata(
+            value,
+            return_storage_abi,
+        )
+        copied_value = mir_function.new_var("dict_ret")
+        copied_value.type = mir_function.return_type
+        self._copy_callable_storage_abi_preserving_existing(copied_value, value)
+        copied_value.callable_storage_abi = return_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            copied_value,
+            mir_function.return_type,
+            return_metadata,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.DICT_COPY,
+                dest=copied_value,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "type": mir_function.return_type,
+                        **return_metadata,
+                        "callable_storage_abi": return_storage_abi,
+                    },
+                ),
+            )
+        )
+        return copied_value
+
+    def _prepare_set_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """移动自有 set；借用值则复制 storage 与元素 ABI metadata。"""
+
+        if bool(getattr(value, "_set_owned", False)):
+            value._set_moved = True
+            return value
+
+        return_storage_abi = (
+            value.callable_storage_abi or mir_function.return_callable_storage_abi
+        )
+        return_metadata = self._project_set_element_callable_metadata(
+            value,
+            return_storage_abi,
+        )
+        copied_value = mir_function.new_var("set_ret")
+        copied_value.type = mir_function.return_type
+        self._copy_callable_storage_abi_preserving_existing(copied_value, value)
+        copied_value.callable_storage_abi = return_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            copied_value,
+            mir_function.return_type,
+            return_metadata,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.SET_COPY,
+                dest=copied_value,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "type": mir_function.return_type,
+                        **return_metadata,
+                        "callable_storage_abi": return_storage_abi,
+                    },
+                ),
+            )
+        )
+        return copied_value
+
+    def _prepare_tuple_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """移动自有 tuple 环境；借用值则复制全部可表示的成员 ABI metadata。"""
+
+        return_storage_abi = (
+            value.callable_storage_abi or mir_function.return_callable_storage_abi
+        )
+        return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
+        tuple_elem_callable_abis = (
+            value.tuple_elem_callable_abis
+            or mir_function.return_tuple_elem_callable_abis
+            or return_metadata.get("tuple_elem_callable_abis")
+        )
+        tuple_elem_list_elem_callable_abis = (
+            value.tuple_elem_list_elem_callable_abis
+            or return_metadata.get("tuple_elem_list_elem_callable_abis")
+        )
+        tuple_elem_tuple_elem_callable_abis = (
+            value.tuple_elem_tuple_elem_callable_abis
+            or return_metadata.get("tuple_elem_tuple_elem_callable_abis")
+        )
+        tuple_elem_dict_value_callable_abis = (
+            value.tuple_elem_dict_value_callable_abis
+            or return_metadata.get("tuple_elem_dict_value_callable_abis")
+        )
+        if bool(getattr(value, "_tuple_env_owned", False)):
+            value._tuple_env_moved = True
+            return value
+
+        copied_value = mir_function.new_var("tuple_ret")
+        copied_value.type = mir_function.return_type
+        self._copy_callable_storage_abi_preserving_existing(copied_value, value)
+        copied_value.callable_storage_abi = return_storage_abi
+        copied_value.tuple_elem_callable_abis = tuple_elem_callable_abis
+        copied_value.tuple_elem_list_elem_callable_abis = tuple_elem_list_elem_callable_abis
+        copied_value.tuple_elem_tuple_elem_callable_abis = tuple_elem_tuple_elem_callable_abis
+        copied_value.tuple_elem_dict_value_callable_abis = tuple_elem_dict_value_callable_abis
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.TUPLE_COPY,
+                dest=copied_value,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "type": mir_function.return_type,
+                        "callable_storage_abi": return_storage_abi,
+                        "tuple_elem_callable_abis": tuple_elem_callable_abis,
+                        "tuple_elem_list_elem_callable_abis": (
+                            tuple_elem_list_elem_callable_abis
+                        ),
+                        "tuple_elem_tuple_elem_callable_abis": (
+                            tuple_elem_tuple_elem_callable_abis
+                        ),
+                        "tuple_elem_dict_value_callable_abis": (
+                            tuple_elem_dict_value_callable_abis
+                        ),
+                    },
+                ),
+            )
+        )
+        return copied_value
+
+    def _prepare_variant_return_value(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """移动自有 variant；借用值则复制 active member 与递归 ABI metadata。"""
+
+        if bool(getattr(value, "_variant_owned", False)):
+            value._variant_moved = True
+            return value
+
+        return_storage_abi = (
+            value.callable_storage_abi or mir_function.return_callable_storage_abi
+        )
+        return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
+        copied_value = mir_function.new_var("variant_ret")
+        copied_value.type = mir_function.return_type
+        self._copy_callable_storage_abi_preserving_existing(copied_value, value)
+        copied_value.callable_storage_abi = return_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            copied_value,
+            mir_function.return_type,
+            return_metadata,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.VARIANT_COPY,
+                dest=copied_value,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "variant_type": mir_function.return_type,
+                        "callable_storage_abi": return_storage_abi,
+                        **return_metadata,
+                    },
+                ),
+            )
+        )
+        return copied_value
 
     def _emit_return_exit_cleanups(self) -> bool:
         """按 ABI 顺序执行 return 前清理，并报告当前路径是否仍可发出 RET。"""
