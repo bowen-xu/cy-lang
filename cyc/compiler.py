@@ -7,8 +7,10 @@ Reading guide: use this file as the central index after ``cyc/main.py`` and
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 import hashlib
 import os
+from typing import Protocol
 
 from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.llvm_gen import LLVMCodeGen
@@ -26,6 +28,14 @@ from cyc.profiler import NULL_COMPILER_PROFILER
 
 class CompileError(Exception):
     pass
+
+
+class _CompilerProfiler(Protocol):
+    """编译流水线使用的最小 profiler 协议。"""
+
+    def stage(self, name: str, **meta: object) -> AbstractContextManager[None]: ...
+
+    def event(self, name: str, **meta: object) -> None: ...
 
 
 def compile_file(
@@ -123,51 +133,65 @@ def compile_file(
     return result_ir
 
 
-def _run_post_inference_hir_passes(hir_module, *, profiler=None):
+def _run_post_inference_hir_passes(
+    hir_module: HirModule,
+    *,
+    profiler: _CompilerProfiler | None = None,
+) -> HirModule:
     profiler = profiler or NULL_COMPILER_PROFILER
-    # load_semantic_hir already ran an initial resolver/inference cycle.
-    # These passes run after imports and initial types are known, then repair
-    # names/types if a pass materializes or rewrites HIR.
+
+    # 第一步：在初次类型推导完成后计算常量；此时 import 与类型引用均已绑定。
     try:
         with profiler.stage("hir.post_inference.const_eval"):
             hir_module = ConstEvaluator().evaluate(hir_module)
     except Exception as e:
         raise CompileError(f"Const eval error: {e}") from e
 
+    # 第二步：单态化会物化新的 HIR，因此必须统一重建名称与类型不变量。
     with profiler.stage("hir.post_inference.monomorphize"):
         hir_module = Monomorphizer().process(hir_module)
-    try:
-        with profiler.stage("hir.post_inference.name_resolution"):
-            hir_module = NameResolver().resolve(hir_module)
-    except NameResolutionError as e:
-        raise CompileError(str(e)) from e
-    try:
-        with profiler.stage("hir.post_inference.type_inference"):
-            hir_module = TypeInferrer().infer(hir_module)
-    except TypeInferError as e:
-        raise CompileError(f"Type error: {e}") from e
+    hir_module = _resolve_and_infer_hir(
+        hir_module,
+        profiler=profiler,
+        stage_prefix="hir.post_inference",
+    )
+
+    # 第三步：规范化仅在实际改写 HIR 时触发第二次语义修复，避免普通模块重复开销。
     with profiler.stage("hir.post_inference.canonicalize"):
         canonicalizer = HirCanonicalizer()
         hir_module = canonicalizer.process(hir_module)
     profiler.event("hir.post_inference.canonicalize.changed", changed=canonicalizer.changed)
     if canonicalizer.changed:
-        # Canonicalization is intentionally optional. Re-run semantic passes only
-        # when it actually changed HIR to avoid paying this cost for most modules.
-        try:
-            with profiler.stage("hir.post_canonicalize.name_resolution"):
-                hir_module = NameResolver().resolve(hir_module)
-        except NameResolutionError as e:
-            raise CompileError(str(e)) from e
-        try:
-            with profiler.stage("hir.post_canonicalize.type_inference"):
-                hir_module = TypeInferrer().infer(hir_module)
-        except TypeInferError as e:
-            raise CompileError(f"Type error: {e}") from e
+        hir_module = _resolve_and_infer_hir(
+            hir_module,
+            profiler=profiler,
+            stage_prefix="hir.post_canonicalize",
+        )
+
+    # 第四步：只向语义稳定的 HIR 附加后续 MIR/codegen 消费的 import metadata。
     with profiler.stage("hir.post_inference.import_dependencies.attach"):
-        # Later MIR/codegen stages consume resolved import dependency metadata for
-        # externalization, sidecar ABI materialization, and module global handling.
         append_resolved_import_dependencies(hir_module)
     return hir_module
+
+
+def _resolve_and_infer_hir(
+    hir_module: HirModule,
+    *,
+    profiler: _CompilerProfiler,
+    stage_prefix: str,
+) -> HirModule:
+    """重建 HIR 的名称绑定与类型不变量，并统一转换领域错误。"""
+
+    try:
+        with profiler.stage(f"{stage_prefix}.name_resolution"):
+            hir_module = NameResolver().resolve(hir_module)
+    except NameResolutionError as error:
+        raise CompileError(str(error)) from error
+    try:
+        with profiler.stage(f"{stage_prefix}.type_inference"):
+            return TypeInferrer().infer(hir_module)
+    except TypeInferError as error:
+        raise CompileError(f"Type error: {error}") from error
 
 
 def _attach_typeflow_report_modules(hir_module, compiled: dict) -> None:
