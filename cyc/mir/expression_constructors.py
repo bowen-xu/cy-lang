@@ -1,8 +1,6 @@
-"""MIR lowering for constructor-like HIR expressions."""
+"""将具有构造语义的 HIR 表达式降低为 MIR。"""
 
 from __future__ import annotations
-
-from typing import Any
 
 from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.nodes import (
@@ -26,6 +24,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleLiteral,
     HirTupleType,
+    HirType,
     HirUnresolvedType,
     HirUnsafeCastExpr,
     HirVariantConsExpr,
@@ -37,10 +36,16 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi, project_callable_st
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
-class ConstructorExpressionLoweringMixin:
-    """Lower literals and reference/object construction forms that allocate MIR values."""
+__all__: list[str] = ["ConstructorExpressionLoweringMixin"]
 
-    def _lower_constructor_expr(self, expr: HirExpression) -> tuple[MirVar, Any] | None:
+
+class ConstructorExpressionLoweringMixin:
+    """降低会分配 MIR value 的容器、引用和对象构造表达式。"""
+
+    def _lower_constructor_expr(
+        self,
+        expr: HirExpression,
+    ) -> tuple[MirVar, HirType | None] | None:
         mf = self._current_func
         if isinstance(expr, HirTupleLiteral):
             # Lower tuple literal to an alloca + stores; return pointer for now.
@@ -704,7 +709,10 @@ class ConstructorExpressionLoweringMixin:
             v = self._current_func.new_var("set")
             v.type = expr.resolved_type
             v.callable_storage_abi = set_callable_storage_abi
-            set_metadata = self._project_set_element_callable_metadata(None, set_callable_storage_abi)
+            set_metadata = self._project_set_element_callable_metadata(
+                None,
+                set_callable_storage_abi,
+            )
             set_metadata = self._merge_callable_storage_metadata(
                 set_metadata,
                 {
@@ -737,229 +745,369 @@ class ConstructorExpressionLoweringMixin:
             return v, expr.resolved_type
 
         elif isinstance(expr, HirArrayConsExpr):
-            array_type = self._canonical_type(expr.resolved_type)
-            array_storage_abi = self._callable_storage_abi_for_clean_signature(array_type)
-            force_legacy_callable = self._force_legacy_callable_value_active()
-            allow_clean_elem = (
-                not force_legacy_callable
-                and self._type_can_use_clean_callable_storage_context(expr.element_type)
-            )
-            tmp_var = mf.new_var("array")
-            tmp_var.type = expr.resolved_type
-            tmp_var.callable_storage_abi = None if force_legacy_callable else array_storage_abi
-            tmp_var._address_value = True
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.ALLOCA, dest=tmp_var,
-            ))
-            for idx, element in enumerate(expr.elements):
-                elem_val, _ = self._lower_expr_with_callable_abi_context(
-                    element,
-                    expected_type=expr.element_type,
-                    allow_clean_callable=allow_clean_elem,
-                )
-                elem_addr = self._current_func.new_var("arr_gep")
-                elem_addr.type = expr.element_type
-                self._apply_array_element_callable_storage_metadata(
-                    elem_addr,
-                    expr.element_type,
-                    tmp_var,
-                )
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.GEP, dest=elem_addr,
-                    lhs=MirOperand(kind='var', value=tmp_var),
-                    rhs=MirOperand(kind='const', value=idx),
-                ))
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=elem_val),
-                    rhs=MirOperand(kind='var', value=elem_addr),
-                ))
-            if expr.default_initialized:
-                size = self._array_size(expr.resolved_type)
-                for idx in range(size):
-                    elem_val = self._zero_value(mf, expr.element_type)
-                    elem_addr = self._current_func.new_var("arr_gep")
-                    elem_addr.type = expr.element_type
-                    self._apply_array_element_callable_storage_metadata(
-                        elem_addr,
-                        expr.element_type,
-                        tmp_var,
-                    )
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.GEP, dest=elem_addr,
-                        lhs=MirOperand(kind='var', value=tmp_var),
-                        rhs=MirOperand(kind='const', value=idx),
-                    ))
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.STORE,
-                        lhs=MirOperand(kind='var', value=elem_val),
-                        rhs=MirOperand(kind='var', value=elem_addr),
-                    ))
-            return tmp_var, expr.resolved_type
+            return self._lower_array_constructor(expr)
 
         elif isinstance(expr, HirVariantConsExpr):
-            value_var, _ = self._lower_expr(expr.value)
-            v = self._current_func.new_var("variant")
-            v.type = expr.resolved_type
-            if self._class_name_from_type(expr.value.resolved_type) is not None:
-                self._discard_class_cleanup_for_var(value_var)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.VARIANT_NEW,
-                dest=v,
-                lhs=MirOperand(kind='var', value=value_var),
-                rhs=MirOperand(kind='const', value={
-                    "variant_type": expr.variant_type,
-                    "selected_index": expr.selected_index,
-                    "value_type": expr.value.resolved_type,
-                    "callable_storage_abi": getattr(value_var, "callable_storage_abi", None),
-                    "callable_abi": getattr(value_var, "callable_abi", None),
-                    "tuple_elem_callable_abis": getattr(value_var, "tuple_elem_callable_abis", None),
-                    "tuple_elem_tuple_elem_callable_abis": getattr(value_var, "tuple_elem_tuple_elem_callable_abis", None),
-                }),
-            ))
-            self._mark_clean_callable_storage_abi(v, expr.resolved_type)
-            return v, expr.resolved_type
-        
+            return self._lower_variant_constructor(expr)
+
         elif isinstance(expr, HirRefExpr):
-            addr = self._lower_lvalue_addr(expr.target)
-            addr = self._adjust_reference_base_addr(
-                addr,
-                getattr(expr.target, "resolved_type", None),
-                getattr(expr, "_expected_ref_type", None),
-            )
-            return self._ref_like_address_value(addr, expr.resolved_type), expr.resolved_type
-        
+            return self._lower_ref_constructor(expr)
+
         elif isinstance(expr, HirCrefExpr):
-            addr = self._lower_lvalue_addr(expr.target)
-            addr = self._adjust_reference_base_addr(
-                addr,
-                getattr(expr.target, "resolved_type", None),
-                getattr(expr, "_expected_cref_type", None) or expr.resolved_type,
-            )
-            return self._ref_like_address_value(addr, expr.resolved_type), expr.resolved_type
+            return self._lower_cref_constructor(expr)
 
         elif isinstance(expr, HirCrefLoadExpr):
-            ref_var, _ = self._lower_expr(expr.source)
-            v = self._current_func.new_var("cref_load")
-            v.type = expr.resolved_type
-            self._apply_ref_inner_callable_storage_abi(v, expr.resolved_type, ref_var)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD,
-                dest=v,
-                lhs=MirOperand(kind='var', value=ref_var),
-            ))
-            return v, expr.resolved_type
+            return self._lower_cref_load(expr)
 
         elif isinstance(expr, HirVrefExpr):
-            target_expr = expr.target
-            if getattr(expr, "_type_object_owned_result_vref", False) and isinstance(target_expr, HirCall):
-                cases = getattr(target_expr, "_interface_type_object_constructor_cases", None) or []
-                target_name = getattr(target_expr, "_interface_type_object_constructor_target_name", None)
-                type_object_value, _ = self._lower_expr(target_expr.callee)
-                table_symbol = None
-                if target_name is not None:
-                    table_symbol = self._register_type_object_constructor_table(target_name=target_name, cases=cases)
-                    target_expr._interface_type_object_constructor_table_symbol = table_symbol
-                if not self._can_emit_interface_type_object_constructor_table_call(
-                    target_expr,
-                    cases,
-                    table_symbol,
-                    owned_result=True,
-                ):
-                    target_label = target_name or "interface"
-                    raise TypeError(
-                        f"vref[{target_label}](type-object constructor call) cannot be lowered to the required "
-                        "closed ABI constructor table: "
-                        "all possible actual constructors must share the same normalized closed argument list; "
-                        "multi-actual default arguments are supported only when every default is the same literal "
-                        "at the same ABI position; constructors that require the legacy explicit exception-state "
-                        "ABI are not supported on this owned-result vref path"
-                    )
-                owned_slot, _ = self._emit_interface_type_object_owned_constructor_local(
-                    target_expr,
-                    type_object_value,
-                    cases,
-                    table_symbol,
-                    target_expr.resolved_type,
-                )
-                v = self._current_func.new_var("vref")
-                v.type = expr.resolved_type
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.TYPE_OBJECT_OWNED_RESULT_VREF,
-                    dest=v,
-                    lhs=MirOperand(kind="var", value=owned_slot),
-                    rhs=MirOperand(kind="const", value={
-                        "target_type": expr.target_type,
-                    }),
-                ))
-                return v, expr.resolved_type
-            if isinstance(target_expr, HirNameRef):
-                alloc = self._var_map.get(target_expr.name)
-                if alloc:
-                    obj_var = alloc
-                    actual_type = target_expr.resolved_type
-                    if isinstance(actual_type, HirRefType):
-                        actual_type = actual_type.inner
-                    v = self._current_func.new_var("vref")
-                    v.type = expr.resolved_type
-                    v.vref_actual_type = actual_type
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.VREF_CONSTRUCT,
-                        dest=v,
-                        lhs=MirOperand(kind='var', value=obj_var),
-                        rhs=MirOperand(kind='const', value={
-                            "target_type": expr.target_type,
-                            "actual_type": actual_type,
-                        }),
-                    ))
-                    return v, expr.resolved_type
-            obj_var, _ = self._lower_expr(target_expr)
-            v = self._current_func.new_var("vref")
-            v.type = expr.resolved_type
-            v.vref_actual_type = target_expr.resolved_type
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.VREF_CONSTRUCT,
-                dest=v,
-                lhs=MirOperand(kind='var', value=obj_var),
-                rhs=MirOperand(kind='const', value={
-                    "target_type": expr.target_type,
-                    "actual_type": target_expr.resolved_type,
-                }),
-            ))
-            return v, expr.resolved_type
+            return self._lower_vref_constructor(expr)
 
         elif isinstance(expr, HirUnsafeCastExpr):
-            src_var, _ = self._lower_expr(expr.value)
-            if isinstance(getattr(expr.value, "resolved_type", None), HirVrefType):
-                v = self._current_func.new_var("vref_obj")
-                v.type = expr.resolved_type
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.VREF_CALL,
-                    dest=v,
-                    lhs=MirOperand(kind='var', value=src_var),
-                    rhs=MirOperand(kind='const', value={
-                        "extract_object": True,
-                        "target_type": expr.target_type,
-                        "target_type_ids": self._vref_unsafe_cast_type_ids(expr.target_type.inner),
-                    }),
-                ))
-                return v, expr.resolved_type
-            src_var.type = expr.resolved_type
-            return src_var, expr.resolved_type
+            return self._lower_unsafe_cast(expr)
 
         elif isinstance(expr, HirNewExpr):
             return self._lower_new_expr(expr)
 
         return None
 
+    def _lower_array_constructor(
+        self,
+        expr: HirArrayConsExpr,
+    ) -> tuple[MirVar, HirType | None]:
+        """构造固定长度数组并为每个元素传播 callable storage metadata。"""
+
+        mir_function = self._current_func
+        array_type = self._canonical_type(expr.resolved_type)
+        array_storage_abi = self._callable_storage_abi_for_clean_signature(array_type)
+        force_legacy_callable = self._force_legacy_callable_value_active()
+        allow_clean_element = (
+            not force_legacy_callable
+            and self._type_can_use_clean_callable_storage_context(expr.element_type)
+        )
+
+        # 1. 先建立数组地址及整体 ABI；元素地址必须从该 ABI 投影，不能单独猜测。
+        array_var = mir_function.new_var("array")
+        array_var.type = expr.resolved_type
+        array_var.callable_storage_abi = (
+            None if force_legacy_callable else array_storage_abi
+        )
+        array_var._address_value = True
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=array_var)
+        )
+
+        # 2. 显式元素沿用表达式 lowering；默认初始化则按静态长度生成零值。
+        for index, element in enumerate(expr.elements):
+            element_var, _ = self._lower_expr_with_callable_abi_context(
+                element,
+                expected_type=expr.element_type,
+                allow_clean_callable=allow_clean_element,
+            )
+            self._emit_array_element_store(
+                array_var,
+                expr.element_type,
+                index,
+                element_var,
+            )
+        if expr.default_initialized:
+            for index in range(self._array_size(expr.resolved_type)):
+                element_var = self._zero_value(mir_function, expr.element_type)
+                self._emit_array_element_store(
+                    array_var,
+                    expr.element_type,
+                    index,
+                    element_var,
+                )
+        return array_var, expr.resolved_type
+
+    def _emit_array_element_store(
+        self,
+        array_var: MirVar,
+        element_type: HirType,
+        index: int,
+        element_var: MirVar,
+    ) -> None:
+        """向数组元素地址写值，并保持地址侧 callable metadata 与数组一致。"""
+
+        element_address = self._current_func.new_var("arr_gep")
+        element_address.type = element_type
+        self._apply_array_element_callable_storage_metadata(
+            element_address,
+            element_type,
+            array_var,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=element_address,
+                lhs=MirOperand(kind="var", value=array_var),
+                rhs=MirOperand(kind="const", value=index),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=element_var),
+                rhs=MirOperand(kind="var", value=element_address),
+            )
+        )
+
+    def _lower_variant_constructor(
+        self,
+        expr: HirVariantConsExpr,
+    ) -> tuple[MirVar, HirType | None]:
+        """把已选择的 variant case 封装为 MIR value。"""
+
+        value_var, _ = self._lower_expr(expr.value)
+        variant_var = self._current_func.new_var("variant")
+        variant_var.type = expr.resolved_type
+        if self._class_name_from_type(expr.value.resolved_type) is not None:
+            self._discard_class_cleanup_for_var(value_var)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.VARIANT_NEW,
+                dest=variant_var,
+                lhs=MirOperand(kind="var", value=value_var),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "variant_type": expr.variant_type,
+                        "selected_index": expr.selected_index,
+                        "value_type": expr.value.resolved_type,
+                        "callable_storage_abi": getattr(
+                            value_var,
+                            "callable_storage_abi",
+                            None,
+                        ),
+                        "callable_abi": getattr(value_var, "callable_abi", None),
+                        "tuple_elem_callable_abis": getattr(
+                            value_var,
+                            "tuple_elem_callable_abis",
+                            None,
+                        ),
+                        "tuple_elem_tuple_elem_callable_abis": getattr(
+                            value_var,
+                            "tuple_elem_tuple_elem_callable_abis",
+                            None,
+                        ),
+                    },
+                ),
+            )
+        )
+        self._mark_clean_callable_storage_abi(variant_var, expr.resolved_type)
+        return variant_var, expr.resolved_type
+
+    def _lower_ref_constructor(
+        self,
+        expr: HirRefExpr,
+    ) -> tuple[MirVar, HirType | None]:
+        """构造可写引用，并按期望 base class 调整地址。"""
+
+        address = self._lower_lvalue_addr(expr.target)
+        address = self._adjust_reference_base_addr(
+            address,
+            getattr(expr.target, "resolved_type", None),
+            getattr(expr, "_expected_ref_type", None),
+        )
+        return self._ref_like_address_value(address, expr.resolved_type), expr.resolved_type
+
+    def _lower_cref_constructor(
+        self,
+        expr: HirCrefExpr,
+    ) -> tuple[MirVar, HirType | None]:
+        """构造只读引用，并按期望 base class 调整地址。"""
+
+        address = self._lower_lvalue_addr(expr.target)
+        address = self._adjust_reference_base_addr(
+            address,
+            getattr(expr.target, "resolved_type", None),
+            getattr(expr, "_expected_cref_type", None) or expr.resolved_type,
+        )
+        return self._ref_like_address_value(address, expr.resolved_type), expr.resolved_type
+
+    def _lower_cref_load(
+        self,
+        expr: HirCrefLoadExpr,
+    ) -> tuple[MirVar, HirType | None]:
+        """从只读引用加载值并传播其内部 callable ABI。"""
+
+        reference_var, _ = self._lower_expr(expr.source)
+        value_var = self._current_func.new_var("cref_load")
+        value_var.type = expr.resolved_type
+        self._apply_ref_inner_callable_storage_abi(
+            value_var,
+            expr.resolved_type,
+            reference_var,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value_var,
+                lhs=MirOperand(kind="var", value=reference_var),
+            )
+        )
+        return value_var, expr.resolved_type
+
+    def _lower_vref_constructor(
+        self,
+        expr: HirVrefExpr,
+    ) -> tuple[MirVar, HirType | None]:
+        """按 owned result、现有 slot、普通表达式的优先级构造 vref。"""
+
+        target_expr = expr.target
+
+        # 1. type-object constructor 的 owned result 必须先走闭合 ABI table。
+        if getattr(expr, "_type_object_owned_result_vref", False) and isinstance(
+            target_expr,
+            HirCall,
+        ):
+            return self._lower_owned_type_object_vref(expr, target_expr)
+
+        # 2. 名称引用优先复用已有 address slot，避免把 class value 再复制一次。
+        if isinstance(target_expr, HirNameRef):
+            object_var = self._var_map.get(target_expr.name)
+            if object_var:
+                actual_type = target_expr.resolved_type
+                if isinstance(actual_type, HirRefType):
+                    actual_type = actual_type.inner
+                return self._emit_vref_construct(expr, object_var, actual_type)
+
+        # 3. 其他表达式先正常 lowering，再用表达式的静态实际类型建立 witness。
+        object_var, _ = self._lower_expr(target_expr)
+        return self._emit_vref_construct(
+            expr,
+            object_var,
+            target_expr.resolved_type,
+        )
+
+    def _lower_owned_type_object_vref(
+        self,
+        expr: HirVrefExpr,
+        target_call: HirCall,
+    ) -> tuple[MirVar, HirType | None]:
+        """通过闭合 constructor table 构造由 vref 持有的动态对象。"""
+
+        cases = getattr(target_call, "_interface_type_object_constructor_cases", None) or []
+        target_name = getattr(
+            target_call,
+            "_interface_type_object_constructor_target_name",
+            None,
+        )
+        type_object_value, _ = self._lower_expr(target_call.callee)
+        table_symbol = None
+        if target_name is not None:
+            table_symbol = self._register_type_object_constructor_table(
+                target_name=target_name,
+                cases=cases,
+            )
+            target_call._interface_type_object_constructor_table_symbol = table_symbol
+        if not self._can_emit_interface_type_object_constructor_table_call(
+            target_call,
+            cases,
+            table_symbol,
+            owned_result=True,
+        ):
+            target_label = target_name or "interface"
+            raise TypeError(
+                f"vref[{target_label}](type-object constructor call) cannot be lowered to "
+                "the required closed ABI constructor table: all possible actual constructors "
+                "must share the same normalized closed argument list; multi-actual default "
+                "arguments are supported only when every default is the same literal at the "
+                "same ABI position; constructors that require the legacy explicit "
+                "exception-state ABI are not supported on this owned-result vref path"
+            )
+        owned_slot, _ = self._emit_interface_type_object_owned_constructor_local(
+            target_call,
+            type_object_value,
+            cases,
+            table_symbol,
+            target_call.resolved_type,
+        )
+        vref_var = self._current_func.new_var("vref")
+        vref_var.type = expr.resolved_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.TYPE_OBJECT_OWNED_RESULT_VREF,
+                dest=vref_var,
+                lhs=MirOperand(kind="var", value=owned_slot),
+                rhs=MirOperand(
+                    kind="const",
+                    value={"target_type": expr.target_type},
+                ),
+            )
+        )
+        return vref_var, expr.resolved_type
+
+    def _emit_vref_construct(
+        self,
+        expr: HirVrefExpr,
+        object_var: MirVar,
+        actual_type: HirType | None,
+    ) -> tuple[MirVar, HirType | None]:
+        """发出普通 vref 构造指令并记录实际 witness 类型。"""
+
+        vref_var = self._current_func.new_var("vref")
+        vref_var.type = expr.resolved_type
+        vref_var.vref_actual_type = actual_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.VREF_CONSTRUCT,
+                dest=vref_var,
+                lhs=MirOperand(kind="var", value=object_var),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "target_type": expr.target_type,
+                        "actual_type": actual_type,
+                    },
+                ),
+            )
+        )
+        return vref_var, expr.resolved_type
+
+    def _lower_unsafe_cast(
+        self,
+        expr: HirUnsafeCastExpr,
+    ) -> tuple[MirVar, HirType | None]:
+        """降低已由 HIR 验证的 unsafe cast；vref 需要显式提取对象地址。"""
+
+        source_var, _ = self._lower_expr(expr.value)
+        if isinstance(getattr(expr.value, "resolved_type", None), HirVrefType):
+            result_var = self._current_func.new_var("vref_obj")
+            result_var.type = expr.resolved_type
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.VREF_CALL,
+                    dest=result_var,
+                    lhs=MirOperand(kind="var", value=source_var),
+                    rhs=MirOperand(
+                        kind="const",
+                        value={
+                            "extract_object": True,
+                            "target_type": expr.target_type,
+                            "target_type_ids": self._vref_unsafe_cast_type_ids(
+                                expr.target_type.inner
+                            ),
+                        },
+                    ),
+                )
+            )
+            return result_var, expr.resolved_type
+        source_var.type = expr.resolved_type
+        return source_var, expr.resolved_type
+
     def _literal_callable_storage_abi(
         self,
         expr: HirExpression,
-        typ,
+        typ: HirType | None,
     ) -> CallableStorageAbi | None:
         typ = self._canonical_type(typ)
         if isinstance(typ, HirFuncType):
-            return CallableStorageAbi.callable() if self._expr_lowers_to_clean_callable(expr) else None
+            return (
+                CallableStorageAbi.callable()
+                if self._expr_lowers_to_clean_callable(expr)
+                else None
+            )
         if isinstance(expr, HirNameRef):
             source = self._var_map.get(expr.name)
             source_abi = getattr(source, "callable_storage_abi", None)
@@ -994,7 +1142,11 @@ class ConstructorExpressionLoweringMixin:
                 if child is None:
                     return None
                 children.append(child)
-            return CallableStorageAbi.tuple(tuple(children)) if any(child is not None for child in children) else None
+            return (
+                CallableStorageAbi.tuple(tuple(children))
+                if any(child is not None for child in children)
+                else None
+            )
         if isinstance(typ, HirListType):
             expected_child = self._callable_storage_abi_for_clean_signature(typ.inner)
             if expected_child is None:
