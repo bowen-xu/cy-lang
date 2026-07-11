@@ -20,7 +20,7 @@ from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.eh import (
     MirInvokeTerminator,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirInstr, MirOperand, Opcode
 from cyc.mir.call_attr import AttributeCallLoweringMixin
 from cyc.mir.call_builtins import BuiltinCallLoweringMixin
 

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import field
-
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,

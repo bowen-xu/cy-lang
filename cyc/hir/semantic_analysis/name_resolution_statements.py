@@ -1,7 +1,6 @@
 """Statement-level name resolution helpers."""
 
 import copy
-from dataclasses import field
 
 from cyc.hir.nodes import (
     HirAssign,

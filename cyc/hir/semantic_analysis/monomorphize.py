@@ -6,7 +6,6 @@ instances for types actually used at call sites.
 """
 
 import copy
-from dataclasses import field
 
 from cyc.hir.nodes import (
     HirArrayType,

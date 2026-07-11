@@ -1,11 +1,9 @@
 """Function, class, and variable body resolution helpers."""
 
 import copy
-from dataclasses import field
 
 from cyc.hir.decorators import (
     DecoratorSemanticError,
-    decorators_mark_const_method,
     decorators_mark_interface,
     decorators_mark_overload,
     decorators_mark_staticmethod,

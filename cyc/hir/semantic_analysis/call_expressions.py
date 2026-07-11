@@ -1,7 +1,6 @@
 """Call-expression inference helpers."""
 
 import copy
-from dataclasses import field
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.class_layout import class_linearization, is_interface_only_class
