@@ -1,9 +1,12 @@
-"""const[T] compile-time evaluation pass.
+"""``const[T]`` 编译期求值。
 
-Only ``const`` initializers must be compile-time evaluable. Ordinary global
-variables are initialized after function/class signatures have been loaded, so
-their initializers may contain runtime expressions such as function calls.
+只有 ``const`` 初始化表达式必须能在编译期求值。普通全局变量在函数和类签名加载后初始化，
+因此仍可包含函数调用等运行时表达式。
 """
+
+import operator
+from collections.abc import Callable
+from typing import Final
 
 from cyc.hir.nodes import (
     HirBinOp,
@@ -23,18 +26,65 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 
+__all__: list[str] = ["ConstEvalError", "ConstEvaluator", "eval_const_expr"]
+
+type _ConstValue = int | float | str | bool | None
+type _BinaryOperator = Callable[[_ConstValue, _ConstValue], _ConstValue]
+type _UnaryOperator = Callable[[_ConstValue], _ConstValue]
+
+_BINARY_OPERATORS: Final[dict[str, _BinaryOperator]] = {
+    "+": operator.add,
+    "-": operator.sub,
+    "*": operator.mul,
+    "/": operator.truediv,
+    "//": operator.floordiv,
+    "%": operator.mod,
+    "**": operator.pow,
+    "==": operator.eq,
+    "!=": operator.ne,
+    "<": operator.lt,
+    "<=": operator.le,
+    ">": operator.gt,
+    ">=": operator.ge,
+    "and": lambda left, right: bool(left) and bool(right),
+    "or": lambda left, right: bool(left) or bool(right),
+}
+
+_UNARY_OPERATORS: Final[dict[str, _UnaryOperator]] = {
+    "-": operator.neg,
+    "+": operator.pos,
+    "not": lambda value: not bool(value),
+    "~": operator.invert,
+}
+
 
 class ConstEvalError(Exception):
-    def __init__(self, msg: str):
-        super().__init__(f"const eval error: {msg}")
+    """常量表达式无法在编译期求值。"""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(f"const eval error: {message}")
 
 
-def eval_const_expr(expr: HirExpression):
+def eval_const_expr(expr: HirExpression) -> _ConstValue:
+    """计算一个已经完成名称绑定的常量表达式。
+
+    Args:
+        expr: 待求值的 HIR 表达式。
+
+    Returns:
+        常量表达式对应的 Python 值。
+
+    Raises:
+        ConstEvalError: 表达式依赖运行时状态或使用了不支持的运算。
+    """
+
     return _ConstExprEvaluator().eval(expr)
 
 
 class _ConstExprEvaluator:
-    def eval(self, expr: HirExpression):
+    """递归计算单个常量表达式，并缓存 const 名称引用。"""
+
+    def eval(self, expr: HirExpression) -> _ConstValue:
         if isinstance(expr, HirLiteral):
             return expr.value
         if isinstance(expr, HirBinOp):
@@ -42,79 +92,68 @@ class _ConstExprEvaluator:
             right = self.eval(expr.right)
             if left is None or right is None:
                 raise ConstEvalError(f"Cannot evaluate {expr}")
-            ops = {
-                '+': lambda a, b: a + b,
-                '-': lambda a, b: a - b,
-                '*': lambda a, b: a * b,
-                '/': lambda a, b: a / b,
-                '//': lambda a, b: a // b,
-                '%': lambda a, b: a % b,
-                '**': lambda a, b: a ** b,
-                '==': lambda a, b: a == b,
-                '!=': lambda a, b: a != b,
-                '<': lambda a, b: a < b,
-                '<=': lambda a, b: a <= b,
-                '>': lambda a, b: a > b,
-                '>=': lambda a, b: a >= b,
-                'and': lambda a, b: bool(a) and bool(b),
-                'or': lambda a, b: bool(a) or bool(b),
-            }
-            if expr.op in ops:
-                return ops[expr.op](left, right)
-            raise ConstEvalError(f"Unsupported const op: {expr.op}")
+            operation = _BINARY_OPERATORS.get(expr.op)
+            if operation is None:
+                raise ConstEvalError(f"Unsupported const op: {expr.op}")
+            return operation(left, right)
         if isinstance(expr, HirUnaryOp):
             value = self.eval(expr.operand)
             if value is None:
                 raise ConstEvalError(f"Cannot evaluate {expr}")
-            if expr.op == '-':
-                return -value
-            if expr.op == '+':
-                return +value
-            if expr.op == 'not':
-                return not bool(value)
-            if expr.op == '~':
-                return ~value
-            raise ConstEvalError(f"Unsupported const unary op: {expr.op}")
+            operation = _UNARY_OPERATORS.get(expr.op)
+            if operation is None:
+                raise ConstEvalError(f"Unsupported const unary op: {expr.op}")
+            return operation(value)
         if isinstance(expr, HirNameRef):
-            if expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
-                if getattr(expr.resolved_def, 'is_const', False):
-                    if hasattr(expr.resolved_def, '_const_value'):
-                        return expr.resolved_def._const_value
-                    if expr.resolved_def.initializer is not None:
-                        value = self.eval(expr.resolved_def.initializer)
-                        expr.resolved_def._const_value = value
-                        return value
-            raise ConstEvalError(f"Cannot evaluate non-const reference: {expr.name}")
+            return self._eval_name_ref(expr)
         raise ConstEvalError(f"Cannot evaluate expression: {type(expr).__name__}")
+
+    def _eval_name_ref(self, expr: HirNameRef) -> _ConstValue:
+        declaration = expr.resolved_def
+        if not isinstance(declaration, HirVarDecl) or not declaration.is_const:
+            raise ConstEvalError(f"Cannot evaluate non-const reference: {expr.name}")
+        if hasattr(declaration, "_const_value"):
+            return declaration._const_value
+        if declaration.initializer is None:
+            raise ConstEvalError(f"Cannot evaluate non-const reference: {expr.name}")
+        value = self.eval(declaration.initializer)
+        declaration._const_value = value
+        return value
 
 
 class ConstEvaluator:
-    """Evaluates const[T] initializers at compile time."""
-    
-    def evaluate(self, module: HirModule):
+    """遍历模块并计算所有 ``const[T]`` 初始化表达式。"""
+
+    def evaluate(self, module: HirModule) -> HirModule:
+        """计算模块内的常量声明。
+
+        初次语义加载和单态化后的修复阶段都会调用本方法。重复调用会复用名称引用上的
+        ``_const_value``，并保持传入模块对象不变。
+
+        Args:
+            module: 已完成名称绑定和类型推导的 HIR 模块。
+
+        Returns:
+            写入常量缓存后的同一个 HIR 模块。
         """
-        类型推断之后，`ConstEvaluator().evaluate(hir_module)` 会计算编译期常量。
-        当前 `load_semantic_hir` 在这里先做一次常量求值。后面的 `compile_file()` 里还有 `_run_post_inference_hir_passes()`，会在单态化等 pass 后再跑一轮相关语义处理。
-        """
+
         for decl in module.declarations:
             self._eval_decl(decl)
         return module
-    
-    def _eval_decl(self, node: HirNode):
-        if isinstance(node, HirVarDecl):
-            if node.is_const and node.initializer:
-                value = eval_const_expr(node.initializer)
-                node._const_value = value
+
+    def _eval_decl(self, node: HirNode) -> None:
+        if isinstance(node, HirVarDecl) and node.is_const and node.initializer is not None:
+            node._const_value = eval_const_expr(node.initializer)
         elif isinstance(node, HirFunction):
             for stmt in node.body:
                 self._eval_stmt(stmt)
         elif isinstance(node, HirClass):
             for member in node.members:
                 self._eval_decl(member)
-    
-    def _eval_stmt(self, stmt: HirStatement):
+
+    def _eval_stmt(self, stmt: HirStatement) -> None:
         if isinstance(stmt, HirVarDecl) and stmt.is_const:
-            if stmt.initializer:
+            if stmt.initializer is not None:
                 stmt._const_value = eval_const_expr(stmt.initializer)
             return
         if isinstance(stmt, HirIf):
@@ -123,7 +162,7 @@ class ConstEvaluator:
             for _, body in stmt.elif_clauses:
                 for nested in body:
                     self._eval_stmt(nested)
-            for nested in stmt.else_body or []:
+            for nested in stmt.else_body or ():
                 self._eval_stmt(nested)
             return
         if isinstance(stmt, HirWhile):
@@ -142,4 +181,3 @@ class ConstEvaluator:
                     self._eval_stmt(nested)
             for nested in stmt.finally_body:
                 self._eval_stmt(nested)
-    
