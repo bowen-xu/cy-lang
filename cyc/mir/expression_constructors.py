@@ -108,6 +108,85 @@ class _DictLiteralMetadata:
         }
 
 
+@dataclass(slots=True)
+class _ListLiteralMetadata:
+    """维护 list element 的递归 clean callable 候选与最终字段。"""
+
+    allows_direct_callable: bool
+    element_list_element_callable_abi: str | None
+    element_tuple_element_callable_abis: object | None
+    element_tuple_element_list_element_callable_abis: object | None
+    element_tuple_element_tuple_element_callable_abis: object | None
+    element_tuple_element_dict_value_callable_abis: object | None
+    element_dict_value_callable_abi: str | None
+    element_dict_value_list_element_callable_abi: str | None
+    element_dict_value_tuple_element_callable_abis: object | None
+    element_dict_value_tuple_element_list_element_callable_abis: object | None
+    element_dict_value_tuple_element_tuple_element_callable_abis: object | None
+    element_dict_value_tuple_element_dict_value_callable_abis: object | None
+    element_callable_abi: str | None = None
+
+    def allows_clean_lowering(
+        self,
+        element_storage_abi: CallableStorageAbi | None,
+    ) -> bool:
+        """判断 element expression 是否可在 clean callable context 中降低。"""
+
+        return (
+            element_storage_abi is not None
+            and element_storage_abi.has_clean_callable()
+        ) or self.allows_direct_callable or any(
+            candidate is not None
+            for candidate in (
+                self.element_list_element_callable_abi,
+                self.element_tuple_element_callable_abis,
+                self.element_tuple_element_list_element_callable_abis,
+                self.element_tuple_element_tuple_element_callable_abis,
+                self.element_tuple_element_dict_value_callable_abis,
+                self.element_dict_value_callable_abi,
+                self.element_dict_value_list_element_callable_abi,
+                self.element_dict_value_tuple_element_callable_abis,
+                self.element_dict_value_tuple_element_list_element_callable_abis,
+                self.element_dict_value_tuple_element_tuple_element_callable_abis,
+                self.element_dict_value_tuple_element_dict_value_callable_abis,
+            )
+        )
+
+    def as_legacy_fields(self) -> dict[str, object | None]:
+        """返回 MIR/codegen 仍消费的稳定 metadata 字段名。"""
+
+        return {
+            "elem_callable_abi": self.element_callable_abi,
+            "elem_list_elem_callable_abi": self.element_list_element_callable_abi,
+            "elem_tuple_elem_callable_abis": self.element_tuple_element_callable_abis,
+            "elem_tuple_elem_list_elem_callable_abis": (
+                self.element_tuple_element_list_element_callable_abis
+            ),
+            "elem_tuple_elem_tuple_elem_callable_abis": (
+                self.element_tuple_element_tuple_element_callable_abis
+            ),
+            "elem_tuple_elem_dict_value_callable_abis": (
+                self.element_tuple_element_dict_value_callable_abis
+            ),
+            "elem_dict_value_callable_abi": self.element_dict_value_callable_abi,
+            "elem_dict_value_list_elem_callable_abi": (
+                self.element_dict_value_list_element_callable_abi
+            ),
+            "elem_dict_value_tuple_elem_callable_abis": (
+                self.element_dict_value_tuple_element_callable_abis
+            ),
+            "elem_dict_value_tuple_elem_list_elem_callable_abis": (
+                self.element_dict_value_tuple_element_list_element_callable_abis
+            ),
+            "elem_dict_value_tuple_elem_tuple_elem_callable_abis": (
+                self.element_dict_value_tuple_element_tuple_element_callable_abis
+            ),
+            "elem_dict_value_tuple_elem_dict_value_callable_abis": (
+                self.element_dict_value_tuple_element_dict_value_callable_abis
+            ),
+        }
+
+
 class ConstructorExpressionLoweringMixin:
     """降低会分配 MIR value 的容器、引用和对象构造表达式。"""
 
@@ -119,8 +198,10 @@ class ConstructorExpressionLoweringMixin:
 
         if isinstance(expr, HirTupleLiteral):
             return self._lower_tuple_literal(expr)
-        if isinstance(expr, (HirListLiteral, HirDictLiteral)):
-            return self._lower_list_or_dict_literal(expr)
+        if isinstance(expr, HirListLiteral):
+            return self._lower_list_literal(expr)
+        if isinstance(expr, HirDictLiteral):
+            return self._lower_dict_literal(expr)
         if isinstance(expr, HirSetLiteral):
             return self._lower_set_literal(expr)
         if isinstance(expr, HirArrayConsExpr):
@@ -141,370 +222,172 @@ class ConstructorExpressionLoweringMixin:
             return self._lower_new_expr(expr)
         return None
 
-    def _lower_list_or_dict_literal(
+    def _lower_list_literal(
         self,
-        expr: HirListLiteral | HirDictLiteral,
+        expr: HirListLiteral,
     ) -> tuple[MirVar, HirType | None]:
-        """降低仍共享递归 callable metadata 推导的 list/dict literal。"""
+        """降低 list literal，并在发出 LIST_NEW 前固定递归 callable metadata。"""
 
-        if isinstance(expr, HirListLiteral):
-            list_type = self._canonical_type(expr.resolved_type)
-            expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
-            expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
-            if isinstance(expected_type, HirListType) and repr(expected_type) == repr(list_type):
-                list_type = expected_type
-            if not isinstance(list_type, HirListType):
-                raise TypeError(f"Expected list type, got {list_type}")
-            values = []
-            force_legacy_callable = self._force_legacy_callable_value_active()
-            list_callable_storage_abi = (
-                self._literal_callable_storage_abi(expr, list_type)
-                if not force_legacy_callable
-                else None
+        list_type = self._canonical_type(expr.resolved_type)
+        expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
+        expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+        if isinstance(expected_type, HirListType) and repr(expected_type) == repr(list_type):
+            list_type = expected_type
+        if not isinstance(list_type, HirListType):
+            raise TypeError(f"Expected list type, got {list_type}")
+        values: list[MirVar] = []
+        force_legacy_callable = self._force_legacy_callable_value_active()
+        list_storage_abi = (
+            self._literal_callable_storage_abi(expr, list_type)
+            if not force_legacy_callable
+            else None
+        )
+        element_storage_abi = self._list_element_callable_storage_abi(
+            None,
+            list_storage_abi,
+        )
+
+        # 1. 静态 element type 与 literal 形态共同确定 clean ABI 候选。
+        metadata = self._build_list_literal_metadata(
+            expr,
+            list_type,
+            force_legacy_callable=force_legacy_callable,
+        )
+
+        # 2. 所有元素必须在相同候选 context 中按源码顺序 lowering。
+        for element in expr.elements:
+            element_var, _ = self._lower_expr_with_callable_abi_context(
+                element,
+                expected_type=list_type.inner,
+                allow_clean_callable=metadata.allows_clean_lowering(element_storage_abi),
             )
-            elem_storage_abi = self._list_element_callable_storage_abi(
-                None,
-                list_callable_storage_abi,
-            )
-            allow_clean_elements = (
-                not force_legacy_callable
-                and isinstance(self._canonical_type(list_type.inner), HirFuncType)
-            )
-            elem_tuple_elem_callable_abis = (
-                None
-                if force_legacy_callable
-                else self._list_elem_tuple_callable_abis_for_clean_signature(list_type)
-            )
-            elem_tuple_elem_list_elem_callable_abis = (
-                None
-                if force_legacy_callable
-                else self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(list_type)
-            )
-            elem_tuple_elem_tuple_elem_callable_abis = (
-                None
-                if force_legacy_callable
-                else self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(list_type)
-            )
-            elem_tuple_elem_dict_value_callable_abis = (
-                None
-                if force_legacy_callable
-                else self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(list_type)
-            )
-            elem_list_elem_callable_abi = (
-                None
-                if force_legacy_callable
-                else self._list_elem_list_elem_callable_abi_for_clean_signature(list_type)
-            )
-            elem_dict_value_callable_abi = (
-                None
-                if force_legacy_callable
-                else (
-                    self._dict_value_callable_abi_for_clean_signature(list_type.inner)
-                    if isinstance(self._canonical_type(list_type.inner), HirDictType)
-                    else None
-                )
-            )
-            elem_dict_value_list_elem_callable_abi = (
-                None
-                if force_legacy_callable
-                else self._list_elem_dict_value_callable_abi_for_clean_signature(list_type)
-            )
-            elem_dict_value_tuple_elem_callable_abis = (
-                None
-                if force_legacy_callable
-                else self._list_elem_dict_tuple_callable_abis_for_clean_signature(list_type)
-            )
-            elem_dict_value_tuple_elem_list_elem_callable_abis = (
-                None
-                if force_legacy_callable
-                else self._list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(list_type)
-            )
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
-                None
-                if force_legacy_callable
-                else self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(list_type)
-            )
-            elem_dict_value_tuple_elem_dict_value_callable_abis = (
-                None
-                if force_legacy_callable
-                else self._list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(list_type)
-            )
-            inner_list_dict = self._canonical_type(list_type.inner)
-            if (
-                elem_dict_value_tuple_elem_list_elem_callable_abis is not None
-                and expr.elements
-                and isinstance(inner_list_dict, HirDictType)
-                and not all(
-                    isinstance(element, HirDictLiteral)
-                    and self._dict_literal_values_support_clean_tuple_list_elem_callable_abis(
-                        element,
-                        inner_list_dict,
-                    )
-                    for element in expr.elements
-                )
-            ):
-                elem_dict_value_tuple_elem_list_elem_callable_abis = None
-            if (
-                elem_dict_value_tuple_elem_tuple_elem_callable_abis is not None
-                and expr.elements
-                and isinstance(inner_list_dict, HirDictType)
-                and not all(
-                    isinstance(element, HirDictLiteral)
-                    and self._dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
-                        element,
-                        inner_list_dict,
-                    )
-                    for element in expr.elements
-                )
-            ):
-                elem_dict_value_tuple_elem_tuple_elem_callable_abis = None
-            if (
-                elem_dict_value_tuple_elem_dict_value_callable_abis is not None
-                and expr.elements
-                and isinstance(inner_list_dict, HirDictType)
-                and not all(
-                    isinstance(element, HirDictLiteral)
-                    and self._dict_literal_values_support_clean_tuple_dict_value_callable_abis(
-                        element,
-                        inner_list_dict,
-                    )
-                    for element in expr.elements
-                )
-            ):
-                elem_dict_value_tuple_elem_dict_value_callable_abis = None
-            if (
-                elem_tuple_elem_callable_abis is not None
-                and expr.elements
-                and not self._list_literal_elements_support_clean_tuple_callable_abis(
-                    expr,
-                    list_type,
-                )
-            ):
-                elem_tuple_elem_callable_abis = None
-            if (
-                elem_tuple_elem_list_elem_callable_abis is not None
-                and expr.elements
-                and not self._list_literal_elements_support_clean_tuple_list_elem_callable_abis(
-                    expr,
-                    list_type,
-                )
-            ):
-                elem_tuple_elem_list_elem_callable_abis = None
-            if (
-                elem_tuple_elem_tuple_elem_callable_abis is not None
-                and expr.elements
-                and not self._list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
-                    expr,
-                    list_type,
-                )
-            ):
-                elem_tuple_elem_tuple_elem_callable_abis = None
-            if (
-                elem_tuple_elem_dict_value_callable_abis is not None
-                and expr.elements
-                and not self._list_literal_elements_support_clean_tuple_dict_value_callable_abis(
-                    expr,
-                    list_type,
-                )
-            ):
-                elem_tuple_elem_dict_value_callable_abis = None
-            for element in expr.elements:
-                elem_val, _ = self._lower_expr_with_callable_abi_context(
-                    element,
-                    expected_type=list_type.inner,
-                    allow_clean_callable=(
-                        elem_storage_abi is not None
-                        and elem_storage_abi.has_clean_callable()
-                    ) or (
-                        allow_clean_elements
-                        or elem_tuple_elem_callable_abis is not None
-                        or elem_tuple_elem_list_elem_callable_abis is not None
-                        or elem_tuple_elem_tuple_elem_callable_abis is not None
-                        or elem_tuple_elem_dict_value_callable_abis is not None
-                        or elem_list_elem_callable_abi is not None
-                        or elem_dict_value_callable_abi is not None
-                        or elem_dict_value_list_elem_callable_abi is not None
-                        or elem_dict_value_tuple_elem_callable_abis is not None
-                        or elem_dict_value_tuple_elem_list_elem_callable_abis is not None
-                        or elem_dict_value_tuple_elem_tuple_elem_callable_abis is not None
-                        or elem_dict_value_tuple_elem_dict_value_callable_abis is not None
-                    ),
-                )
-                values.append(elem_val)
-            elem_callable_abi = None
-            if allow_clean_elements and (
-                not values
-                or all(getattr(value, "callable_abi", None) == "clean" for value in values)
-            ):
-                elem_callable_abi = "clean"
-            if elem_tuple_elem_callable_abis is None and values:
-                elem_tuple_elem_callable_abis = _shared_non_none_attribute(
-                    values,
-                    "tuple_elem_callable_abis",
-                )
-            if elem_tuple_elem_list_elem_callable_abis is None and values:
-                elem_tuple_elem_list_elem_callable_abis = _shared_non_none_attribute(
-                    values,
-                    "tuple_elem_list_elem_callable_abis",
-                )
-            if elem_tuple_elem_tuple_elem_callable_abis is None and values:
-                elem_tuple_elem_tuple_elem_callable_abis = _shared_non_none_attribute(
-                    values,
-                    "tuple_elem_tuple_elem_callable_abis",
-                )
-            if elem_tuple_elem_dict_value_callable_abis is None and values:
-                elem_tuple_elem_dict_value_callable_abis = _shared_non_none_attribute(
-                    values,
-                    "tuple_elem_dict_value_callable_abis",
-                )
-            if elem_list_elem_callable_abi is not None and values and not all(
-                self._list_value_matches_elem_list_callable_abi(value, list_type.inner)
-                for value in values
-            ):
-                elem_list_elem_callable_abi = None
-            if elem_dict_value_callable_abi is not None and values and not all(
-                getattr(value, "dict_value_callable_abi", None) == "clean"
-                for value in values
-            ):
-                elem_dict_value_callable_abi = None
-            if elem_dict_value_list_elem_callable_abi is not None and values and not all(
-                self._value_matches_dict_value_list_callable_abi(value, list_type.inner)
-                for value in values
-            ):
-                elem_dict_value_list_elem_callable_abi = None
-            if elem_dict_value_tuple_elem_callable_abis is not None and values and not all(
-                getattr(value, "dict_value_tuple_elem_callable_abis", None) == elem_dict_value_tuple_elem_callable_abis
-                for value in values
-            ):
-                elem_dict_value_tuple_elem_callable_abis = None
-            if elem_dict_value_tuple_elem_list_elem_callable_abis is not None and values and not all(
-                getattr(value, "dict_value_tuple_elem_list_elem_callable_abis", None) == elem_dict_value_tuple_elem_list_elem_callable_abis
-                for value in values
-            ):
-                elem_dict_value_tuple_elem_list_elem_callable_abis = None
-            if elem_dict_value_tuple_elem_tuple_elem_callable_abis is not None and values and not all(
-                getattr(value, "dict_value_tuple_elem_tuple_elem_callable_abis", None) == elem_dict_value_tuple_elem_tuple_elem_callable_abis
-                for value in values
-            ):
-                elem_dict_value_tuple_elem_tuple_elem_callable_abis = None
-            if elem_dict_value_tuple_elem_dict_value_callable_abis is not None and values and not all(
-                getattr(value, "dict_value_tuple_elem_dict_value_callable_abis", None) == elem_dict_value_tuple_elem_dict_value_callable_abis
-                for value in values
-            ):
-                elem_dict_value_tuple_elem_dict_value_callable_abis = None
-            list_metadata = self._project_list_element_callable_metadata(
-                None,
-                list_callable_storage_abi,
-            )
-            list_metadata = self._merge_callable_storage_metadata(
-                list_metadata,
-                {
-                    "elem_callable_abi": elem_callable_abi,
-                    "elem_list_elem_callable_abi": elem_list_elem_callable_abi,
-                    "elem_tuple_elem_callable_abis": elem_tuple_elem_callable_abis,
-                    "elem_tuple_elem_list_elem_callable_abis": elem_tuple_elem_list_elem_callable_abis,
-                    "elem_tuple_elem_tuple_elem_callable_abis": elem_tuple_elem_tuple_elem_callable_abis,
-                    "elem_tuple_elem_dict_value_callable_abis": elem_tuple_elem_dict_value_callable_abis,
-                    "elem_dict_value_callable_abi": elem_dict_value_callable_abi,
-                    "elem_dict_value_list_elem_callable_abi": elem_dict_value_list_elem_callable_abi,
-                    "elem_dict_value_tuple_elem_callable_abis": elem_dict_value_tuple_elem_callable_abis,
-                    "elem_dict_value_tuple_elem_list_elem_callable_abis": elem_dict_value_tuple_elem_list_elem_callable_abis,
-                    "elem_dict_value_tuple_elem_tuple_elem_callable_abis": elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-                    "elem_dict_value_tuple_elem_dict_value_callable_abis": elem_dict_value_tuple_elem_dict_value_callable_abis,
-                },
-            )
-            v = self._current_func.new_var("list")
-            v.type = expr.resolved_type
-            v.callable_storage_abi = list_callable_storage_abi
-            self._apply_projected_callable_storage_metadata(v, list_type, list_metadata)
-            self._current_block.instructions.append(MirInstr(
+            values.append(element_var)
+
+        # 3. 实际 MIR values 达成共识后，稳定字段随 LIST_NEW 一次性发出。
+        self._reconcile_list_literal_metadata(metadata, values, list_type)
+        list_metadata = self._project_list_element_callable_metadata(
+            None,
+            list_storage_abi,
+        )
+        list_metadata = self._merge_callable_storage_metadata(
+            list_metadata,
+            metadata.as_legacy_fields(),
+        )
+        list_var = self._current_func.new_var("list")
+        list_var.type = expr.resolved_type
+        list_var.callable_storage_abi = list_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            list_var,
+            list_type,
+            list_metadata,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
                 opcode=Opcode.LIST_NEW,
-                dest=v,
-                rhs=MirOperand(kind='const', value={
-                    "elem_type": list_type.inner,
-                    "values": values,
-                    **list_metadata,
-                    "callable_storage_abi": list_callable_storage_abi,
-                }),
-            ))
-            v._list_owned = True
-            return v, expr.resolved_type
+                dest=list_var,
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "elem_type": list_type.inner,
+                        "values": values,
+                        **list_metadata,
+                        "callable_storage_abi": list_storage_abi,
+                    },
+                ),
+            )
+        )
+        list_var._list_owned = True
+        return list_var, expr.resolved_type
 
-        elif isinstance(expr, HirDictLiteral):
-            dict_type = self._canonical_type(expr.resolved_type)
-            expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
-            expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
-            if isinstance(expected_type, HirDictType) and repr(expected_type) == repr(dict_type):
-                dict_type = expected_type
-            if not isinstance(dict_type, HirDictType):
-                raise TypeError(f"Expected dict type, got {dict_type}")
-            entries: list[tuple[MirVar, MirVar]] = []
-            force_legacy_callable = self._force_legacy_callable_value_active()
-            expected_dict_callable_storage_abi = (
-                self._literal_callable_storage_abi(expr, dict_type)
-                if not force_legacy_callable
-                else None
-            )
-            expected_value_storage_abi = self._dict_value_callable_storage_abi(
-                None,
-                expected_dict_callable_storage_abi,
-            )
+    def _lower_dict_literal(
+        self,
+        expr: HirDictLiteral,
+    ) -> tuple[MirVar, HirType | None]:
+        """降低 dict literal，并在发出 DICT_NEW 前固定 value callable metadata。"""
 
-            # 1. 先依据静态 value type 与 literal 形态确定允许的 clean ABI 候选。
-            metadata = self._build_dict_literal_metadata(
-                expr,
-                dict_type,
-                force_legacy_callable=force_legacy_callable,
-            )
+        dict_type = self._canonical_type(expr.resolved_type)
+        expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
+        expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+        if isinstance(expected_type, HirDictType) and repr(expected_type) == repr(dict_type):
+            dict_type = expected_type
+        if not isinstance(dict_type, HirDictType):
+            raise TypeError(f"Expected dict type, got {dict_type}")
+        entries: list[tuple[MirVar, MirVar]] = []
+        force_legacy_callable = self._force_legacy_callable_value_active()
+        expected_storage_abi = (
+            self._literal_callable_storage_abi(expr, dict_type)
+            if not force_legacy_callable
+            else None
+        )
+        expected_value_storage_abi = self._dict_value_callable_storage_abi(
+            None,
+            expected_storage_abi,
+        )
 
-            # 2. key 禁止 callable context；value 必须在候选允许的 context 中依次 lowering。
-            for key, value in expr.entries:
-                key_val, _ = self._lower_expr_with_callable_abi_context(
-                    key,
-                    expected_type=dict_type.key,
-                    allow_clean_callable=False,
-                )
-                value_val, _ = self._lower_expr_with_callable_abi_context(
-                    value,
-                    expected_type=dict_type.value,
-                    allow_clean_callable=metadata.allows_clean_lowering(
-                        expected_value_storage_abi
-                    ),
-                )
-                entries.append((key_val, value_val))
+        # 1. 先依据静态 value type 与 literal 形态确定允许的 clean ABI 候选。
+        metadata = self._build_dict_literal_metadata(
+            expr,
+            dict_type,
+            force_legacy_callable=force_legacy_callable,
+        )
 
-            # 3. 用实际 MIR values 校验共识，再把稳定字段附加到 DICT_NEW。
-            self._reconcile_dict_literal_metadata(metadata, entries, dict_type)
-            dict_callable_storage_abi = (
-                self._literal_callable_storage_abi(expr, dict_type)
-                if not force_legacy_callable
-                else None
+        # 2. key 禁止 callable context；value 必须在候选允许的 context 中依次 lowering。
+        for key, value in expr.entries:
+            key_var, _ = self._lower_expr_with_callable_abi_context(
+                key,
+                expected_type=dict_type.key,
+                allow_clean_callable=False,
             )
-            dict_metadata = self._project_dict_value_callable_metadata(
-                None,
-                dict_callable_storage_abi,
+            value_var, _ = self._lower_expr_with_callable_abi_context(
+                value,
+                expected_type=dict_type.value,
+                allow_clean_callable=metadata.allows_clean_lowering(
+                    expected_value_storage_abi
+                ),
             )
-            dict_metadata = self._merge_callable_storage_metadata(
-                dict_metadata,
-                metadata.as_legacy_fields(),
-            )
-            v = self._current_func.new_var("dict")
-            v.type = expr.resolved_type
-            v.callable_storage_abi = dict_callable_storage_abi
-            self._apply_projected_callable_storage_metadata(v, dict_type, dict_metadata)
-            self._current_block.instructions.append(MirInstr(
+            entries.append((key_var, value_var))
+
+        # 3. 用实际 MIR values 校验共识，再把稳定字段附加到 DICT_NEW。
+        self._reconcile_dict_literal_metadata(metadata, entries, dict_type)
+        dict_storage_abi = (
+            self._literal_callable_storage_abi(expr, dict_type)
+            if not force_legacy_callable
+            else None
+        )
+        dict_metadata = self._project_dict_value_callable_metadata(
+            None,
+            dict_storage_abi,
+        )
+        dict_metadata = self._merge_callable_storage_metadata(
+            dict_metadata,
+            metadata.as_legacy_fields(),
+        )
+        dict_var = self._current_func.new_var("dict")
+        dict_var.type = expr.resolved_type
+        dict_var.callable_storage_abi = dict_storage_abi
+        self._apply_projected_callable_storage_metadata(
+            dict_var,
+            dict_type,
+            dict_metadata,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
                 opcode=Opcode.DICT_NEW,
-                dest=v,
-                rhs=MirOperand(kind='const', value={
-                    "key_type": dict_type.key,
-                    "value_type": dict_type.value,
-                    "entries": entries,
-                    **dict_metadata,
-                    "callable_storage_abi": dict_callable_storage_abi,
-                }),
-            ))
-            v._dict_owned = True
-            return v, expr.resolved_type
+                dest=dict_var,
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "key_type": dict_type.key,
+                        "value_type": dict_type.value,
+                        "entries": entries,
+                        **dict_metadata,
+                        "callable_storage_abi": dict_storage_abi,
+                    },
+                ),
+            )
+        )
+        dict_var._dict_owned = True
+        return dict_var, expr.resolved_type
 
     def _build_dict_literal_metadata(
         self,
@@ -641,6 +524,262 @@ class ConstructorExpressionLoweringMixin:
             )
         ):
             metadata.value_list_element_callable_abi = None
+
+    def _build_list_literal_metadata(
+        self,
+        expr: HirListLiteral,
+        list_type: HirListType,
+        *,
+        force_legacy_callable: bool,
+    ) -> _ListLiteralMetadata:
+        """从静态 element type 建立候选，并按 literal 实际形态裁剪。"""
+
+        metadata = _ListLiteralMetadata(
+            allows_direct_callable=(
+                not force_legacy_callable
+                and isinstance(self._canonical_type(list_type.inner), HirFuncType)
+            ),
+            element_list_element_callable_abi=(
+                None
+                if force_legacy_callable
+                else self._list_elem_list_elem_callable_abi_for_clean_signature(list_type)
+            ),
+            element_tuple_element_callable_abis=(
+                None
+                if force_legacy_callable
+                else self._list_elem_tuple_callable_abis_for_clean_signature(list_type)
+            ),
+            element_tuple_element_list_element_callable_abis=(
+                None
+                if force_legacy_callable
+                else self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(
+                    list_type
+                )
+            ),
+            element_tuple_element_tuple_element_callable_abis=(
+                None
+                if force_legacy_callable
+                else self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
+                    list_type
+                )
+            ),
+            element_tuple_element_dict_value_callable_abis=(
+                None
+                if force_legacy_callable
+                else self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(
+                    list_type
+                )
+            ),
+            element_dict_value_callable_abi=(
+                None
+                if force_legacy_callable
+                else (
+                    self._dict_value_callable_abi_for_clean_signature(list_type.inner)
+                    if isinstance(self._canonical_type(list_type.inner), HirDictType)
+                    else None
+                )
+            ),
+            element_dict_value_list_element_callable_abi=(
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_value_callable_abi_for_clean_signature(list_type)
+            ),
+            element_dict_value_tuple_element_callable_abis=(
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_tuple_callable_abis_for_clean_signature(list_type)
+            ),
+            element_dict_value_tuple_element_list_element_callable_abis=(
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
+                    list_type
+                )
+            ),
+            element_dict_value_tuple_element_tuple_element_callable_abis=(
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
+                    list_type
+                )
+            ),
+            element_dict_value_tuple_element_dict_value_callable_abis=(
+                None
+                if force_legacy_callable
+                else self._list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
+                    list_type
+                )
+            ),
+        )
+        if not expr.elements:
+            return metadata
+
+        inner_dict_type = self._canonical_type(list_type.inner)
+        if (
+            metadata.element_dict_value_tuple_element_list_element_callable_abis
+            is not None
+            and isinstance(inner_dict_type, HirDictType)
+            and not all(
+                isinstance(element, HirDictLiteral)
+                and self._dict_literal_values_support_clean_tuple_list_elem_callable_abis(
+                    element,
+                    inner_dict_type,
+                )
+                for element in expr.elements
+            )
+        ):
+            metadata.element_dict_value_tuple_element_list_element_callable_abis = None
+        if (
+            metadata.element_dict_value_tuple_element_tuple_element_callable_abis
+            is not None
+            and isinstance(inner_dict_type, HirDictType)
+            and not all(
+                isinstance(element, HirDictLiteral)
+                and self._dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
+                    element,
+                    inner_dict_type,
+                )
+                for element in expr.elements
+            )
+        ):
+            metadata.element_dict_value_tuple_element_tuple_element_callable_abis = None
+        if (
+            metadata.element_dict_value_tuple_element_dict_value_callable_abis is not None
+            and isinstance(inner_dict_type, HirDictType)
+            and not all(
+                isinstance(element, HirDictLiteral)
+                and self._dict_literal_values_support_clean_tuple_dict_value_callable_abis(
+                    element,
+                    inner_dict_type,
+                )
+                for element in expr.elements
+            )
+        ):
+            metadata.element_dict_value_tuple_element_dict_value_callable_abis = None
+        if (
+            metadata.element_tuple_element_callable_abis is not None
+            and not self._list_literal_elements_support_clean_tuple_callable_abis(
+                expr,
+                list_type,
+            )
+        ):
+            metadata.element_tuple_element_callable_abis = None
+        if (
+            metadata.element_tuple_element_list_element_callable_abis is not None
+            and not self._list_literal_elements_support_clean_tuple_list_elem_callable_abis(
+                expr,
+                list_type,
+            )
+        ):
+            metadata.element_tuple_element_list_element_callable_abis = None
+        if (
+            metadata.element_tuple_element_tuple_element_callable_abis is not None
+            and not self._list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
+                expr,
+                list_type,
+            )
+        ):
+            metadata.element_tuple_element_tuple_element_callable_abis = None
+        if (
+            metadata.element_tuple_element_dict_value_callable_abis is not None
+            and not self._list_literal_elements_support_clean_tuple_dict_value_callable_abis(
+                expr,
+                list_type,
+            )
+        ):
+            metadata.element_tuple_element_dict_value_callable_abis = None
+        return metadata
+
+    def _reconcile_list_literal_metadata(
+        self,
+        metadata: _ListLiteralMetadata,
+        values: list[MirVar],
+        list_type: HirListType,
+    ) -> None:
+        """用已降低 element 的实际 metadata 完成共识推导并撤销不兼容候选。"""
+
+        if metadata.allows_direct_callable and (
+            not values
+            or all(getattr(value, "callable_abi", None) == "clean" for value in values)
+        ):
+            metadata.element_callable_abi = "clean"
+        if metadata.element_tuple_element_callable_abis is None and values:
+            metadata.element_tuple_element_callable_abis = _shared_non_none_attribute(
+                values,
+                "tuple_elem_callable_abis",
+            )
+        if metadata.element_tuple_element_list_element_callable_abis is None and values:
+            metadata.element_tuple_element_list_element_callable_abis = (
+                _shared_non_none_attribute(
+                    values,
+                    "tuple_elem_list_elem_callable_abis",
+                )
+            )
+        if metadata.element_tuple_element_tuple_element_callable_abis is None and values:
+            metadata.element_tuple_element_tuple_element_callable_abis = (
+                _shared_non_none_attribute(
+                    values,
+                    "tuple_elem_tuple_elem_callable_abis",
+                )
+            )
+        if metadata.element_tuple_element_dict_value_callable_abis is None and values:
+            metadata.element_tuple_element_dict_value_callable_abis = (
+                _shared_non_none_attribute(
+                    values,
+                    "tuple_elem_dict_value_callable_abis",
+                )
+            )
+        if (
+            metadata.element_list_element_callable_abi is not None
+            and values
+            and not all(
+                self._list_value_matches_elem_list_callable_abi(value, list_type.inner)
+                for value in values
+            )
+        ):
+            metadata.element_list_element_callable_abi = None
+        if (
+            metadata.element_dict_value_callable_abi is not None
+            and values
+            and not all(
+                getattr(value, "dict_value_callable_abi", None) == "clean"
+                for value in values
+            )
+        ):
+            metadata.element_dict_value_callable_abi = None
+        if (
+            metadata.element_dict_value_list_element_callable_abi is not None
+            and values
+            and not all(
+                self._value_matches_dict_value_list_callable_abi(value, list_type.inner)
+                for value in values
+            )
+        ):
+            metadata.element_dict_value_list_element_callable_abi = None
+        nested_tuple_fields = (
+            (
+                "element_dict_value_tuple_element_callable_abis",
+                "dict_value_tuple_elem_callable_abis",
+            ),
+            (
+                "element_dict_value_tuple_element_list_element_callable_abis",
+                "dict_value_tuple_elem_list_elem_callable_abis",
+            ),
+            (
+                "element_dict_value_tuple_element_tuple_element_callable_abis",
+                "dict_value_tuple_elem_tuple_elem_callable_abis",
+            ),
+            (
+                "element_dict_value_tuple_element_dict_value_callable_abis",
+                "dict_value_tuple_elem_dict_value_callable_abis",
+            ),
+        )
+        for metadata_field, value_attribute in nested_tuple_fields:
+            candidate = getattr(metadata, metadata_field)
+            if candidate is not None and values and not all(
+                getattr(value, value_attribute, None) == candidate for value in values
+            ):
+                setattr(metadata, metadata_field, None)
 
     def _lower_tuple_literal(
         self,
