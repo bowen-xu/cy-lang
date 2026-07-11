@@ -3085,62 +3085,101 @@ class FunctionLoweringMixin(ExceptionAbiContextMixin):
                     field_type,
                 )
             )
+        # 第一步：subscript 先证明来源容器，再确认结果 tuple 的递归 storage 形态。
         if isinstance(expr, HirSubscript):
-            result_type = self._canonical_type(getattr(expr, "resolved_type", None))
-            if (
-                self._tuple_type_callable_abis_for_clean_signature(result_type) is None
-                and self._tuple_type_list_elem_callable_abis_for_clean_signature(result_type) is None
-                and self._tuple_type_tuple_elem_callable_abis_for_clean_signature(result_type) is None
-                and self._tuple_type_dict_value_callable_abis_for_clean_signature(result_type) is None
-            ):
-                return False
-            obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
-            if (
-                isinstance(obj_type, HirListType)
-                and (
-                    self._list_elem_tuple_callable_abis_for_clean_signature(obj_type) is not None
-                    or self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(obj_type) is not None
-                    or self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
-                    or self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is not None
-                )
-                ):
-                    return self._expr_is_clean_callable_list_value(
-                        expr.obj,
-                    clean_list_names=clean_list_names,
-                    clean_tuple_names=clean_tuple_names,
-                    clean_dict_names=clean_dict_names,
-                )
-            if (
-                isinstance(obj_type, HirTupleType)
-                and isinstance(result_type, HirTupleType)
-                and self._tuple_type_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
-                and self._type_is_top_level_callable_tuple(result_type)
-            ):
-                return self._expr_is_clean_callable_tuple_value(
-                    expr.obj,
-                    clean_locals,
-                    clean_tuple_names,
-                    clean_list_names=clean_list_names,
-                    clean_dict_names=clean_dict_names,
-                )
-            if (
-                isinstance(obj_type, HirDictType)
-                and (
-                    self._dict_value_tuple_callable_abis_for_clean_signature(obj_type) is not None
-                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(obj_type) is not None
-                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
-                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is not None
-                )
-            ):
-                return self._expr_is_clean_callable_dict_value(
-                    expr.obj,
-                    clean_dict_names=clean_dict_names,
-                    clean_tuple_names=clean_tuple_names,
-                    clean_list_names=clean_list_names,
-                )
-            return False
+            return self._expr_is_clean_callable_tuple_subscript(
+                expr,
+                clean_locals,
+                clean_tuple_names,
+                clean_list_names,
+                clean_dict_names,
+            )
+
+        # 第二步：literal 按声明的 element type 顺序验证每个实际元素。
         if not isinstance(expr, HirTupleLiteral):
             return False
+        return self._expr_is_clean_callable_tuple_literal(
+            expr,
+            clean_locals,
+            clean_tuple_names,
+            clean_list_names,
+            clean_dict_names,
+        )
+
+    def _expr_is_clean_callable_tuple_subscript(
+        self,
+        expr: HirSubscript,
+        clean_locals: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool:
+        """证明 tuple subscript 结果继承来源容器的 clean callable storage。"""
+
+        result_type = self._canonical_type(getattr(expr, "resolved_type", None))
+        if (
+            self._tuple_type_callable_abis_for_clean_signature(result_type) is None
+            and self._tuple_type_list_elem_callable_abis_for_clean_signature(result_type) is None
+            and self._tuple_type_tuple_elem_callable_abis_for_clean_signature(result_type) is None
+            and self._tuple_type_dict_value_callable_abis_for_clean_signature(result_type) is None
+        ):
+            return False
+        obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+        if (
+            isinstance(obj_type, HirListType)
+            and (
+                self._list_elem_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                or self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(obj_type) is not None
+                or self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+                or self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is not None
+            )
+        ):
+            return self._expr_is_clean_callable_list_value(
+                expr.obj,
+                clean_list_names=clean_list_names,
+                clean_tuple_names=clean_tuple_names,
+                clean_dict_names=clean_dict_names,
+            )
+        if (
+            isinstance(obj_type, HirTupleType)
+            and isinstance(result_type, HirTupleType)
+            and self._tuple_type_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+            and self._type_is_top_level_callable_tuple(result_type)
+        ):
+            return self._expr_is_clean_callable_tuple_value(
+                expr.obj,
+                clean_locals,
+                clean_tuple_names,
+                clean_list_names=clean_list_names,
+                clean_dict_names=clean_dict_names,
+            )
+        if (
+            isinstance(obj_type, HirDictType)
+            and (
+                self._dict_value_tuple_callable_abis_for_clean_signature(obj_type) is not None
+                or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(obj_type) is not None
+                or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(obj_type) is not None
+                or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(obj_type) is not None
+            )
+        ):
+            return self._expr_is_clean_callable_dict_value(
+                expr.obj,
+                clean_dict_names=clean_dict_names,
+                clean_tuple_names=clean_tuple_names,
+                clean_list_names=clean_list_names,
+            )
+        return False
+
+    def _expr_is_clean_callable_tuple_literal(
+        self,
+        expr: HirTupleLiteral,
+        clean_locals: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool:
+        """按声明顺序证明 tuple literal 各元素的 callable storage ABI。"""
+
         tuple_type = self._canonical_type(getattr(expr, "resolved_type", None))
         if not isinstance(tuple_type, HirTupleType):
             return False
