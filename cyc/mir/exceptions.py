@@ -4913,97 +4913,123 @@ class ExceptionLoweringMixin(
             else:
                 clean_callable_dict_view_iterator_names.discard(target_name)
 
+    def _find_try_callable_context_in_body(
+        self,
+        body: list[HirStatement],
+        target: HirTry,
+        context: _TryCallableContext,
+        current_func: HirFunction | None,
+    ) -> dict[str, set[str]] | None:
+        """沿控制流结构查找目标 try，并返回进入目标前的路径状态。"""
+
+        for stmt in body:
+            if stmt is target:
+                return context.as_support_kwargs()
+            if isinstance(stmt, HirIf):
+                found = self._find_try_callable_context_in_body(
+                    stmt.then_body,
+                    target,
+                    context.copy(),
+                    current_func,
+                )
+                if found is not None:
+                    return found
+                for _, elif_body in stmt.elif_clauses:
+                    found = self._find_try_callable_context_in_body(
+                        elif_body,
+                        target,
+                        context.copy(),
+                        current_func,
+                    )
+                    if found is not None:
+                        return found
+                if stmt.else_body:
+                    found = self._find_try_callable_context_in_body(
+                        stmt.else_body,
+                        target,
+                        context.copy(),
+                        current_func,
+                    )
+                    if found is not None:
+                        return found
+                self._update_try_callable_context_for_stmt(stmt, context, current_func)
+                continue
+            if isinstance(stmt, HirMatch):
+                for case in stmt.cases:
+                    found = self._find_try_callable_context_in_body(
+                        case.body,
+                        target,
+                        context.copy(),
+                        current_func,
+                    )
+                    if found is not None:
+                        return found
+                self._update_try_callable_context_for_stmt(stmt, context, current_func)
+                continue
+            if isinstance(stmt, HirFor):
+                loop_context = context.copy()
+                self._update_try_callable_context_for_stmt(
+                    stmt,
+                    loop_context,
+                    current_func,
+                )
+                found = self._find_try_callable_context_in_body(
+                    stmt.body,
+                    target,
+                    loop_context,
+                    current_func,
+                )
+                if found is not None:
+                    return found
+                self._update_try_callable_context_for_stmt(stmt, context, current_func)
+                continue
+            if isinstance(stmt, HirWhile):
+                found = self._find_try_callable_context_in_body(
+                    stmt.body,
+                    target,
+                    context.copy(),
+                    current_func,
+                )
+                if found is not None:
+                    return found
+                self._update_try_callable_context_for_stmt(stmt, context, current_func)
+                continue
+            if isinstance(stmt, HirTry):
+                found = self._find_try_callable_context_in_body(
+                    stmt.body,
+                    target,
+                    context.copy(),
+                    current_func,
+                )
+                if found is not None:
+                    return found
+                for _, _, except_body in stmt.except_clauses:
+                    found = self._find_try_callable_context_in_body(
+                        except_body,
+                        target,
+                        context.copy(),
+                        current_func,
+                    )
+                    if found is not None:
+                        return found
+                found = self._find_try_callable_context_in_body(
+                    stmt.finally_body,
+                    target,
+                    context.copy(),
+                    current_func,
+                )
+                if found is not None:
+                    return found
+                self._update_try_callable_context_for_stmt(stmt, context, current_func)
+                continue
+            self._update_try_callable_context_for_stmt(stmt, context, current_func)
+        return None
+
     def _clean_callable_context_before_try(
         self,
         target: HirTry,
         current_func: HirFunction | None,
     ) -> dict[str, set[str]]:
-        def visit_body(
-            body: list[HirStatement],
-            context: _TryCallableContext,
-        ) -> dict[str, set[str]] | None:
-            for stmt in body:
-                if stmt is target:
-                    return context.as_support_kwargs()
-                if isinstance(stmt, HirIf):
-                    found = visit_body(stmt.then_body, context.copy())
-                    if found is not None:
-                        return found
-                    for _, elif_body in stmt.elif_clauses:
-                        found = visit_body(elif_body, context.copy())
-                        if found is not None:
-                            return found
-                    if stmt.else_body:
-                        found = visit_body(stmt.else_body, context.copy())
-                        if found is not None:
-                            return found
-                    self._update_try_callable_context_for_stmt(
-                        stmt,
-                        context,
-                        current_func,
-                    )
-                    continue
-                if isinstance(stmt, HirMatch):
-                    for case in stmt.cases:
-                        found = visit_body(case.body, context.copy())
-                        if found is not None:
-                            return found
-                    self._update_try_callable_context_for_stmt(
-                        stmt,
-                        context,
-                        current_func,
-                    )
-                    continue
-                if isinstance(stmt, HirFor):
-                    loop_context = context.copy()
-                    self._update_try_callable_context_for_stmt(
-                        stmt,
-                        loop_context,
-                        current_func,
-                    )
-                    found = visit_body(stmt.body, loop_context)
-                    if found is not None:
-                        return found
-                    self._update_try_callable_context_for_stmt(
-                        stmt,
-                        context,
-                        current_func,
-                    )
-                    continue
-                if isinstance(stmt, HirWhile):
-                    found = visit_body(stmt.body, context.copy())
-                    if found is not None:
-                        return found
-                    self._update_try_callable_context_for_stmt(
-                        stmt,
-                        context,
-                        current_func,
-                    )
-                    continue
-                if isinstance(stmt, HirTry):
-                    found = visit_body(stmt.body, context.copy())
-                    if found is not None:
-                        return found
-                    for _, _, except_body in stmt.except_clauses:
-                        found = visit_body(except_body, context.copy())
-                        if found is not None:
-                            return found
-                    found = visit_body(stmt.finally_body, context.copy())
-                    if found is not None:
-                        return found
-                    self._update_try_callable_context_for_stmt(
-                        stmt,
-                        context,
-                        current_func,
-                    )
-                    continue
-                self._update_try_callable_context_for_stmt(
-                    stmt,
-                    context,
-                    current_func,
-                )
-            return None
-
         context = _TryCallableContext(
             clean_callable_names=self._clean_callable_param_names(current_func),
             clean_callable_list_names=self._clean_callable_list_param_names(current_func),
@@ -5023,7 +5049,12 @@ class ExceptionLoweringMixin(
         if current_func is None:
             return context.as_support_kwargs()
         return (
-            visit_body(getattr(current_func, "body", []), context)
+            self._find_try_callable_context_in_body(
+                getattr(current_func, "body", []),
+                target,
+                context,
+                current_func,
+            )
             or context.as_support_kwargs()
         )
 
