@@ -1660,18 +1660,22 @@ class ExceptionLoweringMixin(
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
-        clean_callable_names = clean_context["clean_callable_names"]
-        clean_callable_list_names = clean_context["clean_callable_list_names"]
-        clean_callable_dict_names = clean_context["clean_callable_dict_names"]
-        clean_callable_set_names = clean_context["clean_callable_set_names"]
-        clean_callable_tuple_names = clean_context["clean_callable_tuple_names"]
-        clean_callable_array_names = clean_context["clean_callable_array_names"]
-        clean_callable_list_iterator_names = clean_context["clean_callable_list_iterator_names"]
-        clean_callable_set_iterator_names = clean_context["clean_callable_set_iterator_names"]
-        clean_callable_tuple_iterator_names = clean_context["clean_callable_tuple_iterator_names"]
-        clean_callable_array_iterator_names = clean_context["clean_callable_array_iterator_names"]
-        clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
-        legacy_callable_boundary_names = clean_context["legacy_callable_boundary_names"]
+        context = _TryCallableContext.from_normalized_context(
+            clean_context,
+            clean_context["legacy_callable_boundary_names"],
+        )
+        clean_callable_names = context.clean_callable_names
+        clean_callable_list_names = context.clean_callable_list_names
+        clean_callable_dict_names = context.clean_callable_dict_names
+        clean_callable_set_names = context.clean_callable_set_names
+        clean_callable_tuple_names = context.clean_callable_tuple_names
+        clean_callable_array_names = context.clean_callable_array_names
+        clean_callable_list_iterator_names = context.clean_callable_list_iterator_names
+        clean_callable_set_iterator_names = context.clean_callable_set_iterator_names
+        clean_callable_tuple_iterator_names = context.clean_callable_tuple_iterator_names
+        clean_callable_array_iterator_names = context.clean_callable_array_iterator_names
+        clean_callable_dict_view_iterator_names = context.clean_callable_dict_view_iterator_names
+        legacy_callable_boundary_names = context.legacy_callable_boundary_names
         for stmt in body:
             if self._stmt_may_unwind_in_zero_cost_context(
                 stmt,
@@ -10296,64 +10300,17 @@ class ExceptionLoweringMixin(
                     continue
                 return False, saw_return
             if isinstance(nested, HirIf):
-                supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
-                    nested.then_body,
-                    current_func,
-                    visiting,
-                    set(clean_callable_names),
-                    set(clean_callable_list_names),
-                    set(clean_callable_dict_names),
-                    set(clean_callable_set_names),
-                    set(clean_callable_tuple_names),
-                    set(clean_callable_array_names),
-                    set(clean_callable_list_iterator_names),
-                    set(clean_callable_set_iterator_names),
-                    set(clean_callable_tuple_iterator_names),
-                    set(clean_callable_array_iterator_names),
-                    set(clean_callable_dict_view_iterator_names),
-                    set(legacy_callable_boundary_names),
-                )
-                if not supported:
-                    return False, saw_return
-                saw_return = saw_return or branch_saw
-                for _, elif_body in nested.elif_clauses:
-                    supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
-                        elif_body,
-                        current_func,
-                        visiting,
-                        set(clean_callable_names),
-                        set(clean_callable_list_names),
-                        set(clean_callable_dict_names),
-                        set(clean_callable_set_names),
-                        set(clean_callable_tuple_names),
-                        set(clean_callable_array_names),
-                        set(clean_callable_list_iterator_names),
-                        set(clean_callable_set_iterator_names),
-                        set(clean_callable_tuple_iterator_names),
-                        set(clean_callable_array_iterator_names),
-                        set(clean_callable_dict_view_iterator_names),
-                        set(legacy_callable_boundary_names),
-                    )
-                    if not supported:
-                        return False, saw_return
-                    saw_return = saw_return or branch_saw
+                branch_bodies = [nested.then_body]
+                branch_bodies.extend(elif_body for _, elif_body in nested.elif_clauses)
                 if nested.else_body:
+                    branch_bodies.append(nested.else_body)
+                for branch_body in branch_bodies:
+                    branch_context = context.copy()
                     supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
-                        nested.else_body,
+                        branch_body,
                         current_func,
                         visiting,
-                        set(clean_callable_names),
-                        set(clean_callable_list_names),
-                        set(clean_callable_dict_names),
-                        set(clean_callable_set_names),
-                        set(clean_callable_tuple_names),
-                        set(clean_callable_array_names),
-                        set(clean_callable_list_iterator_names),
-                        set(clean_callable_set_iterator_names),
-                        set(clean_callable_tuple_iterator_names),
-                        set(clean_callable_array_iterator_names),
-                        set(clean_callable_dict_view_iterator_names),
-                        set(legacy_callable_boundary_names),
+                        **branch_context.as_mutable_support_kwargs(),
                     )
                     if not supported:
                         return False, saw_return
@@ -10361,22 +10318,12 @@ class ExceptionLoweringMixin(
                 continue
             if isinstance(nested, HirMatch):
                 for case in nested.cases:
+                    case_context = context.copy()
                     supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
                         case.body,
                         current_func,
                         visiting,
-                        set(clean_callable_names),
-                        set(clean_callable_list_names),
-                        set(clean_callable_dict_names),
-                        set(clean_callable_set_names),
-                        set(clean_callable_tuple_names),
-                        set(clean_callable_array_names),
-                        set(clean_callable_list_iterator_names),
-                        set(clean_callable_set_iterator_names),
-                        set(clean_callable_tuple_iterator_names),
-                        set(clean_callable_array_iterator_names),
-                        set(clean_callable_dict_view_iterator_names),
-                        set(legacy_callable_boundary_names),
+                        **case_context.as_mutable_support_kwargs(),
                     )
                     if not supported:
                         return False, saw_return
@@ -10418,80 +10365,13 @@ class ExceptionLoweringMixin(
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
                 ):
                     return False, saw_return
-                loop_clean_callable_names = set(clean_callable_names)
-                loop_clean_callable_list_names = set(clean_callable_list_names)
-                loop_clean_callable_dict_names = set(clean_callable_dict_names)
-                loop_clean_callable_set_names = set(clean_callable_set_names)
-                loop_clean_callable_tuple_names = set(clean_callable_tuple_names)
-                loop_clean_callable_array_names = set(clean_callable_array_names)
-                loop_clean_callable_list_iterator_names = set(clean_callable_list_iterator_names)
-                loop_clean_callable_set_iterator_names = set(clean_callable_set_iterator_names)
-                loop_clean_callable_tuple_iterator_names = set(clean_callable_tuple_iterator_names)
-                loop_clean_callable_array_iterator_names = set(clean_callable_array_iterator_names)
-                loop_clean_callable_dict_view_iterator_names = set(clean_callable_dict_view_iterator_names)
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_list_loop(
-                        nested,
-                        loop_clean_callable_list_names,
-                        loop_clean_callable_tuple_names,
-                        loop_clean_callable_dict_names,
-                    )
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_set_loop(nested, loop_clean_callable_set_names)
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_loop(nested, loop_clean_callable_tuple_names)
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_array_loop(nested, loop_clean_callable_array_names)
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_list_iterator_loop(nested, loop_clean_callable_list_iterator_names)
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_set_iterator_loop(nested, loop_clean_callable_set_iterator_names)
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_iterator_loop(
-                        nested,
-                        loop_clean_callable_tuple_names,
-                        loop_clean_callable_tuple_iterator_names,
-                    )
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_array_iterator_loop(
-                        nested,
-                        loop_clean_callable_array_names,
-                        loop_clean_callable_array_iterator_names,
-                    )
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_loop(nested, loop_clean_callable_dict_names)
-                )
-                loop_clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_iterator_loop(
-                        nested,
-                        loop_clean_callable_dict_names,
-                        loop_clean_callable_dict_view_iterator_names,
-                    )
-                )
+                loop_context = context.copy()
+                self._update_finally_return_loop_context(nested, loop_context)
                 supported, branch_saw = self._try_finally_return_body_supports_zero_cost(
                     nested.body,
                     current_func,
                     visiting,
-                    loop_clean_callable_names,
-                    loop_clean_callable_list_names,
-                    loop_clean_callable_dict_names,
-                    loop_clean_callable_set_names,
-                    loop_clean_callable_tuple_names,
-                    loop_clean_callable_array_names,
-                    loop_clean_callable_list_iterator_names,
-                    loop_clean_callable_set_iterator_names,
-                    loop_clean_callable_tuple_iterator_names,
-                    loop_clean_callable_array_iterator_names,
-                    loop_clean_callable_dict_view_iterator_names,
-                    set(legacy_callable_boundary_names),
+                    **loop_context.as_mutable_support_kwargs(),
                 )
                 if not supported:
                     return False, saw_return
@@ -10550,6 +10430,65 @@ class ExceptionLoweringMixin(
                     continue
                 return False, saw_return
         return True, saw_return
+
+    def _update_finally_return_loop_context(
+        self,
+        stmt: HirFor,
+        context: _TryCallableContext,
+    ) -> None:
+        """将 finally-return 扫描所需的 for target 证明加入循环体路径。"""
+
+        names = context.clean_callable_names
+        names.update(
+            self._clean_callable_targets_from_list_loop(
+                stmt,
+                context.clean_callable_list_names,
+                context.clean_callable_tuple_names,
+                context.clean_callable_dict_names,
+            )
+        )
+        names.update(self._clean_callable_targets_from_set_loop(stmt, context.clean_callable_set_names))
+        names.update(self._clean_callable_targets_from_tuple_loop(stmt, context.clean_callable_tuple_names))
+        names.update(self._clean_callable_targets_from_array_loop(stmt, context.clean_callable_array_names))
+        names.update(
+            self._clean_callable_targets_from_list_iterator_loop(
+                stmt,
+                context.clean_callable_list_iterator_names,
+            )
+        )
+        names.update(
+            self._clean_callable_targets_from_set_iterator_loop(
+                stmt,
+                context.clean_callable_set_iterator_names,
+            )
+        )
+        names.update(
+            self._clean_callable_targets_from_tuple_iterator_loop(
+                stmt,
+                context.clean_callable_tuple_names,
+                context.clean_callable_tuple_iterator_names,
+            )
+        )
+        names.update(
+            self._clean_callable_targets_from_array_iterator_loop(
+                stmt,
+                context.clean_callable_array_names,
+                context.clean_callable_array_iterator_names,
+            )
+        )
+        names.update(
+            self._clean_callable_targets_from_dict_view_loop(
+                stmt,
+                context.clean_callable_dict_names,
+            )
+        )
+        names.update(
+            self._clean_callable_targets_from_dict_view_iterator_loop(
+                stmt,
+                context.clean_callable_dict_names,
+                context.clean_callable_dict_view_iterator_names,
+            )
+        )
 
     def _local_exact_class_value_decl_initializer_may_unwind(
         self,
