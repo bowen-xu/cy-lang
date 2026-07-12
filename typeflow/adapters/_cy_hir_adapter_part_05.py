@@ -1,0 +1,255 @@
+"""CyHIRAdapter 的第 5 个有界职责分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow.adapters.cy_hir import (
+    UnsupportedHIRNode,
+)
+
+class _CyHIRAdapterPart05:
+    """保留原协作类方法契约的内部实现分片。"""
+
+    def _adapt_return_param_index_param_field(self, node: object) -> tuple[int, int, tuple[str, ...]] | None:
+        raw = getattr(node, "_typeflow_return_param_index_param_field", None)
+        if raw is None:
+            raw = getattr(node, "return_param_index_param_field", None)
+        if raw is None:
+            return None
+        if isinstance(raw, str):
+            param, index_param, path = self._delete_param_index_param_field(raw)
+        elif isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            index_param = raw.get("index_param", raw.get("index_param_name", raw.get("index_param_index")))
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+        else:
+            param, index_param, path = raw
+        if param is None or index_param is None or path is None:
+            raise UnsupportedHIRNode(node)
+        return self._adapt_param_index(node, param), self._adapt_param_index(node, index_param), self._adapt_field_path(path)
+
+    def _adapt_return_param_index_field(self, node: object) -> tuple[int, object, tuple[str, ...]] | None:
+        raw = getattr(node, "_typeflow_return_param_index_field", None)
+        if raw is None:
+            raw = getattr(node, "return_param_index_field", None)
+        if raw is None:
+            return None
+        if isinstance(raw, str):
+            param, index, path = self._delete_param_index_field(raw)
+        elif isinstance(raw, dict):
+            param = raw.get("param", raw.get("param_name"))
+            index = raw.get("index")
+            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+        else:
+            param, index, path = raw
+        if param is None or path is None:
+            raise UnsupportedHIRNode(node)
+        marker = self._compact_index_marker(index) if isinstance(raw, str) else self._effect_index_marker(index)
+        return self._adapt_param_index(node, param), marker, self._adapt_field_path(path)
+
+    def _adapt_return_deref_param(self, node: object) -> int | None:
+        raw = getattr(node, "_typeflow_return_deref_param", None)
+        if raw is None:
+            raw = getattr(node, "return_deref_param", None)
+        if raw is None:
+            return None
+        return self._adapt_param_index(node, raw)
+
+    def _adapt_param_field_writes(self, node: object, private_name: str, public_name: str) -> dict[tuple[int, str], str]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            items = []
+            for key, annotation in raw.items():
+                if isinstance(key, tuple):
+                    param, field = key
+                else:
+                    param, field = str(key).split(".", 1)
+                items.append((param, field, annotation))
+        else:
+            items = raw
+        writes: dict[tuple[int, str], str] = {}
+        for item in items:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                field = item.get("field")
+                annotation = item.get("annotation", item.get("type"))
+            else:
+                param, field, annotation = item
+            if param is None or field is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[(self._adapt_param_index(node, param), str(field))] = str(annotation)
+        return writes
+
+    def _adapt_param_index_writes(self, node: object, private_name: str, public_name: str) -> dict[tuple[int, object], str]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            items = []
+            for key, annotation in raw.items():
+                if isinstance(key, tuple):
+                    param, index = key
+                else:
+                    param, index = str(key).split("[", 1)
+                    index = self._compact_index_marker(index.removesuffix("]"))
+                items.append((param, index, annotation))
+        else:
+            items = raw
+        writes: dict[tuple[int, object], str] = {}
+        for item in items:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                index = self._effect_index_marker(item.get("index"))
+                annotation = item.get("annotation", item.get("type"))
+            else:
+                param, index, annotation = item
+                index = self._effect_index_marker(index)
+            if param is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[(self._adapt_param_index(node, param), index)] = str(annotation)
+        return writes
+
+    def _adapt_param_field_index_writes(
+        self,
+        node: object,
+        private_name: str,
+        public_name: str,
+    ) -> dict[tuple[int, tuple[str, ...], object], str]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            items = [
+                (*self._delete_param_field_index_for_effect(str(key)), annotation)
+                for key, annotation in raw.items()
+            ]
+        else:
+            items = raw
+        writes: dict[tuple[int, tuple[str, ...], object], str] = {}
+        for item in items:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+                index = self._effect_index_marker(item.get("index"))
+                annotation = item.get("annotation", item.get("type"))
+            else:
+                param, path, index, annotation = item
+                index = self._effect_index_marker(index)
+            if param is None or path is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[(self._adapt_param_index(node, param), self._adapt_field_path(path), index)] = str(annotation)
+        return writes
+
+    def _adapt_param_index_field_writes(
+        self,
+        node: object,
+        private_name: str,
+        public_name: str,
+    ) -> dict[tuple[int, object, tuple[str, ...]], str]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            items = [
+                (*self._delete_param_index_field_for_effect(str(key)), annotation)
+                for key, annotation in raw.items()
+            ]
+        else:
+            items = raw
+        writes: dict[tuple[int, object, tuple[str, ...]], str] = {}
+        for item in items:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                index = self._effect_index_marker(item.get("index"))
+                path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+                annotation = item.get("annotation", item.get("type"))
+            else:
+                param, index, path, annotation = item
+                index = self._effect_index_marker(index)
+            if param is None or path is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[(self._adapt_param_index(node, param), index, self._adapt_field_path(path))] = str(annotation)
+        return writes
+
+    def _adapt_param_field_index_field_writes(
+        self,
+        node: object,
+        private_name: str,
+        public_name: str,
+    ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str]:
+        raw = getattr(node, private_name, None)
+        if raw is None:
+            raw = getattr(node, public_name, None)
+        if raw is None:
+            return {}
+        if isinstance(raw, dict):
+            items = [
+                (*self._delete_param_field_index_field_for_effect(str(key)), annotation)
+                for key, annotation in raw.items()
+            ]
+        else:
+            items = raw
+        writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str] = {}
+        for item in items:
+            if isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                container_path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+                index = self._effect_index_marker(item.get("index"))
+                field_path = item.get(
+                    "result_path",
+                    item.get("result_fields", item.get("result_field_path", item.get("result_field"))),
+                )
+                annotation = item.get("annotation", item.get("type"))
+            else:
+                param, container_path, index, field_path, annotation = item
+                index = self._effect_index_marker(index)
+            if param is None or container_path is None or field_path is None or annotation is None:
+                raise UnsupportedHIRNode(node)
+            writes[
+                (
+                    self._adapt_param_index(node, param),
+                    self._adapt_field_path(container_path),
+                    index,
+                    self._adapt_field_path(field_path),
+                )
+            ] = str(annotation)
+        return writes
+
+    def _adapt_param_deletes(self, node: object) -> frozenset[int]:
+        raw = getattr(node, "_typeflow_maybe_param_deletes", None)
+        if raw is None:
+            raw = getattr(node, "maybe_param_deletes", None)
+        if raw is None:
+            return frozenset()
+        return frozenset(self._adapt_param_index(node, item) for item in raw)
+
+    def _adapt_param_field_deletes(self, node: object, *, maybe: bool = False) -> frozenset[tuple[int, tuple[str, ...]]]:
+        raw = getattr(node, "_typeflow_maybe_param_field_deletes" if maybe else "_typeflow_param_field_deletes", None)
+        if raw is None:
+            raw = getattr(node, "maybe_param_field_deletes" if maybe else "param_field_deletes", None)
+        if raw is None:
+            return frozenset()
+        deletes: set[tuple[int, tuple[str, ...]]] = set()
+        for item in self._delete_items(raw):
+            if isinstance(item, str):
+                param, path = self._delete_param_field(item)
+            elif isinstance(item, dict):
+                param = item.get("param", item.get("param_name"))
+                path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
+            else:
+                param, path = item
+            if param is None or path is None:
+                raise UnsupportedHIRNode(node)
+            deletes.add((self._adapt_param_index(node, param), self._adapt_field_path(path)))
+        return frozenset(deletes)

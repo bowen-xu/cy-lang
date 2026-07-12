@@ -1,0 +1,168 @@
+"""CyHIRAdapter 的第 1 个有界职责分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow.adapters.cy_hir import (
+    _IMPORT_ERROR,
+    cy,
+    ClassDef,
+    InterfaceDef,
+    ModuleDef,
+    Stmt,
+    UnsupportedHIRNode,
+)
+
+class _CyHIRAdapterPart01:
+    """保留原协作类方法契约的内部实现分片。"""
+
+    def __init__(self) -> None:
+        if cy is None:
+            raise RuntimeError("cyc.hir.nodes is not importable") from _IMPORT_ERROR
+        self._local_function_scopes: list[frozenset[str]] = []
+        self._class_alias_scopes: list[dict[str, str]] = []
+        self._type_alias_scopes: list[dict[str, str]] = []
+
+    def adapt_module_body(self, nodes: object) -> list[Stmt]:
+        if isinstance(nodes, cy.HirModule):
+            nodes = nodes.body or nodes.declarations
+        if not isinstance(nodes, list):
+            raise UnsupportedHIRNode(nodes)
+        self._push_alias_scope(nodes)
+        try:
+            statements: list[Stmt] = []
+            for node in nodes:
+                if isinstance(node, (cy.HirImport, cy.HirResolvedImport, cy.HirFunction, cy.HirClass, cy.HirProtocol)):
+                    continue
+                statements.append(self.adapt_stmt(node))
+            return statements
+        finally:
+            self._pop_alias_scope()
+
+    def adapt_module(self, node: object) -> ModuleDef:
+        if not isinstance(node, cy.HirModule):
+            raise UnsupportedHIRNode(node)
+        body = node.body or node.declarations
+        self._push_alias_scope(body)
+        try:
+            functions = tuple(self.adapt_function(item, module=node.name) for item in self._module_function_items(node, body))
+            globals_ = tuple(
+                self.adapt_stmt(item)
+                for item in body
+                if isinstance(item, cy.HirVarDecl)
+                and self._compile_time_alias_kind(item) is None
+                and not self._is_runtime_metadata_global(item)
+            )
+            imports = self._adapt_import_modules(body)
+            import_aliases = self._adapt_import_aliases(body)
+            import_symbols = self._adapt_import_symbols(body)
+            import_wildcards = tuple(item.module for item in body if isinstance(item, cy.HirImport) and item.is_wildcard)
+            type_aliases = {
+                item.name: self.adapt_type(item.target_type) or "unknown"
+                for item in body
+                if isinstance(item, cy.HirTypeAlias)
+            }
+            for item in body:
+                alias = self._type_alias_target(item)
+                if alias is not None:
+                    type_aliases[item.name] = alias
+            return ModuleDef(
+                node.name,
+                functions=functions,
+                imports=imports,
+                globals=globals_,
+                type_aliases=type_aliases,
+                import_aliases=import_aliases,
+                import_symbols=import_symbols,
+                import_wildcards=import_wildcards,
+            )
+        finally:
+            self._pop_alias_scope()
+
+    def _module_function_items(self, node: object, body: list[object]) -> tuple[object, ...]:
+        result: list[object] = []
+        seen: set[str] = set()
+        for item in (*body, *getattr(node, "declarations", ())):
+            if not isinstance(item, cy.HirFunction):
+                continue
+            if getattr(item, "captured_vars", ()):
+                continue
+            if getattr(item, "_imported_dependency", False):
+                continue
+            if item.name in seen:
+                continue
+            seen.add(item.name)
+            result.append(item)
+        return tuple(result)
+
+    def _adapt_import_modules(self, body: list[object]) -> tuple[str, ...]:
+        modules: list[str] = []
+        seen: set[str] = set()
+        for item in body:
+            module_name: str | None = None
+            if isinstance(item, cy.HirImport):
+                module_name = item.module
+            elif isinstance(item, cy.HirResolvedImport):
+                module_name = getattr(item.imported_module, "name", None)
+            if module_name is None or module_name in seen:
+                continue
+            seen.add(module_name)
+            modules.append(module_name)
+        return tuple(modules)
+
+    def _adapt_import_aliases(self, body: list[object]) -> dict[str, str]:
+        aliases: dict[str, str] = {}
+        for item in body:
+            if not isinstance(item, cy.HirImport):
+                continue
+            if not item.is_namespace_import:
+                continue
+            for name, alias in item.names:
+                local_name = alias or name
+                if local_name:
+                    aliases[local_name] = item.module
+        return aliases
+
+    def _adapt_import_symbols(self, body: list[object]) -> dict[str, str]:
+        symbols: dict[str, str] = {}
+        for item in body:
+            if isinstance(item, cy.HirResolvedImport):
+                module_name = getattr(item.imported_module, "name", None)
+                if module_name is not None:
+                    symbols[item.local_name] = f"{module_name}.{item.source_name}"
+                continue
+            if not isinstance(item, cy.HirImport):
+                continue
+            if item.is_namespace_import or item.is_wildcard:
+                continue
+            for name, alias in item.names:
+                local_name = alias or name
+                if local_name:
+                    symbols[local_name] = f"{item.module}.{name}"
+        return symbols
+
+    def adapt_classes(self, node: object) -> tuple[ClassDef, ...]:
+        if not isinstance(node, cy.HirModule):
+            raise UnsupportedHIRNode(node)
+        body = self._module_class_protocol_items(node)
+        return tuple(self.adapt_class(item, module=node.name) for item in body if isinstance(item, cy.HirClass))
+
+    def adapt_protocols(self, node: object) -> tuple[InterfaceDef, ...]:
+        if not isinstance(node, cy.HirModule):
+            raise UnsupportedHIRNode(node)
+        body = self._module_class_protocol_items(node)
+        return tuple(self.adapt_protocol(item, module=node.name) for item in body if isinstance(item, cy.HirProtocol))
+
+    def _module_class_protocol_items(self, node: object) -> tuple[object, ...]:
+        items: list[object] = []
+        seen: set[int] = set()
+        for item in (*getattr(node, "body", ()), *getattr(node, "declarations", ())):
+            if not isinstance(item, (cy.HirClass, cy.HirProtocol)):
+                continue
+            marker = id(item)
+            if marker in seen:
+                continue
+            seen.add(marker)
+            items.append(item)
+        return tuple(items)
