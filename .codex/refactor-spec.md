@@ -27,6 +27,10 @@ Last updated: 2026-07-12
 - Keep unrelated structural and formatting changes in separate reviewable
   commits. Several high-confidence, behavior-preserving edits may be completed
   before one consolidated audit and verification pass.
+- Keep handwritten production modules at roughly 500 lines or fewer. A cohesive
+  module may exceed that target slightly when splitting would obscure one stable
+  responsibility, but multi-thousand-line modules must be decomposed by reason
+  to change rather than merely renamed or moved.
 - Keep the native C ABI narrow and split implementation by feature area.
 - Prefer metadata propagation at the `lljit` native/provider boundary over repeated feature-emitter workarounds.
 - Add focused tests for native producer compatibility and keep integration failures classified.
