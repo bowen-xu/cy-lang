@@ -254,7 +254,12 @@ class _ProtocolInferenceClassInterface01:
         methods_by_key = getattr(cls, "_vref_interface_methods_by_key", {})
         if key not in methods_by_key:
             methods_by_key[key] = [
-                self._class_runtime_interface_method(method, bindings, key)
+                self._class_runtime_interface_method(
+                    method,
+                    bindings,
+                    key,
+                    cls.name,
+                )
                 for method in methods
             ]
             cls._vref_interface_methods_by_key = methods_by_key

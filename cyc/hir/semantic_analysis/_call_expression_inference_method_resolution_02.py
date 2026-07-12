@@ -79,7 +79,12 @@ class _CallExpressionInferenceMethodResolution02:
                     and getattr(member, "is_interface_abi", False)
                     and decorators_mark_staticmethod(getattr(member, "decorator_calls", []))
                 ):
-                    method = self._class_runtime_interface_method(member, bindings, interface_key)
+                    method = self._class_runtime_interface_method(
+                        member,
+                        bindings,
+                        interface_key,
+                        current.name,
+                    )
                     key = self._class_requirement_key(method)
                     if key in index_by_key:
                         methods[index_by_key[key]] = method

@@ -59,6 +59,7 @@ class _ProtocolInferenceClassInterface02:
         method: HirFunction,
         bindings: dict[str, HirType],
         interface_key: str,
+        owner_base_name: str,
     ) -> HirFunction:
         signatures = getattr(method, "_class_interface_signatures", None)
         if signatures is None:
@@ -95,7 +96,10 @@ class _ProtocolInferenceClassInterface02:
             interface_key,
             owner_qualified_name=func.name,
         )
-        func._owner_class_base_name = getattr(method, "_owner_class_name", None) or interface_key.split("__", 1)[0]
+        func._owner_class_base_name = (
+            getattr(method, "_owner_class_name", None)
+            or owner_base_name
+        )
         self._validate_closed_interface_signature_defaults(func)
         signatures[interface_key] = func
         return func
@@ -115,7 +119,12 @@ class _ProtocolInferenceClassInterface02:
         methods_by_key = getattr(cls, "_hard_requirement_methods_by_key", {})
         if interface_key not in methods_by_key:
             methods_by_key[interface_key] = [
-                self._class_runtime_interface_method(method, bindings, interface_key)
+                self._class_runtime_interface_method(
+                    method,
+                    bindings,
+                    interface_key,
+                    cls.name,
+                )
                 for method in methods
             ]
             cls._hard_requirement_methods_by_key = methods_by_key
