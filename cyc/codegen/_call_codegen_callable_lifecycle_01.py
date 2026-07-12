@@ -63,10 +63,14 @@ class _CallCodegenCallableLifecycle01:
         callable_value = self._get_operand(instr.lhs)
         callable_value = self._coerce_value_to_type(callable_value, self._llvm_clean_callable_type(func_type))
         fn_ptr = self._extract_value(callable_value, 0, name="callable_code")
+        fn_ptr, function_type = self._attach_clean_callable_function_type(
+            fn_ptr,
+            func_type,
+            name="callable_code_typed",
+        )
         env_ptr = self._extract_value(callable_value, 1, name="callable_env")
         args = []
-        pointee = getattr(fn_ptr.type, "pointee", None)
-        arg_types = list(getattr(pointee, "args", [])) if self._is_function_type(pointee) else []
+        arg_types = list(self._function_type_arg_types(function_type))
         args.append(env_ptr)
         for idx, arg in enumerate(args_raw):
             value = self._get_operand(MirOperand(kind="var", value=arg)) if isinstance(arg, MirVar) else self._get_operand(arg)
@@ -79,7 +83,7 @@ class _CallCodegenCallableLifecycle01:
                     target_unsigned=self._is_unsigned_type(target_hir_type),
                 )
             args.append(value)
-        ret_type = getattr(pointee, "return_type", None)
+        ret_type = self._function_type_return_type(function_type)
         if self._is_void_type(ret_type):
             self._call(fn_ptr, args)
         else:

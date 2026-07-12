@@ -114,10 +114,26 @@ class _LLVMTypeCodegenCallableAndAggregateAbi:
         hir_type,
         callable_storage_abi: CallableStorageAbi | None,
     ):
+        # Step 1: iterator 等派生 MIR value 可能只保留完整 HIR type，而没有复制
+        # storage metadata。此时从类型恢复 clean ABI，不能退回已删除的 legacy layout。
         if callable_storage_abi is None:
-            return self._llvm_type(hir_type)
+            callable_storage_abi = clean_callable_storage_abi_for_type(hir_type)
+            if callable_storage_abi is None:
+                return self._llvm_type(hir_type)
         if isinstance(hir_type, HirFuncType) and callable_storage_abi.kind == "callable":
             return self._llvm_clean_callable_type(hir_type)
+        if (
+            isinstance(hir_type, (HirRefType, HirCrefType))
+            and callable_storage_abi.kind != "ref"
+        ):
+            # 某些 MIR ref value 把 metadata 直接记录为 inner container ABI。
+            inner_type = self._llvm_type_for_callable_storage_abi(
+                hir_type.inner,
+                callable_storage_abi,
+            )
+            if self._is_void_type(inner_type):
+                inner_type = self._int8
+            return self._ptr_to(inner_type)
         if (
             isinstance(hir_type, (HirRefType, HirCrefType))
             and callable_storage_abi.kind == "ref"
@@ -159,6 +175,28 @@ class _LLVMTypeCodegenCallableAndAggregateAbi:
                 callable_storage_abi=callable_storage_abi,
             )
         return self._llvm_type(hir_type)
+
+    def _attach_clean_callable_function_type(
+        self,
+        code_pointer: object,
+        hir_type: HirFuncType,
+        *,
+        name: str,
+    ) -> tuple[object, object]:
+        """为 opaque callable code pointer 恢复间接调用所需的函数类型。"""
+
+        function_type = self._llvm_clean_function_type(hir_type)
+        pointee = getattr(code_pointer.type, "pointee", None)
+        if self._is_function_type(pointee):
+            return code_pointer, pointee
+        # Step 2: native LLVM 使用 opaque ptr；显式 bitcast 不改变地址，只把
+        # Cy 已解析的 callable signature 传播到 provider 的 call/invoke 边界。
+        typed_pointer = self._bitcast(
+            code_pointer,
+            self._ptr_to(function_type),
+            name=name,
+        )
+        return typed_pointer, function_type
 
     def _llvm_clean_signature_type(self, hir_type):
         return self._llvm_type_for_callable_storage_abi(

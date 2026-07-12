@@ -3,8 +3,10 @@ import re
 import tempfile
 import textwrap
 import unittest
+from functools import partial
 
-from cyc.compiler import CompileError, compile_file
+from cyc.compiler import CompileError
+from cyc.compiler import compile_file as _compile_file
 from cyc.eh_abi import (
     EH_BEGIN_CATCH_SYMBOL,
     EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL,
@@ -48,10 +50,18 @@ from cyc.target_info import default_triple
 from tests.integration.lljit_execution_helpers import run_linked_main_result
 from tests.llvm_ir_assertions import extract_ir_function as ir_function
 from tests.unit import codegen_ir_helpers as ll
-from tests.unit.codegen_ir_helpers import LLVMCodeGen
+from tests.unit.codegen_ir_helpers import LLVMCodeGen, create_test_ir_backend_provider
 
 
 LEGACY_EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
+
+# Step 1: 此文件验证 legacy typed-pointer IR 的细粒度 lowering 形状。
+# Step 2: 显式注入 test-only provider，避免默认 native opaque-pointer producer
+#         改变这些单元测试的观察层；native producer 由其专项及集成测试覆盖。
+compile_file = partial(
+    _compile_file,
+    ir_backend_provider=create_test_ir_backend_provider(),
+)
 
 
 def legacy_exception_state_param_type() -> HirRefType:

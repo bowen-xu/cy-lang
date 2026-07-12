@@ -47,8 +47,7 @@ class LLVMIRModuleFactoryMixin:
         setter = getattr(self._get_ir_backend(), "function_set_personality", None)
         if setter is None:
             return False
-        setter(function, personality)
-        return True
+        return bool(setter(function, personality))
 
     def _function_add_attribute(self, function, attribute: str) -> None:
         self._get_ir_backend().function_add_attribute(function, attribute)

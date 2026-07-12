@@ -159,8 +159,10 @@ class LLVMLiteIRModuleProviderMixin(IRBackendModuleProvider):
     def function_return_type(self, function):
         return function.function_type.return_type
 
-    def function_set_personality(self, function, personality) -> None:
+    def function_set_personality(self, function, personality) -> bool:
         function.attributes.personality = personality
+        # llvmlite 当前不序列化该属性；让 codegen 使用受控文本注入路径。
+        return False
 
     def function_add_attribute(self, function, attribute: str) -> None:
         function.attributes.add(attribute)

@@ -336,10 +336,12 @@ class EHCodegenMixin:
             if isinstance(getattr(mir_var, "type", None), HirFuncType):
                 code = self._extract_value(callee, 0, name="invoke_callable_code")
                 env = self._extract_value(callee, 1, name="invoke_callable_env")
-                pointee = getattr(code.type, "pointee", None)
-                if not self._is_function_type(pointee):
-                    raise TypeError(f"Callable invoke code pointer must have function type, got {code!r}")
-                return code, pointee, [env]
+                code, function_type = self._attach_clean_callable_function_type(
+                    code,
+                    mir_var.type,
+                    name="invoke_callable_code_typed",
+                )
+                return code, function_type, [env]
             if self._is_function_value(callee):
                 return callee, self._function_value_type(callee), []
             pointee = getattr(callee.type, "pointee", None)

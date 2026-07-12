@@ -59,12 +59,13 @@ class _NativeIrProviderFunctionsAndGlobals01:
             class_names=None,
         )
 
-    def function_set_personality(self, function, personality) -> None:
+    def function_set_personality(self, function, personality) -> bool:
         self._call_status(
             self._native.lljit_cy_ir_function_set_personality,
             ctypes.c_void_p(function.ptr),
             ctypes.c_void_p(personality.ptr),
         )
+        return True
 
     def function_add_attribute(self, function, attribute: str) -> None:
         self._call_status(
