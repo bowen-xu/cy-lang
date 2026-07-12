@@ -1,0 +1,104 @@
+"""Flow name resolution 的 static_types 职责分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.hir.semantic_analysis.name_resolution_flow import (
+    HirCall,
+    HirClass,
+    HirCrefType,
+    HirLiteral,
+    HirNameRef,
+    HirPrimitiveType,
+    HirRefType,
+    HirType,
+    HirUnionType,
+    HirUnresolvedType,
+    HirVarDecl,
+    HirVariantType,
+    PrimitiveKind,
+)
+
+
+class _FlowNameResolutionStaticTypes:
+    """封装名称解析控制流的 static_types 阶段。"""
+
+    def _static_expr_type(self, expr) -> HirType | None:
+        if isinstance(expr, HirLiteral):
+            return self._literal_type(expr)
+        if isinstance(expr, HirNameRef):
+            target = expr.resolved_def or self._current_scope.lookup(expr.name)
+            if isinstance(target, HirVarDecl):
+                annotation = (
+                    getattr(target, "_static_name_resolution_type", None)
+                    or target.resolved_type
+                    or target.type_annotation
+                )
+                if annotation is not None:
+                    return self._static_type_annotation(annotation)
+        if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
+            target = expr.callee.resolved_def or self._current_scope.lookup(expr.callee.name)
+            if isinstance(target, HirClass):
+                return HirUnresolvedType(name=target.name)
+            if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
+                return HirUnresolvedType(name=target._class_alias.name)
+        return None
+
+    def _literal_type(self, expr: HirLiteral) -> HirPrimitiveType:
+        if expr.kind == "int":
+            return HirPrimitiveType(kind=PrimitiveKind.INT64)
+        if expr.kind == "float":
+            return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
+        if expr.kind == "str":
+            return HirPrimitiveType(kind=PrimitiveKind.STR)
+        if expr.kind == "bool":
+            return HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+
+    def _static_type_annotation(self, typ) -> HirType | None:
+        if isinstance(typ, HirUnresolvedType):
+            primitive = self._primitive_type_for_name(typ.name)
+            if primitive is not None:
+                return primitive
+            return typ
+        if isinstance(typ, (HirRefType, HirCrefType)):
+            inner = self._static_type_annotation(typ.inner)
+            if inner is None:
+                return None
+            return type(typ)(inner=inner)
+        if isinstance(typ, HirVariantType):
+            members = [self._static_type_annotation(member) for member in typ.members]
+            if any(member is None for member in members):
+                return None
+            return HirVariantType(members=members)
+        if isinstance(typ, HirUnionType):
+            members = [self._static_type_annotation(member) for member in typ.members]
+            if any(member is None for member in members):
+                return None
+            return HirUnionType(members=members)
+        if isinstance(typ, HirPrimitiveType):
+            return typ
+        return None
+
+    def _primitive_type_for_name(self, name: str) -> HirPrimitiveType | None:
+        primitives = {
+            "int8": PrimitiveKind.INT8,
+            "int16": PrimitiveKind.INT16,
+            "int32": PrimitiveKind.INT32,
+            "int64": PrimitiveKind.INT64,
+            "uint8": PrimitiveKind.UINT8,
+            "uint16": PrimitiveKind.UINT16,
+            "uint32": PrimitiveKind.UINT32,
+            "uint64": PrimitiveKind.UINT64,
+            "float32": PrimitiveKind.FLOAT32,
+            "float64": PrimitiveKind.FLOAT64,
+            "bool": PrimitiveKind.BOOL,
+            "str": PrimitiveKind.STR,
+            "None": PrimitiveKind.NONETYPE,
+            "NoneType": PrimitiveKind.NONETYPE,
+        }
+        kind = primitives.get(name)
+        if kind is None:
+            return None
+        return HirPrimitiveType(kind=kind)
