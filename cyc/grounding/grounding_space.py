@@ -139,8 +139,14 @@ _PRIMITIVE_METHODS: Mapping[str, Mapping[str, str | None]] = MappingProxyType({
 class GroundingSpace:
     """Lookup facade scoped by module visibility."""
 
-    def __init__(self, module_name: str | None = None):
+    def __init__(
+        self,
+        module_name: str | None = None,
+        *,
+        visible_builtin_module: str | None = None,
+    ) -> None:
         self.module_name = module_name
+        self.visible_builtin_module = visible_builtin_module
 
     def function(self, name: str) -> GroundedFunction | None:
         if name in GLOBAL_FUNCTIONS:
@@ -189,15 +195,22 @@ class GroundingSpace:
         return frozenset(names)
 
     def _visible_module_names(self) -> tuple[str, ...]:
+        if self.visible_builtin_module is not None:
+            return (self.visible_builtin_module,)
         if not self.module_name:
             return ()
-        if self.module_name == "print" or self.module_name.startswith("print__va_"):
-            return ("print",)
         return (self.module_name,)
 
 
-def grounding_for_module(module_name: str | None) -> GroundingSpace:
-    return GroundingSpace(module_name)
+def grounding_for_module(
+    module_name: str | None,
+    *,
+    visible_builtin_module: str | None = None,
+) -> GroundingSpace:
+    return GroundingSpace(
+        module_name,
+        visible_builtin_module=visible_builtin_module,
+    )
 
 
 def all_grounded_functions() -> tuple[GroundedFunction, ...]:

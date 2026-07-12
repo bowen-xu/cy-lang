@@ -146,6 +146,7 @@ class Monomorphizer:
         instance.symbol_identity.instance_kind = FunctionInstanceKind.VARARGS
         if func.symbol_identity.source_name == "print":
             instance.symbol_identity.add(FunctionCapability.VARIADIC_PRINT)
+            instance.symbol_identity.grounding_module = "print"
         instance.generic_params = []
         instance.is_template = False
         instance.return_type = (

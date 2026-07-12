@@ -93,7 +93,10 @@ class FunctionInferenceMixin:
         if func.provenance.builtin_module:
             self._grounding = grounding_for_module(func.provenance.builtin_module)
         elif func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
-            self._grounding = grounding_for_module(func.name)
+            self._grounding = grounding_for_module(
+                func.name,
+                visible_builtin_module=func.symbol_identity.grounding_module,
+            )
 
         success = False
         try:

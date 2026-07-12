@@ -48,6 +48,7 @@ class FunctionSymbolIdentity:
     source_name: str
     owner_name: str | None = None
     origin_module: str | None = None
+    grounding_module: str | None = None
     emitted_name_override: str | None = None
     abi_name_override: str | None = None
     instance_kind: FunctionInstanceKind = FunctionInstanceKind.SOURCE

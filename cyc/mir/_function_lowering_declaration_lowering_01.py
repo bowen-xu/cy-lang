@@ -242,7 +242,10 @@ class _FunctionLoweringDeclarationLowering01:
         self._current_function_origin_module = func.provenance.origin_module_name
         self._current_hir_func = func
         if func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
-            self._grounding = grounding_for_module(func.name)
+            self._grounding = grounding_for_module(
+                func.name,
+                visible_builtin_module=func.symbol_identity.grounding_module,
+            )
         self._var_map = {}
         self._cleanup_vars = []
         self._by_ref_capture_names = set()

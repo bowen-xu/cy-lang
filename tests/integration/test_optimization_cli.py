@@ -388,6 +388,14 @@ class OptimizationCliTests(unittest.TestCase):
         self.assertIs(space.primitive_method_function("int64", "__missing__", ()), False)
         self.assertIs(space.primitive_method_function("missing", "__add__", ("int64",)), False)
 
+    def test_grounding_space_uses_explicit_builtin_visibility(self):
+        space = GroundingSpace(
+            "generated_print_instance",
+            visible_builtin_module="print",
+        )
+
+        self.assertIsNotNone(space.function("_print"))
+
     def test_grounding_registry_enumeration_uses_cached_results(self):
         self.assertIs(all_grounded_functions(), all_grounded_functions())
         self.assertIs(all_primitive_functions(), all_primitive_functions())

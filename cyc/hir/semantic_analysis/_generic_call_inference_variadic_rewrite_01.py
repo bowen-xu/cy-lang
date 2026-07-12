@@ -97,6 +97,7 @@ class _GenericCallInferenceVariadicRewrite01:
         instance.symbol_identity.instance_kind = FunctionInstanceKind.VARARGS
         if func.symbol_identity.source_name == "print":
             instance.symbol_identity.add(FunctionCapability.VARIADIC_PRINT)
+            instance.symbol_identity.grounding_module = "print"
         instance.params = copy.deepcopy(fixed_prefix) + generated_params
         instance.generic_params = []
         instance.is_template = False
