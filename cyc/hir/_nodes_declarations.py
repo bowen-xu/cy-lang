@@ -1,0 +1,141 @@
+"""HIR declarations node definitions。"""
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from cyc.hir._nodes_expressions import (
+    HirExpression,
+)
+from cyc.hir._nodes_statements import (
+    HirStatement,
+    HirVarDecl,
+)
+from cyc.hir._nodes_types import (
+    HirNode,
+    HirType,
+)
+
+__all__: list[str] = [
+    "HirParam",
+    "HirGenericParam",
+    "HirFunction",
+    "HirDecorator",
+    "HirClass",
+    "HirAssociatedTypeDecl",
+    "HirTypeAlias",
+    "HirProtocolMethod",
+    "HirProtocol",
+]
+
+
+@dataclass
+class HirParam(HirNode):
+    """Function parameter."""
+    name: str
+    type_annotation: HirType | None = None
+    default: HirExpression | None = None
+    is_args: bool = False   # *args
+    is_kwargs: bool = False # **kwargs
+
+    def __repr__(self):
+        prefix = '*' if self.is_args else '**' if self.is_kwargs else ''
+        return f"Param({prefix}{self.name})"
+
+@dataclass
+class HirGenericParam(HirNode):
+    """Generic type parameter."""
+    name: str
+    constraint: HirType | None = None
+    default: HirType | None = None
+
+    def __repr__(self):
+        return f"Generic({self.name})"
+
+@dataclass
+class HirFunction(HirNode):
+    """Function definition."""
+    name: str
+    generic_params: list[HirGenericParam] = field(default_factory=list)
+    params: list[HirParam] = field(default_factory=list)
+    return_type: HirType | None = None
+    body: list[HirStatement] = field(default_factory=list)
+    is_template: bool = False
+    captured_vars: list[HirVarDecl] = field(default_factory=list)
+    captured_by_ref: list[HirVarDecl] = field(default_factory=list)
+    decorators: list[str] = field(default_factory=list)  # @decorator names
+    decorator_calls: list[Any] = field(default_factory=list)
+    scope: Any = None  # HirScope
+    is_ellipsis_body: bool = False
+    is_interface_abi: bool = False
+
+    def __post_init__(self):
+        self.source_name = self.name
+
+    def __repr__(self):
+        return f"Function({self.name})"
+
+@dataclass
+class HirDecorator(HirNode):
+    """Parsed decorator call metadata."""
+    name: str
+    args: list[HirExpression] = field(default_factory=list)
+    kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    called: bool = False
+
+    def has_arguments(self) -> bool:
+        return bool(self.args or self.kwargs)
+
+@dataclass
+class HirClass(HirNode):
+    """Class definition."""
+    name: str
+    generic_params: list[HirGenericParam] = field(default_factory=list)
+    base_type: HirType | None = None
+    base_types: list[HirType] = field(default_factory=list)
+    protocol_impls: list[HirType] = field(default_factory=list)
+    members: list[HirNode] = field(default_factory=list)  # methods & field decls
+    decorators: list[str] = field(default_factory=list)
+    decorator_calls: list[HirDecorator] = field(default_factory=list)
+    scope: Any = None
+
+    def __repr__(self):
+        return f"Class({self.name})"
+
+@dataclass
+class HirAssociatedTypeDecl(HirNode):
+    """Associated type requirement or class binding."""
+    name: str
+    type_annotation: HirType | None = None
+
+    def __repr__(self):
+        return f"AssociatedType({self.name})"
+
+@dataclass
+class HirTypeAlias(HirStatement):
+    """Compile-time type alias."""
+    name: str
+    target_type: HirType
+
+    def __repr__(self):
+        return f"TypeAlias({self.name})"
+
+@dataclass
+class HirProtocolMethod(HirNode):
+    """One method signature required by a structural protocol."""
+    name: str
+    generic_params: list[HirGenericParam] = field(default_factory=list)
+    params: list[HirParam] = field(default_factory=list)
+    return_type: HirType | None = None
+    body: list[HirStatement] = field(default_factory=list)
+
+@dataclass
+class HirProtocol(HirNode):
+    """Compile-time structural protocol declaration."""
+    name: str
+    generic_params: list[HirGenericParam] = field(default_factory=list)
+    base_types: list[HirType] = field(default_factory=list)
+    associated_types: list[HirAssociatedTypeDecl] = field(default_factory=list)
+    methods: list[HirProtocolMethod] = field(default_factory=list)
+
+    def __repr__(self):
+        return f"Protocol({self.name})"

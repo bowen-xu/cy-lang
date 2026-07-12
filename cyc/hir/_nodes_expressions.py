@@ -1,0 +1,313 @@
+"""HIR expressions node definitions。"""
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from cyc.hir._nodes_types import (
+    HirNode,
+    HirType,
+    HirVariantType,
+)
+
+__all__: list[str] = [
+    "HirExpression",
+    "HirArrayConsExpr",
+    "HirGenericClassConsExpr",
+    "HirVariantConsExpr",
+    "HirLiteral",
+    "HirNameRef",
+    "HirBinOp",
+    "HirUnaryOp",
+    "HirCall",
+    "HirStarArg",
+    "HirKwStarArg",
+    "HirSubscript",
+    "HirAttr",
+    "HirTernary",
+    "HirSlice",
+    "HirListLiteral",
+    "HirTupleLiteral",
+    "HirDictLiteral",
+    "HirSetLiteral",
+    "HirRefExpr",
+    "HirCrefExpr",
+    "HirCrefLoadExpr",
+    "HirVrefExpr",
+    "HirUnsafeCastExpr",
+    "HirNewExpr",
+    "HirIsinstance",
+    "HirHasattr",
+    "HirTypeExpr",
+    "HirGenericClassTypeObjectExpr",
+]
+
+
+@dataclass
+class HirExpression(HirNode):
+    """Base for expression nodes.
+
+    resolved_type is set during type inference (not a dataclass field).
+    """
+    def __post_init__(self):
+        self.resolved_type: HirType | None = None
+
+@dataclass
+class HirArrayConsExpr(HirExpression):
+    """Fixed-size array constructor: array[T, N]([values])."""
+    element_type: HirType
+    size: Any
+    elements: list[HirExpression] = field(default_factory=list)
+    default_initialized: bool = False
+
+    def __repr__(self):
+        return f"ArrayCons({self.element_type}, {self.size})"
+
+@dataclass
+class HirGenericClassConsExpr(HirExpression):
+    """Explicit generic class construction: Class[T, ...](args...)."""
+    class_name: str
+    type_args: list[HirType] = field(default_factory=list)
+    args: list[HirExpression] = field(default_factory=list)
+    kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    kw_unpack_args: list["HirKwStarArg"] = field(default_factory=list)
+    resolved_call: HirExpression | None = None
+
+    def __repr__(self):
+        return f"GenericClassCons({self.class_name})"
+
+@dataclass
+class HirVariantConsExpr(HirExpression):
+    """Explicit variant construction: variant[A, B](value)."""
+    variant_type: HirVariantType
+    value: HirExpression
+    selected_index: int | None = None
+
+    def __repr__(self):
+        return f"VariantCons({self.variant_type}, {self.value})"
+
+@dataclass
+class HirLiteral(HirExpression):
+    """Integer, float, string, bool, or None literal."""
+    value: int | float | str | bool | None = 0
+    kind: str = "int"  # "int", "float", "str", "bool", "none"
+
+    def __repr__(self):
+        return f"Literal({self.value!r}:{self.kind})"
+
+@dataclass
+class HirNameRef(HirExpression):
+    """Reference to a variable/function/class name."""
+    name: str
+    resolved_def: HirNode | None = None  # filled by resolver
+
+    def __repr__(self):
+        return f"Name({self.name})"
+
+@dataclass
+class HirBinOp(HirExpression):
+    """Binary operation: left op right."""
+    op: str  # '+', '-', '*', '/', '==', etc.
+    left: HirExpression
+    right: HirExpression
+
+    def __repr__(self):
+        return f"BinOp({self.op})"
+
+@dataclass
+class HirUnaryOp(HirExpression):
+    """Unary operation: -x, +x, ~x, not x"""
+    op: str
+    operand: HirExpression
+
+    def __repr__(self):
+        return f"Unary({self.op})"
+
+@dataclass
+class HirCall(HirExpression):
+    """Function call: callee(args)."""
+    callee: HirExpression
+    args: list[HirExpression]
+    kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    kw_unpack_args: list["HirKwStarArg"] = field(default_factory=list)
+    resolved_func: Any = None  # HirFunction after resolution
+    concrete_types: list[HirType] | None = None
+
+    def __repr__(self):
+        return f"Call({self.callee})"
+
+@dataclass
+class HirStarArg(HirExpression):
+    """Call argument unpacking: f(*value)."""
+    value: HirExpression
+
+@dataclass
+class HirKwStarArg(HirExpression):
+    """Keyword call argument unpacking: f(**value)."""
+    value: HirExpression
+
+@dataclass
+class HirSubscript(HirExpression):
+    """Index access: expr[index]."""
+    obj: HirExpression
+    index: HirExpression
+    resolved_setitem: Any = None
+
+    def __repr__(self):
+        return f"Subscript"
+
+@dataclass
+class HirAttr(HirExpression):
+    """Attribute access: expr.name."""
+    obj: HirExpression
+    name: str
+
+    def __repr__(self):
+        return f"Attr({self.name})"
+
+@dataclass
+class HirTernary(HirExpression):
+    """Ternary: true_val if cond else false_val."""
+    cond: HirExpression
+    true_val: HirExpression
+    false_val: HirExpression
+
+    def __repr__(self):
+        return "Ternary"
+
+@dataclass
+class HirSlice(HirExpression):
+    """a:b:c slice expression."""
+    start: HirExpression | None = None
+    stop: HirExpression | None = None
+    step: HirExpression | None = None
+
+    def __repr__(self):
+        s = f"{self.start or ''}:{self.stop or ''}"
+        if self.step: s += f":{self.step}"
+        return f"Slice({s})"
+
+@dataclass
+class HirListLiteral(HirExpression):
+    """[...] literal."""
+    elements: list[HirExpression] = field(default_factory=list)
+
+    def __repr__(self):
+        return f"List[{len(self.elements)}]"
+
+@dataclass
+class HirTupleLiteral(HirExpression):
+    """(...) literal."""
+    elements: list[HirExpression] = field(default_factory=list)
+
+    def __repr__(self):
+        return f"Tuple[{len(self.elements)}]"
+
+@dataclass
+class HirDictLiteral(HirExpression):
+    """{key: value, ...} literal."""
+    entries: list[tuple[HirExpression, HirExpression]] = field(default_factory=list)
+
+    def __repr__(self):
+        return f"Dict[{len(self.entries)}]"
+
+@dataclass
+class HirSetLiteral(HirExpression):
+    """{value, ...} literal."""
+    elements: list[HirExpression] = field(default_factory=list)
+
+    def __repr__(self):
+        return f"Set[{len(self.elements)}]"
+
+@dataclass
+class HirRefExpr(HirExpression):
+    """ref(x) expression."""
+    target: HirExpression
+
+    def __repr__(self):
+        return f"ref({self.target})"
+
+@dataclass
+class HirCrefExpr(HirExpression):
+    """cref(x) expression."""
+    target: HirExpression
+
+    def __repr__(self):
+        return f"cref({self.target})"
+
+@dataclass
+class HirCrefLoadExpr(HirExpression):
+    """Compiler-inserted rvalue load from a cref[T]."""
+    source: HirExpression
+
+    def __repr__(self):
+        return f"cref_load({self.source})"
+
+@dataclass
+class HirVrefExpr(HirExpression):
+    """vref[T](x) expression."""
+    target_type: HirType
+    target: HirExpression
+
+    def __repr__(self):
+        return f"vref[{self.target_type}]({self.target})"
+
+@dataclass
+class HirUnsafeCastExpr(HirExpression):
+    """T.unsafe_cast(x) expression."""
+    target_type: HirType
+    value: HirExpression
+
+    def __repr__(self):
+        return f"{self.target_type}.unsafe_cast({self.value})"
+
+@dataclass
+class HirNewExpr(HirExpression):
+    """Object/array lifetime expression: new T(args) or new (place) T(args)."""
+    target_type: HirType
+    args: list[HirExpression] = field(default_factory=list)
+    kwargs: dict[str, HirExpression] = field(default_factory=dict)
+    kw_unpack_args: list[HirExpression] = field(default_factory=list)
+    placement: HirExpression | None = None
+    resolved_ctor: Any = None
+
+    def __repr__(self):
+        if self.placement is not None:
+            return f"new ({self.placement}) {self.target_type}"
+        return f"new {self.target_type}"
+
+@dataclass
+class HirIsinstance(HirExpression):
+    """isinstance(expr, type) check."""
+    expr: HirExpression
+    type: HirType
+
+    def __repr__(self):
+        return f"isinstance({self.expr}, {self.type})"
+
+@dataclass
+class HirHasattr(HirExpression):
+    """hasattr(obj, "method_name") check."""
+    obj: HirExpression
+    name: str
+
+    def __repr__(self):
+        return f"hasattr({self.obj}, {self.name!r})"
+
+@dataclass
+class HirTypeExpr(HirExpression):
+    """type(expr) expression."""
+    expr: HirExpression
+
+    def __repr__(self):
+        return f"type({self.expr})"
+
+@dataclass
+class HirGenericClassTypeObjectExpr(HirExpression):
+    """Runtime type object value for an explicit generic class instance type."""
+    class_name: str
+    type_args: list[HirType] = field(default_factory=list)
+    resolved_class: Any = None
+
+    def __repr__(self):
+        args = ", ".join(repr(arg) for arg in self.type_args)
+        return f"type_object({self.class_name}[{args}])"
