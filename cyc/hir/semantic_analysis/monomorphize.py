@@ -35,15 +35,18 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirTypeObjectType,
-    HirUnaryOp,
     HirUnionType,
     HirUnresolvedType,
-    HirVarDecl,
+    HirUnaryOp,
     HirVariantType,
     HirVrefType,
-    HirWhile,
+    HirVarDecl,
     PrimitiveKind,
 )
+
+from ._monomorphize_scanning import _bind_call_to_instance as _bind_call_to_instance
+from ._monomorphize_scanning import _CallSiteScanner
+from ._monomorphize_scanning import _queue_instance as _queue_instance
 
 __all__: list[str] = ["Monomorphizer"]
 
@@ -56,36 +59,6 @@ def _named_declarations(module: HirModule) -> set[str]:
         for declaration in module.declarations
         if isinstance(name := getattr(declaration, "name", None), str)
     }
-
-
-def _queue_instance(
-    instance: HirFunction,
-    pending: list[HirFunction],
-    existing_names: set[str],
-    pending_names: set[str],
-) -> None:
-    """按首次发现顺序登记尚未进入模块的 specialization。"""
-
-    if instance.name in existing_names or instance.name in pending_names:
-        return
-    pending_names.add(instance.name)
-    pending.append(instance)
-
-
-def _bind_call_to_instance(
-    expression: HirCall,
-    callee: HirNameRef,
-    instance: HirFunction,
-    *,
-    consume_kwargs: bool,
-) -> None:
-    """让调用点的名称与解析结果共同指向生成实例。"""
-
-    expression.resolved_func = instance
-    callee.resolved_def = instance
-    callee.name = instance.name
-    if consume_kwargs:
-        expression.kwargs = {}
 
 
 class Monomorphizer:
@@ -126,94 +99,10 @@ class Monomorphizer:
         existing_names: set[str],
         pending_names: set[str],
     ) -> None:
-        for stmt in func.body:
-            self._scan_stmt(stmt, pending, existing_names, pending_names)
-
-    def _scan_stmt(
-        self,
-        stmt: HirStatement,
-        pending: list[HirFunction],
-        existing_names: set[str],
-        pending_names: set[str],
-    ) -> None:
-        if isinstance(stmt, HirExprStmt):
-            self._scan_expr(stmt.expr, pending, existing_names, pending_names)
-        elif isinstance(stmt, HirReturn):
-            if stmt.value is not None:
-                self._scan_expr(stmt.value, pending, existing_names, pending_names)
-        elif isinstance(stmt, HirVarDecl):
-            if stmt.initializer is not None:
-                self._scan_expr(stmt.initializer, pending, existing_names, pending_names)
-        elif isinstance(stmt, HirAssign):
-            self._scan_expr(stmt.value, pending, existing_names, pending_names)
-        elif isinstance(stmt, HirIf):
-            self._scan_expr(stmt.cond, pending, existing_names, pending_names)
-            for nested in stmt.then_body:
-                self._scan_stmt(nested, pending, existing_names, pending_names)
-            for _, body in stmt.elif_clauses:
-                for nested in body:
-                    self._scan_stmt(nested, pending, existing_names, pending_names)
-            for nested in stmt.else_body or ():
-                self._scan_stmt(nested, pending, existing_names, pending_names)
-        elif isinstance(stmt, HirMatch):
-            self._scan_expr(stmt.subject, pending, existing_names, pending_names)
-            for case in stmt.cases:
-                if case.pattern_expr is not None:
-                    self._scan_expr(case.pattern_expr, pending, existing_names, pending_names)
-                if case.guard is not None:
-                    self._scan_expr(case.guard, pending, existing_names, pending_names)
-                for nested in case.body:
-                    self._scan_stmt(nested, pending, existing_names, pending_names)
-        elif isinstance(stmt, HirWhile):
-            self._scan_expr(stmt.cond, pending, existing_names, pending_names)
-            for nested in stmt.body:
-                self._scan_stmt(nested, pending, existing_names, pending_names)
-        elif isinstance(stmt, HirFor):
-            self._scan_expr(stmt.iterable, pending, existing_names, pending_names)
-            for nested in stmt.body:
-                self._scan_stmt(nested, pending, existing_names, pending_names)
-
-    def _scan_expr(
-        self,
-        expr: HirExpression,
-        pending: list[HirFunction],
-        existing_names: set[str],
-        pending_names: set[str],
-    ) -> None:
-        if isinstance(expr, HirCall):
-            if isinstance(expr.callee, HirNameRef):
-                target = expr.resolved_func or expr.callee.resolved_def
-                if isinstance(target, HirFunction) and any(p.is_args for p in target.params):
-                    instance = self._get_or_create_varargs_instance(target, expr.args, expr.kwargs)
-                    if instance is not None:
-                        _queue_instance(instance, pending, existing_names, pending_names)
-                        _bind_call_to_instance(
-                            expr,
-                            expr.callee,
-                            instance,
-                            consume_kwargs=True,
-                        )
-                elif isinstance(target, HirFunction) and target.generic_params:
-                    type_args = self._infer_type_args(target, expr.args)
-                    if type_args:
-                        instance = self._get_or_create_instance(target, type_args)
-                        if instance.name not in existing_names:
-                            _queue_instance(instance, pending, existing_names, pending_names)
-                            _bind_call_to_instance(
-                                expr,
-                                expr.callee,
-                                instance,
-                                consume_kwargs=False,
-                            )
-            for arg in expr.args:
-                self._scan_expr(arg, pending, existing_names, pending_names)
-            for arg in expr.kwargs.values():
-                self._scan_expr(arg, pending, existing_names, pending_names)
-        elif isinstance(expr, HirBinOp):
-            self._scan_expr(expr.left, pending, existing_names, pending_names)
-            self._scan_expr(expr.right, pending, existing_names, pending_names)
-        elif isinstance(expr, HirUnaryOp):
-            self._scan_expr(expr.operand, pending, existing_names, pending_names)
+        # Step 1: traversal owns only source-order discovery and pending queues.
+        # Step 2: this object remains the sole owner of instance construction.
+        scanner = _CallSiteScanner(self, pending, existing_names, pending_names)
+        scanner.scan_function(func)
 
     def _infer_type_args(
         self,
@@ -563,3 +452,5 @@ class Monomorphizer:
                                 for nested in part:
                                     if isinstance(nested, HirNode):
                                         self._clear_inferred(nested)
+    HirIf,
+    HirUnaryOp,
