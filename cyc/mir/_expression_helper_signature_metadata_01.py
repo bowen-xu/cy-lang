@@ -10,6 +10,8 @@ from cyc.mir.expr_utils import (
     HirFuncType,
     HirListType,
     HirNameRef,
+    HirRefType,
+    HirSubscript,
     HirTupleLiteral,
     HirTupleType,
     HirType,
@@ -28,6 +30,11 @@ class _ExpressionHelperSignatureMetadata01:
             if typ is not None:
                 expr.resolved_type = typ
                 return typ
+        if isinstance(expr, HirSubscript):
+            obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
+            if isinstance(obj_type, HirRefType):
+                expr.resolved_type = obj_type.inner
+                return obj_type.inner
         return None
 
     def _tuple_literal_callable_abis(

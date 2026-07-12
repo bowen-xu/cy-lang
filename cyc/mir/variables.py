@@ -67,14 +67,11 @@ class VariableLoweringMixin:
             return
         
         # Check if constructor call
-        is_ctor = (
-            decl.initializer
-            and isinstance(decl.initializer, HirCall)
-            and self._constructor_class_for_call(decl.initializer) is not None
-        )
+        direct_ctor_call = self._direct_constructor_call(decl.initializer)
+        is_ctor = direct_ctor_call is not None and self._constructor_class_for_call(direct_ctor_call) is not None
         
         if is_ctor:
-            self._lower_ctor_var_decl(decl)
+            self._lower_ctor_var_decl(decl, direct_ctor_call)
             return
         
         decl_type = decl.resolved_type or decl.type_annotation
@@ -391,10 +388,9 @@ class VariableLoweringMixin:
     def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl, alloc: MirVar) -> None:
         self._match_narrowing_stack.append({f"name:{decl.name}": alloc})
 
-    def _lower_ctor_var_decl(self, decl: HirVarDecl):
+    def _lower_ctor_var_decl(self, decl: HirVarDecl, call: HirCall):
         """Lower a constructor call: p = Point(args)."""
         mf = self._current_func
-        call = decl.initializer
         ctor_class = self._constructor_class_for_call(call)
         class_name = ctor_class.name if ctor_class is not None else call.callee.name
 

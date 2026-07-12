@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirRefType,
     HirSetType,
+    HirSubscript,
     HirTupleLiteral,
     HirTupleType,
     HirType,

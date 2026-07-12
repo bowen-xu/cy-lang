@@ -1,8 +1,19 @@
 import unittest
+from functools import partial
 
 from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
-from tests.integration.ref_model_helpers import compile_source, function
+from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
+from tests.integration.ref_model_helpers import compile_source as _compile_source
+from tests.integration.ref_model_helpers import function
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+# ref/uref 套件执行行为并保留 legacy typed-pointer 原始内存 IR 断言。
+compile_source = partial(
+    _compile_source,
+    ir_backend_provider=create_test_ir_backend_provider(),
+)
 
 
 class RefUrefIntegrationTests(unittest.TestCase):
@@ -189,7 +200,7 @@ class RefUrefIntegrationTests(unittest.TestCase):
             """)
 
     def test_typed_attr_assignment_in_generic_class_supports_raw_buffer_field(self):
-        module, ir = compile_source("""
+        source = """
             class Vec[T]:
                 def __init__(self):
                     self.data: ref[T] = alloc(T, 3)
@@ -208,12 +219,23 @@ class RefUrefIntegrationTests(unittest.TestCase):
                 values.put(1, 9)
                 item: cref[int64] = values.get(1)
                 return item()
-        """)
+        """
+        module, ir = compile_source(source)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "generic_raw_buffer_field"), 9)
+        result = run_linked_main_result_isolated(linked, module_name="generic_raw_buffer_field")
+        self.assertEqual(result.returncode, 9, result.stderr)
         self.assertIn('call i8* @"cy_alloc"', ir)
         self.assertIn('call void @"cy_dealloc"', ir)
+
+        # 默认 native producer 必须采用相同的直接构造 ownership 语义。
+        _, native_ir = _compile_source(source)
+        native_linked = link_support_into_module(native_ir)
+        native_result = run_linked_main_result_isolated(
+            native_linked,
+            module_name="native_generic_raw_buffer_field",
+        )
+        self.assertEqual(native_result.returncode, 9, native_result.stderr)
 
     def test_cref_subscript_assignment_is_rejected(self):
         with self.assertRaises(ModuleLoadError):

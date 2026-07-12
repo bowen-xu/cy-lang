@@ -2,12 +2,34 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirNameRef, HirTypeObjectType, HirUnresolvedType, HirVarDecl
+from cyc.hir.nodes import (
+    HirCall,
+    HirClass,
+    HirExpression,
+    HirFunction,
+    HirGenericClassConsExpr,
+    HirNameRef,
+    HirTypeObjectType,
+    HirUnresolvedType,
+    HirVarDecl,
+)
 from cyc.mir.ir import MirOperand, MirVar
 
 
 class ConstructorCallLoweringMixin:
     """Resolve and emit ``__init__`` calls from value and heap construction."""
+
+    def _direct_constructor_call(self, expr: HirExpression | None) -> HirCall | None:
+        """返回可直接在目标 storage 上执行的构造调用。"""
+
+        if isinstance(expr, HirCall):
+            return expr
+        if not isinstance(expr, HirGenericClassConsExpr):
+            return None
+        # 泛型构造节点只是保留显式类型实参的 HIR 包装；MIR ownership
+        # 必须基于内部 resolved call 判断，避免先构造临时 class value 再按位复制。
+        call = getattr(expr, "_call_fallback", None) or expr.resolved_call
+        return call if isinstance(call, HirCall) else None
 
     def _resolved_constructor_for_call(self, call: HirCall) -> HirFunction | None:
         ctor = getattr(call, "resolved_ctor", None)
