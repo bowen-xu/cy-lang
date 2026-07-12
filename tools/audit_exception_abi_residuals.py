@@ -661,6 +661,8 @@ def _category_for_residual_hit(rel_path: str, token: str, line: str) -> str | No
         return "legacy_bridge_call_sites"
     if rel_path.startswith("cyc/mir/_expression_lowering_"):
         return "legacy_bridge_call_sites"
+    if rel_path.startswith("cyc/mir/_attribute_call_lowering_"):
+        return "legacy_bridge_call_sites"
     if rel_path.startswith("cyc/codegen/_container_runtime_"):
         return "codegen_legacy_layout_boundary"
     category = CATEGORY_BY_PATH.get(rel_path)

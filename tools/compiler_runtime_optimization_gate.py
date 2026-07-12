@@ -63,6 +63,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_cleanup_lowering_*.py")))
     elif relative_path == "cyc/codegen/vref_wrappers.py":
         fragments = tuple(sorted(source_path.parent.glob("_vref_wrapper_codegen_*.py")))
+    elif relative_path == "cyc/mir/call_attr.py":
+        fragments = tuple(sorted(source_path.parent.glob("_attribute_call_lowering_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4403,7 +4405,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     mir_call_builtins_source = (ROOT / "cyc/mir/call_builtins.py").read_text(encoding="utf-8")
     mir_functions_source = _read_gate_source(ROOT, "cyc/mir/functions.py")
     mir_constructors_source = (ROOT / "cyc/mir/constructors.py").read_text(encoding="utf-8")
-    mir_call_attr_source = (ROOT / "cyc/mir/call_attr.py").read_text(encoding="utf-8")
+    mir_call_attr_source = _read_gate_source(ROOT, "cyc/mir/call_attr.py")
     mir_expressions_source = _read_gate_source(ROOT, "cyc/mir/expressions.py")
     mir_expr_utils_source = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
     mir_variables_source = (ROOT / "cyc/mir/variables.py").read_text(encoding="utf-8")
