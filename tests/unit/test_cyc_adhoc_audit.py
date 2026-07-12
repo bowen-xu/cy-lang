@@ -66,6 +66,32 @@ def probe(self, actual_type, expected_type, symbol):
 
         self.assertEqual({}, result.rule_counts())
 
+    def test_classifies_controlled_raw_name_boundaries(self) -> None:
+        with TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            runtime_policy = root / "cyc" / "support_runtime_policy.py"
+            runtime_policy.parent.mkdir(parents=True)
+            runtime_policy.write_text(
+                'is_runtime = name.startswith("__cy_typeinfo_")\n',
+                encoding="utf-8",
+            )
+            globals_policy = root / "cyc" / "mir" / "globals.py"
+            globals_policy.parent.mkdir(parents=True)
+            globals_policy.write_text(
+                'is_reserved = name.startswith("__")\n',
+                encoding="utf-8",
+            )
+
+            result = audit_cyc_adhoc_contracts(root)
+
+        self.assertEqual(
+            {
+                "raw_abi_symbol_namespace_boundary": 1,
+                "reserved_source_name_policy": 1,
+            },
+            result.rule_counts(),
+        )
+
     def test_baseline_rejects_growth_and_reports_removed_inventory(self) -> None:
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

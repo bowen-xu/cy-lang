@@ -2,10 +2,8 @@
   "schema_version": 1,
   "rules": {
     "benchmark_shape_canonicalization": {
-      "reason": "迁移期库存：源码形态专用 canonicalization 需通用化或删除。",
-      "path_counts": {
-        "cyc/hir/canonicalize.py": 1
-      }
+      "reason": "已清零：Fibonacci 专用源码形态 rewrite 已由 backend optimization gate 替代。",
+      "path_counts": {}
     },
     "broad_semantic_exception": {
       "reason": "已清零：candidate probing 只捕获类型化 mismatch。",
@@ -20,34 +18,21 @@
       "path_counts": {}
     },
     "llvm_text_personality_fallback": {
-      "reason": "迁移期库存：生产 native provider 不应 patch LLVM 文本。",
-      "path_counts": {
-        "cyc/codegen/eh.py": 1
-      }
+      "reason": "已清零：生产 provider 必须原生设置 personality，文本适配仅存在于测试目录。",
+      "path_counts": {}
     },
     "mangled_name_semantic_parse": {
-      "reason": "迁移期库存：capability 与 symbol identity 不应反向解析 mangled spelling。",
-      "path_counts": {
-        "cyc/codegen/_container_runtime_class_callbacks.py": 3,
-        "cyc/codegen/_vref_wrapper_codegen_interface_identity.py": 3,
-        "cyc/grounding/grounding_space.py": 1,
-        "cyc/hir/class_layout.py": 2,
-        "cyc/mir/_attribute_call_lowering_collection_and_class.py": 1,
-        "cyc/mir/_attribute_call_lowering_dispatch_and_static.py": 1,
-        "cyc/mir/_function_lowering_module_lifecycle_01.py": 2,
-        "cyc/mir/_variant_lowering_member_dispatch_01.py": 2,
-        "cyc/mir/_variant_lowering_static_method_01.py": 1,
-        "cyc/mir/class_assign.py": 1,
-        "cyc/mir/constructors.py": 1,
-        "cyc/mir/globals.py": 1,
-        "cyc/mir/sequence_loops.py": 1,
-        "cyc/support_runtime_policy.py": 4
-      }
+      "reason": "已清零：HIR/MIR capability 与 ABI identity 不再反向解析 mangled spelling。",
+      "path_counts": {}
     },
     "native_error_message_parse": {
-      "reason": "迁移期库存：adapter 应消费稳定 native 状态而非人类错误文本。",
+      "reason": "已清零：adapter 使用结构化 metadata-unavailable 状态。",
+      "path_counts": {}
+    },
+    "raw_abi_symbol_namespace_boundary": {
+      "reason": "受控边界：support linker 只能接收原始 LLVM symbol，集中按保留 ABI namespace 分类。",
       "path_counts": {
-        "cyc/codegen/native_ir_provider.py": 2
+        "cyc/support_runtime_policy.py": 4
       }
     },
     "repr_type_abi_identity": {
@@ -68,6 +53,12 @@
     "silent_capability_fallback": {
       "reason": "已清零：ownership、cleanup、ABI、unwind capability 必须 fail-fast。",
       "path_counts": {}
+    },
+    "reserved_source_name_policy": {
+      "reason": "受控源码规则：module global lowering 排除保留双下划线名称，__name__ 为显式例外。",
+      "path_counts": {
+        "cyc/mir/globals.py": 1
+      }
     },
     "str_llvm_type_semantic_decision": {
       "reason": "已清零：LLVM 类型字符串不得承担 storage/ABI 等价判断。",

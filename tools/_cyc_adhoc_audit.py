@@ -279,6 +279,12 @@ class _AdhocContractVisitor(ast.NodeVisitor):
         argument = ast.unparse(node.args[0])
         if "__" not in argument and "print__va_" not in argument:
             return
+        if self._path == "cyc/support_runtime_policy.py":
+            self._record("raw_abi_symbol_namespace_boundary", node)
+            return
+        if self._path == "cyc/mir/globals.py":
+            self._record("reserved_source_name_policy", node)
+            return
         self._record("mangled_name_semantic_parse", node)
 
     def _record_native_error_text(self, node: ast.Call) -> None:
