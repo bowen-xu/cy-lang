@@ -65,6 +65,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_vref_wrapper_codegen_*.py")))
     elif relative_path == "cyc/mir/call_attr.py":
         fragments = tuple(sorted(source_path.parent.glob("_attribute_call_lowering_*.py")))
+    elif relative_path == "cyc/codegen/memory.py":
+        fragments = tuple(sorted(source_path.parent.glob("_memory_codegen_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4399,7 +4401,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     codegen_functions_source = (ROOT / "cyc/codegen/functions.py").read_text(encoding="utf-8")
     codegen_calls_source = _read_gate_source(ROOT, "cyc/codegen/calls.py")
     codegen_eh_source = (ROOT / "cyc/codegen/eh.py").read_text(encoding="utf-8")
-    codegen_memory_source = (ROOT / "cyc/codegen/memory.py").read_text(encoding="utf-8")
+    codegen_memory_source = _read_gate_source(ROOT, "cyc/codegen/memory.py")
     codegen_container_list_source = _read_gate_source(ROOT, "cyc/codegen/container_list.py")
     codegen_container_cleanup_source = _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
     mir_call_builtins_source = (ROOT / "cyc/mir/call_builtins.py").read_text(encoding="utf-8")
@@ -4534,9 +4536,8 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         and "_callable_metadata_uses_clean_abi("
         in _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
         and "_callable_metadata_uses_clean_abi(" in _read_gate_source(ROOT, "cyc/codegen/variant.py")
-        and "_callable_metadata_uses_clean_abi(" in (ROOT / "cyc/codegen/memory.py").read_text(
-            encoding="utf-8"
-        )
+        and "_callable_metadata_uses_clean_abi("
+        in _read_gate_source(ROOT, "cyc/codegen/memory.py")
         and "_callable_metadata_uses_clean_abi("
         in _read_gate_source(ROOT, "cyc/codegen/container_list.py")
         and "_callable_metadata_uses_clean_abi(" in (ROOT / "cyc/codegen/container_dict.py").read_text(
@@ -5240,7 +5241,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     codegen_container_list_text = _read_gate_source(ROOT, "cyc/codegen/container_list.py")
     codegen_container_set_text = (ROOT / "cyc/codegen/container_set.py").read_text()
     codegen_container_utils_text = _read_gate_source(ROOT, "cyc/codegen/container_utils.py")
-    codegen_memory_text = (ROOT / "cyc/codegen/memory.py").read_text()
+    codegen_memory_text = _read_gate_source(ROOT, "cyc/codegen/memory.py")
     codegen_variant_text = _read_gate_source(ROOT, "cyc/codegen/variant.py")
     callable_storage_abi_text = (ROOT / "cyc/mir/callable_storage_abi.py").read_text()
     mir_expr_utils_text = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
