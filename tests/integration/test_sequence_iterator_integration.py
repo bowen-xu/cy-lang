@@ -2,14 +2,28 @@ import os
 import tempfile
 import textwrap
 import unittest
+from functools import partial
 
-from cyc.compiler import compile_file
 from cyc.compiler import CompileError
+from cyc.compiler import compile_file as _compile_file
 from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.lljit_execution_helpers import run_linked_main_result
-from tests.integration.ref_model_helpers import compile_source, function
+from tests.integration.ref_model_helpers import compile_source as _compile_source
+from tests.integration.ref_model_helpers import function
 from tests.llvm_ir_assertions import extract_ir_function as ir_function
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+_TEST_IR_BACKEND_PROVIDER = create_test_ir_backend_provider()
+compile_file = partial(
+    _compile_file,
+    ir_backend_provider=_TEST_IR_BACKEND_PROVIDER,
+)
+compile_source = partial(
+    _compile_source,
+    ir_backend_provider=_TEST_IR_BACKEND_PROVIDER,
+)
 
 
 def compile_source_to_executable_result(source: str):

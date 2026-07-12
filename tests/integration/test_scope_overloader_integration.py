@@ -2,8 +2,9 @@ import os
 import tempfile
 import textwrap
 import unittest
+from functools import partial
 
-from cyc.compiler import compile_file
+from cyc.compiler import compile_file as _compile_file
 from cyc.grammar.lexer import parse
 from cyc.hir.builder import HirBuilder
 from cyc.hir.decorators import decorators_mark_const_method, function_decorator_binding_mode, import_decorator_binding_mode
@@ -12,6 +13,14 @@ from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirCall, HirExprStmt, HirFunction, HirLiteral, HirNameRef, HirPrimitiveType, HirReturn
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import ir_function
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+# 本套件的 overload 选择断言依赖 legacy typed-pointer IR 符号形状。
+compile_file = partial(
+    _compile_file,
+    ir_backend_provider=create_test_ir_backend_provider(),
+)
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -190,8 +199,6 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         self.assertIs(nested_call.resolved_func, nested_func)
 
     def test_demo_compiles_to_ir_with_selected_symbols(self):
-        from cyc.compiler import compile_file
-
         ir = compile_file(DEMO, search_paths=[os.path.dirname(DEMO), ROOT], compiled={})
         self.assertIn('call i64 @"pick__ov3"', ir)
         self.assertIn('call i64 @"pick__ov4"', ir)

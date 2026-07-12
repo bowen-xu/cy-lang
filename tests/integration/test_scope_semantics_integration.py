@@ -3,11 +3,21 @@ import re
 import tempfile
 import textwrap
 import unittest
+from functools import partial
 
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.lljit_execution_helpers import run_linked_main_value
-from tests.integration.ref_model_helpers import ROOT, compile_source
+from tests.integration.ref_model_helpers import ROOT
+from tests.integration.ref_model_helpers import compile_source as _compile_source
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+# scope suite 同时执行程序并锁定 typed-pointer lowering 细节。
+compile_source = partial(
+    _compile_source,
+    ir_backend_provider=create_test_ir_backend_provider(),
+)
 
 
 def load_source(source: str):

@@ -1,7 +1,16 @@
 import unittest
+from functools import partial
 
 from cyc.support import jit_execute, link_support_into_module, reset_jit_state
-from tests.integration.ref_model_helpers import compile_source
+from tests.integration.ref_model_helpers import compile_source as _compile_source
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+# 字符串测试包含 typed-pointer GEP/primitive IR 形状断言。
+compile_source = partial(
+    _compile_source,
+    ir_backend_provider=create_test_ir_backend_provider(),
+)
 
 
 class StringIntegrationTests(unittest.TestCase):
