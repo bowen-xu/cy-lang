@@ -8,6 +8,11 @@ import textwrap
 import unittest
 from pathlib import Path
 
+from cyc.mir.exception_abi_reason import (
+    ExceptionAbiFallbackCode,
+    ExceptionAbiFallbackReason,
+)
+
 from tools.audit_exception_abi_residuals import (
     CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
     CyFileExceptionAbiAudit,
@@ -579,7 +584,10 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                     name="legacy",
                     exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
                     params=[MirVar(name="%__cy_legacy_exc_state")],
-                    explicit_exception_abi_reason="unsupported_param_type:f",
+                    explicit_exception_abi_reason=ExceptionAbiFallbackReason(
+                        ExceptionAbiFallbackCode.UNSUPPORTED_PARAM_TYPE,
+                        parameter_name="f",
+                    ),
                 ),
                 MirFunction(
                     name="local_state_main",

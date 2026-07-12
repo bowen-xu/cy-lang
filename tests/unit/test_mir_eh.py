@@ -64,6 +64,10 @@ from cyc.mir.eh import (
     build_try_catch_layout,
 )
 from cyc.mir.exception_abi import ExceptionLoweringMode
+from cyc.mir.exception_abi_reason import (
+    ExceptionAbiFallbackCode,
+    ExceptionAbiFallbackReason,
+)
 from cyc.mir.exceptions import ExceptionLoweringMixin, _ExceptBindingUseKind
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
@@ -1628,22 +1632,30 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertFalse(
             lowerer._legacy_exception_abi_reason_is_allowed_boundary(
-                "legacy_callable_storage_target"
+                ExceptionAbiFallbackReason(
+                    ExceptionAbiFallbackCode.LEGACY_CALLABLE_STORAGE_TARGET
+                )
             )
         )
         self.assertFalse(
             lowerer._legacy_exception_abi_reason_is_allowed_boundary(
-                "runtime_vref_method_boundary"
+                ExceptionAbiFallbackReason(
+                    ExceptionAbiFallbackCode.RUNTIME_VREF_METHOD_BOUNDARY
+                )
             )
         )
         self.assertFalse(
             lowerer._legacy_exception_abi_reason_is_allowed_boundary(
-                "generic_function_template"
+                ExceptionAbiFallbackReason(
+                    ExceptionAbiFallbackCode.GENERIC_FUNCTION_TEMPLATE
+                )
             )
         )
         self.assertFalse(
             lowerer._legacy_exception_abi_reason_is_allowed_boundary(
-                "module_lifecycle_boundary"
+                ExceptionAbiFallbackReason(
+                    ExceptionAbiFallbackCode.MODULE_LIFECYCLE_BOUNDARY
+                )
             )
         )
 
@@ -1658,13 +1670,18 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertFalse(lowerer._function_supports_zero_cost_fast_path(func))
         self.assertFalse(hasattr(lowerer, "_function_exception_lowering_mode"))
+        reason = lowerer._function_explicit_exception_abi_reason(func)
+        self.assertIsNotNone(reason)
+        assert reason is not None
         self.assertEqual(
-            lowerer._function_explicit_exception_abi_reason(func),
-            "legacy_callable_storage_target",
+            ExceptionAbiFallbackCode.LEGACY_CALLABLE_STORAGE_TARGET,
+            reason.code,
         )
         self.assertFalse(
             lowerer._legacy_exception_abi_reason_is_allowed_boundary(
-                "legacy_callable_storage_target"
+                ExceptionAbiFallbackReason(
+                    ExceptionAbiFallbackCode.LEGACY_CALLABLE_STORAGE_TARGET
+                )
             )
         )
 

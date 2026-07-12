@@ -229,13 +229,16 @@ def mir_exception_abi_functions(mir_module: Any) -> list[MirExceptionAbiFunction
             getattr(param, "name", None) == LEGACY_EXCEPTION_STATE_PARAM_NAME
             for param in getattr(func, "params", []) or []
         )
+        fallback_reason = getattr(func, "explicit_exception_abi_reason", None)
         functions.append(
             MirExceptionAbiFunction(
                 name=getattr(func, "name", "<unknown>"),
                 mode=mode,
                 uses_explicit_state=mode == "explicit_state" and has_hidden_state_param,
                 external=bool(getattr(func, "is_external_declaration", False)),
-                fallback_reason=getattr(func, "explicit_exception_abi_reason", None),
+                fallback_reason=(
+                    None if fallback_reason is None else str(fallback_reason)
+                ),
             )
         )
     return sorted(functions, key=lambda item: item.name)

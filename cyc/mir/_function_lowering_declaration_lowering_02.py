@@ -5,6 +5,10 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from cyc.hir.exception_effects import PayloadBorrowEffect
+from cyc.mir.exception_abi_reason import (
+    ExceptionAbiFallbackCode,
+    ExceptionAbiFallbackReason,
+)
 from cyc.mir.functions import (
     ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     HirArrayType,
@@ -41,18 +45,28 @@ class _FunctionLoweringDeclarationLowering02:
             return
         mf.explicit_exception_abi_reason = (
             self._function_explicit_exception_abi_reason(func)
-            or "unsupported_zero_cost_boundary"
+            or ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.UNSUPPORTED_ZERO_COST_BOUNDARY
+            )
         )
 
     def _reject_unsupported_exception_abi_fallback(self, mf: MirFunction, func: HirFunction) -> None:
         reason = getattr(mf, "explicit_exception_abi_reason", None)
-        if reason == "unsupported_catch_binding_payload_access":
+        if (
+            reason is not None
+            and reason.code
+            is ExceptionAbiFallbackCode.UNSUPPORTED_CATCH_BINDING_PAYLOAD_ACCESS
+        ):
             raise TypeError(
                 f"{getattr(func, 'source_name', None) or func.name}: unsupported ExceptionRecord payload access; "
                 "payload unsafe_cast from a catch-all binding requires a matching type guard "
                 "or a unique user exception payload type"
             )
-        if reason == "unsupported_user_exception_payload_ref_escape":
+        if (
+            reason is not None
+            and reason.code
+            is ExceptionAbiFallbackCode.UNSUPPORTED_USER_EXCEPTION_PAYLOAD_REF_ESCAPE
+        ):
             raise TypeError(
                 f"{getattr(func, 'source_name', None) or func.name}: unsupported user exception payload ref escape; "
                 "an except-bound user exception ref is only valid inside the handler"
@@ -67,41 +81,68 @@ class _FunctionLoweringDeclarationLowering02:
                 "or be rejected at the boundary"
             )
 
-    def _legacy_exception_abi_reason_is_allowed_boundary(self, reason: str | None) -> bool:
-        return reason in ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
+    def _legacy_exception_abi_reason_is_allowed_boundary(
+        self,
+        reason: ExceptionAbiFallbackReason | None,
+    ) -> bool:
+        return (
+            reason is not None
+            and reason.code in ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
+        )
 
-    def _function_explicit_exception_abi_reason(self, func: HirFunction) -> str | None:
+    def _function_explicit_exception_abi_reason(
+        self,
+        func: HirFunction,
+    ) -> ExceptionAbiFallbackReason | None:
         lowered_name = self._lowered_function_name(func)
         if self._is_legacy_callable_storage_target_name(lowered_name):
-            return "legacy_callable_storage_target"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.LEGACY_CALLABLE_STORAGE_TARGET
+            )
         if func.provenance.builtin_module:
             return None
         if lowered_name in getattr(self, "_runtime_vref_method_names", set()):
-            return "runtime_vref_method_boundary"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.RUNTIME_VREF_METHOD_BOUNDARY
+            )
         owner_class_name = getattr(func, "_owner_class_name", None)
         if (
             owner_class_name is not None
             and self._method_binds_receiver(func)
             and not self._method_owner_supports_zero_cost_fast_path(func, owner_class_name)
         ):
-            return "method_owner_storage_boundary"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.METHOD_OWNER_STORAGE_BOUNDARY
+            )
         if (
             func.name == "main"
             and self._function_contains_try(func)
             and self._needs_module_lifecycle_functions()
             and not self._module_lifecycle_is_zero_cost_main_safe()
         ):
-            return "module_lifecycle_boundary"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.MODULE_LIFECYCLE_BOUNDARY
+            )
         if self._is_generic_function_template(func):
-            return "generic_function_template"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.GENERIC_FUNCTION_TEMPLATE
+            )
         if not self._captured_values_support_zero_cost_fast_path(func, allow_by_ref=True):
-            return "captured_value_storage_boundary"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.CAPTURED_VALUE_STORAGE_BOUNDARY
+            )
         if not self._function_decorators_support_zero_cost_fast_path(func):
-            return "decorator_boundary"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.DECORATOR_BOUNDARY
+            )
         if self._is_varargs_template(func):
-            return "varargs_template"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.VARARGS_TEMPLATE
+            )
         if self._is_kwargs_template(func):
-            return "kwargs_template"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.KWARGS_TEMPLATE
+            )
         for param in func.params:
             param_type = param.type_annotation or getattr(param, "resolved_type", None)
             if (
@@ -112,7 +153,10 @@ class _FunctionLoweringDeclarationLowering02:
                 and not self._type_is_top_level_vref_tuple(param_type)
                 and not self._type_is_clean_vref_storage_container(param_type)
             ):
-                return f"unsupported_param_type:{param.name}"
+                return ExceptionAbiFallbackReason(
+                    ExceptionAbiFallbackCode.UNSUPPORTED_PARAM_TYPE,
+                    parameter_name=param.name,
+                )
         if (
             not self._type_supports_zero_cost_fast_path(func.return_type)
             and not self._type_can_use_clean_callable_storage_context(func.return_type)
@@ -126,15 +170,23 @@ class _FunctionLoweringDeclarationLowering02:
             and not self._type_is_top_level_vref_tuple(func.return_type)
             and not self._type_is_clean_vref_storage_container(func.return_type)
         ):
-            return "unsupported_return_type"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.UNSUPPORTED_RETURN_TYPE
+            )
         if self._function_supports_zero_cost_fast_path(func):
             return None
         if self._function_has_unsupported_catch_binding_payload_access(func):
-            return "unsupported_catch_binding_payload_access"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.UNSUPPORTED_CATCH_BINDING_PAYLOAD_ACCESS
+            )
         payload_effect = self._function_payload_borrow_effect_summary(func)
         if PayloadBorrowEffect.ESCAPE in payload_effect.payload_borrow_effects:
-            return "unsupported_user_exception_payload_ref_escape"
-        return "unsupported_body_or_dynamic_abi_boundary"
+            return ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.UNSUPPORTED_USER_EXCEPTION_PAYLOAD_REF_ESCAPE
+            )
+        return ExceptionAbiFallbackReason(
+            ExceptionAbiFallbackCode.UNSUPPORTED_BODY_OR_DYNAMIC_ABI_BOUNDARY
+        )
 
     def _function_has_unsupported_catch_binding_payload_access(self, func: HirFunction) -> bool:
         clean_context = self._zero_cost_support_clean_context_from_function(func)

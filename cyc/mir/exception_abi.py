@@ -12,12 +12,15 @@ from enum import Enum
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import HirPrimitiveType, HirType, HirUnresolvedType, HirUrefType, PrimitiveKind
+from cyc.mir.exception_abi_reason import ExceptionAbiFallbackCode
 from cyc.mir.ir import MirVar
 
 
 EXCEPTION_OBJECT_TYPE_NAME = "ExceptionObject"
 EXCEPTION_RECORD_TYPE_NAME = "ExceptionRecord"
-ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS = frozenset()
+ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS: frozenset[
+    ExceptionAbiFallbackCode
+] = frozenset()
 
 
 class ExceptionLoweringMode(Enum):

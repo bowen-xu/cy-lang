@@ -11,6 +11,7 @@ from typing import Any
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
+from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
 
 
 # -- shared constants ---------------------------------------------------------
@@ -214,7 +215,7 @@ class MirFunction:
     return_ref_inner_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None
     return_ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
     exception_lowering_mode: Any = None
-    explicit_exception_abi_reason: str | None = None
+    explicit_exception_abi_reason: ExceptionAbiFallbackReason | None = None
     personality: str | None = None
     eh_regions: list[Any] = field(default_factory=list)
     landing_blocks: dict[str, Any] = field(default_factory=dict)

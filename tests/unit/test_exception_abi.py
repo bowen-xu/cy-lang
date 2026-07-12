@@ -18,6 +18,10 @@ from cyc.mir.exception_abi import (
     exception_object_values,
     set_except_binding_object_slots,
 )
+from cyc.mir.exception_abi_reason import (
+    ExceptionAbiFallbackCode,
+    ExceptionAbiFallbackReason,
+)
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
@@ -120,6 +124,20 @@ class ExceptionAbiTests(unittest.TestCase):
             ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
             frozenset(),
         )
+
+    def test_fallback_reason_renders_payload_only_at_diagnostic_boundary(self):
+        reason = ExceptionAbiFallbackReason(
+            ExceptionAbiFallbackCode.UNSUPPORTED_PARAM_TYPE,
+            parameter_name="callback",
+        )
+
+        self.assertEqual("unsupported_param_type:callback", str(reason))
+
+    def test_fallback_reason_rejects_invalid_payload_shape(self):
+        with self.assertRaises(ValueError):
+            ExceptionAbiFallbackReason(
+                ExceptionAbiFallbackCode.UNSUPPORTED_PARAM_TYPE
+            )
 
     def test_exception_record_descriptor_field_order(self):
         self.assertEqual([field.name for field in EXCEPTION_RECORD_FIELDS], ["message", "type_id", "payload"])
