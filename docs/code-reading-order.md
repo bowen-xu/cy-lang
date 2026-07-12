@@ -119,7 +119,9 @@ HirNameRef / HirCall / HirMethodCall
 
 - `cyc/hir/semantic_analysis/const_eval.py`
 - `cyc/hir/semantic_analysis/monomorphize.py`
-- `cyc/hir/canonicalize.py`
+- `cyc/hir/type_identity.py`
+- `cyc/hir/exception_effects.py`
+- `cyc/hir/symbol_identity.py`
 - `typeflow/cy_bridge.py`
 - `typeflow/reporting.py`
 
@@ -127,7 +129,8 @@ HirNameRef / HirCall / HirMethodCall
 
 - 理解 `ConstEvaluator` 为什么在语义信息已基本可用后运行。
 - 理解 `Monomorphizer` 如何把泛型、默认参数、`*args`、builtin print 等实例化为可 lowering 的 HIR。
-- 理解 `HirCanonicalizer` 是保守源码形态规范化，不应改变用户语义。
+- 理解 semantic/storage type key、exception effect 和 symbol capability 如何跨 HIR/MIR/codegen 传播。
+- 理解 Fibonacci 源码形态 rewrite 已删除，优化形态由 O1/O2/O3 backend gate 负责。
 - 理解 typeflow return gate 是一个可选审计/执行门，不是常规编译必经的类型系统替代品。
 
 ## 6. 读 grounding 和 primitive 支持

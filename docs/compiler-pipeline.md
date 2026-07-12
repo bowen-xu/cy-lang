@@ -23,8 +23,6 @@ python -m cyc.main run examples/arith.cy
   -> Monomorphizer
   -> NameResolver
   -> TypeInferrer
-  -> HirCanonicalizer
-  -> 如果 HIR 被改写，再运行 NameResolver / TypeInferrer
   -> MirLowerer
   -> LLVMCodeGen
   -> link_support_into_module()
@@ -59,7 +57,9 @@ def visitUnary(...)
 - `cyc/hir/semantic_analysis/__init__.py`
 - `cyc/hir/semantic_analysis/monomorphize.py`
 - `cyc/hir/semantic_analysis/const_eval.py`
-- `cyc/hir/canonicalize.py`
+- `cyc/hir/type_identity.py`
+- `cyc/hir/exception_effects.py`
+- `cyc/hir/symbol_identity.py`
 
 重点读：
 
@@ -99,14 +99,14 @@ op 到 magic function 映射：
 '/': '__div__'
 ```
 
-post-inference HIR canonicalization 在：
+post-inference 不再包含针对 Fibonacci 源码形态的 HIR rewrite。相邻 base case
+直接交给 LLVM O1/O2/O3；`tests/unit/test_fibonacci_backend_optimization.py` 保证三个 gate
+级别都形成无符号 `n < 2` hot path，避免把 benchmark 形态写进语言前端。
 
-```python
-cyc/hir/canonicalize.py
-HirCanonicalizer
-```
-
-它只做保守的源码形态规范化，不改变用户语义。当前主要规则是：在线性路径上已证明 signed integer 变量非负时，把连续两个 identity base case 规范化为单个 `if n < 2: return n`。例如 `if n == 0: return 0; if n == 1: return 1`、顺序交换、变量/字面量左右交换、以及 `return n` 的等价写法都进入同一规则。该 pass 会记录 `changed` 状态；只有实际改写 HIR 时，compiler pipeline 才会重跑 post-canonicalize `NameResolver` / `TypeInferrer`，避免普通模块重复做语义分析。compiler profiler 会在 canonicalize stage 后记录 `hir.post_inference.canonicalize.changed` event，其中 `changed=True/False` 用来解释后续 post-canonicalize 阶段是否应该出现。
+跨阶段契约集中在三个模型：`CanonicalTypeKey` 提供 semantic/storage ABI identity，
+`ExceptionEffectSummary` 统一描述 unwind、cleanup、payload 与动态调用 effect，
+`FunctionSymbolIdentity` 显式传播 source/owner/origin/instance/capability。MIR 与 codegen
+消费这些 metadata，不从 `repr(type)` 或最终 mangled spelling 反推语义。
 
 **Print**
 - `builtins/print.cy`
@@ -126,7 +126,7 @@ compile_file()
   -> _inject_builtins()
   -> 注入 builtins/print.cy
   -> Monomorphizer
-  -> print(...) 静态展开成 print__va_N_type_type...
+  -> print(...) 静态展开成 varargs 实例并标记 VARIADIC_PRINT capability
   -> MirLowerer 正常 lower function call
   -> print__va_* 内部调用 _print 和 x.__str__()
 ```
@@ -142,14 +142,8 @@ MODULE_FUNCTIONS = {
 }
 ```
 
-只对：
-
-```python
-print
-print__va_*
-```
-
-可见。
+普通 `print` builtin 通过 provenance 获得该可见性；varargs 实例通过
+`FunctionSymbolIdentity.grounding_module="print"` 显式继承，不解析实例名。
 
 primitive `__str__` 在：
 

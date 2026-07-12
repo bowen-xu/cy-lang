@@ -112,9 +112,6 @@ NameResolver
 -> Monomorphizer
 -> NameResolver
 -> TypeInferrer
--> HirCanonicalizer
--> 如果 HIR 被改写，再运行 NameResolver
--> 如果 HIR 被改写，再运行 TypeInferrer
 ```
 
 `NameResolver` 负责把 `HirNameRef` 绑定到具体定义节点，例如参数、局部变量、函数、class、builtin、grounded function 等。
@@ -137,7 +134,19 @@ NameResolver
 
 第二轮 `NameResolver` 和 `TypeInferrer` 是必要的，因为 monomorphization 会生成新的 HIR 函数和表达式。
 
-`HirCanonicalizer` 位于 `cyc/hir/canonicalize.py`，用于 post-inference 的保守规范化。当前它会在已证明 signed integer 变量非负的线性路径上，把连续两个 identity base case 合并成 `if n < 2: return n`，让后续 LLVM O3 更容易生成干净的 Fibonacci-style base-case 退出形态。该 pass 只在实际改写时标记 `changed`；compiler 仅在 `changed` 为真时重跑 post-canonicalize name resolution / type inference。compiler profiler 同步记录 `hir.post_inference.canonicalize.changed` event，便于从 profile 输出判断该模块是否触发了 canonicalize rewrite。
+post-inference 不再执行 benchmark-specific canonicalization。Fibonacci 相邻 base case 由
+LLVM O1/O2/O3 统一优化，并由 backend optimization gate 验证。前端只保留具有语言级语义或
+通用 proof 的变换，避免源码形态白名单进入 HIR 主线。
+
+HIR 到 backend 的稳定契约包括：
+
+- `CanonicalTypeKey`：分别表达 semantic identity 与 storage ABI identity；`repr()` 仅用于诊断。
+- `HirProvenance`、resolved call/runtime dispatch metadata：声明 owner、写入阶段和复制语义。
+- `ExceptionEffectSummary`：以 sequence/branch/loop/try 组合 unwind、cleanup、payload 与动态调用 effect。
+- `FunctionSymbolIdentity`：传播 source name、owner、origin module、实例种类与 capability；ABI 名只由集中 encoder 生成。
+
+`MirFunction` 继续下沉 `source_name`、`owner_type_name`、`is_entrypoint` 和
+`is_constructor`，因此 LLVM codegen 不解析 method spelling，也不按名称猜测 constructor。
 
 ### Stage 5: MIR Lowering
 
