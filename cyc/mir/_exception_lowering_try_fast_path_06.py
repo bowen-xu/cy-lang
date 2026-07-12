@@ -151,7 +151,9 @@ class _ExceptionLoweringTryFastPath06:
                 visiting,
             )
         if isinstance(nested, (HirBreak, HirContinue)):
-            return False
+            # break/continue 离开 handler 前会由控制流 lowering 结束 active catch；
+            # 它们不跨函数边界，也不会让借用的异常 payload 逃逸。
+            return True
         if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
             return False
         if isinstance(nested, HirVarDecl):

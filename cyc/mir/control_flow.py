@@ -465,6 +465,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return
+            # break 可能直接离开 except handler；先消费当前异常，再跳出循环。
+            self._emit_active_zero_cost_end_catch()
             self._emit_control_flow_cleanup(info)
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind='const', value=info['merge']))
@@ -479,6 +481,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             self._emit_active_finally_bodies()
             if self._current_block.terminator is not None:
                 return
+            # continue 与 break 具有相同的 catch 生命周期边界。
+            self._emit_active_zero_cost_end_catch()
             self._emit_control_flow_cleanup(info)
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind='const', value=info['continue']))
