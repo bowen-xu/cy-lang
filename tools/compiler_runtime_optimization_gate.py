@@ -57,6 +57,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_container_runtime_*.py")))
     elif relative_path == "cyc/mir/expressions.py":
         fragments = tuple(sorted(source_path.parent.glob("_expression_lowering_*.py")))
+    elif relative_path == "cyc/codegen/types.py":
+        fragments = tuple(sorted(source_path.parent.glob("_llvm_type_codegen_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4387,7 +4389,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     from cyc.compiler import compile_file
     from cyc.support import jit_execute, link_support_into_module
 
-    codegen_types_source = (ROOT / "cyc/codegen/types.py").read_text(encoding="utf-8")
+    codegen_types_source = _read_gate_source(ROOT, "cyc/codegen/types.py")
     codegen_functions_source = (ROOT / "cyc/codegen/functions.py").read_text(encoding="utf-8")
     codegen_calls_source = _read_gate_source(ROOT, "cyc/codegen/calls.py")
     codegen_eh_source = (ROOT / "cyc/codegen/eh.py").read_text(encoding="utf-8")
