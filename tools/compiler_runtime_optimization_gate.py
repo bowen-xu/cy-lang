@@ -55,6 +55,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_variant_codegen_*.py")))
     elif relative_path == "cyc/codegen/container_utils.py":
         fragments = tuple(sorted(source_path.parent.glob("_container_runtime_*.py")))
+    elif relative_path == "cyc/mir/expressions.py":
+        fragments = tuple(sorted(source_path.parent.glob("_expression_lowering_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4396,7 +4398,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     mir_functions_source = _read_gate_source(ROOT, "cyc/mir/functions.py")
     mir_constructors_source = (ROOT / "cyc/mir/constructors.py").read_text(encoding="utf-8")
     mir_call_attr_source = (ROOT / "cyc/mir/call_attr.py").read_text(encoding="utf-8")
-    mir_expressions_source = (ROOT / "cyc/mir/expressions.py").read_text(encoding="utf-8")
+    mir_expressions_source = _read_gate_source(ROOT, "cyc/mir/expressions.py")
     mir_expr_utils_source = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
     mir_variables_source = (ROOT / "cyc/mir/variables.py").read_text(encoding="utf-8")
     mir_lifetimes_source = (ROOT / "cyc/mir/lifetimes.py").read_text(encoding="utf-8")
