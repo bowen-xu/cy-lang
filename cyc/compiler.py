@@ -14,7 +14,6 @@ from typing import Protocol
 
 from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.llvm_gen import LLVMCodeGen
-from cyc.hir.canonicalize import HirCanonicalizer
 from cyc.hir.module_dependencies import append_resolved_import_dependencies
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirModule
@@ -156,19 +155,7 @@ def _run_post_inference_hir_passes(
         stage_prefix="hir.post_inference",
     )
 
-    # 第三步：规范化仅在实际改写 HIR 时触发第二次语义修复，避免普通模块重复开销。
-    with profiler.stage("hir.post_inference.canonicalize"):
-        canonicalizer = HirCanonicalizer()
-        hir_module = canonicalizer.process(hir_module)
-    profiler.event("hir.post_inference.canonicalize.changed", changed=canonicalizer.changed)
-    if canonicalizer.changed:
-        hir_module = _resolve_and_infer_hir(
-            hir_module,
-            profiler=profiler,
-            stage_prefix="hir.post_canonicalize",
-        )
-
-    # 第四步：只向语义稳定的 HIR 附加后续 MIR/codegen 消费的 import metadata。
+    # 第三步：只向语义稳定的 HIR 附加后续 MIR/codegen 消费的 import metadata。
     with profiler.stage("hir.post_inference.import_dependencies.attach"):
         append_resolved_import_dependencies(hir_module)
     return hir_module
