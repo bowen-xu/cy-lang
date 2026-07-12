@@ -1,0 +1,131 @@
+"""Cy compiler command-line entry point.
+
+Reading guide: start here only to understand CLI modes and option plumbing.
+The compiler proper begins at ``cyc.compiler.compile_file``; support linking,
+JIT, and object emission live in ``cyc.support``. See
+``docs/code-reading-order.md`` for the full route.
+
+Usage:
+    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main build [-O0|-O1|-O2|-O3] [--emit executable|object|static-archive|shared-library] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy> [-o output]
+    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main lljit-status [--json] [--enforce-complete] [--producer-plan] [--producer-plan-top-files N] [--linker-details]
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+from cyc._main_models import CommonCompilerOptions, LinkInputPaths
+
+__all__: list[str] = []
+
+
+def _parse_common_args(args: list[str]):
+    from cyc.optimization import parse_optimization_level
+    from cyc.profiler import CompilerProfileConfig
+    from typeflow.cy_bridge import CyTypeFlowBridgeError, normalize_cy_typeflow_return_gate_mode
+
+    remaining = []
+    opt_level = 0
+    profile_enabled = os.environ.get("CY_PROFILE") == "1"
+    profile_dir = os.environ.get("CY_PROFILE_DIR", ".cy-profile")
+    profile_snapshots = os.environ.get("CY_PROFILE_SNAPSHOTS", "summary")
+    dependency_ir_paths: list[str] = []
+    dependency_object_paths: list[str] = []
+    dependency_source_paths: list[str] = []
+    discover_dependency_source_imports = False
+    interface_abi_ir_paths: list[str] = []
+    typeflow_return_gate: str | None = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("-O0", "-O1", "-O2", "-O3"):
+            opt_level = parse_optimization_level(arg)
+        elif arg.startswith("-O"):
+            _usage_error(f"invalid optimization level: {arg}")
+        elif arg == "--profile":
+            profile_enabled = True
+        elif arg == "--profile-dir":
+            i += 1
+            if i >= len(args):
+                _usage_error("--profile-dir expects a directory")
+            profile_dir = args[i]
+        elif arg.startswith("--profile-dir="):
+            profile_dir = arg.split("=", 1)[1]
+        elif arg == "--profile-snapshots":
+            i += 1
+            if i >= len(args):
+                _usage_error("--profile-snapshots expects off, summary, or full")
+            profile_snapshots = args[i]
+        elif arg.startswith("--profile-snapshots="):
+            profile_snapshots = arg.split("=", 1)[1]
+        elif arg == "--typeflow-return-gate":
+            i += 1
+            if i >= len(args):
+                _usage_error("--typeflow-return-gate expects off, audit, enforce, or apply")
+            typeflow_return_gate = args[i]
+        elif arg.startswith("--typeflow-return-gate="):
+            typeflow_return_gate = arg.split("=", 1)[1]
+        elif arg == "--dependency-ir":
+            i += 1
+            if i >= len(args):
+                _usage_error("--dependency-ir expects an LLVM IR file")
+            dependency_ir_paths.append(args[i])
+        elif arg.startswith("--dependency-ir="):
+            dependency_ir_paths.append(arg.split("=", 1)[1])
+        elif arg == "--dependency-object":
+            i += 1
+            if i >= len(args):
+                _usage_error("--dependency-object expects a native object file")
+            dependency_object_paths.append(args[i])
+        elif arg.startswith("--dependency-object="):
+            dependency_object_paths.append(arg.split("=", 1)[1])
+        elif arg == "--dependency-source":
+            i += 1
+            if i >= len(args):
+                _usage_error("--dependency-source expects a Cy source file")
+            dependency_source_paths.append(args[i])
+        elif arg.startswith("--dependency-source="):
+            dependency_source_paths.append(arg.split("=", 1)[1])
+        elif arg == "--dependency-source-imports":
+            discover_dependency_source_imports = True
+        elif arg == "--interface-abi-ir":
+            i += 1
+            if i >= len(args):
+                _usage_error("--interface-abi-ir expects an LLVM IR file")
+            interface_abi_ir_paths.append(args[i])
+        elif arg.startswith("--interface-abi-ir="):
+            interface_abi_ir_paths.append(arg.split("=", 1)[1])
+        else:
+            remaining.append(arg)
+        i += 1
+    if profile_snapshots not in {"off", "summary", "full"}:
+        _usage_error("--profile-snapshots expects off, summary, or full")
+    try:
+        typeflow_return_gate = normalize_cy_typeflow_return_gate_mode(typeflow_return_gate)
+    except CyTypeFlowBridgeError as e:
+        _usage_error(str(e))
+    profile_config = CompilerProfileConfig(
+        enabled=profile_enabled,
+        output_dir=profile_dir,
+        snapshots=profile_snapshots,
+    )
+    return remaining, CommonCompilerOptions(
+        opt_level=opt_level,
+        profile_config=profile_config,
+        link_inputs=LinkInputPaths(
+            dependency_ir_paths=tuple(dependency_ir_paths),
+            dependency_object_paths=tuple(dependency_object_paths),
+            dependency_source_paths=tuple(dependency_source_paths),
+            discover_dependency_source_imports=discover_dependency_source_imports,
+            interface_abi_ir_paths=tuple(interface_abi_ir_paths),
+        ),
+        typeflow_return_gate=typeflow_return_gate,
+    )
+
+def _usage_error(message: str) -> None:
+    print(message, file=sys.stderr)
+    print(__doc__, file=sys.stderr)
+    sys.exit(1)

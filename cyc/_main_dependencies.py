@@ -1,0 +1,393 @@
+"""Cy CLI 的 dependency source/object 与 interface ABI 准备。"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+
+from cyc._main_models import DependencySourceArtifacts, LinkInputPaths
+
+__all__: list[str] = []
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _read_ir_inputs(paths: tuple[str, ...], *, label: str) -> list[str]:
+    modules = []
+    for path in paths:
+        try:
+            with open(path) as f:
+                modules.append(f.read())
+        except OSError as e:
+            raise RuntimeError(f"failed to read {label} IR file {path}: {e}") from e
+    return modules
+
+def _discover_dependency_object_abi_sidecars(paths: tuple[str, ...]) -> tuple[str, ...]:
+    sidecars = []
+    for path in paths:
+        abs_path = os.path.abspath(path)
+        if not os.path.exists(abs_path):
+            raise RuntimeError(f"dependency object file not found: {abs_path}")
+        candidates = (
+            abs_path + ".interface.ll",
+            abs_path + ".cyabi.ll",
+            os.path.splitext(abs_path)[0] + ".interface.ll",
+            os.path.splitext(abs_path)[0] + ".cyabi.ll",
+        )
+        for candidate in candidates:
+            if os.path.exists(candidate):
+                sidecars.append(candidate)
+                break
+        else:
+            expected = ", ".join(candidates)
+            raise RuntimeError(
+                f"dependency object {abs_path} requires an interface ABI sidecar; "
+                f"looked for {expected}"
+            )
+    return tuple(sidecars)
+
+def _dependency_object_abi_irs(link_inputs: LinkInputPaths) -> list[str]:
+    sidecars = _discover_dependency_object_abi_sidecars(link_inputs.dependency_object_paths)
+    return _read_ir_inputs(sidecars, label="dependency object interface ABI")
+
+def _dependency_source_artifacts(
+    link_inputs: LinkInputPaths,
+    *,
+    opt_level: int,
+    profiler=None,
+    typeflow_return_gate: str = "off",
+    externalize_imports: bool = False,
+    qualify_public_functions: bool = False,
+) -> DependencySourceArtifacts:
+    if not link_inputs.dependency_source_paths:
+        return DependencySourceArtifacts()
+
+    from cyc.compiler import compile_file
+    from cyc.support import _cy_cache_root, emit_object
+
+    object_paths = []
+    sidecar_irs = []
+    for path in link_inputs.dependency_source_paths:
+        abs_path = os.path.abspath(path)
+        if not os.path.exists(abs_path):
+            raise RuntimeError(f"dependency source file not found: {abs_path}")
+        dependency_ir = compile_file(
+            abs_path,
+            search_paths=[os.path.dirname(abs_path), PROJECT_ROOT],
+            compiled={},
+            include_entry_declarations=False,
+            externalize_imported_dependencies=externalize_imports,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+        )
+        module_name = os.path.splitext(os.path.basename(abs_path))[0]
+        extra_exports: set[str] = set()
+        if qualify_public_functions:
+            public_symbols = _dependency_source_public_function_symbols(abs_path)
+            dependency_ir, qualified = _qualify_dependency_source_public_functions(
+                dependency_ir,
+                module_name=module_name,
+                public_symbols=public_symbols,
+            )
+            extra_exports.update(qualified)
+            dependency_ir = _export_dependency_source_public_globals(
+                dependency_ir,
+                module_name=module_name,
+                public_symbols=_dependency_source_public_global_symbols(abs_path),
+            )
+        dependency_ir = _prepare_dependency_source_ir(dependency_ir, module_name=module_name)
+        dependency_ir = _internalize_dependency_source_non_abi_definitions(
+            dependency_ir,
+            extra_exported_symbols=extra_exports,
+        )
+        digest = hashlib.sha256()
+        digest.update(abs_path.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(dependency_ir.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(f"O{opt_level}".encode("utf-8"))
+        artifact_dir = os.path.join(_cy_cache_root(), "dependency-objects", digest.hexdigest())
+        os.makedirs(artifact_dir, exist_ok=True)
+        object_path = os.path.join(artifact_dir, f"{module_name}.o")
+        sidecar_path = object_path + ".interface.ll"
+        emit_object(dependency_ir, object_path, opt_level=opt_level)
+        with open(sidecar_path, "w") as f:
+            f.write(dependency_ir)
+        object_paths.append(object_path)
+        sidecar_irs.append(dependency_ir)
+    return DependencySourceArtifacts(
+        object_paths=tuple(object_paths),
+        interface_abi_irs=tuple(sidecar_irs),
+    )
+
+def _dependency_source_import_artifacts(
+    filepath: str,
+    link_inputs: LinkInputPaths,
+    *,
+    opt_level: int,
+    profiler=None,
+    typeflow_return_gate: str = "off",
+) -> DependencySourceArtifacts:
+    if not link_inputs.discover_dependency_source_imports:
+        return DependencySourceArtifacts()
+    import_paths = _discover_import_source_paths(filepath, exclude=link_inputs.dependency_source_paths)
+    if not import_paths:
+        return DependencySourceArtifacts()
+    return _dependency_source_artifacts(
+        LinkInputPaths(dependency_source_paths=import_paths),
+        opt_level=opt_level,
+        profiler=profiler,
+        typeflow_return_gate=typeflow_return_gate,
+        externalize_imports=True,
+        qualify_public_functions=True,
+    )
+
+def _dependency_source_import_abi_irs(
+    filepath: str,
+    link_inputs: LinkInputPaths,
+    *,
+    opt_level: int,
+    profiler=None,
+    typeflow_return_gate: str = "off",
+) -> list[str]:
+    if not link_inputs.discover_dependency_source_imports:
+        return []
+    import_paths = _discover_import_source_paths(filepath, exclude=link_inputs.dependency_source_paths)
+    if not import_paths:
+        return []
+
+    from cyc.compiler import compile_file
+
+    abi_irs = []
+    for path in import_paths:
+        abs_path = os.path.abspath(path)
+        dependency_ir = compile_file(
+            abs_path,
+            search_paths=[
+                os.path.dirname(abs_path),
+                os.path.dirname(os.path.abspath(filepath)),
+                os.getcwd(),
+                PROJECT_ROOT,
+            ],
+            compiled={},
+            include_entry_declarations=False,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+        )
+        abi_irs.append(dependency_ir)
+    return abi_irs
+
+def _discover_import_source_paths(filepath: str, *, exclude: tuple[str, ...] = ()) -> tuple[str, ...]:
+    from cyc.hir.modules import BUILTINS_DIR, ModuleLoadError, _build_hir, find_module
+
+    abs_path = os.path.abspath(filepath)
+    builtin_root = os.path.abspath(BUILTINS_DIR)
+    excluded = {os.path.abspath(path) for path in exclude}
+    discovered: list[str] = []
+    seen: set[str] = {abs_path, *excluded}
+
+    def visit(path: str) -> None:
+        search_paths = [os.path.dirname(path), os.path.dirname(abs_path), os.getcwd(), PROJECT_ROOT]
+        try:
+            hir_module, _builder = _build_hir(path)
+        except ModuleLoadError as e:
+            raise RuntimeError(str(e)) from e
+        for imp in hir_module.imports:
+            module_file = find_module(imp.module, search_paths)
+            if not module_file:
+                raise RuntimeError(f"Import module not found: {imp.module}")
+            module_file = os.path.abspath(module_file)
+            if module_file.startswith(builtin_root + os.sep):
+                continue
+            if module_file in seen:
+                continue
+            seen.add(module_file)
+            discovered.append(module_file)
+            visit(module_file)
+
+    visit(abs_path)
+    return tuple(discovered)
+
+def _discover_direct_import_source_paths(filepath: str, *, exclude: tuple[str, ...] = ()) -> tuple[str, ...]:
+    from cyc.hir.modules import BUILTINS_DIR, ModuleLoadError, _build_hir, find_module
+
+    abs_path = os.path.abspath(filepath)
+    search_paths = [os.path.dirname(abs_path), os.getcwd(), PROJECT_ROOT]
+    try:
+        hir_module, _builder = _build_hir(abs_path)
+    except ModuleLoadError as e:
+        raise RuntimeError(str(e)) from e
+
+    builtin_root = os.path.abspath(BUILTINS_DIR)
+    excluded = {os.path.abspath(path) for path in exclude}
+    discovered: list[str] = []
+    seen: set[str] = {abs_path, *excluded}
+    for imp in hir_module.imports:
+        module_file = find_module(imp.module, search_paths)
+        if not module_file:
+            raise RuntimeError(f"Import module not found: {imp.module}")
+        module_file = os.path.abspath(module_file)
+        if module_file.startswith(builtin_root + os.sep):
+            continue
+        if module_file in seen:
+            continue
+        seen.add(module_file)
+        discovered.append(module_file)
+    return tuple(discovered)
+
+def _prepare_dependency_source_ir(ir: str, *, module_name: str) -> str:
+    from cyc.vref_abi import module_abi_symbol_component
+
+    component = module_abi_symbol_component(module_name)
+    init_symbol = f"__cy_module_{component}_init"
+    fini_symbol = f"__cy_module_{component}_fini"
+    has_init = _has_global_function_definition(ir, "__cy_module_init")
+    has_fini = _has_global_function_definition(ir, "__cy_module_fini")
+    ir = _rename_global_symbol(ir, "__cy_module_init", init_symbol)
+    ir = _rename_global_symbol(ir, "__cy_module_fini", fini_symbol)
+    lifecycle_globals = []
+    if has_init:
+        lifecycle_globals.append(_llvm_global_lifecycle_array("ctors", init_symbol))
+    if has_fini:
+        lifecycle_globals.append(_llvm_global_lifecycle_array("dtors", fini_symbol))
+    if lifecycle_globals:
+        ir = ir.rstrip() + "\n\n" + "\n".join(lifecycle_globals) + "\n"
+    return ir
+
+def _has_global_function_definition(ir: str, symbol: str) -> bool:
+    quoted = rf'@"{re.escape(symbol)}"'
+    bare = rf'@{re.escape(symbol)}\b'
+    return re.search(rf'\bdefine\b[^\n@]*(?:{quoted}|{bare})\s*\(', ir) is not None
+
+def _rename_global_symbol(ir: str, old: str, new: str) -> str:
+    ir = re.sub(rf'@"{re.escape(old)}"', f'@"{new}"', ir)
+    return re.sub(rf'@{re.escape(old)}\b', f'@{new}', ir)
+
+def _llvm_global_lifecycle_array(kind: str, symbol: str) -> str:
+    return (
+        f'@llvm.global_{kind} = appending global [1 x {{ i32, ptr, ptr }}] '
+        f'[{{ i32, ptr, ptr }} {{ i32 65535, ptr @"{symbol}", ptr null }}]'
+    )
+
+def _dependency_source_public_function_symbols(path: str) -> set[str]:
+    from cyc.hir.modules import ModuleLoadError, _build_hir
+    from cyc.hir.nodes import HirClass, HirFunction
+    from cyc.hir.semantic_analysis import NameResolver
+
+    try:
+        hir_module, _builder = _build_hir(path)
+    except ModuleLoadError as e:
+        raise RuntimeError(str(e)) from e
+    NameResolver()._prepare_overload_metadata(hir_module)
+    symbols = {
+        decl.name
+        for decl in hir_module.declarations
+        if isinstance(decl, HirFunction)
+        and (decl.source_name or decl.name) != "main"
+        and not (decl.source_name or decl.name).startswith("_")
+    }
+    exported_magic_methods = {"__init__", "__del__", "__hash__", "__eq__"}
+    for decl in hir_module.declarations:
+        if not isinstance(decl, HirClass):
+            continue
+        for member in decl.members:
+            if not isinstance(member, HirFunction):
+                continue
+            source_name = member.source_name or member.name
+            if source_name in exported_magic_methods or not source_name.startswith("_"):
+                symbols.add(f"{decl.name}__{member.name}")
+    return symbols
+
+def _dependency_source_public_global_symbols(path: str) -> set[str]:
+    from cyc.hir.modules import ModuleLoadError, _build_hir
+    from cyc.hir.nodes import HirVarDecl
+
+    try:
+        hir_module, _builder = _build_hir(path)
+    except ModuleLoadError as e:
+        raise RuntimeError(str(e)) from e
+    return {
+        decl.name
+        for decl in hir_module.declarations
+        if isinstance(decl, HirVarDecl)
+        and not decl.name.startswith("_")
+    }
+
+def _qualify_dependency_source_public_functions(
+    ir: str,
+    *,
+    module_name: str,
+    public_symbols: set[str],
+) -> tuple[str, set[str]]:
+    qualified = set()
+    for symbol in sorted(public_symbols, key=len, reverse=True):
+        new_symbol = f"{module_name}__{symbol}"
+        if symbol == new_symbol:
+            continue
+        if not _has_global_function_definition(ir, symbol):
+            continue
+        ir = _rename_global_symbol(ir, symbol, new_symbol)
+        qualified.add(new_symbol)
+    return ir, qualified
+
+def _export_dependency_source_public_globals(
+    ir: str,
+    *,
+    module_name: str,
+    public_symbols: set[str],
+) -> str:
+    for symbol in sorted(public_symbols, key=len, reverse=True):
+        qualified = f"{module_name}__{symbol}"
+        ir = re.sub(
+            rf'@"{re.escape(qualified)}"\s*=\s*internal\s+global',
+            f'@"{qualified}" = global',
+            ir,
+        )
+        ir = re.sub(
+            rf'@{re.escape(qualified)}\s*=\s*internal\s+global',
+            f'@{qualified} = global',
+            ir,
+        )
+    return ir
+
+def _internalize_dependency_source_non_abi_definitions(
+    ir: str,
+    *,
+    extra_exported_symbols: set[str] | None = None,
+) -> str:
+    from cyc.interface_abi import collect_interface_abi_manifests
+
+    collection = collect_interface_abi_manifests([ir])
+    exported = {
+        entry.function_symbol
+        for entry in collection.static_entries
+        if entry.function_symbol is not None
+    }
+    exported.update(
+        entry.boxed_constructor_helper_symbol
+        for entry in collection.constructor_entries
+        if entry.boxed_constructor_helper_symbol is not None
+    )
+    exported.update(_dependency_lifecycle_symbols(ir))
+    exported.update(extra_exported_symbols or set())
+
+    def replace(match: re.Match) -> str:
+        symbol = match.group("quoted") or match.group("bare")
+        if symbol in exported:
+            return match.group(0)
+        return f'define internal {match.group("body")}'
+
+    return re.sub(
+        r'\bdefine\s+(?!internal\b)(?P<body>[^@\n]*@(?:"(?P<quoted>[^"]+)"|(?P<bare>[A-Za-z_.$][\w.$]*))\s*\()',
+        replace,
+        ir,
+    )
+
+def _dependency_lifecycle_symbols(ir: str) -> set[str]:
+    return {
+        match.group("symbol")
+        for match in re.finditer(r'@llvm\.global_(?:ctors|dtors).*?ptr @"(?P<symbol>[^"]+)"', ir)
+    }

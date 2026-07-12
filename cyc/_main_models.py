@@ -1,0 +1,28 @@
+"""Cy CLI 跨命令共享的不可变输入模型。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+__all__: list[str] = ['LinkInputPaths', 'DependencySourceArtifacts', 'CommonCompilerOptions']
+
+
+@dataclass(frozen=True)
+class LinkInputPaths:
+    dependency_ir_paths: tuple[str, ...] = ()
+    dependency_object_paths: tuple[str, ...] = ()
+    dependency_source_paths: tuple[str, ...] = ()
+    discover_dependency_source_imports: bool = False
+    interface_abi_ir_paths: tuple[str, ...] = ()
+
+@dataclass(frozen=True)
+class DependencySourceArtifacts:
+    object_paths: tuple[str, ...] = ()
+    interface_abi_irs: tuple[str, ...] = ()
+
+@dataclass(frozen=True)
+class CommonCompilerOptions:
+    opt_level: int = 0
+    profile_config: object | None = None
+    link_inputs: LinkInputPaths = LinkInputPaths()
+    typeflow_return_gate: str = "off"
