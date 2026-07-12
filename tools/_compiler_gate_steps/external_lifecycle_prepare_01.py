@@ -1,11 +1,18 @@
 from __future__ import annotations
+from functools import partial
 from typing import Any
 
 
 def run(state: Any) -> Any:
     from cyc.compiler import compile_file
+    from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
-    state.compile_file = compile_file
+    # 本 gate 的声明、call、resume 等检查锁定 legacy typed-pointer IR 形状。
+    # 显式注入测试 Adapter，避免生产 native opaque-pointer backend 改变审计语义。
+    state.compile_file = partial(
+        compile_file,
+        ir_backend_provider=create_test_ir_backend_provider(),
+    )
     state.mir_functions_source = _read_gate_source(state.root, "cyc/mir/functions.py")
     state.codegen_container_cleanup_source = _read_gate_source(
         state.root, "cyc/codegen/container_cleanup.py"
