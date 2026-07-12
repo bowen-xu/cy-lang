@@ -109,8 +109,8 @@ class _ExceptionLoweringTryFastPath07:
     ) -> bool:
         if current_func is not None and resolved is current_func:
             return False
-        supports_zero_cost = getattr(self, "_function_supports_zero_cost_fast_path", lambda _: False)
-        is_unsupported_boundary = getattr(self, "_function_is_unsupported_exception_abi_boundary", lambda _: False)
+        supports_zero_cost = self._function_supports_zero_cost_fast_path
+        is_unsupported_boundary = self._function_is_unsupported_exception_abi_boundary
         if is_unsupported_boundary(resolved):
             return False
         return supports_zero_cost(resolved)

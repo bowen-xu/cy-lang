@@ -38,8 +38,8 @@ class _FunctionLoweringIteratorStorageAnalysis07:
             return False
         if getattr(expr, "kw_unpack_args", None):
             return False
-        canonical_type = getattr(self, "_canonical_type", lambda typ: typ)
-        type_needs_cleanup = getattr(self, "_type_needs_cleanup", lambda typ: False)
+        canonical_type = self._canonical_type
+        type_needs_cleanup = self._type_needs_cleanup
         result_type = canonical_type(getattr(expr, "resolved_type", None))
         if self._expr_creates_cleanup_temporary(expr):
             if type_needs_cleanup(result_type):

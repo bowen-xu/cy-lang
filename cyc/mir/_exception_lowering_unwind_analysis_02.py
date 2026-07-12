@@ -115,7 +115,7 @@ class _ExceptionLoweringUnwindAnalysis02:
     def _call_is_known_no_unwind_ref_deref(self, call: HirCall) -> bool:
         if getattr(call, "args", None) or getattr(call, "kwargs", None) or getattr(call, "kw_unpack_args", None):
             return False
-        canonical_type = getattr(self, "_canonical_type", lambda typ: typ)
+        canonical_type = self._canonical_type
         callee_type = canonical_type(getattr(call.callee, "resolved_type", None))
         return isinstance(callee_type, (HirRefType, HirCrefType))
 

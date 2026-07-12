@@ -2210,6 +2210,9 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
 
         class Lowerer(ExceptionLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
             def _walk_expressions(self, expr):
                 return [expr]
 
@@ -2248,11 +2251,17 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(ExceptionLoweringMixin):
+            def _call_has_runtime_kwargs_unpack(self, expr):
+                return False
+
             def _canonical_type(self, typ):
                 return typ
 
             def _callable_target_can_use_clean_abi(self, func):
                 return func is clean_callback
+
+            def _complete_call_args(self, func, args, kwargs, *, skip_self=False):
+                return args
 
         lowerer = Lowerer()
 
@@ -2287,6 +2296,9 @@ class MirEHModelTests(unittest.TestCase):
         stmt = object()
 
         class Lowerer(ExceptionLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
             def _stmt_expressions(self, node):
                 return [call] if node is stmt else []
 
@@ -2431,6 +2443,12 @@ class MirEHModelTests(unittest.TestCase):
 
             def _function_may_unwind_in_zero_cost_context(self, func, visiting=None):
                 return func is throwing_target
+
+            def _function_is_unsupported_exception_abi_boundary(self, func):
+                return False
+
+            def _function_supports_zero_cost_fast_path(self, func):
+                return False
 
             def _expr_creates_cleanup_temporary(self, expr):
                 return expr is cleanup_arg
@@ -3250,6 +3268,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(FunctionLoweringMixin):
+            def _canonical_type(self, typ):
+                return typ
+
             def _call_target_functions(self, expr):
                 return [clean_target, legacy_target]
 
@@ -3258,6 +3279,9 @@ class MirEHModelTests(unittest.TestCase):
 
             def _function_supports_zero_cost_fast_path(self, func):
                 return func is clean_target
+
+            def _type_needs_cleanup(self, typ):
+                return False
 
         lowerer = Lowerer()
 

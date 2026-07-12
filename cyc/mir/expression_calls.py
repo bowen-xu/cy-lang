@@ -367,13 +367,13 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         return True
 
     def _active_zero_cost_call_unwind_label(self) -> str | None:
-        catch_cleanup_label = getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)()
+        catch_cleanup_label = self._active_zero_cost_catch_cleanup_label()
         if catch_cleanup_label is not None:
             return self._zero_cost_scope_cleanup_rethrow_unwind_label(catch_cleanup_label)
         active_unwind_label = self._active_zero_cost_unwind_label()
         if active_unwind_label is None:
             return None
-        if getattr(self, "_active_zero_cost_region_handles_scope_cleanup", lambda: False)():
+        if self._active_zero_cost_region_handles_scope_cleanup():
             return active_unwind_label
         return self._zero_cost_scope_cleanup_rethrow_unwind_label(active_unwind_label)
 
@@ -385,7 +385,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             return False
         if self._active_zero_cost_unwind_label() is not None:
             return False
-        if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
+        if self._active_zero_cost_catch_cleanup_label() is not None:
             return False
         if not self._zero_cost_function_needs_cleanup():
             return False
@@ -396,6 +396,6 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             return False
         if self._active_zero_cost_unwind_label() is not None:
             return False
-        if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
+        if self._active_zero_cost_catch_cleanup_label() is not None:
             return False
         return self._zero_cost_function_needs_cleanup()

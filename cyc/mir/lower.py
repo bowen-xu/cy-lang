@@ -73,6 +73,7 @@ from cyc.mir.globals import GlobalVariableLoweringMixin
 from cyc.mir.list_membership import ListMembershipLoweringMixin
 from cyc.mir.membership import MembershipExpressionLoweringMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
+from cyc.mir.lowering_capabilities import validate_mir_lowering_capabilities
 from cyc.mir.loops import LoopLoweringMixin
 from cyc.mir.lvalues import LvalueLoweringMixin
 from cyc.mir.reflection import ReflectionLoweringMixin
@@ -133,6 +134,8 @@ class MirLowerer(
     """
 
     def __init__(self):
+        # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
+        validate_mir_lowering_capabilities(self)
         self._current_func: MirFunction | None = None
         self._current_block: MirBasicBlock | None = None
         self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var

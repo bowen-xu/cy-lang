@@ -136,7 +136,7 @@ class _AttributeCallLoweringVrefAndPrimitive:
             return False
         if self._active_zero_cost_unwind_label() is not None:
             return False
-        if getattr(self, "_active_zero_cost_catch_cleanup_label", lambda: None)() is not None:
+        if self._active_zero_cost_catch_cleanup_label() is not None:
             return False
         return self._zero_cost_function_needs_cleanup()
 

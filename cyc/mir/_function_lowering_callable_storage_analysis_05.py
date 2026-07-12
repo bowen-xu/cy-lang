@@ -30,7 +30,7 @@ class _FunctionLoweringCallableStorageAnalysis05:
         callee = getattr(expr, "callee", None)
         if not self._expr_is_clean_ref_callable_storage_source(callee):
             return False
-        canonical_type = getattr(self, "_canonical_type", lambda typ: typ)
+        canonical_type = self._canonical_type
         callee_type = canonical_type(getattr(callee, "resolved_type", None))
         result_type = canonical_type(getattr(expr, "resolved_type", None))
         return (
@@ -47,7 +47,7 @@ class _FunctionLoweringCallableStorageAnalysis05:
         callee = getattr(expr, "callee", None)
         if not self._expr_is_clean_ref_callable_storage_source(callee):
             return False
-        canonical_type = getattr(self, "_canonical_type", lambda typ: typ)
+        canonical_type = self._canonical_type
         callee_type = canonical_type(getattr(callee, "resolved_type", None))
         result_type = canonical_type(getattr(expr, "resolved_type", None))
         return (
@@ -69,8 +69,8 @@ class _FunctionLoweringCallableStorageAnalysis05:
         callee = getattr(expr, "callee", None)
         if not self._expr_is_clean_ref_callable_storage_source(callee):
             return False
-        canonical_type = getattr(self, "_canonical_type", lambda typ: typ)
-        storage_abi_for_type = getattr(self, "_callable_storage_abi_for_clean_signature", lambda typ: None)
+        canonical_type = self._canonical_type
+        storage_abi_for_type = self._callable_storage_abi_for_clean_signature
         callee_type = canonical_type(getattr(callee, "resolved_type", None))
         result_type = canonical_type(getattr(expr, "resolved_type", None))
         if not isinstance(callee_type, (HirRefType, HirCrefType)):
@@ -87,10 +87,10 @@ class _FunctionLoweringCallableStorageAnalysis05:
         if isinstance(expr, HirNameRef):
             return True
         if isinstance(expr, HirSubscript):
-            canonical_type = getattr(self, "_canonical_type", lambda typ: typ)
+            canonical_type = self._canonical_type
             result_type = canonical_type(getattr(expr, "resolved_type", None))
             obj_type = canonical_type(getattr(expr.obj, "resolved_type", None))
-            storage_abi_for_type = getattr(self, "_callable_storage_abi_for_clean_signature", lambda typ: None)
+            storage_abi_for_type = self._callable_storage_abi_for_clean_signature
             storage_abi = storage_abi_for_type(obj_type)
             if isinstance(obj_type, HirListType):
                 child_abi = self._list_element_callable_storage_abi(None, storage_abi)
@@ -120,7 +120,7 @@ class _FunctionLoweringCallableStorageAnalysis05:
             return False
         if self._call_has_runtime_kwargs_unpack(expr):
             return False
-        canonical_type = getattr(self, "_canonical_type", lambda typ: typ)
+        canonical_type = self._canonical_type
         result_type = canonical_type(getattr(expr, "resolved_type", None))
         if not isinstance(result_type, (HirRefType, HirCrefType)):
             return False

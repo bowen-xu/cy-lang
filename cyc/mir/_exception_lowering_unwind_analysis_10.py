@@ -57,23 +57,13 @@ class _ExceptionLoweringUnwindAnalysis10:
         *,
         current_func: HirFunction | None,
     ) -> dict[str, HirFunction]:
-        has_runtime_kwargs_unpack = getattr(
-            self,
-            "_call_has_runtime_kwargs_unpack",
-            lambda call: bool(getattr(call, "_runtime_kwarg_sources", None) or getattr(call, "kw_unpack_args", None)),
-        )
-        if call is None or has_runtime_kwargs_unpack(call):
+        if call is None or self._call_has_runtime_kwargs_unpack(call):
             return {}
         raw_args = list(getattr(call, "args", []) or [])
         kwargs = getattr(call, "kwargs", None) or {}
         params = list(getattr(target, "params", []) or [])
         skip_self = bool(params) and params[0].name == "self" and len(params) == len(raw_args) + 1
-        complete_call_args = getattr(self, "_complete_call_args", None)
-        args = (
-            complete_call_args(target, raw_args, kwargs, skip_self=skip_self)
-            if complete_call_args is not None
-            else raw_args
-        )
+        args = self._complete_call_args(target, raw_args, kwargs, skip_self=skip_self)
         param_offset = 1 if params and params[0].name == "self" and len(params) == len(args) + 1 else 0
         bindings: dict[str, HirFunction] = {}
         for index, arg in enumerate(args):

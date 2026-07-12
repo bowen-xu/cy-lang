@@ -187,7 +187,7 @@ class _VariantLoweringStaticMethod01:
         if cases_may_unwind:
             unwind_label = self._active_zero_cost_call_unwind_label()
             if unwind_label is None and (
-                getattr(self, "_zero_cost_function_needs_cleanup", lambda: False)()
+                self._zero_cost_function_needs_cleanup()
                 or self._type_object_static_call_args_may_need_owned_cleanup(requirement)
             ):
                 unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
@@ -267,7 +267,7 @@ class _VariantLoweringStaticMethod01:
         *,
         param_offset: int = 0,
     ) -> list:
-        needs_cleanup = getattr(self, "_type_object_constructor_call_needs_owned_arg_cleanup", lambda: False)
+        needs_cleanup = self._type_object_constructor_call_needs_owned_arg_cleanup
         if not needs_cleanup():
             return lowered_args
         return self._materialize_owned_call_args(

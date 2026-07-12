@@ -82,7 +82,7 @@ class _VariantLoweringTypeObjectConstructor02:
             unwind_label = self._active_zero_cost_call_unwind_label()
             if unwind_label is None and (
                 (owned_result and result_address is not None)
-                or getattr(self, "_zero_cost_function_needs_cleanup", lambda: False)()
+                or self._zero_cost_function_needs_cleanup()
                 or self._type_object_constructor_args_may_need_owned_cleanup(constructor_arg_types)
             ):
                 unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)

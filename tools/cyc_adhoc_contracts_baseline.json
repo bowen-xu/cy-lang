@@ -154,18 +154,8 @@
       }
     },
     "silent_capability_lambda_fallback": {
-      "reason": "迁移期库存：ownership、cleanup、ABI、unwind capability 必须 fail-fast。",
-      "path_counts": {
-        "cyc/mir/_attribute_call_lowering_vref_and_primitive.py": 1,
-        "cyc/mir/_exception_lowering_try_fast_path_07.py": 2,
-        "cyc/mir/_exception_lowering_unwind_analysis_02.py": 1,
-        "cyc/mir/_exception_lowering_unwind_analysis_10.py": 1,
-        "cyc/mir/_function_lowering_callable_storage_analysis_05.py": 7,
-        "cyc/mir/_function_lowering_iterator_storage_analysis_07.py": 2,
-        "cyc/mir/_variant_lowering_static_method_01.py": 2,
-        "cyc/mir/_variant_lowering_type_object_constructor_02.py": 1,
-        "cyc/mir/expression_calls.py": 4
-      }
+      "reason": "已清零：ownership、cleanup、ABI、unwind capability 必须 fail-fast。",
+      "path_counts": {}
     },
     "str_llvm_type_semantic_decision": {
       "reason": "迁移期库存：LLVM 类型字符串不得承担 storage/ABI 等价判断。",
