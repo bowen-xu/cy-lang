@@ -1,0 +1,99 @@
+"""cy_bridge 的第 3 个函数职责分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow.cy_bridge import (
+    CY_TYPEFLOW_RETURN_GATE_APPLY_MAX_ITERATIONS,
+    CyTypeFlowEnforcementError,
+    CyTypeFlowReturnGateResult,
+    Iterable,
+    SemanticHIRBatchFailure,
+    SemanticHIREnforcementPlan,
+)
+from ._cy_bridge_part_01 import (
+    normalize_cy_typeflow_return_gate_mode,
+    audit_cy_semantic_hir_returns,
+)
+from ._cy_bridge_part_02 import (
+    cy_hir_type_from_typeflow_type,
+)
+
+def run_cy_typeflow_return_gate(
+    module: object,
+    *,
+    mode: str | None = "off",
+    function_names: Iterable[str] | None = None,
+    include_imported: bool = True,
+    continue_on_error: bool = True,
+) -> CyTypeFlowReturnGateResult | None:
+    normalized = normalize_cy_typeflow_return_gate_mode(mode)
+    if normalized == "off":
+        return None
+    result = audit_cy_semantic_hir_returns(
+        module,
+        function_names=function_names,
+        include_imported=include_imported,
+        continue_on_error=continue_on_error,
+    )
+    result = CyTypeFlowReturnGateResult(normalized, result.report, result.enforcement_plan)
+    if normalized == "enforce" and result.has_blocking_issue:
+        raise CyTypeFlowEnforcementError(result)
+    if normalized == "apply":
+        applied_total = 0
+        for _ in range(CY_TYPEFLOW_RETURN_GATE_APPLY_MAX_ITERATIONS):
+            if result.has_apply_blocking_issue:
+                raise CyTypeFlowEnforcementError(
+                    CyTypeFlowReturnGateResult(
+                        normalized,
+                        result.report,
+                        result.enforcement_plan,
+                        applied_write_count=applied_total,
+                    )
+                )
+            applied = apply_cy_typeflow_return_gate_writes(result)
+            applied_total += applied
+            if applied == 0:
+                result = CyTypeFlowReturnGateResult(
+                    normalized,
+                    result.report,
+                    result.enforcement_plan,
+                    applied_write_count=applied_total,
+                )
+                break
+            refreshed = audit_cy_semantic_hir_returns(
+                module,
+                function_names=function_names,
+                include_imported=include_imported,
+                continue_on_error=continue_on_error,
+            )
+            result = CyTypeFlowReturnGateResult(
+                normalized,
+                refreshed.report,
+                refreshed.enforcement_plan,
+                applied_write_count=applied_total,
+            )
+        else:
+            raise CyTypeFlowEnforcementError(result)
+    return result
+
+def apply_cy_typeflow_return_gate_writes(
+    plan_or_result: SemanticHIREnforcementPlan | CyTypeFlowReturnGateResult,
+) -> int:
+    plan = (
+        plan_or_result.enforcement_plan
+        if isinstance(plan_or_result, CyTypeFlowReturnGateResult)
+        else plan_or_result
+    )
+    pending = tuple(decision for decision in plan.decisions if decision.can_apply)
+    converted = tuple(
+        (decision, cy_hir_type_from_typeflow_type(decision.typeflow_type))
+        for decision in pending
+    )
+    for decision, hir_type in converted:
+        setattr(decision.target_node, decision.target_attribute, hir_type)
+    return len(converted)
+
+def _format_failure(failure: SemanticHIRBatchFailure) -> str:
+    return f"{failure.label}: {failure.error_type}: {failure.message}"

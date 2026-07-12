@@ -1,0 +1,62 @@
+"""fixtures 的第 1 个函数职责分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow.fixtures import (
+    AbstractValue,
+    Any,
+    TypeEnv,
+    TypeFlowPolicy,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    parse_type,
+    type_members_from_storage_type,
+)
+
+def _assert_fixture_const(label: str, value: AbstractValue, expected: Any) -> None:
+    actual = _fixture_const(value)
+    if actual != expected:
+        raise AssertionError(f"expected {label} const {expected!r}, got {actual!r}")
+
+def _fixture_const(value: Any) -> Any:
+    if isinstance(value, AbstractValue):
+        return _fixture_const(value.const_value)
+    if value is UNKNOWN_CONST:
+        return "<unknown>"
+    if isinstance(value, tuple):
+        if len(value) == 3 and value[0] == "tuple_static" and isinstance(value[2], tuple):
+            return [_fixture_const(item) for item in value[2]]
+        if (
+            (len(value) == 2 or (len(value) == 4 and value[0] in {"list_prefix", "iter_prefix"}))
+            and value[0] in {"list_prefix", "iter_static", "iter_prefix"}
+            and isinstance(value[1], tuple)
+        ):
+            return [_fixture_const(item) for item in value[1]]
+        if len(value) == 3 and value[0] == "dict_view" and isinstance(value[2], tuple):
+            return [_fixture_const(item) for item in value[2]]
+        return [_fixture_const(item) for item in value]
+    return value
+
+def _initial_env(spec: dict[str, str]) -> TypeEnv:
+    env = TypeEnv()
+    for name, typ in spec.items():
+        env = env.assign(name, _initial_value_for_storage(typ), declared_type=typ, storage_type=typ)
+    return env
+
+def _initial_value_for_storage(typ: str) -> AbstractValue:
+    storage = parse_type(typ)
+    if storage.kind == TypeKind.VARIANT:
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(type_members_from_storage_type(storage)),
+            storage_type=typ,
+            origin=f"initial {typ}",
+        )
+    return AbstractValue.of_type(typ)
+
+def _policy(spec: dict[str, Any] | None) -> TypeFlowPolicy | None:
+    if spec is None:
+        return None
+    return TypeFlowPolicy(**spec)

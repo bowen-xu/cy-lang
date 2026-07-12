@@ -1,0 +1,279 @@
+"""reporting 的第 2 个函数职责分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow.reporting import (
+    ClassDef,
+    For,
+    FunctionDef,
+    If,
+    Iterable,
+    Match,
+    SemanticHIRFunctionReport,
+    Try,
+    TypeFlowIncrementalSession,
+    TypeFlowResult,
+    TypeFlowReturn,
+    TypeKey,
+    TypeKind,
+    TypeRelation,
+    While,
+    _SemanticHIRTypeRelation,
+    classify_type_map_differences,
+    parse_type,
+    resolved_hir_type_map,
+)
+from ._reporting_part_01 import (
+    semantic_hir_report_modules,
+    semantic_hir_return_statements,
+    analyze_semantic_hir_function_with_typeflow,
+)
+
+def semantic_hir_typeflow_incremental_session(
+    module: object,
+    *,
+    adapter: object,
+    builtin_classes: Iterable[ClassDef] = (),
+    builtin_functions: Iterable[FunctionDef] = (),
+) -> TypeFlowIncrementalSession:
+    modules = semantic_hir_report_modules(module)
+    builtin_classes = tuple(builtin_classes)
+    builtin_functions = tuple(builtin_functions)
+    return TypeFlowIncrementalSession(
+        modules=tuple(adapter.adapt_module(item) for item in modules),
+        classes=(
+            *builtin_classes,
+            *(class_def for item in modules for class_def in adapter.adapt_classes(item)),
+        ),
+        functions=builtin_functions,
+        interfaces=tuple(interface for item in modules for interface in adapter.adapt_protocols(item)),
+    )
+
+def _semantic_hir_type_relation(
+    module: object,
+    *,
+    adapter: object,
+    builtin_classes: Iterable[ClassDef] = (),
+) -> TypeRelation:
+    modules = semantic_hir_report_modules(module)
+    return _SemanticHIRTypeRelation(
+        (
+            *tuple(builtin_classes),
+            *(class_def for item in modules for class_def in adapter.adapt_classes(item)),
+        ),
+        tuple(interface for item in modules for interface in adapter.adapt_protocols(item)),
+    )
+
+def _unique_by_short_name(items: Iterable[object], *, key) -> dict[str, object]:
+    buckets: dict[str, list[object]] = {}
+    for item in items:
+        buckets.setdefault(_short_type_name(key(item)), []).append(item)
+    return {
+        short_name: matches[0]
+        for short_name, matches in buckets.items()
+        if len(matches) == 1
+    }
+
+def _short_type_name(name: str) -> str:
+    return name.rsplit(".", 1)[-1]
+
+def semantic_hir_function_return_report(
+    module: object,
+    function: object,
+    *,
+    adapter: object,
+    label: str | None = None,
+    builtin_classes: Iterable[ClassDef] = (),
+    builtin_functions: Iterable[FunctionDef] = (),
+    require_resolved_return: bool = True,
+    incremental_session: TypeFlowIncrementalSession | None = None,
+) -> SemanticHIRFunctionReport:
+    return_stmt = _selected_semantic_hir_returns(function, require_resolved=require_resolved_return)[-1]
+    adapted_statements = adapter.adapt_stmts(getattr(function, "body"))
+    typeflow_result = analyze_semantic_hir_function_with_typeflow(
+        module,
+        function,
+        adapter=adapter,
+        builtin_classes=builtin_classes,
+        builtin_functions=builtin_functions,
+        incremental_session=incremental_session,
+        adapted_statements=adapted_statements,
+    )
+    report_label = label or f"{getattr(function, 'name', '<function>')}.return"
+    type_relation = _semantic_hir_type_relation(
+        module,
+        adapter=adapter,
+        builtin_classes=builtin_classes,
+    )
+    return _semantic_hir_return_report_for_stmt(
+        module,
+        function,
+        return_stmt,
+        adapted_statements=adapted_statements,
+        typeflow_result=typeflow_result,
+        type_relation=type_relation,
+        label=report_label,
+    )
+
+def semantic_hir_function_return_reports(
+    module: object,
+    function: object,
+    *,
+    adapter: object,
+    label: str | None = None,
+    builtin_classes: Iterable[ClassDef] = (),
+    builtin_functions: Iterable[FunctionDef] = (),
+    require_resolved_return: bool = True,
+    incremental_session: TypeFlowIncrementalSession | None = None,
+) -> tuple[SemanticHIRFunctionReport, ...]:
+    return_stmts = _selected_semantic_hir_returns(function, require_resolved=require_resolved_return)
+    adapted_statements = adapter.adapt_stmts(getattr(function, "body"))
+    typeflow_result = analyze_semantic_hir_function_with_typeflow(
+        module,
+        function,
+        adapter=adapter,
+        builtin_classes=builtin_classes,
+        builtin_functions=builtin_functions,
+        incremental_session=incremental_session,
+        adapted_statements=adapted_statements,
+    )
+    report_label = label or f"{getattr(function, 'name', '<function>')}.return"
+    type_relation = _semantic_hir_type_relation(
+        module,
+        adapter=adapter,
+        builtin_classes=builtin_classes,
+    )
+    if len(return_stmts) == 1:
+        labels = (report_label,)
+    else:
+        labels = tuple(f"{report_label}#return{index}" for index in range(1, len(return_stmts) + 1))
+    return tuple(
+        _semantic_hir_return_report_for_stmt(
+            module,
+            function,
+            return_stmt,
+            adapted_statements=adapted_statements,
+            typeflow_result=typeflow_result,
+            type_relation=type_relation,
+            label=return_label,
+        )
+        for return_stmt, return_label in zip(return_stmts, labels)
+    )
+
+def _selected_semantic_hir_returns(
+    function: object,
+    *,
+    require_resolved: bool,
+) -> tuple[object, ...]:
+    returns = semantic_hir_return_statements(getattr(function, "body"))
+    if require_resolved:
+        returns = tuple(
+            stmt
+            for stmt in returns
+            if getattr(stmt, "value", None) is not None
+            and getattr(getattr(stmt, "value"), "resolved_type", None) is not None
+        )
+    if not returns:
+        name = getattr(function, "name", "<unknown>")
+        suffix = " resolved return expressions" if require_resolved else " return statements"
+        raise ValueError(f"function {name} has no{suffix}")
+    return returns
+
+def _semantic_hir_return_report_for_stmt(
+    module: object,
+    function: object,
+    return_stmt: object,
+    *,
+    adapted_statements: list[object],
+    typeflow_result: TypeFlowResult,
+    type_relation: TypeRelation | None = None,
+    label: str,
+) -> SemanticHIRFunctionReport:
+    current_node = getattr(return_stmt, "value")
+    module_name = getattr(module, "name", None)
+    current_types = {
+        key: _local_module_type_view(value, module_name)
+        for key, value in resolved_hir_type_map({label: current_node}).items()
+    }
+    typeflow_types = {label: _local_module_type_view(
+        _semantic_hir_return_site_type(
+            function,
+            return_stmt,
+            adapted_statements,
+            typeflow_result,
+        ),
+        module_name,
+    )}
+    report = classify_type_map_differences(
+        current_types,
+        typeflow_types,
+        type_relation=type_relation,
+    )
+    return SemanticHIRFunctionReport(label, current_node, typeflow_result, report.entries[0])
+
+def _semantic_hir_return_site_type(
+    function: object,
+    return_stmt: object,
+    adapted_statements: list[object],
+    typeflow_result: TypeFlowResult,
+) -> str:
+    hir_returns = semantic_hir_return_statements(getattr(function, "body"))
+    adapted_returns = _typeflow_return_statements(adapted_statements)
+    try:
+        index = next(index for index, item in enumerate(hir_returns) if item is return_stmt)
+    except StopIteration:
+        return typeflow_result.return_type or "never"
+    if index >= len(adapted_returns):
+        return typeflow_result.return_type or "never"
+    value = typeflow_result.return_site_values.get(id(adapted_returns[index]))
+    if value is None or value.type_set.is_bottom:
+        return typeflow_result.return_type or "never"
+    return value.type_set.to_storage_type()
+
+def _typeflow_return_statements(statements: Iterable[object]) -> tuple[TypeFlowReturn, ...]:
+    returns: list[TypeFlowReturn] = []
+    for stmt in statements:
+        if isinstance(stmt, TypeFlowReturn):
+            returns.append(stmt)
+        elif isinstance(stmt, If):
+            returns.extend(_typeflow_return_statements(stmt.then_body))
+            returns.extend(_typeflow_return_statements(stmt.else_body))
+        elif isinstance(stmt, While):
+            returns.extend(_typeflow_return_statements(stmt.body))
+        elif isinstance(stmt, For):
+            returns.extend(_typeflow_return_statements(stmt.body))
+        elif isinstance(stmt, Match):
+            for case in stmt.cases:
+                returns.extend(_typeflow_return_statements(case.body))
+        elif isinstance(stmt, Try):
+            returns.extend(_typeflow_return_statements(stmt.try_body))
+            for handler in stmt.handlers:
+                returns.extend(_typeflow_return_statements(handler.body))
+            returns.extend(_typeflow_return_statements(stmt.finally_body))
+    return tuple(returns)
+
+def _local_module_type_view(type_text: str, module_name: str | None) -> str:
+    if module_name is None:
+        return type_text
+    try:
+        typ = parse_type(type_text)
+    except ValueError:
+        return type_text
+    return str(_strip_local_module_prefix(typ, module_name))
+
+def _strip_local_module_prefix(typ: TypeKey, module_name: str) -> TypeKey:
+    if typ.kind == TypeKind.CLASS and typ.name is not None:
+        prefix = f"{module_name}."
+        if typ.name.startswith(prefix):
+            return TypeKey.class_type(typ.name[len(prefix) :])
+        return typ
+    if not typ.args:
+        return typ
+    return TypeKey(
+        typ.kind,
+        name=typ.name,
+        args=tuple(_strip_local_module_prefix(arg, module_name) for arg in typ.args),
+        module=typ.module,
+    )

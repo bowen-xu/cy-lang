@@ -1,0 +1,324 @@
+"""fixtures 的第 2 个函数职责分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow.fixtures import (
+    Any,
+    ArrayLiteral,
+    Assign,
+    BinOp,
+    BoolLiteral,
+    Break,
+    Call,
+    ConditionalExpr,
+    Continue,
+    Del,
+    Deref,
+    DictLiteral,
+    Escape,
+    ExceptHandler,
+    ExprStmt,
+    FieldAccess,
+    FieldAssign,
+    For,
+    FunctionParam,
+    GlobalDecl,
+    HasAttr,
+    If,
+    IndexAccess,
+    IndexAssign,
+    Invoke,
+    IsInstance,
+    KwStarArg,
+    LambdaExpr,
+    ListLiteral,
+    Literal,
+    LocalFunctionExpr,
+    Match,
+    MatchCase,
+    MatchPattern,
+    MethodCall,
+    Move,
+    Name,
+    NewObject,
+    NonlocalDecl,
+    Pass,
+    PlacementArray,
+    PlacementNew,
+    Raise,
+    RefAssign,
+    RefOf,
+    Return,
+    SetLiteral,
+    SliceExpr,
+    StarArg,
+    Try,
+    TupleAssign,
+    TupleLiteral,
+    TypeIs,
+    TypeLiteral,
+    TypeOf,
+    UnaryOp,
+    UnsafeCast,
+    VarDecl,
+    VariantCons,
+    While,
+)
+
+def _stmts(items: Any) -> list[Any]:
+    return [_stmt(item) for item in items]
+
+def _stmt(item: dict[str, Any]) -> Any:
+    kind = item["kind"]
+    if kind == "pass":
+        return Pass()
+    if kind == "var":
+        return VarDecl(item["name"], _expr(item["initializer"]) if "initializer" in item else None, item.get("annotation"))
+    if kind == "assign":
+        return Assign(item["name"], _expr(item["value"]))
+    if kind == "tuple_assign":
+        return TupleAssign(tuple(_expr(target) for target in item["targets"]), _expr(item["value"]))
+    if kind == "field_assign":
+        return FieldAssign(_expr(item["receiver"]), item["field"], _expr(item["value"]))
+    if kind == "index_assign":
+        return IndexAssign(_expr(item["receiver"]), _expr(item["index"]), _expr(item["value"]))
+    if kind == "ref_assign":
+        return RefAssign(_expr(item["ref"]), _expr(item["value"]))
+    if kind == "del":
+        return Del(_expr(item["target"]))
+    if kind == "escape":
+        return Escape(_expr(item["value"]))
+    if kind == "global":
+        return GlobalDecl(tuple(item["names"]))
+    if kind == "nonlocal":
+        return NonlocalDecl(tuple(item["names"]))
+    if kind == "expr":
+        return ExprStmt(_expr(item["expr"]))
+    if kind == "if":
+        return If(_expr(item["condition"]), _stmts(item.get("then", ())), _stmts(item.get("else", ())))
+    if kind == "while":
+        return While(_expr(item["condition"]), _stmts(item.get("body", ())))
+    if kind == "for":
+        target = tuple(item["targets"]) if "targets" in item else item["target"]
+        return For(target, _expr(item["iterable"]), _stmts(item.get("body", ())))
+    if kind == "break":
+        return Break()
+    if kind == "continue":
+        return Continue()
+    if kind == "raise":
+        return Raise(_expr(item["value"]) if "value" in item else None)
+    if kind == "return":
+        return Return(_expr(item["value"]) if "value" in item else None)
+    if kind == "try":
+        return Try(
+            try_body=_stmts(item.get("try", ())),
+            handlers=[ExceptHandler(_stmts(handler.get("body", ())), handler.get("type"), handler.get("name")) for handler in item.get("handlers", ())],
+            finally_body=_stmts(item.get("finally", ())),
+        )
+    if kind == "match":
+        return Match(
+            _expr(item["subject"]),
+            [
+                MatchCase(
+                    body=_stmts(case.get("body", ())),
+                    type_name=case.get("type"),
+                    literal=_expr(case["literal"]) if "literal" in case else None,
+                    tuple_pattern=tuple(_pattern(pattern) for pattern in case["tuple"]) if "tuple" in case else None,
+                    class_pattern=_pattern(case["class"]) if "class" in case else None,
+                    guard=_expr(case["guard"]) if "guard" in case else None,
+                    bind_name=case.get("bind"),
+                )
+                for case in item.get("cases", ())
+            ],
+        )
+    raise ValueError(f"unsupported fixture statement: {kind}")
+
+def _expr(item: Any) -> Any:
+    if not isinstance(item, dict):
+        return Literal(item)
+    kind = item["kind"]
+    if kind == "literal":
+        return Literal(item.get("value"))
+    if kind == "bool":
+        return BoolLiteral(bool(item["value"]))
+    if kind == "name":
+        return Name(item["name"])
+    if kind == "move":
+        return Move(_expr(item["target"]))
+    if kind == "list":
+        return ListLiteral(tuple(_expr(element) for element in item.get("elements", ())))
+    if kind == "array":
+        return ArrayLiteral(
+            item["element_type"],
+            tuple(_expr(element) for element in item.get("elements", ())),
+            item.get("size"),
+            bool(item.get("default_initialized", False)),
+        )
+    if kind == "set":
+        return SetLiteral(tuple(_expr(element) for element in item.get("elements", ())))
+    if kind == "tuple":
+        return TupleLiteral(tuple(_expr(element) for element in item.get("elements", ())))
+    if kind == "dict":
+        return DictLiteral(tuple((_expr(key), _expr(value)) for key, value in item.get("entries", ())))
+    if kind == "binop":
+        return BinOp(item["op"], _expr(item["left"]), _expr(item["right"]))
+    if kind == "unary":
+        return UnaryOp(item["op"], _expr(item["operand"]))
+    if kind == "conditional":
+        return ConditionalExpr(_expr(item["condition"]), _expr(item["then"]), _expr(item["else"]))
+    if kind == "call":
+        return Call(
+            item["name"],
+            tuple(_expr(arg) for arg in item.get("args", ())),
+            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+        )
+    if kind == "star":
+        return StarArg(_expr(item["value"]))
+    if kind == "kwstar":
+        return KwStarArg(_expr(item["value"]))
+    if kind == "lambda":
+        return LambdaExpr(tuple(_param(param) for param in item.get("params", ())), tuple(_stmts(item.get("body", ()))), item.get("return"))
+    if kind == "local_function":
+        return LocalFunctionExpr(
+            item["name"],
+            tuple(_param(param) for param in item.get("params", ())),
+            tuple(_stmts(item.get("body", ()))),
+            item.get("return"),
+        )
+    if kind == "invoke":
+        return Invoke(
+            _expr(item["callable"]),
+            tuple(_expr(arg) for arg in item.get("args", ())),
+            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+        )
+    if kind == "new":
+        return NewObject(
+            item["class"],
+            tuple(_expr(arg) for arg in item.get("args", ())),
+            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+        )
+    if kind == "placement_new":
+        return PlacementNew(
+            _expr(item["placement"]),
+            item["class"],
+            tuple(_expr(arg) for arg in item.get("args", ())),
+            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+        )
+    if kind == "placement_array":
+        return PlacementArray(_expr(item["placement"]), _expr(item["array"]))
+    if kind == "field":
+        return FieldAccess(_expr(item["receiver"]), item["field"])
+    if kind == "method":
+        return MethodCall(
+            _expr(item["receiver"]),
+            item["method"],
+            tuple(_expr(arg) for arg in item.get("args", ())),
+            tuple((name, _expr(value)) for name, value in item.get("kwargs", {}).items()),
+            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+        )
+    if kind == "index":
+        return IndexAccess(_expr(item["receiver"]), _expr(item["index"]))
+    if kind == "slice":
+        return SliceExpr(
+            _expr(item["start"]) if "start" in item else None,
+            _expr(item["stop"]) if "stop" in item else None,
+            _expr(item["step"]) if "step" in item else None,
+        )
+    if kind == "ref":
+        return RefOf(_expr(item["target"]), item.get("ref_kind", "ref"), item.get("target_type"))
+    if kind == "deref":
+        return Deref(_expr(item["ref"]))
+    if kind == "unsafe_cast":
+        return UnsafeCast(item["type"], _expr(item["value"]))
+    if kind == "isinstance":
+        return IsInstance(_expr(item["expr"]), item["type"])
+    if kind == "type_of":
+        return TypeOf(_expr(item["expr"]))
+    if kind == "type_literal":
+        return TypeLiteral(item["type"])
+    if kind == "type_is":
+        return TypeIs(_expr(item["expr"]), item["type"])
+    if kind == "hasattr":
+        return HasAttr(_expr(item["expr"]), item["attr"])
+    if kind == "variant_cons":
+        return VariantCons(item["type"], _expr(item["value"]), item.get("selected_index"))
+    raise ValueError(f"unsupported fixture expression: {kind}")
+
+def _pattern(item: Any) -> MatchPattern:
+    if item == "_":
+        return MatchPattern("wildcard")
+    if item == "*_":
+        return MatchPattern("rest")
+    if not isinstance(item, dict):
+        return MatchPattern("literal", literal=_expr(item))
+    kind = item["kind"]
+    if kind == "wildcard":
+        return MatchPattern("wildcard", bind_name=item.get("bind"))
+    if kind == "rest":
+        return MatchPattern("rest", bind_name=item.get("bind"))
+    if kind == "type":
+        return MatchPattern("type", type_name=item["type"], bind_name=item.get("bind"))
+    if kind == "literal":
+        return MatchPattern("literal", literal=_expr(item.get("value")), bind_name=item.get("bind"))
+    if kind == "tuple":
+        return MatchPattern(
+            "tuple",
+            elements=tuple(_pattern(element) for element in item.get("elements", ())),
+            bind_name=item.get("bind"),
+        )
+    if kind == "class":
+        return MatchPattern(
+            "class",
+            type_name=item["type"],
+            elements=tuple(_pattern(element) for element in item.get("elements", ())),
+            fields=tuple((field["name"], _pattern(field["pattern"])) for field in item.get("fields", ())),
+            bind_name=item.get("bind"),
+        )
+    raise ValueError(f"unsupported fixture match pattern: {kind}")
+
+def _param(item: dict[str, Any]) -> FunctionParam:
+    default = _expr(item["default"]) if "default" in item else None
+    return FunctionParam(
+        item["name"],
+        item.get("annotation"),
+        default,
+        is_args=bool(item.get("is_args", False)),
+        is_kwargs=bool(item.get("is_kwargs", False)),
+    )
+
+def _optional_param_index(item: Any, param_names: tuple[str, ...]) -> int | None:
+    return None if item is None else _param_index(item, param_names)
+
+def _param_index(item: Any, param_names: tuple[str, ...]) -> int:
+    if isinstance(item, str):
+        if item in param_names:
+            return param_names.index(item)
+        return int(item)
+    return int(item)
+
+def _return_param_field(item: Any, param_names: tuple[str, ...]) -> tuple[int, str] | None:
+    if item is None:
+        return None
+    if isinstance(item, str):
+        param, field = _delete_param_field(item)
+        return _param_index(param, param_names), field
+    if isinstance(item, dict):
+        param = item.get("param", item.get("param_name"))
+        return _param_index(param, param_names), str(item["field"])
+    param, field = item
+    return _param_index(param, param_names), str(field)
+
+def _field_path(item: Any) -> tuple[str, ...]:
+    if isinstance(item, str):
+        return tuple(part for part in item.split(".") if part)
+    return tuple(str(part) for part in item)
+
+def _delete_param_field(item: str) -> tuple[str, str]:
+    param, path = item.split(".", 1)
+    return param, path
