@@ -1,0 +1,55 @@
+"""VariantFact 的第 1 个有界方法分片。"""
+
+from __future__ import annotations
+
+import typeflow.domain as _domain
+
+__all__: list[str] = []
+
+from typeflow.domain import (
+    Iterable,
+    TypeKey,
+    parse_type,
+)
+
+class _VariantFactPart01:
+    """保留原值对象方法契约的内部实现。"""
+
+    @classmethod
+    def from_types(
+        cls,
+        members: Iterable[TypeKey | str],
+        possible: Iterable[TypeKey | str] | None = None,
+    ) -> "VariantFact":
+        storage_members = tuple(parse_type(member) for member in members)
+        possible_keys = tuple(parse_type(member) for member in (possible or storage_members))
+        possible_indices = frozenset(
+            index
+            for index, member in enumerate(storage_members)
+            if member in possible_keys
+        )
+        return cls(storage_members, possible_indices)
+
+    @property
+    def tag_state(self) -> str:
+        if len(self.possible_indices) == 1:
+            return "known"
+        if self.possible_indices:
+            return "one_of"
+        return "unreachable"
+
+    @property
+    def known_type(self) -> TypeKey | None:
+        if len(self.possible_indices) != 1:
+            return None
+        index = next(iter(self.possible_indices))
+        return self.storage_members[index]
+
+    def join(self, other: "VariantFact") -> "VariantFact | None":
+        if self.storage_members != other.storage_members:
+            return None
+        return _domain.VariantFact(
+            storage_members=self.storage_members,
+            possible_indices=self.possible_indices | other.possible_indices,
+            exact=self.exact and other.exact,
+        )
