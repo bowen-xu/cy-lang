@@ -111,7 +111,7 @@ class _ExceptionLoweringUnwindAnalysis03:
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
                 ):
                     return True
-            if self._stmt_uses_dynamic_exception_abi_call(
+            if self._statement_dynamic_call_effect_summary(
                 nested,
                 clean_callable_names=clean_callable_names,
                 clean_callable_list_names=clean_callable_list_names,
@@ -124,7 +124,7 @@ class _ExceptionLoweringUnwindAnalysis03:
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
                 allow_clean_vref_dispatch=True,
-            ):
+            ).dynamic_call_boundary:
                 return True
             if self._stmt_calls_explicit_exception_abi_function(
                 nested,
@@ -234,7 +234,7 @@ class _ExceptionLoweringUnwindAnalysis03:
                     legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
                 ):
                     return True
-                if self._stmt_uses_dynamic_exception_abi_call(
+                if self._statement_dynamic_call_effect_summary(
                     nested,
                     clean_callable_names=catch_clean_callable_names,
                     clean_callable_list_names=catch_clean_callable_list_names,
@@ -247,7 +247,7 @@ class _ExceptionLoweringUnwindAnalysis03:
                     clean_callable_dict_view_iterator_names=catch_clean_callable_dict_view_iterator_names,
                     legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
                     allow_clean_vref_dispatch=True,
-                ):
+                ).dynamic_call_boundary:
                     return True
                 if self._stmt_calls_explicit_exception_abi_function(
                     nested,

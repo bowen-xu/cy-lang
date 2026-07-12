@@ -178,7 +178,7 @@ class _ExceptionLoweringTryFastPath04:
                     return False
                 continue
             if isinstance(nested, HirReturn):
-                if self._stmt_uses_dynamic_exception_abi_call(
+                if self._statement_dynamic_call_effect_summary(
                     nested,
                     clean_callable_names=clean_callable_names,
                     clean_callable_list_names=clean_callable_list_names,
@@ -191,7 +191,7 @@ class _ExceptionLoweringTryFastPath04:
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
                     allow_clean_vref_dispatch=True,
-                ):
+                ).dynamic_call_boundary:
                     return False
                 continue
             if isinstance(nested, HirTry):
@@ -242,7 +242,7 @@ class _ExceptionLoweringTryFastPath04:
             )
             if CleanupEffect.TEMPORARY in nested_effect.cleanup_effects:
                 return False
-            if self._stmt_uses_dynamic_exception_abi_call(
+            if self._statement_dynamic_call_effect_summary(
                 nested,
                 clean_callable_names=clean_callable_names,
                 clean_callable_list_names=clean_callable_list_names,
@@ -255,7 +255,7 @@ class _ExceptionLoweringTryFastPath04:
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
                 allow_clean_vref_dispatch=True,
-            ):
+            ).dynamic_call_boundary:
                 return False
             self._update_clean_callable_context_from_stmt(
                 nested,

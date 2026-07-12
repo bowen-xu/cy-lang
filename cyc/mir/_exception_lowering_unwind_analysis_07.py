@@ -162,7 +162,7 @@ class _ExceptionLoweringUnwindAnalysis07:
             if self._try_finally_supports_zero_cost_no_unwind_control_flow(stmt, current_func, visiting):
                 return set()
             return self._try_unwind_exception_names_in_zero_cost_context(stmt, current_func, visiting)
-        if self._stmt_uses_dynamic_exception_abi_call(
+        if self._statement_dynamic_call_effect_summary(
             stmt,
             clean_callable_names=clean_callable_names,
             clean_callable_list_names=clean_callable_list_names,
@@ -175,7 +175,7 @@ class _ExceptionLoweringUnwindAnalysis07:
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
             allow_clean_vref_dispatch=True,
-        ):
+        ).dynamic_call_boundary:
             return None
         if self._stmt_calls_explicit_exception_abi_function(
             stmt,

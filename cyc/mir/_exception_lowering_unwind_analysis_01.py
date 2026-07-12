@@ -177,7 +177,7 @@ class _ExceptionLoweringUnwindAnalysis01:
         clean_callable_array_iterator_names = clean_context["clean_callable_array_iterator_names"]
         clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
         legacy_callable_boundary_names = clean_context["legacy_callable_boundary_names"]
-        if self._stmt_uses_dynamic_exception_abi_call(
+        if self._statement_dynamic_call_effect_summary(
             stmt,
             current_func=current_func,
             clean_callable_names=clean_callable_names,
@@ -193,7 +193,7 @@ class _ExceptionLoweringUnwindAnalysis01:
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
             allow_clean_vref_dispatch=True,
-        ):
+        ).dynamic_call_boundary:
             return True
         if self._stmt_calls_explicit_exception_abi_function(
             stmt,

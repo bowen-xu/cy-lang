@@ -10,7 +10,16 @@ from cyc.hir.exception_effects import (
     ExceptionEffectReason,
     PayloadBorrowEffect,
 )
-from cyc.hir.nodes import HirBreak, HirFunction, HirNameRef, HirReturn, HirWhile
+from cyc.hir.nodes import (
+    HirBreak,
+    HirCall,
+    HirExprStmt,
+    HirFuncType,
+    HirFunction,
+    HirNameRef,
+    HirReturn,
+    HirWhile,
+)
 from cyc.mir.lower import MirLowerer
 
 
@@ -136,6 +145,21 @@ class MirExceptionEffectSummaryTests(unittest.TestCase):
         )
         self.assertIn(
             ExceptionEffectReason.PAYLOAD_ESCAPE,
+            summary.reasons,
+        )
+
+    def test_unresolved_call_has_dynamic_boundary_effect(self) -> None:
+        callee = HirNameRef("callback")
+        callee.resolved_type = HirFuncType()
+        statement = HirExprStmt(HirCall(callee, []))
+
+        summary = MirLowerer()._statement_dynamic_call_effect_summary(
+            statement
+        )
+
+        self.assertTrue(summary.dynamic_call_boundary)
+        self.assertIn(
+            ExceptionEffectReason.DYNAMIC_CALL_BOUNDARY,
             summary.reasons,
         )
 

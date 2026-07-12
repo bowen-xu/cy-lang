@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.mir.functions import (
     HirAssign,
     HirFunction,
@@ -134,7 +135,7 @@ class _FunctionLoweringZeroCostSupport07:
                 return True
         return False
 
-    def _stmt_uses_dynamic_exception_abi_call(
+    def _statement_dynamic_call_effect_summary(
         self,
         stmt,
         *,
@@ -152,7 +153,7 @@ class _FunctionLoweringZeroCostSupport07:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
         allow_clean_vref_dispatch: bool = False,
-    ) -> bool:
+    ) -> ExceptionEffectSummary:
         for expr in self._stmt_expressions(stmt):
             if self._expr_uses_dynamic_exception_abi_call(
                 expr,
@@ -171,5 +172,5 @@ class _FunctionLoweringZeroCostSupport07:
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
                 allow_clean_vref_dispatch=allow_clean_vref_dispatch,
             ):
-                return True
-        return False
+                return ExceptionEffectSummary.dynamic_call()
+        return ExceptionEffectSummary.no_effect()

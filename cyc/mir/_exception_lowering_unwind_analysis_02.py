@@ -272,7 +272,10 @@ class _ExceptionLoweringUnwindAnalysis02:
                 continue
             if isinstance(nested, (HirFor, HirWhile, HirFunction)):
                 return False
-            if self._stmt_uses_dynamic_exception_abi_call(nested, allow_clean_vref_dispatch=True):
+            if self._statement_dynamic_call_effect_summary(
+                nested,
+                allow_clean_vref_dispatch=True,
+            ).dynamic_call_boundary:
                 return False
             if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
                 return False

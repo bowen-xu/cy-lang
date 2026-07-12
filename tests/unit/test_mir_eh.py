@@ -1,5 +1,6 @@
 import unittest
 
+from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirAssign,
     HirBinOp,
@@ -2365,8 +2366,8 @@ class MirEHModelTests(unittest.TestCase):
             def _walk_statements_skipping_supported_nested_try(self, body, **kwargs):
                 return [nested_stmt]
 
-            def _stmt_uses_dynamic_exception_abi_call(self, *args, **kwargs):
-                return False
+            def _statement_dynamic_call_effect_summary(self, *args, **kwargs):
+                return ExceptionEffectSummary.no_effect()
 
             def _stmt_calls_explicit_exception_abi_function(self, *args, **kwargs):
                 return False

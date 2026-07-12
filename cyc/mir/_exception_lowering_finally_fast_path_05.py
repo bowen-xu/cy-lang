@@ -130,7 +130,7 @@ class _ExceptionLoweringFinallyFastPath05:
                     saw_return = saw_return or branch_saw
                 continue
             if isinstance(nested, HirFor):
-                if self._stmt_uses_dynamic_exception_abi_call(
+                if self._statement_dynamic_call_effect_summary(
                     nested,
                     current_func=current_func,
                     clean_callable_names=clean_callable_names,
@@ -146,7 +146,7 @@ class _ExceptionLoweringFinallyFastPath05:
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
                     allow_clean_vref_dispatch=True,
-                ):
+                ).dynamic_call_boundary:
                     return False, saw_return
                 if self._stmt_calls_explicit_exception_abi_function(
                     nested,

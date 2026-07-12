@@ -46,7 +46,7 @@ class _FunctionLoweringZeroCostSupport02:
         func: HirFunction,
         clean_context: dict[str, set[str]],
     ) -> bool:
-        if self._stmt_uses_dynamic_exception_abi_call(
+        if self._statement_dynamic_call_effect_summary(
             stmt,
             current_func=func,
             clean_callable_names=clean_context["callable"],
@@ -62,7 +62,7 @@ class _FunctionLoweringZeroCostSupport02:
             clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
             legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
             allow_clean_vref_dispatch=True,
-        ):
+        ).dynamic_call_boundary:
             return False
         return not self._stmt_calls_explicit_exception_abi_function(
             stmt,
