@@ -254,7 +254,4 @@ class _ExpressionLoweringBinaryAndOperatorCalls:
     def _operator_call_may_unwind_in_zero_cost_context(self, resolved_func) -> bool:
         if resolved_func is None:
             return True
-        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
-        if may_unwind is None:
-            return True
-        return may_unwind(resolved_func, set())
+        return self._function_may_unwind_in_zero_cost_context(resolved_func, set())

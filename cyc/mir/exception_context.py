@@ -29,8 +29,7 @@ class ExceptionAbiContextMixin:
         return self._current_function_uses_zero_cost_exception_abi()
 
     def _current_function_uses_zero_cost_call_cleanup(self) -> bool:
-        uses_zero_cost = getattr(self, "_uses_zero_cost_exceptions", None)
-        if not callable(uses_zero_cost) or not uses_zero_cost():
+        if not self._uses_zero_cost_exceptions():
             return False
         return self._current_function_uses_zero_cost_exception_abi()
 
@@ -44,17 +43,15 @@ class ExceptionAbiContextMixin:
         return lowered_name in getattr(self, "_legacy_callable_storage_target_names", set())
 
     def _is_legacy_callable_storage_target(self, func: HirFunction) -> bool:
-        lowered_name_fn = getattr(self, "_lowered_function_name", None)
-        lowered_name = lowered_name_fn(func) if callable(lowered_name_fn) else func.name
+        lowered_name = self._lowered_function_name(func)
         return self._is_legacy_callable_storage_target_name(lowered_name)
 
     def _function_is_unsupported_exception_abi_boundary(self, resolved: object) -> bool:
-        supports_zero_cost = getattr(self, "_function_supports_zero_cost_fast_path", None)
-        if supports_zero_cost is None or not isinstance(resolved, HirFunction):
+        if not isinstance(resolved, HirFunction):
             return False
         if resolved.name == "main":
             return False
-        return not supports_zero_cost(resolved)
+        return not self._function_supports_zero_cost_fast_path(resolved)
 
 
 class CleanVrefInvokeMixin(ExceptionAbiContextMixin):

@@ -26,6 +26,9 @@ class OwnedResultCleanupLowerer(CleanupLoweringMixin):
 
 
 class OwnedResultVariantLowerer(VariantLoweringMixin):
+    def _uses_zero_cost_exceptions(self):
+        return False
+
     def __init__(self):
         self._current_func = MirFunction(
             name="owned_constructor_table_call",

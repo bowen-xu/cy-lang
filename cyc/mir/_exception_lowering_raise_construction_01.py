@@ -199,12 +199,7 @@ class _ExceptionLoweringRaiseConstruction01:
         if not self._uses_zero_cost_exceptions():
             return False
         cleanup_vars = getattr(self, "_cleanup_vars", [])
-        range_has_effect = getattr(self, "_cleanup_range_has_effect", None)
-        has_cleanup = (
-            range_has_effect(0, len(cleanup_vars))
-            if range_has_effect is not None
-            else bool(cleanup_vars)
-        )
+        has_cleanup = self._cleanup_range_has_effect(0, len(cleanup_vars))
         return has_cleanup or self._constructor_cleanup_has_initialized_fields()
 
     def _zero_cost_remaining_cleanup_unwind_label(self, start: int, end: int) -> str | None:
@@ -214,12 +209,7 @@ class _ExceptionLoweringRaiseConstruction01:
             return None
         if end <= start:
             return None
-        range_has_effect = getattr(self, "_cleanup_range_has_effect", None)
-        has_cleanup = (
-            range_has_effect(start, end)
-            if range_has_effect is not None
-            else True
-        )
+        has_cleanup = self._cleanup_range_has_effect(start, end)
         if not has_cleanup:
             return None
 
@@ -251,12 +241,7 @@ class _ExceptionLoweringRaiseConstruction01:
         scope_stack = getattr(self, "_scope_stack", [])
         cleanup_vars = getattr(self, "_cleanup_vars", [])
         start = scope_stack[-1] if scope_stack else 0
-        range_has_effect = getattr(self, "_cleanup_range_has_effect", None)
-        has_cleanup = (
-            range_has_effect(start, len(cleanup_vars))
-            if range_has_effect is not None
-            else len(cleanup_vars) > start
-        )
+        has_cleanup = self._cleanup_range_has_effect(start, len(cleanup_vars))
         if not has_cleanup:
             return parent_unwind_label
 

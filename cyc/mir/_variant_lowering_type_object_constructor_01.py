@@ -143,11 +143,9 @@ class _VariantLoweringTypeObjectConstructor01:
             if index >= len(arg_exprs) or index >= len(expected_arg_types or ()):
                 continue
             expected_type = self._canonical_type(expected_arg_types[index])
-            expr_lowers_to_clean_callable = getattr(self, "_expr_lowers_to_clean_callable", None)
             if (
                 isinstance(expected_type, HirFuncType)
-                and callable(expr_lowers_to_clean_callable)
-                and not expr_lowers_to_clean_callable(arg_exprs[index])
+                and not self._expr_lowers_to_clean_callable(arg_exprs[index])
             ):
                 return False
         for index, arg_type in enumerate(expected_arg_types or ()):
@@ -280,13 +278,12 @@ class _VariantLoweringTypeObjectConstructor01:
         return None
 
     def _interface_type_object_constructor_cases_may_unwind(self, cases) -> bool:
-        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
         for case in cases:
             ctor = case.get("ctor")
             if ctor is None:
                 continue
             if not isinstance(ctor, HirFunction):
                 return True
-            if may_unwind is None or may_unwind(ctor, set()):
+            if self._function_may_unwind_in_zero_cost_context(ctor, set()):
                 return True
         return False

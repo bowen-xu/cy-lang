@@ -54,6 +54,27 @@ _GENERATED_PATHS: Final[frozenset[str]] = frozenset(
         "cyc/grounding/primitive_types.py",
     }
 )
+_SAFETY_CRITICAL_CAPABILITIES: Final[frozenset[str]] = frozenset(
+    {
+        "_assignment_targets_with_resolved_setitem",
+        "_call_has_runtime_kwargs_unpack",
+        "_callable_storage_abi_for_clean_signature",
+        "_canonical_type",
+        "_cleanup_range_has_effect",
+        "_complete_call_args",
+        "_expr_is_legacy_callable_boundary_source",
+        "_expr_lowers_to_clean_callable",
+        "_function_is_unsupported_exception_abi_boundary",
+        "_function_may_unwind_in_zero_cost_context",
+        "_function_supports_zero_cost_fast_path",
+        "_lowered_function_name",
+        "_type_needs_cleanup",
+        "_type_object_constructor_call_needs_owned_arg_cleanup",
+        "_uses_zero_cost_exceptions",
+        "_zero_cost_function_needs_cleanup",
+        "_zero_cost_remaining_cleanup_unwind_label",
+    }
+)
 _SEMANTIC_EXCEPTION_ROOTS: Final[tuple[str, ...]] = (
     "cyc/hir/_overload_resolution.py",
     "cyc/hir/semantic_analysis/",
@@ -235,9 +256,17 @@ class _AdhocContractVisitor(ast.NodeVisitor):
             return
         if not isinstance(attribute, ast.Constant) or not isinstance(attribute.value, str):
             return
-        if not attribute.value.startswith("_") or not isinstance(fallback, ast.Lambda):
+        is_lambda_fallback = isinstance(fallback, ast.Lambda)
+        is_critical_default = (
+            attribute.value in _SAFETY_CRITICAL_CAPABILITIES
+            and isinstance(fallback, ast.Constant)
+            and fallback.value in {None, False}
+        )
+        if not attribute.value.startswith("_") or not (
+            is_lambda_fallback or is_critical_default
+        ):
             return
-        self._record("silent_capability_lambda_fallback", node)
+        self._record("silent_capability_fallback", node)
 
     def _record_mangled_name_parse(self, node: ast.Call) -> None:
         if not isinstance(node.func, ast.Attribute) or node.func.attr not in {

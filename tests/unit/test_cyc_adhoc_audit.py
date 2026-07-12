@@ -26,6 +26,7 @@ class CycAdhocAuditTests(unittest.TestCase):
                 """
 def probe(self, actual_type, expected_type, symbol):
     metadata = getattr(self, "_resolved_imports", None)
+    complete_call_args = getattr(self, "_complete_call_args", None)
     if repr(actual_type) == repr(expected_type):
         return getattr(self, "_type_needs_cleanup", lambda _type: False)(actual_type)
     if symbol.startswith("print__va_"):
@@ -46,7 +47,7 @@ def probe(self, actual_type, expected_type, symbol):
                 "dynamic_hir_metadata_read": 1,
                 "mangled_name_semantic_parse": 1,
                 "repr_type_semantic_decision": 2,
-                "silent_capability_lambda_fallback": 1,
+                "silent_capability_fallback": 2,
             },
             result.rule_counts(),
         )

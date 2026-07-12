@@ -93,11 +93,11 @@ class _ExceptionLoweringPayloadBorrowSafety02:
             if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
         ]
         skip_self = bool(params) and params[0].name == "self" and len(params) == len(raw_args) + 1
-        complete_call_args = getattr(self, "_complete_call_args", None)
-        completed_args = (
-            complete_call_args(target, raw_args, kwargs, skip_self=skip_self)
-            if complete_call_args is not None
-            else raw_args
+        completed_args = self._complete_call_args(
+            target,
+            raw_args,
+            kwargs,
+            skip_self=skip_self,
         )
         if arg in raw_args:
             raw_index = raw_args.index(arg)

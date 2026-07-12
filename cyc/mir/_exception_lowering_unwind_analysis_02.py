@@ -62,12 +62,12 @@ class _ExceptionLoweringUnwindAnalysis02:
             assign_func = getattr(stmt, "_assign_func", None)
             if isinstance(assign_func, HirFunction):
                 targets.append(assign_func)
-            target_walker = getattr(self, "_assignment_targets_with_resolved_setitem", None)
-            if target_walker is not None:
-                for target in target_walker(getattr(stmt, "target", None)):
-                    setitem = getattr(target, "resolved_setitem", None)
-                    if isinstance(setitem, HirFunction):
-                        targets.append(setitem)
+            for target in self._assignment_targets_with_resolved_setitem(
+                getattr(stmt, "target", None)
+            ):
+                setitem = getattr(target, "resolved_setitem", None)
+                if isinstance(setitem, HirFunction):
+                    targets.append(setitem)
         elif isinstance(stmt, HirFor):
             for attr in ("_iterator_iter_func", "_sequence_len_func", "_sequence_getitem_func"):
                 func = getattr(stmt, attr, None)

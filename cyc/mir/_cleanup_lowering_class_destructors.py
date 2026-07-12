@@ -64,20 +64,14 @@ class _CleanupLoweringClassDestructors:
             return False
         if getattr(self, "_emitting_zero_cost_cleanup_landing", False):
             return False
-        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
-        if not callable(may_unwind):
-            return False
-        return bool(may_unwind(dtor_func, set()))
+        return self._function_may_unwind_in_zero_cost_context(dtor_func, set())
 
     def _class_destructor_cleanup_range_unwind_label(self) -> str | None:
         context = getattr(self, "_active_cleanup_range_context", None)
         if context is None or getattr(self, "_emitting_zero_cost_cleanup_landing", False):
             return None
-        cleanup_label = getattr(self, "_zero_cost_remaining_cleanup_unwind_label", None)
-        if not callable(cleanup_label):
-            return None
         start, current_index = context
-        return cleanup_label(start, current_index)
+        return self._zero_cost_remaining_cleanup_unwind_label(start, current_index)
 
     def _class_has_cleanup_effect(self, cls_name: str, visiting: set[str] | None = None) -> bool:
         if self._class_destructor_function_name(cls_name) is not None:
@@ -100,11 +94,7 @@ class _CleanupLoweringClassDestructors:
         return None
 
     def _class_destructor_callee_name(self, dtor_func, cls_name: str) -> str:
-        lowered_name = getattr(self, "_lowered_function_name", None)
-        if lowered_name is not None:
-            return lowered_name(dtor_func)
-        owner = getattr(dtor_func, "_owner_class_name", cls_name)
-        return f"{owner}____del__"
+        return self._lowered_function_name(dtor_func)
 
     def _class_fields_have_cleanup_effect(self, cls_name: str, visiting: set[str] | None = None) -> bool:
         if visiting is None:

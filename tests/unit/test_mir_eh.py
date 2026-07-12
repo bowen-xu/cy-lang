@@ -1904,6 +1904,9 @@ class MirEHModelTests(unittest.TestCase):
             def _emit_call_or_invoke(self, **kwargs):
                 return False
 
+            def _expr_is_legacy_callable_boundary_source(self, expr):
+                return False
+
             def _call_may_unwind_for_function_cleanup(self, resolved_func):
                 return False
 
@@ -2129,6 +2132,9 @@ class MirEHModelTests(unittest.TestCase):
                 return False
 
             def _emit_call_or_invoke(self, **kwargs):
+                return False
+
+            def _expr_is_legacy_callable_boundary_source(self, expr):
                 return False
 
             def _call_may_unwind_for_function_cleanup(self, resolved_func):
@@ -3365,6 +3371,9 @@ class MirEHModelTests(unittest.TestCase):
             def _emit_call_or_invoke(self, **kwargs):
                 return False
 
+            def _uses_zero_cost_exceptions(self):
+                return False
+
             def _call_may_unwind_for_function_cleanup(self, method):
                 return False
 
@@ -3399,6 +3408,9 @@ class MirEHModelTests(unittest.TestCase):
                 return [MirVar("%callback")]
 
             def _emit_call_or_invoke(self, **kwargs):
+                return False
+
+            def _uses_zero_cost_exceptions(self):
                 return False
 
             def _call_may_unwind_for_function_cleanup(self, method):
@@ -3521,11 +3533,17 @@ class MirEHModelTests(unittest.TestCase):
             def _canonical_type(self, typ):
                 return typ
 
+            def _complete_call_args(self, func, args, kwargs):
+                return list(args)
+
             def _type_contains_runtime_callable_storage(self, typ):
                 return isinstance(typ, HirFuncType)
 
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
+
+            def _function_may_unwind_in_zero_cost_context(self, func, visiting):
+                return False
 
             def _active_zero_cost_unwind_label(self):
                 return None
@@ -3569,6 +3587,9 @@ class MirEHModelTests(unittest.TestCase):
             def _canonical_type(self, typ):
                 return typ
 
+            def _complete_call_args(self, func, args, kwargs):
+                return list(args)
+
             def _tuple_type_callable_abis_for_clean_signature(self, typ):
                 if isinstance(typ, HirTupleType):
                     return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
@@ -3583,6 +3604,9 @@ class MirEHModelTests(unittest.TestCase):
 
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
+
+            def _function_may_unwind_in_zero_cost_context(self, func, visiting):
+                return False
 
             def _active_zero_cost_unwind_label(self):
                 return None
@@ -3630,6 +3654,9 @@ class MirEHModelTests(unittest.TestCase):
             def _canonical_type(self, typ):
                 return typ
 
+            def _complete_call_args(self, func, args, kwargs):
+                return list(args)
+
             def _tuple_type_callable_abis_for_clean_signature(self, typ):
                 if isinstance(typ, HirTupleType):
                     return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
@@ -3644,6 +3671,9 @@ class MirEHModelTests(unittest.TestCase):
 
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
+
+            def _function_may_unwind_in_zero_cost_context(self, func, visiting):
+                return False
 
             def _active_zero_cost_unwind_label(self):
                 return None
@@ -3813,6 +3843,9 @@ class MirEHModelTests(unittest.TestCase):
             def _canonical_type(self, typ):
                 return typ
 
+            def _complete_call_args(self, func, args, kwargs):
+                return list(args)
+
             def _type_contains_runtime_callable_storage(self, typ):
                 return False
 
@@ -3857,6 +3890,9 @@ class MirEHModelTests(unittest.TestCase):
         class Lowerer(VariantLoweringMixin):
             def _canonical_type(self, typ):
                 return typ
+
+            def _expr_lowers_to_clean_callable(self, expr):
+                return True
 
             def _interface_type_object_constructor_table_args(self, expr, cases):
                 return [callback], (callable_type,)
@@ -4204,6 +4240,9 @@ class MirEHModelTests(unittest.TestCase):
 
     def test_call_or_invoke_uses_active_zero_cost_unwind_label(self):
         class Lowerer(ExceptionLoweringMixin, CallExpressionLoweringMixin):
+            def _cleanup_range_has_effect(self, start, end):
+                return False
+
             def _uses_zero_cost_exceptions(self):
                 return True
 
@@ -4229,6 +4268,9 @@ class MirEHModelTests(unittest.TestCase):
 
     def test_call_or_invoke_uses_active_zero_cost_region_object(self):
         class Lowerer(ExceptionLoweringMixin, CallExpressionLoweringMixin):
+            def _cleanup_range_has_effect(self, start, end):
+                return False
+
             def _uses_zero_cost_exceptions(self):
                 return True
 

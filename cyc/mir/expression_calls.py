@@ -198,8 +198,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         return v, expr.resolved_type
 
     def _runtime_callable_expr_is_legacy_boundary_source(self, expr) -> bool:
-        source_checker = getattr(self, "_expr_is_legacy_callable_boundary_source", None)
-        return bool(source_checker is not None and source_checker(expr))
+        return self._expr_is_legacy_callable_boundary_source(expr)
 
     def _materialize_owned_call_args(
         self,

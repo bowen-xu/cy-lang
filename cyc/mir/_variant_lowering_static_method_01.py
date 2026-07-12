@@ -101,11 +101,10 @@ class _VariantLoweringStaticMethod01:
         clean_callable_param_indices = self._type_object_static_clean_callable_param_indices(requirement, cases)
         if clean_callable_param_indices is None:
             return False
-        complete_call_args = getattr(self, "_complete_call_args", None)
-        method_args = (
-            complete_call_args(requirement, list(expr.args), expr.kwargs)
-            if callable(complete_call_args)
-            else list(expr.args)
+        method_args = self._complete_call_args(
+            requirement,
+            list(expr.args),
+            expr.kwargs,
         )
         for index in clean_callable_param_indices:
             if index >= len(method_args):
@@ -224,20 +223,16 @@ class _VariantLoweringStaticMethod01:
         return result, result_type
 
     def _type_object_static_call_args_may_need_owned_cleanup(self, requirement: HirFunction | None) -> bool:
-        type_needs_cleanup = getattr(self, "_type_needs_cleanup", None)
-        if type_needs_cleanup is None:
-            return False
         return any(
-            type_needs_cleanup(self._param_declared_type(param))
+            self._type_needs_cleanup(self._param_declared_type(param))
             for param in getattr(requirement, "params", []) or []
         )
 
     def _type_object_static_cases_may_unwind(self, cases) -> bool:
-        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
         for _actual_type, method in cases:
             if not isinstance(method, HirFunction):
                 return True
-            if may_unwind is None or may_unwind(method, set()):
+            if self._function_may_unwind_in_zero_cost_context(method, set()):
                 return True
         return False
 

@@ -163,10 +163,7 @@ class _VariantLoweringTypeObjectConstructor02:
         return self._current_function_uses_zero_cost_call_cleanup()
 
     def _type_object_constructor_args_may_need_owned_cleanup(self, arg_types) -> bool:
-        type_needs_cleanup = getattr(self, "_type_needs_cleanup", None)
-        if type_needs_cleanup is None:
-            return False
-        return any(type_needs_cleanup(arg_type) for arg_type in arg_types or ())
+        return any(self._type_needs_cleanup(arg_type) for arg_type in arg_types or ())
 
     def _emit_interface_type_object_constructor_dispatch(self, type_object_value: MirVar, cases, case_blocks, trap_block, table_symbol: str | None = None) -> None:
         if table_symbol is not None:
