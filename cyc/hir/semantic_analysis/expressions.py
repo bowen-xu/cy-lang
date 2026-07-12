@@ -60,7 +60,19 @@ from cyc.mir.exception_abi import is_exception_record_type
 class ExpressionInferenceMixin:
     """Infer types for HIR expressions and expression-local helper forms."""
 
+    def _check_name_ref_definite_assignment(self, expr: HirExpression) -> None:
+        if not isinstance(expr, HirNameRef):
+            return
+        declaration = expr.resolved_def
+        if not isinstance(declaration, HirVarDecl) or getattr(declaration, "is_global", False):
+            return
+        if expr.name not in self._assigned:
+            raise self._type_error_cls(f"Variable used before assignment: {expr.name}")
+
     def _infer_expr(self, expr: HirExpression):
+        # resolved_type 是跨 flow 分支复用的类型缓存，不能绕过当前路径的
+        # definite-assignment 检查；同一个 NameRef 可能已在另一条路径推导过。
+        self._check_name_ref_definite_assignment(expr)
         narrowed_type = self._match_narrowed_expr_type(expr)
         if narrowed_type is not None:
             expr.resolved_type = narrowed_type
@@ -74,8 +86,6 @@ class ExpressionInferenceMixin:
             if generic_type_object is not None:
                 expr.resolved_type = HirTypeObjectType(inner=generic_type_object)
             elif expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
-                if not getattr(expr.resolved_def, "is_global", False) and expr.name not in self._assigned:
-                    raise self._type_error_cls(f"Variable used before assignment: {expr.name}")
                 expr.resolved_type = expr.resolved_def.resolved_type
                 if expr.resolved_type is None:
                     expr.resolved_type = self._redefined_var_type(expr.resolved_def)
