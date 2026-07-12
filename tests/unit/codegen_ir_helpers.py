@@ -135,7 +135,7 @@ class LLVMLiteIRModuleProviderMixin(IRBackendModuleProvider):
     def module_ir(self, module) -> str:
         ir = str(module)
         for function_name, personality in self._test_personalities.get(
-            id(module),
+            module,
             {},
         ).items():
             ir = _inject_test_personality(ir, function_name, personality)
@@ -167,7 +167,7 @@ class LLVMLiteIRModuleProviderMixin(IRBackendModuleProvider):
 
     def function_set_personality(self, function, personality) -> bool:
         function.attributes.personality = personality
-        self._test_personalities.setdefault(id(function.module), {})[
+        self._test_personalities.setdefault(function.module, {})[
             function.name
         ] = personality.name
         # Provider 对 module_ir 的输出契约包含该 metadata。
@@ -394,7 +394,7 @@ class LLVMLiteIRBackendProvider(
     """
 
     def __init__(self) -> None:
-        self._test_personalities: dict[int, dict[str, str]] = {}
+        self._test_personalities: dict[object, dict[str, str]] = {}
 
     def cache_key(self) -> str:
         return "llvmlite-ir-provider"
