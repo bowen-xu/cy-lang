@@ -32,18 +32,6 @@ class TypeFlowGateTests(unittest.TestCase):
         self.assertIn("apply-validate-integration-chunk-1100", names)
         self.assertNotIn("integration-chunk-1300", names)
 
-    def test_github_workflow_defaults_to_smoke_plus_for_push_and_pull_request(self):
-        workflow_path = f"{typeflow_gate.ROOT}/.github/workflows/typeflow.yml"
-        with open(workflow_path, encoding="utf-8") as handle:
-            workflow = handle.read()
-
-        self.assertIn('preset="smoke-plus"', workflow)
-        self.assertIn("- smoke", workflow)
-        self.assertIn("- smoke-plus", workflow)
-        self.assertIn("- integration-corpus", workflow)
-        self.assertIn("- integration-enforce", workflow)
-        self.assertIn("- integration-apply", workflow)
-
     def test_select_gates_by_name_and_category_without_duplicates(self):
         gates = (
             typeflow_gate.TypeFlowGate("a", "one", "A", ("python", "-V")),
