@@ -338,4 +338,7 @@ class _ExceptionLoweringUnwindAnalysis06:
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
-        return self._summary_from_thrown_names(thrown_names)
+        return self._with_control_flow_effects(
+            self._summary_from_thrown_names(thrown_names),
+            self._control_flow_exception_effect_summary(stmt.body),
+        )

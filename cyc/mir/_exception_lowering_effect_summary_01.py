@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.exception_effect_analysis import HirExceptionEffectAnalyzer
 from cyc.hir.exception_effects import (
     ExceptionEffectReason,
     ExceptionEffectSummary,
@@ -33,6 +34,10 @@ class _ExceptionLoweringEffectSummary01:
         summary = self._summary_from_unwind_oracles(
             may_unwind=legacy_may_unwind,
             thrown_names=None,
+        )
+        summary = self._with_control_flow_effects(
+            summary,
+            self._control_flow_exception_effect_summary(function.body),
         )
         if self._function_is_unsupported_exception_abi_boundary(function):
             summary = self._with_effect_reason(
@@ -116,6 +121,47 @@ class _ExceptionLoweringEffectSummary01:
         if summary.thrown_types.includes_unknown:
             return None
         return set(summary.thrown_types.known)
+
+    def _control_flow_exception_effect_summary(
+        self,
+        body: list[object],
+    ) -> ExceptionEffectSummary:
+        cache = self._control_flow_effect_summary_cache
+        cached = cache.get(id(body))
+        if cached is not None:
+            return cached
+        summary = HirExceptionEffectAnalyzer().analyze_body(body)
+        cache[id(body)] = summary
+        return summary
+
+    def _with_control_flow_effects(
+        self,
+        summary: ExceptionEffectSummary,
+        control_flow: ExceptionEffectSummary,
+    ) -> ExceptionEffectSummary:
+        unknown_nodes = summary.unknown_node_types.union(
+            control_flow.unknown_node_types
+        )
+        thrown_types = summary.thrown_types
+        reasons = summary.reasons
+        if unknown_nodes:
+            thrown_types = thrown_types.union(ExceptionTypeSet.unknown())
+            reasons = reasons.union(
+                {
+                    ExceptionEffectReason.UNKNOWN_HIR_NODE,
+                    ExceptionEffectReason.UNKNOWN_THROWN_TYPE,
+                }
+            )
+        return ExceptionEffectSummary(
+            may_unwind=summary.may_unwind or bool(unknown_nodes),
+            thrown_types=thrown_types,
+            catch_exit_effects=control_flow.catch_exit_effects,
+            cleanup_effects=summary.cleanup_effects,
+            payload_borrow_effects=summary.payload_borrow_effects,
+            dynamic_call_boundary=summary.dynamic_call_boundary,
+            reasons=reasons,
+            unknown_node_types=unknown_nodes,
+        )
 
     def _with_effect_reason(
         self,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.exception_effects import CatchExitEffect
 from cyc.mir.exceptions import (
     HirBreak,
     HirCall,
@@ -65,7 +66,12 @@ class _ExceptionLoweringFinallyFastPath06:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> tuple[bool, bool]:
-        saw_loop_exit = False
+        body_effect = self._control_flow_exception_effect_summary(body)
+        saw_loop_exit = bool(
+            body_effect.catch_exit_effects.intersection(
+                {CatchExitEffect.BREAK, CatchExitEffect.CONTINUE}
+            )
+        )
         clean_context = self._normalized_clean_callable_context(
             current_func,
             clean_callable_names=clean_callable_names,

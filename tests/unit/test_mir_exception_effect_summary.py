@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from cyc.hir.exception_effects import ExceptionEffectReason
-from cyc.hir.nodes import HirFunction
+from cyc.hir.exception_effects import CatchExitEffect, ExceptionEffectReason
+from cyc.hir.nodes import HirBreak, HirFunction, HirNameRef, HirReturn, HirWhile
 from cyc.mir.lower import MirLowerer
 
 
@@ -81,6 +81,22 @@ class MirExceptionEffectSummaryTests(unittest.TestCase):
 
         self.assertTrue(summary.thrown_types.includes_unknown)
         self.assertIsNone(lowerer._legacy_thrown_names_from_summary(summary))
+
+    def test_function_summary_uses_structural_control_flow_effects(self) -> None:
+        function = HirFunction(
+            "control_flow",
+            body=[
+                HirWhile(HirNameRef("condition"), [HirBreak()]),
+                HirReturn(),
+            ],
+        )
+
+        summary = MirLowerer()._function_exception_effect_summary(function)
+
+        self.assertEqual(
+            frozenset({CatchExitEffect.RETURN}),
+            summary.catch_exit_effects,
+        )
 
 
 if __name__ == "__main__":

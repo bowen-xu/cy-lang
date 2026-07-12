@@ -164,3 +164,4 @@ class MirLowerer(
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
         self._exception_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}
+        self._control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}
