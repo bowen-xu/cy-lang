@@ -10,16 +10,23 @@ from __future__ import annotations
 
 import os
 import re
-import tempfile
+
+from cyc._support_artifacts import (
+    _compile_to_exe as _artifact_compile_to_exe,
+    _compile_to_shared_library as _artifact_compile_to_shared_library,
+    _compile_to_object as _artifact_compile_to_object,
+    _compile_to_static_archive as _artifact_compile_to_static_archive,
+    _emit_object as _artifact_emit_object,
+)
 
 from cyc.build_backend import (
-    create_static_archive_in_process,
+    create_static_archive_in_process as create_static_archive_in_process,
     link_executable_in_process,
     link_shared_library_in_process,
-    require_in_process_linker,
-    require_in_process_shared_library_linker,
+    require_in_process_linker as require_in_process_linker,
+    require_in_process_shared_library_linker as require_in_process_shared_library_linker,
 )
-from cyc.compiler import compile_file
+from cyc.compiler import compile_file as compile_file
 from cyc import legacy_llvm_backend
 from cyc.interface_abi import (
     collect_interface_abi_manifests,
@@ -38,6 +45,13 @@ from cyc.support_runtime_policy import (
     validate_native_runtime_symbols,
     validate_native_runtime_symbol_table,
 )
+
+__all__: list[str] = [
+    "compile_to_exe", "compile_to_object", "compile_to_shared_library", "compile_to_static_archive",
+    "emit_object", "execute_linked_ir", "init_llvm", "ir_needs_native_eh_execution",
+    "ir_needs_zero_cost_eh_execution", "jit_execute", "link_exe", "link_shared_library",
+    "link_support_into_module", "reset_jit_state",
+]
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -342,46 +356,20 @@ def compile_to_exe(
     linker_capability=None,
     profiler=None,
 ) -> str:
-    profiler = profiler or NULL_COMPILER_PROFILER
-    normalized_opt_level = parse_optimization_level(opt_level)
-    if linker_capability is None:
-        linker_capability = require_in_process_linker(profiler=profiler, context="cy build executable generation")
-    elif not getattr(linker_capability, "available", False):
-        raise RuntimeError(f"cy build executable generation requires in-process executable linking: {linker_capability.message}")
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
-    for path in dependency_objects:
-        if not os.path.exists(path):
-            raise RuntimeError(f"dependency object file not found: {path}")
-    ir_str = main_ir
-    if ir_str is None:
-        ir_str = compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
-    linked_ir = link_support_into_module(
-        ir_str,
+    return _artifact_compile_to_exe(
+        filepath,
+        output,
+        main_ir=main_ir,
         dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=_interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
-        ),
+        interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+        linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
         interface_abi_ir_modules=interface_abi_ir_modules,
-        opt_level=normalized_opt_level,
+        dependency_object_paths=dependency_object_paths,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        linker_capability=linker_capability,
         profiler=profiler,
     )
-
-    exe_file = os.path.abspath(output or filepath.replace(".cy", ""))
-    exe_parent = os.path.dirname(exe_file) or "."
-    os.makedirs(exe_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".build-exe-", dir=exe_parent) as tmpdir:
-        obj_file = os.path.join(tmpdir, os.path.basename(exe_file) + ".o")
-        with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
-            emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
-        with profiler.stage("build.link_exe", output=exe_file):
-            link_exe(obj_file, exe_file, extra_objects=list(dependency_objects), profiler=profiler)
-    return exe_file
 
 
 def compile_to_shared_library(
@@ -400,58 +388,20 @@ def compile_to_shared_library(
     profiler=None,
 ) -> str:
     """Compile a Cy module to a shared library without invoking external tools."""
-
-    profiler = profiler or NULL_COMPILER_PROFILER
-    normalized_opt_level = parse_optimization_level(opt_level)
-    if linker_capability is None:
-        linker_capability = require_in_process_shared_library_linker(
-            profiler=profiler,
-            context="cy build shared-library generation",
-        )
-    elif not getattr(linker_capability, "available", False):
-        raise RuntimeError(
-            "cy build shared-library generation requires in-process shared-library linking: "
-            f"{linker_capability.message}"
-        )
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
-    for path in dependency_objects:
-        if not os.path.exists(path):
-            raise RuntimeError(f"dependency object file not found: {path}")
-    ir_str = main_ir
-    if ir_str is None:
-        ir_str = compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
-    linked_ir = link_support_into_module(
-        ir_str,
+    return _artifact_compile_to_shared_library(
+        filepath,
+        output,
+        main_ir=main_ir,
         dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=_interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
-        ),
+        interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+        linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
         interface_abi_ir_modules=interface_abi_ir_modules,
-        opt_level=normalized_opt_level,
+        dependency_object_paths=dependency_object_paths,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        linker_capability=linker_capability,
         profiler=profiler,
     )
-
-    shared_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".so")
-    shared_parent = os.path.dirname(shared_file) or "."
-    os.makedirs(shared_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".build-shared-", dir=shared_parent) as tmpdir:
-        obj_file = os.path.join(tmpdir, os.path.basename(shared_file) + ".o")
-        with profiler.stage("build.emit_object", output=obj_file, opt_level=normalized_opt_level):
-            emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
-        with profiler.stage("build.link_shared_library", output=shared_file):
-            link_shared_library(
-                obj_file,
-                shared_file,
-                extra_objects=list(dependency_objects),
-                profiler=profiler,
-            )
-    return shared_file
 
 
 def compile_to_object(
@@ -468,32 +418,18 @@ def compile_to_object(
     profiler=None,
 ) -> str:
     """Compile a Cy module to a native object without invoking external tools."""
-
-    profiler = profiler or NULL_COMPILER_PROFILER
-    normalized_opt_level = parse_optimization_level(opt_level)
-    ir_str = main_ir
-    if ir_str is None:
-        ir_str = compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
-    linked_ir = link_support_into_module(
-        ir_str,
+    return _artifact_compile_to_object(
+        filepath,
+        output,
+        main_ir=main_ir,
         dependency_ir_modules=dependency_ir_modules,
-        interface_abi_materialization_ir_modules=_interface_abi_materialization_inputs(
-            interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-            linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
-        ),
+        interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+        linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
         interface_abi_ir_modules=interface_abi_ir_modules,
-        opt_level=normalized_opt_level,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
         profiler=profiler,
     )
-    object_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".o")
-    with profiler.stage("build.emit_object", output=object_file, opt_level=normalized_opt_level):
-        emit_object(linked_ir, object_file, opt_level=normalized_opt_level)
-    return object_file
 
 
 def compile_to_static_archive(
@@ -511,55 +447,27 @@ def compile_to_static_archive(
     profiler=None,
 ) -> str:
     """Compile a Cy module and dependency objects into a static archive."""
-
-    profiler = profiler or NULL_COMPILER_PROFILER
-    normalized_opt_level = parse_optimization_level(opt_level)
-    dependency_objects = tuple(os.path.abspath(path) for path in (dependency_object_paths or ()))
-    for path in dependency_objects:
-        if not os.path.exists(path):
-            raise RuntimeError(f"dependency object file not found: {path}")
-
-    archive_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".a")
-    archive_parent = os.path.dirname(archive_file) or "."
-    os.makedirs(archive_parent, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".build-archive-", dir=archive_parent) as tmpdir:
-        object_file = os.path.join(tmpdir, os.path.splitext(os.path.basename(filepath))[0] + ".o")
-        compile_to_object(
-            filepath,
-            object_file,
-            main_ir=main_ir,
-            dependency_ir_modules=dependency_ir_modules,
-            interface_abi_materialization_ir_modules=_interface_abi_materialization_inputs(
-                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-                linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
-            ),
-            interface_abi_ir_modules=interface_abi_ir_modules,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
-        with profiler.stage("build.create_static_archive", output=archive_file):
-            create_static_archive_in_process(
-                archive_file,
-                (object_file, *dependency_objects),
-                profiler=profiler,
-            )
-    return archive_file
+    return _artifact_compile_to_static_archive(
+        filepath,
+        output,
+        main_ir=main_ir,
+        dependency_ir_modules=dependency_ir_modules,
+        interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+        linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
+        interface_abi_ir_modules=interface_abi_ir_modules,
+        dependency_object_paths=dependency_object_paths,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        profiler=profiler,
+    )
 
 
 def emit_object(ir_str: str, output_path: str, *, opt_level: str | int | None = 0) -> None:
-    normalized_opt_level = parse_optimization_level(opt_level)
-    lljit = load_lljit()
-    try:
-        lljit.emit_object_file(
-            ir_str,
-            output_path,
-            opt_level=normalized_opt_level,
-            module_name=os.path.basename(output_path) or "<cy-object>",
-        )
-        return
-    except Exception as exc:
-        raise RuntimeError("native LLJIT object emission failed") from exc
+    return _artifact_emit_object(
+        ir_str,
+        output_path,
+        opt_level=opt_level,
+    )
 
 
 def link_exe(
