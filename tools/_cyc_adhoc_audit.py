@@ -1,0 +1,410 @@
+"""Cy 编译器 ad hoc 契约的 AST 库存与 baseline 校验。"""
+
+from __future__ import annotations
+
+import ast
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Final, Iterable, Iterator, Mapping
+
+__all__: list[str] = [
+    "AdhocAuditBaseline",
+    "AdhocAuditFinding",
+    "AdhocAuditResult",
+    "audit_cyc_adhoc_contracts",
+    "baseline_from_json",
+]
+
+
+_TYPE_IDENTITY_HINTS: Final[tuple[str, ...]] = (
+    "actual",
+    "annotation",
+    "binding",
+    "declared",
+    "expected",
+    "func_type",
+    "hir_type",
+    "inferred",
+    "member",
+    "required",
+    "target_type",
+    "type",
+    "typ",
+)
+_DYNAMIC_HIR_METADATA: Final[frozenset[str]] = frozenset(
+    {
+        "_builtin_module",
+        "_call_fallback",
+        "_class_member_order",
+        "_imported_dependency",
+        "_module_order",
+        "_origin_module_name",
+        "_resolved_import_modules",
+        "_resolved_imports",
+        "_resolved_modules",
+        "_typeflow_report_modules",
+        "_typeflow_return_bootstrap_result",
+        "_variant_method_cases",
+    }
+)
+_GENERATED_PATHS: Final[frozenset[str]] = frozenset(
+    {
+        "cyc/codegen/unicode_grapheme_data.py",
+        "cyc/grounding/primitive_types.py",
+    }
+)
+_SEMANTIC_EXCEPTION_ROOTS: Final[tuple[str, ...]] = (
+    "cyc/hir/_overload_resolution.py",
+    "cyc/hir/semantic_analysis/",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class AdhocAuditFinding:
+    """一项可定位、可分类的 ad hoc 契约库存。"""
+
+    rule: str
+    path: str
+    line: int
+    scope: str
+    snippet: str
+
+    def as_json(self) -> dict[str, object]:
+        """返回稳定的 JSON 表示。"""
+
+        return {
+            "rule": self.rule,
+            "path": self.path,
+            "line": self.line,
+            "scope": self.scope,
+            "snippet": self.snippet,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class AdhocAuditBaseline:
+    """按 rule/path 保存的允许库存上限。"""
+
+    schema_version: int
+    reasons: Mapping[str, str]
+    path_counts: Mapping[str, Mapping[str, int]]
+
+
+@dataclass(frozen=True, slots=True)
+class AdhocAuditResult:
+    """库存扫描结果及相对 baseline 的新增项。"""
+
+    findings: tuple[AdhocAuditFinding, ...]
+    violations: tuple[str, ...]
+    resolved_counts: Mapping[str, int]
+
+    @property
+    def passed(self) -> bool:
+        """返回当前库存是否未超过 baseline。"""
+
+        return not self.violations
+
+    def rule_counts(self) -> dict[str, int]:
+        """汇总每条规则的当前数量。"""
+
+        return dict(sorted(Counter(item.rule for item in self.findings).items()))
+
+    def path_counts(self) -> dict[str, dict[str, int]]:
+        """按规则和文件汇总当前数量。"""
+
+        grouped: dict[str, Counter[str]] = defaultdict(Counter)
+        for finding in self.findings:
+            grouped[finding.rule][finding.path] += 1
+        return {
+            rule: dict(sorted(counts.items()))
+            for rule, counts in sorted(grouped.items())
+        }
+
+
+class _AdhocContractVisitor(ast.NodeVisitor):
+    """在单个 Python 模块中识别计划列出的脆弱契约。"""
+
+    def __init__(self, *, path: str, source: str) -> None:
+        self._path = path
+        self._source = source
+        self._parents: dict[ast.AST, ast.AST] = {}
+        self._scope: list[str] = ["<module>"]
+        self.findings: list[AdhocAuditFinding] = []
+
+    def scan(self, tree: ast.AST) -> tuple[AdhocAuditFinding, ...]:
+        """建立 parent 关系后扫描语法树。"""
+
+        for parent in ast.walk(tree):
+            for child in ast.iter_child_nodes(parent):
+                self._parents[child] = parent
+        self.visit(tree)
+        return tuple(self.findings)
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self._scope.append(node.name)
+        self.generic_visit(node)
+        self._scope.pop()
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._record_known_special_case(node)
+        self._scope.append(node.name)
+        self.generic_visit(node)
+        self._scope.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._scope.append(node.name)
+        self.generic_visit(node)
+        self._scope.pop()
+
+    def visit_Call(self, node: ast.Call) -> None:
+        self._record_repr_contract(node)
+        self._record_llvm_type_string_contract(node)
+        self._record_dynamic_metadata_lookup(node)
+        self._record_capability_fallback(node)
+        self._record_mangled_name_parse(node)
+        self._record_native_error_text(node)
+        self.generic_visit(node)
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        if node.attr in _DYNAMIC_HIR_METADATA and isinstance(node.ctx, ast.Load):
+            self._record("dynamic_hir_metadata_read", node)
+        self.generic_visit(node)
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        for target in node.targets:
+            self._record_metadata_target(target, node)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        self._record_metadata_target(node.target, node)
+        self.generic_visit(node)
+
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        if self._is_semantic_exception_path() and _exception_name(node.type) == "Exception":
+            self._record("broad_semantic_exception", node)
+        self.generic_visit(node)
+
+    def _record_repr_contract(self, node: ast.Call) -> None:
+        if not _is_name_call(node, "repr") or not node.args:
+            return
+        argument_text = ast.unparse(node.args[0]).lower()
+        if not any(hint in argument_text for hint in _TYPE_IDENTITY_HINTS):
+            return
+        ancestors = tuple(self._ancestors(node, limit=4))
+        if any(isinstance(ancestor, ast.Compare) for ancestor in ancestors):
+            rule = "repr_type_semantic_decision"
+        elif any(_is_named_call(ancestor, {"abi_identity_hash", "hash"}) for ancestor in ancestors):
+            rule = "repr_type_abi_identity"
+        else:
+            rule = "repr_type_diagnostic_or_key"
+        self._record(rule, node)
+
+    def _record_llvm_type_string_contract(self, node: ast.Call) -> None:
+        if not _is_name_call(node, "str") or not node.args:
+            return
+        argument_text = ast.unparse(node.args[0]).lower()
+        if "llvm" not in argument_text or "type" not in argument_text:
+            return
+        ancestors = tuple(self._ancestors(node, limit=4))
+        rule = (
+            "str_llvm_type_semantic_decision"
+            if any(isinstance(ancestor, ast.Compare) for ancestor in ancestors)
+            else "str_llvm_type_diagnostic_or_key"
+        )
+        self._record(rule, node)
+
+    def _record_dynamic_metadata_lookup(self, node: ast.Call) -> None:
+        if not (_is_name_call(node, "getattr") or _is_name_call(node, "hasattr")):
+            return
+        if len(node.args) < 2:
+            return
+        attribute = node.args[1]
+        if (
+            isinstance(attribute, ast.Constant)
+            and isinstance(attribute.value, str)
+            and attribute.value in _DYNAMIC_HIR_METADATA
+        ):
+            self._record("dynamic_hir_metadata_read", node)
+
+    def _record_capability_fallback(self, node: ast.Call) -> None:
+        if not _is_name_call(node, "getattr") or len(node.args) < 3:
+            return
+        receiver, attribute, fallback = node.args[:3]
+        if not isinstance(receiver, ast.Name) or receiver.id != "self":
+            return
+        if not isinstance(attribute, ast.Constant) or not isinstance(attribute.value, str):
+            return
+        if not attribute.value.startswith("_") or not isinstance(fallback, ast.Lambda):
+            return
+        self._record("silent_capability_lambda_fallback", node)
+
+    def _record_mangled_name_parse(self, node: ast.Call) -> None:
+        if not isinstance(node.func, ast.Attribute) or node.func.attr not in {
+            "startswith",
+            "endswith",
+        }:
+            return
+        if not node.args:
+            return
+        argument = ast.unparse(node.args[0])
+        if "__" not in argument and "print__va_" not in argument:
+            return
+        self._record("mangled_name_semantic_parse", node)
+
+    def _record_native_error_text(self, node: ast.Call) -> None:
+        if self._path != "cyc/codegen/native_ir_provider.py":
+            return
+        if not _is_name_call(node, "str") or not node.args:
+            return
+        parent = self._parents.get(node)
+        if isinstance(parent, ast.Compare) and any(
+            isinstance(comparator, ast.Constant) and isinstance(comparator.value, str)
+            for comparator in (parent.left, *parent.comparators)
+        ):
+            self._record("native_error_message_parse", parent)
+
+    def _record_metadata_target(self, target: ast.AST, owner: ast.AST) -> None:
+        for child in ast.walk(target):
+            if isinstance(child, ast.Attribute) and child.attr in _DYNAMIC_HIR_METADATA:
+                self._record("dynamic_hir_metadata_write", owner)
+
+    def _record_known_special_case(self, node: ast.FunctionDef) -> None:
+        if (
+            self._path == "cyc/hir/canonicalize.py"
+            and node.name == "_try_rewrite_identity_base_cases"
+        ):
+            self._record("benchmark_shape_canonicalization", node)
+        if self._path == "cyc/codegen/eh.py" and node.name == "_inject_function_personality":
+            self._record("llvm_text_personality_fallback", node)
+
+    def _record(self, rule: str, node: ast.AST) -> None:
+        snippet = ast.get_source_segment(self._source, node) or ast.unparse(node)
+        self.findings.append(
+            AdhocAuditFinding(
+                rule=rule,
+                path=self._path,
+                line=getattr(node, "lineno", 1),
+                scope=".".join(self._scope),
+                snippet=" ".join(snippet.split())[:240],
+            )
+        )
+
+    def _ancestors(self, node: ast.AST, *, limit: int) -> Iterator[ast.AST]:
+        current = node
+        for _ in range(limit):
+            parent = self._parents.get(current)
+            if parent is None:
+                return
+            yield parent
+            current = parent
+
+    def _is_semantic_exception_path(self) -> bool:
+        return any(
+            self._path == root or self._path.startswith(root)
+            for root in _SEMANTIC_EXCEPTION_ROOTS
+        )
+
+
+def audit_cyc_adhoc_contracts(
+    root: Path,
+    *,
+    baseline: AdhocAuditBaseline | None = None,
+) -> AdhocAuditResult:
+    """扫描 `cyc/` 手写 Python，并可选校验库存 baseline。"""
+
+    findings: list[AdhocAuditFinding] = []
+    for path in _python_sources(root):
+        relative = path.relative_to(root).as_posix()
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=relative)
+        findings.extend(_AdhocContractVisitor(path=relative, source=source).scan(tree))
+    ordered = tuple(
+        sorted(findings, key=lambda item: (item.rule, item.path, item.line, item.scope))
+    )
+    if baseline is None:
+        return AdhocAuditResult(ordered, (), {})
+    violations, resolved = _compare_with_baseline(ordered, baseline)
+    return AdhocAuditResult(ordered, violations, resolved)
+
+
+def baseline_from_json(payload: Mapping[str, object]) -> AdhocAuditBaseline:
+    """解析版本化 JSON baseline。"""
+
+    schema_version = int(payload.get("schema_version", 0))
+    if schema_version != 1:
+        raise ValueError(f"unsupported ad hoc audit baseline schema: {schema_version}")
+    raw_rules = payload.get("rules")
+    if not isinstance(raw_rules, Mapping):
+        raise TypeError("ad hoc audit baseline requires a rules mapping")
+    reasons: dict[str, str] = {}
+    path_counts: dict[str, dict[str, int]] = {}
+    for rule, raw_entry in raw_rules.items():
+        if not isinstance(rule, str) or not isinstance(raw_entry, Mapping):
+            raise TypeError("ad hoc audit rule entries must be mappings")
+        reason = raw_entry.get("reason")
+        raw_counts = raw_entry.get("path_counts")
+        if not isinstance(reason, str) or not isinstance(raw_counts, Mapping):
+            raise TypeError(f"invalid ad hoc audit baseline entry: {rule}")
+        reasons[rule] = reason
+        path_counts[rule] = {
+            str(path): int(count)
+            for path, count in raw_counts.items()
+        }
+    return AdhocAuditBaseline(schema_version, reasons, path_counts)
+
+
+def _python_sources(root: Path) -> Iterable[Path]:
+    cyc_root = root / "cyc"
+    for path in sorted(cyc_root.rglob("*.py")):
+        relative = path.relative_to(root).as_posix()
+        if relative in _GENERATED_PATHS or relative.startswith("cyc/grammar/antlr/"):
+            continue
+        yield path
+
+
+def _compare_with_baseline(
+    findings: tuple[AdhocAuditFinding, ...],
+    baseline: AdhocAuditBaseline,
+) -> tuple[tuple[str, ...], dict[str, int]]:
+    current: dict[str, Counter[str]] = defaultdict(Counter)
+    for finding in findings:
+        current[finding.rule][finding.path] += 1
+
+    violations: list[str] = []
+    resolved: dict[str, int] = {}
+    all_rules = set(current) | set(baseline.path_counts)
+    for rule in sorted(all_rules):
+        allowed = baseline.path_counts.get(rule, {})
+        observed = current.get(rule, Counter())
+        if rule not in baseline.path_counts and observed:
+            violations.append(f"new rule without baseline: {rule}")
+        for path, count in sorted(observed.items()):
+            limit = allowed.get(path)
+            if limit is None:
+                violations.append(f"{rule}: new path {path} has {count} finding(s)")
+            elif count > limit:
+                violations.append(f"{rule}: {path} grew from {limit} to {count}")
+        resolved_count = sum(allowed.values()) - sum(
+            min(count, allowed.get(path, 0))
+            for path, count in observed.items()
+        )
+        if resolved_count > 0:
+            resolved[rule] = resolved_count
+    return tuple(violations), dict(sorted(resolved.items()))
+
+
+def _is_name_call(node: ast.Call, name: str) -> bool:
+    return isinstance(node.func, ast.Name) and node.func.id == name
+
+
+def _is_named_call(node: ast.AST, names: set[str]) -> bool:
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in names
+
+
+def _exception_name(node: ast.expr | None) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None

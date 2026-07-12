@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "rules": {
+    "benchmark_shape_canonicalization": {
+      "reason": "迁移期库存：源码形态专用 canonicalization 需通用化或删除。",
+      "path_counts": {
+        "cyc/hir/canonicalize.py": 1
+      }
+    },
+    "broad_semantic_exception": {
+      "reason": "迁移期库存：candidate probing 应只捕获类型化 mismatch。",
+      "path_counts": {
+        "cyc/hir/_overload_resolution.py": 4,
+        "cyc/hir/semantic_analysis/_call_expression_inference_constructor_resolution_01.py": 1,
+        "cyc/hir/semantic_analysis/_call_expression_inference_constructor_resolution_02.py": 1,
+        "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 1,
+        "cyc/hir/semantic_analysis/_call_expression_inference_method_resolution_01.py": 1,
+        "cyc/hir/semantic_analysis/_call_expression_inference_method_resolution_02.py": 3,
+        "cyc/hir/semantic_analysis/_protocol_inference_associated_type_01.py": 1,
+        "cyc/hir/semantic_analysis/_type_check_support_assignability.py": 1,
+        "cyc/hir/semantic_analysis/calls.py": 2,
+        "cyc/hir/semantic_analysis/constructors.py": 2,
+        "cyc/hir/semantic_analysis/expressions.py": 3,
+        "cyc/hir/semantic_analysis/match_flow.py": 7
+      }
+    },
+    "dynamic_hir_metadata_write": {
+      "reason": "迁移期库存：稳定跨阶段 metadata 需显式建模。",
+      "path_counts": {
+        "cyc/compiler.py": 1,
+        "cyc/hir/module_dependencies.py": 2,
+        "cyc/hir/modules.py": 15,
+        "cyc/hir/overloader.py": 1,
+        "cyc/hir/semantic_analysis/_call_expression_inference_dispatch_02.py": 1,
+        "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 2,
+        "cyc/hir/semantic_analysis/_generic_call_inference_variadic_rewrite_02.py": 1
+      }
+    },
+    "dynamic_hir_metadata_read": {
+      "reason": "迁移期库存：稳定跨阶段 metadata 读取需使用显式字段或类型化 accessor。",
+      "path_counts": {
+        "cyc/_profile_snapshots.py": 5,
+        "cyc/codegen/_container_runtime_class_callbacks.py": 1,
+        "cyc/codegen/_vref_table_codegen_type_object_tables_01.py": 1,
+        "cyc/codegen/_vref_wrapper_codegen_actual_method_resolution.py": 1,
+        "cyc/codegen/_vref_wrapper_codegen_interface_identity.py": 1,
+        "cyc/hir/match_narrowing.py": 1,
+        "cyc/hir/module_dependencies.py": 7,
+        "cyc/hir/module_imports.py": 1,
+        "cyc/hir/modules.py": 3,
+        "cyc/hir/semantic_analysis/_body_name_resolution_declaration_bodies.py": 2,
+        "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 3,
+        "cyc/hir/semantic_analysis/_call_expression_inference_method_resolution_01.py": 2,
+        "cyc/hir/semantic_analysis/_generic_call_inference_variadic_rewrite_02.py": 3,
+        "cyc/hir/semantic_analysis/function_context.py": 5,
+        "cyc/hir/semantic_analysis/name_resolution_bindings.py": 2,
+        "cyc/hir/semantic_analysis/type_inference.py": 1,
+        "cyc/mir/_attribute_call_lowering_dispatch_and_static.py": 1,
+        "cyc/mir/_expression_lowering_dispatch_and_values.py": 1,
+        "cyc/mir/_function_lowering_declaration_lowering_01.py": 3,
+        "cyc/mir/_function_lowering_declaration_lowering_02.py": 3,
+        "cyc/mir/_function_lowering_declaration_lowering_03.py": 1,
+        "cyc/mir/_function_lowering_dynamic_abi_analysis_03.py": 1,
+        "cyc/mir/_function_lowering_module_lifecycle_01.py": 1,
+        "cyc/mir/_function_lowering_module_surface_01.py": 4,
+        "cyc/mir/_function_lowering_module_surface_02.py": 2,
+        "cyc/mir/_function_lowering_zero_cost_support_07.py": 1,
+        "cyc/mir/_variant_lowering_variant_method_01.py": 1,
+        "cyc/mir/constructors.py": 1,
+        "cyc/mir/globals.py": 5
+      }
+    },
+    "llvm_text_personality_fallback": {
+      "reason": "迁移期库存：生产 native provider 不应 patch LLVM 文本。",
+      "path_counts": {
+        "cyc/codegen/eh.py": 1
+      }
+    },
+    "mangled_name_semantic_parse": {
+      "reason": "迁移期库存：capability 与 symbol identity 不应反向解析 mangled spelling。",
+      "path_counts": {
+        "cyc/codegen/_container_runtime_class_callbacks.py": 3,
+        "cyc/codegen/_vref_wrapper_codegen_interface_identity.py": 3,
+        "cyc/grounding/grounding_space.py": 1,
+        "cyc/hir/class_layout.py": 2,
+        "cyc/hir/semantic_analysis/function_context.py": 1,
+        "cyc/mir/_attribute_call_lowering_collection_and_class.py": 1,
+        "cyc/mir/_attribute_call_lowering_dispatch_and_static.py": 1,
+        "cyc/mir/_function_lowering_declaration_lowering_01.py": 1,
+        "cyc/mir/_function_lowering_module_lifecycle_01.py": 2,
+        "cyc/mir/_variant_lowering_member_dispatch_01.py": 2,
+        "cyc/mir/_variant_lowering_static_method_01.py": 1,
+        "cyc/mir/class_assign.py": 1,
+        "cyc/mir/constructors.py": 1,
+        "cyc/mir/globals.py": 1,
+        "cyc/mir/sequence_loops.py": 1,
+        "cyc/support_runtime_policy.py": 4
+      }
+    },
+    "native_error_message_parse": {
+      "reason": "迁移期库存：adapter 应消费稳定 native 状态而非人类错误文本。",
+      "path_counts": {
+        "cyc/codegen/native_ir_provider.py": 2
+      }
+    },
+    "repr_type_abi_identity": {
+      "reason": "迁移期库存：ABI identity 必须来自稳定 storage key。",
+      "path_counts": {
+        "cyc/codegen/_call_codegen_callable_thunks_01.py": 1,
+        "cyc/codegen/_container_cleanup_codegen_dtor_factory_02.py": 1,
+        "cyc/codegen/_container_cleanup_codegen_owned_value_dtors_01.py": 3
+      }
+    },
+    "repr_type_diagnostic_or_key": {
+      "reason": "需逐项确认：诊断允许 repr，cache/key 用途迁移到 CanonicalTypeKey。",
+      "path_counts": {
+        "cyc/codegen/_call_codegen_callable_thunks_01.py": 2,
+        "cyc/codegen/_container_runtime_storage_and_callback_metadata.py": 1,
+        "cyc/codegen/_variant_codegen_variant_destruction.py": 1,
+        "cyc/codegen/_vref_wrapper_codegen_interface_identity.py": 1,
+        "cyc/codegen/values.py": 1,
+        "cyc/hir/interface_keys.py": 2,
+        "cyc/hir/match_narrowing.py": 5,
+        "cyc/hir/semantic_analysis/_call_expression_inference_dispatch_01.py": 1,
+        "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 2,
+        "cyc/hir/semantic_analysis/_generic_call_inference_generic_substitution_01.py": 1,
+        "cyc/hir/semantic_analysis/_protocol_inference_runtime_protocol_01.py": 2,
+        "cyc/hir/semantic_analysis/_statement_name_resolution_match_and_join_01.py": 1,
+        "cyc/hir/semantic_analysis/_statement_name_resolution_variant_union_01.py": 1,
+        "cyc/hir/semantic_analysis/_type_check_support_assignability.py": 1,
+        "cyc/hir/semantic_analysis/_type_check_support_callable_specialization.py": 1,
+        "cyc/hir/type_normalization.py": 1,
+        "cyc/mir/_function_lowering_module_surface_03.py": 1,
+        "cyc/mir/type_helpers.py": 2,
+        "cyc/vref_abi.py": 1
+      }
+    },
+    "repr_type_semantic_decision": {
+      "reason": "迁移期库存：repr 不得参与类型真假判断。",
+      "path_counts": {
+        "cyc/codegen/_container_runtime_class_callbacks.py": 2,
+        "cyc/codegen/_vref_wrapper_codegen_actual_method_resolution.py": 2,
+        "cyc/hir/_overload_resolution.py": 1,
+        "cyc/hir/semantic_analysis/_flow_inference_reachability.py": 2,
+        "cyc/hir/semantic_analysis/_protocol_inference_class_interface_02.py": 2,
+        "cyc/hir/semantic_analysis/_protocol_inference_declaration_01.py": 2,
+        "cyc/hir/semantic_analysis/_protocol_inference_runtime_protocol_01.py": 4,
+        "cyc/hir/semantic_analysis/_statement_name_resolution_variant_union_01.py": 3,
+        "cyc/hir/semantic_analysis/_type_check_support_assignability.py": 8,
+        "cyc/hir/semantic_analysis/classes.py": 4,
+        "cyc/hir/semantic_analysis/tuple_types.py": 2,
+        "cyc/hir/semantic_analysis/variables.py": 4,
+        "cyc/mir/_attribute_call_lowering_collection_and_class.py": 2,
+        "cyc/mir/_cleanup_lowering_ownership_registration.py": 2,
+        "cyc/mir/_constructor_expression_lowering_list_dict_01.py": 4,
+        "cyc/mir/_constructor_expression_lowering_tuple_set_array_01.py": 2,
+        "cyc/mir/_constructor_expression_lowering_tuple_set_array_02.py": 2,
+        "cyc/mir/_function_lowering_callable_storage_analysis_09.py": 2,
+        "cyc/mir/_function_lowering_iterator_storage_analysis_07.py": 2,
+        "cyc/mir/_function_lowering_module_surface_03.py": 2,
+        "cyc/mir/_function_lowering_zero_cost_support_04.py": 2,
+        "cyc/mir/_match_pattern_pattern_bindings.py": 2,
+        "cyc/mir/_variant_lowering_static_method_01.py": 6,
+        "cyc/mir/_variant_lowering_type_object_constructor_01.py": 6,
+        "cyc/mir/match_control_flow.py": 2,
+        "cyc/mir/type_helpers.py": 6
+      }
+    },
+    "silent_capability_lambda_fallback": {
+      "reason": "迁移期库存：ownership、cleanup、ABI、unwind capability 必须 fail-fast。",
+      "path_counts": {
+        "cyc/mir/_attribute_call_lowering_vref_and_primitive.py": 1,
+        "cyc/mir/_exception_lowering_try_fast_path_07.py": 2,
+        "cyc/mir/_exception_lowering_unwind_analysis_02.py": 1,
+        "cyc/mir/_exception_lowering_unwind_analysis_10.py": 1,
+        "cyc/mir/_function_lowering_callable_storage_analysis_05.py": 7,
+        "cyc/mir/_function_lowering_iterator_storage_analysis_07.py": 2,
+        "cyc/mir/_variant_lowering_static_method_01.py": 2,
+        "cyc/mir/_variant_lowering_type_object_constructor_02.py": 1,
+        "cyc/mir/expression_calls.py": 4
+      }
+    },
+    "str_llvm_type_semantic_decision": {
+      "reason": "迁移期库存：LLVM 类型字符串不得承担 storage/ABI 等价判断。",
+      "path_counts": {
+        "cyc/codegen/_list_container_codegen_value_boundary_retain_01.py": 1,
+        "cyc/codegen/_variant_codegen_construction_and_access.py": 1
+      }
+    }
+  }
+}
