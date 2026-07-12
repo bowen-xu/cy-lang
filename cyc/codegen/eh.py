@@ -406,21 +406,41 @@ class EHCodegenMixin:
             if func.personality:
                 personality = self._declare_eh_personality(func.personality)
                 llvm_func = getattr(self, "_func_cache", {}).get(func.name)
-                if llvm_func is not None and self._function_set_personality(llvm_func, personality):
-                    native_personality_functions.add(func.name)
-        for personality in set(getattr(self, "_extra_personality_functions", {}).values()):
-            self._declare_eh_personality(personality)
+                if llvm_func is None:
+                    raise KeyError(f"Missing declared function for personality: {func.name}")
+                if not self._function_set_personality(llvm_func, personality):
+                    raise RuntimeError(
+                        "IR backend must support native function personality metadata"
+                    )
+                native_personality_functions.add(func.name)
+        for func_name, personality_name in getattr(
+            self,
+            "_extra_personality_functions",
+            {},
+        ).items():
+            personality = self._declare_eh_personality(personality_name)
+            llvm_func = getattr(self, "_func_cache", {}).get(func_name)
+            if llvm_func is None:
+                continue
+            if not self._function_set_personality(llvm_func, personality):
+                raise RuntimeError(
+                    "IR backend must support native function personality metadata"
+                )
+            native_personality_functions.add(func_name)
 
     def _llvm_ir_with_personalities(self, functions: list[MirFunction]) -> str:
-        ir = self._module_ir()
         native_personality_functions = getattr(self, "_native_personality_functions", set())
-        for func in functions:
-            if func.personality and func.name not in native_personality_functions:
-                ir = self._inject_function_personality(ir, func.name, func.personality)
-        for func_name, personality in getattr(self, "_extra_personality_functions", {}).items():
-            if func_name not in native_personality_functions:
-                ir = self._inject_function_personality(ir, func_name, personality)
-        return ir
+        expected = {
+            func.name
+            for func in functions
+            if func.personality
+        }
+        expected.update(getattr(self, "_extra_personality_functions", {}))
+        missing = expected - native_personality_functions
+        if missing:
+            names = ", ".join(sorted(missing))
+            raise RuntimeError(f"IR backend omitted function personality metadata: {names}")
+        return self._module_ir()
 
     def _register_extra_personality_function(self, function_name: str, personality: str) -> None:
         extra = getattr(self, "_extra_personality_functions", None)
@@ -430,57 +450,14 @@ class EHCodegenMixin:
         extra[function_name] = personality
         personality_func = self._declare_eh_personality(personality)
         llvm_func = getattr(self, "_func_cache", {}).get(function_name)
-        if llvm_func is not None and self._function_set_personality(llvm_func, personality_func):
-            native_personality_functions = getattr(self, "_native_personality_functions", None)
-            if native_personality_functions is None:
-                native_personality_functions = set()
-                self._native_personality_functions = native_personality_functions
-            native_personality_functions.add(function_name)
-
-    def _inject_function_personality(self, ir: str, function_name: str, personality: str) -> str:
-        quoted_symbol = f'@"{function_name}"('
-        bare_symbol = f"@{function_name}("
-        personality_attr = f'personality i32 (i32, i32, i64, i8*, i8*)* @"{personality}"'
-        updated_lines: list[str] = []
-        injected = False
-        pending_header = False
-
-        for line in ir.splitlines():
-            if pending_header:
-                if " personality " in line:
-                    pending_header = False
-                elif line.strip() == "{":
-                    if not updated_lines:
-                        raise KeyError(f"Could not inject personality for function: {function_name}")
-                    updated_lines[-1] = f"{updated_lines[-1].rstrip()} {personality_attr} {{"
-                    injected = True
-                    pending_header = False
-                    continue
-                elif line.rstrip().endswith("{"):
-                    brace_index = line.rfind("{")
-                    prefix = line[:brace_index].rstrip()
-                    suffix = line[brace_index:]
-                    line = f"{prefix} {personality_attr} {suffix}"
-                    injected = True
-                    pending_header = False
-                updated_lines.append(line)
-                continue
-            if (
-                not injected
-                and line.startswith("define ")
-                and " personality " not in line
-                and (quoted_symbol in line or bare_symbol in line)
-            ):
-                if line.rstrip().endswith("{"):
-                    brace_index = line.rfind("{")
-                    prefix = line[:brace_index].rstrip()
-                    suffix = line[brace_index:]
-                    line = f"{prefix} {personality_attr} {suffix}"
-                    injected = True
-                else:
-                    pending_header = True
-            updated_lines.append(line)
-
-        if not injected:
-            raise KeyError(f"Could not inject personality for function: {function_name}")
-        return "\n".join(updated_lines) + ("\n" if ir.endswith("\n") else "")
+        if llvm_func is None:
+            return
+        if not self._function_set_personality(llvm_func, personality_func):
+            raise RuntimeError(
+                "IR backend must support native function personality metadata"
+            )
+        native_personality_functions = getattr(self, "_native_personality_functions", None)
+        if native_personality_functions is None:
+            native_personality_functions = set()
+            self._native_personality_functions = native_personality_functions
+        native_personality_functions.add(function_name)

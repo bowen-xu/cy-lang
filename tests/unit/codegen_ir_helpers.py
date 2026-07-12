@@ -133,7 +133,13 @@ class LLVMLiteIRModuleProviderMixin(IRBackendModuleProvider):
         module.triple = triple
 
     def module_ir(self, module) -> str:
-        return str(module)
+        ir = str(module)
+        for function_name, personality in self._test_personalities.get(
+            id(module),
+            {},
+        ).items():
+            ir = _inject_test_personality(ir, function_name, personality)
+        return ir
 
     def get_global(self, module, name: str):
         return module.get_global(name)
@@ -161,8 +167,11 @@ class LLVMLiteIRModuleProviderMixin(IRBackendModuleProvider):
 
     def function_set_personality(self, function, personality) -> bool:
         function.attributes.personality = personality
-        # llvmlite 当前不序列化该属性；让 codegen 使用受控文本注入路径。
-        return False
+        self._test_personalities.setdefault(id(function.module), {})[
+            function.name
+        ] = personality.name
+        # Provider 对 module_ir 的输出契约包含该 metadata。
+        return True
 
     def function_add_attribute(self, function, attribute: str) -> None:
         function.attributes.add(attribute)
@@ -384,6 +393,9 @@ class LLVMLiteIRBackendProvider(
     changing feature-family codegen mixins.
     """
 
+    def __init__(self) -> None:
+        self._test_personalities: dict[int, dict[str, str]] = {}
+
     def cache_key(self) -> str:
         return "llvmlite-ir-provider"
 
@@ -394,6 +406,62 @@ def create_test_ir_backend_provider() -> IRBackendProvider:
     return LLVMLiteIRBackendProvider()
 
 
+def _inject_test_personality(ir: str, function_name: str, personality: str) -> str:
+    """仅为 llvmlite 测试 Adapter 补齐其无法序列化的 personality。"""
+
+    quoted_symbol = f'@"{function_name}"('
+    bare_symbol = f"@{function_name}("
+    personality_attr = (
+        "personality i32 (i32, i32, i64, i8*, i8*)* "
+        f'@"{personality}"'
+    )
+    updated_lines: list[str] = []
+    injected = False
+    pending_header = False
+    for line in ir.splitlines():
+        if pending_header:
+            if " personality " in line:
+                pending_header = False
+            elif line.strip() == "{":
+                updated_lines[-1] = (
+                    f"{updated_lines[-1].rstrip()} {personality_attr} {{"
+                )
+                injected = True
+                pending_header = False
+                continue
+            elif line.rstrip().endswith("{"):
+                brace_index = line.rfind("{")
+                line = (
+                    f"{line[:brace_index].rstrip()} {personality_attr} "
+                    f"{line[brace_index:]}"
+                )
+                injected = True
+                pending_header = False
+            updated_lines.append(line)
+            continue
+        if (
+            not injected
+            and line.startswith("define ")
+            and " personality " not in line
+            and (quoted_symbol in line or bare_symbol in line)
+        ):
+            if line.rstrip().endswith("{"):
+                brace_index = line.rfind("{")
+                line = (
+                    f"{line[:brace_index].rstrip()} {personality_attr} "
+                    f"{line[brace_index:]}"
+                )
+                injected = True
+            else:
+                pending_header = True
+        updated_lines.append(line)
+    if not injected:
+        raise KeyError(
+            f"Could not inject test personality for function: {function_name}"
+        )
+    return "\n".join(updated_lines) + ("\n" if ir.endswith("\n") else "")
+
+
 class LLVMCodeGen(_ProductionLLVMCodeGen):
     """为遗留 typed-pointer 单测注入测试专用 llvmlite provider。"""
 
@@ -402,9 +470,3 @@ class LLVMCodeGen(_ProductionLLVMCodeGen):
             module_name,
             ir_backend_provider=create_test_ir_backend_provider(),
         )
-
-    def _function_set_personality(self, function, personality) -> bool:
-        # 当前 llvmlite 不会序列化 FunctionAttributes.personality；让生产代码已有的
-        # 文本注入兼容路径负责生成 personality，保持测试 IR 可验证。
-        del function, personality
-        return False
