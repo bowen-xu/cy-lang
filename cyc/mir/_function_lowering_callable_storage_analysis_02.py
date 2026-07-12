@@ -1,0 +1,313 @@
+"""Function lowering 的 callable_storage_analysis 职责分片 2。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.mir.functions import (
+    HirAttr,
+    HirCall,
+    HirCrefExpr,
+    HirCrefLoadExpr,
+    HirCrefType,
+    HirDictLiteral,
+    HirDictType,
+    HirExpression,
+    HirFunction,
+    HirRefExpr,
+    HirRefType,
+    HirType,
+    HirVariantConsExpr,
+    HirVrefType,
+    _LegacyCallableScanContext,
+    is_variant_family_type,
+)
+
+class _FunctionLoweringCallableStorageAnalysis02:
+    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+
+    def _collect_legacy_callable_storage_target_names_from_dict(
+        self,
+        expr: HirDictLiteral,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """分别按 key 与 value 的 storage 约束扫描 dict literal。"""
+
+        key_expected = (
+            context.expected_type.key
+            if isinstance(context.expected_type, HirDictType)
+            else None
+        )
+        value_expected = (
+            context.expected_type.value
+            if isinstance(context.expected_type, HirDictType)
+            else None
+        )
+        value_allows_clean = context.child_allows_clean_callable("dict_value", 0)
+        for key, value in expr.entries:
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                key,
+                names,
+                expected_type=key_expected,
+                allow_clean_callable=False,
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                value,
+                names,
+                expected_type=value_expected,
+                allow_clean_callable=value_allows_clean,
+            )
+
+    def _collect_legacy_callable_storage_target_names_from_variant(
+        self,
+        expr: HirVariantConsExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """按已选择的 variant member 传播类型与 child ABI。"""
+
+        selected_index = getattr(expr, "selected_index", None)
+        variant_type = (
+            context.expected_type
+            if is_variant_family_type(context.expected_type)
+            else expr.variant_type
+        )
+        member_expected = (
+            variant_type.members[selected_index]
+            if is_variant_family_type(variant_type)
+            and selected_index is not None
+            and 0 <= selected_index < len(variant_type.members)
+            else None
+        )
+        allow_clean_callable = (
+            context.child_allows_clean_callable("variant", selected_index)
+            if selected_index is not None
+            else False
+        )
+        self._collect_legacy_callable_storage_target_names_from_expr(
+            expr.value,
+            names,
+            expected_type=member_expected,
+            allow_clean_callable=allow_clean_callable,
+        )
+
+    def _collect_legacy_callable_storage_target_names_from_reference(
+        self,
+        expr: HirRefExpr | HirCrefExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """将 ref/cref storage 的 inner 类型与 ABI 传播给目标表达式。"""
+
+        target_expected = (
+            context.expected_type.inner
+            if isinstance(context.expected_type, (HirRefType, HirCrefType))
+            else None
+        )
+        self._collect_legacy_callable_storage_target_names_from_expr(
+            expr.target,
+            names,
+            expected_type=target_expected,
+            allow_clean_callable=context.child_allows_clean_callable("ref", 0),
+        )
+
+    def _collect_legacy_callable_storage_target_names_from_cref_load(
+        self,
+        expr: HirCrefLoadExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None:
+        """把 cref load 的结果约束还原为 source cref storage 约束。"""
+
+        source_expected = (
+            HirCrefType(inner=context.expected_type)
+            if context.expected_type is not None
+            else None
+        )
+        self._collect_legacy_callable_storage_target_names_from_expr(
+            expr.source,
+            names,
+            expected_type=source_expected,
+            allow_clean_callable=(
+                context.storage_abi is not None
+                and context.storage_abi.has_clean_callable()
+            ),
+        )
+
+    def _collect_legacy_callable_storage_target_names_from_sequence(
+        self,
+        elements: list[HirExpression],
+        names: set[str],
+        *,
+        element_expected: HirType | None,
+        context: _LegacyCallableScanContext,
+        storage_kind: str,
+    ) -> None:
+        """按同一元素 ABI 递归扫描 list、set 或 array literal。"""
+
+        allow_clean_callable = context.child_allows_clean_callable(storage_kind, 0)
+        for element in elements:
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                element,
+                names,
+                expected_type=element_expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+
+    def _collect_legacy_callable_storage_target_names_from_call(self, expr: HirCall, names: set[str]) -> None:
+        if self._collect_legacy_callable_storage_target_names_from_vref_call(expr, names):
+            return
+        targets = self._call_target_functions(expr)
+        target_skip_self: list[tuple[HirFunction, bool]] = [(target, False) for target in targets]
+        if not target_skip_self:
+            resolved = self._resolved_constructor_for_call(expr)
+            if isinstance(resolved, HirFunction):
+                target_skip_self.append((resolved, True))
+        if not target_skip_self:
+            return
+        for resolved, skip_self in target_skip_self:
+            self._collect_legacy_callable_storage_target_names_from_call_target(
+                expr,
+                names,
+                resolved,
+                skip_self=skip_self,
+            )
+
+    def _collect_legacy_callable_storage_target_names_from_call_target(
+        self,
+        expr: HirCall,
+        names: set[str],
+        resolved: HirFunction,
+        *,
+        skip_self: bool = False,
+    ) -> None:
+        allow_clean_callable = self._call_site_uses_clean_value_param_abi(resolved)
+        params = [
+            param for param in getattr(resolved, "params", [])
+            if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
+        ]
+        receiver_offset = 1 if (
+            params
+            and getattr(params[0], "name", None) == "self"
+            and (skip_self or len(params) == len(expr.args) + 1)
+        ) else 0
+        supplied_param_indices: set[int] = set()
+        for index, arg in enumerate(expr.args):
+            param_index = index + receiver_offset
+            supplied_param_indices.add(param_index)
+            expected = (
+                params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)
+                if param_index < len(params)
+                else None
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        kwargs = expr.kwargs or {}
+        for name, arg in kwargs.items():
+            expected = next(
+                (
+                    param.type_annotation or getattr(param, "resolved_type", None)
+                    for param in params
+                    if param.name == name
+                ),
+                None,
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        for param_index, param in enumerate(params):
+            if param_index in supplied_param_indices or param.name in kwargs:
+                continue
+            if param.default is None:
+                continue
+            expected = param.type_annotation or getattr(param, "resolved_type", None)
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                param.default,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+
+    def _collect_legacy_callable_storage_target_names_from_vref_call(self, expr: HirCall, names: set[str]) -> bool:
+        callee = getattr(expr, "callee", None)
+        if not isinstance(callee, HirAttr):
+            return False
+        receiver_type = self._canonical_type(getattr(callee.obj, "resolved_type", None))
+        if not isinstance(receiver_type, HirVrefType):
+            return False
+        method = getattr(expr, "resolved_func", None)
+        if not isinstance(method, HirFunction):
+            return True
+        params = [
+            param for param in getattr(method, "params", [])
+            if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
+        ]
+        receiver_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+        supplied_param_indices: set[int] = set()
+        for index, arg in enumerate(expr.args):
+            param_index = index + receiver_offset
+            supplied_param_indices.add(param_index)
+            expected = (
+                params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)
+                if param_index < len(params)
+                else None
+            )
+            allow_clean_callable = (
+                self._vref_dynamic_call_can_use_clean_abi(expr)
+                and self._vref_method_param_uses_clean_callable_abi(method, param_index)
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        kwargs = expr.kwargs or {}
+        for name, arg in kwargs.items():
+            expected = next(
+                (
+                    (index, param.type_annotation or getattr(param, "resolved_type", None))
+                    for index, param in enumerate(params)
+                    if param.name == name
+                ),
+                (None, None),
+            )
+            param_index, expected = expected
+            allow_clean_callable = (
+                param_index is not None
+                and self._vref_dynamic_call_can_use_clean_abi(expr)
+                and self._vref_method_param_uses_clean_callable_abi(method, param_index)
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                arg,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        for param_index, param in enumerate(params):
+            if param_index < receiver_offset:
+                continue
+            if param_index in supplied_param_indices or param.name in kwargs:
+                continue
+            if param.default is None:
+                continue
+            expected = param.type_annotation or getattr(param, "resolved_type", None)
+            allow_clean_callable = (
+                self._vref_dynamic_call_can_use_clean_abi(expr)
+                and self._vref_method_param_uses_clean_callable_abi(method, param_index)
+            )
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                param.default,
+                names,
+                expected_type=expected,
+                allow_clean_callable=allow_clean_callable,
+            )
+        return True

@@ -1,0 +1,308 @@
+"""Function lowering 的 declaration_lowering 职责分片 2。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.mir.functions import (
+    ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
+    HirArrayType,
+    HirClass,
+    HirConstType,
+    HirCrefType,
+    HirDictType,
+    HirFuncType,
+    HirFunction,
+    HirListType,
+    HirModule,
+    HirProtocol,
+    HirRefType,
+    HirSetType,
+    HirTry,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirVarDecl,
+    HirVrefType,
+    MirFunction,
+    direct_nominal_base_names,
+    exception_class_matches,
+    is_interface_only_class,
+    is_variant_family_type,
+)
+
+class _FunctionLoweringDeclarationLowering02:
+    """封装 declaration_lowering 相关的 MIR lowering 行为。"""
+
+    def _annotate_exception_abi_fallback_reason(self, mf: MirFunction, func: HirFunction) -> None:
+        if self._function_supports_zero_cost_fast_path(func):
+            mf.explicit_exception_abi_reason = None
+            return
+        mf.explicit_exception_abi_reason = (
+            self._function_explicit_exception_abi_reason(func)
+            or "unsupported_zero_cost_boundary"
+        )
+
+    def _reject_unsupported_exception_abi_fallback(self, mf: MirFunction, func: HirFunction) -> None:
+        reason = getattr(mf, "explicit_exception_abi_reason", None)
+        if reason == "unsupported_catch_binding_payload_access":
+            raise TypeError(
+                f"{getattr(func, 'source_name', None) or func.name}: unsupported ExceptionRecord payload access; "
+                "payload unsafe_cast from a catch-all binding requires a matching type guard "
+                "or a unique user exception payload type"
+            )
+        if reason == "unsupported_user_exception_payload_ref_escape":
+            raise TypeError(
+                f"{getattr(func, 'source_name', None) or func.name}: unsupported user exception payload ref escape; "
+                "an except-bound user exception ref is only valid inside the handler"
+            )
+        if (
+            reason is not None
+            and not self._legacy_exception_abi_reason_is_allowed_boundary(reason)
+        ):
+            raise TypeError(
+                f"{getattr(func, 'source_name', None) or func.name}: unsupported zero-cost exception boundary "
+                f"({reason or 'unknown'}); this function must use zero-cost exception lowering "
+                "or be rejected at the boundary"
+            )
+
+    def _legacy_exception_abi_reason_is_allowed_boundary(self, reason: str | None) -> bool:
+        return reason in ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
+
+    def _function_explicit_exception_abi_reason(self, func: HirFunction) -> str | None:
+        lowered_name = self._lowered_function_name(func)
+        if self._is_legacy_callable_storage_target_name(lowered_name):
+            return "legacy_callable_storage_target"
+        if getattr(func, "_builtin_module", None):
+            return None
+        if lowered_name in getattr(self, "_runtime_vref_method_names", set()):
+            return "runtime_vref_method_boundary"
+        owner_class_name = getattr(func, "_owner_class_name", None)
+        if (
+            owner_class_name is not None
+            and self._method_binds_receiver(func)
+            and not self._method_owner_supports_zero_cost_fast_path(func, owner_class_name)
+        ):
+            return "method_owner_storage_boundary"
+        if (
+            func.name == "main"
+            and self._function_contains_try(func)
+            and self._needs_module_lifecycle_functions()
+            and not self._module_lifecycle_is_zero_cost_main_safe()
+        ):
+            return "module_lifecycle_boundary"
+        if self._is_generic_function_template(func):
+            return "generic_function_template"
+        if not self._captured_values_support_zero_cost_fast_path(func, allow_by_ref=True):
+            return "captured_value_storage_boundary"
+        if not self._function_decorators_support_zero_cost_fast_path(func):
+            return "decorator_boundary"
+        if self._is_varargs_template(func):
+            return "varargs_template"
+        if self._is_kwargs_template(func):
+            return "kwargs_template"
+        for param in func.params:
+            param_type = param.type_annotation or getattr(param, "resolved_type", None)
+            if (
+                not self._type_supports_zero_cost_fast_path(param_type)
+                and not self._type_can_use_clean_callable_storage_context(param_type)
+                and not self._type_is_top_level_vref_list(param_type)
+                and not self._type_is_top_level_vref_dict_value(param_type)
+                and not self._type_is_top_level_vref_tuple(param_type)
+                and not self._type_is_clean_vref_storage_container(param_type)
+            ):
+                return f"unsupported_param_type:{param.name}"
+        if (
+            not self._type_supports_zero_cost_fast_path(func.return_type)
+            and not self._type_can_use_clean_callable_storage_context(func.return_type)
+            and not self._function_returns_clean_callable_list_value(func)
+            and not self._function_returns_clean_callable_dict_value(func)
+            and not self._function_returns_clean_callable_set_value(func)
+            and not self._function_returns_clean_callable_tuple_value(func)
+            and not self._function_returns_clean_callable_array_value(func)
+            and not self._type_is_top_level_vref_list(func.return_type)
+            and not self._type_is_top_level_vref_dict_value(func.return_type)
+            and not self._type_is_top_level_vref_tuple(func.return_type)
+            and not self._type_is_clean_vref_storage_container(func.return_type)
+        ):
+            return "unsupported_return_type"
+        if self._function_supports_zero_cost_fast_path(func):
+            return None
+        if self._function_has_unsupported_catch_binding_payload_access(func):
+            return "unsupported_catch_binding_payload_access"
+        if self._function_has_unsupported_user_exception_payload_ref_escape(func):
+            return "unsupported_user_exception_payload_ref_escape"
+        return "unsupported_body_or_dynamic_abi_boundary"
+
+    def _function_has_unsupported_catch_binding_payload_access(self, func: HirFunction) -> bool:
+        clean_context = self._zero_cost_support_clean_context_from_function(func)
+        for stmt in self._walk_statements(getattr(func, "body", []) or []):
+            if not isinstance(stmt, HirTry):
+                continue
+            thrown_names = self._zero_cost_try_body_thrown_names(
+                stmt,
+                func,
+                set(),
+                clean_callable_names=clean_context["callable"],
+                clean_callable_list_names=clean_context["callable_list"],
+                clean_callable_dict_names=clean_context["callable_dict"],
+                clean_callable_set_names=clean_context["callable_set"],
+                clean_callable_tuple_names=clean_context["callable_tuple"],
+                clean_callable_array_names=clean_context["callable_array"],
+                clean_callable_list_iterator_names=clean_context["callable_list_iterator"],
+                clean_callable_set_iterator_names=clean_context["callable_set_iterator"],
+                clean_callable_tuple_iterator_names=clean_context["callable_tuple_iterator"],
+                clean_callable_array_iterator_names=clean_context["callable_array_iterator"],
+                clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
+                legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
+            )
+            for caught_name, as_name, body in stmt.except_clauses:
+                if self._zero_cost_catch_binding_needs_dynamic_payload(caught_name, as_name, body, thrown_names):
+                    return True
+        return False
+
+    def _module_lifecycle_supports_zero_cost_fast_path(self, hir_module: HirModule) -> bool:
+        for decl in hir_module.declarations:
+            if getattr(decl, "_builtin_module", None):
+                continue
+            if isinstance(decl, HirFunction):
+                continue
+            if isinstance(decl, HirVarDecl):
+                continue
+            if isinstance(decl, HirClass):
+                if self._is_generic_class_template(decl):
+                    continue
+                continue
+            if isinstance(decl, HirProtocol):
+                continue
+            if isinstance(decl, HirTypeAlias):
+                continue
+            if isinstance(decl, HirModule):
+                continue
+            return False
+        return self._module_lifecycle_is_zero_cost_main_safe()
+
+    def _class_value_storage_supports_zero_cost_fast_path(self, cls: HirClass) -> bool:
+        if self._exception_class_matches_builtin_base(cls.name):
+            return True
+        if not self._class_nominal_bases_support_zero_cost_storage(cls):
+            return False
+        return self._class_fields_support_zero_cost_fast_path(cls)
+
+    def _class_nominal_bases_support_zero_cost_storage(
+        self,
+        cls: HirClass,
+        seen: set[str] | None = None,
+    ) -> bool:
+        classes = getattr(self, "_classes", {})
+        seen = set() if seen is None else seen
+        for base_name in direct_nominal_base_names(cls):
+            base = classes.get(base_name)
+            if base is None:
+                if self._missing_imported_dependency_base_supports_zero_cost_storage(cls):
+                    continue
+                return False
+            if is_interface_only_class(base, classes):
+                continue
+            if base.name in seen:
+                continue
+            seen.add(base.name)
+            if not self._class_fields_support_zero_cost_fast_path(base):
+                return False
+            if not self._class_nominal_bases_support_zero_cost_storage(base, seen):
+                return False
+        return True
+
+    def _missing_imported_dependency_base_supports_zero_cost_storage(self, cls: HirClass) -> bool:
+        """Allow imported dependency classes whose base layout is owned elsewhere.
+
+        When a module consumes an imported class through type-object constructor
+        tables, the current module may see the concrete class but not every
+        nominal base declaration from the origin module. Rejecting that missing
+        base would incorrectly force the caller onto the legacy exception ABI.
+        Local classes still require all nominal bases to be present here.
+        """
+
+        origin_module = getattr(cls, "_origin_module_name", None)
+        return origin_module is not None and origin_module != getattr(self, "_module_name", None)
+
+    def _class_fields_support_zero_cost_fast_path(self, cls: HirClass) -> bool:
+        fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
+        return all(self._class_field_supports_zero_cost_fast_path(field_type) for field_type in fields.values())
+
+    def _class_field_supports_zero_cost_fast_path(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        if isinstance(typ, HirFuncType):
+            return True
+        if self._type_is_top_level_callable_tuple(typ):
+            return True
+        if self._type_is_top_level_callable_list(typ):
+            return True
+        if self._type_is_top_level_callable_dict_value(typ):
+            return True
+        if self._type_can_use_clean_callable_storage_context(typ):
+            return True
+        if self._type_is_top_level_vref_tuple(typ):
+            return True
+        if self._type_is_clean_vref_storage_container(typ):
+            return True
+        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
+            return False
+        return (
+            not self._type_contains_runtime_callable_storage(typ)
+            and self._type_supports_zero_cost_fast_path(typ)
+        )
+
+    def _type_contains_runtime_callable_storage(self, typ: HirType | None) -> bool:
+        typ = self._canonical_type(typ)
+        if typ is None:
+            return False
+        if isinstance(typ, HirFuncType):
+            return True
+        if isinstance(typ, HirConstType):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, HirArrayType):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, HirListType):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, HirDictType):
+            return (
+                self._type_contains_runtime_callable_storage(typ.key)
+                or self._type_contains_runtime_callable_storage(typ.value)
+            )
+        if isinstance(typ, HirSetType):
+            return self._type_contains_runtime_callable_storage(typ.inner)
+        if isinstance(typ, HirTupleType):
+            return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+        if is_variant_family_type(typ):
+            return any(self._type_contains_runtime_callable_storage(member) for member in typ.members)
+        return False
+
+    def _exception_class_matches_builtin_base(self, cls_name: str) -> bool:
+        return exception_class_matches(
+            cls_name,
+            "BaseException",
+            self._classes,
+            direct_nominal_base_names,
+        )
+
+    def _function_supports_zero_cost_fast_path(self, func: HirFunction) -> bool:
+        support_stack = getattr(self, "_zero_cost_support_stack", set())
+        if id(func) in support_stack:
+            return self._function_is_exception_record_identity_helper(func)
+        self._zero_cost_support_stack = support_stack | {id(func)}
+        try:
+            return self._function_supports_zero_cost_fast_path_uncached(func)
+        finally:
+            self._zero_cost_support_stack = support_stack
+
+    def _function_is_exception_record_identity_helper(self, func: HirFunction) -> bool:
+        params = list(getattr(func, "params", []) or [])
+        if len(params) != 1:
+            return False
+        param = params[0]
+        if not self._is_exception_record_type(param.type_annotation or getattr(param, "resolved_type", None)):
+            return False
+        return self._function_is_exception_record_identity_return(func, param.name)
