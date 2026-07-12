@@ -92,6 +92,23 @@ def probe(self, actual_type, expected_type, symbol):
             result.rule_counts(),
         )
 
+    def test_detects_codegen_type_string_comparison_without_llvm_name(self) -> None:
+        with TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source_path = root / "cyc" / "codegen" / "sample.py"
+            source_path.parent.mkdir(parents=True)
+            source_path.write_text(
+                "same = str(value.type) == str(target_type)\n",
+                encoding="utf-8",
+            )
+
+            result = audit_cyc_adhoc_contracts(root)
+
+        self.assertEqual(
+            {"str_llvm_type_semantic_decision": 2},
+            result.rule_counts(),
+        )
+
     def test_baseline_rejects_growth_and_reports_removed_inventory(self) -> None:
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

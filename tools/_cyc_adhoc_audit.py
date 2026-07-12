@@ -225,7 +225,12 @@ class _AdhocContractVisitor(ast.NodeVisitor):
         if not _is_name_call(node, "str") or not node.args:
             return
         argument_text = ast.unparse(node.args[0]).lower()
-        if "llvm" not in argument_text or "type" not in argument_text:
+        is_explicit_llvm_type = "llvm" in argument_text and "type" in argument_text
+        is_codegen_type = (
+            self._path.startswith("cyc/codegen/")
+            and ("type" in argument_text or "typ" in argument_text)
+        )
+        if not is_explicit_llvm_type and not is_codegen_type:
             return
         ancestors = tuple(self._ancestors(node, limit=4))
         rule = (
