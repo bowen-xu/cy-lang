@@ -91,35 +91,14 @@
       }
     },
     "repr_type_abi_identity": {
-      "reason": "迁移期库存：ABI identity 必须来自稳定 storage key。",
-      "path_counts": {
-        "cyc/codegen/_call_codegen_callable_thunks_01.py": 1,
-        "cyc/codegen/_container_cleanup_codegen_dtor_factory_02.py": 1,
-        "cyc/codegen/_container_cleanup_codegen_owned_value_dtors_01.py": 3
-      }
+      "reason": "已清零：ABI identity 必须来自稳定 storage key。",
+      "path_counts": {}
     },
     "repr_type_diagnostic_or_key": {
-      "reason": "需逐项确认：诊断允许 repr，cache/key 用途迁移到 CanonicalTypeKey。",
+      "reason": "已确认仅用于用户诊断显示，不参与 semantic/cache/ABI 决策。",
       "path_counts": {
-        "cyc/codegen/_call_codegen_callable_thunks_01.py": 2,
-        "cyc/codegen/_container_runtime_storage_and_callback_metadata.py": 1,
-        "cyc/codegen/_variant_codegen_variant_destruction.py": 1,
-        "cyc/codegen/_vref_wrapper_codegen_interface_identity.py": 1,
-        "cyc/codegen/values.py": 1,
-        "cyc/hir/interface_keys.py": 2,
-        "cyc/hir/match_narrowing.py": 5,
         "cyc/hir/semantic_analysis/_call_expression_inference_dispatch_01.py": 1,
-        "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 2,
-        "cyc/hir/semantic_analysis/_generic_call_inference_generic_substitution_01.py": 1,
-        "cyc/hir/semantic_analysis/_protocol_inference_runtime_protocol_01.py": 2,
-        "cyc/hir/semantic_analysis/_statement_name_resolution_match_and_join_01.py": 1,
-        "cyc/hir/semantic_analysis/_statement_name_resolution_variant_union_01.py": 1,
-        "cyc/hir/semantic_analysis/_type_check_support_assignability.py": 1,
-        "cyc/hir/semantic_analysis/_type_check_support_callable_specialization.py": 1,
-        "cyc/hir/type_normalization.py": 1,
-        "cyc/mir/_function_lowering_module_surface_03.py": 1,
-        "cyc/mir/type_helpers.py": 2,
-        "cyc/vref_abi.py": 1
+        "cyc/hir/semantic_analysis/_type_check_support_assignability.py": 1
       }
     },
     "repr_type_semantic_decision": {
@@ -131,11 +110,8 @@
       "path_counts": {}
     },
     "str_llvm_type_semantic_decision": {
-      "reason": "迁移期库存：LLVM 类型字符串不得承担 storage/ABI 等价判断。",
-      "path_counts": {
-        "cyc/codegen/_list_container_codegen_value_boundary_retain_01.py": 1,
-        "cyc/codegen/_variant_codegen_construction_and_access.py": 1
-      }
+      "reason": "已清零：LLVM 类型字符串不得承担 storage/ABI 等价判断。",
+      "path_counts": {}
     }
   }
 }

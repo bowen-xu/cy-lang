@@ -33,6 +33,7 @@ from cyc.hir.nodes import (
 from cyc.hir.type_identity import (
     CanonicalTypeKey,
     semantic_type_key,
+    semantic_type_spelling,
     semantic_types_equal,
     storage_abi_type_key,
     storage_abi_types_equal,
@@ -48,10 +49,13 @@ class HirTypeIdentityTests(unittest.TestCase):
 
     def test_semantic_identity_does_not_depend_on_repr(self) -> None:
         before = semantic_type_key(HirListType(I64))
+        spelling_before = semantic_type_spelling(HirListType(I64))
         with mock.patch.object(HirPrimitiveType, "__repr__", return_value="changed-display"):
             after = semantic_type_key(HirListType(I64))
+            spelling_after = semantic_type_spelling(HirListType(I64))
 
         self.assertEqual(before, after)
+        self.assertEqual(spelling_before, spelling_after)
 
     def test_union_is_order_independent_but_variant_preserves_tag_order(self) -> None:
         self.assertEqual(

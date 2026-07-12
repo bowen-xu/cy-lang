@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_key
+
 from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirIf,
     HirMatch,
@@ -179,7 +181,7 @@ class _StatementNameResolutionMatchAndJoin01:
         seen_members = set()
         for writes in per_branch:
             for _decl, member_type in writes[name]:
-                seen_members.add(repr(member_type))
+                seen_members.add(semantic_type_key(member_type))
         if require_distinct_classes and len(seen_members) < 2:
             return None
         return [{name: writes[name]} for writes in per_branch]

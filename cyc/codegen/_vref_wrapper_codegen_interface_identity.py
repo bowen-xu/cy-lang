@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_spelling
+
 from cyc.codegen.vref_wrappers import (
     HirClass,
     HirFunction,
@@ -97,7 +99,7 @@ class _VrefWrapperCodegenInterfaceIdentity:
     def _vref_type_key(self, typ) -> str:
         if typ is None:
             return "None"
-        return repr(self._normalize_type_for_key(typ))
+        return semantic_type_spelling(self._normalize_type_for_key(typ))
 
     def _vref_interface_methods(self, cls: HirClass | None) -> list[HirFunction]:
         if cls is None:

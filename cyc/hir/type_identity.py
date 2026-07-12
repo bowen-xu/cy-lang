@@ -35,6 +35,7 @@ from cyc.hir.nodes import (
 __all__: list[str] = [
     "CanonicalTypeKey",
     "semantic_type_key",
+    "semantic_type_spelling",
     "semantic_types_equal",
     "storage_abi_type_key",
     "storage_abi_types_equal",
@@ -78,6 +79,68 @@ def semantic_type_key(typ: HirType) -> CanonicalTypeKey:
     """构造保持语言层类型差异的 canonical key。"""
 
     return _type_key(typ, storage_abi=False)
+
+
+def semantic_type_spelling(typ: HirType) -> str:
+    """返回兼容既有 symbol mangling、但不依赖 `__repr__` 的类型拼写。"""
+
+    if isinstance(typ, HirPrimitiveType):
+        return typ.kind.name.lower()
+    if isinstance(typ, HirUnresolvedType):
+        return f"Unresolved({typ.name})"
+    if isinstance(typ, HirRefType):
+        return f"ref[{semantic_type_spelling(typ.inner)}]"
+    if isinstance(typ, HirCrefType):
+        return f"cref[{semantic_type_spelling(typ.inner)}]"
+    if isinstance(typ, HirUrefType):
+        return "uref"
+    if isinstance(typ, HirVrefType):
+        return f"vref[{semantic_type_spelling(typ.inner)}]"
+    if isinstance(typ, HirConstType):
+        return f"const[{semantic_type_spelling(typ.inner)}]"
+    if isinstance(typ, HirTypeObjectType):
+        return f"type[{semantic_type_spelling(typ.inner)}]"
+    if isinstance(typ, HirFuncType):
+        params = ", ".join(semantic_type_spelling(param) for param in typ.params)
+        return_type = (
+            "None"
+            if typ.return_type is None
+            else semantic_type_spelling(typ.return_type)
+        )
+        return f"HirFuncType(params=[{params}], return_type={return_type})"
+    if isinstance(typ, HirListType):
+        return f"list[{semantic_type_spelling(typ.inner)}]"
+    if isinstance(typ, HirIListType):
+        return f"ilist[{semantic_type_spelling(typ.inner)}]"
+    if isinstance(typ, HirDictType):
+        return (
+            f"dict[{semantic_type_spelling(typ.key)}, "
+            f"{semantic_type_spelling(typ.value)}]"
+        )
+    if isinstance(typ, HirSetType):
+        return f"set[{semantic_type_spelling(typ.inner)}]"
+    if isinstance(typ, HirTupleType):
+        elements = ", ".join(semantic_type_spelling(item) for item in typ.elements)
+        return f"tuple[{elements}]"
+    if isinstance(typ, HirArrayType):
+        return f"array[{semantic_type_spelling(typ.inner)}, {_array_size_spelling(typ.size)}]"
+    if isinstance(typ, HirVariantType):
+        members = ", ".join(semantic_type_spelling(item) for item in typ.members)
+        return f"variant[{members}]"
+    if isinstance(typ, HirUnionType):
+        return " | ".join(semantic_type_spelling(item) for item in typ.members)
+    if isinstance(typ, HirAssociatedTypeRef):
+        return f"{typ.protocol_name}.{typ.name}"
+    if isinstance(typ, HirConstrainedProtocolType):
+        bindings = ", ".join(
+            f"{name} = {semantic_type_spelling(value)}"
+            for name, value in typ.associated_types.items()
+        )
+        return f"{typ.name}[{bindings}]"
+    if isinstance(typ, HirGenericClassType):
+        args = ", ".join(semantic_type_spelling(arg) for arg in typ.type_args)
+        return f"{typ.name}[{args}]"
+    raise TypeError(f"unsupported HIR type spelling: {type(typ).__name__}")
 
 
 def storage_abi_type_key(typ: HirType) -> CanonicalTypeKey:
@@ -206,3 +269,15 @@ def _array_size_key(size: object) -> str | int | CanonicalTypeKey:
     if isinstance(size, HirNameRef):
         return CanonicalTypeKey("named_size", (size.name,))
     raise TypeError(f"unsupported array size identity: {type(size).__name__}")
+
+
+def _array_size_spelling(size: object) -> str:
+    if size is None:
+        return "None"
+    if isinstance(size, (str, int)):
+        return str(size)
+    if isinstance(size, HirLiteral):
+        return str(size.value)
+    if isinstance(size, HirNameRef):
+        return f"Name({size.name})"
+    raise TypeError(f"unsupported array size spelling: {type(size).__name__}")

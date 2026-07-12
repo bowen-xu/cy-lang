@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_key, storage_abi_type_key
+
 from cyc.codegen.calls import (
     HirFuncType,
     HirFunction,
@@ -90,7 +92,7 @@ class _CallCodegenCallableThunks01:
         return self._callable_clean_thunk_for_target(fn_name, hir_func, func_type)
 
     def _callable_clean_thunk_for_target(self, fn_name: str, hir_func, func_type: HirFuncType):
-        type_key = abi_identity_hash(repr(func_type))
+        type_key = abi_identity_hash(storage_abi_type_key(func_type).stable_text())
         capture_types = self._closure_capture_types(hir_func)
         capture_suffix = self._closure_capture_lifecycle_suffix(hir_func, capture_types) if capture_types else ""
         thunk_name = f"__cy_callable_clean_thunk_{fn_name}_{type_key:016x}{capture_suffix}"
@@ -234,7 +236,7 @@ class _CallCodegenCallableThunks01:
     def _callable_thunk_return_type_key(self, hir_type) -> str:
         if is_variant_family_type(hir_type):
             hir_type = normalize_variant_family_type(hir_type, lambda typ: typ)
-        return repr(hir_type)
+        return semantic_type_key(hir_type).stable_text()
 
     def _closure_capture_call_arg(
         self,
@@ -261,4 +263,5 @@ class _CallCodegenCallableThunks01:
             return None
         if not any(isinstance(param, HirUnionType) for param in func_type.params):
             return None
-        return getattr(hir_func, "_callable_union_dispatches", {}).get(repr(func_type))
+        key = semantic_type_key(func_type).stable_text()
+        return getattr(hir_func, "_callable_union_dispatches", {}).get(key)

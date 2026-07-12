@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_key, semantic_type_spelling
+
 from cyc.hir.semantic_analysis.call_expressions import (
     HirAssociatedTypeDecl,
     HirAssociatedTypeRef,
@@ -183,7 +185,13 @@ class _CallExpressionInferenceGenericClassResolution01:
                 ) from exc
 
     def _generic_class_instance(self, template: HirClass, type_args: dict[str, HirType]) -> HirClass:
-        key = (template.name, tuple((name, repr(self._resolve_type(typ))) for name, typ in sorted(type_args.items())))
+        key = (
+            template.name,
+            tuple(
+                (name, semantic_type_key(self._resolve_type(typ)))
+                for name, typ in sorted(type_args.items())
+            ),
+        )
         instances = getattr(self, "_generic_class_instances", {})
         if key in instances:
             return instances[key]
@@ -242,7 +250,7 @@ class _CallExpressionInferenceGenericClassResolution01:
                 cls.scope.define(member.name, member)
 
     def _generic_class_type_key(self, typ: HirType) -> str:
-        text = repr(self._resolve_type(typ))
+        text = semantic_type_spelling(self._resolve_type(typ))
         return "".join(ch if ch.isalnum() else "_" for ch in text).strip("_") or "T"
 
     def _substitute_generic_class_types(self, cls: HirClass, type_args: dict[str, HirType]) -> None:

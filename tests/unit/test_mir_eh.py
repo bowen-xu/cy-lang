@@ -41,6 +41,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import semantic_type_spelling
 from cyc.mir.lower import MirLowerer
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
@@ -2780,8 +2781,8 @@ class MirEHModelTests(unittest.TestCase):
             (
                 "run",
                 "ref",
-                (repr(value_type),),
-                repr(HirPrimitiveType(kind=PrimitiveKind.INT64)),
+                (semantic_type_spelling(value_type),),
+                semantic_type_spelling(HirPrimitiveType(kind=PrimitiveKind.INT64)),
             ),
         )
 

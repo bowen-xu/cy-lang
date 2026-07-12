@@ -21,12 +21,14 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirTernary,
     HirTupleLiteral,
+    HirType,
     HirTypeExpr,
     HirUnaryOp,
     HirUnsafeCastExpr,
     HirVariantConsExpr,
     HirVrefExpr,
 )
+from cyc.hir.type_identity import semantic_type_key
 
 
 def match_narrowing_key(expr: HirExpression) -> str | None:
@@ -128,15 +130,15 @@ def _expr_key(expr: HirExpression) -> str | None:
     if isinstance(expr, HirVrefExpr):
         target = _expr_key(expr.target)
         if target is not None:
-            return f"vref:{repr(expr.target_type)}({target})"
+            return f"vref:{_type_identity_text(expr.target_type)}({target})"
     if isinstance(expr, HirUnsafeCastExpr):
         value = _expr_key(expr.value)
         if value is not None:
-            return f"unsafe_cast:{repr(expr.target_type)}({value})"
+            return f"unsafe_cast:{_type_identity_text(expr.target_type)}({value})"
     if isinstance(expr, HirIsinstance):
         value = _expr_key(expr.expr)
         if value is not None:
-            return f"isinstance:{value},{repr(expr.type)}"
+            return f"isinstance:{value},{_type_identity_text(expr.type)}"
     if isinstance(expr, HirHasattr):
         obj = _expr_key(expr.obj)
         if obj is not None:
@@ -148,13 +150,20 @@ def _expr_key(expr: HirExpression) -> str | None:
     if isinstance(expr, HirVariantConsExpr):
         value = _expr_key(expr.value)
         if value is not None:
-            return f"variant:{repr(expr.variant_type)}({value})"
+            return f"variant:{_type_identity_text(expr.variant_type)}({value})"
     if isinstance(expr, HirArrayConsExpr):
         elements = [_expr_key(element) for element in expr.elements]
         size = expr.size if isinstance(expr.size, (int, str)) else _expr_key(expr.size)
         if all(element is not None for element in elements) and size is not None:
-            return f"array:{repr(expr.element_type)}[{size}]({','.join(elements)})"
+            return (
+                f"array:{_type_identity_text(expr.element_type)}"
+                f"[{size}]({','.join(elements)})"
+            )
     return None
+
+
+def _type_identity_text(typ: HirType) -> str:
+    return semantic_type_key(typ).stable_text()
 
 
 def _literal_key(expr: HirLiteral) -> str | None:

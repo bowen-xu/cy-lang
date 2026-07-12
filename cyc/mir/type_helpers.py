@@ -21,7 +21,10 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import (
+    semantic_type_spelling,
+    semantic_types_equal,
+)
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.hir.type_normalization import normalize_variant_family_type
 
@@ -213,8 +216,19 @@ class MirTypeHelperMixin:
         return None
 
     def _protocol_type_key(self, typ: HirType | None) -> str:
-        text = repr(self._canonical_type(typ))
-        for old, new in (("[", "_"), ("]", "_"), (", ", "_"), (" ", ""), ("=", "_"), ("|", "_or_"), (".", "_")):
+        canonical = self._canonical_type(typ)
+        if canonical is None:
+            return "none"
+        text = semantic_type_spelling(canonical)
+        for old, new in (
+            ("[", "_"),
+            ("]", "_"),
+            (", ", "_"),
+            (" ", ""),
+            ("=", "_"),
+            ("|", "_or_"),
+            (".", "_"),
+        ):
             text = text.replace(old, new)
         return text
 
@@ -312,7 +326,7 @@ class MirTypeHelperMixin:
         elif isinstance(typ, HirUnresolvedType):
             name = typ.name
         else:
-            name = repr(typ)
+            name = semantic_type_spelling(typ)
         result = 1469598103934665603
         for ch in name:
             result ^= ord(ch)

@@ -240,7 +240,7 @@ class _ListContainerCodegenValueBoundaryRetain01:
         llvm_array_type = self._llvm_type_for_callable_storage_abi(array_type, callable_storage_abi) if callable_storage_abi is not None else self._llvm_type(array_type)
         if self._is_pointer_type(getattr(value, "type", None)):
             value_pointee = getattr(value.type, "pointee", None)
-            if value_pointee is None or str(value_pointee) != str(llvm_array_type):
+            if value_pointee is None or value_pointee != llvm_array_type:
                 value = self._bitcast(value, self._ptr_to(llvm_array_type), name="array_retain_typed")
             value = self._load(value, name="array_retain_load")
         result = self._null(llvm_array_type)

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 
+from cyc.hir.nodes import HirType
+from cyc.hir.type_identity import semantic_type_spelling
+
 
 VREF_PROTOCOL_METHOD_NAMES = frozenset({
     "__len__",
@@ -87,10 +90,35 @@ def type_object_constructor_table_symbol(*, target_name: str, ordinal: int) -> s
 
 
 def type_object_constructor_argument_key(arg_types) -> str:
-    arg_text = "|".join(repr(arg_type) for arg_type in arg_types)
-    if not arg_text:
+    arg_items = tuple(_constructor_argument_spelling(arg_type) for arg_type in arg_types)
+    if not arg_items:
         return "noargs"
+    arg_text = "|".join(arg_items)
     return f"args_{abi_identity_hash(arg_text):016x}"
+
+
+def _constructor_argument_spelling(value: object) -> str:
+    if isinstance(value, HirType):
+        return semantic_type_spelling(value)
+    if value is None:
+        return "None"
+    if isinstance(value, bool):
+        return "True" if value else "False"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        escaped = value.replace("\\", "\\\\").replace("'", "\\'")
+        return f"'{escaped}'"
+    if isinstance(value, tuple):
+        items = ", ".join(_constructor_argument_spelling(item) for item in value)
+        suffix = "," if len(value) == 1 else ""
+        return f"({items}{suffix})"
+    if isinstance(value, list):
+        items = ", ".join(_constructor_argument_spelling(item) for item in value)
+        return f"[{items}]"
+    raise TypeError(
+        f"unsupported type-object constructor argument key: {type(value).__name__}"
+    )
 
 
 def type_object_constructor_helper_symbol(*, module_name: str, actual_name: str, arg_key: str) -> str:

@@ -47,6 +47,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirVarDecl,
 )
+from cyc.hir.type_identity import semantic_type_spelling
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
@@ -6218,7 +6219,12 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         self.assertEqual(
             codegen._vref_interface_slot_key(interface_method),
-            ("run", "ref", (repr(tuple_type),), repr(INT64)),
+            (
+                "run",
+                "ref",
+                (semantic_type_spelling(tuple_type),),
+                semantic_type_spelling(INT64),
+            ),
         )
         self.assertTrue(codegen._method_accepts_interface_call(runtime_method, interface_method))
         self.assertTrue(codegen._vref_runtime_method_can_replace_slot_instance(runtime_method, interface_method))

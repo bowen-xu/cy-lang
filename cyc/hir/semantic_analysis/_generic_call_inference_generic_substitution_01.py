@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_spelling
+
 from cyc.hir.semantic_analysis.generic_calls import (
     HirArrayConsExpr,
     HirArrayType,
@@ -74,7 +76,7 @@ class _GenericCallInferenceGenericSubstitution01:
     def _type_key(self, typ: HirType | None) -> str:
         if typ is None:
             return "unknown"
-        text = repr(self._resolve_type(typ))
+        text = semantic_type_spelling(self._resolve_type(typ))
         for old, new in (
             ("Unresolved(", ""),
             ("(", "_"),

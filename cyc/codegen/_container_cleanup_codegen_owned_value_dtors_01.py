@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import storage_abi_type_key
+
 from cyc.codegen.container_cleanup import (
     CallableStorageAbi,
     HirArrayType,
@@ -19,7 +21,8 @@ class _ContainerCleanupCodegenOwnedValueDtors01:
     def _callable_dtor_for_type(self, hir_type: HirFuncType, *, clean: bool):
         if not clean:
             self._reject_legacy_callable_value_generation("callable destructor wrapper")
-        name = f"__cy_callable_clean_dtor_{abi_identity_hash(repr(hir_type)):016x}"
+        identity = storage_abi_type_key(hir_type).stable_text()
+        name = f"__cy_callable_clean_dtor_{abi_identity_hash(identity):016x}"
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing
@@ -65,7 +68,8 @@ class _ContainerCleanupCodegenOwnedValueDtors01:
             abi_parts.extend(f"dict_{abi or 'legacy'}" for abi in tuple_elem_dict_value_callable_abis or ())
         abi_key = "_".join(abi_parts)
         suffix = f"_{abi_key}" if abi_key else ""
-        name = f"__cy_tuple_dtor_{abi_identity_hash(repr(hir_type) + suffix):016x}"
+        identity = storage_abi_type_key(hir_type).stable_text() + suffix
+        name = f"__cy_tuple_dtor_{abi_identity_hash(identity):016x}"
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing
@@ -111,7 +115,8 @@ class _ContainerCleanupCodegenOwnedValueDtors01:
     ):
         abi_key = callable_storage_abi.describe() if callable_storage_abi is not None else ""
         suffix = f"_{abi_key}" if abi_key else ""
-        name = f"__cy_array_dtor_{abi_identity_hash(repr(hir_type) + suffix):016x}"
+        identity = storage_abi_type_key(hir_type).stable_text() + suffix
+        name = f"__cy_array_dtor_{abi_identity_hash(identity):016x}"
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing

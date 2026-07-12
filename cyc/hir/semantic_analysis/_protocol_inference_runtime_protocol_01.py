@@ -4,7 +4,11 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import (
+    semantic_type_key,
+    semantic_type_spelling,
+    semantic_types_equal,
+)
 from cyc.hir.semantic_analysis.protocol import (
     HirAssociatedTypeDecl,
     HirConstrainedProtocolType,
@@ -78,7 +82,10 @@ class _ProtocolInferenceRuntimeProtocol01:
         if not isinstance(protocol_type, HirConstrainedProtocolType):
             protocol_type = self._resolve_type(protocol_type)
         if not isinstance(protocol_type, HirConstrainedProtocolType):
-            return getattr(protocol_type, "name", repr(protocol_type))
+            name = getattr(protocol_type, "name", None)
+            if isinstance(name, str):
+                return name
+            return semantic_type_key(protocol_type).stable_text()
         parts = [
             f"{name}_{self._protocol_type_key(typ)}"
             for name, typ in sorted(protocol_type.associated_types.items())
@@ -86,8 +93,16 @@ class _ProtocolInferenceRuntimeProtocol01:
         return protocol_type.name + "__" + "__".join(parts)
 
     def _protocol_type_key(self, typ: HirType) -> str:
-        text = repr(self._resolve_type(typ))
-        for old, new in (("[", "_"), ("]", "_"), (", ", "_"), (" ", ""), ("=", "_"), ("|", "_or_"), (".", "_")):
+        text = semantic_type_spelling(self._resolve_type(typ))
+        for old, new in (
+            ("[", "_"),
+            ("]", "_"),
+            (", ", "_"),
+            (" ", ""),
+            ("=", "_"),
+            ("|", "_or_"),
+            (".", "_"),
+        ):
             text = text.replace(old, new)
         return text
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import storage_abi_type_key
+
 from cyc.codegen.container_cleanup import (
     CallableStorageAbi,
     HirDictType,
@@ -274,7 +276,8 @@ class _ContainerCleanupCodegenDtorFactory02:
             abi_parts.extend(abi or "legacy" for abi in tuple_elem_callable_abis or ())
         abi_key = "_".join(abi_parts)
         suffix = f"_{abi_key}" if abi_key else ""
-        name = f"__cy_{kind}_dtor_{abi_identity_hash(repr(hir_type) + suffix):016x}"
+        identity = storage_abi_type_key(hir_type).stable_text() + suffix
+        name = f"__cy_{kind}_dtor_{abi_identity_hash(identity):016x}"
         existing = self._func_cache.get(name)
         if existing is not None:
             return existing

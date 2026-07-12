@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_key
+
 from cyc.codegen.variant import (
     CallableStorageAbi,
     HirUnresolvedType,
@@ -138,7 +140,7 @@ class _VariantCodegenVariantDestruction:
                             nested_abis[index] if index < len(nested_abis) else None,
                         )
                     return
-                key = repr(member)
+                key = semantic_type_key(member)
                 if key in seen:
                     return
                 seen.add(key)

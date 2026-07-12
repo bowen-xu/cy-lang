@@ -28,6 +28,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     HirVrefType,
 )
+from cyc.hir.type_identity import semantic_type_key
 
 
 def interface_receiver_key(method) -> str:
@@ -86,7 +87,12 @@ def interface_type_signature_key(
     if isinstance(typ, HirTupleType):
         return ("tuple", tuple(interface_type_signature_key(element, resolve_type=resolve_type) for element in typ.elements))
     if isinstance(typ, HirArrayType):
-        return ("array", interface_type_signature_key(typ.inner, resolve_type=resolve_type), repr(typ.size))
+        size_key = semantic_type_key(typ).parts[-1]
+        return (
+            "array",
+            interface_type_signature_key(typ.inner, resolve_type=resolve_type),
+            size_key,
+        )
     if isinstance(typ, HirFuncType):
         return (
             "func",
@@ -112,7 +118,7 @@ def interface_type_signature_key(
             typ.name,
             tuple(interface_type_signature_key(arg, resolve_type=resolve_type) for arg in typ.type_args),
         )
-    return ("repr", repr(typ))
+    return ("canonical", semantic_type_key(typ))
 
 
 def interface_method_call_key(method, *, resolve_type: Callable[[HirType], HirType] | None = None) -> tuple:

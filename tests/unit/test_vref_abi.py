@@ -94,17 +94,19 @@ class VrefAbiSymbolTests(unittest.TestCase):
             type_object_constructor_table_symbol(target_name="Readable[Item = int64]", ordinal=3),
             "__cy_type_object_constructor_witness_Readable_Item___int64__3",
         )
+        arg_key = type_object_constructor_argument_key(("str", "int64"))
+        expected_arg_text = "'str'|'int64'"
         self.assertEqual(
-            type_object_constructor_argument_key(("str", "int64")),
-            f"args_{abi_identity_hash(repr('str') + '|' + repr('int64')):016x}",
+            arg_key,
+            f"args_{abi_identity_hash(expected_arg_text):016x}",
         )
         self.assertEqual(
             type_object_constructor_helper_symbol(
                 module_name="my.mod",
                 actual_name="Box[Item = int64]",
-                arg_key=type_object_constructor_argument_key(("str", "int64")),
+                arg_key=arg_key,
             ),
-            f"__cy_type_object_constructor_box_my_mod_Box_Item___int64__args_{abi_identity_hash(repr('str') + '|' + repr('int64')):016x}",
+            f"__cy_type_object_constructor_box_my_mod_Box_Item___int64__{arg_key}",
         )
         self.assertEqual(
             type_object_result_layout_symbol(module_name="my.mod", actual_name="Box[Item = int64]"),

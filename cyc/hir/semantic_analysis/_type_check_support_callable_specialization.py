@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_key
+
 from cyc.hir.semantic_analysis.type_checks import (
     HirFuncType,
     HirFunction,
@@ -53,7 +55,7 @@ class _TypeCheckSupportCallableSpecialization:
                 "types": tuple(combo),
                 "function": instance,
             })
-        dispatch_key = repr(declared)
+        dispatch_key = semantic_type_key(declared).stable_text()
         dispatches = getattr(target, "_callable_union_dispatches", {})
         dispatches[dispatch_key] = {
             "type": declared,

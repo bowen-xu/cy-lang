@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from cyc.hir.class_layout import class_base_field_offset, ordered_class_field_types
 from cyc.hir.nodes import HirConstrainedProtocolType, HirPrimitiveType, HirRefType, HirUnresolvedType, HirVrefType, PrimitiveKind
+from cyc.hir.type_identity import semantic_type_spelling
 from cyc.mir.ir import MirOperand, MirVar
 
 
@@ -253,8 +254,16 @@ class LLVMValueCodegenMixin:
         return protocol_type.name + "__" + "__".join(parts)
 
     def _protocol_type_key(self, typ) -> str:
-        text = repr(typ)
-        for old, new in (("[", "_"), ("]", "_"), (", ", "_"), (" ", ""), ("=", "_"), ("|", "_or_"), (".", "_")):
+        text = semantic_type_spelling(typ)
+        for old, new in (
+            ("[", "_"),
+            ("]", "_"),
+            (", ", "_"),
+            (" ", ""),
+            ("=", "_"),
+            ("|", "_or_"),
+            (".", "_"),
+        ):
             text = text.replace(old, new)
         return text
 

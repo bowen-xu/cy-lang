@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import semantic_type_spelling, semantic_types_equal
 
 from cyc.mir.functions import (
     HirArrayType,
@@ -265,7 +265,7 @@ class _FunctionLoweringModuleSurface03:
     def _class_vref_type_key(self, typ: HirType | None) -> str:
         if typ is None:
             return "None"
-        return repr(self._normalize_vref_type_for_key(typ))
+        return semantic_type_spelling(self._normalize_vref_type_for_key(typ))
 
     def _vref_class_for_target_name(self, target_name: str) -> HirClass | None:
         classes = getattr(self, "_classes", {})

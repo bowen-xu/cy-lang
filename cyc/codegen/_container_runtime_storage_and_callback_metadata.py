@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_spelling
+
 from cyc.codegen.container_utils import (
     CallableStorageAbi,
     HirArrayType,
@@ -214,10 +216,8 @@ class _ContainerRuntimeStorageAndCallbackMetadata:
         return None
 
     def _hash_type_key(self, hir_type) -> str:
-        raw_text = repr(hir_type)
-        text = raw_text
-        text = re.sub(r"[^0-9A-Za-z_]+", "_", text)
-        text = text.strip("_")
+        raw_text = semantic_type_spelling(hir_type)
+        text = re.sub(r"[^0-9A-Za-z_]+", "_", raw_text).strip("_")
         if text.startswith("variant_"):
             text = text[len("variant_"):]
         prefix = text or "value"
