@@ -39,6 +39,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_call_expression_inference_*.py")))
     elif relative_path == "cyc/mir/expression_constructors.py":
         fragments = tuple(sorted(source_path.parent.glob("_constructor_expression_lowering_*.py")))
+    elif relative_path == "cyc/codegen/calls.py":
+        fragments = tuple(sorted(source_path.parent.glob("_call_codegen_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4371,7 +4373,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
 
     codegen_types_source = (ROOT / "cyc/codegen/types.py").read_text(encoding="utf-8")
     codegen_functions_source = (ROOT / "cyc/codegen/functions.py").read_text(encoding="utf-8")
-    codegen_calls_source = (ROOT / "cyc/codegen/calls.py").read_text(encoding="utf-8")
+    codegen_calls_source = _read_gate_source(ROOT, "cyc/codegen/calls.py")
     codegen_eh_source = (ROOT / "cyc/codegen/eh.py").read_text(encoding="utf-8")
     codegen_memory_source = (ROOT / "cyc/codegen/memory.py").read_text(encoding="utf-8")
     codegen_container_list_source = (ROOT / "cyc/codegen/container_list.py").read_text(encoding="utf-8")
@@ -5056,7 +5058,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
     variant_family_mir_ownership_raw_checks: dict[str, bool] = {}
     for source in variant_family_mir_ownership_sources:
-        text = (ROOT / source).read_text()
+        text = _read_gate_source(ROOT, source)
         variant_family_mir_ownership_raw_checks[source] = (
             "(HirVariantType, HirUnionType)" in text
             or "(HirUnionType, HirVariantType)" in text
@@ -5111,7 +5113,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
     mir_list_dict_set_child_metadata_raw_checks: dict[str, bool] = {}
     for source in mir_list_dict_set_child_metadata_sources:
-        text = (ROOT / source).read_text()
+        text = _read_gate_source(ROOT, source)
         mir_list_dict_set_child_metadata_raw_checks[source] = any(
             "_callable_storage_child_abi(" in line
             and "_clean_callable_storage_child_abi(" not in line
@@ -5179,7 +5181,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
     codegen_array_element_metadata_raw_checks: dict[str, bool] = {}
     for source in codegen_array_element_metadata_sources:
-        text = (ROOT / source).read_text()
+        text = _read_gate_source(ROOT, source)
         codegen_array_element_metadata_raw_checks[source] = any(
             'child_callable_storage_abi(' in line and '"array"' in line
             for line in text.splitlines()
@@ -5192,7 +5194,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
     codegen_set_element_metadata_raw_checks: dict[str, bool] = {}
     for source in codegen_set_element_metadata_sources:
-        text = (ROOT / source).read_text()
+        text = _read_gate_source(ROOT, source)
         codegen_set_element_metadata_raw_checks[source] = any(
             'child_callable_storage_abi(' in line and '"set"' in line
             for line in text.splitlines()
@@ -5206,7 +5208,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
     codegen_list_dict_child_metadata_raw_checks: dict[str, bool] = {}
     for source in codegen_list_dict_child_metadata_sources:
-        text = (ROOT / source).read_text()
+        text = _read_gate_source(ROOT, source)
         codegen_list_dict_child_metadata_raw_checks[source] = any(
             'child_callable_storage_abi(' in line and ('"list"' in line or '"dict_value"' in line)
             for line in text.splitlines()
