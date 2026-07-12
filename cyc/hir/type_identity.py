@@ -1,0 +1,190 @@
+"""独立于诊断文本的 HIR 类型 identity。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from hashlib import sha256
+import json
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssociatedTypeRef,
+    HirConstrainedProtocolType,
+    HirConstType,
+    HirCrefType,
+    HirDictType,
+    HirFuncType,
+    HirGenericClassType,
+    HirIListType,
+    HirListType,
+    HirLiteral,
+    HirNameRef,
+    HirPrimitiveType,
+    HirRefType,
+    HirSetType,
+    HirTupleType,
+    HirType,
+    HirTypeObjectType,
+    HirUnionType,
+    HirUnresolvedType,
+    HirUrefType,
+    HirVariantType,
+    HirVrefType,
+)
+
+__all__: list[str] = [
+    "CanonicalTypeKey",
+    "semantic_type_key",
+    "storage_abi_type_key",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class CanonicalTypeKey:
+    """可哈希、可稳定序列化的递归类型 identity。"""
+
+    kind: str
+    parts: tuple[str | int | CanonicalTypeKey, ...] = ()
+
+    def stable_text(self) -> str:
+        """返回不依赖 Python `repr()` 或哈希随机化的稳定文本。"""
+
+        return json.dumps(
+            self._json_value(),
+            ensure_ascii=True,
+            separators=(",", ":"),
+        )
+
+    def stable_digest(self, *, length: int = 16) -> str:
+        """返回供 helper symbol/cache 使用的确定性十六进制摘要。"""
+
+        if length <= 0:
+            raise ValueError("type identity digest length must be positive")
+        return sha256(self.stable_text().encode("utf-8")).hexdigest()[:length]
+
+    def _json_value(self) -> list[object]:
+        return [
+            self.kind,
+            *(
+                part._json_value() if isinstance(part, CanonicalTypeKey) else part
+                for part in self.parts
+            ),
+        ]
+
+
+def semantic_type_key(typ: HirType) -> CanonicalTypeKey:
+    """构造保持语言层类型差异的 canonical key。"""
+
+    return _type_key(typ, storage_abi=False)
+
+
+def storage_abi_type_key(typ: HirType) -> CanonicalTypeKey:
+    """构造用于 storage layout/helper identity 的 canonical key。"""
+
+    return _type_key(typ, storage_abi=True)
+
+
+def _type_key(typ: HirType, *, storage_abi: bool) -> CanonicalTypeKey:
+    if isinstance(typ, HirPrimitiveType):
+        return CanonicalTypeKey("primitive", (typ.kind.name.lower(),))
+    if isinstance(typ, HirUnresolvedType):
+        return CanonicalTypeKey("nominal", (typ.name,))
+    if isinstance(typ, HirRefType):
+        return _unary_key("ref", typ.inner, storage_abi=storage_abi)
+    if isinstance(typ, HirCrefType):
+        return _unary_key("cref", typ.inner, storage_abi=storage_abi)
+    if isinstance(typ, HirUrefType):
+        return CanonicalTypeKey("uref")
+    if isinstance(typ, HirVrefType):
+        return _unary_key("vref", typ.inner, storage_abi=storage_abi)
+    if isinstance(typ, HirConstType):
+        inner = _type_key(typ.inner, storage_abi=storage_abi)
+        return inner if storage_abi else CanonicalTypeKey("const", (inner,))
+    if isinstance(typ, HirTypeObjectType):
+        return _unary_key("type_object", typ.inner, storage_abi=storage_abi)
+    if isinstance(typ, HirFuncType):
+        params = tuple(_type_key(param, storage_abi=storage_abi) for param in typ.params)
+        return_type = (
+            CanonicalTypeKey("implicit_none")
+            if typ.return_type is None
+            else _type_key(typ.return_type, storage_abi=storage_abi)
+        )
+        return CanonicalTypeKey("callable", (*params, CanonicalTypeKey("returns", (return_type,))))
+    if isinstance(typ, (HirListType, HirIListType)):
+        kind = "list" if storage_abi or isinstance(typ, HirListType) else "ilist"
+        return _unary_key(kind, typ.inner, storage_abi=storage_abi)
+    if isinstance(typ, HirDictType):
+        return CanonicalTypeKey(
+            "dict",
+            (
+                _type_key(typ.key, storage_abi=storage_abi),
+                _type_key(typ.value, storage_abi=storage_abi),
+            ),
+        )
+    if isinstance(typ, HirSetType):
+        return _unary_key("set", typ.inner, storage_abi=storage_abi)
+    if isinstance(typ, HirTupleType):
+        return CanonicalTypeKey(
+            "tuple",
+            tuple(_type_key(element, storage_abi=storage_abi) for element in typ.elements),
+        )
+    if isinstance(typ, HirArrayType):
+        return CanonicalTypeKey(
+            "array",
+            (
+                _type_key(typ.inner, storage_abi=storage_abi),
+                _array_size_key(typ.size),
+            ),
+        )
+    if isinstance(typ, HirVariantType):
+        return CanonicalTypeKey(
+            "variant",
+            tuple(_type_key(member, storage_abi=storage_abi) for member in typ.members),
+        )
+    if isinstance(typ, HirUnionType):
+        members = {
+            _type_key(member, storage_abi=storage_abi)
+            for member in typ.members
+        }
+        return CanonicalTypeKey(
+            "union",
+            tuple(sorted(members, key=CanonicalTypeKey.stable_text)),
+        )
+    if isinstance(typ, HirAssociatedTypeRef):
+        return CanonicalTypeKey("associated", (typ.protocol_name, typ.name))
+    if isinstance(typ, HirConstrainedProtocolType):
+        bindings = tuple(
+            CanonicalTypeKey(
+                "binding",
+                (name, _type_key(value, storage_abi=storage_abi)),
+            )
+            for name, value in sorted(typ.associated_types.items())
+        )
+        return CanonicalTypeKey("protocol", (typ.name, *bindings))
+    if isinstance(typ, HirGenericClassType):
+        return CanonicalTypeKey(
+            "generic_class",
+            (
+                typ.name,
+                *(_type_key(arg, storage_abi=storage_abi) for arg in typ.type_args),
+            ),
+        )
+    raise TypeError(f"unsupported HIR type identity: {type(typ).__name__}")
+
+
+def _unary_key(kind: str, inner: HirType, *, storage_abi: bool) -> CanonicalTypeKey:
+    return CanonicalTypeKey(kind, (_type_key(inner, storage_abi=storage_abi),))
+
+
+def _array_size_key(size: object) -> str | int | CanonicalTypeKey:
+    if size is None:
+        return CanonicalTypeKey("unspecified_size")
+    if isinstance(size, (str, int)):
+        return size
+    if isinstance(size, HirLiteral):
+        value = size.value
+        if isinstance(value, (str, int)):
+            return CanonicalTypeKey("literal_size", (size.kind, value))
+    if isinstance(size, HirNameRef):
+        return CanonicalTypeKey("named_size", (size.name,))
+    raise TypeError(f"unsupported array size identity: {type(size).__name__}")
