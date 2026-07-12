@@ -1,0 +1,301 @@
+from __future__ import annotations
+from typing import Any
+
+
+def run(state: Any) -> Any:
+    try:
+        state.normal_variant_list_rc = state.run_executable(
+            state.tmp_path / "normal-variant-list-run", state.normal_variant_list_source
+        )
+        state.checks["normal_variant_list_scope_exit_runs_external_cleanup"] = (
+            state.normal_variant_list_rc == 82
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle normal variant-list scope-exit executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.unwind_variant_list_rc = state.run_executable(
+            state.tmp_path / "unwind-variant-list-run", state.unwind_variant_list_source
+        )
+        state.checks["unwind_variant_list_scope_exit_runs_external_cleanup"] = (
+            state.unwind_variant_list_rc == 82
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle unwind variant-list scope-exit executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.normal_variant_list_param_rc = state.run_executable(
+            state.tmp_path / "normal-variant-list-param-run",
+            state.normal_variant_list_parameter_source,
+        )
+        state.checks["normal_variant_list_by_value_parameter_runs_external_cleanup"] = (
+            state.normal_variant_list_param_rc == 82
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle normal variant-list by-value parameter executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.unwind_variant_list_param_rc = state.run_executable(
+            state.tmp_path / "unwind-variant-list-param-run",
+            state.unwind_variant_list_parameter_source,
+        )
+        state.checks["unwind_variant_list_by_value_parameter_runs_external_cleanup"] = (
+            state.unwind_variant_list_param_rc == 82
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle unwind variant-list by-value parameter executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.normal_param_rc = state.run_executable(
+            state.tmp_path / "normal-param-run", state.normal_parameter_source
+        )
+        state.checks["normal_by_value_parameter_runs_external_nested_cleanup"] = (
+            state.normal_param_rc == 82
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle normal by-value parameter executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.unwind_param_rc = state.run_executable(
+            state.tmp_path / "unwind-param-run", state.unwind_parameter_source
+        )
+        state.checks["unwind_by_value_parameter_runs_external_nested_cleanup"] = (
+            state.unwind_param_rc == 82
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle unwind by-value parameter executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_global_rc = state.run_executable(
+            state.tmp_path / "dependency-global-run",
+            state.dependency_module_global_executable_source,
+            dependency=state.dependency_module_global_source,
+        )
+        state.checks["dependency_module_global_init_runs_under_source_imports"] = (
+            state.dep_global_rc == 17
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_fini_rc = state.run_executable(
+            state.tmp_path / "dependency-global-fini-run",
+            state.dependency_module_global_fini_executable_source,
+            dependency=state.dependency_module_global_throwing_fini_source,
+            allow_stderr=True,
+        )
+        state.checks["dependency_module_global_fini_runs_under_source_imports"] = (
+            state.dep_fini_rc is not None and state.dep_fini_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global fini executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_container_fini_rc = state.run_executable(
+            state.tmp_path / "dependency-global-container-fini-run",
+            state.dependency_module_global_container_fini_executable_source,
+            dependency=state.dependency_module_global_container_fini_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_container_fini_runs_under_source_imports"
+        ] = (
+            state.dep_container_fini_rc is not None and state.dep_container_fini_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global container fini executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_container_rollback_rc = state.run_executable(
+            state.tmp_path / "dependency-global-container-rollback-run",
+            state.dependency_module_global_container_rollback_executable_source,
+            dependency=state.dependency_module_global_container_rollback_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_container_rollback_runs_under_source_imports"
+        ] = (
+            state.dep_container_rollback_rc is not None
+            and state.dep_container_rollback_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global container rollback executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_dict_list_fini_rc = state.run_executable(
+            state.tmp_path / "dependency-global-dict-list-fini-run",
+            state.dependency_module_global_dict_list_fini_executable_source,
+            dependency=state.dependency_module_global_dict_list_fini_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_dict_list_fini_runs_under_source_imports"
+        ] = (
+            state.dep_dict_list_fini_rc is not None and state.dep_dict_list_fini_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global dict-list fini executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_dict_list_rollback_rc = state.run_executable(
+            state.tmp_path / "dependency-global-dict-list-rollback-run",
+            state.dependency_module_global_dict_list_rollback_executable_source,
+            dependency=state.dependency_module_global_dict_list_rollback_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_dict_list_rollback_runs_under_source_imports"
+        ] = (
+            state.dep_dict_list_rollback_rc is not None
+            and state.dep_dict_list_rollback_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global dict-list rollback executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_variant_list_fini_rc = state.run_executable(
+            state.tmp_path / "dependency-global-variant-list-fini-run",
+            state.dependency_module_global_variant_list_fini_executable_source,
+            dependency=state.dependency_module_global_variant_list_fini_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_variant_list_fini_runs_under_source_imports"
+        ] = (
+            state.dep_variant_list_fini_rc is not None
+            and state.dep_variant_list_fini_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global variant-list fini executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_variant_list_rollback_rc = state.run_executable(
+            state.tmp_path / "dependency-global-variant-list-rollback-run",
+            state.dependency_module_global_variant_list_rollback_executable_source,
+            dependency=state.dependency_module_global_variant_list_rollback_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_variant_list_rollback_runs_under_source_imports"
+        ] = (
+            state.dep_variant_list_rollback_rc is not None
+            and state.dep_variant_list_rollback_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global variant-list rollback executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_array_list_fini_rc = state.run_executable(
+            state.tmp_path / "dependency-global-array-list-fini-run",
+            state.dependency_module_global_array_list_fini_executable_source,
+            dependency=state.dependency_module_global_array_list_fini_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_array_list_fini_runs_under_source_imports"
+        ] = (
+            state.dep_array_list_fini_rc is not None
+            and state.dep_array_list_fini_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global array-list fini executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_array_list_rollback_rc = state.run_executable(
+            state.tmp_path / "dependency-global-array-list-rollback-run",
+            state.dependency_module_global_array_list_rollback_executable_source,
+            dependency=state.dependency_module_global_array_list_rollback_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_array_list_rollback_runs_under_source_imports"
+        ] = (
+            state.dep_array_list_rollback_rc is not None
+            and state.dep_array_list_rollback_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global array-list rollback executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_tuple_set_fini_rc = state.run_executable(
+            state.tmp_path / "dependency-global-tuple-set-fini-run",
+            state.dependency_module_global_tuple_set_fini_executable_source,
+            dependency=state.dependency_module_global_tuple_set_fini_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_tuple_set_fini_runs_under_source_imports"
+        ] = (
+            state.dep_tuple_set_fini_rc is not None and state.dep_tuple_set_fini_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global tuple-set fini executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_tuple_set_rollback_rc = state.run_executable(
+            state.tmp_path / "dependency-global-tuple-set-rollback-run",
+            state.dependency_module_global_tuple_set_rollback_executable_source,
+            dependency=state.dependency_module_global_tuple_set_rollback_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_tuple_set_rollback_runs_under_source_imports"
+        ] = (
+            state.dep_tuple_set_rollback_rc is not None
+            and state.dep_tuple_set_rollback_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global tuple-set rollback executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_tuple_dict_list_fini_rc = state.run_executable(
+            state.tmp_path / "dependency-global-tuple-dict-list-fini-run",
+            state.dependency_module_global_tuple_dict_list_fini_executable_source,
+            dependency=state.dependency_module_global_tuple_dict_list_fini_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_tuple_dict_list_fini_runs_under_source_imports"
+        ] = (
+            state.dep_tuple_dict_list_fini_rc is not None
+            and state.dep_tuple_dict_list_fini_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global tuple-dict-list fini executable failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.dep_tuple_dict_list_rollback_rc = state.run_executable(
+            state.tmp_path / "dependency-global-tuple-dict-list-rollback-run",
+            state.dependency_module_global_tuple_dict_list_rollback_executable_source,
+            dependency=state.dependency_module_global_tuple_dict_list_rollback_source,
+            allow_stderr=True,
+        )
+        state.checks[
+            "dependency_module_global_tuple_dict_list_rollback_runs_under_source_imports"
+        ] = (
+            state.dep_tuple_dict_list_rollback_rc is not None
+            and state.dep_tuple_dict_list_rollback_rc != 0
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"external lifecycle dependency module-global tuple-dict-list rollback executable failed: {type(exc).__name__}: {exc}"
+        )

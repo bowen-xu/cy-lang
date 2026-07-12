@@ -1,0 +1,101 @@
+from __future__ import annotations
+from typing import Any
+
+
+def run(state: Any) -> Any:
+    from cyc.compiler import compile_file
+
+    state.compile_file = compile_file
+    state.mir_functions_source = _read_gate_source(state.root, "cyc/mir/functions.py")
+    state.codegen_container_cleanup_source = _read_gate_source(
+        state.root, "cyc/codegen/container_cleanup.py"
+    )
+    state.codegen_llvm_gen_source = (state.root / "cyc/codegen/llvm_gen.py").read_text(
+        encoding="utf-8"
+    )
+
+    def method_source(source: str, name: str) -> str:
+        start = source.find(f"    def {name}(")
+        if start < 0:
+            return ""
+        end = source.find("\n    def ", start + 1)
+        return source[start:] if end < 0 else source[start:end]
+
+    state.method_source = method_source
+    state.collect_external_origin_source = state.method_source(
+        state.mir_functions_source, "_collect_external_dependency_value_type_origins"
+    )
+    state.type_support_source = state.method_source(
+        state.mir_functions_source, "_type_supports_zero_cost_fast_path"
+    )
+    state.runtime_container_element_source = state.method_source(
+        state.mir_functions_source,
+        "_runtime_container_element_supports_zero_cost_fast_path",
+    )
+    state.variant_member_support_source = state.method_source(
+        state.mir_functions_source, "_variant_member_supports_zero_cost_fast_path"
+    )
+    state.lower_module_source = state.method_source(
+        state.mir_functions_source, "lower_module"
+    )
+    state.class_dtor_source = state.method_source(
+        state.codegen_container_cleanup_source, "_class_dtor_for_type"
+    )
+    state.external_dtor_source = state.method_source(
+        state.codegen_container_cleanup_source,
+        "_external_dependency_class_destructor_function",
+    )
+    state.generate_source = state.method_source(
+        state.codegen_llvm_gen_source, "generate"
+    )
+    state.dependency_source = textwrap.dedent(
+        "\n        released: int64 = 0\n\n        class Box:\n            value: int64\n\n            def __init__(self, value: int64):\n                self.value = value\n\n            def __hash__(self) -> int64:\n                return self.value\n\n            def __eq__(self, other: cref[Box]) -> bool:\n                return self.value == other.value\n\n            def __del__(self):\n                global released\n                released = released + self.value\n\n        def make_nested(value: int64) -> list[dict[int64, Box]]:\n            return [{1: Box(value)}]\n\n        def make_list_tuple(value: int64) -> list[tuple[Box]]:\n            return [(Box(value),)]\n\n        def make_dict_list(value: int64) -> dict[int64, list[Box]]:\n            return {1: [Box(value)]}\n\n        def make_dict_variant_list(value: int64) -> dict[int64, variant[list[Box], int64]]:\n            return {1: variant[list[Box], int64]([Box(value)])}\n\n        def make_tuple_set(value: int64) -> tuple[set[Box]]:\n            return ({Box(value)},)\n\n        def make_tuple_dict_list(value: int64) -> tuple[dict[int64, list[Box]]]:\n            return ({1: [Box(value)]},)\n\n        def make_array(value: int64) -> array[list[Box], 1]:\n            return array[list[Box], 1]([[Box(value)]])\n\n        def make_variant(value: int64) -> variant[Box, int64]:\n            return variant[Box, int64](Box(value))\n\n        def make_variant_list(value: int64) -> variant[list[Box], int64]:\n            return variant[list[Box], int64]([Box(value)])\n        "
+    ).lstrip()
+    state.dependency_module_global_source = textwrap.dedent(
+        "\n        released: int64 = 0\n\n        class Box:\n            def __init__(self):\n                global released\n                released = 17\n\n            def __del__(self):\n                global released\n                released = released + 1\n\n        global_box: Box = Box()\n        "
+    ).lstrip()
+    state.dependency_module_global_executable_source = textwrap.dedent(
+        "\n        from dep import released\n\n        def main() -> int64:\n            return released\n        "
+    ).lstrip()
+    state.dependency_module_global_fini_executable_source = textwrap.dedent(
+        "\n        from dep import Box\n\n        def main() -> int64:\n            return 0\n        "
+    ).lstrip()
+    state.dependency_module_global_throwing_fini_source = textwrap.dedent(
+        '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("module fini ran")\n\n        global_box: Box = Box()\n        '
+    ).lstrip()
+    state.dependency_module_global_container_fini_source = textwrap.dedent(
+        '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("module list fini ran")\n\n        items: list[Box] = [Box()]\n        '
+    ).lstrip()
+    state.dependency_module_global_container_fini_executable_source = textwrap.dedent(
+        "\n        from dep import Box\n\n        def main() -> int64:\n            return 0\n        "
+    ).lstrip()
+    state.dependency_module_global_container_rollback_source = textwrap.dedent(
+        '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("container rollback ran")\n\n        class Fails:\n            def __init__(self):\n                raise RuntimeError("boom")\n\n        items: list[Box] = [Box()]\n        second: Fails = Fails()\n        '
+    ).lstrip()
+    state.dependency_module_global_container_rollback_executable_source = textwrap.dedent(
+        "\n        from dep import Box\n\n        def main() -> int64:\n            return 0\n        "
+    ).lstrip()
+    state.dependency_module_global_dict_list_fini_source = textwrap.dedent(
+        '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("dict list fini ran")\n\n        items: dict[int64, list[Box]] = {1: [Box()]}\n        '
+    ).lstrip()
+    state.dependency_module_global_dict_list_fini_executable_source = textwrap.dedent(
+        "\n        from dep import Box\n\n        def main() -> int64:\n            return 0\n        "
+    ).lstrip()
+    state.dependency_module_global_dict_list_rollback_source = textwrap.dedent(
+        '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("dict list rollback ran")\n\n        class Fails:\n            def __init__(self):\n                raise RuntimeError("boom")\n\n        items: dict[int64, list[Box]] = {1: [Box()]}\n        second: Fails = Fails()\n        '
+    ).lstrip()
+    state.dependency_module_global_dict_list_rollback_executable_source = textwrap.dedent(
+        "\n        from dep import Box\n\n        def main() -> int64:\n            return 0\n        "
+    ).lstrip()
+    state.dependency_module_global_variant_list_fini_source = textwrap.dedent(
+        '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("variant list fini ran")\n\n        item: variant[list[Box], int64] = variant[list[Box], int64]([Box()])\n        '
+    ).lstrip()
+    state.dependency_module_global_variant_list_fini_executable_source = textwrap.dedent(
+        "\n        from dep import Box\n\n        def main() -> int64:\n            return 0\n        "
+    ).lstrip()
+    state.dependency_module_global_variant_list_rollback_source = textwrap.dedent(
+        '\n        class Box:\n            def __init__(self):\n                pass\n\n            def __del__(self):\n                raise RuntimeError("variant list rollback ran")\n\n        class Fails:\n            def __init__(self):\n                raise RuntimeError("boom")\n\n        item: variant[list[Box], int64] = variant[list[Box], int64]([Box()])\n        second: Fails = Fails()\n        '
+    ).lstrip()
+    state.dependency_module_global_variant_list_rollback_executable_source = textwrap.dedent(
+        "\n        from dep import Box\n\n        def main() -> int64:\n            return 0\n        "
+    ).lstrip()

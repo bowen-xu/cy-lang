@@ -1,0 +1,144 @@
+from __future__ import annotations
+from typing import Any
+
+
+def run(state: Any) -> Any:
+
+    def check_type_object_constructor_ref_container_callable_param(
+        case_dir: Path,
+        source: str,
+        *,
+        target: dict[str, bool],
+        detail_name: str = "type_object_constructor_ref_container_callable_param",
+    ) -> None:
+        case_dir.mkdir(parents=True, exist_ok=True)
+        path = case_dir / "case.cy"
+        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        ir = state.compile_file(
+            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        )
+        make_ir = _llvm_function_ir(ir, "make_and_speak")
+        speak_ir = _llvm_function_ir(ir, "Dog__speak")
+        linked = state.link_support_into_module(ir)
+        return_value = state.jit_execute(linked, detail_name)
+        if return_value != 42:
+            state.errors.append(f"{detail_name} executable returned {return_value}")
+        combined_ir = make_ir + "\n" + speak_ir
+        target["runs"] = return_value == 42
+        target["uses_type_object_constructor_table_call"] = (
+            "type_object_ctor_box_fn" in make_ir
+        )
+        target["does_not_fallback_to_case_dispatch"] = (
+            "interface_type_ctor_case" not in make_ir
+        )
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
+            speak_ir, 20
+        ) and state.has_clean_callable_invoke(speak_ir, 1)
+        target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in combined_ir
+        target["has_no_call_exc_flag"] = "call_exc_flag" not in combined_ir
+        target["has_no_legacy_callable_state"] = (
+            "legacy_call_exc_state" not in combined_ir
+            and "legacy_callable_exc_state" not in combined_ir
+        )
+
+    state.check_type_object_constructor_ref_container_callable_param = (
+        check_type_object_constructor_ref_container_callable_param
+    )
+
+    def check_type_object_static_ref_container_callable_return_immediate_call(
+        case_dir: Path, source: str, *, target: dict[str, bool], detail_name: str
+    ) -> None:
+        case_dir.mkdir(parents=True, exist_ok=True)
+        path = case_dir / "case.cy"
+        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        ir = state.compile_file(
+            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        )
+        run_ir = _llvm_function_ir(ir, "run")
+        linked = state.link_support_into_module(ir)
+        return_value = state.jit_execute(linked, detail_name)
+        if return_value != 42:
+            state.errors.append(f"{detail_name} executable returned {return_value}")
+        target["runs"] = return_value == 42
+        target["uses_type_object_static_table_call"] = (
+            "type_object_static_call_fn" in run_ir
+        )
+        target["does_not_fallback_to_case_dispatch"] = (
+            "type_object_static_case" not in run_ir
+        )
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
+            run_ir, 20
+        ) and state.has_clean_callable_invoke(run_ir, 1)
+        target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
+        target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
+        target["has_no_legacy_callable_state"] = (
+            "legacy_call_exc_state" not in run_ir
+            and "legacy_callable_exc_state" not in run_ir
+        )
+
+    state.check_type_object_static_ref_container_callable_return_immediate_call = (
+        check_type_object_static_ref_container_callable_return_immediate_call
+    )
+
+    def check_variant_method_ref_container_callable_return_immediate_call(
+        case_dir: Path, source: str, *, target: dict[str, bool], detail_name: str
+    ) -> None:
+        case_dir.mkdir(parents=True, exist_ok=True)
+        path = case_dir / "case.cy"
+        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        ir = state.compile_file(
+            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        )
+        run_ir = _llvm_function_ir(ir, "run")
+        linked = state.link_support_into_module(ir)
+        return_value = state.jit_execute(linked, detail_name)
+        if return_value != 42:
+            state.errors.append(f"{detail_name} executable returned {return_value}")
+        target["runs"] = return_value == 42
+        target["uses_variant_method_dispatch"] = "variant_method_case" in run_ir
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
+            run_ir, 20
+        ) and state.has_clean_callable_invoke(run_ir, 1)
+        target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
+        target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
+        target["has_no_legacy_callable_state"] = (
+            "legacy_call_exc_state" not in run_ir
+            and "legacy_callable_exc_state" not in run_ir
+        )
+
+    state.check_variant_method_ref_container_callable_return_immediate_call = (
+        check_variant_method_ref_container_callable_return_immediate_call
+    )
+
+    def check_vref_dynamic_ref_container_callable_return_immediate_call(
+        case_dir: Path, source: str, *, target: dict[str, bool], detail_name: str
+    ) -> None:
+        case_dir.mkdir(parents=True, exist_ok=True)
+        path = case_dir / "case.cy"
+        path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+        ir = state.compile_file(
+            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        )
+        run_ir = _llvm_function_ir(ir, "run")
+        linked = state.link_support_into_module(ir)
+        return_value = state.jit_execute(linked, detail_name)
+        if return_value != 42:
+            state.errors.append(f"{detail_name} executable returned {return_value}")
+        target["runs"] = return_value == 42
+        target["uses_vref_dispatch"] = "vref_vtable" in run_ir and "vref_obj" in run_ir
+        target["has_clean_vref_wrapper"] = (
+            "__cy_vref_clean_wrap_Impl_as_Provider_" in ir
+        )
+        target["uses_clean_callable_invoke"] = state.has_clean_callable_invoke(
+            run_ir, 20
+        ) and state.has_clean_callable_invoke(run_ir, 1)
+        target["has_no_legacy_state"] = "__cy_legacy_exc_state" not in run_ir
+        target["has_no_call_exc_flag"] = "call_exc_flag" not in run_ir
+        target["has_no_legacy_callable_state"] = (
+            "legacy_call_exc_state" not in run_ir
+            and "legacy_callable_exc_state" not in run_ir
+        )
+
+    state.check_vref_dynamic_ref_container_callable_return_immediate_call = (
+        check_vref_dynamic_ref_container_callable_return_immediate_call
+    )

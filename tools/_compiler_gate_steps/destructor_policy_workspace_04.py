@@ -1,0 +1,213 @@
+from __future__ import annotations
+from typing import Any
+
+
+def run(state: Any) -> Any:
+    try:
+        state.ir = state.compile_file(
+            str(state.local_constructor_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.local_constructor_method_call_ir_checks["has_invoke_destructor"] = (
+            _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        )
+        state.local_constructor_method_call_ir_checks["has_local_method_call"] = (
+            _llvm_ir_has_call(state.dtor_ir, "void", "Helper__fail")
+        )
+        state.local_constructor_method_call_ir_checks[
+            "has_clean_destructor_cleanup_signature"
+        ] = bool(state.main_ir)
+        state.local_constructor_method_call_ir_checks["has_no_legacy_state"] = (
+            _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir)
+        )
+        state.local_constructor_method_call_ir_checks["has_no_call_exc_flag"] = (
+            _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir)
+        )
+        state.checks["allows_local_constructor_method_exception_propagating_call"] = (
+            all(state.local_constructor_method_call_ir_checks.values())
+        )
+        if not state.checks[
+            "allows_local_constructor_method_exception_propagating_call"
+        ]:
+            state.errors.append(
+                "throwing destructor local-constructor-method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing destructor local-constructor-method diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing destructor local-constructor-method exception: {type(exc).__name__}: {exc}"
+        )
+    state.nested_helper_local_constructor_method_call_path = (
+        state.tmp_path / "throwing_nested_helper_local_constructor_method_destructor.cy"
+    )
+    state.nested_helper_local_constructor_method_call_path.write_text(
+        textwrap.dedent(
+            '\n                class Helper:\n                    def fail(self):\n                        raise RuntimeError("bad nested helper local constructor")\n\n                class Factory:\n                    @staticmethod\n                    def outer():\n                        h = Helper()\n                        h.fail()\n\n                class Box:\n                    def __del__(self):\n                        Factory.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    try:
+        state.ir = state.compile_file(
+            str(state.nested_helper_local_constructor_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.outer_ir = _llvm_function_ir(state.ir, "Factory__outer")
+        state.nested_helper_local_constructor_method_call_ir_checks[
+            "has_invoke_destructor"
+        ] = _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        state.nested_helper_local_constructor_method_call_ir_checks[
+            "has_helper_call"
+        ] = _llvm_ir_has_call(state.dtor_ir, "void", "Factory__outer")
+        state.nested_helper_local_constructor_method_call_ir_checks[
+            "has_local_method_call"
+        ] = _llvm_ir_has_call(state.outer_ir, "void", "Helper__fail")
+        state.nested_helper_local_constructor_method_call_ir_checks[
+            "has_clean_destructor_cleanup_signature"
+        ] = bool(state.main_ir)
+        state.nested_helper_local_constructor_method_call_ir_checks[
+            "has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.nested_helper_local_constructor_method_call_ir_checks[
+            "has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.checks[
+            "allows_nested_helper_local_constructor_method_exception_propagating_call"
+        ] = all(state.nested_helper_local_constructor_method_call_ir_checks.values())
+        if not state.checks[
+            "allows_nested_helper_local_constructor_method_exception_propagating_call"
+        ]:
+            state.errors.append(
+                "throwing nested-helper local-constructor-method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing nested-helper local-constructor-method diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing nested-helper local-constructor-method exception: {type(exc).__name__}: {exc}"
+        )
+    state.nested_helper_local_constructor_field_method_call_path = (
+        state.tmp_path
+        / "throwing_nested_helper_local_constructor_field_method_destructor.cy"
+    )
+    state.nested_helper_local_constructor_field_method_call_path.write_text(
+        textwrap.dedent(
+            '\n                class Leaf:\n                    def fail(self):\n                        raise RuntimeError("bad nested helper local field method")\n\n                class Helper:\n                    leaf: Leaf\n\n                    def __init__(self):\n                        self.leaf = Leaf()\n\n                class Factory:\n                    @staticmethod\n                    def outer():\n                        h = Helper()\n                        h.leaf.fail()\n\n                class Box:\n                    def __del__(self):\n                        Factory.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    try:
+        state.ir = state.compile_file(
+            str(state.nested_helper_local_constructor_field_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.outer_ir = _llvm_function_ir(state.ir, "Factory__outer")
+        state.nested_helper_local_constructor_field_method_call_ir_checks[
+            "has_invoke_destructor"
+        ] = _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        state.nested_helper_local_constructor_field_method_call_ir_checks[
+            "has_helper_call"
+        ] = _llvm_ir_has_call(state.dtor_ir, "void", "Factory__outer")
+        state.nested_helper_local_constructor_field_method_call_ir_checks[
+            "has_local_field_method_call"
+        ] = _llvm_ir_has_call(state.outer_ir, "void", "Leaf__fail")
+        state.nested_helper_local_constructor_field_method_call_ir_checks[
+            "has_clean_destructor_cleanup_signature"
+        ] = bool(state.main_ir)
+        state.nested_helper_local_constructor_field_method_call_ir_checks[
+            "has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.nested_helper_local_constructor_field_method_call_ir_checks[
+            "has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.checks[
+            "allows_nested_helper_local_constructor_field_method_exception_propagating_call"
+        ] = all(
+            state.nested_helper_local_constructor_field_method_call_ir_checks.values()
+        )
+        if not state.checks[
+            "allows_nested_helper_local_constructor_field_method_exception_propagating_call"
+        ]:
+            state.errors.append(
+                "throwing nested-helper local-constructor-field-method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing nested-helper local-constructor-field-method diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing nested-helper local-constructor-field-method exception: {type(exc).__name__}: {exc}"
+        )
+    state.nested_helper_local_constructor_field_alias_method_call_path = (
+        state.tmp_path
+        / "throwing_nested_helper_local_constructor_field_alias_destructor.cy"
+    )
+    state.nested_helper_local_constructor_field_alias_method_call_path.write_text(
+        textwrap.dedent(
+            '\n                class Leaf:\n                    def fail(self):\n                        raise RuntimeError("bad nested helper local field alias method")\n\n                class Helper:\n                    leaf: Leaf\n\n                    def __init__(self):\n                        self.leaf = Leaf()\n\n                class Box:\n                    def outer(self):\n                        h = Helper()\n                        leaf = h.leaf\n                        leaf.fail()\n\n                    def __del__(self):\n                        self.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    try:
+        state.ir = state.compile_file(
+            str(state.nested_helper_local_constructor_field_alias_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.outer_ir = _llvm_function_ir(state.ir, "Box__outer")
+        state.nested_helper_local_constructor_field_alias_method_call_ir_checks[
+            "has_invoke_destructor"
+        ] = _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        state.nested_helper_local_constructor_field_alias_method_call_ir_checks[
+            "has_helper_call"
+        ] = _llvm_ir_has_call(state.dtor_ir, "void", "Box__outer")
+        state.nested_helper_local_constructor_field_alias_method_call_ir_checks[
+            "has_local_field_alias_method_call"
+        ] = _llvm_ir_has_call(state.outer_ir, "void", "Leaf__fail")
+        state.nested_helper_local_constructor_field_alias_method_call_ir_checks[
+            "has_clean_destructor_cleanup_signature"
+        ] = bool(state.main_ir)
+        state.nested_helper_local_constructor_field_alias_method_call_ir_checks[
+            "has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.nested_helper_local_constructor_field_alias_method_call_ir_checks[
+            "has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.checks[
+            "allows_nested_helper_local_constructor_field_alias_exception_propagating_call"
+        ] = all(
+            state.nested_helper_local_constructor_field_alias_method_call_ir_checks.values()
+        )
+        if not state.checks[
+            "allows_nested_helper_local_constructor_field_alias_exception_propagating_call"
+        ]:
+            state.errors.append(
+                "throwing nested-helper local-constructor-field-alias method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing nested-helper local-constructor-field-alias diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing nested-helper local-constructor-field-alias exception: {type(exc).__name__}: {exc}"
+        )
+    state.local_constructor_field_method_call_path = (
+        state.tmp_path / "throwing_local_constructor_field_method_destructor.cy"
+    )

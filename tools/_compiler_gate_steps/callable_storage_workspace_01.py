@@ -1,0 +1,92 @@
+from __future__ import annotations
+from typing import Any
+
+
+def run(state: Any) -> Any:
+    state.tmp_path = Path(state.tmp)
+    try:
+        state.check_top_level_callable_return_immediate_call(
+            state.tmp_path / "type-object-static-callable-return-immediate-call",
+            "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def make() -> callable[[int64], int64]: ...\n\n                class Impl:\n                    @staticmethod\n                    def make() -> callable[[int64], int64]:\n                        return inc\n\n                def run(t: type[Factory]) -> int64:\n                    return t.make()(41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
+            callable_arg=41,
+            target=state.type_object_static_callable_return_immediate_call_ir_checks,
+            dispatch_kind="type_object_static",
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"type-object static callable return immediate call guard failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.check_top_level_callable_return_immediate_call(
+            state.tmp_path / "type-object-static-ref-callable-return-immediate-call",
+            "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get(value: ref[callable[[int64], int64]]) -> ref[callable[[int64], int64]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get(value: ref[callable[[int64], int64]]) -> ref[callable[[int64], int64]]:\n                        return value\n\n                def run(t: type[Factory]) -> int64:\n                    f: callable[[int64], int64] = inc\n                    return t.get(ref(f))()(41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
+            callable_arg=41,
+            target=state.type_object_static_ref_callable_return_immediate_call_ir_checks,
+            dispatch_kind="type_object_static",
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"type-object static ref callable return immediate call guard failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.check_top_level_callable_return_immediate_call(
+            state.tmp_path / "type-object-static-cref-callable-return-immediate-call",
+            "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get(value: cref[callable[[int64], int64]]) -> cref[callable[[int64], int64]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get(value: cref[callable[[int64], int64]]) -> cref[callable[[int64], int64]]:\n                        return value\n\n                def run(t: type[Factory]) -> int64:\n                    f: callable[[int64], int64] = inc\n                    return t.get(cref(f))()(41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
+            callable_arg=41,
+            target=state.type_object_static_cref_callable_return_immediate_call_ir_checks,
+            dispatch_kind="type_object_static",
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"type-object static cref callable return immediate call guard failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.check_top_level_callable_return_immediate_call(
+            state.tmp_path / "type-object-static-tuple-callable-return-immediate-call",
+            "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def make() -> tuple[callable[[int64], int64]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def make() -> tuple[callable[[int64], int64]]:\n                        return (inc,)\n\n                def run(t: type[Factory]) -> int64:\n                    funcs = t.make()\n                    return funcs[0](41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
+            callable_arg=41,
+            target=state.type_object_static_tuple_callable_return_immediate_call_ir_checks,
+            dispatch_kind="type_object_static",
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"type-object static tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.check_top_level_callable_return_immediate_call(
+            state.tmp_path
+            / "type-object-static-ref-tuple-callable-return-immediate-call",
+            "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get(values: ref[tuple[callable[[int64], int64]]]) -> ref[tuple[callable[[int64], int64]]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get(values: ref[tuple[callable[[int64], int64]]]) -> ref[tuple[callable[[int64], int64]]]:\n                        return values\n\n                def run(t: type[Factory]) -> int64:\n                    funcs = (inc,)\n                    return t.get(ref(funcs))()[0](41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
+            callable_arg=41,
+            target=state.type_object_static_ref_tuple_callable_return_immediate_call_ir_checks,
+            dispatch_kind="type_object_static",
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"type-object static ref tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.check_top_level_callable_return_immediate_call(
+            state.tmp_path
+            / "type-object-static-cref-tuple-callable-return-immediate-call",
+            "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def get(values: cref[tuple[callable[[int64], int64]]]) -> cref[tuple[callable[[int64], int64]]]: ...\n\n                class Impl:\n                    @staticmethod\n                    def get(values: cref[tuple[callable[[int64], int64]]]) -> cref[tuple[callable[[int64], int64]]]:\n                        return values\n\n                def run(t: type[Factory]) -> int64:\n                    funcs = (inc,)\n                    return t.get(cref(funcs))()[0](41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
+            callable_arg=41,
+            target=state.type_object_static_cref_tuple_callable_return_immediate_call_ir_checks,
+            dispatch_kind="type_object_static",
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"type-object static cref tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
+        )
+    try:
+        state.check_top_level_callable_return_immediate_call(
+            state.tmp_path / "type-object-static-array-callable-return-immediate-call",
+            "\n                def inc(x: int64) -> int64:\n                    return x + 1\n\n                class Factory:\n                    @staticmethod\n                    @interface\n                    def make() -> array[callable[[int64], int64], 1]: ...\n\n                class Impl:\n                    @staticmethod\n                    def make() -> array[callable[[int64], int64], 1]:\n                        return array[callable[[int64], int64], 1]([inc])\n\n                def run(t: type[Factory]) -> int64:\n                    funcs = t.make()\n                    return funcs[0](41)\n\n                def main() -> int64:\n                    t: type[Factory] = Impl\n                    return run(t)\n                ",
+            callable_arg=41,
+            target=state.type_object_static_array_callable_return_immediate_call_ir_checks,
+            dispatch_kind="type_object_static",
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"type-object static array callable return immediate call guard failed: {type(exc).__name__}: {exc}"
+        )

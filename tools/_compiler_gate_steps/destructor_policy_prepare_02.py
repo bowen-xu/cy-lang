@@ -1,0 +1,33 @@
+from __future__ import annotations
+from typing import Any
+
+
+def run(state: Any) -> Any:
+    state.checks["match_pattern_bindings_invalidate_receiver_proofs"] = (
+        "case_local_receivers = set(local_receivers)" in state.for_stmt_source
+        and "case_self_ref_receivers = set(self_ref_receivers)" in state.for_stmt_source
+        and (
+            "case_bind_names = self._destructor_bound_names_in_match_case(case)"
+            in state.for_stmt_source
+        )
+        and ("self._destructor_invalidate_receiver_proofs(" in state.for_stmt_source)
+        and (
+            "names.update(self._destructor_bound_names_in_match_case(case))"
+            in state.assigned_stmt_source
+        )
+        and ('getattr(case, "bind_name", None)' in state.match_bind_source)
+        and ('getattr(case, "pattern_elements", [])' in state.match_bind_source)
+        and ('getattr(case, "pattern_fields", [])' in state.match_bind_source)
+    )
+    state.checks["match_pattern_bindings_clear_flow_receiver_proofs"] = (
+        "case_bind_names = self._destructor_bound_names_in_match_case(case)"
+        in state.match_flow_source
+        and "self._destructor_local_constructor_receivers.difference_update(case_bind_names)"
+        in state.match_flow_source
+        and (
+            "self._destructor_self_ref_receivers.difference_update(case_bind_names)"
+            in state.match_flow_source
+        )
+        and ("self._infer_match_case_guard(case)" in state.match_flow_source)
+    )
+    state.errors: list[str] = []

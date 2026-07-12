@@ -1,0 +1,258 @@
+from __future__ import annotations
+from typing import Any
+
+
+def run(state: Any) -> Any:
+    try:
+        state.ir = state.compile_file(
+            str(state.self_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.self_method_call_ir_checks["has_invoke_destructor"] = (
+            'invoke void @"Box____del__"' in state.main_ir
+            or "invoke void @Box____del__" in state.main_ir
+        )
+        state.self_method_call_ir_checks["has_self_method_call"] = (
+            'call void @"Box__fail"' in state.dtor_ir
+            or "call void @Box__fail" in state.dtor_ir
+        )
+        state.self_method_call_ir_checks["has_clean_destructor_cleanup_signature"] = (
+            bool(state.main_ir)
+        )
+        state.self_method_call_ir_checks["has_no_legacy_state"] = (
+            "__cy_legacy_exc_state" not in state.main_ir
+            and "__cy_legacy_exc_state" not in state.dtor_ir
+        )
+        state.self_method_call_ir_checks["has_no_call_exc_flag"] = (
+            "call_exc_flag" not in state.main_ir
+            and "call_exc_flag" not in state.dtor_ir
+        )
+        state.checks["allows_self_method_exception_propagating_call"] = all(
+            state.self_method_call_ir_checks.values()
+        )
+        if not state.checks["allows_self_method_exception_propagating_call"]:
+            state.errors.append(
+                "throwing destructor self-method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing destructor self-method diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing destructor self-method exception: {type(exc).__name__}: {exc}"
+        )
+    state.self_ref_method_call_path = (
+        state.tmp_path / "throwing_self_ref_method_destructor.cy"
+    )
+    state.self_ref_method_call_path.write_text(
+        textwrap.dedent(
+            '\n                class Box:\n                    def fail(self):\n                        raise RuntimeError("bad destructor self-ref method")\n\n                    def __del__(self):\n                        borrowed: ref[Box] = ref(self)\n                        alias = borrowed\n                        alias.fail()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    try:
+        state.ir = state.compile_file(
+            str(state.self_ref_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.self_ref_method_call_ir_checks["has_invoke_destructor"] = (
+            _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        )
+        state.self_ref_method_call_ir_checks["has_self_ref_method_call"] = (
+            _llvm_ir_has_call(state.dtor_ir, "void", "Box__fail")
+        )
+        state.self_ref_method_call_ir_checks[
+            "has_clean_destructor_cleanup_signature"
+        ] = bool(state.main_ir)
+        state.self_ref_method_call_ir_checks["has_no_legacy_state"] = (
+            _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir)
+        )
+        state.self_ref_method_call_ir_checks["has_no_call_exc_flag"] = (
+            _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir)
+        )
+        state.checks["allows_self_ref_method_exception_propagating_call"] = all(
+            state.self_ref_method_call_ir_checks.values()
+        )
+        if not state.checks["allows_self_ref_method_exception_propagating_call"]:
+            state.errors.append(
+                "throwing destructor self-ref-method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing destructor self-ref-method diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing destructor self-ref-method exception: {type(exc).__name__}: {exc}"
+        )
+    state.branch_local_self_ref_alias_method_call_path = (
+        state.tmp_path / "throwing_branch_local_self_ref_alias_method_destructor.cy"
+    )
+    state.branch_local_self_ref_alias_method_call_path.write_text(
+        textwrap.dedent(
+            '\n                class Box:\n                    def fail(self):\n                        raise RuntimeError("bad destructor branch-local self-ref method")\n\n                    def outer(self):\n                        if 1 == 1:\n                            borrowed: ref[Box] = ref(self)\n                            borrowed.fail()\n\n                    def __del__(self):\n                        self.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    try:
+        state.ir = state.compile_file(
+            str(state.branch_local_self_ref_alias_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.outer_ir = _llvm_function_ir(state.ir, "Box__outer")
+        state.branch_local_self_ref_alias_method_call_ir_checks[
+            "has_invoke_destructor"
+        ] = _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        state.branch_local_self_ref_alias_method_call_ir_checks[
+            "has_branch_local_self_ref_method_call"
+        ] = _llvm_ir_has_call(state.outer_ir, "void", "Box__fail")
+        state.branch_local_self_ref_alias_method_call_ir_checks[
+            "has_clean_destructor_cleanup_signature"
+        ] = bool(state.main_ir)
+        state.branch_local_self_ref_alias_method_call_ir_checks[
+            "has_no_legacy_state"
+        ] = _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.branch_local_self_ref_alias_method_call_ir_checks[
+            "has_no_call_exc_flag"
+        ] = _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir, state.outer_ir)
+        state.checks[
+            "allows_branch_local_self_ref_alias_exception_propagating_call"
+        ] = all(state.branch_local_self_ref_alias_method_call_ir_checks.values())
+        if not state.checks[
+            "allows_branch_local_self_ref_alias_exception_propagating_call"
+        ]:
+            state.errors.append(
+                "throwing destructor branch-local self-ref alias method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing destructor branch-local self-ref diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing destructor branch-local self-ref exception: {type(exc).__name__}: {exc}"
+        )
+    state.self_cref_method_call_path = (
+        state.tmp_path / "throwing_self_cref_method_destructor.cy"
+    )
+    state.self_cref_method_call_path.write_text(
+        textwrap.dedent(
+            '\n                class Box:\n                    @const\n                    def fail(self):\n                        raise RuntimeError("bad destructor self-cref method")\n\n                    def __del__(self):\n                        borrowed: cref[Box] = cref(self)\n                        alias = borrowed\n                        alias.fail()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    try:
+        state.ir = state.compile_file(
+            str(state.self_cref_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.self_cref_method_call_ir_checks["has_invoke_destructor"] = (
+            _llvm_ir_has_invoke(state.main_ir, "void", "Box____del__")
+        )
+        state.self_cref_method_call_ir_checks["has_self_cref_method_call"] = (
+            _llvm_ir_has_call(state.dtor_ir, "void", "Box__fail")
+        )
+        state.self_cref_method_call_ir_checks[
+            "has_clean_destructor_cleanup_signature"
+        ] = bool(state.main_ir)
+        state.self_cref_method_call_ir_checks["has_no_legacy_state"] = (
+            _llvm_ir_has_no_legacy_state(state.main_ir, state.dtor_ir)
+        )
+        state.self_cref_method_call_ir_checks["has_no_call_exc_flag"] = (
+            _llvm_ir_has_no_call_exc_flag(state.main_ir, state.dtor_ir)
+        )
+        state.checks["allows_self_cref_method_exception_propagating_call"] = all(
+            state.self_cref_method_call_ir_checks.values()
+        )
+        if not state.checks["allows_self_cref_method_exception_propagating_call"]:
+            state.errors.append(
+                "throwing destructor self-cref-method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing destructor self-cref-method diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing destructor self-cref-method exception: {type(exc).__name__}: {exc}"
+        )
+    state.nested_self_method_call_path = (
+        state.tmp_path / "throwing_nested_self_method_destructor.cy"
+    )
+    state.nested_self_method_call_path.write_text(
+        textwrap.dedent(
+            '\n                class Box:\n                    def fail(self):\n                        raise RuntimeError("bad destructor nested self method")\n\n                    def outer(self):\n                        self.fail()\n\n                    def __del__(self):\n                        self.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+        ).lstrip(),
+        encoding="utf-8",
+    )
+    try:
+        state.ir = state.compile_file(
+            str(state.nested_self_method_call_path),
+            search_paths=[state.tmp, str(ROOT)],
+            compiled={},
+        )
+        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
+        state.outer_ir = _llvm_function_ir(state.ir, "Box__outer")
+        state.nested_self_method_call_ir_checks["has_invoke_destructor"] = (
+            'invoke void @"Box____del__"' in state.main_ir
+            or "invoke void @Box____del__" in state.main_ir
+        )
+        state.nested_self_method_call_ir_checks["has_self_method_call"] = (
+            'call void @"Box__outer"' in state.dtor_ir
+            or "call void @Box__outer" in state.dtor_ir
+        )
+        state.nested_self_method_call_ir_checks["has_nested_self_method_call"] = (
+            'call void @"Box__fail"' in state.outer_ir
+            or "call void @Box__fail" in state.outer_ir
+        )
+        state.nested_self_method_call_ir_checks[
+            "has_clean_destructor_cleanup_signature"
+        ] = bool(state.main_ir)
+        state.nested_self_method_call_ir_checks["has_no_legacy_state"] = (
+            "__cy_legacy_exc_state" not in state.main_ir
+            and "__cy_legacy_exc_state" not in state.dtor_ir
+            and ("__cy_legacy_exc_state" not in state.outer_ir)
+        )
+        state.nested_self_method_call_ir_checks["has_no_call_exc_flag"] = (
+            "call_exc_flag" not in state.main_ir
+            and "call_exc_flag" not in state.dtor_ir
+            and ("call_exc_flag" not in state.outer_ir)
+        )
+        state.checks["allows_nested_self_method_exception_propagating_call"] = all(
+            state.nested_self_method_call_ir_checks.values()
+        )
+        if not state.checks["allows_nested_self_method_exception_propagating_call"]:
+            state.errors.append(
+                "throwing nested destructor self-method call did not produce expected clean EH IR"
+            )
+    except state.CompileError as exc:
+        state.errors.append(
+            f"unexpected throwing nested destructor self-method diagnostic: {exc}"
+        )
+    except Exception as exc:
+        state.errors.append(
+            f"unexpected throwing nested destructor self-method exception: {type(exc).__name__}: {exc}"
+        )
+    state.nested_self_ref_method_call_path = (
+        state.tmp_path / "throwing_nested_self_ref_method_destructor.cy"
+    )
+    state.nested_self_ref_method_call_path.write_text(
+        textwrap.dedent(
+            '\n                class Box:\n                    def fail(self):\n                        raise RuntimeError("bad destructor nested self-ref method")\n\n                    def outer(self):\n                        borrowed: ref[Box] = ref(self)\n                        borrowed.fail()\n\n                    def __del__(self):\n                        self.outer()\n\n                def main() -> int64:\n                    b = Box()\n                    return 0\n                '
+        ).lstrip(),
+        encoding="utf-8",
+    )

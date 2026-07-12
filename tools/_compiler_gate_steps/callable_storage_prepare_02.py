@@ -1,0 +1,505 @@
+from __future__ import annotations
+from typing import Any
+
+
+def run(state: Any) -> Any:
+    state.callable_cleanup_helpers_require_explicit_clean = (
+        "clean: bool = False"
+        not in state.method_source(
+            state.codegen_calls_source, "_emit_callable_copy_value"
+        )
+        and "clean: bool = False"
+        not in state.method_source(
+            state.codegen_calls_source, "_emit_callable_free_value"
+        )
+        and (
+            "clean: bool = False"
+            not in state.method_source(
+                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
+            )
+        )
+        and (
+            "clean: bool"
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_copy_value"
+            )
+        )
+        and (
+            "clean: bool"
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_free_value"
+            )
+        )
+        and (
+            '_reject_legacy_callable_value_generation("callable copy helper")'
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_copy_value"
+            )
+        )
+        and (
+            '_reject_legacy_callable_value_generation("callable free helper")'
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_free_value"
+            )
+        )
+        and (
+            "_llvm_clean_callable_type(callable_type)"
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_copy_value"
+            )
+        )
+        and (
+            "_llvm_clean_callable_type(callable_type)"
+            in state.method_source(
+                state.codegen_calls_source, "_emit_callable_free_value"
+            )
+        )
+        and (
+            "_llvm_callable_type_for_abi(callable_type, clean=clean)"
+            not in state.method_source(
+                state.codegen_calls_source, "_emit_callable_copy_value"
+            )
+        )
+        and (
+            "_llvm_callable_type_for_abi(callable_type, clean=clean)"
+            not in state.method_source(
+                state.codegen_calls_source, "_emit_callable_free_value"
+            )
+        )
+        and (
+            "clean: bool"
+            in state.method_source(
+                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
+            )
+        )
+        and (
+            '_reject_legacy_callable_value_generation("callable destructor wrapper")'
+            in state.method_source(
+                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
+            )
+        )
+        and (
+            "__cy_callable_clean_dtor_"
+            in state.method_source(
+                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
+            )
+        )
+        and (
+            "_llvm_clean_callable_type(hir_type)"
+            in state.method_source(
+                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
+            )
+        )
+        and (
+            "_llvm_callable_type_for_abi(hir_type, clean=clean)"
+            not in state.method_source(
+                state.codegen_container_cleanup_source, "_callable_dtor_for_type"
+            )
+        )
+    )
+    state.container_dtor_source = state.method_source(
+        state.codegen_container_cleanup_source, "_container_dtor_for_type"
+    )
+    state.tuple_owned_dtor_source = state.method_source(
+        state.codegen_container_cleanup_source, "_tuple_owned_dtor_for_type"
+    )
+    state.cleanup_wrapper_key_prefers_recursive_abi = (
+        "if callable_storage_abi is not None:\n            abi_parts = [callable_storage_abi.describe()]"
+        in state.container_dtor_source
+        and "if callable_storage_abi is not None:\n            abi_parts = [callable_storage_abi.describe()]"
+        in state.tuple_owned_dtor_source
+        and (
+            state.container_dtor_source.find(
+                "if callable_storage_abi is not None:\n            abi_parts = [callable_storage_abi.describe()]"
+            )
+            < state.container_dtor_source.find("else:\n            abi_parts = []")
+        )
+        and (
+            state.tuple_owned_dtor_source.find(
+                "if callable_storage_abi is not None:\n            abi_parts = [callable_storage_abi.describe()]"
+            )
+            < state.tuple_owned_dtor_source.find(
+                'else:\n            abi_parts = [abi or "legacy"'
+            )
+        )
+    )
+    state.closure_lifecycle_suffix_source = state.method_source(
+        state.codegen_calls_source, "_closure_capture_lifecycle_suffix"
+    )
+    state.closure_copy_source = state.method_source(
+        state.codegen_calls_source, "_closure_capture_copy_fn"
+    )
+    state.closure_release_source = state.method_source(
+        state.codegen_calls_source, "_closure_capture_release_fn"
+    )
+    state.closure_lifecycle_helper_key_uses_capture_layout = (
+        "def _closure_capture_lifecycle_suffix(" in state.codegen_calls_source
+        and "abi.describe() if abi is not None else None"
+        in state.closure_lifecycle_suffix_source
+        and (
+            "tuple(str(capture_type) for capture_type in capture_types)"
+            in state.closure_lifecycle_suffix_source
+        )
+        and (
+            "self._closure_capture_lifecycle_suffix(hir_func, capture_types)"
+            in state.closure_copy_source
+        )
+        and (
+            "self._closure_capture_lifecycle_suffix(hir_func, capture_types)"
+            in state.closure_release_source
+        )
+        and (
+            'fn_name = f"__cy_closure_copy_{hir_func.name}"'
+            not in state.closure_copy_source
+        )
+        and (
+            'fn_name = f"__cy_closure_release_{hir_func.name}"'
+            not in state.closure_release_source
+        )
+    )
+    state.callable_clean_thunk_source = state.method_source(
+        state.codegen_calls_source, "_callable_clean_thunk_for_target"
+    )
+    state.callable_clean_thunk_key_uses_capture_layout = (
+        "capture_types = self._closure_capture_types(hir_func)"
+        in state.callable_clean_thunk_source
+        and "type_key = abi_identity_hash(repr(func_type))"
+        in state.callable_clean_thunk_source
+        and (
+            'capture_suffix = self._closure_capture_lifecycle_suffix(hir_func, capture_types) if capture_types else ""'
+            in state.callable_clean_thunk_source
+        )
+        and (
+            'thunk_name = f"__cy_callable_clean_thunk_{fn_name}_{type_key:016x}{capture_suffix}"'
+            in state.callable_clean_thunk_source
+        )
+        and (
+            state.callable_clean_thunk_source.find(
+                "capture_types = self._closure_capture_types(hir_func)"
+            )
+            < state.callable_clean_thunk_source.find(
+                "existing = self._func_cache.get(thunk_name)"
+            )
+        )
+        and (
+            'thunk_name = f"__cy_callable_clean_thunk_{fn_name}_{type_key:x}"'
+            not in state.callable_clean_thunk_source
+        )
+    )
+    state.llvm_tuple_type_source = state.method_source(
+        state.codegen_types_source, "_llvm_tuple_type_for_abi"
+    )
+    state.tuple_child_storage_abi_precedes_legacy_fallback = (
+        "elif elem_storage_abi is not None:\n                elem_types.append(self._llvm_type_for_callable_storage_abi(elem_type, elem_storage_abi))"
+        in state.llvm_tuple_type_source
+        and state.llvm_tuple_type_source.find("elif elem_storage_abi is not None:") >= 0
+        and (
+            state.llvm_tuple_type_source.find(
+                "elem_types.append(self._llvm_legacy_signature_type(elem_type))"
+            )
+            >= 0
+        )
+        and (
+            state.llvm_tuple_type_source.find("elif elem_storage_abi is not None:")
+            < state.llvm_tuple_type_source.find(
+                "elem_types.append(self._llvm_legacy_signature_type(elem_type))"
+            )
+        )
+    )
+    state.legacy_signature_handles_variant_family_explicitly = (
+        "def _llvm_legacy_variant_type(self, hir_type)" in state.codegen_types_source
+        and "if is_variant_family_type(hir_type):\n            return self._llvm_legacy_variant_type(hir_type)"
+        in state.codegen_types_source
+    )
+    state.llvm_legacy_signature_source = state.method_source(
+        state.codegen_types_source, "_llvm_legacy_signature_type"
+    )
+    state.legacy_signature_variant_precedes_generic_type_fallback = (
+        state.legacy_signature_handles_variant_family_explicitly
+        and state.llvm_legacy_signature_source.find(
+            "if is_variant_family_type(hir_type):"
+        )
+        >= 0
+        and (
+            state.llvm_legacy_signature_source.find("return self._llvm_type(hir_type)")
+            >= 0
+        )
+        and (
+            state.llvm_legacy_signature_source.find(
+                "if is_variant_family_type(hir_type):"
+            )
+            < state.llvm_legacy_signature_source.find(
+                "return self._llvm_type(hir_type)"
+            )
+        )
+    )
+    state.runtime_callable_scanner_resolved_param_type_fallback = all(
+        (
+            'type_annotation or getattr(params[param_index], "resolved_type", None)'
+            in state.method_source(state.mir_functions_source, method_name)
+            for method_name in (
+                "_collect_legacy_callable_storage_target_names_from_call_target",
+                "_collect_legacy_callable_storage_target_names_from_vref_call",
+                "_collect_legacy_callable_storage_target_names_from_new",
+            )
+        )
+    )
+    state.vref_callable_param_metadata_source = state.method_source(
+        state.mir_functions_source, "_update_vref_callable_param_abi_metadata"
+    )
+    state.vref_callable_param_metadata_resolved_type_fallback = (
+        'param.type_annotation or getattr(param, "resolved_type", None)'
+        in state.vref_callable_param_metadata_source
+        and 'actual.params[index].type_annotation or getattr(actual.params[index], "resolved_type", None)'
+        in state.vref_callable_param_metadata_source
+        and (
+            'interface_method.params[index].type_annotation\n                            or getattr(interface_method.params[index], "resolved_type", None)'
+            in state.vref_callable_param_metadata_source
+        )
+    )
+    state.vref_dispatch_param_retain_consumes_clean_callable_storage_abi = (
+        "clean_callable_storage_abi_for_type(param_type)"
+        in state.method_source(
+            (ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8"),
+            "_emit_vref_dynamic_call",
+        )
+        and "callable_storage_abi=callable_storage_abi"
+        in state.method_source(
+            (ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8"),
+            "_emit_vref_dynamic_call",
+        )
+        and (
+            "clean_callable=clean_callable_param"
+            in state.method_source(
+                (ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8"),
+                "_emit_vref_dynamic_call",
+            )
+        )
+    )
+    state.for_stmt_support_source = state.method_source(
+        state.mir_functions_source, "_function_stmt_supports_zero_cost_fast_path"
+    )
+    state.stmt_base_support_source = state.method_source(
+        state.mir_functions_source, "_function_stmt_base_supports_zero_cost_fast_path"
+    )
+    state.for_body_context_index = state.for_stmt_support_source.find(
+        "body_context = self._copy_zero_cost_support_clean_context(clean_context)"
+    )
+    state.for_target_update_index = state.for_stmt_support_source.find(
+        "self._update_zero_cost_support_context_from_for_targets(stmt, body_context)"
+    )
+    state.for_expr_check_index = state.for_stmt_support_source.find(
+        "if not self._function_stmt_expressions_support_zero_cost_fast_path(stmt, func, body_context):"
+    )
+    state.runtime_callable_source = state.method_source(
+        state.mir_functions_source, "_expr_uses_runtime_callable_call"
+    )
+    state.update_clean_context_source = state.method_source(
+        state.mir_functions_source, "_update_clean_callable_context_from_stmt"
+    )
+    state.emit_store_source = state.method_source(
+        state.codegen_memory_source, "_emit_store"
+    )
+    state.callable_iterator_construction_source = state.method_source(
+        state.mir_functions_source, "_expr_call_is_clean_callable_iterator_construction"
+    )
+    state.clean_array_value_source = state.method_source(
+        state.mir_functions_source, "_expr_is_clean_callable_array_value"
+    )
+    state.callable_storage_match_source = state.method_source(
+        state.mir_functions_source, "_call_returns_clean_callable_storage_matching"
+    )
+    state.array_iter_lowering_source = state.method_source(
+        state.mir_call_builtins_source, "_lower_array_iter_call"
+    )
+    state.array_iter_source_metadata_source = state.method_source(
+        state.mir_call_builtins_source,
+        "_apply_array_iterator_source_callable_storage_abi",
+    )
+    state.ref_array_iterator_source_source = state.method_source(
+        state.mir_call_builtins_source, "_is_ref_array_iterator_source_expr"
+    )
+    state.try_support_source = state.method_source(
+        state.mir_exceptions_source, "_try_supports_zero_cost_fast_path"
+    )
+    state.catch_body_support_source = state.method_source(
+        state.mir_exceptions_source, "_zero_cost_catch_body_supports_fast_path"
+    )
+    state.finally_body_support_source = state.method_source(
+        state.mir_exceptions_source, "_finally_body_supports_zero_cost_cleanup"
+    )
+    state.nested_return_control_flow_source = state.method_source(
+        state.mir_exceptions_source, "_nested_try_has_supported_return_control_flow"
+    )
+    state.stmt_call_unwind_names_source = state.method_source(
+        state.mir_exceptions_source, "_stmt_call_unwind_exception_names"
+    )
+    state.call_unwind_names_source = state.method_source(
+        state.mir_exceptions_source, "_call_unwind_exception_names_in_zero_cost_context"
+    )
+    state.clean_callable_call_unwind_names_source = state.method_source(
+        state.mir_exceptions_source, "_clean_callable_call_unwind_exception_names"
+    )
+    state.array_callable_loop_context_preserves_clean_abi = (
+        0
+        <= state.for_body_context_index
+        < state.for_target_update_index
+        < state.for_expr_check_index
+        and 'clean_callable_array_names=clean_context["callable_array"]'
+        in state.stmt_base_support_source
+        and (
+            'clean_callable_array_iterator_names=clean_context["callable_array_iterator"]'
+            in state.stmt_base_support_source
+        )
+        and (
+            "clean_callable_array_names"
+            in state.method_source(
+                state.mir_functions_source, "_stmt_uses_dynamic_exception_abi_call"
+            )
+        )
+        and (
+            "clean_callable_array_iterator_names"
+            in state.method_source(
+                state.mir_functions_source, "_stmt_uses_dynamic_exception_abi_call"
+            )
+        )
+        and (
+            "self._expr_is_clean_callable_array_element(callee, clean_callable_array_names)"
+            in state.runtime_callable_source
+        )
+        and (
+            "clean_callable_array_names: set[str] | None = None"
+            in state.update_clean_context_source
+        )
+        and (
+            "clean_callable_array_iterator_names: set[str] | None = None"
+            in state.update_clean_context_source
+        )
+        and (
+            "clean_callable_array_names=clean_callable_array_names"
+            in state.method_source(
+                state.mir_functions_source, "_expr_uses_dynamic_exception_abi_call"
+            )
+        )
+        and (
+            "clean_callable_array_names: set[str] | None = None"
+            in state.try_support_source
+        )
+        and (
+            "clean_callable_array_iterator_names: set[str] | None = None"
+            in state.try_support_source
+        )
+        and (
+            'clean_callable_array_names = clean_context["clean_callable_array_names"]'
+            in state.try_support_source
+        )
+        and ("clean_callable_array_names: set[str]" in state.catch_body_support_source)
+        and (
+            "self._clean_callable_targets_from_array_loop(nested, clean_callable_array_names)"
+            in state.catch_body_support_source
+        )
+        and (
+            "self._clean_callable_targets_from_array_iterator_loop("
+            in state.catch_body_support_source
+        )
+        and (
+            "clean_callable_array_names: set[str] | None = None"
+            in state.finally_body_support_source
+        )
+        and (
+            'clean_callable_array_names = clean_context["clean_callable_array_names"]'
+            in state.finally_body_support_source
+        )
+        and (
+            "self._clean_callable_targets_from_array_loop(nested, clean_callable_array_names)"
+            in state.finally_body_support_source
+        )
+        and (
+            "self._clean_callable_targets_from_array_iterator_loop("
+            in state.finally_body_support_source
+        )
+        and (
+            "clean_callable_array_names=clean_callable_array_names"
+            in state.finally_body_support_source
+        )
+        and (
+            'clean_callable_array_names=clean_context["clean_callable_array_names"]'
+            in state.nested_return_control_flow_source
+        )
+        and (
+            'clean_callable_array_iterator_names=clean_context["clean_callable_array_iterator_names"]'
+            in state.nested_return_control_flow_source
+        )
+        and (
+            "clean_callable_array_names: set[str] | None = None"
+            in state.stmt_call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_iterator_names: set[str] | None = None"
+            in state.stmt_call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_names=clean_callable_array_names"
+            in state.stmt_call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_iterator_names=clean_callable_array_iterator_names"
+            in state.stmt_call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_names: set[str] | None = None"
+            in state.call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_iterator_names: set[str] | None = None"
+            in state.call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_names=clean_callable_array_names"
+            in state.call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_iterator_names=clean_callable_array_iterator_names"
+            in state.call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_names: set[str] | None = None"
+            in state.clean_callable_call_unwind_names_source
+        )
+        and (
+            "clean_callable_array_names=clean_callable_array_names"
+            in state.clean_callable_call_unwind_names_source
+        )
+        and (
+            "self._expr_is_clean_callable_array_value("
+            in state.callable_iterator_construction_source
+        )
+        and (
+            "self._expr_is_clean_callable_array_iterator_value("
+            in state.callable_iterator_construction_source
+        )
+    )
+    state.call_param_type_helper_resolved_type_fallback = (
+        'param.type_annotation or getattr(param, "resolved_type", None)'
+        in state.method_source(state.expression_calls_source, "_call_param_type_at")
+    )
+    state.call_site_expected_type_resolved_type_fallback = (
+        'callee_params[index].type_annotation or getattr(callee_params[index], "resolved_type", None)'
+        in state.method_source(state.expression_calls_source, "_lower_call_expr")
+        and 'params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)'
+        in state.method_source(
+            state.mir_constructors_source, "_lower_constructor_arg_exprs"
+        )
+        and (
+            'params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)'
+            in state.method_source(
+                state.mir_call_attr_source, "_lower_attr_call_args_with_callable_abi"
+            )
+        )
+        and (
+            'params[index].type_annotation or getattr(params[index], "resolved_type", None)'
+            in state.method_source(
+                state.mir_expressions_source, "_lower_operator_call_expr"
+            )
+        )
+    )
