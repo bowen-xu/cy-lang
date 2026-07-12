@@ -2,6 +2,7 @@
 
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
+from cyc.hir.symbol_identity import FunctionCapability
 from cyc.hir.nodes import (
     HirClass,
     HirFunction,
@@ -91,7 +92,7 @@ class FunctionInferenceMixin:
 
         if func.provenance.builtin_module:
             self._grounding = grounding_for_module(func.provenance.builtin_module)
-        elif func.name.startswith("print__va_"):
+        elif func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
             self._grounding = grounding_for_module(func.name)
 
         success = False

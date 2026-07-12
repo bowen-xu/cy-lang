@@ -14,6 +14,10 @@ from cyc.hir._nodes_types import (
     HirNode,
     HirType,
 )
+from cyc.hir.symbol_identity import (
+    FunctionCapability,
+    FunctionSymbolIdentity,
+)
 
 __all__: list[str] = [
     "HirParam",
@@ -67,9 +71,17 @@ class HirFunction(HirNode):
     scope: Any = None  # HirScope
     is_ellipsis_body: bool = False
     is_interface_abi: bool = False
+    symbol_identity: FunctionSymbolIdentity = field(init=False, repr=False)
 
     def __post_init__(self):
         self.source_name = self.name
+        capabilities: set[FunctionCapability] = set()
+        if self.name == "main":
+            capabilities.add(FunctionCapability.ENTRYPOINT)
+        self.symbol_identity = FunctionSymbolIdentity(
+            source_name=self.name,
+            capabilities=capabilities,
+        )
 
     def __repr__(self):
         return f"Function({self.name})"

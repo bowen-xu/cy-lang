@@ -2,6 +2,7 @@
 
 import copy
 
+from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
@@ -142,6 +143,9 @@ class Monomorphizer:
 
         instance = copy.deepcopy(func)
         instance.name = key
+        instance.symbol_identity.instance_kind = FunctionInstanceKind.VARARGS
+        if func.symbol_identity.source_name == "print":
+            instance.symbol_identity.add(FunctionCapability.VARIADIC_PRINT)
         instance.generic_params = []
         instance.is_template = False
         instance.return_type = (

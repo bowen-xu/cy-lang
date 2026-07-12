@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import FunctionCapability
 from cyc.mir.functions import (
     DEFAULT_EH_PERSONALITY,
     ExceptionLoweringMode,
@@ -235,7 +236,7 @@ class _FunctionLoweringDeclarationLowering01:
         prev_zero_cost_eh_regions = self._zero_cost_eh_region_stack
         self._current_function_origin_module = func.provenance.origin_module_name
         self._current_hir_func = func
-        if func.name.startswith('print__va_'):
+        if func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
             self._grounding = grounding_for_module(func.name)
         self._var_map = {}
         self._cleanup_vars = []

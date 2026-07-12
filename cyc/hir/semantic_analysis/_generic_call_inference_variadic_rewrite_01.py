@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
 from cyc.hir.semantic_analysis.generic_calls import (
     HirCall,
     HirClass,
@@ -93,6 +94,9 @@ class _GenericCallInferenceVariadicRewrite01:
             param._var_decl = decl
         instance = copy.deepcopy(func)
         instance.name = key
+        instance.symbol_identity.instance_kind = FunctionInstanceKind.VARARGS
+        if func.symbol_identity.source_name == "print":
+            instance.symbol_identity.add(FunctionCapability.VARIADIC_PRINT)
         instance.params = copy.deepcopy(fixed_prefix) + generated_params
         instance.generic_params = []
         instance.is_template = False
