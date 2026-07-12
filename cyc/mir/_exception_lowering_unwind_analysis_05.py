@@ -57,12 +57,12 @@ class _ExceptionLoweringUnwindAnalysis05:
             return False
         if not getattr(stmt, "except_clauses", None):
             return False
-        thrown_names = self._try_unwind_exception_names_in_zero_cost_context(
+        effect = self._try_exception_effect_summary(
             stmt,
             current_func,
             visiting,
         )
-        return thrown_names is not None and bool(thrown_names)
+        return effect.may_unwind
 
     def _stmt_call_unwinds_are_caught_by_except_clauses(
         self,

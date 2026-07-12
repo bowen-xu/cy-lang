@@ -259,6 +259,19 @@ class _FunctionLoweringIteratorStorageAnalysis07:
             if self._call_target_functions(node):
                 continue
             callee = getattr(node, "callee", None)
+            # vref method dispatch has its own clean/legacy decision above this
+            # runtime-call scanner。即使 interface slot 没有静态 actual target，
+            # 也不能再次把已解析 vref callee 当作普通 indirect callable。
+            if isinstance(callee, HirAttr):
+                receiver = self._effective_vref_receiver_expr(callee.obj)
+                receiver_type = self._canonical_type(
+                    getattr(receiver, "resolved_type", None)
+                )
+                if (
+                    isinstance(receiver_type, HirVrefType)
+                    and isinstance(getattr(node, "resolved_func", None), HirFunction)
+                ):
+                    continue
             callee_type = self._canonical_type(getattr(callee, "resolved_type", None))
             if isinstance(callee_type, HirFuncType):
                 names = set(

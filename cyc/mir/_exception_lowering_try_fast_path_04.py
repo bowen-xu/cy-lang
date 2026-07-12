@@ -131,13 +131,9 @@ class _ExceptionLoweringTryFastPath04:
             **context.as_mutable_support_kwargs(),
         )
         thrown_names = self._legacy_thrown_names_from_summary(body_effect)
-        if (
-            body_effect.thrown_types.includes_unknown
-            and not self._except_clauses_include_base_exception_catch(
-                stmt.except_clauses
-            )
-        ):
-            return False
+        # 未知 thrown type 仍可使用 zero-cost EH：runtime landing pad 会按
+        # 实际 type id 匹配 handler，并把未匹配异常继续 resume。它只影响
+        # 静态 payload narrowing，不能被误判为 dynamic ABI 不兼容。
         for nested in self._walk_try_body_statements_skipping_zero_cost_nested_try(
             stmt.body,
             current_func,
@@ -303,6 +299,3 @@ class _ExceptionLoweringTryFastPath04:
             ):
                 return False
         return True
-
-    def _except_clauses_include_base_exception_catch(self, except_clauses) -> bool:
-        return any(caught_name == "BaseException" for caught_name, _, _ in except_clauses)
