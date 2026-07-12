@@ -32,6 +32,7 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin
+from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.semantic_analysis.class_assign import ClassAssignInferenceMixin
 from cyc.hir.semantic_analysis.classes import ClassInferenceMixin
 from cyc.hir.semantic_analysis.constructors import ConstructorInferenceMixin
@@ -51,7 +52,7 @@ from cyc.hir.semantic_analysis.variables import VariableInferenceMixin
 from cyc.hir.semantic_analysis.variant import VariantTypeSupportMixin
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 
-class TypeInferError(Exception):
+class TypeInferError(CandidateMismatch):
     def __init__(self, msg: str):
         super().__init__(f"Type error: {msg}")
 

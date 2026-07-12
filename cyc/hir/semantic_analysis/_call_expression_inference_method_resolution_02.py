@@ -54,7 +54,7 @@ class _CallExpressionInferenceMethodResolution02:
                 self._complete_and_coerce_call_args(fake_call, candidate, closed_interface=True)
                 self._check_interface_call_args_closed_abi(fake_call, candidate)
                 self._check_call_kwargs(candidate, fake_call)
-            except Exception as exc:
+            except self._type_error_cls as exc:
                 last_error = exc
                 continue
             return candidate
@@ -139,7 +139,7 @@ class _CallExpressionInferenceMethodResolution02:
         for candidate in reversed(methods):
             try:
                 self._complete_and_coerce_call_args(expr, candidate, skip_self=True, closed_interface=True)
-            except Exception:
+            except self._type_error_cls:
                 continue
             self._check_interface_call_args_closed_abi(expr, candidate, skip_self=True)
             method = candidate
@@ -163,7 +163,7 @@ class _CallExpressionInferenceMethodResolution02:
         for candidate in reversed(methods):
             try:
                 self._complete_and_coerce_call_args(expr, candidate, skip_self=True, closed_interface=True)
-            except Exception:
+            except self._type_error_cls:
                 continue
             self._check_interface_call_args_closed_abi(expr, candidate, skip_self=True)
             method = candidate

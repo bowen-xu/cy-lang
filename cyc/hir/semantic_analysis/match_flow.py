@@ -149,15 +149,15 @@ class MatchFlowInferenceMixin:
                 try:
                     self._check_assignable(case.pattern_type, member)
                     return
-                except Exception:
+                except self._type_error_cls:
                     continue
             return
         try:
             self._check_assignable(case.pattern_type, subject_resolved)
-        except Exception:
+        except self._type_error_cls:
             try:
                 self._check_assignable(subject_resolved, case.pattern_type)
-            except Exception as exc:
+            except self._type_error_cls as exc:
                 raise self._type_error_cls(f"match case type {case.pattern_type} is not compatible with {subject_resolved}") from exc
 
     def _infer_match_case_binding(self, case, bind_source_type) -> None:
@@ -235,10 +235,10 @@ class MatchFlowInferenceMixin:
             element_case.pattern_type = self._resolve_type(element_case.pattern_type)
             try:
                 self._check_assignable(element_case.pattern_type, element_type)
-            except Exception:
+            except self._type_error_cls:
                 try:
                     self._check_assignable(element_type, element_case.pattern_type)
-                except Exception as exc:
+                except self._type_error_cls as exc:
                     raise self._type_error_cls(
                         f"tuple match element type {element_case.pattern_type} is not compatible with {element_type}"
                     ) from exc
@@ -365,10 +365,10 @@ class MatchFlowInferenceMixin:
             subcase.pattern_type = self._resolve_type(subcase.pattern_type)
             try:
                 self._check_assignable(subcase.pattern_type, subject_type)
-            except Exception:
+            except self._type_error_cls:
                 try:
                     self._check_assignable(subject_type, subcase.pattern_type)
-                except Exception as exc:
+                except self._type_error_cls as exc:
                     raise self._type_error_cls(
                         f"match subpattern type {subcase.pattern_type} is not compatible with {subject_type}"
                     ) from exc

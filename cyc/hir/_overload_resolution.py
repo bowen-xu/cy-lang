@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Callable
 
+from .candidate_outcomes import CandidateMismatch
+
 from .nodes import (
     HirFunction,
     HirIListType,
@@ -140,7 +142,7 @@ def _type_annotation_specificity(
             and resolved_annotation.kind == resolved_arg.kind
         ):
             return 10
-    except Exception:
+    except CandidateMismatch:
         return 0
     return 0
 
@@ -186,7 +188,7 @@ def _matches_type_annotation(
             try:
                 check_assignable(annotation, arg_type)
                 return True
-            except Exception:
+            except CandidateMismatch:
                 pass
             if isinstance(arg_type, HirPrimitiveType) and arg_type.kind == PrimitiveKind.NONETYPE:
                 return any(
@@ -207,7 +209,7 @@ def _matches_type_annotation(
                 for member in annotation.members
             )
         check_assignable(annotation, arg_type)
-    except Exception:
+    except CandidateMismatch:
         return False
     return True
 
@@ -260,6 +262,6 @@ def _matches_generic_constraint(
         )
     try:
         check_assignable(constraint, arg_type)
-    except Exception:
+    except CandidateMismatch:
         return False
     return True

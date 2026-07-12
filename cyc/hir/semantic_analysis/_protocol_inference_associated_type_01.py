@@ -58,7 +58,7 @@ class _ProtocolInferenceAssociatedType01:
         actual_return = method.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         try:
             self._check_assignable(expected_return, actual_return)
-        except Exception:
+        except self._type_error_cls:
             return None
         return method
 

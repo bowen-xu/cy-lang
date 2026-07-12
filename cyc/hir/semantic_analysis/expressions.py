@@ -362,7 +362,7 @@ class ExpressionInferenceMixin:
         for left_elem, right_elem in zip(left.elements, right.elements):
             try:
                 self._check_assignable(left_elem, right_elem)
-            except Exception:
+            except self._type_error_cls:
                 self._check_assignable(right_elem, left_elem)
 
     def _check_tuple_membership_comparable(self, value_type: HirType, tuple_type: HirTupleType) -> None:
@@ -372,11 +372,11 @@ class ExpressionInferenceMixin:
             try:
                 self._check_assignable(elem_type, value_type)
                 return
-            except Exception:
+            except self._type_error_cls:
                 try:
                     self._check_assignable(value_type, elem_type)
                     return
-                except Exception:
+                except self._type_error_cls:
                     pass
         raise self._type_error_cls(f"Cannot compare {value_type} with any element of {tuple_type}")
 

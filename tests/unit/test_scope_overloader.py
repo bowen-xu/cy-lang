@@ -1,5 +1,6 @@
 import unittest
 
+from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
     HirDecorator,
     HirFunction,
@@ -37,7 +38,7 @@ def check_exact_assignable(declared, inferred):
     declared = resolve_type(declared)
     inferred = resolve_type(inferred)
     if repr(declared) != repr(inferred):
-        raise TypeError(f"{inferred} is not assignable to {declared}")
+        raise CandidateMismatch(f"{inferred} is not assignable to {declared}")
 
 
 _NO_PARAM = object()
@@ -94,6 +95,24 @@ def resolve(scope, name, args):
 
 
 class ScopeOverloaderTests(unittest.TestCase):
+    def test_internal_assignability_failures_are_not_candidate_mismatches(self) -> None:
+        scope = HirScope(parent=None)
+        candidate = func("pick", I64)
+        scope.add_definition(candidate)
+        overloads = scope.lookup_overloads("pick")
+
+        for internal_error in (AttributeError, RuntimeError):
+            with self.subTest(internal_error=internal_error.__name__):
+                def broken_assignability(_declared: object, _inferred: object) -> None:
+                    raise internal_error("broken semantic state")
+
+                with self.assertRaises(internal_error):
+                    overloads.resolve(
+                        [I64],
+                        resolve_type=resolve_type,
+                        check_assignable=broken_assignability,
+                    )
+
     def test_plain_def_overwrites_previous_overload_set(self):
         scope = HirScope(parent=None)
 

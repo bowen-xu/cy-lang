@@ -177,7 +177,7 @@ class _CallExpressionInferenceGenericClassResolution01:
             constraint = self._substitute_type_args(constraint, type_args)
             try:
                 self._check_assignable(constraint, actual)
-            except Exception as exc:
+            except self._type_error_cls as exc:
                 raise self._type_error_cls(
                     f"class {target.name} type argument {param.name}={actual} does not satisfy constraint {constraint}"
                 ) from exc

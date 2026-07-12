@@ -44,7 +44,7 @@ class ConstructorInferenceMixin:
 
         try:
             ctor = self._resolve_constructor(cls, target_type.name, expr)
-        except Exception:
+        except self._type_error_cls:
             ctor = None
             if not expr.kw_unpack_args:
                 raise
@@ -97,7 +97,7 @@ class ConstructorInferenceMixin:
 
         try:
             ctor = self._resolve_constructor(cls, target_type.name, expr)
-        except Exception:
+        except self._type_error_cls:
             ctor = None
             if not expr.kw_unpack_args:
                 raise

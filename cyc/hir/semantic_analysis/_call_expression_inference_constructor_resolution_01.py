@@ -191,7 +191,7 @@ class _CallExpressionInferenceConstructorResolution01:
                 actual_type = HirUnresolvedType(name=class_name)
                 try:
                     self._check_assignable(expected_type_object, HirTypeObjectType(inner=actual_type))
-                except Exception:
+                except self._type_error_cls:
                     continue
                 fake_call = HirCall(
                     callee=HirNameRef(name=actual_cls.name, resolved_def=actual_cls),

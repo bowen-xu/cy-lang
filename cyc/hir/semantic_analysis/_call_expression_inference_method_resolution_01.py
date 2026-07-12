@@ -247,7 +247,7 @@ class _CallExpressionInferenceMethodResolution01:
                 actual_type = HirUnresolvedType(name=class_name)
                 try:
                     self._check_assignable(expected_type_object, HirTypeObjectType(inner=actual_type))
-                except Exception:
+                except self._type_error_cls:
                     continue
                 actual_method = self._class_concrete_method_for_requirement(actual_cls, requirement)
                 if actual_method is None:

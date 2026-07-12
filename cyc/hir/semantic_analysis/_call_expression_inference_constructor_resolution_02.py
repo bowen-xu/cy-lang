@@ -19,7 +19,7 @@ class _CallExpressionInferenceConstructorResolution02:
         self._ensure_concrete_class(target, "constructor call")
         try:
             ctor = self._resolve_constructor(target, target.name, expr)
-        except Exception:
+        except self._type_error_cls:
             ctor = None
             if not expr.kw_unpack_args:
                 raise

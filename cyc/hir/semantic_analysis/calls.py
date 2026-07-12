@@ -332,7 +332,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 continue
             try:
                 self._check_assignable(member, value_type)
-            except Exception:
+            except self._type_error_cls:
                 continue
             if self._closed_interface_value_mismatch(member, value_type) is None:
                 return index
@@ -392,7 +392,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             for member in expected.members:
                 try:
                     self._check_assignable(member, actual)
-                except Exception:
+                except self._type_error_cls:
                     continue
                 if self._closed_interface_value_mismatch(member, actual) is None:
                     return None

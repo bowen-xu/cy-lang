@@ -54,7 +54,7 @@ class _TypeCheckSupportAssignability:
                 try:
                     self._check_assignable(member, inferred)
                     return
-                except Exception:
+                except self._type_error_cls:
                     continue
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if self._is_none_type(inferred):

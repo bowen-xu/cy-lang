@@ -8,21 +8,8 @@
       }
     },
     "broad_semantic_exception": {
-      "reason": "迁移期库存：candidate probing 应只捕获类型化 mismatch。",
-      "path_counts": {
-        "cyc/hir/_overload_resolution.py": 4,
-        "cyc/hir/semantic_analysis/_call_expression_inference_constructor_resolution_01.py": 1,
-        "cyc/hir/semantic_analysis/_call_expression_inference_constructor_resolution_02.py": 1,
-        "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 1,
-        "cyc/hir/semantic_analysis/_call_expression_inference_method_resolution_01.py": 1,
-        "cyc/hir/semantic_analysis/_call_expression_inference_method_resolution_02.py": 3,
-        "cyc/hir/semantic_analysis/_protocol_inference_associated_type_01.py": 1,
-        "cyc/hir/semantic_analysis/_type_check_support_assignability.py": 1,
-        "cyc/hir/semantic_analysis/calls.py": 2,
-        "cyc/hir/semantic_analysis/constructors.py": 2,
-        "cyc/hir/semantic_analysis/expressions.py": 3,
-        "cyc/hir/semantic_analysis/match_flow.py": 7
-      }
+      "reason": "已清零：candidate probing 只捕获类型化 mismatch。",
+      "path_counts": {}
     },
     "dynamic_hir_metadata_write": {
       "reason": "迁移期库存：稳定跨阶段 metadata 需显式建模。",
