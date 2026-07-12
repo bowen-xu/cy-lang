@@ -10,8 +10,9 @@ from cyc.hir.exception_effects import (
     ExceptionEffectReason,
     ExceptionEffectSummary,
     ExceptionTypeSet,
+    PayloadBorrowEffect,
 )
-from cyc.mir.exceptions import HirFunction
+from cyc.mir.exceptions import HirFunction, HirReturn
 
 
 class _ExceptionLoweringEffectSummary01:
@@ -194,6 +195,46 @@ class _ExceptionLoweringEffectSummary01:
         return self._with_control_flow_effects(
             cleanup_summary,
             control_flow,
+        )
+
+    def _function_payload_borrow_effect_summary(
+        self,
+        function: HirFunction,
+    ) -> ExceptionEffectSummary:
+        return self._payload_borrow_effect_summary(
+            escapes=self._function_has_unsupported_user_exception_payload_ref_escape(
+                function
+            )
+        )
+
+    def _return_payload_borrow_effect_summary(
+        self,
+        statement: HirReturn,
+        caught_name: str,
+        binding_name: str,
+        aliases: set[str],
+        body: list[object],
+    ) -> ExceptionEffectSummary:
+        return self._payload_borrow_effect_summary(
+            escapes=self._return_escapes_user_exception_payload_ref(
+                statement,
+                caught_name,
+                binding_name,
+                aliases,
+                body,
+            )
+        )
+
+    def _payload_borrow_effect_summary(
+        self,
+        *,
+        escapes: bool,
+    ) -> ExceptionEffectSummary:
+        if not escapes:
+            return ExceptionEffectSummary.no_effect()
+        return ExceptionEffectSummary(
+            payload_borrow_effects=frozenset({PayloadBorrowEffect.ESCAPE}),
+            reasons=frozenset({ExceptionEffectReason.PAYLOAD_ESCAPE}),
         )
 
     def _with_effect_reason(

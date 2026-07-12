@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.exception_effects import PayloadBorrowEffect
 from cyc.mir.functions import (
     HirFunction,
 )
@@ -66,7 +67,8 @@ class _FunctionLoweringDeclarationLowering03:
             return False
         if self._function_has_unsupported_catch_binding_payload_access(func):
             return False
-        if self._function_has_unsupported_user_exception_payload_ref_escape(func):
+        payload_effect = self._function_payload_borrow_effect_summary(func)
+        if PayloadBorrowEffect.ESCAPE in payload_effect.payload_borrow_effects:
             return False
         if self._function_is_exception_record_identity_helper(func):
             return True

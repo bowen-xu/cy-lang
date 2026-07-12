@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.exception_effects import PayloadBorrowEffect
 from cyc.mir.functions import (
     ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     HirArrayType,
@@ -130,7 +131,8 @@ class _FunctionLoweringDeclarationLowering02:
             return None
         if self._function_has_unsupported_catch_binding_payload_access(func):
             return "unsupported_catch_binding_payload_access"
-        if self._function_has_unsupported_user_exception_payload_ref_escape(func):
+        payload_effect = self._function_payload_borrow_effect_summary(func)
+        if PayloadBorrowEffect.ESCAPE in payload_effect.payload_borrow_effects:
             return "unsupported_user_exception_payload_ref_escape"
         return "unsupported_body_or_dynamic_abi_boundary"
 

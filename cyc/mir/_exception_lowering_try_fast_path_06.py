@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from cyc.hir.exception_effects import CleanupEffect
+from cyc.hir.exception_effects import CleanupEffect, PayloadBorrowEffect
 from cyc.mir.exceptions import (
     HirBreak,
     HirContinue,
@@ -98,13 +98,14 @@ class _ExceptionLoweringTryFastPath06:
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
             )
         if isinstance(nested, HirReturn):
-            if self._return_escapes_user_exception_payload_ref(
+            payload_effect = self._return_payload_borrow_effect_summary(
                 nested,
                 caught_name,
                 as_name,
                 record_view_aliases,
                 body,
-            ):
+            )
+            if PayloadBorrowEffect.ESCAPE in payload_effect.payload_borrow_effects:
                 return False
             if self._stmt_uses_dynamic_exception_abi_call(
                 nested,

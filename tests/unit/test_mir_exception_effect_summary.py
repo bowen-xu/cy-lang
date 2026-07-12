@@ -8,6 +8,7 @@ from cyc.hir.exception_effects import (
     CatchExitEffect,
     CleanupEffect,
     ExceptionEffectReason,
+    PayloadBorrowEffect,
 )
 from cyc.hir.nodes import HirBreak, HirFunction, HirNameRef, HirReturn, HirWhile
 from cyc.mir.lower import MirLowerer
@@ -124,6 +125,19 @@ class MirExceptionEffectSummaryTests(unittest.TestCase):
             summary.reasons,
         )
         self.assertIn(CatchExitEffect.RETURN, summary.catch_exit_effects)
+
+    def test_payload_escape_has_structured_effect_and_reason(self) -> None:
+        summary = MirLowerer()._payload_borrow_effect_summary(escapes=True)
+
+        self.assertFalse(summary.may_unwind)
+        self.assertIn(
+            PayloadBorrowEffect.ESCAPE,
+            summary.payload_borrow_effects,
+        )
+        self.assertIn(
+            ExceptionEffectReason.PAYLOAD_ESCAPE,
+            summary.reasons,
+        )
 
 
 if __name__ == "__main__":
