@@ -139,7 +139,7 @@ class _FunctionLoweringDeclarationLowering02:
         for stmt in self._walk_statements(getattr(func, "body", []) or []):
             if not isinstance(stmt, HirTry):
                 continue
-            thrown_names = self._zero_cost_try_body_thrown_names(
+            body_effect = self._zero_cost_try_body_effect_summary(
                 stmt,
                 func,
                 set(),
@@ -156,6 +156,7 @@ class _FunctionLoweringDeclarationLowering02:
                 clean_callable_dict_view_iterator_names=clean_context["callable_dict_view_iterator"],
                 legacy_callable_boundary_names=clean_context["legacy_callable_boundary"],
             )
+            thrown_names = self._legacy_thrown_names_from_summary(body_effect)
             for caught_name, as_name, body in stmt.except_clauses:
                 if self._zero_cost_catch_binding_needs_dynamic_payload(caught_name, as_name, body, thrown_names):
                     return True

@@ -93,6 +93,30 @@ class _ExceptionLoweringEffectSummary01:
             reasons=frozenset(reasons),
         )
 
+    def _summary_from_thrown_names(
+        self,
+        thrown_names: set[str] | None,
+    ) -> ExceptionEffectSummary:
+        if thrown_names is None:
+            return ExceptionEffectSummary(
+                may_unwind=True,
+                thrown_types=ExceptionTypeSet.unknown(),
+                reasons=frozenset(
+                    {ExceptionEffectReason.UNKNOWN_THROWN_TYPE}
+                ),
+            )
+        if not thrown_names:
+            return ExceptionEffectSummary.no_effect()
+        return ExceptionEffectSummary.throwing(*sorted(thrown_names))
+
+    def _legacy_thrown_names_from_summary(
+        self,
+        summary: ExceptionEffectSummary,
+    ) -> set[str] | None:
+        if summary.thrown_types.includes_unknown:
+            return None
+        return set(summary.thrown_types.known)
+
     def _with_effect_reason(
         self,
         summary: ExceptionEffectSummary,

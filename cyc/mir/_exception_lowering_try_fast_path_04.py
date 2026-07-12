@@ -123,13 +123,19 @@ class _ExceptionLoweringTryFastPath04:
         clean_callable_array_iterator_names = context.clean_callable_array_iterator_names
         clean_callable_dict_view_iterator_names = context.clean_callable_dict_view_iterator_names
         legacy_callable_boundary_names = context.legacy_callable_boundary_names
-        thrown_names = self._zero_cost_try_body_thrown_names(
+        body_effect = self._zero_cost_try_body_effect_summary(
             stmt,
             current_func,
             visiting,
             **context.as_mutable_support_kwargs(),
         )
-        if thrown_names is None and not self._except_clauses_include_base_exception_catch(stmt.except_clauses):
+        thrown_names = self._legacy_thrown_names_from_summary(body_effect)
+        if (
+            body_effect.thrown_types.includes_unknown
+            and not self._except_clauses_include_base_exception_catch(
+                stmt.except_clauses
+            )
+        ):
             return False
         for nested in self._walk_try_body_statements_skipping_zero_cost_nested_try(
             stmt.body,

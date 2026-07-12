@@ -35,11 +35,12 @@ class _ExceptionLoweringZeroCostLowering03:
         name_prefix = self._zero_cost_try_layout_name_prefix(mf, catch_names)
         catch_labels = tuple(f"{name_prefix}_catch_{name}" for name in catch_names)
         catches = self._zero_cost_catch_clauses(stmt.except_clauses, list(catch_labels))
-        thrown_names = self._zero_cost_try_body_thrown_names(
+        body_effect = self._zero_cost_try_body_effect_summary(
             stmt,
             self._current_func,
             **self._clean_callable_context_from_var_map(),
         )
+        thrown_names = self._legacy_thrown_names_from_summary(body_effect)
         layout = build_try_catch_layout(
             mf,
             name_prefix=name_prefix,

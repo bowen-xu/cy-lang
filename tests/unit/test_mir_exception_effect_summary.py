@@ -63,6 +63,25 @@ class MirExceptionEffectSummaryTests(unittest.TestCase):
             summary.reasons,
         )
 
+    def test_thrown_names_are_projected_through_structured_type_set(self) -> None:
+        lowerer = MirLowerer()
+        summary = lowerer._summary_from_thrown_names(
+            {"TypeError", "ValueError"}
+        )
+
+        self.assertTrue(summary.may_unwind)
+        self.assertEqual(
+            {"TypeError", "ValueError"},
+            lowerer._legacy_thrown_names_from_summary(summary),
+        )
+
+    def test_unknown_thrown_names_remain_explicit(self) -> None:
+        lowerer = MirLowerer()
+        summary = lowerer._summary_from_thrown_names(None)
+
+        self.assertTrue(summary.thrown_types.includes_unknown)
+        self.assertIsNone(lowerer._legacy_thrown_names_from_summary(summary))
+
 
 if __name__ == "__main__":
     unittest.main()

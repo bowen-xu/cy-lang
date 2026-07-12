@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.mir.exceptions import (
     HirAssign,
     HirFor,
@@ -277,7 +278,50 @@ class _ExceptionLoweringUnwindAnalysis06:
         record_view_reraise_names: set[str] | None = None,
         record_view_container_names: set[str] | None = None,
     ) -> set[str] | None:
-        return self._body_unwind_exception_names_in_zero_cost_context(
+        summary = self._zero_cost_try_body_effect_summary(
+            stmt,
+            current_func,
+            visiting,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_array_names=clean_callable_array_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
+            bare_raise_exception_names=bare_raise_exception_names,
+            record_view_reraise_names=record_view_reraise_names,
+            record_view_container_names=record_view_container_names,
+        )
+        return self._legacy_thrown_names_from_summary(summary)
+
+    def _zero_cost_try_body_effect_summary(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None,
+        visiting: set[int] | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+        bare_raise_exception_names: set[str] | None = None,
+        record_view_reraise_names: set[str] | None = None,
+        record_view_container_names: set[str] | None = None,
+    ) -> ExceptionEffectSummary:
+        thrown_names = self._body_unwind_exception_names_in_zero_cost_context(
             stmt.body,
             current_func,
             visiting or set(),
@@ -294,3 +338,4 @@ class _ExceptionLoweringUnwindAnalysis06:
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
+        return self._summary_from_thrown_names(thrown_names)
