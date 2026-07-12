@@ -1,0 +1,311 @@
+"""VRef table codegen 的 type_object_tables 职责分片 1。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.codegen.vref_tables import (
+    TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION,
+    TYPE_OBJECT_CONSTRUCTOR_TABLE_COUNT_SYMBOL,
+    TYPE_OBJECT_CONSTRUCTOR_TABLE_INDEX_SYMBOL,
+    TYPE_OBJECT_RESULT_LAYOUT_ABI_VERSION,
+    TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL,
+    TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL,
+    TYPE_OBJECT_STATIC_WITNESS_TABLE_ABI_VERSION,
+    TYPE_OBJECT_STATIC_WITNESS_TABLE_COUNT_SYMBOL,
+    TYPE_OBJECT_STATIC_WITNESS_TABLE_INDEX_SYMBOL,
+    abi_identity_hash,
+    module_type_object_constructor_table_count_symbol,
+    module_type_object_constructor_table_index_symbol,
+    module_type_object_result_layout_count_symbol,
+    module_type_object_result_layout_index_symbol,
+    module_type_object_static_witness_table_count_symbol,
+    module_type_object_static_witness_table_index_symbol,
+    type_object_result_drop_symbol,
+    type_object_result_layout_symbol,
+)
+
+class _VrefTableCodegenTypeObjectTables01:
+    """封装 type_object_tables 相关的表生成与 dispatch。"""
+
+    def _emit_type_object_dispatch_tables(self, mir) -> None:
+        for table in getattr(mir, "type_object_static_witness_tables", []) or []:
+            self._emit_type_object_static_witness_table(table)
+        for table in getattr(mir, "type_object_constructor_tables", []) or []:
+            self._emit_type_object_constructor_table(table)
+        self._emit_type_object_result_layout_index(
+            descriptors=getattr(self, "_type_object_result_layout_descriptors", {}),
+            index_symbol=TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL,
+            count_symbol=TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL,
+            linkage="internal",
+        )
+        self._emit_type_object_result_layout_index(
+            descriptors=getattr(self, "_type_object_result_layout_descriptors", {}),
+            index_symbol=module_type_object_result_layout_index_symbol(self._module_name),
+            count_symbol=module_type_object_result_layout_count_symbol(self._module_name),
+            linkage="external",
+        )
+        self._emit_type_object_dispatch_table_index(
+            descriptors=getattr(self, "_type_object_static_witness_table_descriptors", {}),
+            index_symbol=TYPE_OBJECT_STATIC_WITNESS_TABLE_INDEX_SYMBOL,
+            count_symbol=TYPE_OBJECT_STATIC_WITNESS_TABLE_COUNT_SYMBOL,
+            linkage="internal",
+        )
+        self._emit_type_object_dispatch_table_index(
+            descriptors=getattr(self, "_type_object_static_witness_table_descriptors", {}),
+            index_symbol=module_type_object_static_witness_table_index_symbol(self._module_name),
+            count_symbol=module_type_object_static_witness_table_count_symbol(self._module_name),
+            linkage="external",
+        )
+        self._emit_type_object_dispatch_table_index(
+            descriptors=getattr(self, "_type_object_constructor_table_descriptors", {}),
+            index_symbol=TYPE_OBJECT_CONSTRUCTOR_TABLE_INDEX_SYMBOL,
+            count_symbol=TYPE_OBJECT_CONSTRUCTOR_TABLE_COUNT_SYMBOL,
+            linkage="internal",
+        )
+        self._emit_type_object_dispatch_table_index(
+            descriptors=getattr(self, "_type_object_constructor_table_descriptors", {}),
+            index_symbol=module_type_object_constructor_table_index_symbol(self._module_name),
+            count_symbol=module_type_object_constructor_table_count_symbol(self._module_name),
+            linkage="external",
+        )
+
+    def _emit_type_object_static_witness_table(self, table) -> None:
+        existing = self._find_global(table.symbol)
+        if self._is_global_variable_value(existing):
+            self._type_object_static_witness_table_descriptors.setdefault(table.symbol, existing)
+            return
+        entry_type = self._type_object_static_witness_entry_type
+        entries = [
+            self._const(entry_type, [
+                self._const_i64(entry.actual_type_id),
+                self._erased_function_global(entry.function_name),
+            ])
+            for entry in table.entries
+        ]
+        descriptor = self._emit_type_object_dispatch_table_globals(
+            symbol=table.symbol,
+            abi_version=TYPE_OBJECT_STATIC_WITNESS_TABLE_ABI_VERSION,
+            target_key=table.target_name,
+            member_key=table.method_name,
+            entry_type=entry_type,
+            entries=entries,
+        )
+        self._type_object_static_witness_table_descriptors[table.symbol] = descriptor
+
+    def _emit_type_object_constructor_table(self, table) -> None:
+        existing = self._find_global(table.symbol)
+        if self._is_global_variable_value(existing):
+            self._type_object_constructor_table_descriptors.setdefault(table.symbol, existing)
+            return
+        entry_type = self._type_object_constructor_entry_type
+        entries = [
+            self._const(entry_type, [
+                self._const_i64(entry.actual_type_id),
+                self._const_i64(entry.result_index),
+                (
+                    self._erased_function_global(entry.helper_name)
+                    if entry.helper_name is not None and self._emit_type_object_constructor_helper(entry) is not None
+                    else self._erased_function_global(entry.constructor_name)
+                    if entry.constructor_name is not None
+                    else self._null(self._ptr_to(self._int8))
+                ),
+            ])
+            for entry in table.entries
+        ]
+        descriptor = self._emit_type_object_dispatch_table_globals(
+            symbol=table.symbol,
+            abi_version=TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION,
+            target_key=table.target_name,
+            member_key=None,
+            entry_type=entry_type,
+            entries=entries,
+        )
+        self._type_object_constructor_table_descriptors[table.symbol] = descriptor
+        for entry in table.entries:
+            if getattr(entry, "class_name", None):
+                self._emit_type_object_result_layout(entry.class_name)
+
+    def _emit_type_object_constructor_helper(self, entry):
+        helper_name = getattr(entry, "helper_name", None)
+        class_name = getattr(entry, "class_name", None)
+        if helper_name is None:
+            return None
+        if class_name is None:
+            raise TypeError(f"type-object constructor helper {helper_name} missing class name")
+        existing = self._func_cache.get(helper_name)
+        if self._is_function_value(existing):
+            return existing
+        struct_type = self._class_types.get(class_name)
+        if struct_type is None:
+            raise TypeError(f"type-object constructor helper {helper_name} missing class layout for {class_name}")
+        arg_types = tuple(getattr(entry, "arg_types", ()) or ())
+        arg_callable_abis = tuple(getattr(entry, "arg_callable_abis", ()) or ())
+        arg_callable_storage_abis = tuple(getattr(entry, "arg_callable_storage_abis", ()) or ())
+        llvm_arg_types = [
+            self._llvm_type_object_static_param_type(
+                arg_type,
+                arg_callable_abis[index] if index < len(arg_callable_abis) else None,
+                arg_callable_storage_abis[index] if index < len(arg_callable_storage_abis) else None,
+            )
+            for index, arg_type in enumerate(arg_types)
+        ]
+        helper_type = self._fn_type(
+            self._void,
+            [
+                self._ptr_to(self._int64),
+                self._ptr_to(self._int8),
+                self._int64,
+                *llvm_arg_types,
+            ],
+        )
+        helper = self._create_function_from_type(helper_name, helper_type)
+        self._func_cache[helper_name] = helper
+
+        saved_builder = self._builder
+        entry_block = self._append_basic_block(helper, "entry")
+        self._builder = self._ir_builder_at(entry_block)
+        tag_ptr, data_ptr, result_index, *constructor_args = self._function_args(helper)
+        self._store(result_index, tag_ptr)
+        obj_slot = self._alloca(struct_type, name="type_object_ctor_box_obj")
+        self._store(self._null(struct_type), obj_slot)
+        constructor_name = getattr(entry, "constructor_name", None)
+        if constructor_name is not None:
+            ctor = self._func_cache.get(constructor_name)
+            if ctor is None:
+                ctor_arg_types = [self._ptr_to(struct_type), *llvm_arg_types]
+                ctor_type = self._fn_type(self._void, ctor_arg_types)
+                ctor = self._create_function_from_type(constructor_name, ctor_type)
+                self._func_cache[constructor_name] = ctor
+            call_args = [obj_slot]
+            for value, target_type in zip(constructor_args, self._function_arg_types(ctor)[1:]):
+                call_args.append(self._coerce_value_to_type(value, target_type))
+            self._call(ctor, call_args)
+        typed_data_ptr = self._bitcast(
+            data_ptr,
+            self._ptr_to(struct_type),
+            name="type_object_ctor_box_data",
+        )
+        value = self._load(obj_slot, name="type_object_ctor_box_value")
+        self._store(value, typed_data_ptr)
+        self._ret_void()
+        self._builder = saved_builder
+        return helper
+
+    def _emit_type_object_result_layout(self, class_name: str):
+        actual_cls = self._hir_class_map.get(class_name)
+        module_name = (
+            getattr(actual_cls, "_origin_module_name", None)
+            if actual_cls is not None
+            else None
+        ) or self._module_name
+        symbol = type_object_result_layout_symbol(module_name=module_name, actual_name=class_name)
+        existing = self._find_global(symbol)
+        if self._is_global_variable_value(existing):
+            self._type_object_result_layout_descriptors.setdefault(symbol, existing)
+            return existing
+        struct_type = self._class_types.get(class_name)
+        if struct_type is None:
+            return None
+        drop_fn = self._emit_type_object_result_drop_helper(module_name=module_name, class_name=class_name)
+        descriptor = self._global_variable(symbol, self._type_object_result_layout_descriptor_type)
+        self._set_linkage(descriptor, "internal")
+        self._set_global_constant(descriptor, True)
+        self._set_initializer(
+            descriptor,
+            self._const(self._type_object_result_layout_descriptor_type, [
+                self._const_i64(TYPE_OBJECT_RESULT_LAYOUT_ABI_VERSION),
+                self._const_i64(self._static_class_type_id(class_name)),
+                self._const_i64(self._abi_sizeof(struct_type)),
+                self._const_i64(8),
+                self._bitcast_value(drop_fn, self._ptr_to(self._int8)),
+            ]),
+        )
+        self._type_object_result_layout_descriptors[symbol] = descriptor
+        return descriptor
+
+    def _emit_type_object_result_drop_helper(self, *, module_name: str, class_name: str):
+        helper_name = type_object_result_drop_symbol(module_name=module_name, actual_name=class_name)
+        existing = self._func_cache.get(helper_name)
+        if self._is_function_value(existing):
+            return existing
+        struct_type = self._class_types.get(class_name)
+        if struct_type is None:
+            raise TypeError(f"type-object result drop helper {helper_name} missing class layout for {class_name}")
+        helper_type = self._fn_type(self._void, [self._ptr_to(self._int8)])
+        helper = self._create_function_from_type(helper_name, helper_type)
+        self._func_cache[helper_name] = helper
+
+        saved_builder = self._builder
+        entry_block = self._append_basic_block(helper, "entry")
+        self._builder = self._ir_builder_at(entry_block)
+        raw_ptr = self._function_args(helper)[0]
+        dtor = self._class_destructor_function(class_name)
+        if dtor is not None:
+            typed_ptr = self._bitcast(raw_ptr, self._ptr_to(struct_type), name="type_object_result_drop_ptr")
+            self._call(dtor, [typed_ptr])
+        self._ret_void()
+        self._builder = saved_builder
+        return helper
+
+    def _emit_type_object_dispatch_table_globals(
+        self,
+        *,
+        symbol: str,
+        abi_version: int,
+        target_key: str,
+        member_key: str | None,
+        entry_type,
+        entries,
+    ):
+        entry_count = len(entries)
+        array_type = self._array_type(entry_type, entry_count or 1)
+        entries_symbol = f"{symbol}_entries"
+        entries_global = self._global_variable(entries_symbol, array_type)
+        self._set_linkage(entries_global, "internal")
+        self._set_global_constant(entries_global, True)
+        self._set_initializer(
+            entries_global,
+            self._const(
+                array_type,
+                entries or [self._null(entry_type)],
+            ),
+        )
+
+        descriptor = self._global_variable(symbol, self._type_object_dispatch_table_descriptor_type)
+        self._set_linkage(descriptor, "internal")
+        self._set_global_constant(descriptor, True)
+        self._set_initializer(
+            descriptor,
+            self._const(self._type_object_dispatch_table_descriptor_type, [
+                self._const_i64(abi_version),
+                self._const_i64(abi_identity_hash(target_key)),
+                self._const_i64(abi_identity_hash(member_key) if member_key is not None else 0),
+                self._const_i64(entry_count),
+                self._bitcast_value(entries_global, self._ptr_to(self._int8)),
+            ]),
+        )
+        return descriptor
+
+    def _emit_type_object_dispatch_table_index(
+        self,
+        *,
+        descriptors,
+        index_symbol: str,
+        count_symbol: str,
+        linkage: str,
+    ) -> None:
+        descriptor_values = [
+            descriptors[name]
+            for name in sorted(descriptors)
+        ]
+        if not descriptor_values:
+            return
+        descriptor_ptr_type = self._ptr_to(self._type_object_dispatch_table_descriptor_type)
+        self._emit_descriptor_index_globals(
+            descriptors=descriptor_values,
+            descriptor_ptr_type=descriptor_ptr_type,
+            index_symbol=index_symbol,
+            count_symbol=count_symbol,
+            linkage=linkage,
+        )

@@ -43,6 +43,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_call_codegen_*.py")))
     elif relative_path == "cyc/mir/expr_utils.py":
         fragments = tuple(sorted(source_path.parent.glob("_expression_helper_*.py")))
+    elif relative_path == "cyc/codegen/vref_tables.py":
+        fragments = tuple(sorted(source_path.parent.glob("_vref_table_codegen_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4393,7 +4395,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     mir_exceptions_source = _read_gate_source(ROOT, "cyc/mir/exceptions.py")
     expression_calls_source = (ROOT / "cyc/mir/expression_calls.py").read_text(encoding="utf-8")
     function_params_source = (ROOT / "cyc/mir/function_params.py").read_text(encoding="utf-8")
-    vref_tables_source = (ROOT / "cyc/codegen/vref_tables.py").read_text(encoding="utf-8")
+    vref_tables_source = _read_gate_source(ROOT, "cyc/codegen/vref_tables.py")
     vref_wrappers_source = (ROOT / "cyc/codegen/vref_wrappers.py").read_text(encoding="utf-8")
     vref_abi_source = (ROOT / "cyc/vref_abi.py").read_text(encoding="utf-8")
     def method_source(source: str, name: str) -> str:
