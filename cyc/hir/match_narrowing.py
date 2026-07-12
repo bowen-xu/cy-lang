@@ -83,7 +83,7 @@ def _stable_ref_deref_call_key(expr: HirCall) -> str | None:
 
 def _expr_key(expr: HirExpression) -> str | None:
     if isinstance(expr, HirGenericClassConsExpr):
-        fallback = getattr(expr, "_call_fallback", None)
+        fallback = expr.call_metadata.fallback
         if fallback is not None:
             return _expr_key(fallback)
     if isinstance(expr, HirGenericClassTypeObjectExpr):

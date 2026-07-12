@@ -52,9 +52,10 @@ class _CyHIRAdapterPart08:
         subscript_fallback = getattr(node, "_subscript_fallback", None)
         if subscript_fallback is not None:
             return self.adapt_expr(subscript_fallback)
-        call_fallback = getattr(node, "_call_fallback", None)
-        if call_fallback is not None:
-            return self.adapt_expr(call_fallback)
+        if isinstance(node, cy.HirExpression):
+            call_fallback = node.call_metadata.fallback
+            if call_fallback is not None:
+                return self.adapt_expr(call_fallback)
         if isinstance(node, cy.HirLiteral):
             return BoolLiteral(node.value) if node.kind == "bool" else Literal(node.value)
         if isinstance(node, cy.HirNameRef):

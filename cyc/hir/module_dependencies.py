@@ -245,9 +245,8 @@ def walk_resolved_calls(nodes):
             continue
         if getattr(node, "resolved_func", None) is not None:
             yield node.resolved_func
-        for case in getattr(node, "_variant_method_cases", []) or []:
-            if len(case) >= 3 and isinstance(case[2], HirFunction):
-                yield case[2]
+        for case in node.runtime_dispatch.variant_method_cases:
+            yield case.method
         for case in getattr(node, "_type_object_static_method_cases", []) or []:
             if len(case) >= 2 and isinstance(case[1], HirFunction):
                 yield case[1]

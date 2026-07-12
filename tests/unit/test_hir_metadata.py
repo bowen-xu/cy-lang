@@ -5,7 +5,16 @@ from __future__ import annotations
 import copy
 import unittest
 
-from cyc.hir.nodes import HirFunction, HirImport, HirModule
+from cyc.hir.metadata import HirVariantMethodCase
+from cyc.hir.nodes import (
+    HirCall,
+    HirFunction,
+    HirImport,
+    HirModule,
+    HirNameRef,
+    HirPrimitiveType,
+    PrimitiveKind,
+)
 
 
 class HirMetadataTests(unittest.TestCase):
@@ -40,6 +49,27 @@ class HirMetadataTests(unittest.TestCase):
 
         self.assertEqual(function.provenance, cloned.provenance)
         self.assertIsNot(function.provenance, cloned.provenance)
+
+    def test_resolved_call_and_dispatch_metadata_are_structured(self) -> None:
+        fallback = HirCall(HirNameRef("fallback"), [])
+        call = HirCall(HirNameRef("dispatch"), [])
+        method = HirFunction("run")
+        member_type = HirPrimitiveType(PrimitiveKind.INT64)
+        call.call_metadata.fallback = fallback
+        call.runtime_dispatch.variant_method_cases = (
+            HirVariantMethodCase(0, member_type, method),
+        )
+
+        cloned = copy.deepcopy(call)
+
+        cloned_fallback = cloned.call_metadata.fallback
+        self.assertIsNotNone(cloned_fallback)
+        assert cloned_fallback is not None
+        self.assertEqual("fallback", cloned_fallback.callee.name)
+        case = cloned.runtime_dispatch.variant_method_cases[0]
+        self.assertEqual(0, case.member_index)
+        self.assertEqual(PrimitiveKind.INT64, case.member_type.kind)
+        self.assertEqual("run", case.method.name)
 
 
 if __name__ == "__main__":

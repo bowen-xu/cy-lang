@@ -23,7 +23,7 @@ class _AttributeCallLoweringDispatchAndStatic:
             return self._lower_class_staticmethod_call(expr)
         if getattr(expr, "_type_object_static_method_cases", None):
             return self._lower_type_object_static_method_call(expr)
-        if getattr(expr, "_variant_method_cases", None):
+        if expr.runtime_dispatch.variant_method_cases:
             return self._lower_variant_method_call(expr)
         dict_view = self._lower_dict_view_expr(expr)
         if dict_view is not None:

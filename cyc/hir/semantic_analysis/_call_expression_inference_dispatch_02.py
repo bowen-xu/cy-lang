@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.metadata import HirVariantMethodCase
+
 from cyc.hir.semantic_analysis.call_expressions import (
     HirCall,
     HirCrefType,
@@ -152,7 +154,10 @@ class _CallExpressionInferenceDispatch02:
 
         variant_method = self._resolve_variant_method_call(expr, obj_type)
         if variant_method:
-            expr._variant_method_cases = variant_method
+            expr.runtime_dispatch.variant_method_cases = tuple(
+                HirVariantMethodCase(member_index, member_type, method)
+                for member_index, member_type, method in variant_method
+            )
             first_method = variant_method[0][2]
             expr.resolved_type = (
                 self._resolve_type(first_method.return_type)

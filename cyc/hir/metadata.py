@@ -6,13 +6,19 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from cyc.hir._nodes_declarations import HirFunction
+    from cyc.hir._nodes_expressions import HirCall
     from cyc.hir._nodes_module import HirModule, HirResolvedImport
+    from cyc.hir._nodes_types import HirType
     from typeflow.cy_bridge import CyTypeFlowReturnBootstrapResult
 
 __all__: list[str] = [
     "HirImportMetadata",
     "HirModuleMetadata",
     "HirProvenance",
+    "HirResolvedCallMetadata",
+    "HirRuntimeDispatchMetadata",
+    "HirVariantMethodCase",
 ]
 
 
@@ -45,3 +51,26 @@ class HirModuleMetadata:
         default=None,
         repr=False,
     )
+
+
+@dataclass(slots=True)
+class HirResolvedCallMetadata:
+    """表达式在语义阶段解析出的替代调用。"""
+
+    fallback: HirCall | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class HirVariantMethodCase:
+    """variant method dispatch 的一个已解析 tag/method 分支。"""
+
+    member_index: int
+    member_type: HirType
+    method: HirFunction
+
+
+@dataclass(slots=True)
+class HirRuntimeDispatchMetadata:
+    """调用表达式供 MIR 消费的运行时 dispatch 结果。"""
+
+    variant_method_cases: tuple[HirVariantMethodCase, ...] = ()

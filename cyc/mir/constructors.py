@@ -28,7 +28,7 @@ class ConstructorCallLoweringMixin:
             return None
         # 泛型构造节点只是保留显式类型实参的 HIR 包装；MIR ownership
         # 必须基于内部 resolved call 判断，避免先构造临时 class value 再按位复制。
-        call = getattr(expr, "_call_fallback", None) or expr.resolved_call
+        call = expr.call_metadata.fallback or expr.resolved_call
         return call if isinstance(call, HirCall) else None
 
     def _resolved_constructor_for_call(self, call: HirCall) -> HirFunction | None:

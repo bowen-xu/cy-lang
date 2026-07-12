@@ -63,7 +63,7 @@ class _ExpressionLoweringDispatchAndValues:
         if isinstance(expr, HirCall):
             return self._lower_call_expr(expr)
         if isinstance(expr, HirGenericClassConsExpr):
-            fallback = getattr(expr, "_call_fallback", None)
+            fallback = expr.call_metadata.fallback
             if fallback is not None:
                 return self._lower_expr(fallback)
             return self._lower_expr(expr.resolved_call)

@@ -8,6 +8,7 @@ from cyc.hir._nodes_types import (
     HirType,
     HirVariantType,
 )
+from cyc.hir.metadata import HirResolvedCallMetadata, HirRuntimeDispatchMetadata
 
 __all__: list[str] = [
     "HirExpression",
@@ -48,6 +49,13 @@ class HirExpression(HirNode):
 
     resolved_type is set during type inference (not a dataclass field).
     """
+    call_metadata: HirResolvedCallMetadata = field(
+        default_factory=HirResolvedCallMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+
     def __post_init__(self):
         self.resolved_type: HirType | None = None
 
@@ -131,6 +139,12 @@ class HirCall(HirExpression):
     kw_unpack_args: list["HirKwStarArg"] = field(default_factory=list)
     resolved_func: Any = None  # HirFunction after resolution
     concrete_types: list[HirType] | None = None
+    runtime_dispatch: HirRuntimeDispatchMetadata = field(
+        default_factory=HirRuntimeDispatchMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"Call({self.callee})"

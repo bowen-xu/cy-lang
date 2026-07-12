@@ -42,15 +42,16 @@ class _CallExpressionInferenceGenericClassResolution01:
                 index=index,
             )
             callee.scope = scope
-            expr._call_fallback = HirCall(
+            fallback = HirCall(
                 callee=callee,
                 args=expr.args,
                 kwargs=expr.kwargs,
                 kw_unpack_args=expr.kw_unpack_args,
             )
-            expr._call_fallback.scope = scope
-            self._infer_expr(expr._call_fallback)
-            expr.resolved_type = expr._call_fallback.resolved_type
+            fallback.scope = scope
+            expr.call_metadata.fallback = fallback
+            self._infer_expr(fallback)
+            expr.resolved_type = fallback.resolved_type
             return
         for arg in expr.args:
             self._infer_expr(arg)

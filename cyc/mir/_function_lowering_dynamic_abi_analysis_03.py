@@ -56,9 +56,8 @@ class _FunctionLoweringDynamicAbiAnalysis03:
         resolved = getattr(expr, "resolved_func", None)
         if isinstance(resolved, HirFunction):
             targets.append(resolved)
-        for case in getattr(expr, "_variant_method_cases", []) or []:
-            if len(case) >= 3 and isinstance(case[2], HirFunction):
-                targets.append(case[2])
+        for case in expr.runtime_dispatch.variant_method_cases:
+            targets.append(case.method)
         for case in getattr(expr, "_type_object_static_method_cases", []) or []:
             if len(case) >= 2 and isinstance(case[1], HirFunction):
                 targets.append(case[1])

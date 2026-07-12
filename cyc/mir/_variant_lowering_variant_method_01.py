@@ -18,7 +18,7 @@ class _VariantLoweringVariantMethod01:
     """封装 variant_method 相关的 MIR tag dispatch。"""
 
     def _lower_variant_method_call(self, expr: HirCall):
-        cases = getattr(expr, "_variant_method_cases", None) or []
+        cases = expr.runtime_dispatch.variant_method_cases
         if not cases:
             raise NotImplementedError("variant method call has no resolved cases")
         variant_addr = self._variant_method_object_addr(expr.callee.obj)
@@ -50,12 +50,15 @@ class _VariantLoweringVariantMethod01:
             self._mark_dispatch_call_result_abi(
                 result_slot,
                 result_type,
-                [method for _, _, method in cases],
+                [case.method for case in cases],
             )
             self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
 
         merge_block = self._current_func.new_block("variant_method_merge")
-        case_blocks = [self._current_func.new_block(f"variant_method_case{index}") for index, _, _ in cases]
+        case_blocks = [
+            self._current_func.new_block(f"variant_method_case{case.member_index}")
+            for case in cases
+        ]
         trap_block = self._current_func.new_block("variant_method_bad_tag")
 
         tag_var = self._current_func.new_var("variant_method_tag")
@@ -67,7 +70,10 @@ class _VariantLoweringVariantMethod01:
         ))
         self._emit_variant_method_dispatch(tag_var, cases, case_blocks, trap_block)
 
-        for case_block, (member_index, member_type, method) in zip(case_blocks, cases):
+        for case_block, case in zip(case_blocks, cases):
+            member_index = case.member_index
+            member_type = case.member_type
+            method = case.method
             self._current_block = case_block
             case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
             if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
@@ -115,7 +121,7 @@ class _VariantLoweringVariantMethod01:
         self._mark_dispatch_call_result_abi(
             result_var,
             result_type,
-            [method for _, _, method in cases],
+            [case.method for case in cases],
         )
         return result_var, result_type
 

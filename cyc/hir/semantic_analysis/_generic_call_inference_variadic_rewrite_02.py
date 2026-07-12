@@ -102,8 +102,8 @@ class _GenericCallInferenceVariadicRewrite02:
             ]
             return node
         if isinstance(node, HirGenericClassConsExpr):
-            if getattr(node, "_call_fallback", None) is not None:
-                fallback = node._call_fallback
+            fallback = node.call_metadata.fallback
+            if fallback is not None:
                 if (
                     isinstance(fallback, HirCall)
                     and isinstance(fallback.callee, HirSubscript)
@@ -112,7 +112,14 @@ class _GenericCallInferenceVariadicRewrite02:
                     and (not isinstance(fallback.callee.index, HirLiteral) or fallback.callee.index.kind != "str")
                 ):
                     raise self._type_error_cls(f"**{kwargs_name} currently supports only string literal key access")
-                node._call_fallback = self._substitute_kwargs_access(node._call_fallback, kwargs_name, replacements, runtime_replacement)
+                substituted = self._substitute_kwargs_access(
+                    fallback,
+                    kwargs_name,
+                    replacements,
+                    runtime_replacement,
+                )
+                assert isinstance(substituted, HirCall)
+                node.call_metadata.fallback = substituted
             return node
         if isinstance(node, HirGenericClassTypeObjectExpr):
             if node.class_name == kwargs_name:

@@ -12,26 +12,12 @@
       "path_counts": {}
     },
     "dynamic_hir_metadata_write": {
-      "reason": "迁移期库存：稳定跨阶段 metadata 需显式建模。",
-      "path_counts": {
-        "cyc/hir/semantic_analysis/_call_expression_inference_dispatch_02.py": 1,
-        "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 2,
-        "cyc/hir/semantic_analysis/_generic_call_inference_variadic_rewrite_02.py": 1
-      }
+      "reason": "已清零：稳定跨阶段 metadata 需显式建模。",
+      "path_counts": {}
     },
     "dynamic_hir_metadata_read": {
-      "reason": "迁移期库存：稳定跨阶段 metadata 读取需使用显式字段或类型化 accessor。",
-      "path_counts": {
-        "cyc/hir/match_narrowing.py": 1,
-        "cyc/hir/module_dependencies.py": 1,
-        "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 3,
-        "cyc/hir/semantic_analysis/_generic_call_inference_variadic_rewrite_02.py": 3,
-        "cyc/mir/_attribute_call_lowering_dispatch_and_static.py": 1,
-        "cyc/mir/_expression_lowering_dispatch_and_values.py": 1,
-        "cyc/mir/_function_lowering_dynamic_abi_analysis_03.py": 1,
-        "cyc/mir/_variant_lowering_variant_method_01.py": 1,
-        "cyc/mir/constructors.py": 1
-      }
+      "reason": "已清零：稳定跨阶段 metadata 读取需使用显式字段或类型化 accessor。",
+      "path_counts": {}
     },
     "llvm_text_personality_fallback": {
       "reason": "迁移期库存：生产 native provider 不应 patch LLVM 文本。",

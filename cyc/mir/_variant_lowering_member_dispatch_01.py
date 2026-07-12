@@ -24,7 +24,7 @@ class _VariantLoweringMemberDispatch01:
     """封装 member_dispatch 相关的 MIR tag dispatch。"""
 
     def _emit_variant_method_dispatch(self, tag_var: MirVar, cases, case_blocks, trap_block) -> None:
-        for idx, ((member_index, _, _), case_block) in enumerate(zip(cases, case_blocks)):
+        for idx, (case, case_block) in enumerate(zip(cases, case_blocks)):
             next_block = self._current_func.new_block(f"variant_method_check{idx + 1}") if idx + 1 < len(cases) else trap_block
             is_match = self._current_func.new_var("variant_method_is_tag")
             is_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
@@ -32,7 +32,7 @@ class _VariantLoweringMemberDispatch01:
                 opcode=Opcode.CMP_EQ,
                 dest=is_match,
                 lhs=MirOperand(kind="var", value=tag_var),
-                rhs=MirOperand(kind="const", value=member_index),
+                rhs=MirOperand(kind="const", value=case.member_index),
             ))
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR_COND,
@@ -104,9 +104,11 @@ class _VariantLoweringMemberDispatch01:
 
     def _variant_method_needs_member_addr(self, cases) -> bool:
         return any(
-            not decorators_mark_staticmethod(getattr(method, "decorator_calls", []))
-            and self._is_class_value_variant_member(member_type)
-            for _, member_type, method in cases
+            not decorators_mark_staticmethod(
+                getattr(case.method, "decorator_calls", [])
+            )
+            and self._is_class_value_variant_member(case.member_type)
+            for case in cases
         )
 
     def _emit_variant_method_receiver(
