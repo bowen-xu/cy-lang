@@ -139,12 +139,16 @@ class _FunctionLoweringDeclarationLowering01:
         prev_origin_module = self._current_function_origin_module
         prev_hir_func = getattr(self, "_current_hir_func", None)
         prev_match_narrowing_stack = list(getattr(self, "_match_narrowing_stack", []))
+        prev_zero_cost_eh_regions = self._zero_cost_eh_region_stack
         self._current_function_origin_module = getattr(func, "_origin_module_name", None)
         self._current_hir_func = func
         self._var_map = {}
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
         self._match_narrowing_stack = []
+        # 本地函数可能在外层函数的 active EH region 中即时 lowering。region label
+        # 只属于各自 MirFunction，禁止把外层 landing block 传播给内层函数。
+        self._zero_cost_eh_region_stack = []
         return_type = self._function_effective_return_type(func)
         mf = MirFunction(name=func.name, return_type=return_type)
         self._configure_function_return_callable_abi(mf, func, return_type)
@@ -198,6 +202,7 @@ class _FunctionLoweringDeclarationLowering01:
         self._current_function_origin_module = prev_origin_module
         self._current_hir_func = prev_hir_func
         self._match_narrowing_stack = prev_match_narrowing_stack
+        self._zero_cost_eh_region_stack = prev_zero_cost_eh_regions
         return mf
 
     def _push_constructor_cleanup_context(self, class_name: str) -> None:
@@ -227,6 +232,7 @@ class _FunctionLoweringDeclarationLowering01:
         prev_origin_module = self._current_function_origin_module
         prev_hir_func = getattr(self, "_current_hir_func", None)
         prev_match_narrowing_stack = list(getattr(self, "_match_narrowing_stack", []))
+        prev_zero_cost_eh_regions = self._zero_cost_eh_region_stack
         self._current_function_origin_module = getattr(func, "_origin_module_name", None)
         self._current_hir_func = func
         if func.name.startswith('print__va_'):
@@ -235,6 +241,9 @@ class _FunctionLoweringDeclarationLowering01:
         self._cleanup_vars = []
         self._by_ref_capture_names = set()
         self._match_narrowing_stack = []
+        # 本地函数可能在外层函数的 active EH region 中即时 lowering。region label
+        # 只属于各自 MirFunction，禁止把外层 landing block 传播给内层函数。
+        self._zero_cost_eh_region_stack = []
         return_type = self._function_effective_return_type(func)
         mf = MirFunction(name=func.name, return_type=return_type)
         self._configure_function_return_callable_abi(mf, func, return_type)
@@ -283,6 +292,7 @@ class _FunctionLoweringDeclarationLowering01:
         self._current_function_origin_module = prev_origin_module
         self._current_hir_func = prev_hir_func
         self._match_narrowing_stack = prev_match_narrowing_stack
+        self._zero_cost_eh_region_stack = prev_zero_cost_eh_regions
         return mf
 
     def _build_zero_cost_main_uncaught_region(self) -> MirEHRegion | None:
