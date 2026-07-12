@@ -1737,7 +1737,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_direct_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_clean_direct_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -1765,10 +1765,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"fail"(i8* %"values")', fail_ir)
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke i64 @"fail"(i8* %"list', apply_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
-            self.assertIn('call_exception_cleanup:', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', apply_ir)
+            self.assertNotIn('call_exception_cleanup:', apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertIn('call void @"cy_rethrow"', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', fail_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
@@ -1778,7 +1778,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_catch_body_direct_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_zero_cost_catch_body_direct_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -1808,9 +1808,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"fail"(i8* %"values")', ir_function(ir, "fail"))
             self.assertIn('define i64 @"handle"() personality', handle_ir)
             self.assertIn('invoke i64 @"fail"(i8* %"list', handle_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', handle_ir)
-            self.assertIn('call_exception_cleanup:', handle_ir)
-            self.assertIn('call void @"cy_list_free"', handle_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', handle_ir)
+            self.assertNotIn('call_exception_cleanup:', handle_ir)
+            self.assertNotIn('call void @"cy_list_free"', handle_ir)
             self.assertIn('invoke void @"cy_rethrow"', handle_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
@@ -1822,7 +1822,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_direct_call_with_owned_list_arg_uses_function_cleanup_landing(self):
+    def test_clean_direct_call_with_owned_list_arg_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -1850,12 +1850,12 @@ class CodegenEHTests(unittest.TestCase):
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
-            self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('invoke i64 @"fail"(i8* %"list', apply_ir)
-            self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
-            self.assertIn('function_cleanup_landing:', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
+            self.assertNotIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('call i64 @"fail"(i8* %"list', apply_ir)
+            self.assertNotIn('unwind label %"function_cleanup_landing"', apply_ir)
+            self.assertNotIn('function_cleanup_landing:', apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
@@ -1868,7 +1868,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_module_attr_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_clean_module_attr_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             dep_path = os.path.join(tmpdir, "dep.cy")
@@ -1901,10 +1901,10 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn('define i64 @"fail"(i8* %"values")', dep_ir)
             self.assertIn('invoke i64 @"fail"(i8* %"list', run_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', run_ir)
-            self.assertIn("call_exception_cleanup:", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertIn('invoke void @"cy_rethrow"', run_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', run_ir)
+            self.assertNotIn("call_exception_cleanup:", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
+            self.assertIn('call void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", dep_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
@@ -1912,7 +1912,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_module_attr_call_with_owned_list_arg_uses_function_cleanup_landing(self):
+    def test_clean_module_attr_call_with_owned_list_arg_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             dep_path = os.path.join(tmpdir, "dep.cy")
@@ -1946,12 +1946,12 @@ class CodegenEHTests(unittest.TestCase):
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
-            self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('invoke i64 @"fail"', apply_ir)
-            self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
-            self.assertIn("function_cleanup_landing:", apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
+            self.assertNotIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('call i64 @"fail"', apply_ir)
+            self.assertNotIn('unwind label %"function_cleanup_landing"', apply_ir)
+            self.assertNotIn("function_cleanup_landing:", apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
@@ -1962,7 +1962,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_operator_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_clean_operator_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -1989,17 +1989,17 @@ class CodegenEHTests(unittest.TestCase):
 
             run_ir = ir_function(ir, "run")
             self.assertIn('invoke i64 @"Box____add__"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn("call_exception_cleanup:", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertIn('invoke void @"cy_rethrow"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn("call_exception_cleanup:", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
+            self.assertIn('call void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_instance_method_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_clean_instance_method_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -2026,17 +2026,17 @@ class CodegenEHTests(unittest.TestCase):
 
             run_ir = ir_function(ir, "run")
             self.assertIn('invoke i64 @"Box__use"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn("call_exception_cleanup:", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertIn('invoke void @"cy_rethrow"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn("call_exception_cleanup:", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
+            self.assertIn('call void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_instance_method_call_with_owned_list_arg_uses_function_cleanup_landing(self):
+    def test_clean_instance_method_call_with_owned_list_arg_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -2066,12 +2066,12 @@ class CodegenEHTests(unittest.TestCase):
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
-            self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('invoke i64 @"Box__use"', apply_ir)
-            self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
-            self.assertIn("function_cleanup_landing:", apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
+            self.assertNotIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('call i64 @"Box__use"', apply_ir)
+            self.assertNotIn('unwind label %"function_cleanup_landing"', apply_ir)
+            self.assertNotIn("function_cleanup_landing:", apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
@@ -2082,7 +2082,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_constructor_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_clean_constructor_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -2113,10 +2113,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertLess(ctor_ir.index('call void @"cy_list_free"'), ctor_ir.index('call void @"cy_throw"'))
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke void @"Box____init__"({i64}* %"box_addr", i8* %"list', apply_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
-            self.assertIn('call_exception_cleanup:', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', apply_ir)
+            self.assertNotIn('call_exception_cleanup:', apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertIn('call void @"cy_rethrow"', apply_ir)
             self.assertNotIn('__cy_legacy_exc_state', ctor_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
             self.assertNotIn('call_exc_flag', apply_ir)
@@ -2126,7 +2126,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_constructor_call_with_owned_list_arg_uses_function_cleanup_landing(self):
+    def test_clean_constructor_call_with_owned_list_arg_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -2160,12 +2160,12 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('call void @"cy_list_free"', ctor_ir)
             self.assertIn('call void @"cy_throw"', ctor_ir)
             self.assertLess(ctor_ir.index('call void @"cy_list_free"'), ctor_ir.index('call void @"cy_throw"'))
-            self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('invoke void @"Box____init__"({i64}* %"box_addr", i8* %"list', apply_ir)
-            self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
-            self.assertIn('function_cleanup_landing:', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
+            self.assertNotIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('call void @"Box____init__"({i64}* %"box_addr", i8* %"list', apply_ir)
+            self.assertNotIn('unwind label %"function_cleanup_landing"', apply_ir)
+            self.assertNotIn('function_cleanup_landing:', apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handled_ir)
             self.assertNotIn('__cy_legacy_exc_state', apply_ir)
@@ -12201,11 +12201,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"vref_fn', handle_ir)
             self.assertIn('unwind label %"call_exception_cleanup"', handle_ir)
             self.assertIn('call_exception_cleanup:', handle_ir)
-            self.assertIn('call i64 @"cy_dict_len"', handle_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', handle_ir)
             self.assertIn('call void @"__cy_list_dtor_', handle_ir)
-            self.assertIn('call void @"cy_list_free"', handle_ir)
-            self.assertIn('call void @"cy_dict_free"', handle_ir)
             self.assertIn('invoke void @"cy_rethrow"', handle_ir)
             self.assertIn('zero_try_catch_0_ValueError:', handle_ir)
             self.assertIn('zero_try_catch_0_RuntimeError:', handle_ir)
@@ -14423,7 +14419,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_zero_cost_direct_call_with_owned_class_list_arg_uses_cleanup_landing(self):
+    def test_zero_cost_direct_call_with_owned_class_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -14467,7 +14463,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
@@ -14477,9 +14473,9 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        self.assertEqual(result.returncode, 49)
+        self.assertEqual(result.returncode, 46)
 
-    def test_zero_cost_direct_call_with_owned_class_dict_arg_uses_cleanup_landing(self):
+    def test_zero_cost_direct_call_with_owned_class_dict_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -14523,7 +14519,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
-            self.assertIn('call void @"cy_dict_free"', apply_ir)
+            self.assertNotIn('call void @"cy_dict_free"', apply_ir)
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
@@ -14533,9 +14529,9 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        self.assertEqual(result.returncode, 49)
+        self.assertEqual(result.returncode, 46)
 
-    def test_zero_cost_direct_call_with_owned_class_set_arg_uses_cleanup_landing(self):
+    def test_zero_cost_direct_call_with_owned_class_set_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -14585,7 +14581,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
-            self.assertIn('call void @"cy_set_free"', apply_ir)
+            self.assertNotIn('call void @"cy_set_free"', apply_ir)
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
@@ -14595,7 +14591,7 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        self.assertEqual(result.returncode, 49)
+        self.assertEqual(result.returncode, 46)
 
     def test_zero_cost_owned_class_list_return_cleans_source_and_call_result_on_unwind(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -14783,7 +14779,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 46)
 
-    def test_zero_cost_direct_call_with_nested_owned_class_container_arg_uses_cleanup_landing(self):
+    def test_zero_cost_direct_call_with_nested_owned_class_container_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -14828,8 +14824,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+", i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('call void @"cy_dict_free"', apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn('call void @"cy_dict_free"', apply_ir)
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
@@ -14839,7 +14835,7 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        self.assertEqual(result.returncode, 61)
+        self.assertEqual(result.returncode, 54)
 
     def test_zero_cost_nested_owned_class_container_return_cleans_call_result_on_unwind(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -14901,7 +14897,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 46)
 
-    def test_zero_cost_direct_call_with_tuple_nested_owned_class_container_arg_uses_cleanup_landing(self):
+    def test_zero_cost_direct_call_with_tuple_nested_owned_class_container_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -14946,7 +14942,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(i8\* %"[^\"]+"\)')
             self.assertIn('unwind label %"call_exception_cleanup', apply_ir)
-            self.assertIn('call void @"__cy_tuple_dtor_', apply_ir)
+            self.assertNotIn('call void @"__cy_tuple_dtor_', apply_ir)
             self.assertIn('invoke void @"cy_rethrow"', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
@@ -14956,7 +14952,7 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        self.assertEqual(result.returncode, 49)
+        self.assertEqual(result.returncode, 46)
 
     def test_zero_cost_tuple_nested_owned_class_container_return_cleans_call_result_on_unwind(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -15388,10 +15384,10 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handle"(i8* %"values") personality', handle_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"', handle_ir)
             self.assertNotIn('__cy_legacy_exc_state', handle_ir)
-            self.assertIn('define i64 @"run"() personality', run_ir)
-            self.assertRegex(run_ir, r'%"call\d+" = invoke i64 @"handle"\(i8\* %"[^\"]+"\)')
-            self.assertIn('unwind label %"function_cleanup_landing"', run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
+            self.assertNotIn('define i64 @"run"() personality', run_ir)
+            self.assertRegex(run_ir, r'%"call\d+" = call i64 @"handle"\(i8\* %"[^\"]+"\)')
+            self.assertNotIn('unwind label %"function_cleanup_landing"', run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
             self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertIn('define i64 @"main"() personality', main_ir)
@@ -15447,9 +15443,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"invoke_callable_code"', legacy_ir)
             self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             self.assertIn('define i64 @"run"() personality', run_ir)
-            self.assertRegex(run_ir, r'%"call\d+" = invoke i64 @"legacy"\(i8\* %"[^\"]+"\)')
-            self.assertIn('unwind label %"function_cleanup_landing"', run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
+            self.assertRegex(run_ir, r'%"call\d+" = call i64 @"legacy"\(i8\* %"[^\"]+"\)')
+            self.assertNotIn('unwind label %"function_cleanup_landing"', run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn('legacy_call_exc_state', run_ir)
             self.assertNotIn('__cy_legacy_exc_state', run_ir)
             self.assertIn('invoke i64 @"run"()', main_ir)
@@ -15787,7 +15783,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', legacy_ir)
             for function_ir in (run_ok_ir, run_fail_ir):
                 self.assertIn('personality', function_ir)
-                self.assertIn('invoke i64 @"legacy"', function_ir)
+                self.assertIn('call i64 @"legacy"', function_ir)
                 self.assertNotIn('legacy_call_exc_state', function_ir)
                 self.assertNotIn('__cy_legacy_exc_state', function_ir)
             _parse_ir(ir).verify()
@@ -17326,7 +17322,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_class_staticmethod_call_with_owned_list_arg_cleans_normal_path(self):
+    def test_clean_class_staticmethod_call_with_owned_list_arg_transfers_owned_args_on_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17349,16 +17345,15 @@ class CodegenEHTests(unittest.TestCase):
 
             run_ir = ir_function(ir, "run")
             self.assertIn('call i64 @"Box__count"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertLess(run_ir.index('call i64 @"Box__count"'), run_ir.index('call void @"cy_list_free"'))
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
-    def test_clean_class_staticmethod_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_clean_class_staticmethod_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17385,18 +17380,18 @@ class CodegenEHTests(unittest.TestCase):
 
             run_ir = ir_function(ir, "run")
             self.assertIn('invoke i64 @"Box__count"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', run_ir)
-            self.assertIn("call_exception_cleanup:", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertIn('invoke void @"cy_rethrow"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', run_ir)
+            self.assertNotIn("call_exception_cleanup:", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
+            self.assertIn('call void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
-    def test_clean_class_staticmethod_call_with_owned_list_arg_uses_function_cleanup_landing(self):
+    def test_clean_class_staticmethod_call_with_owned_list_arg_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17426,12 +17421,12 @@ class CodegenEHTests(unittest.TestCase):
 
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
-            self.assertIn('define i64 @"apply"() personality', apply_ir)
-            self.assertIn('invoke i64 @"Box__count"', apply_ir)
-            self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
-            self.assertIn("function_cleanup_landing:", apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
+            self.assertNotIn('define i64 @"apply"() personality', apply_ir)
+            self.assertIn('call i64 @"Box__count"', apply_ir)
+            self.assertNotIn('unwind label %"function_cleanup_landing"', apply_ir)
+            self.assertNotIn("function_cleanup_landing:", apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
@@ -17442,7 +17437,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_variant_method_call_with_owned_list_arg_cleans_normal_path(self):
+    def test_variant_method_call_with_owned_list_arg_transfers_owned_args_on_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17470,15 +17465,15 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
             self.assertIn('call i64 @"A__use"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
-    def test_variant_method_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_variant_method_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17510,18 +17505,18 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
             self.assertIn('invoke i64 @"A__use"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', run_ir)
-            self.assertIn("call_exception_cleanup:", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertIn('invoke void @"cy_rethrow"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', run_ir)
+            self.assertNotIn("call_exception_cleanup:", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
+            self.assertIn('call void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
-    def test_variant_method_call_with_owned_list_arg_uses_function_cleanup_landing(self):
+    def test_variant_method_call_with_owned_list_arg_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17559,8 +17554,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"A__use"', apply_ir)
             self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
             self.assertIn("function_cleanup_landing:", apply_ir)
-            self.assertIn("list_temp_cleanup_addr", apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn("list_temp_cleanup_addr", apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
@@ -17572,7 +17567,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_variant_staticmethod_call_with_owned_list_arg_cleans_normal_path(self):
+    def test_variant_staticmethod_call_with_owned_list_arg_transfers_owned_args_on_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17602,15 +17597,15 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
             self.assertIn('call i64 @"Box__count"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
-    def test_variant_staticmethod_call_with_owned_list_arg_uses_call_cleanup_landing(self):
+    def test_variant_staticmethod_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17644,18 +17639,18 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_method_case", run_ir)
             self.assertIn('invoke i64 @"Box__count"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', run_ir)
-            self.assertIn("call_exception_cleanup:", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertIn('invoke void @"cy_rethrow"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', run_ir)
+            self.assertNotIn("call_exception_cleanup:", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
+            self.assertIn('call void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
-    def test_variant_staticmethod_call_with_owned_list_arg_uses_function_cleanup_landing(self):
+    def test_variant_staticmethod_call_with_owned_list_arg_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17692,12 +17687,12 @@ class CodegenEHTests(unittest.TestCase):
             apply_ir = ir_function(ir, "apply")
             handled_ir = ir_function(ir, "handled")
             self.assertIn("variant_method_case", apply_ir)
-            self.assertIn('invoke i64 @"Box__count"', apply_ir)
-            self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
-            self.assertIn("function_cleanup_landing:", apply_ir)
-            self.assertIn("list_temp_cleanup_addr", apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
+            self.assertIn('call i64 @"Box__count"', apply_ir)
+            self.assertNotIn('unwind label %"function_cleanup_landing"', apply_ir)
+            self.assertNotIn("function_cleanup_landing:", apply_ir)
+            self.assertNotIn("list_temp_cleanup_addr", apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", apply_ir)
@@ -17741,8 +17736,8 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn("variant_type_ctor_case0:", run_ir)
             self.assertIn("variant_type_ctor_case1:", run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
             merge_to_case = run_ir[
                 run_ir.index("variant_type_ctor_merge:"):
                 run_ir.index("variant_type_ctor_case0:")
@@ -17754,7 +17749,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_interface_type_object_constructor_table_call_with_owned_list_arg_cleans_normal_path(self):
+    def test_interface_type_object_constructor_table_call_with_owned_list_arg_transfers_owned_args_on_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17806,8 +17801,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("interface_type_ctor_case1:", make_ir)
             self.assertIn('invoke void %"type_object_ctor_box_fn"', make_ir)
             self.assertIn('unwind label %"function_cleanup_landing"', make_ir)
-            self.assertIn("list_temp_cleanup_addr", make_ir)
-            self.assertIn('call void @"cy_list_free"', make_ir)
+            self.assertNotIn("list_temp_cleanup_addr", make_ir)
+            self.assertNotIn('call void @"cy_list_free"', make_ir)
             self.assertRegex(
                 make_ir,
                 r'interface_type_ctor_table_call\d+_done:\n'
@@ -17815,14 +17810,7 @@ class CodegenEHTests(unittest.TestCase):
                 r'\{i64, \[8 x i8\]\}\* %"interface_type_ctor_table_call\d+_slot"\n'
                 r'  %"variant_copy_slot" = alloca \{i64, \[8 x i8\]\}',
             )
-            self.assertRegex(
-                make_ir,
-                r'variant_copy_done:\n'
-                r'  %"variant_copy_value" = load \{i64, \[8 x i8\]\}, '
-                r'\{i64, \[8 x i8\]\}\* %"variant_copy_slot"\n'
-                r'  %"list_cleanup\d+" = load i8\*, i8\*\* %"list_temp_cleanup_addr\d+"\n'
-                r'  call void @"cy_list_free"',
-            )
+            self.assertNotIn("list_temp_cleanup_addr", make_ir)
             self.assertNotIn("__cy_legacy_exc_state", make_ir)
             self.assertNotIn("call_exc_flag", make_ir)
             _parse_ir(ir).verify()
@@ -17883,14 +17871,14 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn("interface_type_ctor_case0:", make_ir)
             self.assertNotIn("interface_type_ctor_case1:", make_ir)
             self.assertIn("function_cleanup_landing:", make_ir)
-            self.assertIn("list_temp_cleanup_addr", make_ir)
-            self.assertIn('call void @"cy_list_free"', make_ir)
+            self.assertNotIn("list_temp_cleanup_addr", make_ir)
+            self.assertNotIn('call void @"cy_list_free"', make_ir)
             cleanup_start = make_ir.index("function_cleanup_landing:")
             cleanup_0 = make_ir[
                 cleanup_start:
                 make_ir.index("_done:", cleanup_start)
             ]
-            self.assertIn('call void @"cy_list_free"', cleanup_0)
+            self.assertNotIn('call void @"cy_list_free"', cleanup_0)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_0)
             self.assertIn('invoke void %"type_object_ctor_box_fn"', make_ir)
             self.assertIn('unwind label %"function_cleanup_landing"', make_ir)
@@ -17902,7 +17890,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 42)
 
-    def test_type_object_static_table_call_with_owned_list_arg_cleans_normal_path(self):
+    def test_type_object_static_table_call_with_owned_list_arg_transfers_owned_args_on_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -17932,16 +17920,10 @@ class CodegenEHTests(unittest.TestCase):
             run_ir = ir_function(ir, "run")
             self.assertIn("type_object_static_call_fn", run_ir)
             self.assertNotIn("type_object_static_case", run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
             self.assertIn('br label %"type_object_static_table_call', run_ir)
-            self.assertRegex(
-                run_ir,
-                r'type_object_static_table_call\d+_done:\n'
-                r'  %"type_object_static_table_call\d+" = load i64, i64\* %"type_object_static_table_call\d+_slot"\n'
-                r'  %"list_cleanup\d+" = load i8\*, i8\*\* %"list_temp_cleanup_addr\d+"\n'
-                r'  call void @"cy_list_free"',
-            )
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
@@ -17983,17 +17965,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("type_object_static_call_fn", run_ir)
             self.assertNotIn("type_object_static_case", run_ir)
             self.assertIn('invoke i64 %"type_object_static_call_fn"', run_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
-            self.assertIn('invoke void @"cy_rethrow"', run_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
+            self.assertIn('call void @"cy_rethrow"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 42)
 
-    def test_type_object_static_call_with_owned_list_arg_active_handler_cleans_normal_path(self):
+    def test_type_object_static_call_with_owned_list_arg_active_handler_transfers_owned_args_on_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -18027,15 +18009,15 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("type_object_static_call_fn", run_ir)
             self.assertNotIn("type_object_static_case", run_ir)
             self.assertIn('call i64 %"type_object_static_call_fn"', run_ir)
-            self.assertIn("list_temp_cleanup_addr", run_ir)
-            self.assertIn('call void @"cy_list_free"', run_ir)
+            self.assertNotIn("list_temp_cleanup_addr", run_ir)
+            self.assertNotIn('call void @"cy_list_free"', run_ir)
             self.assertNotIn("__cy_legacy_exc_state", run_ir)
             self.assertNotIn("call_exc_flag", run_ir)
             _parse_ir(ir).verify()
 
         self.assertEqual(result.returncode, 7)
 
-    def test_type_object_static_call_with_owned_list_arg_uses_function_cleanup_landing(self):
+    def test_type_object_static_call_with_owned_list_arg_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -18077,8 +18059,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"type_object_static_call_fn"', apply_ir)
             self.assertIn('unwind label %"function_cleanup_landing"', apply_ir)
             self.assertIn("function_cleanup_landing:", apply_ir)
-            self.assertIn("list_temp_cleanup_addr", apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
+            self.assertNotIn("list_temp_cleanup_addr", apply_ir)
+            self.assertNotIn('call void @"cy_list_free"', apply_ir)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', apply_ir)
             self.assertIn('invoke i64 @"apply"', handled_ir)
             self.assertIn("zero_try_catch_0_RuntimeError:", handled_ir)
@@ -19679,7 +19661,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 68)
 
-    def test_vref_storage_call_with_multiple_owned_args_uses_function_cleanup_landing(self):
+    def test_vref_storage_call_with_multiple_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -19741,8 +19723,6 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
             self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', function_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
@@ -19834,7 +19814,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_param_call_with_owned_list_arg_uses_cleanup_landing(self):
+    def test_vref_param_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -19869,20 +19849,15 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
-        self.assertIn('call_exception_cleanup:', dyn_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
+        self.assertNotIn('call_exception_cleanup:', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('invoke_normal:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call void @"cy_list_free"', cleanup_ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_storage_call_with_owned_list_arg_uses_cleanup_landing(self):
+    def test_vref_storage_call_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -19928,19 +19903,14 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("personality", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            self.assertIn('call_exception_cleanup:', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('invoke_normal:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
+            self.assertNotIn('call_exception_cleanup:', function_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_vref_storage_call_with_multiple_owned_args_uses_cleanup_landing(self):
+    def test_vref_storage_call_with_multiple_owned_args_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -19986,26 +19956,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("personality", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            self.assertIn('call_exception_cleanup:', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('invoke_normal:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertLess(cleanup_ir.index('call void @"cy_dict_free"'), cleanup_ir.index('call void @"cy_list_free"'))
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
+            self.assertNotIn('call_exception_cleanup:', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_end = function_ir.index('zero_try_0_catch_cleanup_landing:', normal_start)
             normal_ir = function_ir[normal_start:normal_end]
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_vref_storage_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_vref_storage_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20052,29 +20013,15 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("personality", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_returned_vref_storage_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_returned_vref_storage_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20141,19 +20088,13 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('call_exception_cleanup:')
             cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
             self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertGreaterEqual(list_ir.count('call void @"cy_list_free"'), 2)
@@ -20161,7 +20102,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_returned_vref_storage_call_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_returned_vref_storage_call_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20240,13 +20181,10 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_list"', handled_list_ir)
@@ -20256,7 +20194,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_method_result_vref_storage_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_method_result_vref_storage_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20331,19 +20269,13 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('call_exception_cleanup:')
             cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
             self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertGreaterEqual(list_ir.count('call void @"cy_list_free"'), 2)
@@ -20351,7 +20283,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_method_result_vref_storage_call_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_method_result_vref_storage_call_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20436,13 +20368,10 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_list"', handled_list_ir)
@@ -20525,7 +20454,6 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
             self.assertIn('zero_try_catch_0_ValueError:', function_ir)
-            self.assertIn('call void @"cy_list_free"', function_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('call void @"cy_dict_free"', dict_ir)
@@ -20692,7 +20620,6 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('call_exception_cleanup:')
             cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
             self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
@@ -20787,7 +20714,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_vref_storage_call_with_owned_list_arg_cleans_normal_path(self):
+    def test_vref_storage_call_with_owned_list_arg_transfers_owned_args_on_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20826,13 +20753,12 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"vref_fn', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 5)
 
-    def test_vref_param_call_with_owned_list_arg_cleans_normal_path(self):
+    def test_vref_param_call_with_owned_list_arg_transfers_owned_args_on_normal_path(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20859,19 +20785,17 @@ class CodegenEHTests(unittest.TestCase):
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
         dyn_ir = ir_function(ir, "dyn")
-        self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
+        self.assertNotIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
-        self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"function_cleanup_landing"', dyn_ir)
-        normal_start = dyn_ir.index('invoke_normal:')
-        normal_ir = dyn_ir[normal_start:]
-        self.assertIn('call void @"cy_list_free"', normal_ir)
+        self.assertIn('call i64 %"vref_fn', dyn_ir)
+        self.assertNotIn('unwind label %"function_cleanup_landing"', dyn_ir)
+        self.assertNotIn('call void @"cy_list_free"', dyn_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 2)
 
-    def test_vref_call_result_with_owned_list_arg_uses_cleanup_landing(self):
+    def test_vref_call_result_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20912,19 +20836,14 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} @"make_runner"', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('rethrow_unreachable:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call void @"cy_list_free"', cleanup_ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_method_result_with_owned_list_arg_uses_cleanup_landing(self):
+    def test_vref_method_result_with_owned_list_arg_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -20972,19 +20891,14 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('invoke {i8*, {i8**, i8**, i64, i64}*} @"Holder__get"', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('rethrow_unreachable:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call void @"cy_list_free"', cleanup_ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_call_result_with_nested_owned_args_cleans_inner_containers(self):
+    def test_vref_call_result_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21048,29 +20962,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("personality", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
+            self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+            self.assertNotIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_vref_call_result_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_vref_call_result_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21148,13 +21050,11 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
+            self.assertNotIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_call_result"(', handled_call_ir)
@@ -21166,7 +21066,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_vref_param_call_with_multiple_owned_args_uses_cleanup_landing(self):
+    def test_vref_param_call_with_multiple_owned_args_transfers_owned_args_without_call_cleanup_to_local_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21201,26 +21101,19 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('invoke_normal:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-        self.assertIn('call void @"cy_list_free"', cleanup_ir)
-        self.assertLess(cleanup_ir.index('call void @"cy_dict_free"'), cleanup_ir.index('call void @"cy_list_free"'))
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         normal_start = dyn_ir.index('invoke_normal:')
         normal_end = dyn_ir.index('zero_try_0_catch_cleanup_landing:', normal_start)
         normal_ir = dyn_ir[normal_start:normal_end]
-        self.assertIn('call void @"cy_dict_free"', normal_ir)
-        self.assertIn('call void @"cy_list_free"', normal_ir)
+        self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+        self.assertNotIn('call void @"cy_list_free"', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_param_call_with_nested_owned_list_arg_cleans_inner_lists(self):
+    def test_vref_param_call_with_nested_owned_list_arg_transfers_inner_owned_lists_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21255,27 +21148,19 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
-        self.assertIn('call_exception_cleanup:', dyn_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
+        self.assertNotIn('call_exception_cleanup:', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('rethrow_unreachable:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-        self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-        self.assertIn('call void @"__cy_list_dtor_', cleanup_ir)
-        self.assertIn('call void @"cy_list_free"', cleanup_ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
-        self.assertIn('call void @"__cy_list_dtor_', normal_ir)
+        self.assertNotIn('call void @"__cy_list_dtor_', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_param_call_with_dict_of_owned_lists_arg_cleans_values(self):
+    def test_vref_param_call_with_dict_of_owned_lists_arg_transfers_owned_values_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21310,26 +21195,18 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
-        self.assertIn('call_exception_cleanup:', dyn_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
+        self.assertNotIn('call_exception_cleanup:', dyn_ir)
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('rethrow_unreachable:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-        self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-        self.assertIn('call void @"__cy_list_dtor_', cleanup_ir)
-        self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
-        self.assertIn('call void @"__cy_list_dtor_', normal_ir)
+        self.assertNotIn('call void @"__cy_list_dtor_', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_param_call_with_list_of_tuple_lists_arg_cleans_inner_lists(self):
+    def test_vref_param_call_with_list_of_tuple_lists_arg_transfers_inner_owned_lists_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21364,27 +21241,19 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
-        self.assertIn('call_exception_cleanup:', dyn_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
+        self.assertNotIn('call_exception_cleanup:', dyn_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertIn('define internal void @"__cy_tuple_dtor_', ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('rethrow_unreachable:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-        self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-        self.assertIn('call void @"__cy_tuple_dtor_', cleanup_ir)
-        self.assertIn('call void @"cy_list_free"', cleanup_ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
-        self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
+        self.assertNotIn('call void @"__cy_tuple_dtor_', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_param_call_with_tuple_dict_set_args_cleans_inner_containers(self):
+    def test_vref_param_call_with_tuple_dict_set_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21419,24 +21288,19 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define i64 @"dyn"({i8*, {i8**, i8**, i64, i64}*} %"x") personality', dyn_ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
         self.assertIn('define internal void @"__cy_tuple_dtor_', ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('rethrow_unreachable:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call void @"__cy_tuple_dtor_', cleanup_ir)
         self.assertIn('call void @"cy_dict_free"', ir)
         self.assertIn('call void @"cy_set_free"', ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
-        self.assertIn('call void @"__cy_tuple_dtor_', normal_ir)
+        self.assertNotIn('call void @"__cy_tuple_dtor_', normal_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_param_call_with_tuple_set_class_arg_runs_set_element_dtors(self):
+    def test_vref_param_call_with_tuple_set_class_arg_transfers_set_elements_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21498,8 +21362,8 @@ class CodegenEHTests(unittest.TestCase):
         cleanup_start = dyn_ir.index(f'{cleanup_label}:')
         cleanup_end = dyn_ir.index('rethrow_unreachable', cleanup_start)
         cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('br label %"list_cleanup_cond"', cleanup_ir)
-        self.assertIn('call void @"__cy_tuple_dtor_', dyn_ir)
+        self.assertNotIn('br label %"list_cleanup_cond"', cleanup_ir)
+        self.assertNotIn('call void @"__cy_tuple_dtor_', dyn_ir)
         tuple_dtor_match = re.search(r'define internal void @"(__cy_tuple_dtor_[^"]+)"', ir)
         self.assertIsNotNone(tuple_dtor_match)
         tuple_dtor_ir = ir_function(ir, tuple_dtor_match.group(1))
@@ -21509,9 +21373,9 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
-        self.assertEqual(result.returncode, 49)
+        self.assertEqual(result.returncode, 46)
 
-    def test_vref_param_call_with_owned_set_arg_cleans_elements(self):
+    def test_vref_param_call_with_owned_set_arg_transfers_owned_elements_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21566,13 +21430,13 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
         self.assertIn('unwind label %"call_exception_cleanup', dyn_ir)
-        self.assertIn('call void @"cy_set_free"', dyn_ir)
+        self.assertNotIn('call void @"cy_set_free"', dyn_ir)
         self.assertIn('invoke void @"cy_rethrow"', dyn_ir)
         self.assertNotIn('call i8* @"cy_set_elem_ref"', dyn_ir)
         self.assertNotIn('__cy_legacy_exc_state', dyn_ir)
         self.assertNotIn('call_exc_flag', dyn_ir)
         _parse_ir(ir).verify()
-        self.assertEqual(result.returncode, 49)
+        self.assertEqual(result.returncode, 46)
 
     def test_try_function_with_ref_vref_param_uses_clean_indirect_invoke(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21813,7 +21677,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_ref_cref_vref_param_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_ref_cref_vref_param_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21860,29 +21724,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('%"deref', function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
+            self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+            self.assertNotIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_ref_cref_vref_param_call_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_ref_cref_vref_param_call_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -21945,13 +21797,11 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
+            self.assertNotIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_ref"', handled_ref_ir)
@@ -21961,7 +21811,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_ref_cref_tuple_vref_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_ref_cref_tuple_vref_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -22011,29 +21861,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("tuple_dyn_case1:", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
+            self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+            self.assertNotIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_ref_cref_tuple_vref_call_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_ref_cref_tuple_vref_call_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -22099,13 +21937,11 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
+            self.assertNotIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_ref"', handled_ref_ir)
@@ -22205,7 +22041,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_tuple_vref_param_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_tuple_vref_param_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -22252,23 +22088,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("personality", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
+            self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+            self.assertNotIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn("tuple_dyn_case0:", dynamic_ir)
@@ -22276,7 +22100,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_tuple_vref_param_call_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_tuple_vref_param_call_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -22339,13 +22163,11 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
+            self.assertNotIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn("tuple_dyn_case0:", dynamic_ir)
@@ -23701,7 +23523,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_tuple_vref_call_result_with_nested_owned_args_cleans_inner_containers(self):
+    def test_tuple_vref_call_result_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -23770,29 +23592,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("tuple_dyn_case1:", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
+            self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+            self.assertNotIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_tuple_vref_call_result_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_tuple_vref_call_result_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -23875,13 +23685,11 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
+            self.assertNotIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_call_result"', handled_call_ir)
@@ -25281,7 +25089,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_vref_field_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_vref_field_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -25341,29 +25149,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("personality", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
+            self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+            self.assertNotIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_vref_field_call_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_vref_field_call_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -25439,13 +25235,11 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
+            self.assertNotIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"Box__apply_item"', handled_item_ir)
@@ -25509,7 +25303,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_tuple_vref_field_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_tuple_vref_field_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -25572,29 +25366,17 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("tuple_dyn_case1:", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+            self.assertNotIn('unwind label %"call_exception_cleanup"', function_ir)
             normal_start = function_ir.index('invoke_normal:')
             normal_ir = function_ir[normal_start:]
-            self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', normal_ir)
-            self.assertIn('call void @"cy_list_free"', normal_ir)
+            self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+            self.assertNotIn('call void @"cy_list_free"', normal_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
-    def test_tuple_vref_field_call_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_tuple_vref_field_call_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -25673,13 +25455,11 @@ class CodegenEHTests(unittest.TestCase):
             cleanup_start = function_ir.index('function_cleanup_landing:')
             cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-            self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-            self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
+            self.assertNotIn('call void @"cy_dict_free"', cleanup_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"Box__apply_item"', handled_item_ir)
@@ -26114,7 +25894,7 @@ class CodegenEHTests(unittest.TestCase):
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_new_ref_vref_field_call_with_nested_owned_args_cleans_inner_containers(self):
+    def test_new_ref_vref_field_call_with_nested_owned_args_transfers_nested_owned_args_to_callee(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -26156,30 +25936,18 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
         self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', dyn_ir)
         self.assertIn('invoke i64 %"vref_fn', dyn_ir)
-        self.assertIn('unwind label %"call_exception_cleanup"', dyn_ir)
-        cleanup_start = dyn_ir.index('call_exception_cleanup:')
-        cleanup_end = dyn_ir.index('rethrow_unreachable:', cleanup_start)
-        cleanup_ir = dyn_ir[cleanup_start:cleanup_end]
-        self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-        self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-        self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-        self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-        self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-        self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-        self.assertIn('call void @"cy_list_free"', cleanup_ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
+        self.assertNotIn('unwind label %"call_exception_cleanup"', dyn_ir)
         normal_start = dyn_ir.index('invoke_normal:')
         normal_ir = dyn_ir[normal_start:]
-        self.assertGreaterEqual(normal_ir.count('call void @"__cy_list_dtor_'), 2)
-        self.assertIn('call void @"cy_dict_free"', normal_ir)
-        self.assertIn('call void @"cy_list_free"', normal_ir)
+        self.assertNotIn('call void @"cy_dict_free"', normal_ir)
+        self.assertNotIn('call void @"cy_list_free"', normal_ir)
         self.assertIn('zero_try_catch_0_ValueError:', dyn_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', dyn_ir)
         self.assertNotIn("call_exc_flag", dyn_ir)
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 42)
 
-    def test_new_ref_vref_field_call_with_nested_owned_args_uses_function_cleanup_landing(self):
+    def test_new_ref_vref_field_call_with_nested_owned_args_transfers_owned_args_without_caller_cleanup_to_outer_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -26231,13 +25999,11 @@ class CodegenEHTests(unittest.TestCase):
         cleanup_start = apply_ir.index('function_cleanup_landing:')
         cleanup_end = apply_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
         cleanup_ir = apply_ir[cleanup_start:cleanup_end]
-        self.assertIn('call i64 @"cy_list_len"', cleanup_ir)
-        self.assertIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-        self.assertIn('call i64 @"cy_dict_len"', cleanup_ir)
-        self.assertIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-        self.assertGreaterEqual(cleanup_ir.count('call void @"__cy_list_dtor_'), 2)
-        self.assertIn('call void @"cy_dict_free"', cleanup_ir)
-        self.assertGreaterEqual(cleanup_ir.count('call void @"cy_list_free"'), 2)
+        self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
+        self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
+        self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
+        self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
+        self.assertNotIn('call void @"cy_dict_free"', cleanup_ir)
         self.assertNotIn('{i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state"', apply_ir)
         self.assertNotIn("call_exc_flag", apply_ir)
         self.assertIn('invoke i64 @"apply"', handled_ir)
@@ -38605,7 +38371,7 @@ class CodegenEHTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 133)
 
-    def test_zero_cost_user_exception_payload_ref_allows_read_only_helper_use(self):
+    def test_zero_cost_user_exception_payload_ref_rejects_escaping_read_only_helper_use(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -38723,35 +38489,10 @@ class CodegenEHTests(unittest.TestCase):
                         return handled()
                 """).lstrip())
 
-            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
-            self.assertIn('define i64 @"handled"() personality', ir)
-            self.assertIn('invoke i64 @"read_ref"', ir)
-            self.assertIn('invoke i64 @"read_list"', ir)
-            self.assertIn('invoke i64 @"read_tuple"', ir)
-            self.assertIn('invoke i64 @"read_dict"', ir)
-            self.assertIn('invoke i64 @"read_array"', ir)
-            self.assertIn('invoke i64 @"read_outer"', ir)
-            self.assertIn('call i64 @"read_inner"', ir)
-            self.assertIn('invoke {i64}* @"keep_ref"', ir)
-            self.assertIn('invoke {i64}* @"keep_alias"', ir)
-            self.assertIn('invoke {i64}* @"keep_alias_chain"', ir)
-            self.assertIn('invoke {i64}* @"keep_call_alias"', ir)
-            self.assertIn('invoke {i64}* @"keep_conditional"', ir)
-            self.assertIn('invoke {i64}* @"keep_outer"', ir)
-            self.assertIn('invoke {i64}* @"keep_keyword"', ir)
-            self.assertIn('invoke {i64}* @"Keeper__keep"', ir)
-            self.assertIn('invoke {i64}* @"StaticKeeper__keep"', ir)
-            self.assertIn('invoke i64 @"Reader__read"', ir)
-            self.assertIn('invoke i64 @"StaticReader__read"', ir)
-            self.assertNotIn("__cy_legacy_exc_state", ir)
-            _parse_ir(ir).verify()
-
-            result = run_linked_main_result(ir, module_name="test_codegen_eh")
-
-        self.assertEqual(result.returncode, 309 % 256)
-
-    def test_zero_cost_user_exception_payload_ref_allows_read_only_helper_container_return(self):
+    def test_zero_cost_user_exception_payload_ref_rejects_escaping_read_only_helper_container_return(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -38801,20 +38542,8 @@ class CodegenEHTests(unittest.TestCase):
                         return handled()
                 """).lstrip())
 
-            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-
-            self.assertIn('define i64 @"handled"() personality', ir)
-            self.assertIn('invoke i8* @"wrap_list"', ir)
-            self.assertIn('invoke {{i64}*, i64} @"wrap_tuple"', ir)
-            self.assertIn('invoke i8* @"wrap_dict"', ir)
-            self.assertIn('invoke [1 x {i64}*] @"wrap_array"', ir)
-            self.assertIn('invoke i8* @"wrap_outer"', ir)
-            self.assertNotIn("__cy_legacy_exc_state", ir)
-            _parse_ir(ir).verify()
-
-            result = run_linked_main_result(ir, module_name="test_codegen_eh")
-
-        self.assertEqual(result.returncode, 106)
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
     def test_zero_cost_user_exception_payload_ref_helper_container_return_cannot_escape_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -38853,7 +38582,7 @@ class CodegenEHTests(unittest.TestCase):
             with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
                 compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
-    def test_zero_cost_user_exception_payload_ref_allows_const_method_container_return(self):
+    def test_zero_cost_user_exception_payload_ref_rejects_escaping_const_method_container_return(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -38925,22 +38654,8 @@ class CodegenEHTests(unittest.TestCase):
                         return handled()
                 """).lstrip())
 
-            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-
-            self.assertIn('define i64 @"handled"() personality', ir)
-            self.assertIn('invoke i8* @"MyError__as_list"', ir)
-            self.assertIn('invoke {{i64}*, i64} @"MyError__as_tuple"', ir)
-            self.assertIn('invoke i8* @"MyError__as_dict"', ir)
-            self.assertIn('invoke [1 x {i64}*] @"MyError__as_array"', ir)
-            self.assertIn('invoke i8* @"MyError__as_outer"', ir)
-            self.assertIn('invoke i8* @"MyError__as_list_alias"', ir)
-            self.assertIn('invoke i8* @"MyError__as_list_branch"', ir)
-            self.assertNotIn("__cy_legacy_exc_state", ir)
-            _parse_ir(ir).verify()
-
-            result = run_linked_main_result(ir, module_name="test_codegen_eh")
-
-        self.assertEqual(result.returncode, 169)
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
     def test_zero_cost_user_exception_payload_ref_const_method_container_return_cannot_escape_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -38980,7 +38695,7 @@ class CodegenEHTests(unittest.TestCase):
             with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
                 compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
-    def test_zero_cost_user_exception_payload_ref_allows_const_method_borrowed_ref_return(self):
+    def test_zero_cost_user_exception_payload_ref_rejects_escaping_const_method_borrowed_ref_return(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, "case.cy")
@@ -39039,20 +38754,8 @@ class CodegenEHTests(unittest.TestCase):
                         return handled()
                 """).lstrip())
 
-            ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
-
-            self.assertIn('define i64 @"handled"() personality', ir)
-            self.assertIn('invoke {i64}* @"MyError__as_ref"', ir)
-            self.assertIn('invoke {i64}* @"MyError__as_outer"', ir)
-            self.assertIn('invoke {i64}* @"MyError__as_ref_alias"', ir)
-            self.assertIn('invoke {i64}* @"MyError__as_ref_branch"', ir)
-            self.assertIn('invoke {i64}* @"MyError__as_cref"', ir)
-            self.assertNotIn("__cy_legacy_exc_state", ir)
-            _parse_ir(ir).verify()
-
-            result = run_linked_main_result(ir, module_name="test_codegen_eh")
-
-        self.assertEqual(result.returncode, 186)
+            with self.assertRaisesRegex(CompileError, "unsupported user exception payload ref escape"):
+                compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
     def test_zero_cost_user_exception_payload_ref_const_method_borrowed_ref_return_cannot_escape_handler(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
