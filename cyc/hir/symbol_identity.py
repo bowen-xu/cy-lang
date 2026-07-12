@@ -49,6 +49,7 @@ class FunctionSymbolIdentity:
     owner_name: str | None = None
     origin_module: str | None = None
     emitted_name_override: str | None = None
+    abi_name_override: str | None = None
     instance_kind: FunctionInstanceKind = FunctionInstanceKind.SOURCE
     capabilities: set[FunctionCapability] = field(default_factory=set)
 
@@ -109,6 +110,8 @@ def function_abi_symbol_name(
 ) -> str:
     """编码函数 ABI 名称；origin 前缀只由 provenance 决定。"""
 
+    if function.symbol_identity.abi_name_override is not None:
+        return function.symbol_identity.abi_name_override
     base_name = function_owner_symbol_name(
         function,
         fallback_owner_name=fallback_owner_name,

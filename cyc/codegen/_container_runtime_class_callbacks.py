@@ -10,6 +10,7 @@ from cyc.codegen.container_utils import (
     lookup_method_overloads,
 )
 from cyc.hir.candidate_outcomes import CandidateMismatch
+from cyc.hir.symbol_identity import function_abi_symbol_name, function_owner_symbol_name
 from cyc.hir.type_identity import semantic_types_equal
 
 
@@ -177,18 +178,18 @@ class _ContainerRuntimeClassCallbacks:
 
     def _class_method_symbol(self, cls_name: str, method) -> str:
         origin_module = method.provenance.origin_module_name
-        if origin_module and method.name.startswith(f"{origin_module}__"):
-            base_name = method.name
-        elif method.name.startswith(f"{cls_name}__"):
-            base_name = method.name
-        else:
-            base_name = f"{cls_name}__{method.name}"
-        if (
-            origin_module
-            and origin_module != getattr(self, "_module_name", None)
-            and not base_name.startswith(f"{origin_module}__")
-        ):
-            external_name = f"{origin_module}__{base_name}"
+        base_name = function_owner_symbol_name(
+            method,
+            fallback_owner_name=cls_name,
+        )
+        external_name = function_abi_symbol_name(
+            method,
+            fallback_owner_name=cls_name,
+            origin_module=origin_module,
+            current_module=getattr(self, "_module_name", None),
+            externalize_imported=True,
+        )
+        if external_name != base_name:
             if self._func_cache.get(external_name) is not None:
                 return external_name
             if self._func_cache.get(base_name) is not None:

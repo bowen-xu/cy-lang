@@ -67,6 +67,21 @@ class FunctionSymbolIdentityTests(unittest.TestCase):
             "Widget__render__iface_T",
         )
 
+    def test_final_abi_override_is_not_reencoded(self) -> None:
+        function = HirFunction("render")
+        set_function_owner(function, "Widget")
+        function.symbol_identity.abi_name_override = "ui__Widget__render"
+
+        self.assertEqual(
+            function_abi_symbol_name(
+                function,
+                origin_module="ui",
+                current_module="app",
+                externalize_imported=True,
+            ),
+            "ui__Widget__render",
+        )
+
     def test_source_name_updates_identity(self) -> None:
         function = HirFunction("generated")
 
