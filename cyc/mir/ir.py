@@ -202,6 +202,10 @@ class MirBasicBlock:
 class MirFunction:
     """A compiled function in MIR form."""
     name: str
+    source_name: str | None = None
+    owner_type_name: str | None = None
+    is_entrypoint: bool = False
+    is_constructor: bool = False
     params: list[MirVar] = field(default_factory=list)
     return_type: Any = None
     return_callable_abi: str | None = None

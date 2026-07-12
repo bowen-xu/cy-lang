@@ -40,7 +40,16 @@ class _FunctionLoweringModuleSurface02:
         self._by_ref_capture_names = set()
 
         return_type = self._function_effective_return_type(func)
-        mf = MirFunction(name=self._lowered_function_name(func), return_type=return_type)
+        mf = MirFunction(
+            name=self._lowered_function_name(func),
+            source_name=func.symbol_identity.source_name,
+            owner_type_name=cls.name if cls is not None else None,
+            is_constructor=(
+                cls is not None
+                and func.symbol_identity.source_name == "__init__"
+            ),
+            return_type=return_type,
+        )
         self._configure_function_return_callable_abi(mf, func, return_type)
         if cls is not None:
             mf.is_method = True

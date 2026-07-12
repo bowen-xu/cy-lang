@@ -155,6 +155,9 @@ class _FunctionLoweringDeclarationLowering01:
                 func,
                 fallback_owner_name=cls.name,
             ),
+            source_name=func.symbol_identity.source_name,
+            owner_type_name=cls.name,
+            is_constructor=func.symbol_identity.source_name == "__init__",
             return_type=return_type,
         )
         self._configure_function_return_callable_abi(mf, func, return_type)
@@ -254,7 +257,12 @@ class _FunctionLoweringDeclarationLowering01:
         # 只属于各自 MirFunction，禁止把外层 landing block 传播给内层函数。
         self._zero_cost_eh_region_stack = []
         return_type = self._function_effective_return_type(func)
-        mf = MirFunction(name=func.name, return_type=return_type)
+        mf = MirFunction(
+            name=func.name,
+            source_name=func.symbol_identity.source_name,
+            is_entrypoint=func.symbol_identity.has(FunctionCapability.ENTRYPOINT),
+            return_type=return_type,
+        )
         self._configure_function_return_callable_abi(mf, func, return_type)
         self._configure_function_exception_abi_metadata(mf, func, is_method=False)
         self._configure_exception_lowering(mf)
@@ -271,7 +279,7 @@ class _FunctionLoweringDeclarationLowering01:
         self._preallocate_implicit_destructure_locals(func)
 
         top_level_eh = self._build_zero_cost_main_uncaught_region() if (
-            func.name == "main"
+            func.symbol_identity.has(FunctionCapability.ENTRYPOINT)
             and self._mir_function_uses_zero_cost_exception_abi(mf)
         ) else None
         if getattr(func, "is_ellipsis_body", False):
@@ -284,7 +292,7 @@ class _FunctionLoweringDeclarationLowering01:
                         break
                     self._lower_stmt(stmt)
         else:
-            if func.name == "main":
+            if func.symbol_identity.has(FunctionCapability.ENTRYPOINT):
                 self._emit_module_lifecycle_call(MODULE_INIT_FUNCTION_NAME)
             for stmt in func.body:
                 if self._current_block.terminator is not None:

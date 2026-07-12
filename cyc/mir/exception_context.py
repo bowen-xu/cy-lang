@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirFunction, HirUrefType
+from cyc.hir.symbol_identity import FunctionCapability
 from cyc.mir.exception_abi import ExceptionLoweringMode
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
@@ -49,7 +50,7 @@ class ExceptionAbiContextMixin:
     def _function_is_unsupported_exception_abi_boundary(self, resolved: object) -> bool:
         if not isinstance(resolved, HirFunction):
             return False
-        if resolved.name == "main":
+        if resolved.symbol_identity.has(FunctionCapability.ENTRYPOINT):
             return False
         return not self._function_supports_zero_cost_fast_path(resolved)
 

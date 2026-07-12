@@ -69,11 +69,11 @@ class FunctionCodegenMixin:
         struct_type = None
         if is_method and binds_receiver:
             cls_name = getattr(func.params[0], "type_hint", None) if func.params else None
-            cls_name = cls_name or func.name.split("__")[0]
+            cls_name = cls_name or func.owner_type_name
             struct_type = self._class_types.get(cls_name)
 
         ret_type = self._llvm_return_type_for_function(func)
-        if is_method and "init" in func.name.lower():
+        if is_method and func.is_constructor:
             ret_type = self._void
 
         param_types = []

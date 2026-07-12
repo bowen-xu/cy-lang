@@ -28,6 +28,27 @@ class InlineConversionCodegen(InlineBuiltinCodegenMixin):
 
 
 class CodegenValueTests(unittest.TestCase):
+    def test_method_name_containing_init_is_not_treated_as_constructor(self):
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        function = MirFunction(
+            name="initialize_value",
+            source_name="initialize_value",
+            return_type=int64_type,
+            is_method=True,
+            is_constructor=False,
+        )
+        entry = function.new_block("entry")
+        entry.terminator = MirInstr(
+            opcode=Opcode.RET,
+            lhs=MirOperand(kind="const", value=7, type=int64_type),
+        )
+
+        ir = LLVMCodeGen("method_identity").generate_ir(
+            MirModule(name="method_identity", functions=[function])
+        )
+
+        self.assertIn('define i64 @"initialize_value"()', ir)
+
     def test_empty_vref_witness_lookup_index_is_internal(self):
         func = MirFunction(name="main", return_type=HirPrimitiveType(kind=PrimitiveKind.INT64))
         entry = func.new_block("entry")

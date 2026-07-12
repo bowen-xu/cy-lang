@@ -65,7 +65,10 @@ class _FunctionLoweringModuleLifecycle01:
 
     def _emit_function_exit_cleanups(self) -> None:
         self._emit_pending_destructors()
-        if self._current_func is not None and self._current_func.name == "main":
+        if (
+            self._current_func is not None
+            and self._current_func.is_entrypoint
+        ):
             self._emit_module_lifecycle_call(MODULE_FINI_FUNCTION_NAME)
 
     def _needs_module_lifecycle_functions(self) -> bool:

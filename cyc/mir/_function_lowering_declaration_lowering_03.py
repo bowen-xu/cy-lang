@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from cyc.hir.exception_effects import PayloadBorrowEffect
+from cyc.hir.symbol_identity import FunctionCapability
 from cyc.mir.functions import (
     HirFunction,
 )
@@ -27,7 +28,7 @@ class _FunctionLoweringDeclarationLowering03:
         ):
             return False
         if (
-            func.name == "main"
+            func.symbol_identity.has(FunctionCapability.ENTRYPOINT)
             and self._function_contains_try(func)
             and self._needs_module_lifecycle_functions()
             and not self._module_lifecycle_is_zero_cost_main_safe()
