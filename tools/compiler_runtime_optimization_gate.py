@@ -41,6 +41,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_constructor_expression_lowering_*.py")))
     elif relative_path == "cyc/codegen/calls.py":
         fragments = tuple(sorted(source_path.parent.glob("_call_codegen_*.py")))
+    elif relative_path == "cyc/mir/expr_utils.py":
+        fragments = tuple(sorted(source_path.parent.glob("_expression_helper_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4383,7 +4385,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     mir_constructors_source = (ROOT / "cyc/mir/constructors.py").read_text(encoding="utf-8")
     mir_call_attr_source = (ROOT / "cyc/mir/call_attr.py").read_text(encoding="utf-8")
     mir_expressions_source = (ROOT / "cyc/mir/expressions.py").read_text(encoding="utf-8")
-    mir_expr_utils_source = (ROOT / "cyc/mir/expr_utils.py").read_text(encoding="utf-8")
+    mir_expr_utils_source = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
     mir_variables_source = (ROOT / "cyc/mir/variables.py").read_text(encoding="utf-8")
     mir_lifetimes_source = (ROOT / "cyc/mir/lifetimes.py").read_text(encoding="utf-8")
     mir_sequence_loops_source = (ROOT / "cyc/mir/sequence_loops.py").read_text(encoding="utf-8")
@@ -5149,7 +5151,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         and "selected_member_storage_abi = clean_callable_storage_abi_for_type(value_type)"
         in variant_codegen_text
     )
-    expr_utils_text = (ROOT / "cyc/mir/expr_utils.py").read_text()
+    expr_utils_text = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
     projected_child_ref_inner_metadata_is_applied = all(
         pattern in expr_utils_text
         for pattern in (
@@ -5222,7 +5224,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     codegen_memory_text = (ROOT / "cyc/codegen/memory.py").read_text()
     codegen_variant_text = (ROOT / "cyc/codegen/variant.py").read_text()
     callable_storage_abi_text = (ROOT / "cyc/mir/callable_storage_abi.py").read_text()
-    mir_expr_utils_text = (ROOT / "cyc/mir/expr_utils.py").read_text()
+    mir_expr_utils_text = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
     recursive_child_accessor_is_centralized = (
         "def child(self, expected_kind: str)" in callable_storage_abi_text
         and "return abi.child(expected_kind)" in codegen_callable_storage_meta_text
@@ -5243,7 +5245,9 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     mir_tuple_child_direct_access_violations: list[str] = []
     for source_path in sorted((ROOT / "cyc/mir").rglob("*.py")):
         rel_path = source_path.relative_to(ROOT).as_posix()
-        if rel_path in {"cyc/mir/callable_storage_abi.py", "cyc/mir/expr_utils.py"}:
+        if rel_path in {"cyc/mir/callable_storage_abi.py", "cyc/mir/expr_utils.py"} or rel_path.startswith(
+            "cyc/mir/_expression_helper_"
+        ):
             continue
         source_text = source_path.read_text(encoding="utf-8")
         if 'child_at("tuple"' in source_text or 'children_for("tuple")' in source_text:
@@ -5260,7 +5264,9 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     mir_variant_member_direct_access_violations: list[str] = []
     for source_path in sorted((ROOT / "cyc/mir").rglob("*.py")):
         rel_path = source_path.relative_to(ROOT).as_posix()
-        if rel_path in {"cyc/mir/callable_storage_abi.py", "cyc/mir/expr_utils.py"}:
+        if rel_path in {"cyc/mir/callable_storage_abi.py", "cyc/mir/expr_utils.py"} or rel_path.startswith(
+            "cyc/mir/_expression_helper_"
+        ):
             continue
         source_text = source_path.read_text(encoding="utf-8")
         if 'child_at("variant"' in source_text or 'children_for("variant")' in source_text:
@@ -5282,7 +5288,9 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     mir_ref_array_child_direct_access_violations: list[str] = []
     for source_path in sorted((ROOT / "cyc/mir").rglob("*.py")):
         rel_path = source_path.relative_to(ROOT).as_posix()
-        if rel_path in {"cyc/mir/callable_storage_abi.py", "cyc/mir/expr_utils.py"}:
+        if rel_path in {"cyc/mir/callable_storage_abi.py", "cyc/mir/expr_utils.py"} or rel_path.startswith(
+            "cyc/mir/_expression_helper_"
+        ):
             continue
         source_text = source_path.read_text(encoding="utf-8")
         if 'child("ref")' in source_text or 'child("array")' in source_text:
