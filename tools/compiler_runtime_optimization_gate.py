@@ -59,6 +59,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_expression_lowering_*.py")))
     elif relative_path == "cyc/codegen/types.py":
         fragments = tuple(sorted(source_path.parent.glob("_llvm_type_codegen_*.py")))
+    elif relative_path == "cyc/mir/cleanup.py":
+        fragments = tuple(sorted(source_path.parent.glob("_cleanup_lowering_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -5137,7 +5139,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             for marker in ('child("list")', 'child("dict_value")', 'child("set")')
         )
     expression_constructors_text = _read_gate_source(ROOT, "cyc/mir/expression_constructors.py")
-    mir_cleanup_text = (ROOT / "cyc/mir/cleanup.py").read_text()
+    mir_cleanup_text = _read_gate_source(ROOT, "cyc/mir/cleanup.py")
     container_cleanup_text = _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
     variant_codegen_text = _read_gate_source(ROOT, "cyc/codegen/variant.py")
     mir_literal_set_child_metadata_raw_shape_check = (
