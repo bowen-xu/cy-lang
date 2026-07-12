@@ -240,7 +240,10 @@ class _ExceptionLoweringConstructorCleanup01:
 
     def _expr_may_unwind_before_assignment_completes(self, expr, visiting: set[int]) -> bool:
         for node in self._walk_expressions(expr):
-            if self._metadata_expr_may_unwind_in_zero_cost_context(node, visiting):
+            if self._metadata_expr_exception_effect_summary(
+                node,
+                visiting,
+            ).may_unwind:
                 return True
             if not isinstance(node, HirCall):
                 continue
@@ -252,6 +255,9 @@ class _ExceptionLoweringConstructorCleanup01:
                     continue
                 return True
             for target in targets:
-                if self._function_may_unwind_in_zero_cost_context(target, visiting):
+                if self._function_exception_effect_summary(
+                    target,
+                    visiting,
+                ).may_unwind:
                     return True
         return False

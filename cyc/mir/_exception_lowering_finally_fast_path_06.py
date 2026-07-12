@@ -46,7 +46,13 @@ class _ExceptionLoweringFinallyFastPath06:
         if not targets:
             return False
         active_visiting = set() if visiting is None else visiting
-        return any(self._function_may_unwind_in_zero_cost_context(target_func, active_visiting) for target_func in targets)
+        return any(
+            self._function_exception_effect_summary(
+                target_func,
+                active_visiting,
+            ).may_unwind
+            for target_func in targets
+        )
 
     def _try_finally_loop_exit_body_supports_zero_cost(
         self,

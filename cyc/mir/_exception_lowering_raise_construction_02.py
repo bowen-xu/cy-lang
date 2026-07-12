@@ -134,7 +134,10 @@ class _ExceptionLoweringRaiseConstruction02:
                 return False
             _, ctor, ctor_call = self._zero_cost_user_exception_raise_parts(stmt)
             if isinstance(ctor, HirFunction):
-                if self._function_may_unwind_in_zero_cost_context(ctor, set()):
+                if self._function_exception_effect_summary(
+                    ctor,
+                    set(),
+                ).may_unwind:
                     return False
                 arg_exprs = self._complete_call_args(ctor, list(ctor_call.args), ctor_call.kwargs, skip_self=True)
             else:

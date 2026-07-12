@@ -336,7 +336,10 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         if (
             not self._current_function_uses_zero_cost_exception_abi()
             and check_after
-            and self._function_may_unwind_in_zero_cost_context(method, set())
+            and self._function_exception_effect_summary(
+                method,
+                set(),
+            ).may_unwind
         ):
             name = getattr(method, "source_name", None) or getattr(method, "name", None) or mangled
             raise TypeError(

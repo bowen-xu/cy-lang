@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from cyc.mir.exceptions import (
+    HirAttr,
     HirCall,
     HirClass,
     HirFunction,
@@ -71,10 +72,28 @@ class _ExceptionLoweringUnwindAnalysis09:
                     clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
                 ):
                     continue
-                vref_names = self._vref_call_unwind_exception_names(node, visiting)
-                if vref_names is not None:
-                    names.update(vref_names)
-                    continue
+                if self._vref_dynamic_call_can_use_clean_abi(node):
+                    vref_names = self._vref_call_unwind_exception_names(
+                        node,
+                        visiting,
+                    )
+                    if vref_names is None:
+                        callee = node.callee
+                        receiver = (
+                            self._effective_vref_receiver_expr(callee.obj)
+                            if isinstance(callee, HirAttr)
+                            else None
+                        )
+                        if not (
+                            receiver is not None
+                            and self._vref_receiver_is_type_object_owned_result_view(
+                                receiver
+                            )
+                        ):
+                            return None
+                    else:
+                        names.update(vref_names)
+                        continue
                 thrown_names = self._call_unwind_exception_names_in_zero_cost_context(
                     node,
                     visiting,
@@ -287,7 +306,10 @@ class _ExceptionLoweringUnwindAnalysis09:
             if (
                 call is None
                 or current_func is None
-                or self._call_target_uses_unbridgeable_explicit_exception_abi(call, target)
+                or self._call_target_uses_unbridgeable_explicit_exception_abi(
+                    call,
+                    target,
+                )
             ):
                 return None
         return self._call_target_body_unwind_exception_names_in_zero_cost_context(

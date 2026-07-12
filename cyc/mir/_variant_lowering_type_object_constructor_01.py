@@ -292,6 +292,6 @@ class _VariantLoweringTypeObjectConstructor01:
                 continue
             if not isinstance(ctor, HirFunction):
                 return True
-            if self._function_may_unwind_in_zero_cost_context(ctor, set()):
+            if self._function_exception_effect_summary(ctor, set()).may_unwind:
                 return True
         return False

@@ -256,7 +256,11 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._classes = {
             "Box": HirClass(name="Box", members=[destructor]),
         }
-        lowerer._function_may_unwind_in_zero_cost_context = lambda func, _seen: func is destructor
+        lowerer._function_exception_effect_summary = lambda func, _seen: (
+            ExceptionEffectSummary.throwing("TestError")
+            if func is destructor
+            else ExceptionEffectSummary.no_effect()
+        )
 
         mf = MirFunction(name="cleanup_owner", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
         entry = mf.new_block("entry")
@@ -289,7 +293,11 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._classes = {
             "Box": HirClass(name="Box", members=[destructor]),
         }
-        lowerer._function_may_unwind_in_zero_cost_context = lambda func, _seen: func is destructor
+        lowerer._function_exception_effect_summary = lambda func, _seen: (
+            ExceptionEffectSummary.throwing("TestError")
+            if func is destructor
+            else ExceptionEffectSummary.no_effect()
+        )
 
         mf = MirFunction(name="cleanup_owner", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
         entry = mf.new_block("entry")
@@ -330,7 +338,11 @@ class MirEHModelTests(unittest.TestCase):
             "First": HirClass(name="First", members=[first_destructor]),
             "Second": HirClass(name="Second", members=[second_destructor]),
         }
-        lowerer._function_may_unwind_in_zero_cost_context = lambda func, _seen: func is second_destructor
+        lowerer._function_exception_effect_summary = lambda func, _seen: (
+            ExceptionEffectSummary.throwing("TestError")
+            if func is second_destructor
+            else ExceptionEffectSummary.no_effect()
+        )
 
         mf = MirFunction(name="cleanup_owner", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
         entry = mf.new_block("entry")
@@ -1193,7 +1205,11 @@ class MirEHModelTests(unittest.TestCase):
         )
         lowerer._current_block = lowerer._current_func.new_block("entry")
         lowerer._exc_state = object()
-        lowerer._function_may_unwind_in_zero_cost_context = lambda _method, _visiting: True
+        lowerer._function_exception_effect_summary = (
+            lambda _method, _visiting: ExceptionEffectSummary.throwing(
+                "TestError"
+            )
+        )
         calls = []
         lowerer._emit_call_or_invoke = lambda **kwargs: calls.append(kwargs)
         obj_var = MirVar(name="%iter", type=HirUnresolvedType(name="Iter"))
@@ -1390,7 +1406,12 @@ class MirEHModelTests(unittest.TestCase):
         stmt = HirAssign(target=HirNameRef(name="right"), value=HirNameRef(name="left"))
         stmt._assign_func = self._zero_cost_throwing_helper("Box____assign__")
 
-        self.assertTrue(lowerer._metadata_stmt_may_unwind_in_zero_cost_context(stmt, set()))
+        self.assertTrue(
+            lowerer._metadata_stmt_exception_effect_summary(
+                stmt,
+                set(),
+            ).may_unwind
+        )
         self.assertEqual(
             lowerer._metadata_stmt_unwind_exception_names(stmt, set(), current_func=current),
             {"ValueError"},
@@ -1406,7 +1427,12 @@ class MirEHModelTests(unittest.TestCase):
         stmt._iterator_next_func = self._zero_cost_throwing_helper("Items____next__", "StopIteration")
 
         self.assertEqual(lowerer._metadata_stmt_target_functions(stmt), [stmt._iterator_iter_func])
-        self.assertTrue(lowerer._metadata_stmt_may_unwind_in_zero_cost_context(stmt, set()))
+        self.assertTrue(
+            lowerer._metadata_stmt_exception_effect_summary(
+                stmt,
+                set(),
+            ).may_unwind
+        )
         self.assertEqual(
             lowerer._metadata_stmt_unwind_exception_names(stmt, set(), current_func=current),
             {"ValueError"},
@@ -2339,6 +2365,9 @@ class MirEHModelTests(unittest.TestCase):
             def _vref_call_unwind_exception_names(self, node, visiting):
                 return None
 
+            def _vref_dynamic_call_can_use_clean_abi(self, node):
+                return False
+
             def _call_target_functions(self, expr):
                 return [left_target, right_target]
 
@@ -2398,8 +2427,10 @@ class MirEHModelTests(unittest.TestCase):
             def _call_target_functions(self, expr):
                 return [clean_target, throwing_target]
 
-            def _function_may_unwind_in_zero_cost_context(self, func, visiting=None):
-                return func is throwing_target
+            def _function_exception_effect_summary(self, func, visiting=None):
+                if func is throwing_target:
+                    return ExceptionEffectSummary.throwing("TestError")
+                return ExceptionEffectSummary.no_effect()
 
         lowerer = Lowerer()
 
@@ -2466,8 +2497,10 @@ class MirEHModelTests(unittest.TestCase):
             def _call_target_functions(self, expr):
                 return [clean_target, throwing_target]
 
-            def _function_may_unwind_in_zero_cost_context(self, func, visiting=None):
-                return func is throwing_target
+            def _function_exception_effect_summary(self, func, visiting=None):
+                if func is throwing_target:
+                    return ExceptionEffectSummary.throwing("TestError")
+                return ExceptionEffectSummary.no_effect()
 
             def _function_is_unsupported_exception_abi_boundary(self, func):
                 return False
@@ -3561,8 +3594,8 @@ class MirEHModelTests(unittest.TestCase):
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
 
-            def _function_may_unwind_in_zero_cost_context(self, func, visiting):
-                return False
+            def _function_exception_effect_summary(self, func, visiting):
+                return ExceptionEffectSummary.no_effect()
 
             def _active_zero_cost_unwind_label(self):
                 return None
@@ -3624,8 +3657,8 @@ class MirEHModelTests(unittest.TestCase):
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
 
-            def _function_may_unwind_in_zero_cost_context(self, func, visiting):
-                return False
+            def _function_exception_effect_summary(self, func, visiting):
+                return ExceptionEffectSummary.no_effect()
 
             def _active_zero_cost_unwind_label(self):
                 return None
@@ -3691,8 +3724,8 @@ class MirEHModelTests(unittest.TestCase):
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
 
-            def _function_may_unwind_in_zero_cost_context(self, func, visiting):
-                return False
+            def _function_exception_effect_summary(self, func, visiting):
+                return ExceptionEffectSummary.no_effect()
 
             def _active_zero_cost_unwind_label(self):
                 return None

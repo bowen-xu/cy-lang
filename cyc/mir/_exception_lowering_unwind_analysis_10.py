@@ -31,7 +31,7 @@ class _ExceptionLoweringUnwindAnalysis10:
         if not hasattr(self, "_clean_callable_param_names"):
             return self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
         if id(target) in visiting:
-            return None
+            return set()
         bindings = self._call_target_clean_callable_static_arg_targets(
             call,
             target,

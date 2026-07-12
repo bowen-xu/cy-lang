@@ -64,7 +64,10 @@ class _CleanupLoweringClassDestructors:
             return False
         if getattr(self, "_emitting_zero_cost_cleanup_landing", False):
             return False
-        return self._function_may_unwind_in_zero_cost_context(dtor_func, set())
+        return self._function_exception_effect_summary(
+            dtor_func,
+            set(),
+        ).may_unwind
 
     def _class_destructor_cleanup_range_unwind_label(self) -> str | None:
         context = getattr(self, "_active_cleanup_range_context", None)

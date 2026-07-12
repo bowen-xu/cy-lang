@@ -43,7 +43,11 @@ class _ExceptionLoweringZeroCostLowering01:
         current_func = getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
         if not isinstance(current_func, HirFunction):
             return True
-        return self._body_may_unwind_in_zero_cost_context(stmt.body, current_func, set())
+        return self._body_exception_effect_summary(
+            stmt.body,
+            current_func,
+            set(),
+        ).may_unwind
 
     def _try_body_contains_call(self, stmt: HirTry) -> bool:
         for nested in self._walk_statements(stmt.body):

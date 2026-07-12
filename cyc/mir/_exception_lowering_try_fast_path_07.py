@@ -89,7 +89,10 @@ class _ExceptionLoweringTryFastPath07:
                 for resolved in targets:
                     if current_func is not None and resolved is current_func:
                         return True
-                    if not self._function_may_unwind_in_zero_cost_context(resolved, visiting):
+                    if not self._function_exception_effect_summary(
+                        resolved,
+                        visiting,
+                    ).may_unwind:
                         continue
                     args = list(getattr(node, "args", []) or [])
                     kwargs = getattr(node, "kwargs", None) or {}

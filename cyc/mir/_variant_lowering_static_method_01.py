@@ -234,7 +234,10 @@ class _VariantLoweringStaticMethod01:
         for _actual_type, method in cases:
             if not isinstance(method, HirFunction):
                 return True
-            if self._function_may_unwind_in_zero_cost_context(method, set()):
+            if self._function_exception_effect_summary(
+                method,
+                set(),
+            ).may_unwind:
                 return True
         return False
 

@@ -248,7 +248,10 @@ class _ExceptionLoweringRaiseConstruction04:
             ctor is not None
             and (
                 self._active_zero_cost_unwind_label() is not None
-                or self._function_may_unwind_in_zero_cost_context(ctor, set())
+                or self._function_exception_effect_summary(
+                    ctor,
+                    set(),
+                ).may_unwind
             )
         )
         cleanup_landing = self._build_zero_cost_payload_ctor_cleanup_landing(

@@ -125,7 +125,8 @@ class _ExceptionLoweringUnwindAnalysis05:
         visiting: set[int],
     ) -> set[str] | None:
         if id(func) in visiting:
-            return None
+            # 递归边本身不新增异常；函数体其余路径继续累积 thrown types。
+            return set()
         if self._function_is_unsupported_exception_abi_boundary(func):
             return None
         visiting.add(id(func))

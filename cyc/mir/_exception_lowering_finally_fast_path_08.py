@@ -130,12 +130,12 @@ class _ExceptionLoweringFinallyFastPath08:
             if nested is not stmt
         ):
             return False
-        thrown_names = self._try_unwind_exception_names_in_zero_cost_context(
+        effect = self._try_exception_effect_summary(
             stmt,
             current_func,
             visiting or set(),
         )
-        return thrown_names is not None and bool(thrown_names)
+        return effect.may_unwind
 
     def _nested_try_has_supported_return_control_flow(
         self,

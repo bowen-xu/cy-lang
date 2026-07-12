@@ -388,7 +388,10 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             return False
         if not self._zero_cost_function_needs_cleanup():
             return False
-        return self._function_may_unwind_in_zero_cost_context(resolved_func, set())
+        return self._function_exception_effect_summary(
+            resolved_func,
+            set(),
+        ).may_unwind
 
     def _clean_callable_call_may_unwind_for_function_cleanup(self, clean_callable_call: bool) -> bool:
         if not clean_callable_call:

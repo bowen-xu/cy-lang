@@ -37,9 +37,6 @@ class MirExceptionEffectSummaryTests(unittest.TestCase):
             summary,
             lowerer._function_exception_effect_summary(function),
         )
-        self.assertFalse(
-            lowerer._function_may_unwind_in_zero_cost_context(function)
-        )
 
     def test_unsupported_boundary_has_structured_reason(self) -> None:
         lowerer = MirLowerer()
@@ -54,26 +51,27 @@ class MirExceptionEffectSummaryTests(unittest.TestCase):
             summary.reasons,
         )
 
-    def test_bool_oracle_wins_but_disagreement_is_recorded(self) -> None:
-        summary = MirLowerer()._summary_from_unwind_oracles(
-            may_unwind=False,
-            thrown_names={"ValueError"},
-        )
+    def test_recursive_leaf_function_is_no_unwind(self) -> None:
+        function = HirFunction("recursive")
+        call = HirCall(HirNameRef("recursive"), [], resolved_func=function)
+        function.body = [HirExprStmt(call)]
+
+        summary = MirLowerer()._function_exception_effect_summary(function)
 
         self.assertFalse(summary.may_unwind)
+
+    def test_builtin_call_requires_region_without_adding_thrown_type(self) -> None:
+        function = HirFunction(
+            "uses_len",
+            body=[HirReturn(HirCall(HirNameRef("len"), [HirNameRef("items")]))],
+        )
+
+        summary = MirLowerer()._function_exception_effect_summary(function)
+
+        self.assertTrue(summary.may_unwind)
+        self.assertFalse(summary.thrown_types.may_unwind)
         self.assertIn(
-            ExceptionEffectReason.LEGACY_ORACLE_DISAGREEMENT,
-            summary.reasons,
-        )
-
-    def test_dual_oracle_audit_is_explicit(self) -> None:
-        summary = MirLowerer()._audit_function_exception_effect_oracles(
-            HirFunction("empty")
-        )
-
-        self.assertFalse(summary.may_unwind)
-        self.assertNotIn(
-            ExceptionEffectReason.LEGACY_ORACLE_DISAGREEMENT,
+            ExceptionEffectReason.CONSERVATIVE_UNWIND_BOUNDARY,
             summary.reasons,
         )
 

@@ -176,7 +176,10 @@ class _ExceptionLoweringFinallyFastPath09:
                 for resolved in targets:
                     if self._function_is_unsupported_exception_abi_boundary(resolved):
                         return False
-                    if self._function_may_unwind_in_zero_cost_context(resolved, visiting):
+                    if self._function_exception_effect_summary(
+                        resolved,
+                        visiting,
+                    ).may_unwind:
                         return False
         return saw_call
 
@@ -200,7 +203,10 @@ class _ExceptionLoweringFinallyFastPath09:
         for target in targets:
             if self._function_is_unsupported_exception_abi_boundary(target):
                 return False
-            if self._function_may_unwind_in_zero_cost_context(target, visiting):
+            if self._function_exception_effect_summary(
+                target,
+                visiting,
+            ).may_unwind:
                 return False
         return True
 
@@ -212,7 +218,11 @@ class _ExceptionLoweringFinallyFastPath09:
         current_func = getattr(self, "_current_func", None)
         if not isinstance(current_func, HirFunction):
             return True
-        return self._body_may_unwind_in_zero_cost_context(body, current_func, set())
+        return self._body_exception_effect_summary(
+            body,
+            current_func,
+            set(),
+        ).may_unwind
 
     def _stmt_contains_call_expr(self, stmt) -> bool:
         if self._metadata_stmt_target_functions(stmt):

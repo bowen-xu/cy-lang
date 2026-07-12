@@ -51,7 +51,7 @@ class ExceptionEffectReason(Enum):
     UNSUPPORTED_EXCEPTION_ABI = auto()
     CLEANUP_MAY_UNWIND = auto()
     PAYLOAD_ESCAPE = auto()
-    LEGACY_ORACLE_DISAGREEMENT = auto()
+    CONSERVATIVE_UNWIND_BOUNDARY = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,8 +119,8 @@ class ExceptionEffectSummary:
     unknown_node_types: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
-        if self.thrown_types.may_unwind != self.may_unwind:
-            raise ValueError("may_unwind 必须与 thrown_types 是否为空保持一致")
+        if self.thrown_types.may_unwind and not self.may_unwind:
+            raise ValueError("thrown_types 非空时 may_unwind 必须为 True")
         if self.unknown_node_types and ExceptionEffectReason.UNKNOWN_HIR_NODE not in self.reasons:
             raise ValueError("未知 HIR 节点必须携带 UNKNOWN_HIR_NODE reason")
 

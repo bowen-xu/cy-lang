@@ -243,7 +243,10 @@ class _ExceptionLoweringRaiseConstruction03:
             arg_exprs.extend((expr.kwargs or {}).values())
         else:
             return False
-        if isinstance(ctor, HirFunction) and self._function_may_unwind_in_zero_cost_context(ctor, set()):
+        if (
+            isinstance(ctor, HirFunction)
+            and self._function_exception_effect_summary(ctor, set()).may_unwind
+        ):
             return False
         clean_context = self._clean_callable_context_from_var_map()
         for arg in arg_exprs:

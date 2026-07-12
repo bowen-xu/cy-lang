@@ -12,7 +12,7 @@ from cyc.hir.exception_effects import (
     ExceptionTypeSet,
     PayloadBorrowEffect,
 )
-from cyc.mir.exceptions import HirFunction, HirReturn
+from cyc.mir.exceptions import HirCall, HirFunction, HirReturn, HirTry
 
 
 class _ExceptionLoweringEffectSummary01:
@@ -29,13 +29,18 @@ class _ExceptionLoweringEffectSummary01:
         if is_root_query and id(function) in cache:
             return cache[id(function)]
 
-        legacy_may_unwind = self._legacy_function_may_unwind_in_zero_cost_context(
+        thrown_names = self._function_unwind_exception_names_in_zero_cost_context(
             function,
             active,
         )
-        summary = self._summary_from_unwind_oracles(
-            may_unwind=legacy_may_unwind,
-            thrown_names=None,
+        summary = self._summary_from_thrown_names(thrown_names)
+        summary = ExceptionEffectSummary.join(
+            summary,
+            self._body_conservative_unwind_effect_summary(
+                function.body,
+                function,
+                active,
+            ),
         )
         summary = self._with_control_flow_effects(
             summary,
@@ -50,54 +55,44 @@ class _ExceptionLoweringEffectSummary01:
             cache[id(function)] = summary
         return summary
 
-    def _audit_function_exception_effect_oracles(
+    def _body_exception_effect_summary(
         self,
-        function: HirFunction,
+        body: list[object],
+        current_function: HirFunction,
+        visiting: set[int],
     ) -> ExceptionEffectSummary:
-        """显式 dual-run 两套迁移期 oracle，不进入正常 lowering 热路径。"""
+        thrown_names = self._body_unwind_exception_names_in_zero_cost_context(
+            body,
+            current_function,
+            visiting,
+        )
+        summary = ExceptionEffectSummary.join(
+            self._summary_from_thrown_names(thrown_names),
+            self._body_conservative_unwind_effect_summary(
+                body,
+                current_function,
+                visiting,
+            ),
+        )
+        return self._with_control_flow_effects(
+            summary,
+            self._control_flow_exception_effect_summary(body),
+        )
 
-        may_unwind = self._legacy_function_may_unwind_in_zero_cost_context(
-            function,
-            set(),
-        )
-        thrown_names = self._function_unwind_exception_names_in_zero_cost_context(
-            function,
-            set(),
-        )
-        return self._summary_from_unwind_oracles(
-            may_unwind=may_unwind,
-            thrown_names=thrown_names,
-        )
-
-    def _summary_from_unwind_oracles(
+    def _try_exception_effect_summary(
         self,
-        *,
-        may_unwind: bool,
-        thrown_names: set[str] | None,
+        statement: HirTry,
+        current_function: HirFunction,
+        visiting: set[int],
     ) -> ExceptionEffectSummary:
-        # Step 1：旧 bool scanner 在迁移期仍是行为 oracle，避免结构调整改变 EH。
-        if not may_unwind:
-            summary = ExceptionEffectSummary.no_effect()
-            if thrown_names:
-                return self._with_effect_reason(
-                    summary,
-                    ExceptionEffectReason.LEGACY_ORACLE_DISAGREEMENT,
-                )
-            return summary
-
-        # Step 2：thrown-type oracle 能给出精确集合时直接投影；未知集合显式建模。
-        reasons: set[ExceptionEffectReason] = set()
-        if thrown_names:
-            thrown_types = ExceptionTypeSet(frozenset(thrown_names))
-        else:
-            thrown_types = ExceptionTypeSet.unknown()
-            reasons.add(ExceptionEffectReason.UNKNOWN_THROWN_TYPE)
-            if thrown_names == set():
-                reasons.add(ExceptionEffectReason.LEGACY_ORACLE_DISAGREEMENT)
-        return ExceptionEffectSummary(
-            may_unwind=True,
-            thrown_types=thrown_types,
-            reasons=frozenset(reasons),
+        thrown_names = self._try_unwind_exception_names_in_zero_cost_context(
+            statement,
+            current_function,
+            visiting,
+        )
+        return self._with_control_flow_effects(
+            self._summary_from_thrown_names(thrown_names),
+            HirExceptionEffectAnalyzer().analyze_body([statement]),
         )
 
     def _summary_from_thrown_names(
@@ -115,6 +110,73 @@ class _ExceptionLoweringEffectSummary01:
         if not thrown_names:
             return ExceptionEffectSummary.no_effect()
         return ExceptionEffectSummary.throwing(*sorted(thrown_names))
+
+    def _body_conservative_unwind_effect_summary(
+        self,
+        body: list[object],
+        current_function: HirFunction,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary:
+        if id(current_function) in visiting:
+            return ExceptionEffectSummary.no_effect()
+        visiting.add(id(current_function))
+        try:
+            for statement in self._walk_statements(body):
+                for expression in self._stmt_expressions(statement):
+                    for node in self._walk_expressions(expression):
+                        if not isinstance(node, HirCall):
+                            continue
+                        if self._call_is_known_no_unwind_builtin_name(node):
+                            return self._conservative_unwind_boundary_summary()
+                        for target in self._call_target_functions(node):
+                            if target is current_function or id(target) in visiting:
+                                continue
+                            target_summary = self._function_exception_effect_summary(
+                                target,
+                                visiting,
+                            )
+                            if (
+                                target_summary.may_unwind
+                                and not target_summary.thrown_types.may_unwind
+                            ):
+                                return self._conservative_unwind_boundary_summary()
+            return ExceptionEffectSummary.no_effect()
+        finally:
+            visiting.remove(id(current_function))
+
+    def _conservative_unwind_boundary_summary(
+        self,
+    ) -> ExceptionEffectSummary:
+        return ExceptionEffectSummary(
+            may_unwind=True,
+            reasons=frozenset(
+                {ExceptionEffectReason.CONSERVATIVE_UNWIND_BOUNDARY}
+            ),
+        )
+
+    def _metadata_expr_exception_effect_summary(
+        self,
+        expression: object,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary:
+        return ExceptionEffectSummary.join(
+            *(
+                self._function_exception_effect_summary(target, visiting)
+                for target in self._metadata_expr_target_functions(expression)
+            )
+        )
+
+    def _metadata_stmt_exception_effect_summary(
+        self,
+        statement: object,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary:
+        return ExceptionEffectSummary.join(
+            *(
+                self._function_exception_effect_summary(target, visiting)
+                for target in self._metadata_stmt_target_functions(statement)
+            )
+        )
 
     def _legacy_thrown_names_from_summary(
         self,

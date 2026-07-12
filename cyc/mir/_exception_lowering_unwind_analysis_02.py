@@ -28,18 +28,6 @@ from cyc.mir.exceptions import (
 class _ExceptionLoweringUnwindAnalysis02:
     """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
 
-    def _metadata_expr_may_unwind_in_zero_cost_context(self, expr, visiting: set[int]) -> bool:
-        return any(
-            self._function_may_unwind_in_zero_cost_context(target, visiting)
-            for target in self._metadata_expr_target_functions(expr)
-        )
-
-    def _metadata_stmt_may_unwind_in_zero_cost_context(self, stmt, visiting: set[int]) -> bool:
-        return any(
-            self._function_may_unwind_in_zero_cost_context(target, visiting)
-            for target in self._metadata_stmt_target_functions(stmt)
-        )
-
     def _metadata_expr_target_functions(self, expr) -> list[HirFunction]:
         targets: list[HirFunction] = []
         if isinstance(expr, HirBinOp):
@@ -287,6 +275,9 @@ class _ExceptionLoweringUnwindAnalysis02:
                     if not targets:
                         return False
                     for target in targets:
-                        if self._function_may_unwind_in_zero_cost_context(target, visiting):
+                        if self._function_exception_effect_summary(
+                            target,
+                            visiting,
+                        ).may_unwind:
                             return False
         return True

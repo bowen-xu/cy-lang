@@ -22,7 +22,7 @@ _REQUIRED_CAPABILITIES: Final[tuple[str, ...]] = (
     "_expr_is_legacy_callable_boundary_source",
     "_expr_lowers_to_clean_callable",
     "_function_is_unsupported_exception_abi_boundary",
-    "_function_may_unwind_in_zero_cost_context",
+    "_function_exception_effect_summary",
     "_function_supports_zero_cost_fast_path",
     "_lowered_function_name",
     "_type_needs_cleanup",
