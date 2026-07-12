@@ -210,7 +210,13 @@ class _EngineValuesPart10:
                 if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
                     continue
                 if summary is None:
-                    self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_tail)
+                    self._solve_method_summary(
+                        class_def,
+                        specialized,
+                        narrowed_receiver,
+                        narrowed_tail,
+                        env=env,
+                    )
                     summary = self._summaries.get(key)
                 if summary is not None:
                     branch = self._apply_summary_effects(summary, (expr, *ordered_tail_exprs), call_args, env)

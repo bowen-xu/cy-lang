@@ -47,7 +47,12 @@ class _EngineSummariesPart04:
                 env=env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(function, key, args)
+        value = self._solve_function_summary(
+            function,
+            key,
+            args,
+            base_env=self._module_init_summary_base_env(function, env),
+        )
         return self._materialize_summary_return_for_call(
             summary,
             key,

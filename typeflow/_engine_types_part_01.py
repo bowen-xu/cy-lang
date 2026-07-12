@@ -23,6 +23,21 @@ from typeflow._engine_model import (
 class _EngineTypesPart01:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 
+    def _module_init_summary_base_env(
+        self,
+        function: FunctionDef,
+        env: TypeEnv | None,
+    ) -> TypeEnv | None:
+        """为模块初始化期间的同模块调用提供已执行到当前位置的全局环境。"""
+
+        if (
+            env is not None
+            and self._initializing_module_globals
+            and function.module == self.current_module
+        ):
+            return env
+        return None
+
     def _function_base_env(self, function: FunctionDef) -> TypeEnv:
         env = TypeEnv() if function.module is None else self._initialize_module(function.module)
         for name, annotation in sorted(function.generic_bindings.items()):

@@ -297,7 +297,12 @@ class _EngineRefinementPart02:
                 env=env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(method, key, call_args)
+        value = self._solve_function_summary(
+            method,
+            key,
+            call_args,
+            base_env=self._module_init_summary_base_env(method, env),
+        )
         return self._materialize_summary_return_for_call(
             summary,
             key,
@@ -337,7 +342,12 @@ class _EngineRefinementPart02:
                 env=env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(method, key, args)
+        value = self._solve_function_summary(
+            method,
+            key,
+            args,
+            base_env=self._module_init_summary_base_env(method, env),
+        )
         return self._materialize_summary_return_for_call(
             summary,
             key,

@@ -169,6 +169,7 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
                 "unittest",
                 "tests.unit.test_typeflow",
                 "tests.unit.test_typeflow_fixtures",
+                "tests.unit.test_typeflow_module_initialization",
                 "tests.unit.test_typeflow_cy_hir_adapter",
                 "tests.unit.test_typeflow_cy_bridge",
                 "tests.unit.test_typeflow_gate",

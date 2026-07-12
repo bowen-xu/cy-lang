@@ -77,7 +77,13 @@ class _EngineValuesPart09:
             if not prepared_candidates:
                 continue
             for specialized, narrowed_receiver, narrowed_tail in prepared_candidates:
-                _ = self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_tail)
+                _ = self._solve_method_summary(
+                    class_def,
+                    specialized,
+                    narrowed_receiver,
+                    narrowed_tail,
+                    env=env,
+                )
             return value
         if not saw_matching_arity:
             raise TypeFlowError(f"constructor '{expr.class_name}' does not accept argument type(s)")
