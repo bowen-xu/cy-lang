@@ -37,6 +37,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_exception_lowering_*.py")))
     elif relative_path == "cyc/hir/semantic_analysis/call_expressions.py":
         fragments = tuple(sorted(source_path.parent.glob("_call_expression_inference_*.py")))
+    elif relative_path == "cyc/mir/expression_constructors.py":
+        fragments = tuple(sorted(source_path.parent.glob("_constructor_expression_lowering_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -5039,7 +5041,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
     variant_family_value_boundary_raw_checks: dict[str, bool] = {}
     for source in variant_family_value_boundary_sources:
-        text = (ROOT / source).read_text()
+        text = _read_gate_source(ROOT, source)
         variant_family_value_boundary_raw_checks[source] = (
             "(HirVariantType, HirUnionType)" in text
             or "(HirUnionType, HirVariantType)" in text
@@ -5119,7 +5121,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             marker in text
             for marker in ('child("list")', 'child("dict_value")', 'child("set")')
         )
-    expression_constructors_text = (ROOT / "cyc/mir/expression_constructors.py").read_text()
+    expression_constructors_text = _read_gate_source(ROOT, "cyc/mir/expression_constructors.py")
     mir_cleanup_text = (ROOT / "cyc/mir/cleanup.py").read_text()
     container_cleanup_text = (ROOT / "cyc/codegen/container_cleanup.py").read_text()
     variant_codegen_text = (ROOT / "cyc/codegen/variant.py").read_text()
@@ -5250,9 +5252,8 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         and "def _callable_storage_has_child_coverage(" in mir_expr_utils_text
         and 'return tuple_callable_storage_abi.child_at("tuple", index)' in mir_expr_utils_text
         and not mir_tuple_child_direct_access_violations
-        and "def _tuple_child_callable_storage_abi(" not in (ROOT / "cyc/mir/expression_constructors.py").read_text(
-            encoding="utf-8"
-        )
+        and "def _tuple_child_callable_storage_abi("
+        not in _read_gate_source(ROOT, "cyc/mir/expression_constructors.py")
     )
     mir_variant_member_direct_access_violations: list[str] = []
     for source_path in sorted((ROOT / "cyc/mir").rglob("*.py")):

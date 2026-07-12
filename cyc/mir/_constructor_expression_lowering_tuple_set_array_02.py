@@ -1,0 +1,176 @@
+"""Constructor expression lowering 的 tuple_set_array 职责分片 2。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.mir.expression_constructors import (
+    HirArrayConsExpr,
+    HirSetLiteral,
+    HirSetType,
+    HirType,
+    MirInstr,
+    MirOperand,
+    MirVar,
+    Opcode,
+)
+
+class _ConstructorExpressionLoweringTupleSetArray02:
+    """封装 tuple_set_array value 的构造与 metadata 传播。"""
+
+    def _lower_set_literal(
+        self,
+        expr: HirSetLiteral,
+    ) -> tuple[MirVar, HirType | None]:
+        """降低 set literal，并把元素 callable ABI 固化到容器 metadata。"""
+
+        set_type = self._canonical_type(expr.resolved_type)
+        expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
+        expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+        if isinstance(expected_type, HirSetType) and repr(expected_type) == repr(set_type):
+            set_type = expected_type
+        if not isinstance(set_type, HirSetType):
+            raise TypeError(f"Expected set type, got {set_type}")
+
+        element_callable_abi = self._set_elem_callable_abi_for_clean_signature(set_type)
+        set_storage_abi = (
+            self._literal_callable_storage_abi(expr, set_type)
+            if not self._force_legacy_callable_value_active()
+            else None
+        )
+        element_storage_abi = self._set_element_callable_storage_abi(
+            None,
+            set_storage_abi,
+        )
+        values: list[MirVar] = []
+        for element in expr.elements:
+            element_var, _ = self._lower_expr_with_callable_abi_context(
+                element,
+                expected_type=set_type.inner,
+                allow_clean_callable=(
+                    element_callable_abi == "clean" or element_storage_abi is not None
+                ),
+            )
+            values.append(element_var)
+
+        set_var = self._current_func.new_var("set")
+        set_var.type = expr.resolved_type
+        set_var.callable_storage_abi = set_storage_abi
+        set_metadata = self._project_set_element_callable_metadata(None, set_storage_abi)
+        set_metadata = self._merge_callable_storage_metadata(
+            set_metadata,
+            {
+                "elem_callable_abi": element_callable_abi,
+                "elem_list_elem_callable_abi": None,
+                "elem_tuple_elem_callable_abis": None,
+                "elem_tuple_elem_list_elem_callable_abis": None,
+                "elem_tuple_elem_tuple_elem_callable_abis": None,
+                "elem_tuple_elem_dict_value_callable_abis": None,
+                "elem_dict_value_callable_abi": None,
+                "elem_dict_value_list_elem_callable_abi": None,
+                "elem_dict_value_tuple_elem_callable_abis": None,
+                "elem_dict_value_tuple_elem_list_elem_callable_abis": None,
+                "elem_dict_value_tuple_elem_tuple_elem_callable_abis": None,
+                "elem_dict_value_tuple_elem_dict_value_callable_abis": None,
+            },
+        )
+        self._apply_projected_callable_storage_metadata(set_var, set_type, set_metadata)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.SET_NEW,
+                dest=set_var,
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "elem_type": set_type.inner,
+                        "values": values,
+                        **set_metadata,
+                        "callable_storage_abi": set_storage_abi,
+                    },
+                ),
+            )
+        )
+        set_var._set_owned = True
+        return set_var, expr.resolved_type
+
+    def _lower_array_constructor(
+        self,
+        expr: HirArrayConsExpr,
+    ) -> tuple[MirVar, HirType | None]:
+        """构造固定长度数组并为每个元素传播 callable storage metadata。"""
+
+        mir_function = self._current_func
+        array_type = self._canonical_type(expr.resolved_type)
+        array_storage_abi = self._callable_storage_abi_for_clean_signature(array_type)
+        force_legacy_callable = self._force_legacy_callable_value_active()
+        allow_clean_element = (
+            not force_legacy_callable
+            and self._type_can_use_clean_callable_storage_context(expr.element_type)
+        )
+
+        # 1. 先建立数组地址及整体 ABI；元素地址必须从该 ABI 投影，不能单独猜测。
+        array_var = mir_function.new_var("array")
+        array_var.type = expr.resolved_type
+        array_var.callable_storage_abi = (
+            None if force_legacy_callable else array_storage_abi
+        )
+        array_var._address_value = True
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=array_var)
+        )
+
+        # 2. 显式元素沿用表达式 lowering；默认初始化则按静态长度生成零值。
+        for index, element in enumerate(expr.elements):
+            element_var, _ = self._lower_expr_with_callable_abi_context(
+                element,
+                expected_type=expr.element_type,
+                allow_clean_callable=allow_clean_element,
+            )
+            self._emit_array_element_store(
+                array_var,
+                expr.element_type,
+                index,
+                element_var,
+            )
+        if expr.default_initialized:
+            for index in range(self._array_size(expr.resolved_type)):
+                element_var = self._zero_value(mir_function, expr.element_type)
+                self._emit_array_element_store(
+                    array_var,
+                    expr.element_type,
+                    index,
+                    element_var,
+                )
+        return array_var, expr.resolved_type
+
+    def _emit_array_element_store(
+        self,
+        array_var: MirVar,
+        element_type: HirType,
+        index: int,
+        element_var: MirVar,
+    ) -> None:
+        """向数组元素地址写值，并保持地址侧 callable metadata 与数组一致。"""
+
+        element_address = self._current_func.new_var("arr_gep")
+        element_address.type = element_type
+        self._apply_array_element_callable_storage_metadata(
+            element_address,
+            element_type,
+            array_var,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=element_address,
+                lhs=MirOperand(kind="var", value=array_var),
+                rhs=MirOperand(kind="const", value=index),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=element_var),
+                rhs=MirOperand(kind="var", value=element_address),
+            )
+        )
