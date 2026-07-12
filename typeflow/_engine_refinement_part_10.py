@@ -1,0 +1,340 @@
+"""EngineRefinement 职责的第 10 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Expr,
+    FieldAccess,
+    IndexAccess,
+    Literal,
+    Name,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    parse_type,
+    replace,
+)
+
+class _EngineRefinementPart10:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _param_child_delete_path(self, expr: Expr) -> tuple[object, ...] | None:
+        if isinstance(expr, FieldAccess):
+            root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(expr)
+            if root is not None and container_path and index_param_name is not None and field_path:
+                index_marker = self._param_child_delete_index_marker(index_param_name)
+                if index_marker is not None:
+                    return ("field_index_field", root.name, container_path, index_marker, field_path)
+            root, container_path, index_value, field_path = self._field_index_field_access_path(expr)
+            if root is not None and container_path and field_path:
+                return ("field_index_field", root.name, container_path, index_value, field_path)
+            root, index_param_name, field_path = self._index_param_field_access_path(expr)
+            if root is not None and index_param_name is not None and field_path:
+                index_marker = self._param_child_delete_index_marker(index_param_name)
+                if index_marker is not None:
+                    return ("index_field", root.name, index_marker, field_path)
+            root, index_value, field_path = self._index_field_access_path(expr)
+            if root is not None and field_path:
+                return ("index_field", root.name, index_value, field_path)
+            root, field_path = self._field_access_path(expr)
+            if root is not None and field_path:
+                return ("field", root.name, field_path)
+            return None
+        if isinstance(expr, IndexAccess):
+            if isinstance(expr.receiver, Name) and isinstance(expr.index, Name):
+                index_marker = self._param_child_delete_index_marker(expr.index.name)
+                if index_marker is not None:
+                    return ("index", expr.receiver.name, index_marker)
+            if isinstance(expr.receiver, Name) and isinstance(expr.index, Literal):
+                return ("index", expr.receiver.name, expr.index.value)
+            if isinstance(expr.index, Name):
+                root, field_path = self._field_access_path(expr.receiver)
+                index_marker = self._param_child_delete_index_marker(expr.index.name)
+                if root is not None and field_path and index_marker is not None:
+                    return ("field_index", root.name, field_path, index_marker)
+            if isinstance(expr.index, Literal):
+                root, field_path = self._field_access_path(expr.receiver)
+                if root is not None and field_path:
+                    return ("field_index", root.name, field_path, expr.index.value)
+        return None
+
+    def _record_stop_iteration_raise(self) -> None:
+        if self._effect_stack:
+            self._effect_stack[-1].record_stop_iteration()
+
+    def _escape_value(
+        self,
+        value: AbstractValue,
+        env: TypeEnv,
+        *,
+        visited_callables: frozenset[str] = frozenset(),
+        visited_values: frozenset[int] = frozenset(),
+    ) -> TypeEnv:
+        value_id = id(value)
+        if value_id in visited_values:
+            return env
+        next_values = frozenset((*visited_values, value_id))
+        current = env.escape_value(value)
+        for _, child_value in env.static_child_values(value):
+            current = self._escape_value(
+                child_value,
+                current,
+                visited_callables=visited_callables,
+                visited_values=next_values,
+            )
+        for target in sorted(value.ref_targets):
+            binding = current.lookup(target)
+            if binding is None or not binding.initialized or binding.deleted:
+                continue
+            current = self._escape_value(
+                binding.value,
+                current,
+                visited_callables=visited_callables,
+                visited_values=next_values,
+            )
+        for callable_id in sorted(value.callable_ids - visited_callables):
+            lambda_def = self._lambda_defs.get(callable_id)
+            if lambda_def is None:
+                continue
+            _, captured_env = lambda_def
+            next_visited = frozenset((*visited_callables, callable_id))
+            for capture_name in sorted(self._lambda_captures.get(callable_id, frozenset())):
+                binding = captured_env.lookup(capture_name)
+                if binding is None:
+                    continue
+                if not binding.initialized or binding.deleted:
+                    continue
+                current = self._escape_value(
+                    binding.value,
+                    current,
+                    visited_callables=next_visited,
+                    visited_values=next_values,
+                )
+        return current
+
+    def _infer_binop(
+        self,
+        op: str,
+        left: AbstractValue,
+        right: AbstractValue,
+        *,
+        site_key: str | None = None,
+    ) -> AbstractValue:
+        if op in {"is", "is not"}:
+            return self._infer_identity_op(op, left, right)
+        if op in {"in", "not in"}:
+            return self._infer_membership_op(op, left, right)
+        if op == "+":
+            tuple_concat = self._infer_tuple_concat_op(left, right)
+            if tuple_concat is not None:
+                return tuple_concat
+            list_concat = self._infer_list_concat_op(left, right, site_key=site_key)
+            if list_concat is not None:
+                return list_concat
+        if left.type_set.is_top or right.type_set.is_top:
+            return AbstractValue.unknown(origin=f"binop {op}")
+        result = AbstractValue.bottom()
+        invalid: list[tuple[str, str]] = []
+        for left_type in left.type_set.members:
+            for expanded_left_type in self._binop_candidate_types(left_type):
+                for right_type in right.type_set.members:
+                    for expanded_right_type in self._binop_candidate_types(right_type):
+                        resolved = self._binop_result_type(op, expanded_left_type, expanded_right_type)
+                        if resolved is not None:
+                            const_value = self._static_binop_const(op, left, expanded_left_type, right, expanded_right_type, resolved)
+                            pointer_arithmetic = self._ref_pointer_arithmetic_value(
+                                op,
+                                left,
+                                expanded_left_type,
+                                right,
+                                expanded_right_type,
+                                resolved,
+                            )
+                            if pointer_arithmetic is not None:
+                                result = result.join(pointer_arithmetic, max_members=self.max_variant_members)
+                                continue
+                            result = result.join(
+                                AbstractValue.of_type(resolved, const_value=const_value, origin=f"binop {op}"),
+                                max_members=self.max_variant_members,
+                            )
+                            continue
+                        overloaded = self._infer_class_binop_overload(op, left, expanded_left_type, right, expanded_right_type)
+                        if overloaded is None:
+                            overloaded = self._infer_class_reflected_binop_overload(
+                                op,
+                                left,
+                                expanded_left_type,
+                                right,
+                                expanded_right_type,
+                            )
+                        if overloaded is None:
+                            invalid.append((expanded_left_type, expanded_right_type))
+                        else:
+                            result = result.join(overloaded, max_members=self.max_variant_members)
+        if invalid:
+            pairs = ", ".join(f"{l} {op} {r}" for l, r in invalid)
+            raise TypeFlowError(f"operator '{op}' is not valid for possible type pair(s): {pairs}")
+        if op in {"==", "!="}:
+            compared = self._static_equality_result(left, None, right, None)
+            if compared is not UNKNOWN_CONST:
+                return AbstractValue.of_type("bool", const_value=compared if op == "==" else not compared, origin=f"binop {op}")
+        return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _ref_pointer_arithmetic_value(
+        self,
+        op: str,
+        left: AbstractValue,
+        left_type: TypeKey,
+        right: AbstractValue,
+        right_type: TypeKey,
+        resolved: str,
+    ) -> AbstractValue | None:
+        resolved_type = parse_type(resolved)
+        if (
+            op not in {"+", "-"}
+            or resolved_type.kind != TypeKind.REF
+            or left_type.kind != TypeKind.REF
+            or right_type != parse_type("int64")
+        ):
+            return None
+        return AbstractValue.of_type(
+            resolved,
+            object_ids=left.object_ids,
+            contained_object_ids=left.contained_object_ids,
+            borrow_targets=left.borrow_targets,
+            local_ref_targets=left.local_ref_targets,
+            param_ref_targets=left.param_ref_targets,
+            origin=f"ref pointer {op}",
+        )
+
+    def _infer_identity_op(self, op: str, left: AbstractValue, right: AbstractValue) -> AbstractValue:
+        const_value = self._static_identity_result(left, right)
+        if const_value is not UNKNOWN_CONST and op == "is not":
+            const_value = not const_value
+        return AbstractValue.of_type("bool", const_value=const_value, origin=f"identity {op}")
+
+    def _static_identity_result(self, left: AbstractValue, right: AbstractValue) -> object:
+        if left.type_set.is_top or right.type_set.is_top:
+            return UNKNOWN_CONST
+        if left.type_set.is_bottom or right.type_set.is_bottom:
+            return UNKNOWN_CONST
+        none_type = parse_type("NoneType")
+        if left.type_set.is_singleton and right.type_set.is_singleton:
+            left_type = left.type_set.singleton
+            right_type = right.type_set.singleton
+            if left_type == none_type or right_type == none_type:
+                return left_type == right_type
+            if left_type is not None and right_type is not None and left_type.kind == TypeKind.TYPE_OBJECT and right_type.kind == TypeKind.TYPE_OBJECT:
+                return left_type == right_type
+        left_identity = self._static_reference_identity(left)
+        right_identity = self._static_reference_identity(right)
+        if left_identity is not None and right_identity is not None:
+            return left_identity == right_identity
+        if left.object_ids and right.object_ids and left.object_ids.isdisjoint(right.object_ids):
+            return False
+        return UNKNOWN_CONST
+
+    def _static_reference_identity(self, value: AbstractValue) -> tuple[str, object] | None:
+        if value.type_set.is_top or value.type_set.is_bottom:
+            return None
+        if not all(self._is_ref_like_type(member) for member in value.type_set.members):
+            return None
+        identities: set[tuple[str, object]] = set()
+        identities.update(("ref", target) for target in value.ref_targets)
+        identities.update(("param", target) for target in value.param_ref_targets)
+        identities.update(("lvalue", target) for target in value.lvalue_targets)
+        return next(iter(identities)) if len(identities) == 1 else None
+
+    def _infer_list_concat_op(
+        self,
+        left: AbstractValue,
+        right: AbstractValue,
+        *,
+        site_key: str | None = None,
+    ) -> AbstractValue | None:
+        if left.type_set.is_top or right.type_set.is_top:
+            return None
+        if left.type_set.is_bottom or right.type_set.is_bottom:
+            return None
+        element_set = TypeSet.bottom()
+        saw_pair = False
+        for left_type in left.type_set.members:
+            for expanded_left_type in self._binop_candidate_types(left_type):
+                for right_type in right.type_set.members:
+                    for expanded_right_type in self._binop_candidate_types(right_type):
+                        if expanded_left_type.kind != TypeKind.LIST or expanded_right_type.kind != TypeKind.LIST:
+                            return None
+                        if not expanded_left_type.args or not expanded_right_type.args:
+                            return None
+                        saw_pair = True
+                        element_set = element_set.join(TypeSet.of(expanded_left_type.args[0]), max_members=self.max_variant_members)
+                        element_set = element_set.join(TypeSet.of(expanded_right_type.args[0]), max_members=self.max_variant_members)
+        if not saw_pair:
+            return None
+        element_storage = "unknown" if element_set.is_bottom or element_set.is_top else element_set.to_storage_type()
+        left_entries = self._static_list_entries(left)
+        right_entries = self._static_list_entries(right)
+        entries = None if left_entries is None or right_entries is None else (*left_entries, *right_entries)
+        if site_key is None:
+            object_id = f"list_concat{self._next_container_site}"
+            self._next_container_site += 1
+        else:
+            object_id = f"list_concat:{site_key}"
+        return AbstractValue.of_type(
+            f"list[{element_storage}]",
+            object_ids=(object_id,),
+            local_ref_targets=self._values_local_ref_targets(entries if entries is not None else (left, right)),
+            contained_object_ids=self._values_contained_object_ids(entries if entries is not None else (left, right)),
+            const_value=entries if entries is not None else UNKNOWN_CONST,
+            origin="list concat",
+        )
+
+    def _infer_tuple_concat_op(self, left: AbstractValue, right: AbstractValue) -> AbstractValue | None:
+        if left.type_set.is_top or right.type_set.is_top:
+            return None
+        if left.type_set.is_bottom or right.type_set.is_bottom:
+            return None
+        result_set = TypeSet.bottom()
+        saw_pair = False
+        for left_type in left.type_set.members:
+            for expanded_left_type in self._binop_candidate_types(left_type):
+                for right_type in right.type_set.members:
+                    for expanded_right_type in self._binop_candidate_types(right_type):
+                        if expanded_left_type.kind != TypeKind.TUPLE or expanded_right_type.kind != TypeKind.TUPLE:
+                            return None
+                        saw_pair = True
+                        result_set = result_set.join(
+                            TypeSet.of(TypeKey(TypeKind.TUPLE, args=(*expanded_left_type.args, *expanded_right_type.args))),
+                            max_members=self.max_variant_members,
+                        )
+        if not saw_pair:
+            return None
+        left_entries = self._static_tuple_search_entries_for_value(left)
+        right_entries = self._static_tuple_search_entries_for_value(right)
+        entries = None if left_entries is None or right_entries is None else (*left_entries, *right_entries)
+        value = AbstractValue.from_type_set(
+            result_set,
+            local_ref_targets=self._values_local_ref_targets(entries if entries is not None else (left, right)),
+            contained_object_ids=self._values_contained_object_ids(entries if entries is not None else (left, right)),
+            origin="tuple concat",
+        )
+        return replace(value, const_value=self._tuple_const_from_values(entries) if entries is not None else UNKNOWN_CONST)
+
+    def _static_tuple_search_entries_for_value(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+        if not value.type_set.is_singleton:
+            return None
+        typ = value.type_set.singleton
+        if typ is None or typ.kind != TypeKind.TUPLE:
+            return None
+        return self._static_tuple_search_entries(value, typ)
+
+    def _binop_candidate_types(self, typ: TypeKey) -> tuple[TypeKey, ...]:
+        if typ.kind == TypeKind.VARIANT:
+            return typ.args
+        return (typ,)

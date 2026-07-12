@@ -1,0 +1,368 @@
+"""EngineBuiltins 职责的第 4 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Expr,
+    Literal,
+    SliceExpr,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    _DYNAMIC_SLICE_BOUND,
+    _WIDENED_ALLOC_GENERATION,
+    parse_type,
+    type_members_from_storage_type,
+)
+
+class _EngineBuiltinsPart04:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _infer_alloc_call(self, args: list[AbstractValue], env: TypeEnv, *, call_site: str | None = None) -> AbstractValue:
+        if len(args) != 2:
+            raise TypeFlowError("alloc(...) expects type object and count")
+        type_arg, count = args
+        if not self._type_set_assignable_to(count.type_set, "int64"):
+            raise TypeFlowError(f"alloc(...) expects int64 count, got {count.type_set.to_storage_type()}")
+        if type_arg.type_set.is_top:
+            return AbstractValue.unknown(origin="alloc")
+        result = AbstractValue.bottom()
+        invalid: list[TypeKey] = []
+        for member in type_arg.type_set.members:
+            if member.kind != TypeKind.TYPE_OBJECT or not member.args:
+                invalid.append(member)
+                continue
+            object_ids: tuple[str, ...] = ()
+            if call_site is not None:
+                site_key = self._alloc_site_key(call_site, str(member.args[0]))
+                object_id = self._alloc_object_id(site_key, env.allocation_generation(site_key))
+                object_ids = (object_id,)
+            result = result.join(
+                AbstractValue.of_type(f"ref[{member.args[0]}]", object_ids=object_ids, origin="alloc"),
+                max_members=self.max_variant_members,
+            )
+        if invalid:
+            raise TypeFlowError(f"alloc(...) expects type object, got {', '.join(str(item) for item in sorted(invalid))}")
+        return result
+
+    def _advance_alloc_generations_for_call(
+        self,
+        name: str,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+    ) -> TypeEnv:
+        if name != "alloc" or call_site is None or len(args) != 2 or not env.reachable:
+            return env
+        type_arg, _ = args
+        if type_arg.type_set.is_top:
+            return env
+        current = env
+        for member in type_arg.type_set.members:
+            if member.kind != TypeKind.TYPE_OBJECT or not member.args:
+                continue
+            site_key = self._alloc_site_key(call_site, str(member.args[0]))
+            current_generation = current.allocation_generation(site_key)
+            if current_generation >= _WIDENED_ALLOC_GENERATION:
+                continue
+            current = current.with_allocation_generation(site_key, current_generation + 1)
+        return current
+
+    def _alloc_site_key(self, call_site: str, storage_type: str) -> tuple[str, str, str]:
+        return ("alloc", call_site, storage_type)
+
+    def _alloc_object_id(self, site_key: object, generation: int) -> str:
+        base_id = self._allocation_sites.get(site_key)
+        if base_id is None:
+            base_id = f"alloc{self._next_allocation_site}"
+            self._next_allocation_site += 1
+            self._allocation_sites[site_key] = base_id
+        if generation >= _WIDENED_ALLOC_GENERATION:
+            return f"{base_id}@*"
+        if generation <= 0:
+            return base_id
+        return f"{base_id}@{generation}"
+
+    def _infer_dealloc_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) != 1:
+            raise TypeFlowError("dealloc(...) expects 1 argument")
+        value = args[0]
+        if value.type_set.is_top:
+            return AbstractValue.of_type("NoneType", origin="dealloc")
+        invalid = [
+            member
+            for member in value.type_set.members
+            if not (
+                (member.kind == TypeKind.REF and member.args)
+                or member.kind == TypeKind.UREF
+            )
+        ]
+        if invalid:
+            raise TypeFlowError(f"dealloc(...) expects ref or uref, got {', '.join(str(item) for item in sorted(invalid))}")
+        return AbstractValue.of_type("NoneType", origin="dealloc")
+
+    def _infer_slice_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) not in {1, 2, 3}:
+            raise TypeFlowError("slice(...) expects 1 to 3 arguments")
+        for index, arg in enumerate(args):
+            self._check_slice_call_argument(arg, f"slice(...) argument {index + 1}")
+        const_value: object = UNKNOWN_CONST
+        parts = [None, None, None]
+        if len(args) == 1:
+            parts[1] = self._slice_call_const_expr(args[0])
+        else:
+            parts[0] = self._slice_call_const_expr(args[0])
+            parts[1] = self._slice_call_const_expr(args[1])
+            if len(args) == 3:
+                parts[2] = self._slice_call_const_expr(args[2])
+        if all(part is not _DYNAMIC_SLICE_BOUND for part in parts):
+            const_value = SliceExpr(parts[0], parts[1], parts[2])
+        return AbstractValue.of_type("slice", const_value=const_value, origin="slice")
+
+    def _check_slice_call_argument(self, arg: AbstractValue, context: str) -> None:
+        if arg.type_set.is_top:
+            return
+        allowed = TypeSet.of("int64", "NoneType")
+        if not arg.type_set.is_subset_of(allowed):
+            raise TypeFlowError(f"{context} expects int64 or NoneType, got {arg.type_set.to_storage_type()}")
+
+    def _slice_call_const_expr(self, arg: AbstractValue) -> Expr | None | object:
+        if isinstance(arg.const_value, int):
+            return Literal(arg.const_value)
+        if arg.const_value is None:
+            return None
+        return _DYNAMIC_SLICE_BOUND
+
+    def _tuple_index_local_ref_targets(
+        self,
+        receiver: AbstractValue,
+        element_types: tuple[TypeKey, ...],
+    ) -> frozenset[str]:
+        if not receiver.local_ref_targets:
+            return frozenset()
+        if any(self._type_may_carry_local_ref_target(element_type) for element_type in element_types):
+            return receiver.local_ref_targets
+        return frozenset()
+
+    def _tuple_index_contained_object_ids(
+        self,
+        receiver: AbstractValue,
+        element_types: tuple[TypeKey, ...],
+    ) -> frozenset[str]:
+        contained = receiver.object_ids | receiver.contained_object_ids
+        if not contained:
+            return frozenset()
+        if any(self._type_may_carry_local_ref_target(element_type) for element_type in element_types):
+            return contained
+        return frozenset()
+
+    def _explicit_iterator_protocol_value(self, value: AbstractValue) -> AbstractValue | None:
+        if value.type_set.is_top:
+            return None
+        result = AbstractValue.bottom()
+        matched = False
+        for typ in value.type_set.members:
+            if self._is_builtin_iterable_type(typ):
+                return None
+            iterator = self._iterator_protocol_iter_value(value, typ)
+            if iterator is None:
+                return None
+            matched = True
+            result = result.join(iterator, max_members=self.max_variant_members)
+        return result if matched else None
+
+    def _is_builtin_iterable_type(self, typ: TypeKey) -> bool:
+        if self._is_ref_like_type(typ):
+            inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
+            return all(self._is_builtin_iterable_type(inner) for inner in inner_types.members)
+        return typ == parse_type("str") or typ == parse_type("range") or typ.kind in {
+            TypeKind.LIST,
+            TypeKind.ILIST,
+            TypeKind.SET,
+            TypeKind.ARRAY,
+            TypeKind.ITER,
+            TypeKind.DICT_KEYS,
+            TypeKind.DICT_VALUES,
+            TypeKind.DICT_ITEMS,
+            TypeKind.DICT,
+            TypeKind.TUPLE,
+        }
+
+    def _infer_call_named(
+        self,
+        name: str,
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        positional_exprs: tuple[Expr, ...] | None = None,
+        kwarg_exprs: tuple[tuple[str, Expr], ...] = (),
+        call_site: str | None = None,
+    ) -> AbstractValue:
+        lookup_name = self._resolve_function_lookup(name)
+        if lookup_name is not None:
+            self._check_function_visible(lookup_name)
+            return self._infer_user_call_named(lookup_name, args, kwargs, env, positional_exprs, kwarg_exprs, call_site=call_site)
+        type_object = self._type_object_call_target(name, env)
+        if type_object is not None:
+            return self._infer_type_object_call_named(
+                name,
+                type_object,
+                args,
+                kwargs,
+                env,
+                positional_exprs,
+                kwarg_exprs,
+                call_site=call_site,
+            )
+        builtin_args = self._normalize_builtin_call_kwargs(name, args, kwargs) if kwargs else None
+        if builtin_args is not None:
+            builtin_exprs = self._normalize_builtin_call_expr_kwargs(
+                name,
+                positional_exprs or (),
+                kwarg_exprs,
+            )
+            return self._infer_call_named(
+                name,
+                builtin_args,
+                (),
+                env,
+                tuple(builtin_exprs) if builtin_exprs is not None else None,
+                (),
+                call_site=call_site,
+            )
+        if not kwargs:
+            if name == "type":
+                if len(args) != 1:
+                    raise TypeFlowError("type(...) expects 1 argument")
+                return self._type_of_value(args[0], env)
+            if name == "hasattr":
+                if len(args) != 2:
+                    raise TypeFlowError("hasattr(...) expects value and attribute name")
+                attr_name = args[1].const_value
+                if not isinstance(attr_name, str):
+                    raise TypeFlowError("hasattr(...) expects a statically known string attribute name")
+                return self._has_attr_value(args[0], attr_name)
+            if name == "isinstance":
+                return self._infer_isinstance_call(args, env)
+            if name == "issubclass":
+                return self._infer_issubclass_call(args)
+            if name == "callable":
+                return self._infer_callable_builtin_call(args)
+            if name == "hash":
+                return self._infer_hash_call(args, env)
+            if name in {"repr", "ascii"}:
+                return self._infer_repr_call(name, args)
+            if name == "len" and len(args) == 1:
+                return self._infer_call(name, [self._read_ref_like_value(args[0], env)], env, call_site=call_site)
+            if name == "map":
+                return self._infer_map_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
+            if name == "filter":
+                return self._infer_filter_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
+            return self._infer_call(name, args, env, call_site=call_site)
+        if self.policy.unknown_external_calls == "allow":
+            return AbstractValue.unknown(origin=f"external call {name}")
+        raise TypeFlowError(f"call target '{name}' does not accept keyword arguments")
+
+    def _builtin_call_keyword_signature(self, name: str) -> tuple[tuple[str, ...], int] | None:
+        if self._direct_primitive_constructor_type(name) is not None:
+            return ("value",), 0
+        if name in {"str", "bool", "list", "set", "tuple"}:
+            return ("value",), 0
+        if name == "dict":
+            return ("source",), 0
+        if name == "NoneType":
+            return (), 0
+        if name == "alloc":
+            return ("type", "count"), 2
+        if name == "dealloc":
+            return ("ptr",), 1
+        if name == "sorted":
+            return ("obj", "key", "reverse"), 1
+        if name in {"type", "callable", "hash", "len", "iter", "reversed", "all", "any", "abs", "ord", "chr", "repr", "ascii"}:
+            return ("obj",), 1
+        if name == "hasattr":
+            return ("obj", "name"), 2
+        if name == "isinstance":
+            return ("obj", "type"), 2
+        if name == "issubclass":
+            return ("cls", "type"), 2
+        if name == "enumerate":
+            return ("iterable", "start"), 1
+        if name == "next":
+            return ("iterator", "default"), 1
+        if name == "sum":
+            return ("iterable", "start"), 1
+        if name in {"min", "max"}:
+            return ("iterable", "key", "default"), 1
+        if name == "round":
+            return ("number", "ndigits"), 1
+        if name == "pow":
+            return ("base", "exp", "mod"), 2
+        if name == "divmod":
+            return ("x", "y"), 2
+        if name == "map":
+            return ("function", "iterable"), 2
+        if name == "filter":
+            return ("predicate", "iterable"), 2
+        return None
+
+    def _normalize_builtin_call_kwargs(
+        self,
+        name: str,
+        positional: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+    ) -> list[AbstractValue] | None:
+        if not kwargs:
+            return positional
+        if name in {"range", "slice"}:
+            return self._normalize_start_stop_step_call_kwargs(name, positional, kwargs)
+        if name == "dict":
+            return self._normalize_dict_constructor_call_kwargs(positional, kwargs)
+        if name == "sorted":
+            return self._normalize_sorted_call_kwargs(positional, kwargs)
+        if name == "zip":
+            return self._normalize_zip_call_kwargs(positional, kwargs)
+        if name == "print":
+            return self._normalize_print_call_kwargs(positional, kwargs)
+        if name in {"min", "max"}:
+            return self._normalize_min_max_call_kwargs(name, positional, kwargs)
+        signature = self._builtin_call_keyword_signature(name)
+        if signature is None:
+            return None
+        names, required_count = signature
+        kwargs = self._normalize_builtin_call_keyword_aliases(name, kwargs)
+        return self._normalize_keyword_argument_layout(name, names, required_count, positional, kwargs)
+
+    def _normalize_builtin_call_expr_kwargs(
+        self,
+        name: str,
+        positional: tuple[Expr, ...],
+        kwargs: tuple[tuple[str, Expr], ...],
+    ) -> list[Expr] | None:
+        if not kwargs:
+            return list(positional)
+        if name in {"range", "slice"}:
+            return self._normalize_start_stop_step_call_kwargs(name, list(positional), kwargs)
+        if name == "dict":
+            return self._normalize_dict_constructor_call_expr_kwargs(positional, kwargs)
+        if name == "sorted":
+            return self._normalize_sorted_call_expr_kwargs(positional, kwargs)
+        if name == "zip":
+            return self._normalize_zip_call_expr_kwargs(positional, kwargs)
+        if name == "print":
+            return self._normalize_print_call_expr_kwargs(positional, kwargs)
+        if name in {"min", "max"}:
+            return self._normalize_min_max_call_expr_kwargs(name, positional, kwargs)
+        signature = self._builtin_call_keyword_signature(name)
+        if signature is None:
+            return None
+        names, required_count = signature
+        kwargs = self._normalize_builtin_call_keyword_aliases(name, kwargs)
+        return self._normalize_keyword_argument_layout(name, names, required_count, list(positional), kwargs)

@@ -1,0 +1,356 @@
+"""EngineTypes 职责的第 3 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    ClassDef,
+    EffectSet,
+    FunctionDef,
+    TypeFlowError,
+)
+
+class _EngineTypesPart03:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _soft_interface_method_signature_compatible(
+        self,
+        class_def: ClassDef,
+        interface_class: ClassDef,
+        interface_name: str,
+        requirement: FunctionDef,
+        implementation: FunctionDef,
+    ) -> bool:
+        interface_self_types = {interface_class.name, self._qualified_class_name(interface_class), self._interface_constraint(interface_name)[0]}
+        for index, (required_param, implemented_param) in enumerate(zip(requirement.params, implementation.params)):
+            required_annotation = self._resolve_annotation(
+                self._substitute_soft_interface_annotation(
+                    required_param.annotation,
+                    interface_class,
+                    class_def,
+                    interface_name,
+                )
+            )
+            implemented_annotation = self._resolve_annotation(implemented_param.annotation)
+            if required_annotation is None or implemented_annotation is None:
+                continue
+            if index == 0 and required_annotation in interface_self_types and self._class_name_matches(class_def, implemented_annotation):
+                continue
+            if not self._annotation_assignable_to(required_annotation, implemented_annotation):
+                return False
+        required_return = self._resolve_annotation(
+            self._substitute_soft_interface_annotation(
+                requirement.return_annotation,
+                interface_class,
+                class_def,
+                interface_name,
+            )
+        )
+        implemented_return = self._resolve_annotation(implementation.return_annotation)
+        if required_return is not None and (implemented_return is None or not self._annotation_assignable_to(implemented_return, required_return)):
+            return False
+        required_effects = requirement.declared_effects or EffectSet.empty()
+        implemented_effects = implementation.declared_effects
+        if implemented_effects is None:
+            implemented_effects = self._infer_method_effects(class_def, interface_name, implementation)
+        return self._effect_subset(implemented_effects, required_effects)
+
+    def _interface_constraint(self, interface_name: str) -> tuple[str, dict[str, str]]:
+        if "[" not in interface_name or not interface_name.endswith("]"):
+            return interface_name, {}
+        base, raw_bindings = interface_name.split("[", 1)
+        bindings: dict[str, str] = {}
+        for item in self._split_constraint_items(raw_bindings[:-1]):
+            if not item:
+                continue
+            if "=" not in item:
+                return interface_name, {}
+            name, value = item.split("=", 1)
+            bindings[name.strip()] = self._resolve_annotation(value.strip()) or value.strip()
+        return base.strip(), bindings
+
+    def _split_constraint_items(self, text: str) -> tuple[str, ...]:
+        parts: list[str] = []
+        depth = 0
+        start = 0
+        for index, ch in enumerate(text):
+            if ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+            elif ch == "," and depth == 0:
+                parts.append(text[start:index].strip())
+                start = index + 1
+        tail = text[start:].strip()
+        if tail:
+            parts.append(tail)
+        return tuple(parts)
+
+    def _class_type_param_bindings_for_surface(
+        self,
+        class_def: ClassDef,
+        class_name: str | None,
+    ) -> dict[str, str]:
+        if not class_def.type_params:
+            return {}
+        if class_name is not None:
+            canonical = self._canonical_class_value_name(class_name, class_def)
+            bindings = self._class_type_arg_bindings(canonical, class_def)
+            if bindings:
+                return bindings
+        return {name: name for name in class_def.type_params}
+
+    def _substitute_class_type_annotation(
+        self,
+        annotation: str | None,
+        class_bindings: dict[str, str],
+    ) -> str | None:
+        if annotation is None:
+            return None
+        if class_bindings:
+            substituted = self._substitute_annotation(annotation, class_bindings) or annotation
+        else:
+            substituted = annotation
+        return self._resolve_annotation(substituted) or substituted
+
+    def _class_associated_bindings_for_interface(
+        self,
+        class_def: ClassDef,
+        interface_name: str,
+        *,
+        class_name: str | None = None,
+    ) -> dict[str, str]:
+        bindings: dict[str, str] = {}
+        for name, annotation in self._interface_associated_types(interface_name).items():
+            if annotation is not None:
+                bindings[name] = self._resolve_annotation(annotation) or annotation
+        for current, class_bindings in self._class_associated_binding_layers(class_def, class_name=class_name):
+            for implemented in current.implements:
+                implemented_name, implemented_bindings = self._interface_constraint(implemented)
+                if self._interface_satisfies(implemented_name, interface_name, actual_module=current.module):
+                    bindings.update(
+                        {
+                            name: self._substitute_class_type_annotation(annotation, class_bindings) or annotation
+                            for name, annotation in implemented_bindings.items()
+                        }
+                    )
+            if current.associated_types:
+                bindings.update(
+                    {
+                        name: self._substitute_class_type_annotation(annotation, class_bindings) or annotation
+                        for name, annotation in current.associated_types.items()
+                    }
+                )
+        return bindings
+
+    def _class_associated_binding_layers(
+        self,
+        class_def: ClassDef,
+        *,
+        class_name: str | None = None,
+        stack: tuple[str, ...] = (),
+    ) -> tuple[tuple[ClassDef, dict[str, str]], ...]:
+        class_key = self._qualified_class_name(class_def)
+        if class_key in stack:
+            return ()
+        class_bindings = self._class_type_param_bindings_for_surface(class_def, class_name)
+        layers: list[tuple[ClassDef, dict[str, str]]] = []
+        for base_name in class_def.bases:
+            substituted_base = self._substitute_annotation(base_name, class_bindings) or base_name
+            base = self._lookup_class_by_name(substituted_base, module=class_def.module)
+            if base is None:
+                continue
+            layers.extend(
+                self._class_associated_binding_layers(
+                    base,
+                    class_name=substituted_base,
+                    stack=(*stack, class_key),
+                )
+            )
+        layers.append((class_def, class_bindings))
+        return tuple(layers)
+
+    def _substitute_associated_annotation(
+        self,
+        annotation: str | None,
+        interface_name: str,
+        class_def: ClassDef,
+        *,
+        class_name: str | None = None,
+    ) -> str | None:
+        if annotation is None:
+            return None
+        base_name, _ = self._interface_constraint(interface_name)
+        bindings = self._class_associated_bindings_for_interface(
+            class_def,
+            base_name,
+            class_name=class_name,
+        )
+        result = annotation
+        interface_refs: set[str] = {base_name}
+        for interface in self._interface_mro(base_name):
+            interface_refs.add(interface.name)
+            interface_refs.add(self._qualified_interface_name(interface))
+        interface_names = sorted(interface_refs, key=len, reverse=True)
+        for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
+            for interface_ref in interface_names:
+                result = result.replace(f"{interface_ref}.{name}", value)
+            result = result.replace(f"Self.{name}", value)
+        return result
+
+    def _validate_interface_implementations(self) -> None:
+        for class_def in self._class_defs():
+            for interface_name in class_def.implements:
+                base_name, _ = self._interface_constraint(interface_name)
+                interface = self._lookup_interface_by_name(base_name, module=class_def.module)
+                if interface is None:
+                    raise TypeFlowError(f"class '{class_def.name}' implements unknown interface '{interface_name}'")
+                resolved_interface_name = self._qualified_interface_name(interface)
+                self._validate_interface_constraint_keys(interface_name, module=class_def.module)
+                associated_types = self._interface_associated_types(resolved_interface_name)
+                if associated_types:
+                    bindings = self._class_associated_bindings_for_interface(class_def, resolved_interface_name)
+                    missing = [
+                        name
+                        for name, default in associated_types.items()
+                        if default is None and name not in bindings
+                    ]
+                    if missing:
+                        raise TypeFlowError(
+                            f"class '{class_def.name}' is missing associated type binding(s) for interface '{base_name}': {', '.join(missing)}"
+                        )
+                for requirement in self._interface_methods(resolved_interface_name):
+                    implementation = self._lookup_method(class_def, requirement.name)
+                    if implementation is None:
+                        raise TypeFlowError(
+                            f"class '{class_def.name}' does not implement method '{requirement.name}' from interface '{interface_name}'"
+                        )
+                    if not self._signature_accepts_all_required_arities(implementation.params, requirement.params):
+                        raise TypeFlowError(
+                            f"class '{class_def.name}' method '{requirement.name}' has incompatible arity for interface '{interface_name}'"
+                        )
+                    self._validate_interface_method_signature(class_def, resolved_interface_name, requirement, implementation)
+
+    def _validate_interface_method_signature(
+        self,
+        class_def: ClassDef,
+        interface_name: str,
+        requirement: FunctionDef,
+        implementation: FunctionDef,
+        *,
+        class_name: str | None = None,
+    ) -> None:
+        base_interface_name, _ = self._interface_constraint(interface_name)
+        class_bindings = self._class_type_param_bindings_for_surface(class_def, class_name)
+        for index, (required_param, implemented_param) in enumerate(zip(requirement.params, implementation.params)):
+            required_annotation = self._resolve_annotation(
+                self._substitute_associated_annotation(
+                    required_param.annotation,
+                    interface_name,
+                    class_def,
+                    class_name=class_name,
+                )
+            )
+            implemented_annotation = self._resolve_annotation(
+                self._substitute_class_type_annotation(implemented_param.annotation, class_bindings)
+            )
+            if required_annotation is None or implemented_annotation is None:
+                continue
+            interface_self_types = {
+                name
+                for interface in self._interface_mro(base_interface_name)
+                for name in (interface.name, self._qualified_interface_name(interface))
+            }
+            if index == 0 and required_annotation in interface_self_types and self._class_name_matches(class_def, implemented_annotation):
+                continue
+            if not self._annotation_assignable_to(required_annotation, implemented_annotation):
+                raise TypeFlowError(
+                    f"class '{class_def.name}' method '{requirement.name}' parameter '{implemented_param.name}' is incompatible with interface '{interface_name}'"
+                )
+        required_return = self._resolve_annotation(
+            self._substitute_associated_annotation(
+                requirement.return_annotation,
+                interface_name,
+                class_def,
+                class_name=class_name,
+            )
+        )
+        implemented_return = self._resolve_annotation(
+            self._substitute_class_type_annotation(implementation.return_annotation, class_bindings)
+        )
+        if required_return is None:
+            self._validate_interface_method_effects(class_def, interface_name, requirement, implementation)
+            return
+        if implemented_return is None or not self._annotation_assignable_to(implemented_return, required_return):
+            raise TypeFlowError(
+                f"class '{class_def.name}' method '{requirement.name}' return type is incompatible with interface '{interface_name}'"
+            )
+        self._validate_interface_method_effects(class_def, interface_name, requirement, implementation)
+
+    def _validate_interface_method_effects(
+        self,
+        class_def: ClassDef,
+        interface_name: str,
+        requirement: FunctionDef,
+        implementation: FunctionDef,
+    ) -> None:
+        required_effects = requirement.declared_effects or EffectSet.empty()
+        implemented_effects = implementation.declared_effects
+        if implemented_effects is None:
+            implemented_effects = self._infer_method_effects(class_def, interface_name, implementation)
+        if not self._effect_subset(implemented_effects, required_effects):
+            raise TypeFlowError(
+                f"class '{class_def.name}' method '{requirement.name}' effects are incompatible with interface '{interface_name}'"
+            )
+
+    def _infer_method_effects(self, class_def: ClassDef, interface_name: str, method: FunctionDef) -> EffectSet:
+        receiver = AbstractValue.of_type(
+            class_def.name,
+            object_ids=(f"effect:{class_def.name}:{method.name}:self",),
+            origin=f"effect receiver {class_def.name}",
+        )
+        args: list[AbstractValue] = []
+        for param in method.params[1:]:
+            annotation = self._substitute_interface_method_annotation(param.annotation, interface_name, class_def)
+            resolved = self._resolve_annotation(annotation) or annotation
+            if resolved is None or resolved == "unknown":
+                args.append(AbstractValue.unknown(origin=f"effect param {param.name}"))
+            else:
+                object_ids = (
+                    (f"effect:{class_def.name}:{method.name}:{param.name}",)
+                    if self._is_heap_annotation(resolved)
+                    else ()
+                )
+                args.append(
+                    AbstractValue.of_type(
+                        resolved,
+                        object_ids=object_ids,
+                        origin=f"effect param {param.name}",
+                    )
+                )
+        prepared = self._prepare_method_call(method, receiver, args, class_def=class_def)
+        if prepared is None:
+            return EffectSet.empty()
+        specialized, narrowed_receiver, narrowed_args = prepared
+        _ = self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_args)
+        call_args = [narrowed_receiver, *narrowed_args]
+        summary = self._summaries.get(self._method_key(class_def, specialized, call_args))
+        return summary.effects if summary is not None else EffectSet.empty()
+
+    def _substitute_interface_method_annotation(
+        self,
+        annotation: str | None,
+        interface_name: str,
+        class_def: ClassDef,
+    ) -> str | None:
+        if annotation is None:
+            return None
+        base_name, _ = self._interface_constraint(interface_name)
+        if self._lookup_interface_by_name(base_name, module=class_def.module) is not None:
+            return self._substitute_associated_annotation(annotation, interface_name, class_def)
+        soft_interface = self._lookup_soft_interface_class_by_name(base_name, module=class_def.module)
+        if soft_interface is not None:
+            return self._substitute_soft_interface_annotation(annotation, soft_interface, class_def, interface_name)
+        return annotation

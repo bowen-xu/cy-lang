@@ -1,0 +1,165 @@
+"""EngineControl 职责的第 7 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    Expr,
+    IsInstance,
+    MatchPattern,
+    TypeEnv,
+    TypeFlowError,
+    TypeIs,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    parse_type,
+)
+
+class _EngineControlPart07:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _match_pattern_subject_expected_annotation(self, pattern: MatchPattern, env: TypeEnv) -> str | None:
+        if pattern.kind == "wildcard":
+            return "unknown"
+        if pattern.kind == "type":
+            return self._resolve_annotation(pattern.type_name) if pattern.type_name is not None else None
+        if pattern.kind == "literal":
+            if pattern.literal is None:
+                return None
+            return self._literal_pattern_subject_expected_annotation(pattern.literal, env)
+        if pattern.kind == "tuple":
+            return self._tuple_pattern_subject_expected_annotation(pattern.elements, env)
+        if pattern.kind == "class":
+            return self._class_pattern_subject_expected_annotation(pattern)
+        return None
+
+    def _class_pattern_subject_expected_annotation(self, pattern: MatchPattern) -> str | None:
+        if pattern.kind != "class" or pattern.type_name is None:
+            return None
+        return self._resolve_annotation(pattern.type_name)
+
+    def _isinstance_subject_expected_annotation(self, expr: IsInstance) -> str | None:
+        try:
+            target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+            target = self._expand_target_type_set(target)
+        except (TypeFlowError, ValueError):
+            return None
+        return None if target.is_top or target.is_bottom else target.to_storage_type()
+
+    def _isinstance_subject_expected_annotation_from_expr(self, type_expr: Expr, env: TypeEnv) -> str | None:
+        type_value = self._static_expected_binding_value_for_expr(type_expr, env)
+        if type_value is None:
+            return None
+        try:
+            target = self._type_object_target_type_set(type_value, "isinstance", allow_container=True)
+        except TypeFlowError:
+            return None
+        if target is None or target.is_top or target.is_bottom:
+            return None
+        target = self._expand_target_type_set(target)
+        return None if target.is_top or target.is_bottom else target.to_storage_type()
+
+    def _issubclass_subject_expected_annotation_from_expr(self, type_expr: Expr, env: TypeEnv) -> str | None:
+        type_value = self._static_expected_binding_value_for_expr(type_expr, env)
+        if type_value is None:
+            return None
+        try:
+            target = self._type_object_target_type_set(type_value, "issubclass", allow_container=True)
+        except TypeFlowError:
+            return None
+        if target is None or target.is_top or target.is_bottom:
+            return None
+        type_objects = TypeSet.from_iterable(
+            TypeKey(TypeKind.TYPE_OBJECT, args=(member,))
+            for member in target.members
+        )
+        return None if type_objects.is_top or type_objects.is_bottom else type_objects.to_storage_type()
+
+    def _type_is_subject_expected_annotation(self, expr: TypeIs) -> str | None:
+        try:
+            target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+        except (TypeFlowError, ValueError):
+            return None
+        return None if target.is_top or target.is_bottom else target.to_storage_type()
+
+    def _expected_tuple_element_annotations(self, expected: str, arity: int) -> tuple[str, ...] | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+            candidates = expected_type.args
+        else:
+            candidates = (expected_type,)
+        if not candidates:
+            return None
+        tuple_candidates = [
+            candidate
+            for candidate in candidates
+            if candidate.kind == TypeKind.TUPLE and len(candidate.args) == arity
+        ]
+        if len(tuple_candidates) != len(candidates):
+            return None
+        return tuple(
+            TypeSet.from_iterable(candidate.args[index] for candidate in tuple_candidates).to_storage_type()
+            for index in range(arity)
+        )
+
+    def _expected_container_element_annotation(
+        self,
+        expected: str,
+        kinds: set[TypeKind],
+    ) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+            candidates = expected_type.args
+        else:
+            candidates = (expected_type,)
+        if not candidates:
+            return None
+        element_types = [
+            candidate.args[0]
+            for candidate in candidates
+            if candidate.kind in kinds and len(candidate.args) == 1
+        ]
+        if len(element_types) != len(candidates):
+            return None
+        return TypeSet.from_iterable(element_types).to_storage_type()
+
+    def _expected_dict_entry_annotations(self, expected: str) -> tuple[str, str] | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+            candidates = expected_type.args
+        else:
+            candidates = (expected_type,)
+        if not candidates:
+            return None
+        dict_candidates = [
+            candidate
+            for candidate in candidates
+            if candidate.kind == TypeKind.DICT and len(candidate.args) == 2
+        ]
+        if len(dict_candidates) != len(candidates):
+            return None
+        key_type = TypeSet.from_iterable(candidate.args[0] for candidate in dict_candidates).to_storage_type()
+        value_type = TypeSet.from_iterable(candidate.args[1] for candidate in dict_candidates).to_storage_type()
+        return key_type, value_type
+
+    def _deref_ref_expected_annotation(self, expected: str) -> str:
+        members = [f"ref[{expected}]", f"cref[{expected}]", f"uref[{expected}]"]
+        vref = f"vref[{expected}]"
+        try:
+            self._validate_vref_annotation(vref)
+        except TypeFlowError:
+            pass
+        else:
+            members.append(vref)
+        return f"variant[{', '.join(members)}]"

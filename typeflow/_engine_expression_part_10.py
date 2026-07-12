@@ -1,0 +1,368 @@
+"""EngineExpression 职责的第 10 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Call,
+    Deref,
+    DictLiteral,
+    Expr,
+    FieldAccess,
+    FunctionDef,
+    FunctionParam,
+    IndexAccess,
+    LazyIteratorEffect,
+    Literal,
+    Name,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    replace,
+    type_members_from_storage_type,
+)
+from typeflow._engine_helpers import (
+    _kwstar_value,
+)
+
+class _EngineExpressionPart10:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _function_param_expected_annotation(
+        self,
+        function: FunctionDef,
+        param: FunctionParam,
+        generic_bindings: dict[str, TypeSet] | None = None,
+    ) -> str | None:
+        if param.annotation is None:
+            return None
+        previous_module = self.current_module
+        if function.module is not None:
+            self.current_module = function.module
+        try:
+            annotation = param.annotation
+            if generic_bindings:
+                storage_bindings = {name: binding.to_storage_type() for name, binding in generic_bindings.items()}
+                annotation = self._substitute_annotation(annotation, storage_bindings) or annotation
+            return self._resolve_annotation(annotation)
+        finally:
+            self.current_module = previous_module
+
+    def _infer_call_kwarg_for_statement(
+        self,
+        name: str,
+        value_expr: Expr,
+        env: TypeEnv,
+        expected: str | None = None,
+    ) -> tuple[str, AbstractValue, Expr, TypeEnv]:
+        if self._is_potential_lvalue_expr(value_expr):
+            value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(value_expr, env)
+            stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
+            return name, value, stable_expr or value_expr, env
+        value, env = (
+            self._infer_expr_for_statement_with_expected(value_expr, env, expected)
+            if expected is not None
+            else self._infer_expr_for_statement(value_expr, env)
+        )
+        return name, value, value_expr, env
+
+    def _expand_star_arg(self, value: AbstractValue) -> list[AbstractValue]:
+        if value.type_set.is_top:
+            raise TypeFlowError("dynamic *args requires a statically known tuple/list value")
+        static_entries = self._static_star_arg_entries(value)
+        if static_entries is not None:
+            return [entry.with_type_set(entry.type_set, origin="*args") for entry in static_entries]
+        declared_tuple_members = self._declared_star_arg_tuple_members(value)
+        if declared_tuple_members is not None:
+            tuple_members = declared_tuple_members
+        else:
+            tuple_members = tuple(member for member in value.type_set.members if member.kind == TypeKind.TUPLE)
+            if len(tuple_members) != len(value.type_set.members):
+                dynamic_entries = self._dynamic_tuple_entries_from_sized_iterable(value)
+                if dynamic_entries is not None:
+                    return [entry.with_type_set(entry.type_set, origin="*args") for entry in dynamic_entries]
+                raise TypeFlowError(f"*args expects tuple value, got {value.type_set.to_storage_type()}")
+        arities = {len(member.args) for member in tuple_members}
+        if len(arities) != 1:
+            raise TypeFlowError("*args tuple arity must be statically known")
+        arity = next(iter(arities), 0)
+        args = [TypeSet.bottom() for _ in range(arity)]
+        for member in tuple_members:
+            for index, element_type in enumerate(member.args):
+                args[index] = args[index].join(
+                    TypeSet.from_iterable(type_members_from_storage_type(element_type)),
+                    max_members=self.max_variant_members,
+                )
+        return [AbstractValue.from_type_set(arg_set, storage_type=arg_set.to_storage_type(), origin="*args") for arg_set in args]
+
+    def _declared_star_arg_tuple_members(self, value: AbstractValue) -> tuple[TypeKey, ...] | None:
+        current_storage = value.type_set.to_storage_type() if not value.type_set.is_top and not value.type_set.is_bottom else None
+        if value.storage_type in {None, "unknown"} or value.storage_type == current_storage:
+            return None
+        members = type_members_from_storage_type(value.storage_type)
+        tuple_members = tuple(member for member in members if member.kind == TypeKind.TUPLE)
+        if len(tuple_members) != len(members):
+            raise TypeFlowError(f"*args expects tuple value, got {value.storage_type}")
+        return tuple_members
+
+    def _static_star_arg_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None:
+        if value.type_set.is_bottom or len(value.type_set.members) != 1:
+            return None
+        typ = next(iter(value.type_set.members))
+        if typ.kind == TypeKind.TUPLE:
+            entries = self._static_tuple_entries(value)
+            if entries is not None and self._static_entries_within_limit(entries):
+                return entries
+            runtime_const = self._tuple_runtime_const(value)
+            if isinstance(runtime_const, tuple) and len(runtime_const) == len(typ.args):
+                if len(runtime_const) > self.max_static_iter_entries:
+                    return None
+                return tuple(
+                    AbstractValue.of_type(str(arg_type), const_value=item, origin="*args")
+                    for arg_type, item in zip(typ.args, runtime_const, strict=True)
+                )
+            return None
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
+            entries = self._static_list_entries(value)
+            if entries is not None and self._static_entries_within_limit(entries):
+                return entries
+        return None
+
+    def _advance_static_next_iterator(
+        self,
+        expr: Call,
+        env: TypeEnv,
+        positional_exprs: tuple[Expr, ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+    ) -> TypeEnv:
+        if expr.name != "next":
+            return env
+        ordered_exprs = self._normalize_builtin_call_expr_kwargs("next", positional_exprs, kwarg_exprs)
+        if ordered_exprs is None or len(ordered_exprs) not in {1, 2}:
+            return env
+        iterator_expr = ordered_exprs[0]
+        if isinstance(iterator_expr, Name):
+            binding = env.lookup(iterator_expr.name)
+            if binding is None or not binding.initialized or binding.deleted or binding.moved:
+                return env
+            iterator_value = binding.value
+        elif isinstance(iterator_expr, (FieldAccess, IndexAccess, Deref)):
+            iterator_value = self.infer_expr(iterator_expr, env)
+        else:
+            return env
+        return self._advance_static_iterator_expr_by_one(iterator_expr, iterator_value, env)
+
+    def _exhaust_static_iterator_expr(
+        self,
+        iterator_expr: Expr,
+        iterator_value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if not self._is_saved_iterator_value(iterator_value):
+            return env
+        exhausted = replace(
+            iterator_value,
+            const_value=("iter_static", ()),
+            local_ref_targets=frozenset(),
+            contained_object_ids=frozenset(),
+            lazy_iterator_effects=(),
+        )
+        return self._assign_static_iterator_expr(iterator_expr, exhausted, env)
+
+    def _is_saved_iterator_value(self, iterator_value: AbstractValue) -> bool:
+        if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
+            return False
+        return all(member.kind == TypeKind.ITER for member in iterator_value.type_set.members)
+
+    def _advance_static_iterator_expr_by_one(
+        self,
+        iterator_expr: Expr,
+        iterator_value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if not self._can_rewrite_static_iterator_cursor(iterator_value):
+            return env
+        entries = self._static_iter_entries(iterator_value)
+        if entries is not None:
+            if not entries:
+                return env
+            remaining = entries[1:]
+            advanced = replace(
+                iterator_value,
+                const_value=("iter_static", remaining),
+                local_ref_targets=self._values_local_ref_targets(remaining),
+                contained_object_ids=self._values_contained_object_ids(remaining),
+                lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
+            )
+            return self._assign_static_iterator_expr(iterator_expr, advanced, env)
+        prefix_entries = self._static_iter_prefix_entries(iterator_value)
+        if prefix_entries is not None:
+            if not prefix_entries:
+                return env
+            remaining_prefix = prefix_entries[1:]
+            advanced = self._replace_iter_prefix_value(
+                iterator_value,
+                remaining_prefix,
+                lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
+            )
+            return self._assign_static_iterator_expr(iterator_expr, advanced, env)
+        length = self._static_iter_len_value(iterator_value)
+        if length is None or length <= 0:
+            return env
+        remaining_len = length - 1
+        advanced = replace(
+            iterator_value,
+            const_value=("iter_len", remaining_len),
+            local_ref_targets=frozenset(),
+            contained_object_ids=frozenset(),
+            lazy_iterator_effects=self._advance_lazy_iterator_effects(iterator_value.lazy_iterator_effects),
+        )
+        return self._assign_static_iterator_expr(iterator_expr, advanced, env)
+
+    def _can_rewrite_static_iterator_cursor(self, iterator_value: AbstractValue) -> bool:
+        if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
+            return False
+        if any(member.kind != TypeKind.ITER for member in iterator_value.type_set.members):
+            return False
+        return (
+            self._static_iter_entries(iterator_value) is not None
+            or self._static_iter_prefix_entries(iterator_value) is not None
+            or self._static_iter_len_value(iterator_value) is not None
+            or bool(iterator_value.lazy_iterator_effects)
+        )
+
+    def _assign_static_iterator_expr(
+        self,
+        iterator_expr: Expr,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if isinstance(iterator_expr, Name):
+            binding = env.lookup(iterator_expr.name)
+            if binding is None or not binding.initialized or binding.deleted or binding.moved:
+                return env
+            return env.assign(
+                iterator_expr.name,
+                value,
+                declared_type=binding.declared_type,
+                storage_type=binding.storage_type,
+                scope=binding.scope,
+            )
+        if isinstance(iterator_expr, FieldAccess):
+            return self._assign_field_value(iterator_expr.receiver, iterator_expr.field_name, value, env)
+        if isinstance(iterator_expr, Deref):
+            return self._assign_ref_value(iterator_expr.ref, value, env)
+        if isinstance(iterator_expr, IndexAccess):
+            return self._assign_index_value(iterator_expr.receiver, iterator_expr.index, value, env)
+        return env
+
+    def _can_assign_static_iterator_expr(self, iterator_expr: Expr) -> bool:
+        return isinstance(iterator_expr, (Name, FieldAccess, IndexAccess, Deref))
+
+    def _next_call_is_definitely_exhausted(
+        self,
+        expr: Call,
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+    ) -> bool:
+        if expr.name != "next":
+            return False
+        ordered_args = self._normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
+        if ordered_args is None or len(ordered_args) != 1:
+            return False
+        return self._static_iter_entries(ordered_args[0]) == () or self._static_iter_len_value(ordered_args[0]) == 0
+
+    def _advance_lazy_iterator_effects(
+        self,
+        effects: tuple[LazyIteratorEffect, ...],
+    ) -> tuple[LazyIteratorEffect, ...]:
+        advanced: list[LazyIteratorEffect] = []
+        for effect in effects:
+            updates: dict[str, object] = {}
+            if effect.arg_groups:
+                drop = len(effect.arg_group_batches[0]) if effect.arg_group_batches else 1
+                if not effect.arg_group_batches and effect.pending_arg_groups:
+                    drop = len(effect.pending_arg_groups)
+                updates["arg_groups"] = effect.arg_groups[drop:]
+            if effect.arg_group_batches:
+                updates["arg_group_batches"] = effect.arg_group_batches[1:]
+            elif effect.pending_arg_groups:
+                updates["pending_arg_groups"] = ()
+            advanced.append(replace(effect, **updates) if updates else effect)
+        return tuple(advanced)
+
+    def _infer_kwarg_unpacks(self, kwarg_unpacks: tuple[Expr, ...], env: TypeEnv) -> tuple[tuple[str, AbstractValue], ...]:
+        kwargs: list[tuple[str, AbstractValue]] = []
+        for kwarg_unpack in kwarg_unpacks:
+            kwargs.extend(self._expand_kwstar_arg(self.infer_expr(_kwstar_value(kwarg_unpack), env)))
+        return tuple(kwargs)
+
+    def _kwarg_unpack_exprs(self, kwarg_unpacks: tuple[Expr, ...], env: TypeEnv) -> tuple[tuple[str, Expr], ...]:
+        exprs: list[tuple[str, Expr]] = []
+        for kwarg_unpack in kwarg_unpacks:
+            source_expr = _kwstar_value(kwarg_unpack)
+            expanded = self._expand_kwstar_arg(self.infer_expr(source_expr, env))
+            literal_exprs = self._kwstar_literal_value_exprs(source_expr)
+            for name, _ in expanded:
+                exprs.append((name, literal_exprs.get(name, source_expr)))
+        return tuple(exprs)
+
+    def _infer_kwarg_unpack_for_statement(
+        self,
+        kwarg_unpack: Expr,
+        env: TypeEnv,
+        keyword_expected: dict[str, str | None] | None = None,
+    ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
+        source_expr = _kwstar_value(kwarg_unpack)
+        if isinstance(source_expr, DictLiteral):
+            return self._infer_static_kwarg_unpack_literal_for_statement(source_expr, env, keyword_expected)
+        value, env = self._infer_expr_for_statement(source_expr, env)
+        expanded = self._expand_kwstar_arg(value)
+        literal_exprs = self._kwstar_literal_value_exprs(source_expr)
+        return expanded, [(name, literal_exprs.get(name, source_expr)) for name, _ in expanded], env
+
+    def _infer_static_kwarg_unpack_literal_for_statement(
+        self,
+        source_expr: DictLiteral,
+        env: TypeEnv,
+        keyword_expected: dict[str, str | None] | None = None,
+    ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
+        current = env
+        entries: list[tuple[AbstractValue, AbstractValue]] = []
+        literal_exprs: dict[str, Expr] = {}
+        for key_expr, value_expr in source_expr.entries:
+            key_value, current = self._infer_expr_for_statement(key_expr, current)
+            if self._is_potential_lvalue_expr(value_expr):
+                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(value_expr, current)
+                stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
+            else:
+                expected = (
+                    keyword_expected.get(key_value.const_value)
+                    if keyword_expected is not None and isinstance(key_value.const_value, str)
+                    else None
+                )
+                value, current = (
+                    self._infer_expr_for_statement_with_expected(value_expr, current, expected)
+                    if expected is not None
+                    else self._infer_expr_for_statement(value_expr, current)
+                )
+                stable_expr = value_expr
+            entries.append((key_value, value))
+            if isinstance(key_value.const_value, str):
+                literal_exprs[key_value.const_value] = stable_expr or value_expr
+        value = self._dict_literal_from_values(source_expr, entries, env=current)
+        expanded = self._expand_kwstar_arg(value)
+        return expanded, [(name, literal_exprs.get(name, source_expr)) for name, _ in expanded], current
+
+    def _kwstar_literal_value_exprs(self, source_expr: Expr) -> dict[str, Expr]:
+        if not isinstance(source_expr, DictLiteral):
+            return {}
+        result: dict[str, Expr] = {}
+        for key_expr, value_expr in source_expr.entries:
+            if isinstance(key_expr, Literal) and isinstance(key_expr.value, str):
+                result[key_expr.value] = value_expr
+        return result

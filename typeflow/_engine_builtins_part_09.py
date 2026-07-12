@@ -1,0 +1,319 @@
+"""EngineBuiltins 职责的第 9 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    _FLOAT_PRIMITIVES,
+    _INTEGER_LIKE_PRIMITIVES,
+    _INTEGER_PRIMITIVES,
+    parse_type,
+    replace,
+)
+
+class _EngineBuiltinsPart09:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _check_orderable_candidates(self, name: str, candidates: tuple[AbstractValue, ...]) -> None:
+        invalid: list[str] = []
+        for left in candidates:
+            if left.type_set.is_top:
+                continue
+            for right in candidates:
+                if right.type_set.is_top:
+                    continue
+                for left_type in left.type_set.members:
+                    for expanded_left in self._binop_candidate_types(left_type):
+                        for right_type in right.type_set.members:
+                            for expanded_right in self._binop_candidate_types(right_type):
+                                if not self._types_support_comparison("<", expanded_left, expanded_right):
+                                    invalid.append(f"{expanded_left} < {expanded_right}")
+        if invalid:
+            raise TypeFlowError(f"{name}(...) values are not orderable: {', '.join(sorted(set(invalid)))}")
+
+    def _static_min_max_value(
+        self,
+        name: str,
+        candidates: tuple[AbstractValue, ...],
+        *,
+        key: AbstractValue | None = None,
+        env: TypeEnv,
+    ) -> AbstractValue:
+        result = AbstractValue.bottom()
+        for candidate in candidates:
+            result = result.join(candidate.with_type_set(candidate.type_set, origin=name), max_members=self.max_variant_members)
+        if key is not None:
+            keyed_candidates: list[tuple[AbstractValue, AbstractValue]] = []
+            for index, candidate in enumerate(candidates):
+                key_value = self._infer_static_callable_item(
+                    key,
+                    [candidate],
+                    env,
+                    call_site=f"{name}:key{index}",
+                )
+                keyed_candidates.append((key_value, candidate))
+            self._check_orderable_candidates(f"{name} key", tuple(key for key, _ in keyed_candidates))
+            if any(key.const_value is UNKNOWN_CONST for key, _ in keyed_candidates):
+                return result
+            try:
+                chosen = (
+                    min(keyed_candidates, key=lambda item: item[0].const_value)[1]
+                    if name == "min"
+                    else max(keyed_candidates, key=lambda item: item[0].const_value)[1]
+                )
+            except (TypeError, ValueError):
+                return result
+            return chosen.with_type_set(chosen.type_set, origin=name)
+        self._check_orderable_candidates(name, candidates)
+        if any(candidate.const_value is UNKNOWN_CONST for candidate in candidates):
+            return result
+        try:
+            chosen = min(candidates, key=lambda candidate: candidate.const_value) if name == "min" else max(candidates, key=lambda candidate: candidate.const_value)
+        except (TypeError, ValueError):
+            return result
+        return chosen.with_type_set(chosen.type_set, origin=name)
+
+    def _infer_pow_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) not in {2, 3}:
+            raise TypeFlowError("pow(...) expects 2 or 3 arguments")
+        if len(args) == 3:
+            return self._infer_pow_mod_call(args)
+        value = self._infer_binop("**", args[0], args[1])
+        return value.with_type_set(value.type_set, origin="pow")
+
+    def _infer_pow_mod_call(self, args: list[AbstractValue]) -> AbstractValue:
+        base, exp, mod = args
+        if base.type_set.is_top or exp.type_set.is_top or mod.type_set.is_top:
+            return AbstractValue.unknown(origin="pow")
+        result = AbstractValue.bottom()
+        invalid: list[str] = []
+        for base_type in base.type_set.members:
+            for expanded_base in self._binop_candidate_types(base_type):
+                for exp_type in exp.type_set.members:
+                    for expanded_exp in self._binop_candidate_types(exp_type):
+                        for mod_type in mod.type_set.members:
+                            for expanded_mod in self._binop_candidate_types(mod_type):
+                                result_type = self._pow_mod_result_type(expanded_base, expanded_exp, expanded_mod)
+                                if result_type is None:
+                                    invalid.append(f"{expanded_base}, {expanded_exp}, {expanded_mod}")
+                                    continue
+                                result = result.join(
+                                    AbstractValue.of_type(
+                                        result_type,
+                                        const_value=self._static_pow_mod_const(base, exp, mod, parse_type(result_type)),
+                                        origin="pow",
+                                    ),
+                                    max_members=self.max_variant_members,
+                                )
+        if invalid:
+            raise TypeFlowError(f"pow(...) with modulo expects integer primitive arguments, got possible type(s): {', '.join(sorted(set(invalid)))}")
+        return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _pow_mod_result_type(self, base_type: TypeKey, exp_type: TypeKey, mod_type: TypeKey) -> str | None:
+        if base_type not in _INTEGER_PRIMITIVES or exp_type not in _INTEGER_PRIMITIVES or mod_type not in _INTEGER_PRIMITIVES:
+            return None
+        return self._modulo_result_type(base_type, mod_type)
+
+    def _static_pow_mod_const(
+        self,
+        base: AbstractValue,
+        exp: AbstractValue,
+        mod: AbstractValue,
+        result_type: TypeKey,
+    ) -> object:
+        if mod.const_value == 0 and self._is_static_int_const(mod.const_value):
+            raise TypeFlowError("pow(...) modulo by zero")
+        if (
+            not self._is_static_int_const(base.const_value)
+            or not self._is_static_int_const(exp.const_value)
+            or not self._is_static_int_const(mod.const_value)
+        ):
+            return UNKNOWN_CONST
+        try:
+            value = pow(base.const_value, exp.const_value, mod.const_value)
+        except (ArithmeticError, OverflowError, TypeError, ValueError):
+            return UNKNOWN_CONST
+        return value if self._const_value_fits_type(value, result_type) else UNKNOWN_CONST
+
+    def _infer_divmod_call(self, args: list[AbstractValue], *, call_site: str | None = None) -> AbstractValue:
+        if len(args) != 2:
+            raise TypeFlowError("divmod(...) expects 2 arguments")
+        site_prefix = call_site or "divmod"
+        quotient = self._infer_binop("//", args[0], args[1], site_key=f"{site_prefix}:quotient")
+        remainder = self._infer_binop("%", args[0], args[1], site_key=f"{site_prefix}:remainder")
+        return self._tuple_literal_from_values([quotient, remainder])
+
+    def _infer_ord_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) != 1:
+            raise TypeFlowError("ord(...) expects 1 argument")
+        value = args[0]
+        if not self._type_set_assignable_to(value.type_set, "str"):
+            raise TypeFlowError(f"ord(...) expects str, got {value.type_set.to_storage_type()}")
+        const_value: object = UNKNOWN_CONST
+        if isinstance(value.const_value, str):
+            if len(value.const_value) != 1:
+                raise TypeFlowError("ord(...) expects a single Unicode scalar")
+            const_value = ord(value.const_value)
+        return AbstractValue.of_type("int64", const_value=const_value, origin="ord")
+
+    def _infer_chr_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) != 1:
+            raise TypeFlowError("chr(...) expects 1 argument")
+        value = args[0]
+        if not self._type_set_assignable_to(value.type_set, "int64"):
+            raise TypeFlowError(f"chr(...) expects int64, got {value.type_set.to_storage_type()}")
+        const_value: object = UNKNOWN_CONST
+        if self._is_static_int_const(value.const_value):
+            if not self._is_valid_unicode_scalar(value.const_value):
+                raise TypeFlowError(f"chr(...) expects a valid Unicode scalar, got {value.const_value!r}")
+            const_value = chr(value.const_value)
+        return AbstractValue.of_type("str", const_value=const_value, origin="chr")
+
+    def _is_valid_unicode_scalar(self, value: int) -> bool:
+        return 0 <= value <= 0x10FFFF and not 0xD800 <= value <= 0xDFFF
+
+    def _infer_print_call(self, args: list[AbstractValue]) -> AbstractValue:
+        args, sep, end = self._print_call_parts(args)
+        for arg in args:
+            converted = self._infer_str_constructor_call([arg])
+            if converted.type_set.is_bottom:
+                return AbstractValue.bottom()
+        if sep is not None:
+            self._check_print_separator(sep, "sep")
+        if end is not None:
+            self._check_print_separator(end, "end")
+        return AbstractValue.of_type("NoneType", origin="print")
+
+    def _check_print_separator(self, value: AbstractValue, name: str) -> None:
+        if value.type_set.is_top:
+            return
+        valid = {parse_type("str"), parse_type("NoneType")}
+        invalid = [member for member in value.type_set.members if member not in valid]
+        if invalid:
+            raise TypeFlowError(f"print {name} expects str or NoneType, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+
+    def _direct_primitive_constructor_type(self, name: str) -> TypeKey | None:
+        try:
+            typ = parse_type(name)
+        except ValueError:
+            return None
+        if typ in _INTEGER_LIKE_PRIMITIVES or typ in _FLOAT_PRIMITIVES:
+            return typ
+        return None
+
+    def _infer_direct_primitive_constructor_call(self, typ: TypeKey, args: list[AbstractValue]) -> AbstractValue:
+        if typ == parse_type("bool"):
+            return self._infer_bool_constructor_call(args)
+        if len(args) > 1:
+            raise TypeFlowError(f"{typ}(...) expects 0 or 1 arguments")
+        if not args:
+            return self._primitive_zero_value(typ)
+        coerced = self._coerce_numeric_value_to_declared_primitive((typ,), args[0])
+        if coerced is None:
+            raise TypeFlowError(f"{typ}(...) expects numeric primitive, got {args[0].type_set.to_storage_type()}")
+        return coerced.with_type_set(coerced.type_set, origin=f"{typ} constructor")
+
+    def _infer_none_type_constructor_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if args:
+            raise TypeFlowError("NoneType(...) expects 0 arguments")
+        return self._primitive_zero_value(parse_type("NoneType"))
+
+    def _infer_bool_constructor_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) > 1:
+            raise TypeFlowError("bool(...) expects 0 or 1 arguments")
+        if not args:
+            return self._primitive_zero_value(parse_type("bool"))
+        value = args[0]
+        if value.type_set.is_top:
+            return AbstractValue.of_type("bool", origin="bool constructor")
+        invalid: list[TypeKey] = []
+        result = AbstractValue.bottom()
+        for member in value.type_set.members:
+            if self._primitive_is_numeric(member):
+                coerced = self._coerce_numeric_value_to_declared_primitive((parse_type("bool"),), value.with_type_set(TypeSet.of(member), origin="bool constructor"))
+                if coerced is None:
+                    invalid.append(member)
+                else:
+                    result = result.join(coerced.with_type_set(coerced.type_set, origin="bool constructor"), max_members=self.max_variant_members)
+                continue
+            overloaded = self._infer_class_bool_overload(value, member)
+            if overloaded is None:
+                invalid.append(member)
+                continue
+            if not self._type_set_assignable_to(overloaded.type_set, "bool"):
+                raise TypeFlowError(f"bool(...) method '__bool__' must return bool, got {overloaded.type_set.to_storage_type()}")
+            result = result.join(overloaded.with_type_set(overloaded.type_set, origin="bool constructor"), max_members=self.max_variant_members)
+        if invalid:
+            raise TypeFlowError(f"bool(...) expects numeric primitive or __bool__ method, got {', '.join(str(item) for item in sorted(invalid))}")
+        return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _infer_str_constructor_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) > 1:
+            raise TypeFlowError("str(...) expects 0 or 1 arguments")
+        if not args:
+            return AbstractValue.of_type("str", const_value="", origin="str constructor")
+        value = args[0]
+        if value.type_set.is_top:
+            return AbstractValue.of_type("str", origin="str constructor")
+        invalid: list[TypeKey] = []
+        result = AbstractValue.bottom()
+        for member in value.type_set.members:
+            if member.kind == TypeKind.PRIMITIVE:
+                primitive = self._infer_dunder_str_method(value.with_type_set(TypeSet.of(member), origin="str constructor"), [])
+                if primitive is None:
+                    invalid.append(member)
+                else:
+                    result = result.join(primitive.with_type_set(primitive.type_set, origin="str constructor"), max_members=self.max_variant_members)
+                continue
+            overloaded = self._infer_class_str_overload(value, member)
+            if overloaded is None:
+                invalid.append(member)
+            else:
+                result = result.join(overloaded.with_type_set(overloaded.type_set, origin="str constructor"), max_members=self.max_variant_members)
+        if invalid:
+            raise TypeFlowError(f"str(...) is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+        return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _infer_repr_call(self, name: str, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) != 1:
+            raise TypeFlowError(f"{name}(...) expects 1 argument")
+        value = args[0]
+        if value.type_set.is_bottom:
+            return AbstractValue.bottom()
+        if value.type_set.is_top:
+            return AbstractValue.of_type("str", origin=name)
+        result = AbstractValue.bottom()
+        for member in value.type_set.members:
+            narrowed = value.with_type_set(TypeSet.of(member), origin=f"{name} receiver")
+            if member.kind == TypeKind.CLASS:
+                overloaded = self._infer_class_str_like_overload(name, "__repr__", narrowed, member)
+                if overloaded is None:
+                    raise TypeFlowError(f"{name}(...) is not valid for class {member}; missing __repr__(self) -> str")
+                if name == "ascii" and isinstance(overloaded.const_value, str):
+                    overloaded = replace(overloaded, const_value=overloaded.const_value.encode("ascii", "backslashreplace").decode("ascii"))
+                result = result.join(overloaded.with_type_set(overloaded.type_set, origin=name), max_members=self.max_variant_members)
+                continue
+            result = result.join(
+                AbstractValue.of_type(
+                    "str",
+                    const_value=self._static_repr_const(name, narrowed),
+                    origin=name,
+                ),
+                max_members=self.max_variant_members,
+            )
+        return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _static_repr_const(self, name: str, value: AbstractValue) -> object:
+        if value.const_value is UNKNOWN_CONST:
+            return UNKNOWN_CONST
+        if isinstance(value.const_value, (int, float, str, bool)) or value.const_value is None:
+            return ascii(value.const_value) if name == "ascii" else repr(value.const_value)
+        return UNKNOWN_CONST

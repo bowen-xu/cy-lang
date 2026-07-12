@@ -1,0 +1,385 @@
+"""EngineControl 职责的第 1 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Assign,
+    ControlFlowGraph,
+    Del,
+    Escape,
+    ExceptionBind,
+    Expr,
+    ExprStmt,
+    FieldAssign,
+    ForIterBinding,
+    ForIterableNonEmpty,
+    GlobalDecl,
+    If,
+    IndexAssign,
+    MatchBind,
+    MatchNonExhaustive,
+    MatchUnbind,
+    NonlocalDecl,
+    Pass,
+    RefAssign,
+    Return,
+    Stmt,
+    TupleAssign,
+    TypeEnv,
+    TypeFlowError,
+    VarDecl,
+    While,
+    _BlockResult,
+    deque,
+)
+from typeflow._engine_helpers import (
+    _escape_subject,
+    _join_escape_site_contexts,
+    _join_return_site_envs,
+    _join_return_site_values,
+)
+
+class _EngineControlPart01:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _analyze_block(self, statements: list[Stmt], env: TypeEnv) -> _BlockResult:
+        current = env
+        returns = AbstractValue.bottom()
+        effect_env = TypeEnv.unreachable()
+        return_sites: dict[int, AbstractValue] = {}
+        return_site_envs: dict[int, TypeEnv] = {}
+        escape_sites: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}
+        for stmt in statements:
+            if not current.reachable:
+                break
+            if isinstance(stmt, Return):
+                if stmt.value is None:
+                    value = AbstractValue.of_type("NoneType", origin="return")
+                else:
+                    value, current = self._infer_return_expr_for_statement(stmt.value, current)
+                returns = returns.join(value, max_members=self.max_variant_members)
+                return_sites[id(stmt)] = return_sites.get(id(stmt), AbstractValue.bottom()).join(
+                    value,
+                    max_members=self.max_variant_members,
+                )
+                return_site_envs[id(stmt)] = return_site_envs.get(id(stmt), TypeEnv.unreachable()).join(
+                    current,
+                    max_members=self.max_variant_members,
+                )
+                effect_env = effect_env.join(current, max_members=self.max_variant_members)
+                current = TypeEnv.unreachable()
+                break
+            stmt_result = self._transfer_stmt(stmt, current)
+            current = stmt_result.env
+            returns = returns.join(stmt_result.returns, max_members=self.max_variant_members)
+            effect_env = effect_env.join(stmt_result.effect_env, max_members=self.max_variant_members)
+            return_sites = _join_return_site_values(
+                return_sites,
+                stmt_result.return_sites,
+                max_members=self.max_variant_members,
+            )
+            return_site_envs = _join_return_site_envs(
+                return_site_envs,
+                stmt_result.return_site_envs,
+                max_members=self.max_variant_members,
+            )
+            escape_sites = _join_escape_site_contexts(
+                escape_sites,
+                stmt_result.escape_sites,
+                max_members=self.max_variant_members,
+            )
+        if current.reachable:
+            effect_env = effect_env.join(current, max_members=self.max_variant_members)
+        return _BlockResult(
+            env=current,
+            returns=returns,
+            effect_env=effect_env,
+            return_sites=return_sites,
+            return_site_envs=return_site_envs,
+            escape_sites=escape_sites,
+        )
+
+    def _transfer_stmt(self, stmt: Stmt, env: TypeEnv) -> _BlockResult:
+        if isinstance(stmt, Pass):
+            return _BlockResult(env)
+        if isinstance(stmt, VarDecl):
+            return _BlockResult(self._declare(stmt, env))
+        if isinstance(stmt, Assign):
+            return _BlockResult(self._assign(stmt.name, stmt.value, env))
+        if isinstance(stmt, TupleAssign):
+            return _BlockResult(self._assign_tuple(stmt, env))
+        if isinstance(stmt, (FieldAssign, IndexAssign, RefAssign, ExprStmt)):
+            return _BlockResult(self._transfer_linear_stmt(stmt, env))
+        if isinstance(stmt, Escape):
+            value, current = self._escape_with_value(stmt, env)
+            return _BlockResult(
+                current,
+                escape_sites={id(stmt): (_escape_subject(stmt), value, current)},
+            )
+        if isinstance(stmt, Del):
+            return _BlockResult(self._delete(stmt, env))
+        if isinstance(stmt, GlobalDecl):
+            return _BlockResult(self._declare_global(stmt, env))
+        if isinstance(stmt, NonlocalDecl):
+            return _BlockResult(self._declare_nonlocal(stmt, env))
+        if isinstance(stmt, If):
+            return self._transfer_if(stmt, env)
+        if isinstance(stmt, While):
+            return self._transfer_while(stmt, env)
+        raise TypeFlowError(f"unsupported statement: {stmt!r}")
+
+    def _transfer_linear_stmt(self, stmt: Stmt, env: TypeEnv) -> TypeEnv:
+        if isinstance(stmt, Pass):
+            return env
+        if isinstance(stmt, VarDecl):
+            return self._declare(stmt, env)
+        if isinstance(stmt, Assign):
+            return self._assign(stmt.name, stmt.value, env)
+        if isinstance(stmt, TupleAssign):
+            return self._assign_tuple(stmt, env)
+        if isinstance(stmt, FieldAssign):
+            return self._assign_field(stmt, env)
+        if isinstance(stmt, IndexAssign):
+            return self._assign_index(stmt, env)
+        if isinstance(stmt, RefAssign):
+            return self._assign_ref(stmt, env)
+        if isinstance(stmt, Del):
+            return self._delete(stmt, env)
+        if isinstance(stmt, Escape):
+            return self._escape(stmt, env)
+        if isinstance(stmt, GlobalDecl):
+            return self._declare_global(stmt, env)
+        if isinstance(stmt, NonlocalDecl):
+            return self._declare_nonlocal(stmt, env)
+        if isinstance(stmt, ExprStmt):
+            return self._expr_stmt(stmt, env)
+        if isinstance(stmt, ExceptionBind):
+            return self._bind_exception(stmt, env)
+        if isinstance(stmt, ForIterBinding):
+            return self._bind_for_iter(stmt, env)
+        if isinstance(stmt, MatchBind):
+            return self._bind_match_pattern(stmt.subject, stmt.pattern, env)
+        if isinstance(stmt, MatchUnbind):
+            return env.without_bindings(stmt.names)
+        if isinstance(stmt, MatchNonExhaustive):
+            return self._match_non_exhaustive(stmt, env)
+        raise TypeFlowError(f"unsupported linear CFG statement: {stmt!r}")
+
+    def _analyze_cfg(self, cfg: ControlFlowGraph, initial_env: TypeEnv) -> _BlockResult:
+        in_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
+        out_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
+        return_values = {block_id: AbstractValue.bottom() for block_id in cfg.blocks}
+        return_site_values: dict[int, AbstractValue] = {}
+        return_site_envs: dict[int, TypeEnv] = {}
+        escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}
+        effect_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
+        in_envs[cfg.entry] = initial_env
+        worklist: deque[int] = deque([cfg.entry])
+        iterations: dict[int, int] = {}
+
+        while worklist:
+            block_id = worklist.popleft()
+            block = cfg.blocks[block_id]
+            iterations[block_id] = iterations.get(block_id, 0) + 1
+            env = in_envs[block_id]
+            if not env.reachable:
+                continue
+
+            for stmt in block.statements:
+                if isinstance(stmt, Escape):
+                    value, env = self._escape_with_value(stmt, env)
+                    escape_site_contexts[id(stmt)] = (
+                        _escape_subject(stmt),
+                        value,
+                        env,
+                    )
+                else:
+                    env = self._transfer_linear_stmt(stmt, env)
+                if not env.reachable:
+                    break
+
+            if env.reachable and block.raise_value is not None and not self._is_stop_iteration_expr(block.raise_value):
+                env = self._infer_raise_value_for_statement(block.raise_value, env)
+
+            if block.returns:
+                if block.return_value is None:
+                    value = AbstractValue.of_type("NoneType", origin="return")
+                else:
+                    value, env = self._infer_return_expr_for_statement(block.return_value, env)
+                return_values[block_id] = return_values[block_id].join(
+                    value,
+                    max_members=self.max_variant_members,
+                )
+                if block.return_stmt is not None:
+                    site_key = id(block.return_stmt)
+                    return_site_values[site_key] = return_site_values.get(
+                        site_key,
+                        AbstractValue.bottom(),
+                    ).join(value, max_members=self.max_variant_members)
+                    return_site_envs[site_key] = return_site_envs.get(site_key, TypeEnv.unreachable()).join(
+                        env,
+                        max_members=self.max_variant_members,
+                    )
+                effect_envs[block_id] = effect_envs[block_id].join(env, max_members=self.max_variant_members)
+                out_new = TypeEnv.unreachable()
+            elif block.raises:
+                if block.raise_value is not None and self._is_stop_iteration_expr(block.raise_value):
+                    self._record_stop_iteration_raise()
+                effect_envs[block_id] = effect_envs[block_id].join(env, max_members=self.max_variant_members)
+                out_new = TypeEnv.unreachable()
+            else:
+                out_new = env
+
+            if iterations[block_id] > self.max_loop_iterations:
+                widened = self._widen_env(out_new)
+                if self._widening_changes_user_visible_env(out_new, widened):
+                    message = f"CFG block {block_id} reached widening limit"
+                    if message not in self.diagnostics:
+                        self.diagnostics.append(message)
+                out_new = widened
+
+            if out_new == out_envs[block_id]:
+                continue
+            out_envs[block_id] = out_new
+
+            for edge in cfg.successors(block_id):
+                edge_env = self._transfer_edge(edge, out_new)
+                joined = in_envs[edge.target].join(edge_env, max_members=self.max_variant_members)
+                if joined != in_envs[edge.target]:
+                    in_envs[edge.target] = joined
+                    worklist.append(edge.target)
+
+        returns = AbstractValue.bottom()
+        for value in return_values.values():
+            returns = returns.join(value, max_members=self.max_variant_members)
+        effect_env = in_envs[cfg.exit]
+        for env in effect_envs.values():
+            effect_env = effect_env.join(env, max_members=self.max_variant_members)
+        return _BlockResult(
+            env=in_envs[cfg.exit],
+            returns=returns,
+            effect_env=effect_env,
+            return_sites=return_site_values,
+            return_site_envs=return_site_envs,
+            escape_sites=escape_site_contexts,
+        )
+
+    def _transfer_edge(self, edge: object, env: TypeEnv) -> TypeEnv:
+        stop_iteration_expr = getattr(edge, "stop_iteration_expr", None)
+        stop_iteration_condition = getattr(edge, "stop_iteration_condition", False)
+        if stop_iteration_expr is not None and not self._stop_iteration_edge_may_raise_stop_iteration(
+            stop_iteration_expr,
+            env,
+            condition=stop_iteration_condition,
+        ):
+            return TypeEnv.unreachable()
+        if stop_iteration_expr is not None:
+            env = self._apply_stop_iteration_edge_prefix_effects(
+                stop_iteration_expr,
+                env,
+                condition=stop_iteration_condition,
+            )
+            if not env.reachable:
+                return env
+        env = self._transfer_exception_edge(edge, env)
+        if not env.reachable:
+            return env
+        condition = edge.condition
+        truthy = edge.truthy
+        if condition is None:
+            return env
+        if isinstance(condition, ForIterableNonEmpty):
+            iterable_value, effect_env = self._infer_expr_for_statement(condition.iterable, env)
+            length = self._static_iterable_len(iterable_value)
+            nonempty = None if length is None else length > 0
+            if nonempty is None:
+                prefix_entries = self._static_iterable_prefix_entries(iterable_value)
+                if prefix_entries:
+                    nonempty = True
+            if condition.after_first:
+                cursor_nonempty = (
+                    nonempty
+                    if self._can_assign_static_iterator_expr(condition.iterable)
+                    and self._can_rewrite_static_iterator_cursor(iterable_value)
+                    else None
+                )
+                if truthy is True:
+                    if cursor_nonempty is False:
+                        return TypeEnv.unreachable()
+                    return self._apply_for_iteration_repeat_success_effects(condition.iterable, iterable_value, effect_env)
+                if cursor_nonempty is True and not self._for_iteration_may_stop(iterable_value, effect_env):
+                    return TypeEnv.unreachable()
+                return self._apply_for_iteration_repeat_stop_effects(condition.iterable, iterable_value, effect_env)
+            if nonempty is True:
+                if truthy is True:
+                    return self._apply_for_iteration_success_effects(condition.iterable, iterable_value, effect_env)
+                if self._for_iteration_may_stop(iterable_value, effect_env):
+                    return self._apply_for_iteration_stop_effects(condition.iterable, iterable_value, effect_env)
+                return TypeEnv.unreachable()
+            if nonempty is False:
+                return TypeEnv.unreachable() if truthy is True else effect_env
+            if truthy is True:
+                return self._apply_for_iteration_success_effects(condition.iterable, iterable_value, effect_env)
+            return self._apply_for_iteration_stop_effects(condition.iterable, iterable_value, effect_env)
+            return effect_env
+        true_env, false_env = self._refine_condition_for_statement(condition, env)
+        return true_env if truthy is True else false_env
+
+    def _for_iteration_may_stop(self, iterable_value: AbstractValue, env: TypeEnv) -> bool:
+        if iterable_value.lazy_iterator_effects:
+            return self._lazy_iterator_next_may_raise_stop_iteration(iterable_value, env)
+        iterator = self._explicit_iterator_protocol_value(iterable_value)
+        return iterator is not None and self._iterator_next_may_raise_stop_iteration(iterator, env)
+
+    def _apply_for_iteration_repeat_success_effects(self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        current = env
+        if iterable_value.lazy_iterator_effects:
+            current = (
+                self._apply_lazy_iterator_current_success_effects(iterable_expr, iterable_value, current)
+                if self._can_assign_static_iterator_expr(iterable_expr)
+                else self._apply_lazy_iterator_remaining_success_effects(iterable_expr, iterable_value, current)
+            )
+        return current
+
+    def _apply_for_iteration_repeat_stop_effects(self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        current = env
+        if iterable_value.lazy_iterator_effects:
+            current = (
+                self._apply_lazy_iterator_current_stop_effects(iterable_expr, iterable_value, current)
+                if self._can_assign_static_iterator_expr(iterable_expr)
+                else self._apply_lazy_iterator_after_first_stop_effects(iterable_expr, iterable_value, current)
+            )
+        return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, current)
+
+    def _apply_for_iteration_success_effects(self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        current = env
+        if iterable_value.lazy_iterator_effects:
+            current = self._apply_lazy_iterator_next_effects(iterable_expr, iterable_value, current)
+            return current
+        iterator = self._explicit_iterator_protocol_value(iterable_value)
+        if iterator is None:
+            return current
+        return self._apply_iterator_next_effects(iterable_expr, iterator, current)
+
+    def _apply_for_iteration_stop_effects(self, iterable_expr: Expr, iterable_value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        if iterable_value.lazy_iterator_effects:
+            if not self._lazy_iterator_next_may_raise_stop_iteration(iterable_value, env):
+                return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, env)
+            current = self._apply_lazy_iterator_next_effects(
+                iterable_expr,
+                iterable_value,
+                env,
+                stop_iteration_only=True,
+            )
+            return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, current)
+        if self._can_rewrite_static_iterator_cursor(iterable_value):
+            return self._exhaust_static_iterator_expr(iterable_expr, iterable_value, env)
+        iterator = self._explicit_iterator_protocol_value(iterable_value)
+        if iterator is None:
+            return env
+        if not self._iterator_next_may_raise_stop_iteration(iterator, env):
+            return env
+        return self._apply_iterator_next_effects(iterable_expr, iterator, env, stop_iteration_only=True)

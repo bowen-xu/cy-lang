@@ -1,0 +1,379 @@
+"""EngineRefinement 职责的第 3 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    BinOp,
+    BoolLiteral,
+    Call,
+    ClassDef,
+    ClassPatternMatch,
+    Deref,
+    Expr,
+    FieldAccess,
+    FunctionDef,
+    FunctionKey,
+    FunctionSummary,
+    HasAttr,
+    If,
+    IndexAccess,
+    IsInstance,
+    Literal,
+    LiteralPatternMatch,
+    MethodCall,
+    Name,
+    SummaryStatus,
+    TuplePatternMatch,
+    TypeEnv,
+    TypeFlowError,
+    TypeIs,
+    TypeSet,
+    UnaryOp,
+    While,
+    _BlockResult,
+)
+from typeflow._engine_helpers import (
+    _join_escape_site_contexts,
+    _join_return_site_envs,
+    _join_return_site_values,
+)
+
+class _EngineRefinementPart03:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _solve_prepared_method_summary(
+        self,
+        class_def: ClassDef,
+        method: FunctionDef,
+        call_args: list[AbstractValue],
+    ) -> AbstractValue:
+        specialized = self._specialize_function(method, call_args)
+        self._record_generic_specialization(
+            method,
+            specialized,
+            call_args,
+            owner_name=self._method_specialization_owner(class_def, method),
+        )
+        key = self._method_key(class_def, specialized, call_args)
+        summary = self._summaries.get(key)
+        if summary is None:
+            summary = FunctionSummary(key=key)
+            self._summaries[key] = summary
+        if key in self._active_summaries:
+            return self._materialize_summary_return_for_call(summary, key, call_args)
+        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
+            return self._materialize_summary_return_for_call(summary, key, call_args)
+        value = self._solve_function_summary(specialized, key, call_args)
+        return self._materialize_summary_return_for_call(summary, key, call_args, fallback_value=value)
+
+    def _method_expects_receiver(self, method: FunctionDef) -> bool:
+        return bool(method.params and method.params[0].name == "self")
+
+    def _method_key(self, class_def: ClassDef, method: FunctionDef, args: list[AbstractValue]) -> FunctionKey:
+        return FunctionKey(
+            name=f"{class_def.name}.{method.name}",
+            arg_storage_types=self._arg_storage_signature(args),
+            module=method.module,
+            param_signature=tuple(param.annotation for param in method.params),
+        )
+
+    def _method_specialization_owner(self, class_def: ClassDef, method: FunctionDef) -> str:
+        return f"{self._qualified_class_name(class_def)}.{method.name}"
+
+    def _prepare_method_call(
+        self,
+        method: FunctionDef,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        arg_exprs: tuple[Expr, ...] | None = None,
+        env: TypeEnv | None = None,
+        *,
+        class_def: ClassDef | None = None,
+    ) -> tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None:
+        call_args = [receiver, *args]
+        call_exprs: tuple[Expr | None, ...] | None = None
+        if arg_exprs is not None:
+            call_exprs = (None, *arg_exprs)
+        narrowed = self._narrow_or_bind_args_for_params(method, call_args, call_exprs, env)
+        if narrowed is None:
+            return None
+        specialized = self._specialize_function(method, narrowed)
+        self._record_generic_specialization(
+            method,
+            specialized,
+            narrowed,
+            owner_name=self._method_specialization_owner(class_def, method) if class_def is not None else None,
+        )
+        return specialized, narrowed[0], narrowed[1:]
+
+    def _prepare_method_call_candidates(
+        self,
+        method: FunctionDef,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        arg_exprs: tuple[Expr, ...] | None = None,
+        env: TypeEnv | None = None,
+        *,
+        class_def: ClassDef | None = None,
+    ) -> tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]:
+        call_args = [receiver, *args]
+        branch_arg_lists = self._generic_invariant_variant_branch_args(method, call_args)
+        if not branch_arg_lists:
+            prepared = self._prepare_method_call(method, receiver, args, arg_exprs, env, class_def=class_def)
+            return (prepared,) if prepared is not None else ()
+        prepared_candidates: list[tuple[FunctionDef, AbstractValue, list[AbstractValue]]] = []
+        for branch_args in branch_arg_lists:
+            if not branch_args:
+                continue
+            prepared = self._prepare_method_call(
+                method,
+                branch_args[0],
+                branch_args[1:],
+                arg_exprs,
+                env,
+                class_def=class_def,
+            )
+            if prepared is not None:
+                prepared_candidates.append(prepared)
+        return tuple(prepared_candidates)
+
+    def _transfer_if(self, stmt: If, env: TypeEnv) -> _BlockResult:
+        cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, env)
+        self._check_bool_like(cond_value, "if condition")
+        true_env, false_env = self._refine_condition_after_statement(stmt.condition, cond_value, condition_env)
+        if cond_value.const_value is True:
+            return self._analyze_block(stmt.then_body, true_env)
+        if cond_value.const_value is False:
+            return self._analyze_block(stmt.else_body, false_env)
+        then_result = self._analyze_block(stmt.then_body, true_env)
+        else_result = self._analyze_block(stmt.else_body, false_env)
+        return then_result.join(else_result, max_members=self.max_variant_members)
+
+    def _transfer_while(self, stmt: While, env: TypeEnv) -> _BlockResult:
+        header = env
+        returns = AbstractValue.bottom()
+        exit_env = TypeEnv.unreachable()
+        effect_env = TypeEnv.unreachable()
+        return_sites: dict[int, AbstractValue] = {}
+        return_site_envs: dict[int, TypeEnv] = {}
+        escape_sites: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}
+        for _ in range(self.max_loop_iterations):
+            cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, header)
+            self._check_bool_like(cond_value, "while condition")
+            true_env, false_env = self._refine_condition_after_statement(stmt.condition, cond_value, condition_env)
+            if cond_value.const_value is True:
+                false_env = TypeEnv.unreachable()
+            exit_env = exit_env.join(false_env, max_members=self.max_variant_members)
+            if not true_env.reachable:
+                return _BlockResult(
+                    env=exit_env,
+                    returns=returns,
+                    effect_env=effect_env,
+                    return_sites=return_sites,
+                    return_site_envs=return_site_envs,
+                    escape_sites=escape_sites,
+                )
+            body_result = self._analyze_block(stmt.body, true_env)
+            returns = returns.join(body_result.returns, max_members=self.max_variant_members)
+            effect_env = effect_env.join(body_result.effect_env, max_members=self.max_variant_members)
+            return_sites = _join_return_site_values(
+                return_sites,
+                body_result.return_sites,
+                max_members=self.max_variant_members,
+            )
+            return_site_envs = _join_return_site_envs(
+                return_site_envs,
+                body_result.return_site_envs,
+                max_members=self.max_variant_members,
+            )
+            escape_sites = _join_escape_site_contexts(
+                escape_sites,
+                body_result.escape_sites,
+                max_members=self.max_variant_members,
+            )
+            next_header = header.join(body_result.env, max_members=self.max_variant_members)
+            if next_header == header:
+                return _BlockResult(
+                    env=exit_env,
+                    returns=returns,
+                    effect_env=effect_env,
+                    return_sites=return_sites,
+                    return_site_envs=return_site_envs,
+                    escape_sites=escape_sites,
+                )
+            header = next_header
+        widened = self._widen_env(header)
+        cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, widened)
+        self._check_bool_like(cond_value, "while condition")
+        _, false_env = self._refine_condition_after_statement(stmt.condition, cond_value, condition_env)
+        self.diagnostics.append("loop typeflow reached widening limit")
+        return _BlockResult(
+            env=exit_env.join(false_env, max_members=self.max_variant_members),
+            returns=returns,
+            effect_env=effect_env,
+            return_sites=return_sites,
+            return_site_envs=return_site_envs,
+            escape_sites=escape_sites,
+        )
+
+    def _refine_condition(self, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]:
+        if not env.reachable:
+            return env, env
+        if isinstance(expr, BoolLiteral):
+            return (env, TypeEnv.unreachable()) if expr.value else (TypeEnv.unreachable(), env)
+        if isinstance(expr, Literal) and isinstance(expr.value, bool):
+            return (env, TypeEnv.unreachable()) if expr.value else (TypeEnv.unreachable(), env)
+        if isinstance(expr, BinOp) and expr.op == "and":
+            left_true, left_false = self._refine_condition(expr.left, env)
+            right_true, right_false = self._refine_condition(expr.right, left_true)
+            return right_true, left_false.join(right_false, max_members=self.max_variant_members)
+        if isinstance(expr, BinOp) and expr.op == "or":
+            left_true, left_false = self._refine_condition(expr.left, env)
+            right_true, right_false = self._refine_condition(expr.right, left_false)
+            return left_true.join(right_true, max_members=self.max_variant_members), right_false
+        if isinstance(expr, UnaryOp) and expr.op == "not":
+            operand_true, operand_false = self._refine_condition(expr.operand, env)
+            return operand_false, operand_true
+        value = self.infer_expr(expr, env)
+        if value.const_value is True:
+            return env, TypeEnv.unreachable()
+        if value.const_value is False:
+            return TypeEnv.unreachable(), env
+        if isinstance(expr, BinOp) and expr.op in {"is", "is not"}:
+            refined_typeof = self._refine_typeof_identity_condition(expr, env)
+            if refined_typeof is not None:
+                return refined_typeof
+            refined_type_object = self._refine_type_object_identity_condition(expr, env)
+            if refined_type_object is not None:
+                return refined_type_object
+            refined = self._refine_identity_none_condition(expr, env)
+            if refined is not None:
+                return refined
+        refined_bool = self._refine_bool_subject_condition(expr, env)
+        if refined_bool is not None:
+            return refined_bool
+        if isinstance(expr, BinOp) and expr.op in {"==", "!="}:
+            if value.const_value is True:
+                return env, TypeEnv.unreachable()
+            if value.const_value is False:
+                return TypeEnv.unreachable(), env
+            refined = self._refine_equality_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, BinOp) and expr.op in {"in", "not in"}:
+            refined = self._refine_membership_condition(expr, env)
+            if refined is not None:
+                return refined
+            refined_typeof = self._refine_typeof_membership_condition(expr, env)
+            if refined_typeof is not None:
+                return refined_typeof
+        if isinstance(expr, MethodCall) and expr.method_name == "contains":
+            refined = self._refine_contains_method_condition(expr, env)
+            if refined is not None:
+                return refined
+            refined_typeof = self._refine_typeof_contains_method_condition(expr, env)
+            if refined_typeof is not None:
+                return refined_typeof
+        if isinstance(expr, LiteralPatternMatch):
+            value = self._infer_literal_pattern_match(expr, env)
+            if value.const_value is True:
+                return env, TypeEnv.unreachable()
+            if value.const_value is False:
+                return TypeEnv.unreachable(), env
+            refined = self._refine_literal_pattern_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, TuplePatternMatch):
+            value = self._infer_tuple_pattern_match(expr, env)
+            if value.const_value is True:
+                return env, TypeEnv.unreachable()
+            if value.const_value is False:
+                return TypeEnv.unreachable(), env
+            refined = self._refine_tuple_pattern_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, ClassPatternMatch):
+            value = self._infer_class_pattern_match(expr, env)
+            if value.const_value is True:
+                return env, TypeEnv.unreachable()
+            if value.const_value is False:
+                return TypeEnv.unreachable(), env
+            refined = self._refine_class_pattern_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, Call) and expr.name == "isinstance":
+            refined = self._refine_isinstance_call_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, Call) and expr.name == "hasattr":
+            refined = self._refine_hasattr_call_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, Call) and expr.name == "callable":
+            refined = self._refine_callable_call_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, Call) and expr.name == "bool":
+            refined = self._refine_bool_call_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, Call) and expr.name == "issubclass":
+            refined = self._refine_issubclass_call_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, IsInstance):
+            refined = self._refine_isinstance_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, TypeIs):
+            refined = self._refine_type_is_condition(expr, env)
+            if refined is not None:
+                return refined
+        if isinstance(expr, HasAttr):
+            refined = self._refine_hasattr_condition(expr.expr, expr.attr_name, env)
+            if refined is not None:
+                return refined
+        return env, env
+
+    def _refine_isinstance_call_condition(self, expr: Call, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+        if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
+            return None
+        subject, type_expr = expr.args
+        type_arg = self.infer_expr(type_expr, env)
+        target = self._isinstance_target_type_set(type_arg)
+        if target is None:
+            return env, env
+        if isinstance(subject, Deref):
+            return self._refine_deref_isinstance_condition(subject, target, env)
+        if isinstance(subject, FieldAccess):
+            return self._refine_field_access_isinstance_condition(subject, target, env)
+        if isinstance(subject, IndexAccess):
+            return self._refine_index_access_isinstance_condition(subject, target, env)
+        if not isinstance(subject, Name):
+            return None
+        binding = env.lookup(subject.name)
+        if binding is None or not binding.initialized:
+            raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
+        true_set, false_set = self._isinstance_refined_type_sets(binding.value, target, env)
+        true_env = self._refine_binding(env, binding, true_set, f"isinstance true {target.to_storage_type()}")
+        false_env = self._refine_binding(env, binding, false_set, f"isinstance false {target.to_storage_type()}")
+        return true_env, false_env
+
+    def _refine_index_access_isinstance_condition(
+        self,
+        expr: IndexAccess,
+        target: TypeSet,
+        env: TypeEnv,
+    ) -> tuple[TypeEnv, TypeEnv] | None:
+        receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
+        if receiver_expr is None or receiver is None:
+            return None
+        index = self.infer_expr(expr.index, env)
+        current = self._index_access_with_values(expr, receiver, index)
+        true_set, false_set = self._isinstance_refined_type_sets(current, target, env)
+        true_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, true_set, env, "isinstance index true")
+        false_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, false_set, env, "isinstance index false")
+        return true_env, false_env

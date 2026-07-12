@@ -1,0 +1,251 @@
+"""EngineValues 职责的第 2 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    EffectSet,
+    Expr,
+    IndexAccess,
+    RefOf,
+    SliceExpr,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    parse_type,
+    replace,
+)
+
+class _EngineValuesPart02:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _autobind_cref_type_arg(
+        self,
+        param_type: TypeKey,
+        arg: AbstractValue,
+        arg_expr: Expr | None,
+        env: TypeEnv | None,
+    ) -> AbstractValue | None:
+        if env is None or arg_expr is None or arg.type_set.is_top:
+            return None
+        if param_type.kind != TypeKind.CREF or not param_type.args:
+            return None
+        if not self._is_potential_lvalue_expr(arg_expr):
+            return None
+        target_type = None if self._callable_type_contains_generic(param_type.args[0]) else str(param_type.args[0])
+        try:
+            bound = self._infer_ref_of(RefOf(arg_expr, kind="cref", target_type=target_type), env)
+            return replace(bound, ref_targets=frozenset())
+        except TypeFlowError as exc:
+            message = str(exc)
+            if (
+                "cannot assign" in message
+                or "reference target" in message
+                or "indexed reference target is not addressable" in message
+            ):
+                return None
+            raise
+
+    def _callable_effects(self, typ: TypeKey) -> EffectSet:
+        if typ.kind != TypeKind.CALLABLE or not typ.name:
+            return EffectSet.empty()
+        mutates: set[int] = set()
+        escapes: set[int] = set()
+        consumes: set[int] = set()
+        deletes: set[int] = set()
+        raises_stop_iteration = False
+        for item in typ.name.split(";"):
+            if not item or "=" not in item:
+                continue
+            key, raw_values = item.split("=", 1)
+            if key == "raises":
+                raises_stop_iteration = raises_stop_iteration or raw_values == "StopIteration"
+                continue
+            target = (
+                mutates
+                if key == "mutates"
+                else escapes
+                if key == "escapes"
+                else consumes
+                if key == "consumes"
+                else deletes
+                if key == "deletes"
+                else None
+            )
+            if target is None:
+                continue
+            for raw_value in raw_values.split("|"):
+                if raw_value:
+                    target.add(int(raw_value))
+        return EffectSet(
+            mutates_params=frozenset(mutates),
+            escapes_params=frozenset(escapes),
+            consumes_params=frozenset(consumes),
+            deletes_params=frozenset(deletes),
+            raises_stop_iteration=raises_stop_iteration,
+        )
+
+    def _callable_signature_members(self, callable_value: AbstractValue) -> tuple[TypeKey, ...]:
+        members: list[TypeKey] = []
+        for typ in callable_value.type_set.members:
+            if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+                candidates = typ.args
+            else:
+                candidates = (typ,)
+            for candidate in candidates:
+                resolved = self._resolve_callable_signature_type(candidate)
+                if resolved.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+                    members.extend(resolved.args)
+                else:
+                    members.append(resolved)
+        return tuple(members)
+
+    def _resolve_callable_signature_type(self, typ: TypeKey) -> TypeKey:
+        aliased = self._resolve_import_alias_type(typ)
+        resolved = self.type_resolver.resolve(aliased, module=self.current_module)
+        resolved = self._resolve_import_alias_type(resolved)
+        return self.type_resolver.resolve(resolved, module=self.current_module)
+
+    def _callable_generic_name(self, typ: TypeKey) -> str | None:
+        if typ.kind != TypeKind.CLASS or not typ.name:
+            return None
+        if typ.name in self.classes or typ.name in self.interfaces:
+            return None
+        return typ.name if typ.name[:1].isupper() and "." not in typ.name else None
+
+    def _callable_type_contains_generic(self, typ: TypeKey) -> bool:
+        if self._callable_generic_name(typ) is not None:
+            return True
+        return any(self._callable_type_contains_generic(arg) for arg in typ.args)
+
+    def _bind_callable_generic_annotation(
+        self,
+        pattern: TypeKey,
+        actual: TypeSet,
+        bindings: dict[str, TypeSet],
+        invariant_bindings: set[str] | None = None,
+    ) -> bool:
+        if actual.is_bottom or actual.is_top:
+            return True
+        merged = dict(bindings)
+        merged_invariant_bindings: set[str] = set(invariant_bindings or ())
+        for actual_member in self._generic_actual_members(actual):
+            trial = dict(bindings)
+            trial_invariant_bindings = set(invariant_bindings or ())
+            if not self._bind_callable_generic_member(
+                pattern,
+                actual_member,
+                trial,
+                invariant_context=False,
+                invariant_bindings=trial_invariant_bindings,
+            ):
+                return False
+            for name, value in trial.items():
+                merged[name] = (
+                    merged[name].join(value, max_members=self.max_variant_members)
+                    if name in merged
+                    else value
+                )
+            merged_invariant_bindings.update(trial_invariant_bindings)
+        bindings.update(merged)
+        if invariant_bindings is not None:
+            invariant_bindings.update(merged_invariant_bindings)
+        return True
+
+    def _bind_callable_generic_member(
+        self,
+        pattern: TypeKey,
+        actual: TypeKey,
+        bindings: dict[str, TypeSet],
+        *,
+        invariant_context: bool,
+        invariant_bindings: set[str] | None = None,
+    ) -> bool:
+        generic_name = self._callable_generic_name(pattern)
+        if generic_name is not None:
+            value = TypeSet.of(actual)
+            if (
+                (invariant_context or (invariant_bindings is not None and generic_name in invariant_bindings))
+                and generic_name in bindings
+                and bindings[generic_name] != value
+            ):
+                return False
+            if invariant_context and invariant_bindings is not None:
+                invariant_bindings.add(generic_name)
+            bindings[generic_name] = (
+                bindings[generic_name].join(value, max_members=self.max_variant_members)
+                if generic_name in bindings
+                else value
+            )
+            return True
+        if pattern.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+            for option in pattern.args:
+                trial = dict(bindings)
+                trial_invariant_bindings = set(invariant_bindings or ())
+                if self._bind_callable_generic_member(
+                    option,
+                    actual,
+                    trial,
+                    invariant_context=invariant_context,
+                    invariant_bindings=trial_invariant_bindings,
+                ):
+                    bindings.update(trial)
+                    if invariant_bindings is not None:
+                        invariant_bindings.update(trial_invariant_bindings)
+                    return True
+            return False
+        if pattern.args:
+            if pattern.kind != actual.kind or len(pattern.args) != len(actual.args):
+                return False
+            nested_invariant = invariant_context or pattern.kind in {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.DICT,
+                TypeKind.SET,
+                TypeKind.ARRAY,
+                TypeKind.REF,
+                TypeKind.UREF,
+            }
+            for pattern_arg, actual_arg in zip(pattern.args, actual.args, strict=True):
+                if not self._bind_callable_generic_member(
+                    pattern_arg,
+                    actual_arg,
+                    bindings,
+                    invariant_context=nested_invariant,
+                    invariant_bindings=invariant_bindings,
+                ):
+                    return False
+            return True
+        return self._type_assignable_to(actual, pattern)
+
+    def _substitute_callable_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey:
+        generic_name = self._callable_generic_name(typ)
+        if generic_name is not None:
+            return parse_type(bindings[generic_name]) if generic_name in bindings else parse_type("unknown")
+        if not typ.args:
+            return typ
+        return TypeKey(
+            typ.kind,
+            name=typ.name,
+            args=tuple(self._substitute_callable_type_key(arg, bindings) for arg in typ.args),
+            module=typ.module,
+        )
+
+    def _infer_slice_expr(self, expr: SliceExpr, env: TypeEnv) -> AbstractValue:
+        for part_name, part in (("start", expr.start), ("stop", expr.stop), ("step", expr.step)):
+            if part is None:
+                continue
+            value = self.infer_expr(part, env)
+            self._check_int_index(value, f"slice {part_name}")
+        return AbstractValue.of_type("slice", const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST, origin="slice")
+
+    def _infer_index_access(self, expr: IndexAccess, env: TypeEnv) -> AbstractValue:
+        receiver = self.infer_expr(expr.receiver, env)
+        index = self.infer_expr(expr.index, env)
+        value = self._index_access_with_values(expr, receiver, index, env)
+        return self._reject_deallocated_region_value(value, env, "index access")

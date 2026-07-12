@@ -1,0 +1,344 @@
+"""EngineTypes 职责的第 7 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    _FLOAT_PRIMITIVES,
+    _INTEGER_PRIMITIVES,
+    parse_type,
+    replace,
+    type_members_from_storage_type,
+)
+
+class _EngineTypesPart07:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _coerce_ilist_list_storage(self, expected: str, actual: AbstractValue) -> AbstractValue | None:
+        expected_members = self._annotation_members(expected)
+        if len(expected_members) != 1:
+            return None
+        expected_type = expected_members[0]
+        if expected_type.kind not in {TypeKind.LIST, TypeKind.ILIST} or not expected_type.args:
+            return None
+        if actual.type_set.is_top or actual.type_set.is_bottom:
+            return None
+        if not all(
+            member.kind in {TypeKind.LIST, TypeKind.ILIST}
+            and member.args
+            and self._type_assignable_to(member.args[0], expected_type.args[0])
+            and self._type_assignable_to(expected_type.args[0], member.args[0])
+            for member in actual.type_set.members
+        ):
+            return None
+        coerced = AbstractValue.from_type_set(
+            TypeSet.of(expected_type),
+            storage_type=expected,
+            object_ids=actual.object_ids,
+            contained_object_ids=actual.contained_object_ids,
+            ref_targets=actual.ref_targets,
+            borrow_targets=actual.borrow_targets,
+            lvalue_targets=actual.lvalue_targets,
+            local_ref_targets=actual.local_ref_targets,
+            param_ref_targets=actual.param_ref_targets,
+            callable_ids=actual.callable_ids,
+            origin=f"declared storage {expected}",
+        )
+        return replace(coerced, const_value=actual.const_value)
+
+    def _ref_type_storage_upcastable(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
+        if actual_type.kind != expected_type.kind or not actual_type.args or not expected_type.args:
+            return False
+        actual_inner = actual_type.args[0]
+        expected_inner = expected_type.args[0]
+        if actual_inner.kind != TypeKind.CLASS or expected_inner.kind != TypeKind.CLASS:
+            return False
+        class_def = self._lookup_class_by_name(str(actual_inner))
+        if class_def is None:
+            return False
+        mro = self._class_mro(class_def)
+        for index, base in enumerate(mro):
+            if index > 1 and self._class_name_matches(base, str(expected_inner)):
+                return True
+        return False
+
+    def _coerce_type_object_to_declared_storage(self, expected: str, actual: AbstractValue) -> AbstractValue | None:
+        expected_members = self._annotation_members(expected)
+        if not expected_members or any(member.kind != TypeKind.TYPE_OBJECT for member in expected_members):
+            return None
+        if actual.type_set.is_top or actual.type_set.is_bottom:
+            return None
+        if any(member.kind != TypeKind.TYPE_OBJECT for member in actual.type_set.members):
+            return None
+        if not self._type_set_assignable_to(actual.type_set, expected):
+            return None
+        if not self._type_object_storage_coercion_preserves_witness(actual.type_set, expected_members):
+            return None
+        const_value = actual.const_value
+        coerced_type_set = actual.type_set
+        if len(expected_members) == 1:
+            coerced_type_set = TypeSet.of(expected_members[0])
+            if expected_members[0].args:
+                const_value = str(expected_members[0].args[0])
+        coerced = AbstractValue.from_type_set(
+            coerced_type_set,
+            storage_type=expected,
+            object_ids=actual.object_ids,
+            contained_object_ids=actual.contained_object_ids,
+            ref_targets=actual.ref_targets,
+            borrow_targets=actual.borrow_targets,
+            lvalue_targets=actual.lvalue_targets,
+            local_ref_targets=actual.local_ref_targets,
+            param_ref_targets=actual.param_ref_targets,
+            callable_ids=actual.callable_ids,
+            origin=f"declared type-object storage {expected}",
+        )
+        return replace(coerced, const_value=const_value)
+
+    def _type_object_storage_coercion_preserves_witness(
+        self,
+        actual: TypeSet,
+        expected_members: tuple[TypeKey, ...],
+    ) -> bool:
+        if actual.is_top or actual.is_bottom:
+            return False
+        for actual_member in actual.members:
+            if actual_member.kind != TypeKind.TYPE_OBJECT or not actual_member.args:
+                return False
+            actual_target = actual_member.args[0]
+            if not any(
+                expected.kind == TypeKind.TYPE_OBJECT
+                and expected.args
+                and self._type_object_targets_share_class_identity(actual_target, expected.args[0])
+                for expected in expected_members
+            ):
+                return False
+        return True
+
+    def _type_object_targets_share_class_identity(self, actual_target: TypeKey, expected_target: TypeKey) -> bool:
+        if actual_target.kind != TypeKind.CLASS or expected_target.kind != TypeKind.CLASS:
+            return False
+        return self._lookup_class_by_name(str(actual_target)) is self._lookup_class_by_name(str(expected_target))
+
+    def _callable_value_assignable_to_expected(self, actual: AbstractValue, expected: str) -> bool:
+        if not actual.callable_ids:
+            return False
+        expected_members = self._annotation_members(expected)
+        if not expected_members or any(member.kind != TypeKind.CALLABLE or not member.args for member in expected_members):
+            return False
+        for callable_id in actual.callable_ids:
+            if not any(self._callable_id_assignable_to_type(callable_id, member) for member in expected_members):
+                return False
+        return True
+
+    def _callable_id_assignable_to_type(self, callable_id: str, expected_type: TypeKey) -> bool:
+        function_info = self._lambda_defs.get(callable_id)
+        if function_info is None or expected_type.kind != TypeKind.CALLABLE or not expected_type.args:
+            return False
+        function, captured_env = function_info
+        param_types = expected_type.args[:-1]
+        return_type = expected_type.args[-1]
+        if len(function.params) != len(param_types):
+            return False
+        args = [self._abstract_value_for_callable_param_type(param_type) for param_type in param_types]
+        try:
+            result = self._infer_callable_candidate(
+                function,
+                captured_env,
+                args,
+                None,
+                None,
+                materialization_site=f"callable-check:{callable_id}:{expected_type}",
+            )
+        except TypeFlowError:
+            return False
+        return self._type_set_assignable_to(result.type_set, str(return_type))
+
+    def _abstract_value_for_callable_param_type(self, param_type: TypeKey) -> AbstractValue:
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(type_members_from_storage_type(param_type)),
+            storage_type=str(param_type),
+            origin=f"callable param {param_type}",
+        )
+
+    def _owned_value_assignable_to_ref(self, expected: str, actual: AbstractValue) -> bool:
+        expected_members = self._annotation_members(expected)
+        if len(expected_members) != 1:
+            return False
+        expected_type = expected_members[0]
+        if expected_type.kind not in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF} or not expected_type.args:
+            return False
+        if actual.type_set.is_top:
+            return True
+        if actual.type_set.is_bottom:
+            return False
+        inner_storage = str(expected_type.args[0])
+        return self._type_set_assignable_to(actual.type_set, inner_storage)
+
+    def _coerce_numeric_literal_to_declared_primitive(
+        self,
+        expected_members: tuple[TypeKey, ...],
+        actual: AbstractValue,
+    ) -> AbstractValue | None:
+        if len(expected_members) != 1 or actual.const_value is UNKNOWN_CONST:
+            return None
+        expected = expected_members[0]
+        if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(expected):
+            return None
+        if expected in _INTEGER_PRIMITIVES and actual.type_set.is_singleton and actual.type_set.singleton == parse_type("int64"):
+            if not isinstance(actual.const_value, int) or isinstance(actual.const_value, bool):
+                return None
+            if not self._integer_literal_fits_primitive(actual.const_value, expected):
+                raise TypeFlowError(f"integer literal {actual.const_value} does not fit {expected}")
+            return replace(
+                AbstractValue.of_type(expected, const_value=actual.const_value, origin=f"declared storage {expected}"),
+                object_ids=actual.object_ids,
+                contained_object_ids=actual.contained_object_ids,
+                ref_targets=actual.ref_targets,
+                borrow_targets=actual.borrow_targets,
+                lvalue_targets=actual.lvalue_targets,
+                local_ref_targets=actual.local_ref_targets,
+                callable_ids=actual.callable_ids,
+            )
+        if expected in _FLOAT_PRIMITIVES and actual.type_set.is_singleton and actual.type_set.singleton == parse_type("float64"):
+            if not isinstance(actual.const_value, float):
+                return None
+            return replace(
+                AbstractValue.of_type(expected, const_value=actual.const_value, origin=f"declared storage {expected}"),
+                object_ids=actual.object_ids,
+                contained_object_ids=actual.contained_object_ids,
+                ref_targets=actual.ref_targets,
+                borrow_targets=actual.borrow_targets,
+                lvalue_targets=actual.lvalue_targets,
+                local_ref_targets=actual.local_ref_targets,
+                callable_ids=actual.callable_ids,
+            )
+        return None
+
+    def _coerce_numeric_value_to_declared_primitive(
+        self,
+        expected_members: tuple[TypeKey, ...],
+        actual: AbstractValue,
+    ) -> AbstractValue | None:
+        if len(expected_members) != 1:
+            return None
+        expected = expected_members[0]
+        if expected.kind != TypeKind.PRIMITIVE or not self._primitive_is_numeric(expected):
+            return None
+        if actual.type_set.is_top or actual.type_set.is_bottom:
+            return None
+        if not all(member.kind == TypeKind.PRIMITIVE and self._primitive_is_numeric(member) for member in actual.type_set.members):
+            return None
+        literal = self._coerce_numeric_literal_to_declared_primitive(expected_members, actual)
+        if literal is not None:
+            return literal
+        const_value = UNKNOWN_CONST
+        if actual.const_value is not UNKNOWN_CONST and actual.type_set.is_singleton and actual.type_set.singleton == expected:
+            const_value = actual.const_value
+        coerced = AbstractValue.of_type(
+            str(expected),
+            const_value=const_value,
+            origin=f"declared numeric storage {expected}",
+        )
+        return replace(
+            coerced,
+            object_ids=actual.object_ids,
+            contained_object_ids=actual.contained_object_ids,
+            ref_targets=actual.ref_targets,
+            borrow_targets=actual.borrow_targets,
+            lvalue_targets=actual.lvalue_targets,
+            local_ref_targets=actual.local_ref_targets,
+            param_ref_targets=actual.param_ref_targets,
+            callable_ids=actual.callable_ids,
+        )
+
+    def _empty_container_assignable_to(self, actual: AbstractValue, expected: str) -> bool:
+        if actual.const_value != ():
+            return False
+        if actual.type_set.is_top or actual.type_set.is_bottom or len(actual.type_set.members) != 1:
+            return False
+        actual_type = next(iter(actual.type_set.members))
+        if actual_type.kind not in {TypeKind.LIST, TypeKind.SET, TypeKind.DICT}:
+            return False
+        if not all(arg.kind == TypeKind.UNKNOWN for arg in actual_type.args):
+            return False
+        expected_members = self._annotation_members(expected)
+        if actual_type.kind == TypeKind.LIST and expected_members and all(member.kind == TypeKind.ILIST for member in expected_members):
+            return True
+        return bool(expected_members) and all(member.kind == actual_type.kind for member in expected_members)
+
+    def _type_set_assignable_to(
+        self,
+        actual: TypeSet,
+        expected: str,
+        *,
+        allow_storage_container_variance: bool = False,
+    ) -> bool:
+        if actual.is_bottom:
+            return True
+        if actual.is_top:
+            return True
+        expected_storage = parse_type(self._resolve_annotation_storage(expected))
+        for actual_type in actual.members:
+            if self._type_assignable_to(
+                actual_type,
+                expected_storage,
+                allow_storage_container_variance=allow_storage_container_variance,
+            ):
+                continue
+            if self._type_assignable_to_any(
+                actual_type,
+                self._annotation_members(expected),
+                allow_storage_container_variance=allow_storage_container_variance,
+            ):
+                continue
+            return False
+        return True
+
+    def _type_sets_may_overlap(self, left: TypeSet, right: TypeSet) -> bool:
+        if left.is_bottom or right.is_bottom:
+            return False
+        if left.is_top or right.is_top:
+            return True
+        return any(
+            self._type_equivalent_for_overlap(left_type, right_type)
+            for left_type in left.members
+            for right_type in right.members
+        )
+
+    def _type_equivalent_for_overlap(self, left_type: TypeKey, right_type: TypeKey) -> bool:
+        if left_type == right_type:
+            return True
+        if self._types_have_equivalent_class_identity(left_type, right_type):
+            return True
+        if self._type_assignable_to(left_type, right_type):
+            return True
+        if self._type_assignable_to(right_type, left_type):
+            return True
+        return False
+
+    def _annotation_assignable_to(self, actual: str, expected: str) -> bool:
+        return self._type_set_assignable_to(TypeSet.from_iterable(self._annotation_members(actual)), expected)
+
+    def _type_assignable_to_any(
+        self,
+        actual_type: TypeKey,
+        expected_members: tuple[TypeKey, ...],
+        *,
+        allow_storage_container_variance: bool = False,
+    ) -> bool:
+        return any(
+            self._type_assignable_to(
+                actual_type,
+                expected,
+                allow_storage_container_variance=allow_storage_container_variance,
+            )
+            for expected in expected_members
+        )

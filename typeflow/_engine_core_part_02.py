@@ -1,0 +1,260 @@
+"""EngineCore 职责的第 2 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    CFGBuilder,
+    Call,
+    ControlFlowGraph,
+    ExceptHandler,
+    ExceptionRoute,
+    Expr,
+    ModuleSummary,
+    NewObject,
+    Stmt,
+    SummaryStatus,
+    TypeEnv,
+    TypeFlowError,
+    TypeFlowResult,
+    TypeKey,
+    TypeKind,
+    TypeLiteral,
+    UnsafeCast,
+    VarDecl,
+    deepcopy,
+    parse_type,
+)
+
+class _EngineCorePart02:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _annotation_mentions_associated_placeholder(
+        self,
+        annotation: str,
+        associated_names: set[str],
+        owner_refs: set[str],
+    ) -> bool:
+        if not associated_names:
+            return False
+        try:
+            typ = parse_type(annotation)
+        except ValueError:
+            return annotation in associated_names or any(
+                annotation == f"{owner_ref}.{name}"
+                for owner_ref in owner_refs
+                for name in associated_names
+            )
+        return self._type_mentions_associated_placeholder(typ, associated_names, owner_refs)
+
+    def _type_mentions_associated_placeholder(
+        self,
+        typ: TypeKey,
+        associated_names: set[str],
+        owner_refs: set[str],
+    ) -> bool:
+        if typ.kind == TypeKind.CLASS and typ.name is not None:
+            if typ.name in associated_names:
+                return True
+            if any(typ.name == f"{owner_ref}.{name}" for owner_ref in owner_refs for name in associated_names):
+                return True
+        return any(self._type_mentions_associated_placeholder(arg, associated_names, owner_refs) for arg in typ.args)
+
+    def analyze(
+        self,
+        statements: list[Stmt],
+        *,
+        initial_env: TypeEnv | None = None,
+    ) -> TypeFlowResult:
+        return self.analyze_cfg(statements, initial_env=initial_env)
+
+    def analyze_module(
+        self,
+        module_name: str,
+        statements: list[Stmt],
+        *,
+        initial_env: TypeEnv | None = None,
+    ) -> TypeFlowResult:
+        if module_name not in self.modules:
+            raise TypeFlowError(f"unknown module '{module_name}'")
+        previous_module = self.current_module
+        self.current_module = module_name
+        try:
+            module_env = self._initialize_module(module_name)
+            env = module_env.overlay(initial_env) if initial_env else module_env
+            return self.analyze_cfg(statements, initial_env=env)
+        finally:
+            self.current_module = previous_module
+
+    def module_summary(self, module_name: str) -> ModuleSummary:
+        module = self.modules.get(module_name)
+        if module is None:
+            raise TypeFlowError(f"unknown module '{module_name}'")
+        env = self._initialize_module(module_name)
+        globals_ = {
+            stmt.name: binding
+            for stmt in module.globals
+            if isinstance(stmt, VarDecl)
+            for binding in (env.lookup(stmt.name),)
+            if binding is not None
+        }
+        summaries = tuple(
+            summary
+            for summary in self._summaries.values()
+            if summary.key.module == module_name
+        )
+        return ModuleSummary(
+            module_name,
+            env,
+            imports=self._module_dependencies(module),
+            globals=globals_,
+            function_summaries=summaries,
+        )
+
+    def seed_module_summary(self, summary: ModuleSummary) -> None:
+        """Seed cached module env and solved function summaries into this engine."""
+
+        if summary.name not in self.modules:
+            raise TypeFlowError(f"unknown module '{summary.name}'")
+        self._module_envs[summary.name] = summary.env
+        for function_summary in summary.function_summaries:
+            if function_summary.status == SummaryStatus.SOLVED:
+                self._summaries[function_summary.key] = deepcopy(function_summary)
+                self._seeded_summary_keys.add(function_summary.key)
+
+    def analyze_cfg(
+        self,
+        statements: list[Stmt],
+        *,
+        initial_env: TypeEnv | None = None,
+    ) -> TypeFlowResult:
+        """Analyze statements through explicit CFG and incremental worklist propagation."""
+
+        self.diagnostics = []
+        previous_effect_escape_site_contexts = self._effect_escape_site_contexts
+        self._effect_escape_site_contexts = {}
+        cfg = self._build_cfg(statements)
+        try:
+            result = self._analyze_cfg(cfg, initial_env or TypeEnv())
+            escape_site_contexts = dict(result.escape_sites)
+            escape_site_contexts.update(self._effect_escape_site_contexts)
+            final = TypeFlowResult(
+                env=result.env,
+                return_value=result.returns,
+                diagnostics=list(self.diagnostics),
+                return_env=result.effect_env,
+                return_site_values=dict(result.return_sites),
+                return_site_envs=dict(result.return_site_envs),
+                escape_site_contexts=escape_site_contexts,
+            )
+            self._apply_policy(final)
+            self._apply_lowering_validation(final)
+            final.diagnostics = list(self.diagnostics)
+            return final
+        finally:
+            self._effect_escape_site_contexts = previous_effect_escape_site_contexts
+
+    def _build_cfg(self, statements: list[Stmt]) -> ControlFlowGraph:
+        return CFGBuilder(
+            self._stop_iteration_carrier_may_raise_stop_iteration,
+            self._condition_may_raise_stop_iteration,
+            self._select_exception_route,
+        ).build(statements)
+
+    def _select_exception_route(self, value: Expr | None, handlers: tuple[ExceptHandler, ...]) -> ExceptionRoute:
+        raised_types = self._static_exception_types(value)
+        if raised_types is None:
+            return self._conservative_exception_route(handlers)
+
+        indices: list[int] = []
+        may_unhandled = False
+        for raised_type in raised_types:
+            match = self._first_matching_exception_handler(raised_type, handlers)
+            if match is None:
+                may_unhandled = True
+                continue
+            if match not in indices:
+                indices.append(match)
+        return ExceptionRoute(tuple(indices), may_unhandled=may_unhandled)
+
+    def _conservative_exception_route(self, handlers: tuple[ExceptHandler, ...]) -> ExceptionRoute:
+        candidates: list[int] = []
+        for index, handler in enumerate(handlers):
+            candidates.append(index)
+            if handler.type_name is None:
+                return ExceptionRoute(tuple(candidates), may_unhandled=False)
+        return ExceptionRoute(tuple(candidates), may_unhandled=True)
+
+    def _first_matching_exception_handler(self, raised_type: TypeKey, handlers: tuple[ExceptHandler, ...]) -> int | None:
+        for index, handler in enumerate(handlers):
+            if handler.type_name is None:
+                return index
+            for expected in self._annotation_members(handler.type_name):
+                if self._type_assignable_to(raised_type, expected):
+                    return index
+        return None
+
+    def _static_exception_types(self, value: Expr | None) -> tuple[TypeKey, ...] | None:
+        if value is None:
+            return None
+        if self._is_stop_iteration_expr(value):
+            return (parse_type("StopIteration"),)
+        if isinstance(value, TypeLiteral):
+            return self._static_exception_class_types(value.type_name)
+        if isinstance(value, NewObject):
+            return self._static_exception_class_types(value.class_name)
+        if isinstance(value, Call):
+            return self._static_exception_class_types(value.name)
+        if isinstance(value, UnsafeCast):
+            return self._exception_surface_members_from_types(self._annotation_members(value.target_type))
+        return None
+
+    def _static_exception_class_types(self, name: str) -> tuple[TypeKey, ...] | None:
+        resolved_name = self._resolve_import_alias_name(name)
+        if self._lookup_class_by_name(resolved_name) is None:
+            return None
+        return tuple(self._annotation_members(resolved_name))
+
+    def _initialize_module(self, module_name: str, stack: tuple[str, ...] = ()) -> TypeEnv:
+        cached = self._module_envs.get(module_name)
+        if cached is not None:
+            return cached
+        if module_name in stack:
+            cycle = " -> ".join((*stack, module_name))
+            cycle_members = stack[stack.index(module_name):]
+            if not any(self.modules[name].globals for name in cycle_members):
+                return TypeEnv()
+            raise TypeFlowError(f"cyclic module initialization: {cycle}")
+        module = self.modules.get(module_name)
+        if module is None:
+            raise TypeFlowError(f"unknown module '{module_name}'")
+        env = TypeEnv()
+        for imported in self._module_dependencies(module):
+            imported_env = self._initialize_module(imported, (*stack, module_name))
+            env = env.overlay(imported_env)
+        env = env.assign(
+            "__name__",
+            AbstractValue.of_type("str", origin=f"module metadata {module_name}.__name__"),
+            declared_type="str",
+            storage_type="str",
+            initialized=True,
+            scope="global",
+        )
+        previous_module = self.current_module
+        previous_initializing = self._initializing_module_globals
+        self.current_module = module_name
+        self._initializing_module_globals = True
+        self._module_envs[module_name] = env
+        try:
+            result = self._analyze_cfg(self._build_cfg(list(module.globals)), env)
+        except Exception:
+            if self._module_envs.get(module_name) == env:
+                del self._module_envs[module_name]
+            raise
+        finally:
+            self.current_module = previous_module
+            self._initializing_module_globals = previous_initializing
+        self._module_envs[module_name] = result.env
+        return result.env

@@ -1,0 +1,367 @@
+"""EngineBuiltins 职责的第 8 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Deref,
+    Expr,
+    FieldAccess,
+    IndexAccess,
+    LazyIteratorEffect,
+    Literal,
+    Name,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeSet,
+    UNKNOWN_CONST,
+    _FLOAT_PRIMITIVES,
+    _INTEGER_PRIMITIVES,
+    _MIN_MAX_DEFAULT_MARKER,
+    _MIN_MAX_KEY_MARKER,
+    parse_type,
+)
+
+class _EngineBuiltinsPart08:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _lazy_iterator_effect(
+        self,
+        kind: str,
+        callback: AbstractValue,
+        args: list[AbstractValue],
+        source_values: list[AbstractValue],
+        source_exprs: tuple[Expr, ...],
+        *,
+        arg_groups: tuple[tuple[AbstractValue, ...], ...] = (),
+        arg_group_batches: tuple[tuple[tuple[AbstractValue, ...], ...], ...] = (),
+        pending_arg_groups: tuple[tuple[AbstractValue, ...], ...] = (),
+        stop_arg_groups: tuple[tuple[AbstractValue, ...], ...] = (),
+    ) -> LazyIteratorEffect:
+        return LazyIteratorEffect(
+            kind=kind,
+            callback=callback,
+            args=tuple(args),
+            arg_exprs=tuple(Literal(index) for index, _ in enumerate(args)),
+            arg_groups=arg_groups,
+            arg_group_batches=arg_group_batches,
+            pending_arg_groups=pending_arg_groups,
+            stop_arg_groups=stop_arg_groups,
+            source_values=tuple(source_values),
+            source_exprs=tuple(
+                self._stable_lazy_iterator_source_expr(expr)
+                for expr in source_exprs[: len(source_values)]
+            ),
+        )
+
+    def _stable_lazy_iterator_source_expr(self, expr: Expr) -> Expr:
+        if isinstance(expr, (Name, FieldAccess, IndexAccess, Deref)):
+            return expr
+        return Literal(0)
+
+    def _check_filter_predicate(
+        self,
+        predicate: AbstractValue,
+        item: AbstractValue,
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+    ) -> None:
+        if self._filter_predicate_is_none(predicate):
+            self._check_bool_like(item, "filter(...) item")
+            return
+        result = self._infer_invoke_with_values(
+            predicate,
+            [item],
+            None,
+            env,
+            call_site=f"{call_site or 'filter'}:predicate",
+        )
+        self._check_bool_like(result, "filter(...) predicate result")
+
+    def _static_filter_iter_const(
+        self,
+        predicate: AbstractValue,
+        iterable: AbstractValue,
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+    ) -> object:
+        entries = self._static_iterable_entries(iterable)
+        exact_entries = entries is not None
+        if entries is None:
+            entries = self._static_iterable_prefix_entries(iterable)
+            if entries is None:
+                return UNKNOWN_CONST
+        filtered: list[AbstractValue] = []
+        for index, entry in enumerate(entries):
+            if self._filter_predicate_is_none(predicate):
+                self._check_bool_like(entry, "filter(...) item")
+                truth = self._static_bool_like_value_truth(entry)
+                if truth is None:
+                    if exact_entries:
+                        return UNKNOWN_CONST
+                    tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
+                        iterable,
+                        entries,
+                        index,
+                        env,
+                    )
+                    return self._iter_prefix_const(
+                        filtered,
+                        tail_local_ref_targets=tail_local_refs,
+                        tail_contained_object_ids=tail_object_ids,
+                        tail_child_facts_known=True,
+                    )
+                keep = truth
+            else:
+                result = self._infer_static_callable_item(
+                    predicate,
+                    [entry],
+                    env,
+                    call_site=f"{call_site or 'filter'}:predicate{index}",
+                )
+                self._check_bool_like(result, "filter(...) predicate result")
+                if not isinstance(result.const_value, bool):
+                    if exact_entries:
+                        return UNKNOWN_CONST
+                    tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
+                        iterable,
+                        entries,
+                        index,
+                        env,
+                    )
+                    return self._iter_prefix_const(
+                        filtered,
+                        tail_local_ref_targets=tail_local_refs,
+                        tail_contained_object_ids=tail_object_ids,
+                        tail_child_facts_known=True,
+                    )
+                keep = result.const_value
+            if keep:
+                filtered.append(entry.with_type_set(entry.type_set, origin="filter item"))
+        if exact_entries:
+            return ("iter_static", tuple(filtered))
+        tail_local_refs, tail_object_ids = self._static_iterable_child_facts_after_prefix(
+            iterable,
+            entries,
+            len(entries),
+            env,
+        )
+        return self._iter_prefix_const(
+            filtered,
+            tail_local_ref_targets=tail_local_refs,
+            tail_contained_object_ids=tail_object_ids,
+            tail_child_facts_known=True,
+        )
+
+    def _filter_predicate_is_none(self, predicate: AbstractValue) -> bool:
+        return predicate.type_set == TypeSet.of("NoneType") and predicate.const_value is None
+
+    def _infer_static_callable_item(
+        self,
+        callback: AbstractValue,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+    ) -> AbstractValue:
+        self._static_callable_const_depth += 1
+        try:
+            return self._infer_invoke_with_values(
+                callback,
+                args,
+                None,
+                env,
+                call_site=call_site,
+            )
+        finally:
+            self._static_callable_const_depth -= 1
+
+    def _infer_abs_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) != 1:
+            raise TypeFlowError("abs(...) expects 1 argument")
+        value = args[0]
+        if value.type_set.is_top:
+            return AbstractValue.unknown(origin="abs")
+        invalid: list[TypeKey] = []
+        result = AbstractValue.bottom()
+        for member in value.type_set.members:
+            for operand_type in self._binop_candidate_types(member):
+                if self._primitive_is_numeric(operand_type):
+                    const_value = self._static_unary_const("abs", value, operand_type, str(operand_type))
+                    result = result.join(
+                        AbstractValue.of_type(operand_type, const_value=const_value, origin="abs"),
+                        max_members=self.max_variant_members,
+                    )
+                    continue
+                overloaded = self._infer_class_unary_overload("abs", value, operand_type)
+                if overloaded is None:
+                    invalid.append(operand_type)
+                else:
+                    result = result.join(overloaded, max_members=self.max_variant_members)
+        if invalid:
+            raise TypeFlowError(f"abs(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+        return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _infer_round_call(self, args: list[AbstractValue]) -> AbstractValue:
+        if len(args) not in {1, 2}:
+            raise TypeFlowError("round(...) expects 1 or 2 arguments")
+        value = args[0]
+        ndigits = args[1] if len(args) == 2 else None
+        if ndigits is not None and not self._type_set_assignable_to(ndigits.type_set, "int64"):
+            raise TypeFlowError(f"round(...) ndigits expects int64, got {ndigits.type_set.to_storage_type()}")
+        if value.type_set.is_top:
+            return AbstractValue.unknown(origin="round")
+        if value.type_set.is_bottom:
+            return AbstractValue.bottom()
+        result = AbstractValue.bottom()
+        invalid: list[TypeKey] = []
+        for member in value.type_set.members:
+            if not self._primitive_is_numeric(member):
+                invalid.append(member)
+                continue
+            result_type = self._round_result_type(member, has_ndigits=ndigits is not None)
+            result = result.join(
+                AbstractValue.of_type(
+                    result_type,
+                    const_value=self._static_round_const(value, ndigits, result_type),
+                    origin="round",
+                ),
+                max_members=self.max_variant_members,
+            )
+        if invalid:
+            raise TypeFlowError(f"round(...) expects numeric, got possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+        return result if not result.type_set.is_bottom else AbstractValue.bottom()
+
+    def _round_result_type(self, value_type: TypeKey, *, has_ndigits: bool) -> str:
+        if has_ndigits and value_type in _FLOAT_PRIMITIVES:
+            return str(value_type)
+        return "int64"
+
+    def _static_round_const(
+        self,
+        value: AbstractValue,
+        ndigits: AbstractValue | None,
+        result_type: str,
+    ) -> object:
+        if value.const_value is UNKNOWN_CONST:
+            return UNKNOWN_CONST
+        if ndigits is not None and ndigits.const_value is UNKNOWN_CONST:
+            return UNKNOWN_CONST
+        if not self._is_static_numeric_const(value.const_value):
+            return UNKNOWN_CONST
+        if ndigits is not None and not self._is_static_int_const(ndigits.const_value):
+            return UNKNOWN_CONST
+        try:
+            rounded = round(value.const_value) if ndigits is None else round(value.const_value, ndigits.const_value)
+        except (ArithmeticError, OverflowError, TypeError, ValueError):
+            return UNKNOWN_CONST
+        result_key = parse_type(result_type)
+        if result_key in _INTEGER_PRIMITIVES:
+            return rounded if self._const_value_fits_type(rounded, result_key) else UNKNOWN_CONST
+        if result_key in _FLOAT_PRIMITIVES:
+            return float(rounded) if self._const_value_fits_type(rounded, result_key) else UNKNOWN_CONST
+        return UNKNOWN_CONST
+
+    def _infer_min_max_call(self, name: str, args: list[AbstractValue]) -> AbstractValue:
+        candidates, key, default, is_single_iterable = self._min_max_call_parts(name, args)
+        if not candidates:
+            raise TypeFlowError(f"{name}(...) expects at least 1 argument")
+        if default is not None and not is_single_iterable:
+            raise TypeFlowError(f"{name}(...) default is only valid for a single iterable argument")
+        if is_single_iterable:
+            iterable = candidates[0]
+            entries = self._static_iterable_entries(iterable)
+            if entries is not None:
+                if not entries:
+                    if default is not None:
+                        return default.with_type_set(default.type_set, origin=f"{name} default")
+                    raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
+                return self._static_min_max_value(name, entries, key=key, env=TypeEnv())
+            prefix_entries = self._static_iterable_prefix_entries(iterable)
+            if prefix_entries:
+                item = self._iter_element_value_from_storage(iterable, f"{name} item")
+                if item.type_set.is_top:
+                    tail_result = AbstractValue.unknown(origin=name)
+                else:
+                    if key is not None:
+                        prefix_key_values = tuple(
+                            self._infer_static_callable_item(
+                                key,
+                                [candidate],
+                                TypeEnv(),
+                                call_site=f"{name}:key-prefix{index}",
+                            )
+                            for index, candidate in enumerate(prefix_entries)
+                        )
+                        self._check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+                        key_value = self._infer_invoke_with_values(
+                            key,
+                            [item],
+                            None,
+                            TypeEnv(),
+                            call_site=f"{name}:key",
+                        )
+                        self._check_orderable_candidates(f"{name} key", (*prefix_key_values, key_value))
+                    else:
+                        self._check_orderable_candidates(name, (*prefix_entries, item))
+                    tail_result = item.with_type_set(item.type_set, origin=name)
+                return self._static_min_max_value(name, prefix_entries, key=key, env=TypeEnv()).join(
+                    tail_result,
+                    max_members=self.max_variant_members,
+                )
+            length = self._static_iterable_len(iterable)
+            if length == 0:
+                if default is not None:
+                    return default.with_type_set(default.type_set, origin=f"{name} default")
+                raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
+            item = self._iter_element_value_from_storage(iterable, f"{name} item")
+            if item.type_set.is_top:
+                return AbstractValue.unknown(origin=name)
+            if key is not None:
+                self._check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+                key_value = self._infer_invoke_with_values(
+                    key,
+                    [item],
+                    None,
+                    TypeEnv(),
+                    call_site=f"{name}:key",
+                )
+                self._check_orderable_candidates(f"{name} key", (key_value,))
+            else:
+                self._check_orderable_candidates(name, (item,))
+            result = item.with_type_set(item.type_set, origin=name)
+            if default is not None and length is None:
+                result = result.join(default.with_type_set(default.type_set, origin=f"{name} default"), max_members=self.max_variant_members)
+            return result
+        return self._static_min_max_value(name, tuple(candidates), key=key, env=TypeEnv())
+
+    def _min_max_call_parts(
+        self,
+        name: str,
+        args: list[AbstractValue],
+    ) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None, bool]:
+        key: AbstractValue | None = None
+        default: AbstractValue | None = None
+        candidates = list(args)
+        while candidates:
+            marker_key = self._min_max_marker_value(candidates[-1], _MIN_MAX_KEY_MARKER)
+            marker_default = self._min_max_marker_value(candidates[-1], _MIN_MAX_DEFAULT_MARKER)
+            if marker_key is not None:
+                if key is not None:
+                    raise TypeFlowError(f"{name}(...) got multiple values for argument 'key'")
+                key = None if self._value_is_none(marker_key) else marker_key
+                candidates.pop()
+                continue
+            if marker_default is not None:
+                if default is not None:
+                    raise TypeFlowError(f"{name}(...) got multiple values for argument 'default'")
+                default = marker_default
+                candidates.pop()
+                continue
+            break
+        return candidates, key, default, len(candidates) == 1

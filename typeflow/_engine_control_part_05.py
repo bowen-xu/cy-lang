@@ -1,0 +1,340 @@
+"""EngineControl 职责的第 5 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Expr,
+    MethodCall,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    parse_type,
+    type_members_from_storage_type,
+)
+
+class _EngineControlPart05:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _infer_method_call_for_statement_with_expected(
+        self,
+        expr: MethodCall,
+        env: TypeEnv,
+        expected_return: str,
+    ) -> tuple[AbstractValue, TypeEnv] | None:
+        current = env
+        receiver_expected = self._method_call_receiver_expected_annotation(expr, current, expected_return)
+        if receiver_expected is not None:
+            receiver, current = self._infer_expr_for_statement_with_expected(expr.receiver, current, receiver_expected)
+        else:
+            receiver, current = self._infer_expr_for_statement(expr.receiver, current)
+        call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
+        positional_expected, keyword_expected = self._method_expected_annotations(
+            expr,
+            call_receiver,
+            current,
+            expected_return=expected_return,
+        )
+        if not self._has_any_call_expected_annotation(positional_expected, keyword_expected):
+            positional_expected, keyword_expected = None, None
+        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            current,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
+        )
+        if receiver.type_set.is_top:
+            value = AbstractValue.unknown(origin=f"method {expr.method_name}")
+        elif kwargs:
+            value = self._infer_method_call_named(
+                expr,
+                call_receiver,
+                args,
+                kwargs,
+                current,
+                arg_exprs,
+                kwarg_exprs,
+                readonly_receiver=self._has_cref_receiver(receiver),
+                call_site=f"method:{id(expr)}",
+            )
+        else:
+            value = self._infer_method_call_with_values(
+                expr,
+                call_receiver,
+                args,
+                current,
+                arg_exprs,
+                readonly_receiver=self._has_cref_receiver(receiver),
+                call_site=f"method:{id(expr)}",
+            )
+        return value, self._apply_method_call_effects_named(
+            expr,
+            arg_exprs,
+            kwarg_exprs,
+            [call_receiver, *args],
+            kwargs,
+            current,
+            call_site=f"method:{id(expr)}",
+        )
+
+    def _method_call_receiver_expected_annotation(self, expr: MethodCall, env: TypeEnv, expected: str) -> str | None:
+        builtin_expected = self._builtin_method_receiver_expected_annotation(expr, env, expected)
+        if builtin_expected is not None:
+            return builtin_expected
+        class_name = self._constructor_receiver_candidate_class_name(expr.receiver, env)
+        if class_name is None:
+            return None
+        class_def = self._lookup_class_by_name(class_name)
+        if (
+            class_def is None
+            or not class_def.type_params
+            or self._class_type_name_has_explicit_args(class_name, class_def)
+        ):
+            return None
+        layers = self._lookup_method_layers(class_def, expr.method_name)
+        if not layers:
+            return None
+        method_owner, methods = layers[0]
+        if method_owner is not class_def or len(methods) != 1:
+            return None
+        method = methods[0]
+        if not self._method_expects_receiver(method) or method.return_annotation is None:
+            return None
+        type_params = set(class_def.type_params)
+        previous_module = self.current_module
+        if method.module is not None:
+            self.current_module = method.module
+        elif class_def.module is not None:
+            self.current_module = class_def.module
+        try:
+            if not self._annotation_contains_generic(method.return_annotation, type_params):
+                return None
+            expected_members = TypeSet.from_iterable(self._annotation_members(expected))
+            pattern = self._resolve_import_alias_type(
+                self.type_resolver.resolve(method.return_annotation, module=self.current_module)
+            )
+            bindings: dict[str, TypeSet] = {}
+            if not self._bind_generic_annotation(pattern, expected_members, type_params, bindings):
+                return None
+        except (TypeFlowError, ValueError):
+            return None
+        finally:
+            self.current_module = previous_module
+        storage_bindings = {
+            name: bindings[name].to_storage_type()
+            for name in class_def.type_params
+            if name in bindings
+        }
+        if len(storage_bindings) != len(class_def.type_params):
+            return None
+        try:
+            self._check_class_type_arg_bounds(class_def, storage_bindings, len(class_def.type_params))
+        except TypeFlowError:
+            return None
+        return self._closed_class_value_name(
+            self._canonical_class_value_name(class_name, class_def),
+            class_def,
+            storage_bindings,
+        )
+
+    def _builtin_method_receiver_expected_annotation(self, expr: MethodCall, env: TypeEnv, expected: str) -> str | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if self._class_method_return_may_match_expected(expr.method_name, expected):
+            return None
+        if expr.method_name == "fromkeys":
+            return self._dict_fromkeys_receiver_expected_annotation(expected)
+        if expr.method_name in {"keys", "values", "items"}:
+            if projected_args or projected_kwargs:
+                return None
+            return self._dict_view_receiver_expected_annotation(expr.method_name, expected)
+        if expr.method_name == "popitem":
+            if projected_args or projected_kwargs:
+                return None
+            return self._dict_popitem_receiver_expected_annotation(expected)
+        if expr.method_name == "copy":
+            if projected_args or projected_kwargs:
+                return None
+            return self._container_copy_receiver_expected_annotation(expected)
+        if expr.method_name == "pop":
+            return self._pop_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+        if expr.method_name in {"get", "setdefault"}:
+            return self._dict_value_method_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+        str_expected = self._str_method_receiver_expected_annotation(expr.method_name, expected)
+        if str_expected is not None:
+            return str_expected
+        if expr.method_name in {"issubset", "issuperset", "isdisjoint"}:
+            return self._set_relation_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+        if expr.method_name in {"intersection_update", "difference_update", "symmetric_difference_update"}:
+            return self._set_inplace_receiver_expected_annotation(expected, projected_args, projected_kwargs, env)
+        if expr.method_name in {"union", "intersection", "difference", "symmetric_difference"}:
+            return self._set_result_receiver_expected_annotation(expected)
+        return None
+
+    def _class_method_return_may_match_expected(self, method_name: str, expected: str) -> bool:
+        for class_def in self._class_defs():
+            type_params = set(class_def.type_params)
+            for method in self._lookup_methods(class_def, method_name):
+                if method.return_annotation is None:
+                    return True
+                if method.type_params or self._annotation_contains_generic(method.return_annotation, type_params):
+                    return True
+                previous_module = self.current_module
+                if method.module is not None:
+                    self.current_module = method.module
+                elif class_def.module is not None:
+                    self.current_module = class_def.module
+                try:
+                    if self._method_return_annotation_accepts_expected(method, expected):
+                        return True
+                finally:
+                    self.current_module = previous_module
+        return False
+
+    def _dict_view_receiver_expected_annotation(self, method_name: str, expected: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
+        if not candidates:
+            return None
+        key_types: list[TypeKey] = []
+        value_types: list[TypeKey] = []
+        for candidate in candidates:
+            if method_name == "keys":
+                if candidate.kind != TypeKind.DICT_KEYS or len(candidate.args) != 1:
+                    return None
+                key_types.append(candidate.args[0])
+                value_types.append(parse_type("unknown"))
+            elif method_name == "values":
+                if candidate.kind != TypeKind.DICT_VALUES or len(candidate.args) != 1:
+                    return None
+                key_types.append(parse_type("unknown"))
+                value_types.append(candidate.args[0])
+            else:
+                if candidate.kind != TypeKind.DICT_ITEMS or len(candidate.args) != 2:
+                    return None
+                key_types.append(candidate.args[0])
+                value_types.append(candidate.args[1])
+        key_expected = TypeSet.from_iterable(key_types).to_storage_type()
+        value_expected = TypeSet.from_iterable(value_types).to_storage_type()
+        return f"dict[{key_expected}, {value_expected}]"
+
+    def _dict_fromkeys_receiver_expected_annotation(self, expected: str) -> str | None:
+        if self._expected_dict_entry_annotations(expected) is None:
+            return None
+        return "type[dict]"
+
+    def _dict_popitem_receiver_expected_annotation(self, expected: str) -> str | None:
+        element_expected = self._expected_tuple_element_annotations(expected, 2)
+        if element_expected is None:
+            return None
+        key_expected, value_expected = element_expected
+        return f"dict[{key_expected}, {value_expected}]"
+
+    def _set_result_receiver_expected_annotation(self, expected: str) -> str | None:
+        element_expected = self._expected_container_element_annotation(expected, {TypeKind.SET})
+        if element_expected is None:
+            return None
+        return f"set[{element_expected}]"
+
+    def _set_relation_receiver_expected_annotation(
+        self,
+        expected: str,
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        env: TypeEnv,
+    ) -> str | None:
+        if not self._expected_accepts_bool(expected):
+            return None
+        if len(projected_args) + len(projected_kwargs) != 1:
+            return None
+        if projected_args and projected_kwargs:
+            return None
+        source_expr: Expr
+        if projected_args:
+            source_expr = projected_args[0]
+        else:
+            name, source_expr = projected_kwargs[0]
+            if name != "iterable":
+                return None
+        source_value = self._static_expected_binding_value_for_expr(source_expr, env)
+        if source_value is None:
+            return None
+        try:
+            element_storage = self._iter_element_storage_type(source_value)
+        except TypeFlowError:
+            return None
+        return f"set[{element_storage}]"
+
+    def _set_inplace_receiver_expected_annotation(
+        self,
+        expected: str,
+        projected_args: tuple[Expr, ...],
+        projected_kwargs: tuple[tuple[str, Expr], ...],
+        env: TypeEnv,
+    ) -> str | None:
+        if not self._expected_accepts_type(expected, "NoneType"):
+            return None
+        if projected_args and projected_kwargs:
+            return None
+        source_exprs: tuple[Expr, ...]
+        if projected_kwargs:
+            if len(projected_kwargs) != 1 or projected_kwargs[0][0] != "iterable":
+                return None
+            source_exprs = (projected_kwargs[0][1],)
+        else:
+            source_exprs = projected_args
+        if not source_exprs:
+            return None
+        element_types = TypeSet.bottom()
+        for source_expr in source_exprs:
+            source_value = self._static_expected_binding_value_for_expr(source_expr, env)
+            if source_value is None:
+                return None
+            try:
+                element_types = element_types.join(
+                    TypeSet.from_iterable(type_members_from_storage_type(self._iter_element_storage_type(source_value))),
+                    max_members=self.max_variant_members,
+                )
+            except (TypeFlowError, ValueError):
+                return None
+        if element_types.is_top or element_types.is_bottom:
+            return None
+        return f"set[{element_types.to_storage_type()}]"
+
+    def _container_copy_receiver_expected_annotation(self, expected: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = (
+            expected_type.args
+            if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}
+            else (expected_type,)
+        )
+        if not candidates:
+            return None
+        receiver_types: list[TypeKey] = []
+        for candidate in candidates:
+            if candidate.kind == TypeKind.LIST and len(candidate.args) == 1:
+                receiver_types.append(TypeKey(TypeKind.LIST, args=candidate.args))
+                receiver_types.append(TypeKey(TypeKind.ILIST, args=candidate.args))
+            elif candidate.kind in {TypeKind.DICT, TypeKind.SET} and candidate.args:
+                receiver_types.append(candidate)
+            else:
+                return None
+        return TypeSet.from_iterable(receiver_types).to_storage_type()

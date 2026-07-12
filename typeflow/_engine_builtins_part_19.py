@@ -1,0 +1,364 @@
+"""EngineBuiltins 职责的第 19 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    MethodCall,
+    TypeEnv,
+    TypeFlowError,
+    TypeKind,
+    UNKNOWN_CONST,
+)
+from typeflow._engine_helpers import (
+    _dynamic_dict_key_marker,
+    _is_static_dict_key,
+    _normalize_static_dict_entries,
+)
+
+class _EngineBuiltinsPart19:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _update_static_builtin_method_fact(
+        self,
+        expr: MethodCall,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv:
+        list_entries = self._static_list_entries(receiver)
+        if list_entries is not None and self._receiver_has_kind(receiver, TypeKind.LIST):
+            list_element_type = self._single_container_element_storage(receiver, TypeKind.LIST)
+            if expr.method_name == "append" and len(args) == 1:
+                item = self._coerce_value_for_static_container_storage(args[0], list_element_type)
+                return self._replace_static_container_facts(expr.receiver, receiver, (*list_entries, item), env)
+            if expr.method_name == "extend" and len(args) == 1:
+                extension = self._static_iterable_entries(args[0])
+                if extension is not None:
+                    if list_element_type is not None:
+                        extension = tuple(
+                            self._coerce_value_for_static_container_storage(item, list_element_type)
+                            for item in extension
+                        )
+                    return self._replace_static_container_facts(expr.receiver, receiver, (*list_entries, *extension), env)
+                dynamic_extension = self._dynamic_entries_from_sized_iterable(args[0], "list.extend")
+                if dynamic_extension is not None:
+                    if list_element_type is not None:
+                        dynamic_extension = tuple(
+                            self._coerce_value_for_static_container_storage(item, list_element_type)
+                            for item in dynamic_extension
+                        )
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        (*list_entries, *dynamic_extension),
+                        env,
+                    )
+                prefix_extension = self._static_iterable_prefix_entries(args[0])
+                if prefix_extension is not None:
+                    if list_element_type is not None:
+                        prefix_extension = tuple(
+                            self._coerce_value_for_static_container_storage(item, list_element_type)
+                            for item in prefix_extension
+                        )
+                    tail_facts = self._static_iterable_prefix_tail_child_facts(args[0])
+                    tail_local_ref_targets, tail_contained_object_ids = tail_facts if tail_facts is not None else (
+                        self._iter_element_local_ref_targets(args[0]),
+                        self._iter_element_contained_object_ids(args[0]),
+                    )
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const(
+                            (*list_entries, *prefix_extension),
+                            tail_local_ref_targets=tail_local_ref_targets,
+                            tail_contained_object_ids=tail_contained_object_ids,
+                            tail_child_facts_known=True,
+                        ),
+                        env,
+                        extra_values=(args[0],),
+                    )
+                tail_local_ref_targets = self._values_local_ref_targets((args[0],), env)
+                tail_contained_object_ids = self._values_contained_object_ids((args[0],), env)
+                return self._replace_static_container_facts(
+                    expr.receiver,
+                    receiver,
+                    self._list_prefix_const(
+                        list_entries,
+                        tail_local_ref_targets=tail_local_ref_targets,
+                        tail_contained_object_ids=tail_contained_object_ids,
+                        tail_child_facts_known=True,
+                    ),
+                    env,
+                    extra_values=(args[0],),
+                )
+            if expr.method_name == "insert" and len(args) == 2:
+                item = self._coerce_value_for_static_container_storage(args[1], list_element_type)
+                if not isinstance(args[0].const_value, int):
+                    if not list_entries and self._type_set_assignable_to(args[0].type_set, "int64"):
+                        return self._replace_static_container_facts(expr.receiver, receiver, (item,), env)
+                    if self._type_set_assignable_to(args[0].type_set, "int64"):
+                        updated = self._dynamic_static_list_insert_entries(list_entries, item)
+                        return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                    return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=(item,))
+                position = self._normalize_list_insert_index(args[0].const_value, len(list_entries))
+                updated = list(list_entries)
+                updated.insert(position, item)
+                return self._replace_static_container_facts(expr.receiver, receiver, tuple(updated), env)
+            if expr.method_name == "pop":
+                if not list_entries:
+                    return self._clear_static_container_facts(expr.receiver, receiver, env)
+                if not args:
+                    return self._replace_static_container_facts(expr.receiver, receiver, tuple(list_entries[:-1]), env)
+                if len(args) == 1 and isinstance(args[0].const_value, int):
+                    position = args[0].const_value
+                    if position < 0:
+                        position += len(list_entries)
+                    if position < 0 or position >= len(list_entries):
+                        raise TypeFlowError(f"list index {args[0].const_value} is out of range")
+                    updated = list(list_entries)
+                    updated.pop(position)
+                    return self._replace_static_container_facts(expr.receiver, receiver, tuple(updated), env)
+                if len(args) == 1 and self._type_set_assignable_to(args[0].type_set, "int64"):
+                    updated = self._dynamic_static_list_pop_entries(list_entries)
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "remove" and len(args) == 1:
+                updated = self._static_list_remove_entries(list_entries, args[0])
+                if updated is None:
+                    return self._clear_static_container_facts(expr.receiver, receiver, env)
+                return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "reverse" and not args:
+                return self._replace_static_container_facts(expr.receiver, receiver, tuple(reversed(list_entries)), env)
+            if expr.method_name == "sort" and len(args) <= 2:
+                key, reverse_arg = self._list_sort_key_reverse_args(args)
+                reverse = False
+                if reverse_arg is not None:
+                    if not isinstance(reverse_arg.const_value, bool):
+                        return self._clear_static_container_facts(expr.receiver, receiver, env)
+                    reverse = reverse_arg.const_value
+                updated = (
+                    self._static_list_sort_entries_by_key(
+                        list_entries,
+                        key,
+                        env,
+                        reverse=reverse,
+                        call_site=f"method:{id(expr)}",
+                    )
+                    if key is not None
+                    else self._static_list_sort_entries(list_entries, reverse=reverse)
+                )
+                if updated is None:
+                    return self._clear_static_container_facts(expr.receiver, receiver, env)
+                return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "clear" and not args:
+                return self._replace_static_container_facts(expr.receiver, receiver, (), env)
+        list_prefix = self._static_list_prefix_entries(receiver)
+        if list_prefix is not None and self._receiver_has_kind(receiver, TypeKind.LIST):
+            if expr.method_name in {"append", "extend"} and len(args) == 1:
+                return self._replace_static_container_facts(
+                    expr.receiver,
+                    receiver,
+                    self._list_prefix_const_preserving_tail(receiver, list_prefix),
+                    env,
+                    extra_values=(args[0],),
+                )
+            if expr.method_name == "pop":
+                if not args:
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix[:-1]),
+                        env,
+                    )
+                if len(args) == 1 and isinstance(args[0].const_value, int) and args[0].const_value >= 0:
+                    position = args[0].const_value
+                    if position < len(list_prefix):
+                        updated = list(list_prefix)
+                        updated.pop(position)
+                        return self._replace_static_container_facts(
+                            expr.receiver,
+                            receiver,
+                            self._list_prefix_const_preserving_tail(receiver, updated),
+                            env,
+                        )
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix),
+                        env,
+                    )
+                if len(args) == 1 and isinstance(args[0].const_value, int) and args[0].const_value < 0:
+                    keep = max(0, len(list_prefix) + args[0].const_value)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix[:keep]),
+                        env,
+                    )
+                if len(args) == 1 and self._type_set_assignable_to(args[0].type_set, "int64"):
+                    updated = self._dynamic_static_list_pop_entries(list_prefix)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, updated),
+                        env,
+                    )
+                return self._clear_static_container_facts(expr.receiver, receiver, env)
+            if expr.method_name == "insert" and len(args) == 2:
+                list_element_type = self._single_container_element_storage(receiver, TypeKind.LIST)
+                item = self._coerce_value_for_static_container_storage(args[1], list_element_type)
+                if isinstance(args[0].const_value, int) and args[0].const_value >= 0:
+                    position = args[0].const_value
+                    if position <= len(list_prefix):
+                        updated = list(list_prefix)
+                        updated.insert(position, item)
+                        return self._replace_static_container_facts(
+                            expr.receiver,
+                            receiver,
+                            self._list_prefix_const_preserving_tail(receiver, updated),
+                            env,
+                        )
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix),
+                        env,
+                        extra_values=(item,),
+                    )
+                if isinstance(args[0].const_value, int) and args[0].const_value < 0:
+                    keep = max(0, len(list_prefix) + args[0].const_value)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, list_prefix[:keep]),
+                        env,
+                        extra_values=(item,),
+                    )
+                if self._type_set_assignable_to(args[0].type_set, "int64"):
+                    updated = self._dynamic_list_prefix_insert_entries(list_prefix, item)
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._list_prefix_const_preserving_tail(receiver, updated),
+                        env,
+                        extra_values=(item,),
+                    )
+                return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=(item,))
+            if expr.method_name == "remove" and len(args) == 1:
+                updated = self._static_list_remove_entries(list_prefix, args[0])
+                if updated is not None:
+                    if not (isinstance(updated, tuple) and len(updated) == 2 and updated[0] == "list_prefix"):
+                        updated = self._list_prefix_const_preserving_tail(receiver, updated)
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                return self._clear_static_container_facts(expr.receiver, receiver, env)
+            if expr.method_name in {"reverse", "sort"}:
+                return self._clear_static_container_facts(expr.receiver, receiver, env)
+            if expr.method_name == "clear" and not args:
+                return self._replace_static_container_facts(expr.receiver, receiver, (), env)
+        if self._receiver_has_kind(receiver, TypeKind.SET):
+            set_entries = self._static_list_entries(receiver)
+            if set_entries is not None:
+                set_element_type = self._single_container_element_storage(receiver, TypeKind.SET)
+                if expr.method_name == "add" and len(args) == 1:
+                    item = self._coerce_value_for_static_container_storage(args[0], set_element_type)
+                    if item.const_value is UNKNOWN_CONST:
+                        maybe_item = self._static_set_maybe_present_entry(item)
+                        return self._replace_static_container_facts(expr.receiver, receiver, (*set_entries, maybe_item), env)
+                    if any(entry.const_value == item.const_value for entry in set_entries):
+                        return self._replace_static_container_facts(expr.receiver, receiver, set_entries, env)
+                    return self._replace_static_container_facts(expr.receiver, receiver, (*set_entries, item), env)
+                if expr.method_name == "update":
+                    updated = self._static_set_multi_entries("union", receiver, args)
+                    if updated is None:
+                        return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=args)
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                if expr.method_name in {"intersection_update", "difference_update", "symmetric_difference_update"}:
+                    if expr.method_name == "symmetric_difference_update" and len(args) != 1:
+                        return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=args)
+                    op_name = expr.method_name.removesuffix("_update")
+                    updated = self._static_set_multi_entries(op_name, receiver, args)
+                    if updated is None:
+                        extra_values = args if expr.method_name == "symmetric_difference_update" else ()
+                        return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=extra_values)
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                if expr.method_name in {"remove", "discard"} and len(args) == 1:
+                    updated = self._static_set_remove_entries(set_entries, args[0])
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                if expr.method_name == "pop" and not args:
+                    return self._replace_static_container_facts(
+                        expr.receiver,
+                        receiver,
+                        self._dynamic_static_set_pop_entries(set_entries),
+                        env,
+                    )
+                if expr.method_name == "clear" and not args:
+                    return self._replace_static_container_facts(expr.receiver, receiver, (), env)
+        dict_entries = self._static_dict_entries(receiver)
+        if dict_entries is not None:
+            if expr.method_name == "update" and not args:
+                return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+            if expr.method_name == "update" and args:
+                updated: tuple[tuple[object, AbstractValue], ...] = dict_entries
+                for source in args:
+                    updates = self._static_dict_entries(source)
+                    if updates is None:
+                        updates = self._static_dict_constructor_entries(source)
+                    if updates is None:
+                        prefix_updates = self._static_dict_prefix_update_entries(updated, source)
+                        if prefix_updates is not None:
+                            updated = prefix_updates
+                            continue
+                    if updates is None:
+                        dynamic_update = self._static_dict_dynamic_update_entry(updated, source, require_disjoint=False)
+                        if dynamic_update is not None:
+                            updated = _normalize_static_dict_entries((*updated, dynamic_update))
+                            continue
+                        return self._clear_static_container_facts(expr.receiver, receiver, env, extra_values=args)
+                    updated = self._apply_static_dict_update_entries(updated, updates)
+                return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "remove" and len(args) == 1 and _is_static_dict_key(args[0].const_value):
+                updated = tuple((key, item) for key, item in dict_entries if key != args[0].const_value)
+                return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "remove" and len(args) == 1 and self._static_dict_dynamic_key_cannot_match(dict_entries, args[0]):
+                return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+            if expr.method_name == "remove" and len(args) == 1:
+                updated = self._static_dict_dynamic_remove_entries(dict_entries, args[0])
+                if updated is not None:
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "pop" and len(args) in {1, 2}:
+                if not _is_static_dict_key(args[0].const_value):
+                    if self._static_dict_dynamic_key_cannot_match(dict_entries, args[0]):
+                        return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+                    updated = self._static_dict_dynamic_remove_entries(dict_entries, args[0])
+                    if updated is not None:
+                        return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                    return self._clear_static_container_facts(expr.receiver, receiver, env)
+                updated = tuple((key, item) for key, item in dict_entries if key != args[0].const_value)
+                return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "popitem" and not args:
+                updated = self._static_dict_popitem_updated_entries(dict_entries)
+                return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+            if expr.method_name == "setdefault" and len(args) in {1, 2}:
+                default = args[1] if len(args) == 2 else AbstractValue.of_type("NoneType", const_value=None, origin="dict.setdefault default")
+                if not _is_static_dict_key(args[0].const_value):
+                    updated = _normalize_static_dict_entries((*dict_entries, (_dynamic_dict_key_marker(args[0]), default)))
+                    return self._replace_static_container_facts(expr.receiver, receiver, updated, env)
+                if any(key == args[0].const_value for key, _ in dict_entries):
+                    return self._replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+                return self._replace_static_container_facts(expr.receiver, receiver, (*dict_entries, (args[0].const_value, default)), env)
+            if expr.method_name == "clear" and not args:
+                return self._replace_static_container_facts(expr.receiver, receiver, (), env)
+        if expr.method_name == "clear" and not args and (
+            self._receiver_has_kind(receiver, TypeKind.LIST)
+            or self._receiver_has_kind(receiver, TypeKind.DICT)
+            or self._receiver_has_kind(receiver, TypeKind.SET)
+        ):
+            return self._replace_static_container_facts(expr.receiver, receiver, (), env)
+        return self._clear_static_container_facts(
+            expr.receiver,
+            receiver,
+            env,
+            extra_values=self._builtin_mutation_written_values(expr.method_name, args),
+        )

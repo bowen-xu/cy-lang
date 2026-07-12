@@ -1,0 +1,355 @@
+"""EngineRefinement 职责的第 4 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Call,
+    Deref,
+    Expr,
+    FieldAccess,
+    IndexAccess,
+    IsInstance,
+    Name,
+    TypeEnv,
+    TypeFlowError,
+    TypeIs,
+    TypeSet,
+    UNKNOWN_CONST,
+    replace,
+)
+
+class _EngineRefinementPart04:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _refine_field_access_isinstance_condition(
+        self,
+        expr: FieldAccess,
+        target: TypeSet,
+        env: TypeEnv,
+    ) -> tuple[TypeEnv, TypeEnv] | None:
+        receiver = self.infer_expr(expr.receiver, env)
+        current = self._field_access_with_value(expr, receiver, env)
+        true_set, false_set = self._isinstance_refined_type_sets(current, target, env)
+        true_env = self._refine_field_access_env(expr, receiver, current, true_set, env, "isinstance field true")
+        false_env = self._refine_field_access_env(expr, receiver, current, false_set, env, "isinstance field false")
+        return true_env, false_env
+
+    def _refine_deref_isinstance_condition(
+        self,
+        expr: Deref,
+        target: TypeSet,
+        env: TypeEnv,
+    ) -> tuple[TypeEnv, TypeEnv] | None:
+        ref_value = self.infer_expr(expr.ref, env)
+        current = self._deref_value(ref_value, env)
+        true_set, false_set = self._isinstance_refined_type_sets(current, target, env)
+        true_env = self._refine_deref_access_env(expr, ref_value, current, true_set, env, "isinstance deref true")
+        false_env = self._refine_deref_access_env(expr, ref_value, current, false_set, env, "isinstance deref false")
+        return true_env, false_env
+
+    def _refine_isinstance_condition(self, expr: IsInstance, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+        target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+        target = self._expand_target_type_set(target)
+        if isinstance(expr.expr, Deref):
+            return self._refine_deref_isinstance_condition(expr.expr, target, env)
+        if isinstance(expr.expr, FieldAccess):
+            return self._refine_field_access_isinstance_condition(expr.expr, target, env)
+        if isinstance(expr.expr, IndexAccess):
+            return self._refine_index_access_isinstance_condition(expr.expr, target, env)
+        if not isinstance(expr.expr, Name):
+            return None
+        binding = env.lookup(expr.expr.name)
+        if binding is None or not binding.initialized:
+            raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
+        true_set, false_set = self._isinstance_refined_type_sets(binding.value, target, env)
+        true_env = self._refine_binding(env, binding, true_set, f"isinstance true {expr.type_name}")
+        false_env = self._refine_binding(env, binding, false_set, f"isinstance false {expr.type_name}")
+        return true_env, false_env
+
+    def _refine_type_is_condition(self, expr: TypeIs, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+        target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+        if isinstance(expr.expr, Deref):
+            ref_value = self.infer_expr(expr.expr.ref, env)
+            current = self._deref_value(ref_value, env)
+            true_set, false_set = self._type_is_refined_type_sets(current, target, env)
+            true_env = self._refine_deref_access_env(expr.expr, ref_value, current, true_set, env, f"type is deref true {expr.type_name}")
+            false_env = self._refine_deref_access_env(expr.expr, ref_value, current, false_set, env, f"type is deref false {expr.type_name}")
+            return true_env, false_env
+        if isinstance(expr.expr, FieldAccess):
+            return self._refine_type_is_field_access_condition(expr.expr, target, env, expr.type_name)
+        if isinstance(expr.expr, IndexAccess):
+            return self._refine_type_is_index_access_condition(expr.expr, target, env, expr.type_name)
+        if not isinstance(expr.expr, Name):
+            return None
+        binding = env.lookup(expr.expr.name)
+        if binding is None or not binding.initialized:
+            raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
+        true_set, false_set = self._type_is_refined_type_sets(binding.value, target, env)
+        true_env = self._refine_binding(env, binding, true_set, f"type is true {expr.type_name}")
+        false_env = self._refine_binding(env, binding, false_set, f"type is false {expr.type_name}")
+        return true_env, false_env
+
+    def _refine_type_is_index_access_condition(
+        self,
+        expr: IndexAccess,
+        target: TypeSet,
+        env: TypeEnv,
+        type_name: str,
+    ) -> tuple[TypeEnv, TypeEnv] | None:
+        receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
+        if receiver_expr is None or receiver is None:
+            return None
+        index = self.infer_expr(expr.index, env)
+        current = self._index_access_with_values(expr, receiver, index)
+        true_set, false_set = self._type_is_refined_type_sets(current, target, env)
+        true_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, true_set, env, f"type is index true {type_name}")
+        false_env = self._refine_static_index_access_env(
+            receiver_expr,
+            receiver,
+            index,
+            current,
+            false_set,
+            env,
+            f"type is index false {type_name}",
+        )
+        return true_env, false_env
+
+    def _refine_type_is_field_access_condition(
+        self,
+        expr: FieldAccess,
+        target: TypeSet,
+        env: TypeEnv,
+        type_name: str,
+    ) -> tuple[TypeEnv, TypeEnv] | None:
+        receiver = self.infer_expr(expr.receiver, env)
+        current = self._field_access_with_value(expr, receiver, env)
+        true_set, false_set = self._type_is_refined_type_sets(current, target, env)
+        true_env = self._refine_field_access_env(expr, receiver, current, true_set, env, f"type is field true {type_name}")
+        false_env = self._refine_field_access_env(expr, receiver, current, false_set, env, f"type is field false {type_name}")
+        return true_env, false_env
+
+    def _index_refinement_receiver(self, receiver_expr: Expr, env: TypeEnv) -> tuple[Expr | None, AbstractValue | None]:
+        if isinstance(receiver_expr, Name):
+            binding = env.lookup(receiver_expr.name)
+            if binding is None or not binding.initialized:
+                raise TypeFlowError(f"name '{receiver_expr.name}' is not definitely initialized")
+            receiver = binding.value
+            if self._has_derefable_ref_type(receiver):
+                receiver = self._read_ref_like_value(receiver, env)
+            return receiver_expr, receiver
+        if isinstance(receiver_expr, Deref) and isinstance(receiver_expr.ref, Name):
+            binding = env.lookup(receiver_expr.ref.name)
+            if binding is None or not binding.initialized:
+                raise TypeFlowError(f"name '{receiver_expr.ref.name}' is not definitely initialized")
+            return receiver_expr.ref, self._deref_value(binding.value, env)
+        if isinstance(receiver_expr, IndexAccess):
+            return receiver_expr, self.infer_expr(receiver_expr, env)
+        if isinstance(receiver_expr, FieldAccess):
+            return receiver_expr, self.infer_expr(receiver_expr, env)
+        return None, None
+
+    def _refine_static_index_access_env(
+        self,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        index: AbstractValue,
+        current: AbstractValue,
+        refined_set: TypeSet,
+        env: TypeEnv,
+        origin: str,
+        *,
+        const_value: object = UNKNOWN_CONST,
+    ) -> TypeEnv:
+        if refined_set.is_bottom:
+            return TypeEnv.unreachable()
+        refined_value = current.with_type_set(refined_set, origin=origin)
+        if const_value is not UNKNOWN_CONST:
+            refined_value = replace(refined_value, const_value=const_value)
+        if self._static_list_index_value(receiver, index) is None:
+            return env
+        return self._update_static_index_fact(receiver_expr, receiver, index, refined_value, env)
+
+    def _refine_deref_access_env(
+        self,
+        expr: Deref,
+        ref_value: AbstractValue,
+        current: AbstractValue,
+        refined_set: TypeSet,
+        env: TypeEnv,
+        origin: str,
+        *,
+        const_value: object = UNKNOWN_CONST,
+    ) -> TypeEnv:
+        if refined_set.is_bottom:
+            return TypeEnv.unreachable()
+        refined_value = current.with_type_set(refined_set, origin=origin)
+        if const_value is not UNKNOWN_CONST:
+            refined_value = replace(refined_value, const_value=const_value)
+        if len(ref_value.ref_targets) == 1:
+            target = next(iter(ref_value.ref_targets))
+            binding = env.lookup(target)
+            if binding is None or not binding.initialized:
+                raise TypeFlowError(f"reference target '{target}' is not definitely initialized")
+            return env.assign(
+                target,
+                refined_value,
+                declared_type=binding.declared_type,
+                storage_type=binding.storage_type,
+                initialized=True,
+            )
+        if len(ref_value.lvalue_targets) == 1:
+            target = next(iter(ref_value.lvalue_targets))
+            return self._assign_ref_lvalue_target(target, refined_value, env)
+        if isinstance(expr.ref, Name):
+            binding = env.lookup(expr.ref.name)
+            if binding is not None and binding.initialized and len(binding.value.ref_targets) == 1:
+                target = next(iter(binding.value.ref_targets))
+                target_binding = env.lookup(target)
+                if target_binding is None or not target_binding.initialized:
+                    raise TypeFlowError(f"reference target '{target}' is not definitely initialized")
+                return env.assign(
+                    target,
+                    refined_value,
+                    declared_type=target_binding.declared_type,
+                    storage_type=target_binding.storage_type,
+                    initialized=True,
+                )
+        return env
+
+    def _refine_field_access_env(
+        self,
+        expr: FieldAccess,
+        receiver: AbstractValue,
+        current: AbstractValue,
+        refined_set: TypeSet,
+        env: TypeEnv,
+        origin: str,
+        *,
+        const_value: object = UNKNOWN_CONST,
+    ) -> TypeEnv:
+        if refined_set.is_bottom:
+            return TypeEnv.unreachable()
+        refined_value = current.with_type_set(refined_set, origin=origin)
+        if const_value is not UNKNOWN_CONST:
+            refined_value = replace(refined_value, const_value=const_value)
+        if isinstance(expr.receiver, Name):
+            return env.with_field(expr.receiver.name, expr.field_name, refined_value)
+        return env.with_value_field(receiver, expr.field_name, refined_value)
+
+    def _refine_hasattr_condition(self, subject: Expr, attr_name: str, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+        if isinstance(subject, Deref):
+            return self._refine_hasattr_deref_condition(subject, attr_name, env)
+        if isinstance(subject, FieldAccess):
+            return self._refine_hasattr_field_access_condition(subject, attr_name, env)
+        if isinstance(subject, IndexAccess):
+            return self._refine_hasattr_index_access_condition(subject, attr_name, env)
+        if not isinstance(subject, Name):
+            return None
+        binding = env.lookup(subject.name)
+        if binding is None or not binding.initialized:
+            raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
+        true_set, false_set = self._hasattr_refined_type_sets(binding.value, attr_name)
+        true_env = self._refine_binding(env, binding, true_set, f"hasattr true {attr_name}")
+        false_env = self._refine_binding(env, binding, false_set, f"hasattr false {attr_name}")
+        return true_env, false_env
+
+    def _refine_hasattr_deref_condition(
+        self,
+        expr: Deref,
+        attr_name: str,
+        env: TypeEnv,
+    ) -> tuple[TypeEnv, TypeEnv] | None:
+        ref_value = self.infer_expr(expr.ref, env)
+        current = self._deref_value(ref_value, env)
+        true_set, false_set = self._hasattr_refined_type_sets(current, attr_name)
+        true_env = self._refine_deref_access_env(expr, ref_value, current, true_set, env, f"hasattr deref true {attr_name}")
+        false_env = self._refine_deref_access_env(expr, ref_value, current, false_set, env, f"hasattr deref false {attr_name}")
+        return true_env, false_env
+
+    def _refine_hasattr_index_access_condition(
+        self,
+        expr: IndexAccess,
+        attr_name: str,
+        env: TypeEnv,
+    ) -> tuple[TypeEnv, TypeEnv] | None:
+        receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
+        if receiver_expr is None or receiver is None:
+            return None
+        index = self.infer_expr(expr.index, env)
+        current = self._index_access_with_values(expr, receiver, index)
+        true_set, false_set = self._hasattr_refined_type_sets(current, attr_name)
+        true_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, true_set, env, f"hasattr index true {attr_name}")
+        false_env = self._refine_static_index_access_env(
+            receiver_expr,
+            receiver,
+            index,
+            current,
+            false_set,
+            env,
+            f"hasattr index false {attr_name}",
+        )
+        return true_env, false_env
+
+    def _refine_hasattr_field_access_condition(
+        self,
+        expr: FieldAccess,
+        attr_name: str,
+        env: TypeEnv,
+    ) -> tuple[TypeEnv, TypeEnv] | None:
+        receiver = self.infer_expr(expr.receiver, env)
+        current = self._field_access_with_value(expr, receiver, env)
+        true_set, false_set = self._hasattr_refined_type_sets(current, attr_name)
+        true_env = self._refine_field_access_env(expr, receiver, current, true_set, env, f"hasattr field true {attr_name}")
+        false_env = self._refine_field_access_env(expr, receiver, current, false_set, env, f"hasattr field false {attr_name}")
+        return true_env, false_env
+
+    def _refine_hasattr_call_condition(self, expr: Call, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+        if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
+            return None
+        subject, attr_expr = expr.args
+        attr_value = self.infer_expr(attr_expr, env)
+        attr_name = attr_value.const_value
+        if not isinstance(attr_name, str):
+            raise TypeFlowError("hasattr(...) expects a statically known string attribute name")
+        return self._refine_hasattr_condition(subject, attr_name, env)
+
+    def _refine_callable_call_condition(self, expr: Call, env: TypeEnv) -> tuple[TypeEnv, TypeEnv] | None:
+        if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
+            return None
+        subject = expr.args[0]
+        if isinstance(subject, Deref):
+            ref_value = self.infer_expr(subject.ref, env)
+            current = self._deref_value(ref_value, env)
+            true_set, false_set = self._callable_refined_type_sets(current)
+            true_env = self._refine_deref_access_env(subject, ref_value, current, true_set, env, "callable deref true")
+            false_env = self._refine_deref_access_env(subject, ref_value, current, false_set, env, "callable deref false")
+            return true_env, false_env
+        if isinstance(subject, FieldAccess):
+            receiver = self.infer_expr(subject.receiver, env)
+            current = self._field_access_with_value(subject, receiver, env)
+            true_set, false_set = self._callable_refined_type_sets(current)
+            true_env = self._refine_field_access_env(subject, receiver, current, true_set, env, "callable field true")
+            false_env = self._refine_field_access_env(subject, receiver, current, false_set, env, "callable field false")
+            return true_env, false_env
+        if isinstance(subject, IndexAccess):
+            receiver_expr, receiver = self._index_refinement_receiver(subject.receiver, env)
+            if receiver_expr is None or receiver is None:
+                return None
+            index = self.infer_expr(subject.index, env)
+            current = self._index_access_with_values(subject, receiver, index)
+            true_set, false_set = self._callable_refined_type_sets(current)
+            true_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, true_set, env, "callable index true")
+            false_env = self._refine_static_index_access_env(receiver_expr, receiver, index, current, false_set, env, "callable index false")
+            return true_env, false_env
+        if not isinstance(subject, Name):
+            return None
+        binding = env.lookup(subject.name)
+        if binding is None or not binding.initialized:
+            raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
+        true_set, false_set = self._callable_refined_type_sets(binding.value)
+        true_env = self._refine_binding(env, binding, true_set, "callable true")
+        false_env = self._refine_binding(env, binding, false_set, "callable false")
+        return true_env, false_env

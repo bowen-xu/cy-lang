@@ -1,0 +1,358 @@
+"""EngineStopIteration 职责的第 10 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    ArrayLiteral,
+    BinOp,
+    Call,
+    ClassPatternMatch,
+    ConditionalExpr,
+    Deref,
+    DictLiteral,
+    Expr,
+    FieldAccess,
+    HasAttr,
+    IndexAccess,
+    Invoke,
+    IsInstance,
+    KwStarArg,
+    ListLiteral,
+    LiteralPatternMatch,
+    MethodCall,
+    Move,
+    NewObject,
+    PlacementArray,
+    PlacementNew,
+    RefOf,
+    SetLiteral,
+    SliceExpr,
+    StarArg,
+    TupleLiteral,
+    TuplePatternMatch,
+    TypeEnv,
+    TypeIs,
+    TypeOf,
+    UnaryOp,
+    UnsafeCast,
+    VariantCons,
+)
+from typeflow._engine_helpers import (
+    _kwstar_value,
+)
+
+class _EngineStopIterationPart10:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _apply_stop_iteration_prefix_effects_inner(self, expr: Expr, env: TypeEnv) -> TypeEnv:
+        if isinstance(expr, Call):
+            current = env
+            args: list[AbstractValue] = []
+            arg_exprs: list[Expr] = []
+            for arg_expr in expr.args:
+                if self._expr_may_raise_stop_iteration(arg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                args.extend(expanded)
+                arg_exprs.extend(expanded_exprs)
+            kwargs: list[tuple[str, AbstractValue]] = []
+            kwarg_exprs: list[tuple[str, Expr]] = []
+            for name, kwarg_expr in expr.kwargs:
+                if self._expr_may_raise_stop_iteration(kwarg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                kwargs.append((name, arg))
+                kwarg_exprs.append((name, stable_expr))
+            for kwarg_unpack in expr.kwarg_unpacks:
+                unpack_value = _kwstar_value(kwarg_unpack)
+                if self._expr_may_raise_stop_iteration(unpack_value, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                kwargs.extend(expanded)
+                kwarg_exprs.extend(expanded_exprs)
+            return self._apply_call_effects_named(
+                expr.name,
+                tuple(arg_exprs),
+                tuple(kwarg_exprs),
+                args,
+                tuple(kwargs),
+                current,
+                call_site=f"call:{id(expr)}",
+                stop_iteration_only=True,
+            )
+        if isinstance(expr, MethodCall):
+            current = env
+            if self._expr_may_raise_stop_iteration(expr.receiver, current):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.receiver, current)
+            receiver, current = self._infer_expr_for_statement(expr.receiver, current)
+            args: list[AbstractValue] = []
+            arg_exprs: list[Expr] = []
+            for arg_expr in expr.args:
+                if self._expr_may_raise_stop_iteration(arg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                args.extend(expanded)
+                arg_exprs.extend(expanded_exprs)
+            kwargs: list[tuple[str, AbstractValue]] = []
+            kwarg_exprs: list[tuple[str, Expr]] = []
+            for name, kwarg_expr in expr.kwargs:
+                if self._expr_may_raise_stop_iteration(kwarg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                kwargs.append((name, arg))
+                kwarg_exprs.append((name, stable_expr))
+            for kwarg_unpack in expr.kwarg_unpacks:
+                unpack_value = _kwstar_value(kwarg_unpack)
+                if self._expr_may_raise_stop_iteration(unpack_value, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                kwargs.extend(expanded)
+                kwarg_exprs.extend(expanded_exprs)
+            call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
+            return self._apply_method_call_effects_named(
+                expr,
+                tuple(arg_exprs),
+                tuple(kwarg_exprs),
+                [call_receiver, *args],
+                tuple(kwargs),
+                current,
+                call_site=f"method:{id(expr)}",
+                stop_iteration_only=True,
+            )
+        if isinstance(expr, Invoke):
+            current = env
+            if self._expr_may_raise_stop_iteration(expr.callable_expr, current):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.callable_expr, current)
+            callable_value, current = self._infer_expr_for_statement(expr.callable_expr, current)
+            args: list[AbstractValue] = []
+            arg_exprs: list[Expr] = []
+            for arg_expr in expr.args:
+                if self._expr_may_raise_stop_iteration(arg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                args.extend(expanded)
+                arg_exprs.extend(expanded_exprs)
+            kwargs: list[tuple[str, AbstractValue]] = []
+            kwarg_exprs: list[tuple[str, Expr]] = []
+            for name, kwarg_expr in expr.kwargs:
+                if self._expr_may_raise_stop_iteration(kwarg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                kwargs.append((name, arg))
+                kwarg_exprs.append((name, stable_expr))
+            for kwarg_unpack in expr.kwarg_unpacks:
+                unpack_value = _kwstar_value(kwarg_unpack)
+                if self._expr_may_raise_stop_iteration(unpack_value, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                kwargs.extend(expanded)
+                kwarg_exprs.extend(expanded_exprs)
+            return self._apply_invoke_effects(
+                callable_value,
+                tuple(arg_exprs),
+                args,
+                current,
+                tuple(kwargs),
+                tuple(kwarg_exprs),
+                call_site=f"invoke:{id(expr)}",
+                stop_iteration_only=True,
+            )
+        if isinstance(expr, NewObject):
+            current = env
+            args: list[AbstractValue] = []
+            arg_exprs: list[Expr] = []
+            for arg_expr in expr.args:
+                if self._expr_may_raise_stop_iteration(arg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                args.extend(expanded)
+                arg_exprs.extend(expanded_exprs)
+            kwargs: list[tuple[str, AbstractValue]] = []
+            kwarg_exprs: list[tuple[str, Expr]] = []
+            for name, kwarg_expr in expr.kwargs:
+                if self._expr_may_raise_stop_iteration(kwarg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                kwargs.append((name, arg))
+                kwarg_exprs.append((name, stable_expr))
+            for kwarg_unpack in expr.kwarg_unpacks:
+                unpack_value = _kwstar_value(kwarg_unpack)
+                if self._expr_may_raise_stop_iteration(unpack_value, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                kwargs.extend(expanded)
+                kwarg_exprs.extend(expanded_exprs)
+            value = self._infer_new_object_with_values(expr, args, tuple(kwargs), current, tuple(arg_exprs), tuple(kwarg_exprs))
+            return self._apply_constructor_effects(
+                expr,
+                value,
+                tuple(arg_exprs),
+                tuple(kwarg_exprs),
+                args,
+                tuple(kwargs),
+                current,
+                stop_iteration_only=True,
+            )
+        if isinstance(expr, PlacementNew):
+            current = env
+            args: list[AbstractValue] = []
+            arg_exprs: list[Expr] = []
+            for arg_expr in expr.args:
+                if self._expr_may_raise_stop_iteration(arg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(arg_expr, current)
+                expanded, expanded_exprs, current = self._infer_call_arg_for_statement(arg_expr, current)
+                args.extend(expanded)
+                arg_exprs.extend(expanded_exprs)
+            kwargs: list[tuple[str, AbstractValue]] = []
+            kwarg_exprs: list[tuple[str, Expr]] = []
+            for name, kwarg_expr in expr.kwargs:
+                if self._expr_may_raise_stop_iteration(kwarg_expr, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(kwarg_expr, current)
+                name, arg, stable_expr, current = self._infer_call_kwarg_for_statement(name, kwarg_expr, current)
+                kwargs.append((name, arg))
+                kwarg_exprs.append((name, stable_expr))
+            for kwarg_unpack in expr.kwarg_unpacks:
+                unpack_value = _kwstar_value(kwarg_unpack)
+                if self._expr_may_raise_stop_iteration(unpack_value, current):
+                    return self._apply_stop_iteration_prefix_effects_inner(unpack_value, current)
+                expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(kwarg_unpack, current)
+                kwargs.extend(expanded)
+                kwarg_exprs.extend(expanded_exprs)
+            new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
+            value = self._infer_new_object_with_values(
+                new_expr,
+                args,
+                tuple(kwargs),
+                current,
+                tuple(arg_exprs),
+                tuple(kwarg_exprs),
+                allocation_site_key=("placement", id(expr)),
+            )
+            current = self._apply_constructor_effects(
+                new_expr,
+                value,
+                tuple(arg_exprs),
+                tuple(kwarg_exprs),
+                args,
+                tuple(kwargs),
+                current,
+                stop_iteration_only=True,
+            )
+            if self._expr_may_raise_stop_iteration(expr.placement, current):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.placement, current)
+            _, current, _, _ = self._infer_placement_target_for_statement(expr.placement, current)
+            return current
+        if isinstance(expr, ConditionalExpr):
+            if self._condition_may_raise_stop_iteration(expr.condition, env):
+                return self._apply_condition_stop_iteration_prefix_effects(expr.condition, env)
+            condition_value, condition_env = self._infer_expr_for_statement(expr.condition, env)
+            true_env, false_env = self._refine_condition_after_statement(expr.condition, condition_value, condition_env)
+            result = TypeEnv.unreachable()
+            if true_env.reachable and self._expr_may_raise_stop_iteration(expr.true_expr, true_env):
+                result = result.join(self._apply_stop_iteration_prefix_effects_inner(expr.true_expr, true_env), max_members=self.max_variant_members)
+            if false_env.reachable and self._expr_may_raise_stop_iteration(expr.false_expr, false_env):
+                result = result.join(self._apply_stop_iteration_prefix_effects_inner(expr.false_expr, false_env), max_members=self.max_variant_members)
+            return result if result.reachable else env
+        if isinstance(expr, BinOp) and expr.op in {"and", "or"}:
+            if self._condition_may_raise_stop_iteration(expr.left, env):
+                return self._apply_condition_stop_iteration_prefix_effects(expr.left, env)
+            left_value, left_out = self._infer_expr_for_statement(expr.left, env)
+            if expr.op == "and":
+                right_env, _ = self._refine_condition_after_statement(expr.left, left_value, left_out)
+            else:
+                _, right_env = self._refine_condition_after_statement(expr.left, left_value, left_out)
+            if right_env.reachable and self._expr_may_raise_stop_iteration(expr.right, right_env):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.right, right_env)
+            return env
+        if isinstance(expr, BinOp):
+            current = env
+            if self._expr_may_raise_stop_iteration(expr.left, current):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.left, current)
+            left, current = self._infer_expr_for_statement(expr.left, current)
+            if self._expr_may_raise_stop_iteration(expr.right, current):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.right, current)
+            right, current = self._infer_expr_for_statement(expr.right, current)
+            left = self._read_cref_value(left, current)
+            right = self._read_cref_value(right, current)
+            if expr.op in {"in", "not in"}:
+                right = self._read_ref_like_value(right, current)
+            return self._apply_binop_effects(
+                expr.op,
+                expr.left,
+                left,
+                expr.right,
+                right,
+                current,
+                call_site=f"binop:{id(expr)}",
+                stop_iteration_only=True,
+            )
+        if isinstance(expr, UnaryOp):
+            current = env
+            if self._expr_may_raise_stop_iteration(expr.operand, current):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.operand, current)
+            operand, current = self._infer_expr_for_statement(expr.operand, current)
+            operand = self._read_cref_value(operand, current)
+            return self._apply_unaryop_effects(
+                expr.op,
+                expr.operand,
+                operand,
+                current,
+                call_site=f"unaryop:{id(expr)}",
+                stop_iteration_only=True,
+            )
+        if isinstance(expr, IndexAccess):
+            current = env
+            if self._expr_may_raise_stop_iteration(expr.receiver, current):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.receiver, current)
+            receiver, current = self._infer_expr_for_statement(expr.receiver, current)
+            if self._expr_may_raise_stop_iteration(expr.index, current):
+                return self._apply_stop_iteration_prefix_effects_inner(expr.index, current)
+            index, current = self._infer_expr_for_statement(expr.index, current)
+            return self._apply_sequence_getitem_effects(
+                expr.receiver,
+                receiver,
+                expr.index,
+                index,
+                current,
+                stop_iteration_only=True,
+            )
+        subexprs: tuple[Expr, ...] = ()
+        if isinstance(expr, (ListLiteral, SetLiteral, TupleLiteral, ArrayLiteral)):
+            subexprs = expr.elements
+        elif isinstance(expr, DictLiteral):
+            subexprs = tuple(part for entry in expr.entries for part in entry)
+        elif isinstance(expr, FieldAccess):
+            subexprs = (expr.receiver,)
+        elif isinstance(expr, SliceExpr):
+            subexprs = tuple(part for part in (expr.start, expr.stop, expr.step) if part is not None)
+        elif isinstance(expr, RefOf):
+            subexprs = (expr.target,)
+        elif isinstance(expr, Deref):
+            subexprs = (expr.ref,)
+        elif isinstance(expr, (TypeOf, HasAttr, IsInstance, TypeIs)):
+            subexprs = (expr.expr,)
+        elif isinstance(expr, TuplePatternMatch):
+            subexprs = (expr.subject, *self._match_pattern_literal_exprs(expr.elements))
+        elif isinstance(expr, ClassPatternMatch):
+            subexprs = (expr.subject, *self._match_pattern_literal_exprs((expr.pattern,)))
+        elif isinstance(expr, LiteralPatternMatch):
+            subexprs = (expr.subject, expr.literal)
+        elif isinstance(expr, (StarArg, KwStarArg)):
+            subexprs = (expr.value,)
+        elif isinstance(expr, Move):
+            subexprs = (expr.target,)
+        elif isinstance(expr, VariantCons):
+            subexprs = (expr.value,)
+        elif isinstance(expr, UnsafeCast):
+            subexprs = (expr.value,)
+        elif isinstance(expr, PlacementArray):
+            subexprs = (expr.array, expr.placement)
+        current = env
+        for subexpr in subexprs:
+            if self._expr_may_raise_stop_iteration(subexpr, current):
+                return self._apply_stop_iteration_prefix_effects_inner(subexpr, current)
+            _, current = self._infer_expr_for_statement(subexpr, current)
+        return current

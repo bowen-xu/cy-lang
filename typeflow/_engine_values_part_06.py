@@ -1,0 +1,350 @@
+"""EngineValues 职责的第 6 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    ClassDef,
+    Expr,
+    FunctionDef,
+    FunctionKey,
+    IndexAccess,
+    Literal,
+    SliceExpr,
+    TypeEnv,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    parse_type,
+    type_members_from_storage_type,
+)
+from typeflow._engine_helpers import (
+    _slice_const,
+)
+
+class _EngineValuesPart06:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _apply_sequence_setitem_stop_iteration_prefix_effects(
+        self,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        index_expr: Expr,
+        index: AbstractValue,
+        value_expr: Expr,
+        value: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if receiver.type_set.is_top:
+            current = env.invalidate_value_fields(receiver, preserve_possible=True)
+            if self.policy.unknown_external_calls == "allow":
+                current = self._apply_unknown_external_call_effects((index_expr, value_expr), [index, value], current)
+            return current
+        current = env
+        for receiver_type in receiver.type_set.members:
+            if self._is_builtin_indexable_type(receiver_type):
+                continue
+            if self._is_ref_like_type(receiver_type):
+                inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __setitem__ ref receiver"))
+                current = self._apply_sequence_setitem_stop_iteration_prefix_effects(
+                    receiver_expr,
+                    inner,
+                    index_expr,
+                    index,
+                    value_expr,
+                    value,
+                    current,
+                )
+                continue
+            receiver_value = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __setitem__ receiver")
+            for class_def in self._dispatch_classes_for_type(receiver_type):
+                matched_setitem = False
+                for method in self._lookup_methods(class_def, "__setitem__"):
+                    prepared = self._prepare_method_call(
+                        method,
+                        receiver_value,
+                        [index, value],
+                        (index_expr, value_expr),
+                        current,
+                        class_def=class_def,
+                    )
+                    if prepared is None:
+                        continue
+                    matched_setitem = True
+                    specialized, narrowed_receiver, narrowed_tail = prepared
+                    if not self._function_may_raise_stop_iteration(specialized):
+                        continue
+                    current = self._apply_prepared_protocol_method_effects(
+                        class_def,
+                        specialized,
+                        [narrowed_receiver, *narrowed_tail],
+                        (receiver_expr, index_expr, value_expr),
+                        current,
+                        materialization_site=f"setitem:stop:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}",
+                    )
+                if matched_setitem:
+                    continue
+                for method in self._lookup_methods(class_def, "__getitem__"):
+                    prepared = self._prepare_method_call(method, receiver_value, [index], (index_expr,), current, class_def=class_def)
+                    if prepared is None:
+                        continue
+                    specialized, narrowed_receiver, narrowed_tail = prepared
+                    if not self._function_may_raise_stop_iteration(specialized):
+                        continue
+                    current = self._apply_prepared_protocol_method_effects(
+                        class_def,
+                        specialized,
+                        [narrowed_receiver, *narrowed_tail],
+                        (receiver_expr, index_expr),
+                        current,
+                        materialization_site=f"getitem:setitem:stop:{id(receiver_expr)}:{id(index_expr)}",
+                    )
+        return current
+
+    def _apply_prepared_protocol_method_effects(
+        self,
+        class_def: ClassDef,
+        method: FunctionDef,
+        call_args: list[AbstractValue],
+        arg_exprs: tuple[Expr, ...],
+        env: TypeEnv,
+        *,
+        materialization_site: str,
+    ) -> TypeEnv:
+        key = FunctionKey(
+            name=f"{class_def.name}.{method.name}",
+            arg_storage_types=self._arg_storage_signature(call_args),
+            module=method.module,
+            param_signature=tuple(param.annotation for param in method.params),
+        )
+        summary = self._summaries.get(key)
+        if summary is None:
+            self._solve_prepared_method_summary(class_def, method, call_args)
+            summary = self._summaries.get(key)
+        if summary is None:
+            return env
+        return self._apply_summary_effects(
+            summary,
+            arg_exprs,
+            call_args,
+            env,
+            materialization_site=materialization_site,
+        )
+
+    def _is_builtin_indexable_type(self, typ: TypeKey) -> bool:
+        return typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY, TypeKind.TUPLE, TypeKind.DICT}
+
+    def _read_sequence_item_value(self, value: AbstractValue) -> AbstractValue:
+        if value.type_set.is_top:
+            return AbstractValue.unknown(origin="sequence __getitem__")
+        read_set = TypeSet.bottom()
+        saw_ref_like = False
+        for member in value.type_set.members:
+            if member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and member.args:
+                saw_ref_like = True
+                read_set = read_set.join(TypeSet.from_iterable(type_members_from_storage_type(member.args[0])), max_members=self.max_variant_members)
+            else:
+                read_set = read_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+        if not saw_ref_like:
+            return value.with_type_set(read_set, origin="sequence __getitem__")
+        return AbstractValue.from_type_set(read_set, origin="sequence __getitem__")
+
+    def _slice_result_type(self, receiver: AbstractValue, typ: TypeKey, expr: SliceExpr) -> str | None:
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
+            return self._list_like_result_storage_from_receiver(receiver, typ)
+        if typ.kind == TypeKind.ARRAY and typ.args:
+            return self._list_like_result_storage_from_receiver(receiver, typ)
+        if typ.kind == TypeKind.TUPLE:
+            if self._slice_has_constant_bounds(expr):
+                return str(TypeKey(TypeKind.TUPLE, args=typ.args[slice(_slice_const(expr.start), _slice_const(expr.stop), _slice_const(expr.step))]))
+            return str(TypeKey(TypeKind.TUPLE, args=typ.args))
+        return None
+
+    def _dynamic_slice_result_type(self, receiver: AbstractValue, typ: TypeKey) -> str | None:
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
+            return self._list_like_result_storage_from_receiver(receiver, typ)
+        if typ.kind == TypeKind.ARRAY and typ.args:
+            return self._list_like_result_storage_from_receiver(receiver, typ)
+        if typ.kind == TypeKind.TUPLE:
+            return str(TypeKey(TypeKind.TUPLE, args=typ.args))
+        return None
+
+    def _list_like_result_storage_from_receiver(self, receiver: AbstractValue, typ: TypeKey) -> str:
+        if receiver.storage_type is not None:
+            storage = parse_type(receiver.storage_type)
+            if storage.kind in {TypeKind.LIST, TypeKind.ILIST} and storage.args:
+                return str(TypeKey(TypeKind.LIST, args=storage.args))
+            if storage.kind == TypeKind.ARRAY and storage.args:
+                return str(TypeKey(TypeKind.LIST, args=(storage.args[0],)))
+        return f"list[{typ.args[0]}]"
+
+    def _dynamic_slice_access_value(
+        self,
+        access_expr: IndexAccess,
+        typ: TypeKey,
+        receiver: AbstractValue,
+        storage_type: str,
+    ) -> AbstractValue:
+        object_ids: tuple[str, ...] = ()
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
+            object_ids = (self._container_site_id(access_expr, "list"),)
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(type_members_from_storage_type(storage_type)),
+            storage_type=storage_type,
+            object_ids=object_ids,
+            local_ref_targets=receiver.local_ref_targets,
+            contained_object_ids=receiver.contained_object_ids,
+            origin="index",
+        )
+
+    def _slice_access_value(
+        self,
+        access_expr: IndexAccess,
+        typ: TypeKey,
+        receiver: AbstractValue,
+        slice_expr: SliceExpr,
+        storage_type: str,
+    ) -> AbstractValue:
+        type_set = TypeSet.from_iterable(type_members_from_storage_type(storage_type))
+        if self._slice_has_constant_bounds(slice_expr):
+            selection = slice(_slice_const(slice_expr.start), _slice_const(slice_expr.stop), _slice_const(slice_expr.step))
+            if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
+                entries = self._static_list_entries(receiver)
+                if entries is not None:
+                    sliced_entries = tuple(entries[selection])
+                    sliced_storage_type = storage_type
+                    if receiver.storage_type is None:
+                        sliced_element_set = TypeSet.bottom()
+                        for entry in sliced_entries:
+                            sliced_element_set = sliced_element_set.join(entry.type_set, max_members=self.max_variant_members)
+                        sliced_element_storage = (
+                            "unknown"
+                            if sliced_element_set.is_bottom or sliced_element_set.is_top
+                            else sliced_element_set.to_storage_type()
+                        )
+                        sliced_storage_type = f"list[{sliced_element_storage}]"
+                    return AbstractValue.of_type(
+                        sliced_storage_type,
+                        object_ids=(self._container_site_id(access_expr, "list"),),
+                        local_ref_targets=self._values_local_ref_targets(sliced_entries),
+                        contained_object_ids=self._values_contained_object_ids(sliced_entries),
+                        const_value=sliced_entries,
+                        origin="index",
+                    )
+                prefix = self._static_list_prefix_entries(receiver)
+                if prefix is not None:
+                    selected = self._list_prefix_static_slice_entries(prefix, slice_expr)
+                    if selected is not None:
+                        sliced_storage_type = storage_type
+                        if receiver.storage_type is None:
+                            sliced_element_set = TypeSet.bottom()
+                            for entry in selected:
+                                sliced_element_set = sliced_element_set.join(entry.type_set, max_members=self.max_variant_members)
+                            sliced_element_storage = (
+                                "unknown"
+                                if sliced_element_set.is_bottom or sliced_element_set.is_top
+                                else sliced_element_set.to_storage_type()
+                            )
+                            sliced_storage_type = f"list[{sliced_element_storage}]"
+                        return AbstractValue.of_type(
+                            sliced_storage_type,
+                            object_ids=(self._container_site_id(access_expr, "list"),),
+                            local_ref_targets=self._values_local_ref_targets(selected),
+                            contained_object_ids=self._values_contained_object_ids(selected),
+                            const_value=selected,
+                            origin="index",
+                        )
+                    selected_prefix = self._list_prefix_static_slice_prefix_entries(prefix, slice_expr)
+                    if selected_prefix is not None:
+                        return AbstractValue.of_type(
+                            storage_type,
+                            object_ids=(self._container_site_id(access_expr, "list"),),
+                            local_ref_targets=receiver.local_ref_targets | self._values_local_ref_targets(selected_prefix),
+                            contained_object_ids=receiver.contained_object_ids | self._values_contained_object_ids(selected_prefix),
+                            const_value=self._list_prefix_const_preserving_tail(receiver, selected_prefix),
+                            origin="index",
+                        )
+            if typ.kind == TypeKind.TUPLE:
+                entries = self._static_tuple_entries(receiver)
+                if entries is not None:
+                    sliced_entries = tuple(entries[selection])
+                    return AbstractValue.of_type(
+                        storage_type,
+                        local_ref_targets=self._values_local_ref_targets(sliced_entries),
+                        contained_object_ids=self._values_contained_object_ids(sliced_entries),
+                        const_value=self._tuple_const_from_values(sliced_entries),
+                        origin="index",
+                    )
+                const_tuple = self._tuple_runtime_const(receiver)
+                if isinstance(const_tuple, tuple):
+                    return AbstractValue.of_type(
+                        storage_type,
+                        const_value=const_tuple[selection],
+                        origin="index",
+                    )
+        object_ids: tuple[str, ...] = ()
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
+            object_ids = (self._container_site_id(access_expr, "list"),)
+        return AbstractValue.from_type_set(
+            type_set,
+            storage_type=storage_type,
+            object_ids=object_ids,
+            local_ref_targets=receiver.local_ref_targets,
+            contained_object_ids=receiver.contained_object_ids,
+            origin="index",
+        )
+
+    def _slice_has_constant_bounds(self, expr: SliceExpr) -> bool:
+        return all(part is None or isinstance(part, Literal) and isinstance(part.value, int) for part in (expr.start, expr.stop, expr.step))
+
+    def _list_prefix_static_slice_entries(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        slice_expr: SliceExpr,
+    ) -> tuple[AbstractValue, ...] | None:
+        if not self._slice_has_constant_bounds(slice_expr):
+            return None
+        start = _slice_const(slice_expr.start)
+        stop = _slice_const(slice_expr.stop)
+        step = _slice_const(slice_expr.step)
+        if (
+            (isinstance(start, int) and start < 0)
+            or not isinstance(stop, int)
+            or stop < 0
+            or stop > len(prefix)
+            or (step is not None and step <= 0)
+        ):
+            return None
+        if isinstance(start, int) and start > len(prefix):
+            return None
+        selected_indices = tuple(range(len(prefix))[slice(start, stop, step)])
+        return tuple(prefix[index] for index in selected_indices)
+
+    def _list_prefix_static_slice_prefix_entries(
+        self,
+        prefix: tuple[AbstractValue, ...],
+        slice_expr: SliceExpr,
+    ) -> tuple[AbstractValue, ...] | None:
+        if not self._slice_has_constant_bounds(slice_expr):
+            return None
+        start = _slice_const(slice_expr.start)
+        stop = _slice_const(slice_expr.stop)
+        step = _slice_const(slice_expr.step)
+        if (
+            (isinstance(start, int) and start < 0)
+            or (step is not None and step <= 0)
+        ):
+            return None
+        safe_stop = stop
+        if isinstance(stop, int) and stop < 0:
+            safe_stop = max(0, len(prefix) + stop)
+        if isinstance(start, int) and start >= len(prefix):
+            return None
+        if isinstance(safe_stop, int) and safe_stop <= len(prefix) and not (isinstance(stop, int) and stop < 0):
+            return None
+        selected_indices = tuple(range(len(prefix))[slice(start, safe_stop, step)])
+        if not selected_indices:
+            return None
+        return tuple(prefix[index] for index in selected_indices)

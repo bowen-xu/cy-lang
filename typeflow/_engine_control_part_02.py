@@ -1,0 +1,360 @@
+"""EngineControl 职责的第 2 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    BindingFact,
+    Expr,
+    Invoke,
+    Iterable,
+    Name,
+    TypeEnv,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    VarDecl,
+    parse_type,
+    type_members_from_storage_type,
+)
+
+class _EngineControlPart02:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _transfer_exception_edge(self, edge: object, env: TypeEnv) -> TypeEnv:
+        exception_value = getattr(edge, "exception_value", None)
+        if exception_value is None:
+            return env
+        possible = self._exception_value_type_set(exception_value, env)
+        if possible is None or possible.is_top:
+            return env
+        handler_type = getattr(edge, "exception_handler_type", None)
+        if handler_type is not None:
+            handler_possible = self._exception_type_set_for_handler_edge(
+                possible,
+                handler_type,
+                getattr(edge, "exception_prior_handlers", ()),
+            )
+            if handler_possible.is_bottom:
+                return TypeEnv.unreachable()
+            env = self._refine_exception_value_for_handler(exception_value, handler_possible, env)
+            return self._bind_exception_value_from_edge(edge, exception_value, env)
+        if getattr(edge, "exception_bind_name", None) is not None:
+            return self._bind_exception_value_from_edge(edge, exception_value, env)
+        handlers = getattr(edge, "exception_unhandled_handlers", None)
+        if handlers is not None:
+            if not self._exception_type_set_may_be_unhandled(possible, handlers):
+                return TypeEnv.unreachable()
+            return self._refine_exception_value_for_unhandled(exception_value, handlers, env)
+        return env
+
+    def _refine_exception_value_for_handler(self, value: Expr, type_set: TypeSet, env: TypeEnv) -> TypeEnv:
+        if not isinstance(value, Name):
+            return env
+        binding = env.lookup(value.name)
+        if binding is None or not binding.initialized:
+            return env
+        return self._refine_binding(env, binding, type_set, "except handler")
+
+    def _refine_exception_value_for_unhandled(
+        self,
+        value: Expr,
+        handlers: tuple[str | None, ...],
+        env: TypeEnv,
+    ) -> TypeEnv:
+        if not isinstance(value, Name):
+            return env
+        binding = env.lookup(value.name)
+        if binding is None or not binding.initialized:
+            return env
+        remaining = self._unhandled_exception_type_set(binding.value.type_set, handlers)
+        return self._refine_binding(env, binding, remaining, "unhandled exception")
+
+    def _bind_exception_value_from_edge(self, edge: object, value: Expr, env: TypeEnv) -> TypeEnv:
+        bind_name = getattr(edge, "exception_bind_name", None)
+        if bind_name is None:
+            return env
+        handler_type = getattr(edge, "exception_handler_type", None)
+        binding_annotation = getattr(edge, "exception_bind_annotation", None)
+        payload = self._exception_payload_value(value, env, handler_type, binding_annotation)
+        annotation = self._resolve_annotation(binding_annotation) or self._resolve_annotation(handler_type)
+        return env.assign(
+            bind_name,
+            payload,
+            declared_type=annotation,
+            storage_type=annotation or payload.type_set.to_storage_type(),
+            initialized=True,
+        )
+
+    def _exception_payload_value(
+        self,
+        value: Expr,
+        env: TypeEnv,
+        handler_type: str | None,
+        binding_annotation: str | None = None,
+    ) -> AbstractValue:
+        possible = self._exception_value_type_set(value, env)
+        annotation = self._resolve_annotation(binding_annotation)
+        if annotation is not None:
+            annotation_type = parse_type(annotation)
+            if self._is_ref_like_type(annotation_type):
+                return AbstractValue.of_type(annotation, origin=f"except {binding_annotation}")
+            if possible is not None and not possible.is_top:
+                return AbstractValue.from_type_set(
+                    possible,
+                    storage_type=annotation,
+                    origin=f"except {binding_annotation}",
+                )
+            return AbstractValue.of_type(annotation, origin=f"except {binding_annotation}")
+        if handler_type is not None:
+            annotation = self._resolve_annotation(handler_type)
+            if annotation is not None:
+                return AbstractValue.of_type(annotation, origin=f"except {handler_type}")
+        if isinstance(value, Name):
+            binding = env.lookup(value.name)
+            if binding is not None and binding.initialized:
+                return binding.value
+        if possible is not None and not possible.is_top:
+            return AbstractValue.from_type_set(possible, origin="except payload")
+        return AbstractValue.unknown(origin="except payload")
+
+    def _exception_value_type_set(self, value: Expr, env: TypeEnv) -> TypeSet | None:
+        static_types = self._static_exception_types(value)
+        if static_types is not None:
+            return TypeSet.from_iterable(static_types)
+        if isinstance(value, Name):
+            binding = env.lookup(value.name)
+            if binding is not None and binding.initialized:
+                return self._exception_surface_type_set(binding.value.type_set)
+        return None
+
+    def _exception_surface_type_set(self, type_set: TypeSet) -> TypeSet:
+        if type_set.is_top or type_set.is_bottom:
+            return type_set
+        result = TypeSet.bottom()
+        for typ in type_set.members:
+            result = result.join(
+                TypeSet.from_iterable(self._exception_surface_members_from_type(typ)),
+                max_members=self.max_variant_members,
+            )
+        return result
+
+    def _exception_surface_members_from_types(self, types: Iterable[TypeKey]) -> tuple[TypeKey, ...]:
+        result: list[TypeKey] = []
+        for typ in types:
+            for member in self._exception_surface_members_from_type(typ):
+                if member not in result:
+                    result.append(member)
+        return tuple(result)
+
+    def _exception_surface_members_from_type(self, typ: TypeKey) -> tuple[TypeKey, ...]:
+        if self._is_ref_like_type(typ) and typ.args:
+            return tuple(type_members_from_storage_type(typ.args[0]))
+        if typ.kind == TypeKind.TYPE_OBJECT and typ.args:
+            members = type_members_from_storage_type(typ.args[0])
+            exception_members = tuple(
+                member
+                for member in members
+                if member.kind == TypeKind.CLASS and self._lookup_class_by_name(str(member)) is not None
+            )
+            return exception_members or (typ,)
+        return (typ,)
+
+    def _exception_type_set_matches_handler(self, possible: TypeSet, handler_type: str) -> bool:
+        if possible.is_bottom:
+            return False
+        if possible.is_top:
+            return True
+        expected_members = self._annotation_members(handler_type)
+        return any(
+            self._type_assignable_to(raised_type, expected)
+            for raised_type in possible.members
+            for expected in expected_members
+        )
+
+    def _exception_type_set_for_handler_edge(
+        self,
+        possible: TypeSet,
+        handler_type: str,
+        prior_handlers: tuple[str | None, ...],
+    ) -> TypeSet:
+        if possible.is_bottom:
+            return TypeSet.bottom()
+        if possible.is_top:
+            return TypeSet.bottom() if any(handler is None for handler in prior_handlers) else possible
+        return TypeSet.from_iterable(
+            raised_type
+            for raised_type in possible.members
+            if not self._exception_type_matches_any_handler(raised_type, prior_handlers)
+            and any(
+                self._type_assignable_to(raised_type, expected)
+                for expected in self._annotation_members(handler_type)
+            )
+        )
+
+    def _exception_type_set_may_be_unhandled(self, possible: TypeSet, handlers: tuple[str | None, ...]) -> bool:
+        if possible.is_bottom:
+            return False
+        if possible.is_top:
+            return True
+        for raised_type in possible.members:
+            if not self._exception_type_matches_any_handler(raised_type, handlers):
+                return True
+        return False
+
+    def _unhandled_exception_type_set(self, possible: TypeSet, handlers: tuple[str | None, ...]) -> TypeSet:
+        if possible.is_bottom or possible.is_top:
+            return possible
+        return TypeSet.from_iterable(
+            raised_type
+            for raised_type in possible.members
+            if not self._exception_type_matches_any_handler(raised_type, handlers)
+        )
+
+    def _exception_type_matches_any_handler(self, raised_type: TypeKey, handlers: tuple[str | None, ...]) -> bool:
+        for handler_type in handlers:
+            if handler_type is None:
+                return True
+            for expected in self._annotation_members(handler_type):
+                if self._type_assignable_to(raised_type, expected):
+                    return True
+        return False
+
+    def _declare(self, stmt: VarDecl, env: TypeEnv) -> TypeEnv:
+        if stmt.initializer is None:
+            annotation = self._resolve_annotation(stmt.annotation)
+            self._check_storage_hashability(annotation)
+            if self._initializing_module_globals and annotation is not None:
+                return env.assign(
+                    stmt.name,
+                    AbstractValue.of_type(annotation, origin=f"module global {stmt.name}"),
+                    declared_type=annotation,
+                    storage_type=annotation,
+                    initialized=True,
+                    scope="global",
+                )
+            value = AbstractValue.bottom()
+            binding = BindingFact(
+                name=stmt.name,
+                declared_type=annotation,
+                storage_type=annotation,
+                value=value,
+                initialized=False,
+                scope="global" if self._initializing_module_globals else "local",
+            )
+            return env.with_binding(binding)
+        annotation = self._resolve_annotation(stmt.annotation)
+        value, env = self._infer_decl_initializer_for_statement(stmt.initializer, env, annotation)
+        existing = env.lookup(stmt.name)
+        if annotation is None and existing is not None and existing.initialized:
+            return self._assign_value_to_name(
+                stmt.name,
+                value,
+                env,
+                storage_hint=self._explicit_expr_storage_type(stmt.initializer, value),
+            )
+        if annotation is not None:
+            self._check_assignable(annotation, value)
+            value = self._coerce_value_for_declared_storage(annotation, value)
+            storage_type = annotation
+        else:
+            storage_type = self._explicit_expr_storage_type(stmt.initializer, value) or value.type_set.to_storage_type()
+        return env.assign(
+            stmt.name,
+            value,
+            declared_type=annotation,
+            storage_type=storage_type,
+            initialized=True,
+            scope="global" if self._initializing_module_globals else "local",
+        )
+
+    def _infer_decl_initializer_for_statement(
+        self,
+        initializer: Expr,
+        env: TypeEnv,
+        annotation: str | None,
+    ) -> tuple[AbstractValue, TypeEnv]:
+        if annotation is None:
+            return self._infer_expr_for_statement(initializer, env)
+        return self._infer_expr_for_statement_with_expected(initializer, env, annotation)
+
+    def _infer_invoke_for_statement(
+        self,
+        expr: Invoke,
+        env: TypeEnv,
+        *,
+        expected_return: str | None = None,
+    ) -> tuple[AbstractValue, TypeEnv]:
+        current = env
+        callable_value, current = self._infer_expr_for_statement(expr.callable_expr, current)
+        positional_expected, keyword_expected = self._invoke_expected_annotations(
+            callable_value,
+            expr,
+            current,
+            expected_return=expected_return,
+        )
+        args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            current,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
+        )
+        if expected_return is not None:
+            constructor_expr = self._type_object_constructor_expr_for_expected_value(
+                self._type_object_value_name(callable_value),
+                callable_value,
+                expected_return,
+            )
+            if constructor_expr is not None:
+                call_site = f"invoke:{id(expr)}"
+                value = self._infer_new_object_with_values(
+                    constructor_expr,
+                    args,
+                    kwargs,
+                    current,
+                    arg_exprs,
+                    kwarg_exprs,
+                    allocation_site_key=("type-object-invoke", call_site, constructor_expr.class_name),
+                )
+                current = self._apply_constructor_effects(
+                    constructor_expr,
+                    value,
+                    arg_exprs,
+                    kwarg_exprs,
+                    args,
+                    kwargs,
+                    current,
+                )
+                return value, current
+        value = self._infer_invoke_with_values(
+            callable_value,
+            args,
+            arg_exprs,
+            current,
+            kwargs,
+            kwarg_exprs,
+            call_site=f"invoke:{id(expr)}",
+            expected_return=expected_return,
+        )
+        return value, self._apply_invoke_effects(
+            callable_value,
+            arg_exprs,
+            args,
+            current,
+            kwargs,
+            kwarg_exprs,
+            call_site=f"invoke:{id(expr)}",
+        )
+
+    def _infer_return_expr_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+        expected_return = self._current_return_annotation()
+        if expected_return is not None:
+            return self._infer_expr_for_statement_with_expected(expr, env, expected_return)
+        return self._infer_expr_for_statement(expr, env)
+
+    def _current_return_annotation(self) -> str | None:
+        return self._return_annotation_stack[-1] if self._return_annotation_stack else None

@@ -1,0 +1,362 @@
+"""EngineSummaries 职责的第 6 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    BindingFact,
+    Expr,
+    FieldAccess,
+    FunctionDef,
+    IndexAccess,
+    Iterable,
+    Literal,
+    Name,
+    Return,
+    TypeFlowError,
+    TypeSet,
+    replace,
+)
+
+class _EngineSummariesPart06:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _external_function_return(self, function: FunctionDef) -> AbstractValue:
+        return_annotation = self._resolve_annotation(function.return_annotation)
+        object_ids = ("return",) if function.declared_return_field_writes or function.declared_maybe_return_field_writes else ()
+        if return_annotation is None:
+            value = AbstractValue.unknown(origin=f"external summary {function.name}")
+            return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(self._annotation_members(return_annotation)),
+            storage_type=return_annotation,
+            object_ids=object_ids,
+            origin=f"external summary {function.name}",
+        )
+
+    def _declared_param_field_writes(
+        self,
+        writes: dict[tuple[int, str], str],
+    ) -> dict[tuple[int, str], AbstractValue]:
+        return {
+            key: AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(annotation)),
+                storage_type=self._resolve_annotation(annotation) or annotation,
+                origin=f"declared field write {key[0]}.{key[1]}",
+            )
+            for key, annotation in writes.items()
+        }
+
+    def _declared_param_index_writes(
+        self,
+        writes: dict[tuple[int, object], str],
+    ) -> dict[tuple[int, object], AbstractValue]:
+        return {
+            key: AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(annotation)),
+                storage_type=self._resolve_annotation(annotation) or annotation,
+                origin=f"declared index write {key[0]}[{key[1]!r}]",
+            )
+            for key, annotation in writes.items()
+        }
+
+    def _declared_param_field_index_writes(
+        self,
+        writes: dict[tuple[int, tuple[str, ...], object], str],
+    ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
+        return {
+            key: AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(annotation)),
+                storage_type=self._resolve_annotation(annotation) or annotation,
+                origin=f"declared field index write {key[0]}.{'.'.join(key[1])}[{key[2]!r}]",
+            )
+            for key, annotation in writes.items()
+        }
+
+    def _declared_param_index_field_writes(
+        self,
+        writes: dict[tuple[int, object, tuple[str, ...]], str],
+    ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
+        return {
+            key: AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(annotation)),
+                storage_type=self._resolve_annotation(annotation) or annotation,
+                origin=f"declared index field write {key[0]}[{key[1]!r}].{'.'.join(key[2])}",
+            )
+            for key, annotation in writes.items()
+        }
+
+    def _declared_param_field_index_field_writes(
+        self,
+        writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str],
+    ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
+        return {
+            key: AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(annotation)),
+                storage_type=self._resolve_annotation(annotation) or annotation,
+                origin=(
+                    f"declared field index field write "
+                    f"{key[0]}.{'.'.join(key[1])}[{key[2]!r}].{'.'.join(key[3])}"
+                ),
+            )
+            for key, annotation in writes.items()
+        }
+
+    def _declared_return_field_writes(
+        self,
+        writes: dict[str, object],
+        *,
+        root_annotation: str | None = None,
+    ) -> dict[tuple[str, str], AbstractValue]:
+        result: dict[tuple[str, str], AbstractValue] = {}
+        self._collect_declared_return_field_writes(
+            "return",
+            self._resolve_annotation(root_annotation) if root_annotation is not None else None,
+            writes,
+            result,
+        )
+        return result
+
+    def _collect_declared_return_field_writes(
+        self,
+        owner_id: str,
+        owner_annotation: str | None,
+        writes: dict[str, object],
+        result: dict[tuple[str, str], AbstractValue],
+    ) -> None:
+        for raw_field_name, spec in writes.items():
+            field_name = str(raw_field_name)
+            if "." in field_name:
+                head, tail = field_name.split(".", 1)
+                child_annotation = self._declared_field_storage_type(owner_annotation, head)
+                child_id = f"{owner_id}.{head}"
+                result[(owner_id, head)] = self._declared_annotation_value(
+                    child_annotation,
+                    origin=f"declared return field write {owner_id}.{head}",
+                    object_ids=(child_id,),
+                )
+                self._collect_declared_return_field_writes(
+                    child_id,
+                    child_annotation,
+                    {tail: spec},
+                    result,
+                )
+                continue
+
+            annotation, nested_writes = self._declared_return_field_spec(spec)
+            if annotation is None:
+                annotation = self._declared_field_storage_type(owner_annotation, field_name)
+            child_id = f"{owner_id}.{field_name}"
+            result[(owner_id, field_name)] = self._declared_annotation_value(
+                annotation,
+                origin=f"declared return field write {owner_id}.{field_name}",
+                object_ids=(child_id,) if nested_writes else (),
+            )
+            if nested_writes:
+                self._collect_declared_return_field_writes(child_id, annotation, nested_writes, result)
+
+    def _declared_return_field_spec(self, spec: object) -> tuple[str | None, dict[str, object]]:
+        if isinstance(spec, dict):
+            annotation = spec.get("annotation", spec.get("type"))
+            nested = (
+                spec.get("fields")
+                or spec.get("field_writes")
+                or spec.get("return_field_writes")
+                or {}
+            )
+            if not isinstance(nested, dict):
+                raise TypeFlowError("declared return field nested writes must be a mapping")
+            return (str(annotation) if annotation is not None else None), dict(nested)
+        return str(spec), {}
+
+    def _declared_field_storage_type(self, owner_annotation: str | None, field_name: str) -> str:
+        if owner_annotation is None:
+            return "unknown"
+        owner_value = self._declared_annotation_value(
+            owner_annotation,
+            origin=f"declared return field owner {owner_annotation}",
+        )
+        try:
+            return self._field_storage_type(owner_value, field_name)
+        except TypeFlowError:
+            return "unknown"
+
+    def _declared_annotation_value(
+        self,
+        annotation: str | None,
+        *,
+        origin: str,
+        object_ids: Iterable[str] = (),
+    ) -> AbstractValue:
+        resolved = self._resolve_annotation(annotation) if annotation is not None else None
+        if resolved is None or resolved == "unknown":
+            value = AbstractValue.unknown(origin=origin)
+            return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(self._annotation_members(resolved)),
+            storage_type=resolved,
+            object_ids=object_ids,
+            origin=origin,
+        )
+
+    def _declared_global_writes(self, writes: dict[str, str]) -> dict[str, BindingFact]:
+        return {
+            name: BindingFact(
+                name,
+                self._resolve_annotation(annotation),
+                self._resolve_annotation(annotation) or annotation,
+                AbstractValue.from_type_set(
+                    TypeSet.from_iterable(self._annotation_members(annotation)),
+                    storage_type=self._resolve_annotation(annotation) or annotation,
+                    origin=f"declared global write {name}",
+                ),
+                scope="global",
+            )
+            for name, annotation in writes.items()
+        }
+
+    def _direct_return_param_field(self, function: FunctionDef) -> tuple[int, str] | None:
+        if len(function.body) != 1:
+            return None
+        stmt = function.body[0]
+        if not isinstance(stmt, Return) or not isinstance(stmt.value, FieldAccess):
+            return None
+        receiver = stmt.value.receiver
+        if not isinstance(receiver, Name):
+            return None
+        for index, param in enumerate(function.params):
+            if param.name == receiver.name:
+                return index, stmt.value.field_name
+        return None
+
+    def _direct_return_param_field_path(self, function: FunctionDef) -> tuple[int, tuple[str, ...]] | None:
+        if len(function.body) != 1:
+            return None
+        stmt = function.body[0]
+        if not isinstance(stmt, Return):
+            return None
+        root, path = self._field_access_path(stmt.value)
+        if root is None or len(path) < 2:
+            return None
+        for index, param in enumerate(function.params):
+            if param.name == root.name:
+                return index, path
+        return None
+
+    def _field_access_path(self, expr: Expr) -> tuple[Name | None, tuple[str, ...]]:
+        fields: list[str] = []
+        current = expr
+        while isinstance(current, FieldAccess):
+            fields.append(current.field_name)
+            current = current.receiver
+        if not isinstance(current, Name):
+            return None, ()
+        fields.reverse()
+        return current, tuple(fields)
+
+    def _direct_return_param_index(self, function: FunctionDef) -> tuple[int, object] | None:
+        if len(function.body) != 1:
+            return None
+        stmt = function.body[0]
+        if not isinstance(stmt, Return) or not isinstance(stmt.value, IndexAccess):
+            return None
+        access = stmt.value
+        if not isinstance(access.receiver, Name) or not isinstance(access.index, Literal):
+            return None
+        for index, param in enumerate(function.params):
+            if param.name == access.receiver.name:
+                return index, access.index.value
+        return None
+
+    def _direct_return_param_index_param(self, function: FunctionDef) -> tuple[int, int] | None:
+        if len(function.body) != 1:
+            return None
+        stmt = function.body[0]
+        if not isinstance(stmt, Return) or not isinstance(stmt.value, IndexAccess):
+            return None
+        access = stmt.value
+        if not isinstance(access.receiver, Name) or not isinstance(access.index, Name):
+            return None
+        receiver_index = self._function_param_index(function, access.receiver.name)
+        index_param = self._function_param_index(function, access.index.name)
+        if receiver_index is None or index_param is None:
+            return None
+        return receiver_index, index_param
+
+    def _direct_return_param_field_index(
+        self,
+        function: FunctionDef,
+    ) -> tuple[int, tuple[str, ...], object] | None:
+        if len(function.body) != 1:
+            return None
+        stmt = function.body[0]
+        if not isinstance(stmt, Return) or not isinstance(stmt.value, IndexAccess):
+            return None
+        access = stmt.value
+        if not isinstance(access.index, Literal):
+            return None
+        root, path = self._field_access_path(access.receiver)
+        if root is None or not path:
+            return None
+        for index, param in enumerate(function.params):
+            if param.name == root.name:
+                return index, path, access.index.value
+        return None
+
+    def _direct_return_param_field_index_param(
+        self,
+        function: FunctionDef,
+    ) -> tuple[int, tuple[str, ...], int] | None:
+        if len(function.body) != 1:
+            return None
+        stmt = function.body[0]
+        if not isinstance(stmt, Return) or not isinstance(stmt.value, IndexAccess):
+            return None
+        access = stmt.value
+        if not isinstance(access.index, Name):
+            return None
+        root, path = self._field_access_path(access.receiver)
+        if root is None or not path:
+            return None
+        receiver_index = self._function_param_index(function, root.name)
+        index_param = self._function_param_index(function, access.index.name)
+        if receiver_index is None or index_param is None:
+            return None
+        return receiver_index, path, index_param
+
+    def _direct_return_param_field_index_param_field(
+        self,
+        function: FunctionDef,
+    ) -> tuple[int, tuple[str, ...], int, tuple[str, ...]] | None:
+        if len(function.body) != 1:
+            return None
+        stmt = function.body[0]
+        if not isinstance(stmt, Return):
+            return None
+        root, container_path, index_param_name, field_path = self._field_index_param_field_access_path(stmt.value)
+        if root is None or not container_path or index_param_name is None or not field_path:
+            return None
+        receiver_index = self._function_param_index(function, root.name)
+        index_param = self._function_param_index(function, index_param_name)
+        if receiver_index is None or index_param is None:
+            return None
+        return receiver_index, container_path, index_param, field_path
+
+    def _direct_return_param_field_index_field(
+        self,
+        function: FunctionDef,
+    ) -> tuple[int, tuple[str, ...], object, tuple[str, ...]] | None:
+        if len(function.body) != 1:
+            return None
+        stmt = function.body[0]
+        if not isinstance(stmt, Return):
+            return None
+        root, container_path, index_value, field_path = self._field_index_field_access_path(stmt.value)
+        if root is None or not container_path or not field_path:
+            return None
+        for index, param in enumerate(function.params):
+            if param.name == root.name:
+                return index, container_path, index_value, field_path
+        return None

@@ -1,0 +1,366 @@
+"""EngineExpression 职责的第 5 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Call,
+    ClassDef,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    parse_type,
+)
+
+class _EngineExpressionPart05:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _round_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if len(keyword_map) != len(projected_kwargs) or any(name not in {"number", "ndigits"} for name in keyword_map):
+            return None
+        if len(projected_args) > 2:
+            return None
+        if "number" in keyword_map and projected_args:
+            return None
+        if "ndigits" in keyword_map and len(projected_args) >= 2:
+            return None
+        if not projected_args and "number" not in keyword_map:
+            return None
+        has_ndigits = len(projected_args) == 2 or "ndigits" in keyword_map
+        number_expected = self._round_number_expected_annotation(expected_return, has_ndigits=has_ndigits)
+        if number_expected is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("number", "ndigits"),
+            projected_args,
+            projected_kwargs,
+            {"number": number_expected, "ndigits": "int64" if has_ndigits else None},
+        )
+
+    def _round_number_expected_annotation(self, expected_return: str, *, has_ndigits: bool) -> str | None:
+        candidates = [
+            typ
+            for typ in self._numeric_primitive_expected_candidates()
+            if self._expected_accepts_type(
+                expected_return,
+                self._round_result_type(typ, has_ndigits=has_ndigits),
+            )
+        ]
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _pow_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) + len(projected_kwargs) != 3:
+            return None
+        operand_expected = self._pow_mod_operand_expected_annotations(expected_return)
+        if operand_expected is None:
+            return None
+        base_expected, exp_expected, mod_expected = operand_expected
+        return self._call_layout_expected_annotations_from_param_map(
+            ("base", "exp", "mod"),
+            projected_args,
+            projected_kwargs,
+            {"base": base_expected, "exp": exp_expected, "mod": mod_expected},
+        )
+
+    def _pow_mod_operand_expected_annotations(self, expected_return: str) -> tuple[str, str, str] | None:
+        integer_types = self._integer_primitive_expected_candidates()
+        exp_expected = self._type_candidates_expected_annotation(integer_types)
+        base_candidates: set[TypeKey] = set()
+        mod_candidates: set[TypeKey] = set()
+        exp_type = parse_type("int64")
+        for base_type in integer_types:
+            for mod_type in integer_types:
+                result_type = self._pow_mod_result_type(base_type, exp_type, mod_type)
+                if result_type is None or not self._expected_accepts_type(expected_return, result_type):
+                    continue
+                base_candidates.add(base_type)
+                mod_candidates.add(mod_type)
+        base_expected = self._type_candidates_expected_annotation(base_candidates)
+        mod_expected = self._type_candidates_expected_annotation(mod_candidates)
+        if base_expected is None or exp_expected is None or mod_expected is None:
+            return None
+        return base_expected, exp_expected, mod_expected
+
+    def _divmod_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) + len(projected_kwargs) != 2:
+            return None
+        tuple_expected = self._expected_tuple_element_annotations(expected_return, 2)
+        if tuple_expected is None:
+            return None
+        left_expected, right_expected = self._divmod_operand_expected_annotations(*tuple_expected)
+        if left_expected is None or right_expected is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("x", "y"),
+            projected_args,
+            projected_kwargs,
+            {"x": left_expected, "y": right_expected},
+        )
+
+    def _divmod_operand_expected_annotations(
+        self,
+        quotient_expected: str,
+        remainder_expected: str,
+    ) -> tuple[str | None, str | None]:
+        left_candidates: set[TypeKey] = set()
+        right_candidates: set[TypeKey] = set()
+        for left_type in self._integer_primitive_expected_candidates():
+            for right_type in self._integer_primitive_expected_candidates():
+                quotient_type = self._binop_result_type("//", left_type, right_type)
+                remainder_type = self._modulo_result_type(left_type, right_type)
+                if quotient_type is None or remainder_type is None:
+                    continue
+                if not self._expected_accepts_type(quotient_expected, quotient_type):
+                    continue
+                if not self._expected_accepts_type(remainder_expected, remainder_type):
+                    continue
+                left_candidates.add(left_type)
+                right_candidates.add(right_type)
+        return (
+            self._type_candidates_expected_annotation(left_candidates),
+            self._type_candidates_expected_annotation(right_candidates),
+        )
+
+    def _alloc_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        type_expected = self._alloc_type_arg_expected_annotation(expected_return)
+        if type_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("type", "count"),
+            projected_args,
+            projected_kwargs,
+            {"type": type_expected, "count": "int64"},
+        )
+
+    def _alloc_type_arg_expected_annotation(self, expected_return: str) -> str | None:
+        try:
+            expected_type = parse_type(expected_return)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        if not candidates:
+            return None
+        type_object_candidates: list[TypeKey] = []
+        for candidate in candidates:
+            if candidate.kind != TypeKind.REF or not candidate.args:
+                return None
+            type_object_candidates.append(TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],)))
+        return TypeSet.from_iterable(type_object_candidates).to_storage_type()
+
+    def _dealloc_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "NoneType"):
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("ptr",),
+            projected_args,
+            projected_kwargs,
+            {"ptr": "variant[ref[unknown], uref]"},
+        )
+
+    def _abs_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        arg_expected = self._abs_argument_expected_annotation(expected_return)
+        if arg_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("obj",),
+            projected_args,
+            projected_kwargs,
+            {"obj": arg_expected},
+        )
+
+    def _abs_argument_expected_annotation(self, expected_return: str) -> str | None:
+        candidates: list[TypeKey] = [
+            typ
+            for typ in self._numeric_primitive_expected_candidates()
+            if self._expected_accepts_type(expected_return, str(typ))
+        ]
+        candidates.extend(self._abs_overload_class_expected_candidates(expected_return))
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _abs_overload_class_expected_candidates(self, expected_return: str) -> tuple[TypeKey, ...]:
+        candidates: list[TypeKey] = []
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            methods = self._lookup_methods(class_def, "__abs__")
+            if not methods:
+                continue
+            if not any(self._method_return_annotation_accepts_expected(method, expected_return) for method in methods):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return tuple(candidates)
+
+    def _hash_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "int64"):
+            return None
+        arg_expected = self._hash_argument_expected_annotation()
+        if arg_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("obj",),
+            projected_args,
+            projected_kwargs,
+            {"obj": arg_expected},
+        )
+
+    def _hash_argument_expected_annotation(self) -> str | None:
+        candidates: list[TypeKey] = [
+            *self._numeric_primitive_expected_candidates(),
+            parse_type("str"),
+            parse_type("NoneType"),
+        ]
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            if not self._class_has_hash_method(class_def) or not self._class_has_eq_method(class_def):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _len_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "int64"):
+            return None
+        obj_expected = self._len_argument_expected_annotation()
+        if obj_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("obj",),
+            projected_args,
+            projected_kwargs,
+            {"obj": obj_expected},
+        )
+
+    def _len_argument_expected_annotation(self) -> str | None:
+        candidates: list[TypeKey] = [
+            parse_type("array[unknown]"),
+            parse_type("dict[unknown, unknown]"),
+            parse_type("dict_items[unknown, unknown]"),
+            parse_type("dict_keys[unknown]"),
+            parse_type("dict_values[unknown]"),
+            parse_type("ilist[unknown]"),
+            parse_type("iter[unknown]"),
+            parse_type("list[unknown]"),
+            parse_type("range"),
+            parse_type("set[unknown]"),
+            parse_type("str"),
+        ]
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            if not self._class_has_len_method(class_def):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return self._type_candidates_expected_annotation(candidates)
+
+    def _class_has_len_method(self, class_def: ClassDef) -> bool:
+        receiver = AbstractValue.of_type(self._qualified_class_name(class_def), origin=f"{class_def.name} len receiver")
+        for method in self._lookup_methods(class_def, "__len__"):
+            if method.return_annotation is None or not self._type_set_assignable_to(TypeSet.of(method.return_annotation), "int64"):
+                continue
+            if self._narrow_args_for_params(method, [receiver]) is not None:
+                return True
+        return False
+
+    def _str_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if not self._expected_accepts_type(expected_return, "str"):
+            return None
+        value_expected = self._str_argument_expected_annotation()
+        if value_expected is None:
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if not projected_args and not projected_kwargs:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("value",),
+            projected_args,
+            projected_kwargs,
+            {"value": value_expected},
+        )
+
+    def _str_argument_expected_annotation(self) -> str | None:
+        candidates: list[TypeKey] = [
+            *self._numeric_primitive_expected_candidates(),
+            parse_type("NoneType"),
+            parse_type("str"),
+        ]
+        for class_def in self._class_defs():
+            if self._is_soft_interface_class(class_def):
+                continue
+            if not self._class_has_str_method(class_def):
+                continue
+            candidates.append(parse_type(self._qualified_class_name(class_def)))
+        return self._type_candidates_expected_annotation(candidates)

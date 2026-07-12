@@ -1,0 +1,376 @@
+"""EngineValues 职责的第 4 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Expr,
+    FunctionKey,
+    Iterable,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    literal_type,
+    replace,
+    type_members_from_storage_type,
+)
+from typeflow._engine_helpers import (
+    _is_dynamic_dict_key_marker,
+    _is_static_dict_key,
+    _normalize_static_dict_entries,
+)
+
+class _EngineValuesPart04:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _dict_possible_read_value(
+        self,
+        receiver: AbstractValue,
+        value_storage_type: str,
+        origin: str,
+        key_value: AbstractValue | None = None,
+    ) -> AbstractValue:
+        possible = self._static_dict_possible_values(receiver, key_value)
+        if possible is None:
+            return AbstractValue.from_type_set(
+                TypeSet.from_iterable(type_members_from_storage_type(value_storage_type)),
+                object_ids=receiver.contained_object_ids,
+                local_ref_targets=receiver.local_ref_targets,
+                origin=origin,
+            )
+        if receiver.local_ref_targets:
+            possible = replace(
+                possible,
+                local_ref_targets=possible.local_ref_targets | receiver.local_ref_targets,
+            )
+        if receiver.contained_object_ids:
+            possible = replace(
+                possible,
+                object_ids=possible.object_ids | receiver.contained_object_ids,
+            )
+        return possible.with_type_set(possible.type_set, origin=origin)
+
+    def _static_tuple_index_value(self, receiver: AbstractValue, position: int) -> AbstractValue | None:
+        entries = self._static_tuple_entries(receiver)
+        if entries is not None:
+            if position < 0 or position >= len(entries):
+                return None
+            return entries[position]
+        const_tuple = self._tuple_runtime_const(receiver)
+        if isinstance(const_tuple, tuple) and 0 <= position < len(const_tuple):
+            return AbstractValue.of_type(literal_type(const_tuple[position]), const_value=const_tuple[position], origin="tuple index")
+        if position < 0:
+            return None
+        return None
+
+    def _static_tuple_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None:
+        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) != 3:
+            return None
+        marker, _, entries = receiver.const_value
+        if marker != "tuple_static" or not isinstance(entries, tuple):
+            return None
+        if not all(isinstance(entry, AbstractValue) for entry in entries):
+            return None
+        return entries
+
+    def _static_tuple_search_entries(self, receiver: AbstractValue, typ: TypeKey) -> tuple[AbstractValue, ...] | None:
+        entries = self._static_tuple_entries(receiver)
+        if entries is not None:
+            return entries
+        const_tuple = self._tuple_runtime_const(receiver)
+        if not isinstance(const_tuple, tuple) or len(const_tuple) != len(typ.args):
+            return None
+        return tuple(
+            AbstractValue.of_type(str(element_type), const_value=item, origin="tuple search item")
+            for element_type, item in zip(typ.args, const_tuple, strict=True)
+        )
+
+    def _tuple_runtime_const(self, receiver: AbstractValue) -> object:
+        if not isinstance(receiver.const_value, tuple):
+            return receiver.const_value
+        if len(receiver.const_value) == 3 and receiver.const_value[0] == "tuple_static":
+            return receiver.const_value[1]
+        return receiver.const_value
+
+    def _static_list_index_value(self, receiver: AbstractValue, index: AbstractValue) -> AbstractValue | None:
+        entries = self._static_list_entries(receiver)
+        if not isinstance(index.const_value, int):
+            return None
+        if entries is not None:
+            position = index.const_value
+            if position < 0:
+                position += len(entries)
+            if position < 0 or position >= len(entries):
+                raise TypeFlowError(f"list index {index.const_value} is out of range")
+            return entries[position]
+        prefix = self._static_list_prefix_entries(receiver)
+        if prefix is not None and index.const_value >= 0 and index.const_value < len(prefix):
+            return prefix[index.const_value]
+        return None
+
+    def _static_list_pop_value(
+        self,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        element_type: str,
+    ) -> AbstractValue:
+        entries = self._static_list_entries(receiver)
+        if entries:
+            if not args:
+                return entries[-1].with_type_set(entries[-1].type_set, origin="list.pop")
+            if len(args) == 1 and isinstance(args[0].const_value, int):
+                position = args[0].const_value
+                if position < 0:
+                    position += len(entries)
+                if position < 0 or position >= len(entries):
+                    raise TypeFlowError(f"list index {args[0].const_value} is out of range")
+                return entries[position].with_type_set(entries[position].type_set, origin="list.pop")
+            if len(args) == 1 and self._type_set_assignable_to(args[0].type_set, "int64"):
+                value = AbstractValue.bottom()
+                for entry in entries:
+                    value = value.join(entry, max_members=self.max_variant_members)
+                return value.with_type_set(value.type_set, origin="list.pop")
+        if entries == ():
+            raise TypeFlowError("list.pop on statically empty list")
+        prefix = self._static_list_prefix_entries(receiver)
+        if prefix is not None and len(args) == 1 and isinstance(args[0].const_value, int):
+            position = args[0].const_value
+            if position >= 0 and position < len(prefix):
+                return prefix[position].with_type_set(prefix[position].type_set, origin="list.pop")
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(type_members_from_storage_type(element_type)),
+            object_ids=receiver.contained_object_ids,
+            local_ref_targets=receiver.local_ref_targets,
+            origin="list.pop",
+        )
+
+    def _static_set_pop_value(self, receiver: AbstractValue, element_type: str) -> AbstractValue:
+        entries = self._static_list_entries(receiver)
+        if entries:
+            value = AbstractValue.bottom()
+            for entry in entries:
+                value = value.join(entry, max_members=self.max_variant_members)
+            return value.with_type_set(value.type_set, origin="set.pop")
+        if entries == ():
+            raise TypeFlowError("set.pop on statically empty set")
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(type_members_from_storage_type(element_type)),
+            object_ids=receiver.contained_object_ids,
+            local_ref_targets=receiver.local_ref_targets,
+            origin="set.pop",
+        )
+
+    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None:
+        if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
+            return None
+        entries: list[AbstractValue] = []
+        for item in receiver.const_value:
+            if not isinstance(item, AbstractValue):
+                return None
+            entries.append(item)
+        return tuple(entries)
+
+    def _list_prefix_const(
+        self,
+        entries: Iterable[AbstractValue],
+        *,
+        tail_local_ref_targets: frozenset[str] = frozenset(),
+        tail_contained_object_ids: frozenset[str] = frozenset(),
+        tail_child_facts_known: bool = False,
+    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]:
+        prefix = tuple(entries)
+        if tail_child_facts_known or tail_local_ref_targets or tail_contained_object_ids:
+            return ("list_prefix", prefix, tail_local_ref_targets, tail_contained_object_ids)
+        return ("list_prefix", prefix)
+
+    def _static_list_prefix_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None:
+        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) not in {2, 4}:
+            return None
+        marker, entries = receiver.const_value[:2]
+        if marker != "list_prefix" or not isinstance(entries, tuple):
+            return None
+        for item in entries:
+            if not isinstance(item, AbstractValue):
+                return None
+        return entries
+
+    def _static_list_prefix_tail_child_facts(
+        self,
+        receiver: AbstractValue,
+    ) -> tuple[frozenset[str], frozenset[str]] | None:
+        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) != 4:
+            return None
+        marker, entries, local_ref_targets, contained_object_ids = receiver.const_value
+        if marker != "list_prefix" or not isinstance(entries, tuple):
+            return None
+        if not isinstance(local_ref_targets, frozenset) or not isinstance(contained_object_ids, frozenset):
+            return None
+        return local_ref_targets, contained_object_ids
+
+    def _list_prefix_const_preserving_tail(
+        self,
+        receiver: AbstractValue,
+        entries: Iterable[AbstractValue],
+    ) -> tuple[str, tuple[AbstractValue, ...]] | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]:
+        tail_facts = self._static_list_prefix_tail_child_facts(receiver)
+        if tail_facts is None:
+            return self._list_prefix_const(entries)
+        tail_local_ref_targets, tail_contained_object_ids = tail_facts
+        return self._list_prefix_const(
+            entries,
+            tail_local_ref_targets=tail_local_ref_targets,
+            tail_contained_object_ids=tail_contained_object_ids,
+            tail_child_facts_known=True,
+        )
+
+    def _receiver_has_kind(self, receiver: AbstractValue, kind: TypeKind) -> bool:
+        return any(member.kind == kind for member in receiver.type_set.members)
+
+    def _static_dict_entries(self, receiver: AbstractValue) -> tuple[tuple[object, AbstractValue], ...] | None:
+        if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
+            return None
+        entries: list[tuple[object, AbstractValue]] = []
+        for item in receiver.const_value:
+            if not isinstance(item, tuple) or len(item) != 2:
+                return None
+            key, value = item
+            if not (_is_static_dict_key(key) or _is_dynamic_dict_key_marker(key)) or not isinstance(value, AbstractValue):
+                return None
+            entries.append((key, value))
+        return _normalize_static_dict_entries(tuple(entries))
+
+    def _infer_sequence_getitem(
+        self,
+        receiver: AbstractValue,
+        receiver_type: TypeKey,
+        index: AbstractValue,
+        env: TypeEnv | None = None,
+    ) -> AbstractValue | None:
+        raw = self._infer_sequence_getitem_raw(receiver, receiver_type, index, env)
+        return self._read_sequence_item_value(raw) if raw is not None else None
+
+    def _infer_sequence_getitem_raw(
+        self,
+        receiver: AbstractValue,
+        receiver_type: TypeKey,
+        index: AbstractValue,
+        env: TypeEnv | None = None,
+    ) -> AbstractValue | None:
+        if self._is_ref_like_type(receiver_type):
+            inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"))
+            result = AbstractValue.bottom()
+            matched = False
+            for inner_type in inner.type_set.members:
+                item = self._infer_sequence_getitem_raw(inner, inner_type, index, env)
+                if item is None:
+                    continue
+                matched = True
+                result = result.join(item, max_members=self.max_variant_members)
+            return result if matched else None
+        result = AbstractValue.bottom()
+        matched = False
+        narrowed_receiver = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ receiver")
+        for class_def in self._dispatch_classes_for_type(receiver_type):
+            method = self._lookup_method(class_def, "__getitem__")
+            if method is None:
+                continue
+            narrowed = self._narrow_args_for_params(method, [narrowed_receiver, index])
+            if narrowed is None:
+                continue
+            matched = True
+            item = self._solve_method_summary(class_def, method, narrowed[0], narrowed[1:], env=env)
+            result = result.join(item, max_members=self.max_variant_members)
+        return result if matched else None
+
+    def _sequence_getitem_may_raise_stop_iteration(self, receiver: AbstractValue, index: AbstractValue, env: TypeEnv | None) -> bool:
+        if receiver.type_set.is_top:
+            return True
+        current = env or TypeEnv()
+        saw_applicable = False
+        for receiver_type in receiver.type_set.members:
+            if self._is_builtin_indexable_type(receiver_type):
+                saw_applicable = True
+                continue
+            if self._is_ref_like_type(receiver_type):
+                inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"))
+                inner_result = self._sequence_getitem_may_raise_stop_iteration(inner, index, env)
+                saw_applicable = saw_applicable or inner_result or self._value_may_support_index_access(inner)
+                if inner_result:
+                    return True
+                continue
+            receiver_value = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ receiver")
+            for class_def in self._dispatch_classes_for_type(receiver_type):
+                for method in self._lookup_methods(class_def, "__getitem__"):
+                    prepared = self._prepare_method_call(method, receiver_value, [index], (None,), current, class_def=class_def)
+                    if prepared is None:
+                        continue
+                    specialized, _, _ = prepared
+                    saw_applicable = True
+                    if self._function_may_raise_stop_iteration(specialized):
+                        return True
+        return env is None and not saw_applicable
+
+    def _apply_sequence_getitem_effects(
+        self,
+        receiver_expr: Expr,
+        receiver: AbstractValue,
+        index_expr: Expr,
+        index: AbstractValue,
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        if receiver.type_set.is_top:
+            current = env.invalidate_value_fields(receiver, preserve_possible=True)
+            if self.policy.unknown_external_calls == "allow":
+                current = self._apply_unknown_external_call_effects((index_expr,), [index], current)
+            return current
+        current = env
+        for receiver_type in receiver.type_set.members:
+            if self._is_builtin_indexable_type(receiver_type):
+                continue
+            if self._is_ref_like_type(receiver_type):
+                inner = self._read_ref_like_value(receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ ref receiver"))
+                current = self._apply_sequence_getitem_effects(
+                    receiver_expr,
+                    inner,
+                    index_expr,
+                    index,
+                    current,
+                    stop_iteration_only=stop_iteration_only,
+                )
+                continue
+            receiver_value = receiver.with_type_set(TypeSet.of(receiver_type), origin="sequence __getitem__ receiver")
+            for class_def in self._dispatch_classes_for_type(receiver_type):
+                for method in self._lookup_methods(class_def, "__getitem__"):
+                    prepared = self._prepare_method_call(method, receiver_value, [index], (index_expr,), current, class_def=class_def)
+                    if prepared is None:
+                        continue
+                    specialized, narrowed_receiver, narrowed_tail = prepared
+                    if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                        continue
+                    call_args = [narrowed_receiver, *narrowed_tail]
+                    key = FunctionKey(
+                        name=f"{class_def.name}.{specialized.name}",
+                        arg_storage_types=self._arg_storage_signature(call_args),
+                        module=specialized.module,
+                        param_signature=tuple(param.annotation for param in specialized.params),
+                    )
+                    summary = self._summaries.get(key)
+                    if summary is None:
+                        self._solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_tail)
+                        summary = self._summaries.get(key)
+                    if summary is not None:
+                        current = self._apply_summary_effects(
+                            summary,
+                            (receiver_expr, index_expr),
+                            call_args,
+                            current,
+                            materialization_site=f"getitem:{id(receiver_expr)}:{id(index_expr)}",
+                        )
+        return current

@@ -1,0 +1,356 @@
+"""EngineSummaries 职责的第 2 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Deref,
+    EffectSet,
+    Expr,
+    FieldAccess,
+    FunctionDef,
+    IndexAccess,
+    Literal,
+    Name,
+    TypeEnv,
+    TypeFlowError,
+    TypeSet,
+    UNKNOWN_CONST,
+    replace,
+)
+
+class _EngineSummariesPart02:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _apply_effect_set(
+        self,
+        effects: EffectSet,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv:
+        current = env
+        for index in sorted(effects.mutates_params):
+            if index >= len(args):
+                continue
+            root_name = self._lvalue_expr_root_name(arg_exprs[index])
+            if root_name is not None:
+                self._record_param_mutation(root_name)
+            current = self._apply_ref_argument_mutation(args[index], current)
+            current = self._invalidate_mutated_argument_value(arg_exprs[index], args[index], current)
+        for index in sorted(effects.consumes_params):
+            if index >= len(args):
+                continue
+            if isinstance(arg_exprs[index], Name):
+                self._record_param_consume(arg_exprs[index].name)
+                current = self._consume_argument(arg_exprs[index].name, current)
+        for index in sorted(effects.deletes_params):
+            if index >= len(args):
+                continue
+            current = self._mark_param_child_delete_fact(arg_exprs[index], current)
+            current = self._mark_region_deleted(args[index], current)
+        for index in sorted(effects.escapes_params):
+            if index >= len(args):
+                continue
+            if isinstance(arg_exprs[index], Name):
+                self._record_param_escape(arg_exprs[index].name)
+                current = current.mark_value_escaped(arg_exprs[index].name)
+            else:
+                root_name = self._lvalue_expr_root_name(arg_exprs[index])
+                if root_name is not None:
+                    self._record_param_escape(root_name)
+            current = self._escape_value(args[index], current)
+            self._record_effect_escape_site(arg_exprs[index], args[index], current)
+        return current
+
+    def _record_effect_escape_site(self, arg_expr: Expr, value: AbstractValue, env: TypeEnv) -> None:
+        if self._effect_stack:
+            return
+        site_id = id(arg_expr)
+        subject = self._effect_escape_subject(arg_expr)
+        existing = self._effect_escape_site_contexts.get(site_id)
+        if existing is None:
+            self._effect_escape_site_contexts[site_id] = (subject, value, env)
+            return
+        existing_subject, existing_value, existing_env = existing
+        self._effect_escape_site_contexts[site_id] = (
+            existing_subject,
+            existing_value.join(value, max_members=self.max_variant_members),
+            existing_env.join(env, max_members=self.max_variant_members),
+        )
+
+    def _effect_escape_subject(self, arg_expr: Expr) -> str:
+        if isinstance(arg_expr, Name):
+            return arg_expr.name
+        if isinstance(arg_expr, FieldAccess):
+            return f"{self._effect_escape_subject(arg_expr.receiver)}.{arg_expr.field_name}"
+        if isinstance(arg_expr, IndexAccess):
+            if isinstance(arg_expr.index, Literal):
+                return f"{self._effect_escape_subject(arg_expr.receiver)}[{arg_expr.index.value!r}]"
+            return f"{self._effect_escape_subject(arg_expr.receiver)}[]"
+        if isinstance(arg_expr, Deref):
+            return f"*{self._effect_escape_subject(arg_expr.ref)}"
+        return "escape"
+
+    def _invalidate_mutated_argument_value(self, arg_expr: Expr, arg: AbstractValue, env: TypeEnv) -> TypeEnv:
+        updated = replace(
+            arg,
+            const_value=UNKNOWN_CONST,
+            local_ref_targets=self._updated_container_local_ref_targets(arg, UNKNOWN_CONST, env),
+        )
+        current = env
+        if isinstance(arg_expr, (Name, FieldAccess, IndexAccess, Deref)):
+            try:
+                current = self._assign_lvalue_expr_value(arg_expr, updated, current)
+            except TypeFlowError:
+                current = env
+        current = self._clear_static_container_facts(arg_expr, arg, current)
+        return current.invalidate_value_fields(arg, preserve_possible=True)
+
+    def _apply_ref_argument_mutation(self, arg: AbstractValue, env: TypeEnv) -> TypeEnv:
+        if not self._is_writable_typed_ref_value(arg):
+            return env
+        item_set = self._writable_ref_value_type_set(arg)
+        if item_set is None or item_set.is_bottom:
+            return env
+        value = AbstractValue.from_type_set(item_set, origin="mutated ref parameter")
+        current = env
+        for target in sorted(arg.ref_targets):
+            existing = current.lookup(target)
+            if existing is not None and existing.declared_type is not None:
+                self._check_assignable(existing.declared_type, value)
+            current = current.assign(
+                target,
+                value,
+                declared_type=existing.declared_type if existing else None,
+                storage_type=existing.storage_type if existing else value.type_set.to_storage_type(),
+                initialized=True,
+            )
+        for target in sorted(arg.lvalue_targets, key=repr):
+            current = self._assign_ref_lvalue_target(target, value, current, preserve_existing_possible=True)
+        return current
+
+    def _consume_argument(self, name: str, env: TypeEnv) -> TypeEnv:
+        binding = env.lookup(name)
+        if binding is None or not binding.initialized:
+            raise TypeFlowError(f"name '{name}' is not definitely initialized")
+        if binding.deleted:
+            raise TypeFlowError(f"ref variable {name} has already been deleted")
+        if binding.moved:
+            raise TypeFlowError(f"binding '{name}' has been moved")
+        if not binding.value.object_ids:
+            raise TypeFlowError(f"consume requires heap-owned binding '{name}'")
+        borrowers = env.live_ref_borrowers_for(name)
+        if borrowers:
+            raise TypeFlowError(f"cannot consume binding '{name}' while borrowed by {', '.join(sorted(borrowers))}")
+        callable_borrowers = self._live_callable_capture_borrowers_for(name, env)
+        if callable_borrowers:
+            raise TypeFlowError(f"cannot consume binding '{name}' while captured by {', '.join(sorted(callable_borrowers))}")
+        unique_ids = env.unique_owned_object_ids(name)
+        if binding.value.object_ids - unique_ids:
+            raise TypeFlowError(f"cannot consume non-unique or escaped binding '{name}'")
+        return env.mark_moved(name)
+
+    def _live_callable_capture_borrowers_for(self, name: str, env: TypeEnv) -> frozenset[str]:
+        source = env.lookup(name)
+        if source is None or not source.initialized or source.deleted or source.moved:
+            return frozenset()
+        source_object_ids = source.value.object_ids
+        borrowers: set[str] = set()
+        for borrower, binding in env.bindings.items():
+            if borrower == name or not binding.initialized or binding.deleted or binding.moved:
+                continue
+            for callable_id in binding.value.callable_ids:
+                if self._callable_captures_binding(callable_id, name, source_object_ids, visited=frozenset()):
+                    borrowers.add(borrower)
+                    break
+        return frozenset(borrowers)
+
+    def _callable_captures_binding(
+        self,
+        callable_id: str,
+        name: str,
+        source_object_ids: frozenset[str],
+        *,
+        visited: frozenset[str],
+    ) -> bool:
+        if callable_id in visited:
+            return False
+        lambda_def = self._lambda_defs.get(callable_id)
+        if lambda_def is None:
+            return False
+        _, captured_env = lambda_def
+        captures = self._lambda_captures.get(callable_id, frozenset())
+        if name in captures:
+            return True
+        next_visited = frozenset((*visited, callable_id))
+        for capture_name in captures:
+            captured = captured_env.lookup(capture_name)
+            if captured is None or not captured.initialized or captured.deleted or captured.moved:
+                continue
+            if name in captured.value.ref_targets:
+                return True
+            if source_object_ids and captured.value.object_ids & source_object_ids:
+                return True
+            for nested_callable_id in captured.value.callable_ids:
+                if self._callable_captures_binding(nested_callable_id, name, source_object_ids, visited=next_visited):
+                    return True
+        return False
+
+    def _infer_user_call(
+        self,
+        name: str,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+    ) -> AbstractValue:
+        candidates = []
+        for function in self.functions[name]:
+            ordered = self._complete_call_args(function.params, args, (), env)
+            if ordered is None:
+                continue
+            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, None, None):
+                candidates.append((function, narrowed_args))
+        if not candidates:
+            arg_types = ", ".join(arg.type_set.to_storage_type() for arg in args)
+            arities = sorted({len(function.params) for function in self.functions[name]})
+            raise TypeFlowError(
+                f"no overload of function '{name}' accepts argument type(s): {arg_types}; arity candidates: {arities}"
+            )
+        result = AbstractValue.bottom()
+        for function, narrowed_args in candidates:
+            result = result.join(
+                self._infer_function_candidate(function, narrowed_args, env=env, materialization_site=call_site),
+                max_members=self.max_variant_members,
+            )
+        return result
+
+    def _infer_user_call_named(
+        self,
+        name: str,
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        positional_exprs: tuple[Expr, ...] | None = None,
+        kwarg_exprs: tuple[tuple[str, Expr], ...] = (),
+        call_site: str | None = None,
+    ) -> AbstractValue:
+        candidates = []
+        for function in self.functions[name]:
+            ordered = self._complete_call_args(function.params, args, kwargs, env)
+            ordered_exprs = (
+                self._complete_call_exprs(function.params, positional_exprs, kwarg_exprs)
+                if positional_exprs is not None
+                else None
+            )
+            if ordered is None:
+                continue
+            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, env):
+                candidates.append((function, narrowed_args))
+        if not candidates:
+            arg_types = ", ".join(
+                [arg.type_set.to_storage_type() for arg in args]
+                + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
+            )
+            arities = sorted({len(function.params) for function in self.functions[name]})
+            raise TypeFlowError(
+                f"no overload of function '{name}' accepts argument type(s): {arg_types}; arity candidates: {arities}"
+            )
+        result = AbstractValue.bottom()
+        for function, narrowed_args in candidates:
+            result = result.join(
+                self._infer_function_candidate(function, narrowed_args, env=env, materialization_site=call_site),
+                max_members=self.max_variant_members,
+            )
+        return result
+
+    def _function_call_narrowed_candidates(
+        self,
+        function: FunctionDef,
+        ordered: list[AbstractValue],
+        ordered_exprs: tuple[Expr | None, ...] | None,
+        env: TypeEnv | None,
+    ) -> tuple[list[AbstractValue], ...]:
+        branch_arg_lists = self._generic_invariant_variant_branch_args(function, ordered)
+        if branch_arg_lists:
+            narrowed: list[list[AbstractValue]] = []
+            for branch_args in branch_arg_lists:
+                branch_narrowed = self._narrow_or_bind_args_for_params(function, branch_args, ordered_exprs, env)
+                if branch_narrowed is not None:
+                    narrowed.append(branch_narrowed)
+            return tuple(narrowed)
+        narrowed = self._narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
+        return (narrowed,) if narrowed is not None else ()
+
+    def _generic_invariant_variant_branch_args(
+        self,
+        function: FunctionDef,
+        ordered: list[AbstractValue],
+    ) -> tuple[list[AbstractValue], ...]:
+        if not function.type_params or len(function.params) != len(ordered):
+            return ()
+        type_params = set(function.type_params)
+        previous_module = self.current_module
+        if function.module is not None:
+            self.current_module = function.module
+        try:
+            candidate_sets: list[tuple[AbstractValue, ...]] = []
+            saw_branch = False
+            for param, arg in zip(function.params, ordered, strict=True):
+                param_annotation = self._effective_param_annotation(param, arg)
+                candidates = self._generic_invariant_variant_arg_candidates(
+                    param_annotation,
+                    arg,
+                    type_params,
+                )
+                if candidates is None:
+                    candidate_sets.append((arg,))
+                    continue
+                candidate_sets.append(candidates)
+                saw_branch = saw_branch or len(candidates) > 1
+            if not saw_branch:
+                return ()
+            branch_count = 1
+            for candidates in candidate_sets:
+                branch_count *= len(candidates)
+                if branch_count > self.max_variant_members:
+                    return ()
+            branches: list[list[AbstractValue]] = [[]]
+            for candidates in candidate_sets:
+                branches = [(*prefix, candidate) for prefix in branches for candidate in candidates]
+            return tuple([*branch] for branch in branches)
+        except (TypeFlowError, ValueError):
+            return ()
+        finally:
+            self.current_module = previous_module
+
+    def _generic_invariant_variant_arg_candidates(
+        self,
+        param_annotation: str | None,
+        arg: AbstractValue,
+        type_params: set[str],
+    ) -> tuple[AbstractValue, ...] | None:
+        if param_annotation is None or arg.type_set.is_top or arg.type_set.is_bottom:
+            return None
+        if not self._annotation_contains_generic(param_annotation, type_params):
+            return None
+        pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
+        if not self._type_contains_generic_in_invariant_position(pattern, type_params):
+            return None
+        actual_members = self._generic_actual_members(arg.type_set)
+        if len(actual_members) <= 1:
+            return None
+        candidates: list[AbstractValue] = []
+        for member in actual_members:
+            if not self._bind_generic_member(pattern, member, type_params, {}, invariant_context=False):
+                return None
+            candidates.append(
+                replace(
+                    arg.with_type_set(TypeSet.of(member), origin="generic variant branch"),
+                    storage_type=str(member),
+                )
+            )
+        return tuple(candidates)

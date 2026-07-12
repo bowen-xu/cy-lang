@@ -1,0 +1,356 @@
+"""EngineValues 职责的第 3 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    IndexAccess,
+    Literal,
+    SliceExpr,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    literal_type,
+    parse_type,
+    replace,
+    type_members_from_storage_type,
+)
+from typeflow._engine_helpers import (
+    _dynamic_dict_key_type_set,
+    _dynamic_dict_marker_static_key,
+    _dynamic_dict_remove_key_marker,
+    _is_dynamic_dict_key_marker,
+    _is_dynamic_dict_remove_key_marker,
+    _is_static_dict_key,
+    _normalize_static_dict_entries,
+)
+
+class _EngineValuesPart03:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _index_access_with_values(
+        self,
+        expr: IndexAccess,
+        receiver: AbstractValue,
+        index: AbstractValue,
+        env: TypeEnv | None = None,
+    ) -> AbstractValue:
+        if receiver.type_set.is_top:
+            return AbstractValue.unknown(origin="index")
+        result = AbstractValue.bottom()
+        invalid: list[TypeKey] = []
+        slice_expr = self._index_slice_expr(expr, index)
+        if slice_expr is not None and self._static_slice_step_is_zero(slice_expr):
+            raise TypeFlowError("slice step cannot be 0")
+        index_has_slice = slice_expr is not None or self._is_slice_value(index)
+        index_only_slice = (
+            not index.type_set.is_top
+            and not index.type_set.is_bottom
+            and index.type_set.members == frozenset({parse_type("slice")})
+        )
+        for typ in receiver.type_set.members:
+            if index_has_slice:
+                sliced = self._slice_result_type(receiver, typ, slice_expr) if slice_expr is not None else self._dynamic_slice_result_type(receiver, typ)
+                if sliced is None:
+                    sequence_value = self._infer_sequence_getitem(receiver, typ, index, env)
+                    if sequence_value is None:
+                        invalid.append(typ)
+                    else:
+                        result = result.join(sequence_value, max_members=self.max_variant_members)
+                else:
+                    slice_value = (
+                        self._slice_access_value(expr, typ, receiver, slice_expr, sliced)
+                        if slice_expr is not None
+                        else self._dynamic_slice_access_value(expr, typ, receiver, sliced)
+                    )
+                    result = result.join(slice_value, max_members=self.max_variant_members)
+                if index_only_slice:
+                    continue
+            if typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF} and typ.args:
+                inner = self._read_ref_like_value(
+                    receiver.with_type_set(TypeSet.of(typ), origin="index ref-like receiver")
+                )
+                if self._value_may_support_index_access(inner):
+                    result = result.join(
+                        self._index_access_with_values(expr, inner, index, env),
+                        max_members=self.max_variant_members,
+                    )
+                else:
+                    storage_members = type_members_from_storage_type(typ.args[0])
+                    result = result.join(
+                        AbstractValue.from_type_set(
+                            TypeSet.from_iterable(storage_members),
+                            object_ids=receiver.contained_object_ids,
+                            local_ref_targets=(
+                                receiver.local_ref_targets
+                                if any(self._is_ref_like_type(member) for member in storage_members)
+                                else frozenset()
+                            ),
+                            origin="index",
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+            elif typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY} and typ.args:
+                precise = self._static_list_index_value(receiver, index) if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY} else None
+                if precise is not None:
+                    result = result.join(precise.with_type_set(precise.type_set, origin="index"), max_members=self.max_variant_members)
+                else:
+                    element_type = self._single_container_element_storage(receiver, typ.kind) or str(typ.args[0])
+                    result = result.join(
+                        AbstractValue.from_type_set(
+                            TypeSet.from_iterable(type_members_from_storage_type(element_type)),
+                            object_ids=receiver.contained_object_ids,
+                            local_ref_targets=receiver.local_ref_targets,
+                            origin="index",
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+            elif typ.kind == TypeKind.TUPLE:
+                if isinstance(index.const_value, int):
+                    position = index.const_value
+                    if position < 0:
+                        position += len(typ.args)
+                    if position < 0 or position >= len(typ.args):
+                        raise TypeFlowError(f"tuple index {index.const_value} is out of range for {typ}")
+                    precise = self._static_tuple_index_value(receiver, position)
+                    if precise is not None:
+                        result = result.join(
+                            precise.with_type_set(
+                                TypeSet.from_iterable(type_members_from_storage_type(typ.args[position])),
+                                origin="index",
+                            ),
+                            max_members=self.max_variant_members,
+                        )
+                        continue
+                    result = result.join(
+                        AbstractValue.from_type_set(
+                            TypeSet.from_iterable(type_members_from_storage_type(typ.args[position])),
+                            object_ids=self._tuple_index_contained_object_ids(receiver, (typ.args[position],)),
+                            local_ref_targets=self._tuple_index_local_ref_targets(receiver, (typ.args[position],)),
+                            origin="index",
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+                else:
+                    result = result.join(
+                        AbstractValue.from_type_set(
+                            TypeSet.from_iterable(typ.args),
+                            object_ids=receiver.contained_object_ids,
+                            local_ref_targets=self._tuple_index_local_ref_targets(receiver, typ.args),
+                            origin="index",
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+            elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
+                key_type_key, value_type_key = self._dict_receiver_key_value_types(receiver, typ)
+                key_type = str(key_type_key)
+                value_type = str(value_type_key)
+                if not self._type_set_assignable_to(index.type_set, key_type):
+                    raise TypeFlowError(f"dict index expects key type {key_type_key}, got {index.type_set.to_storage_type()}")
+                self._check_hashable_value(index, "dict key")
+                precise = self._static_dict_key_value(receiver, index)
+                if precise is not None:
+                    result = result.join(precise.with_type_set(precise.type_set, origin="index"), max_members=self.max_variant_members)
+                else:
+                    result = result.join(self._dict_possible_read_value(receiver, value_type, "index", index), max_members=self.max_variant_members)
+            else:
+                sequence_value = self._infer_sequence_getitem(receiver, typ, index, env)
+                if sequence_value is None:
+                    invalid.append(typ)
+                else:
+                    result = result.join(sequence_value, max_members=self.max_variant_members)
+        if invalid:
+            raise TypeFlowError(f"index access is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}")
+        self._reject_deleted_slot_value(result, "index slot")
+        return result
+
+    def _value_may_support_index_access(self, value: AbstractValue) -> bool:
+        if value.type_set.is_top:
+            return True
+        if value.type_set.is_bottom:
+            return False
+        return any(self._type_may_support_index_access(member) for member in value.type_set.members)
+
+    def _type_may_support_index_access(self, typ: TypeKey) -> bool:
+        if self._is_ref_like_type(typ):
+            return any(self._type_may_support_index_access(member) for member in type_members_from_storage_type(typ.args[0]))
+        if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY, TypeKind.TUPLE, TypeKind.DICT}:
+            return True
+        return any(self._lookup_method(class_def, "__getitem__") is not None for class_def in self._dispatch_classes_for_type(typ))
+
+    def _index_slice_expr(self, expr: IndexAccess, index: AbstractValue) -> SliceExpr | None:
+        if isinstance(expr.index, SliceExpr):
+            return expr.index
+        if isinstance(index.const_value, SliceExpr):
+            return index.const_value
+        return None
+
+    def _static_slice_step_is_zero(self, expr: SliceExpr) -> bool:
+        return isinstance(expr.step, Literal) and isinstance(expr.step.value, int) and expr.step.value == 0
+
+    def _static_dict_key_value(self, receiver: AbstractValue, index: AbstractValue) -> AbstractValue | None:
+        entries = self._static_dict_entries(receiver)
+        if entries is None or index.const_value is UNKNOWN_CONST:
+            return None
+        if not _is_static_dict_key(index.const_value):
+            return None
+        for key, value in reversed(entries):
+            if _is_dynamic_dict_key_marker(key):
+                if self._type_sets_may_overlap(
+                    _dynamic_dict_key_type_set(key),
+                    TypeSet.of(literal_type(index.const_value)),
+                ):
+                    return None
+                continue
+            if key == index.const_value:
+                return value
+        return None
+
+    def _static_dict_key_present(self, receiver: AbstractValue, index: AbstractValue) -> bool | None:
+        entries = self._static_dict_entries(receiver)
+        if entries is None or index.const_value is UNKNOWN_CONST:
+            return None
+        if not _is_static_dict_key(index.const_value):
+            return None
+        state: bool | None = False
+        index_type = TypeSet.of(literal_type(index.const_value))
+        for key, _ in entries:
+            if _is_dynamic_dict_key_marker(key):
+                marker_static_key = _dynamic_dict_marker_static_key(key)
+                if marker_static_key is not UNKNOWN_CONST and marker_static_key != index.const_value:
+                    continue
+                if not self._type_sets_may_overlap(_dynamic_dict_key_type_set(key), index_type):
+                    continue
+                if _is_dynamic_dict_remove_key_marker(key):
+                    if state is True or state is None:
+                        state = None
+                else:
+                    if state is False:
+                        state = None
+                continue
+            if key == index.const_value:
+                state = True
+        return state
+
+    def _static_dict_dynamic_key_cannot_match(self, entries: tuple[tuple[object, AbstractValue], ...], index: AbstractValue) -> bool:
+        if index.const_value is not UNKNOWN_CONST:
+            return False
+        if index.type_set.is_top or index.type_set.is_bottom:
+            return False
+        for key, _ in entries:
+            key_type = _dynamic_dict_key_type_set(key) if _is_dynamic_dict_key_marker(key) else TypeSet.of(literal_type(key))
+            if self._type_sets_may_overlap(key_type, index.type_set):
+                return False
+        return True
+
+    def _static_dict_dynamic_value_cannot_match(self, entries: tuple[tuple[object, AbstractValue], ...], value: AbstractValue) -> bool:
+        if value.const_value is not UNKNOWN_CONST:
+            return False
+        if value.type_set.is_top or value.type_set.is_bottom:
+            return False
+        for _, entry in entries:
+            if self._type_sets_may_overlap(entry.type_set, value.type_set):
+                return False
+        return True
+
+    def _static_dict_entry_key_may_match(self, key: object, key_value: AbstractValue) -> bool:
+        if key_value.const_value is not UNKNOWN_CONST:
+            if not _is_static_dict_key(key_value.const_value):
+                return False
+            if _is_dynamic_dict_key_marker(key):
+                marker_static_key = _dynamic_dict_marker_static_key(key)
+                if marker_static_key is not UNKNOWN_CONST:
+                    return marker_static_key == key_value.const_value
+                return self._type_sets_may_overlap(
+                    _dynamic_dict_key_type_set(key),
+                    TypeSet.of(literal_type(key_value.const_value)),
+                )
+            return key == key_value.const_value
+        if key_value.type_set.is_top or key_value.type_set.is_bottom:
+            return False
+        key_type = _dynamic_dict_key_type_set(key) if _is_dynamic_dict_key_marker(key) else TypeSet.of(literal_type(key))
+        return self._type_sets_may_overlap(key_type, key_value.type_set)
+
+    def _static_dict_dynamic_remove_entries(
+        self,
+        entries: tuple[tuple[object, AbstractValue], ...],
+        key_value: AbstractValue,
+    ) -> tuple[tuple[object, AbstractValue], ...] | None:
+        if key_value.const_value is not UNKNOWN_CONST or key_value.type_set.is_top or key_value.type_set.is_bottom:
+            return None
+        possible = AbstractValue.bottom()
+        for key, value in entries:
+            key_type = _dynamic_dict_key_type_set(key) if _is_dynamic_dict_key_marker(key) else TypeSet.of(literal_type(key))
+            if self._type_sets_may_overlap(key_type, key_value.type_set):
+                possible = possible.join(value, max_members=self.max_variant_members)
+        if possible.type_set.is_bottom:
+            return entries
+        marker_value = possible.with_type_set(possible.type_set, origin="dict dynamic remove value")
+        return _normalize_static_dict_entries((*entries, (_dynamic_dict_remove_key_marker(key_value), marker_value)))
+
+    def _static_dict_possible_values(self, receiver: AbstractValue, key_value: AbstractValue | None = None) -> AbstractValue | None:
+        entries = self._static_dict_entries(receiver)
+        if entries is None:
+            return None
+        if key_value is not None:
+            if (
+                (key_value.const_value is not UNKNOWN_CONST and not _is_static_dict_key(key_value.const_value))
+                or (key_value.const_value is UNKNOWN_CONST and (key_value.type_set.is_top or key_value.type_set.is_bottom))
+            ):
+                return None
+            latest_by_key = {}
+            for key, value in entries:
+                if not self._static_dict_entry_key_may_match(key, key_value):
+                    continue
+                if key_value.const_value is UNKNOWN_CONST or _is_dynamic_dict_key_marker(key):
+                    value = replace(value, const_value=UNKNOWN_CONST)
+                latest_by_key[key] = value
+        else:
+            latest_by_key = {}
+            for key, value in entries:
+                latest_by_key[key] = value
+        result = AbstractValue.bottom()
+        for value in latest_by_key.values():
+            result = result.join(value, max_members=self.max_variant_members)
+        return result if not result.type_set.is_bottom else None
+
+    def _static_dict_popitem_value(
+        self,
+        receiver: AbstractValue,
+        key_storage_type: str,
+        value_storage_type: str,
+    ) -> AbstractValue:
+        result_type = f"tuple[{key_storage_type}, {value_storage_type}]"
+        entries = self._static_dict_entries(receiver)
+        if entries:
+            key, value = entries[-1]
+            if _is_dynamic_dict_key_marker(key):
+                return AbstractValue.from_type_set(
+                    TypeSet.from_iterable(type_members_from_storage_type(result_type)),
+                    local_ref_targets=receiver.local_ref_targets | value.local_ref_targets,
+                    contained_object_ids=receiver.contained_object_ids | value.contained_object_ids,
+                    origin="dict.popitem",
+                )
+            key_value = AbstractValue.of_type(key_storage_type, const_value=key, origin="dict.popitem key")
+            tuple_entries = (key_value, value.with_type_set(value.type_set, origin="dict.popitem value"))
+            return AbstractValue.of_type(
+                result_type,
+                const_value=self._tuple_const_from_values(tuple_entries),
+                local_ref_targets=self._values_local_ref_targets(tuple_entries) | receiver.local_ref_targets,
+                contained_object_ids=self._values_contained_object_ids(tuple_entries) | receiver.contained_object_ids,
+                origin="dict.popitem",
+            )
+        if entries == ():
+            raise TypeFlowError("dict.popitem on statically empty dict")
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(type_members_from_storage_type(result_type)),
+            object_ids=receiver.contained_object_ids,
+            contained_object_ids=receiver.contained_object_ids,
+            local_ref_targets=receiver.local_ref_targets,
+            origin="dict.popitem",
+        )

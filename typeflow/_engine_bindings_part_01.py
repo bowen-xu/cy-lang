@@ -1,0 +1,393 @@
+"""EngineBindings 职责的第 1 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    AssignmentTarget,
+    ConditionalExpr,
+    Deref,
+    ExceptionBind,
+    Expr,
+    FieldAccess,
+    FieldAssign,
+    GlobalDecl,
+    IndexAccess,
+    ListLiteral,
+    MatchNonExhaustive,
+    Move,
+    Name,
+    NonlocalDecl,
+    TupleAssign,
+    TupleLiteral,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    UNKNOWN_CONST,
+    VariantCons,
+    parse_type,
+    replace,
+    type_members_from_storage_type,
+    variant_members_in_source_order,
+)
+
+class _EngineBindingsPart01:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _ref_of_target_expected_annotation(self, expected: str, ref_kind: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        expected_kind = {
+            "ref": TypeKind.REF,
+            "cref": TypeKind.CREF,
+            "vref": TypeKind.VREF,
+        }.get(ref_kind)
+        if expected_kind is None:
+            return None
+        target_types = [candidate.args[0] for candidate in candidates if candidate.kind == expected_kind and candidate.args]
+        if not target_types and ref_kind == "ref" and len(candidates) == 1:
+            candidate = candidates[0]
+            if candidate.kind == TypeKind.CREF and candidate.args:
+                target_types = [candidate.args[0]]
+        if not target_types:
+            return None
+        return TypeSet.from_iterable(target_types).to_storage_type()
+
+    def _typeof_subject_expected_annotation(self, expected: str) -> str | None:
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        target_types = [
+            candidate.args[0]
+            for candidate in candidates
+            if candidate.kind == TypeKind.TYPE_OBJECT and candidate.args
+        ]
+        if len(target_types) != len(candidates):
+            return None
+        return TypeSet.from_iterable(target_types).to_storage_type()
+
+    def _unary_operand_expected_annotation(self, op: str, expected: str) -> str | None:
+        if op == "not":
+            return None
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        operand_types = [
+            candidate
+            for candidate in candidates
+            if self._primitive_supports_unary_operator(candidate, op)
+        ]
+        if not operand_types:
+            return None
+        return TypeSet.from_iterable(operand_types).to_storage_type()
+
+    def _binop_operand_expected_annotation(
+        self,
+        op: str,
+        expected: str,
+        known: AbstractValue,
+        *,
+        known_side: str,
+    ) -> str | None:
+        if op in {"and", "or", "in", "not in", "is", "is not", "==", "!=", "<", "<=", ">", ">="}:
+            return None
+        if known_side not in {"left", "right"}:
+            return None
+        if known.type_set.is_top or known.type_set.is_bottom:
+            return None
+        try:
+            expected_type = parse_type(expected)
+        except ValueError:
+            return None
+        expected_candidates = expected_type.args if expected_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT} else (expected_type,)
+        if not expected_candidates:
+            return None
+        operand_seeds = set(expected_candidates) | set(known.type_set.members)
+        operand_types: set[TypeKey] = set()
+        for expected_candidate in expected_candidates:
+            for operand_seed in operand_seeds:
+                for operand_type in self._binop_candidate_types(operand_seed):
+                    for known_member in known.type_set.members:
+                        for known_type in self._binop_candidate_types(known_member):
+                            left_type, right_type = (
+                                (known_type, operand_type)
+                                if known_side == "left"
+                                else (operand_type, known_type)
+                            )
+                            resolved = self._binop_result_type(op, left_type, right_type)
+                            if resolved is None:
+                                continue
+                            if expected_candidate in type_members_from_storage_type(resolved):
+                                operand_types.add(operand_type)
+        if not operand_types:
+            return None
+        return TypeSet.from_iterable(operand_types).to_storage_type()
+
+    def _variant_cons_value_expected_annotation(self, expr: VariantCons) -> str | None:
+        variant_type = self._resolve_annotation(expr.variant_type)
+        if variant_type is None:
+            return None
+        try:
+            storage = parse_type(variant_type)
+        except ValueError:
+            return None
+        if storage.kind != TypeKind.VARIANT:
+            return None
+        if expr.selected_index is None:
+            return variant_type
+        source_order_members = variant_members_in_source_order(expr.variant_type) or storage.args
+        if expr.selected_index < 0 or expr.selected_index >= len(source_order_members):
+            return None
+        selected = self._resolve_annotation(str(source_order_members[expr.selected_index]))
+        return selected or str(source_order_members[expr.selected_index])
+
+    def _bind_exception(self, stmt: ExceptionBind, env: TypeEnv) -> TypeEnv:
+        existing = env.lookup(stmt.name)
+        if existing is not None and existing.initialized:
+            return env
+        binding_annotation = self._resolve_annotation(stmt.binding_annotation)
+        if binding_annotation is not None:
+            return env.assign(
+                stmt.name,
+                AbstractValue.of_type(binding_annotation, origin=f"except {stmt.name}"),
+                declared_type=binding_annotation,
+                storage_type=binding_annotation,
+                initialized=True,
+            )
+        if stmt.type_name is None:
+            return env.assign(stmt.name, AbstractValue.unknown(origin=f"except {stmt.name}"), initialized=True)
+        annotation = self._resolve_annotation(stmt.type_name)
+        return env.assign(
+            stmt.name,
+            AbstractValue.of_type(annotation, origin=f"except {stmt.name}"),
+            declared_type=annotation,
+            storage_type=annotation,
+            initialized=True,
+        )
+
+    def _assign(self, name: str, expr: Expr, env: TypeEnv) -> TypeEnv:
+        expected = self._assignment_expected_annotation(name, env)
+        value, env = (
+            self._infer_expr_for_statement_with_expected(expr, env, expected)
+            if expected is not None
+            else self._infer_expr_for_statement(expr, env)
+        )
+        return self._assign_value_to_name(name, value, env, storage_hint=self._explicit_expr_storage_type(expr, value))
+
+    def _assignment_expected_annotation(self, name: str, env: TypeEnv) -> str | None:
+        existing = env.lookup(name)
+        if existing is None or existing.declared_type is None:
+            return None
+        assigning_global = existing.scope == "global" and name in env.global_declarations
+        if existing.scope == "global" and not assigning_global and self._active_summaries:
+            return None
+        return existing.declared_type
+
+    def _assign_value_to_name(
+        self,
+        name: str,
+        value: AbstractValue,
+        env: TypeEnv,
+        *,
+        storage_hint: str | None = None,
+    ) -> TypeEnv:
+        existing = env.lookup(name)
+        assigning_global = existing is not None and existing.scope == "global" and name in env.global_declarations
+        existing_for_assignment = existing if existing is not None and (existing.scope != "global" or assigning_global) else None
+        if existing is not None and existing.scope == "global" and not assigning_global and self._active_summaries:
+            existing_for_assignment = None
+        if existing_for_assignment is not None and existing_for_assignment.declared_type is not None:
+            self._check_assignable(existing_for_assignment.declared_type, value)
+            value = self._coerce_value_for_declared_storage(existing_for_assignment.declared_type, value)
+            storage_type = existing_for_assignment.storage_type or existing_for_assignment.declared_type
+        else:
+            storage_type = storage_hint or value.storage_type or value.type_set.to_storage_type()
+        return env.assign(
+            name,
+            value,
+            declared_type=existing_for_assignment.declared_type if existing_for_assignment else None,
+            storage_type=storage_type,
+            initialized=True,
+            scope="global" if assigning_global else "local",
+        )
+
+    def _assign_tuple(self, stmt: TupleAssign, env: TypeEnv) -> TypeEnv:
+        expected = self._tuple_assignment_expected_annotation(stmt.targets, env)
+        value, current = (
+            self._infer_expr_for_statement_with_expected(stmt.value, env, expected)
+            if expected is not None
+            else self._infer_expr_for_statement(stmt.value, env)
+        )
+        return self._assign_tuple_targets(stmt.targets, value, current)
+
+    def _tuple_assignment_expected_annotation(
+        self,
+        targets: tuple[AssignmentTarget, ...],
+        env: TypeEnv,
+    ) -> str | None:
+        elements: list[str] = []
+        for target in targets:
+            annotation = self._assignment_target_expected_annotation(target, env)
+            if annotation is None:
+                return None
+            elements.append(annotation)
+        return "tuple[" + ", ".join(elements) + "]"
+
+    def _assignment_target_expected_annotation(self, target: AssignmentTarget, env: TypeEnv) -> str | None:
+        if isinstance(target, str):
+            return self._assignment_expected_annotation(target, env)
+        if isinstance(target, Name):
+            return self._assignment_expected_annotation(target.name, env)
+        if isinstance(target, tuple):
+            return self._tuple_assignment_expected_annotation(target, env)
+        if isinstance(target, (TupleLiteral, ListLiteral)):
+            return self._tuple_assignment_expected_annotation(target.elements, env)
+        return None
+
+    def _assign_tuple_targets(self, targets: tuple[AssignmentTarget, ...], value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        current = env
+        element_values = self._tuple_assignment_values(value, len(targets))
+        for target, element_value in zip(targets, element_values, strict=True):
+            current = self._assign_value_to_target(target, element_value, current)
+        return current
+
+    def _tuple_assignment_values(self, value: AbstractValue, arity: int) -> tuple[AbstractValue, ...]:
+        if value.type_set.is_top:
+            return tuple(AbstractValue.unknown(origin="tuple destructure") for _ in range(arity))
+        element_sets = self._tuple_target_element_sets(value.type_set, arity, context="assignment")
+        values: list[AbstractValue] = []
+        static_items = self._static_tuple_entries(value)
+        const_tuple = self._tuple_runtime_const(value)
+        const_items = const_tuple if isinstance(const_tuple, tuple) and len(const_tuple) == arity else None
+        for index, element_set in enumerate(element_sets):
+            if static_items is not None and len(static_items) == arity:
+                element_value = static_items[index].with_type_set(element_set, origin=f"tuple destructure {index}")
+            else:
+                element_value = AbstractValue.from_type_set(element_set, origin=f"tuple destructure {index}")
+            if const_items is not None and element_value.const_value is UNKNOWN_CONST:
+                element_value = replace(element_value, const_value=const_items[index])
+            values.append(element_value)
+        if static_items is None:
+            values = list(self._distribute_tuple_local_ref_targets(value, values))
+            return self._distribute_tuple_contained_object_ids(value, values)
+        return tuple(values)
+
+    def _assign_value_to_target(self, target: AssignmentTarget, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        if isinstance(target, str):
+            return self._assign_value_to_name(target, value, env)
+        if isinstance(target, Name):
+            return self._assign_value_to_name(target.name, value, env)
+        if isinstance(target, FieldAccess):
+            receiver_value, current = self._infer_expr_for_statement(target.receiver, env)
+            return self._assign_field_value_with_receiver(target.receiver, receiver_value, target.field_name, value, current)
+        if isinstance(target, IndexAccess):
+            receiver_value, current = self._infer_expr_for_statement(target.receiver, env)
+            index_value, current = self._infer_expr_for_statement(target.index, current)
+            return self._assign_index_value_with_values(target.receiver, receiver_value, target.index, index_value, None, value, current)
+        if isinstance(target, Deref):
+            return self._assign_ref_value(target.ref, value, env)
+        if isinstance(target, tuple):
+            return self._assign_tuple_targets(target, value, env)
+        if isinstance(target, (TupleLiteral, ListLiteral)):
+            return self._assign_tuple_targets(target.elements, value, env)
+        raise TypeFlowError(f"tuple assignment target is not assignable: {target!r}")
+
+    def _match_non_exhaustive(self, stmt: MatchNonExhaustive, env: TypeEnv) -> TypeEnv:
+        value = self.infer_expr(stmt.subject, env)
+        if value.type_set.is_top or value.type_set.is_bottom:
+            return env
+        unmatched = ", ".join(str(member) for member in sorted(value.type_set.members))
+        self._append_diagnostic_once(f"match may be non-exhaustive; unmatched possible type(s): {unmatched}")
+        return env
+
+    def _explicit_expr_storage_type(self, expr: Expr, value: AbstractValue) -> str | None:
+        if isinstance(expr, VariantCons):
+            return value.storage_type
+        if isinstance(expr, ConditionalExpr):
+            if self._expr_has_explicit_storage(expr.true_expr) and self._expr_has_explicit_storage(expr.false_expr):
+                return value.storage_type
+        return None
+
+    def _expr_has_explicit_storage(self, expr: Expr) -> bool:
+        if isinstance(expr, VariantCons):
+            return True
+        if isinstance(expr, ConditionalExpr):
+            return self._expr_has_explicit_storage(expr.true_expr) and self._expr_has_explicit_storage(expr.false_expr)
+        return False
+
+    def _infer_move_for_statement(self, expr: Move, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+        if not isinstance(expr.target, Name):
+            raise TypeFlowError("move currently requires a named binding")
+        binding = env.lookup(expr.target.name)
+        if binding is None or not binding.initialized:
+            raise TypeFlowError(f"name '{expr.target.name}' is not definitely initialized")
+        if binding.deleted:
+            raise TypeFlowError(f"ref variable {expr.target.name} has already been deleted")
+        if binding.moved:
+            raise TypeFlowError(f"binding '{expr.target.name}' has been moved")
+        if not binding.value.object_ids:
+            raise TypeFlowError(f"move requires heap-owned binding '{expr.target.name}'")
+        borrowers = env.live_ref_borrowers_for(expr.target.name)
+        if borrowers:
+            raise TypeFlowError(f"cannot move binding '{expr.target.name}' while borrowed by {', '.join(sorted(borrowers))}")
+        callable_borrowers = self._live_callable_capture_borrowers_for(expr.target.name, env)
+        if callable_borrowers:
+            raise TypeFlowError(
+                f"cannot move binding '{expr.target.name}' while captured by {', '.join(sorted(callable_borrowers))}"
+            )
+        unique_ids = env.unique_owned_object_ids(expr.target.name)
+        if binding.value.object_ids - unique_ids:
+            raise TypeFlowError(f"cannot move non-unique or escaped binding '{expr.target.name}'")
+        self._record_param_consume(expr.target.name)
+        return binding.value, env.mark_moved(expr.target.name)
+
+    def _declare_global(self, stmt: GlobalDecl, env: TypeEnv) -> TypeEnv:
+        current = env
+        for name in stmt.names:
+            try:
+                current = current.declare_global(name)
+            except TypeError as exc:
+                raise TypeFlowError(str(exc)) from exc
+        return current
+
+    def _declare_nonlocal(self, stmt: NonlocalDecl, env: TypeEnv) -> TypeEnv:
+        current = env
+        for name in stmt.names:
+            try:
+                current = current.declare_nonlocal(name)
+            except TypeError as exc:
+                raise TypeFlowError(str(exc)) from exc
+        return current
+
+    def _assign_field(self, stmt: FieldAssign, env: TypeEnv) -> TypeEnv:
+        receiver_value, env = self._infer_expr_for_statement(stmt.receiver, env)
+        expected = self._field_assignment_expected_annotation(receiver_value, stmt.field_name)
+        value, env = (
+            self._infer_expr_for_statement_with_expected(stmt.value, env, expected)
+            if expected is not None
+            else self._infer_expr_for_statement(stmt.value, env)
+        )
+        return self._assign_field_value_with_receiver(stmt.receiver, receiver_value, stmt.field_name, value, env)
+
+    def _field_assignment_expected_annotation(self, receiver_value: AbstractValue, field_name: str) -> str | None:
+        try:
+            return self._field_storage_type(receiver_value, field_name)
+        except TypeFlowError as exc:
+            if "is not available for possible type(s)" not in str(exc):
+                raise
+            return None
+
+    def _assign_field_value(self, receiver: Expr, field_name: str, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        receiver_value = self.infer_expr(receiver, env)
+        return self._assign_field_value_with_receiver(receiver, receiver_value, field_name, value, env)

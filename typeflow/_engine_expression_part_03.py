@@ -1,0 +1,317 @@
+"""EngineExpression 职责的第 3 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Call,
+    DictLiteral,
+    Expr,
+    Literal,
+    StarArg,
+    TypeEnv,
+)
+from typeflow._engine_helpers import (
+    _kwstar_value,
+)
+
+class _EngineExpressionPart03:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _infer_static_star_arg_literal_for_statement(
+        self,
+        elements: tuple[Expr, ...],
+        env: TypeEnv,
+        expected: str | tuple[str | None, ...] | None = None,
+    ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
+        current = env
+        values: list[AbstractValue] = []
+        exprs: list[Expr] = []
+        if isinstance(expected, tuple):
+            expected_elements = expected if len(expected) == len(elements) else None
+        else:
+            expected_elements = self._expected_tuple_element_annotations(expected, len(elements)) if expected is not None else None
+        for index, element in enumerate(elements):
+            if self._is_potential_lvalue_expr(element):
+                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(element, current)
+                stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
+                values.append(value)
+                exprs.append(stable_expr or element)
+                continue
+            element_expected = expected_elements[index] if expected_elements is not None else None
+            value, current = (
+                self._infer_expr_for_statement_with_expected(element, current, element_expected)
+                if element_expected is not None
+                else self._infer_expr_for_statement(element, current)
+            )
+            values.append(value)
+            exprs.append(element)
+        return values, exprs, current
+
+    def _infer_call_parts_for_statement(
+        self,
+        args: tuple[Expr, ...],
+        kwargs: tuple[tuple[str, Expr], ...],
+        kwarg_unpacks: tuple[Expr, ...],
+        env: TypeEnv,
+        *,
+        positional_expected: tuple[str | None, ...] | None = None,
+        keyword_expected: dict[str, str | None] | None = None,
+    ) -> tuple[list[AbstractValue], tuple[Expr, ...], tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]:
+        current = env
+        positional_values: list[AbstractValue] = []
+        positional_exprs: list[Expr] = []
+        expanded_position = 0
+        for arg_expr in args:
+            expected = self._positional_expected_for_arg_expr(arg_expr, positional_expected, expanded_position)
+            expanded, expanded_exprs, current = self._infer_call_arg_for_statement_with_expected(
+                arg_expr,
+                current,
+                expected,
+            )
+            expanded_position += len(expanded)
+            positional_values.extend(expanded)
+            positional_exprs.extend(expanded_exprs)
+        keyword_values: list[tuple[str, AbstractValue]] = []
+        keyword_exprs: list[tuple[str, Expr]] = []
+        for name, value_expr in kwargs:
+            expected = keyword_expected.get(name) if keyword_expected is not None else None
+            name, value, stable_expr, current = self._infer_call_kwarg_for_statement(
+                name,
+                value_expr,
+                current,
+                expected,
+            )
+            keyword_values.append((name, value))
+            keyword_exprs.append((name, stable_expr))
+        for kwarg_unpack in kwarg_unpacks:
+            expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+                kwarg_unpack,
+                current,
+                keyword_expected,
+            )
+            keyword_values.extend(expanded)
+            keyword_exprs.extend(expanded_exprs)
+        return positional_values, tuple(positional_exprs), tuple(keyword_values), tuple(keyword_exprs), current
+
+    def _positional_expected_for_arg_expr(
+        self,
+        arg_expr: Expr,
+        positional_expected: tuple[str | None, ...] | None,
+        expanded_position: int,
+    ) -> str | tuple[str | None, ...] | None:
+        if positional_expected is None or expanded_position >= len(positional_expected):
+            return None
+        if not isinstance(arg_expr, StarArg):
+            return positional_expected[expanded_position]
+        literal_elements = self._star_arg_literal_elements(arg_expr.value)
+        if literal_elements is None:
+            return None
+        expected_slice = positional_expected[expanded_position : expanded_position + len(literal_elements)]
+        if len(expected_slice) != len(literal_elements) or all(expected is None for expected in expected_slice):
+            return None
+        if any(expected is None for expected in expected_slice):
+            return expected_slice
+        return f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
+
+    def _projected_positional_arg_count(self, args: tuple[Expr, ...]) -> int | None:
+        count = 0
+        for arg in args:
+            if not isinstance(arg, StarArg):
+                count += 1
+                continue
+            literal_elements = self._star_arg_literal_elements(arg.value)
+            if literal_elements is None:
+                return None
+            count += len(literal_elements)
+        return count
+
+    def _projected_call_kwargs(
+        self,
+        kwargs: tuple[tuple[str, Expr], ...],
+        kwarg_unpacks: tuple[Expr, ...],
+    ) -> tuple[tuple[str, Expr], ...] | None:
+        projected = list(kwargs)
+        seen = {name for name, _ in kwargs}
+        for kwarg_unpack in kwarg_unpacks:
+            source_expr = _kwstar_value(kwarg_unpack)
+            if not isinstance(source_expr, DictLiteral):
+                return None
+            for key_expr, value_expr in source_expr.entries:
+                if not isinstance(key_expr, Literal) or not isinstance(key_expr.value, str):
+                    return None
+                if key_expr.value in seen:
+                    return None
+                seen.add(key_expr.value)
+                projected.append((key_expr.value, value_expr))
+        return tuple(projected)
+
+    def _projected_positional_arg_exprs(self, args: tuple[Expr, ...]) -> tuple[Expr, ...] | None:
+        projected: list[Expr] = []
+        for arg in args:
+            if not isinstance(arg, StarArg):
+                projected.append(arg)
+                continue
+            literal_elements = self._star_arg_literal_elements(arg.value)
+            if literal_elements is None:
+                return None
+            projected.extend(literal_elements)
+        return tuple(projected)
+
+    def _builtin_call_expected_annotations(
+        self,
+        expr: Call,
+        env: TypeEnv,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        if self._direct_primitive_constructor_type(expr.name) is not None:
+            return self._direct_primitive_constructor_call_expected_annotations(expr, expected_return)
+        if expr.name == "next":
+            return self._next_call_expected_annotations(expr, expected_return)
+        if expr.name == "sum":
+            return self._sum_call_expected_annotations(expr, expected_return)
+        if expr.name in {"min", "max"}:
+            return self._min_max_call_expected_annotations(expr, expected_return)
+        if expr.name == "map":
+            return self._map_call_expected_annotations(expr, env, expected_return)
+        if expr.name == "filter":
+            return self._filter_call_expected_annotations(expr, expected_return)
+        if expr.name == "zip":
+            return self._zip_call_expected_annotations(expr, expected_return)
+        if expr.name == "iter":
+            return self._iter_call_expected_annotations(expr, expected_return)
+        if expr.name == "enumerate":
+            return self._enumerate_call_expected_annotations(expr, expected_return)
+        if expr.name in {"all", "any"}:
+            return self._iterable_bool_reduction_call_expected_annotations(expr, expected_return)
+        if expr.name == "hasattr":
+            return self._hasattr_call_expected_annotations(expr, expected_return)
+        if expr.name == "print":
+            return self._print_call_expected_annotations(expr, expected_return)
+        if expr.name == "str":
+            return self._str_call_expected_annotations(expr, expected_return)
+        if expr.name in {"repr", "ascii"}:
+            if not self._expected_accepts_type(expected_return, "str"):
+                return None
+            return self._fixed_builtin_param_expected_annotations(
+                expr,
+                ("obj",),
+                {"obj": None},
+                required_count=1,
+            )
+        if expr.name == "round":
+            return self._round_call_expected_annotations(expr, expected_return)
+        if expr.name == "pow":
+            return self._pow_call_expected_annotations(expr, expected_return)
+        if expr.name == "divmod":
+            return self._divmod_call_expected_annotations(expr, expected_return)
+        if expr.name == "alloc":
+            return self._alloc_call_expected_annotations(expr, expected_return)
+        if expr.name == "dealloc":
+            return self._dealloc_call_expected_annotations(expr, expected_return)
+        if expr.name == "abs":
+            return self._abs_call_expected_annotations(expr, expected_return)
+        if expr.name == "hash":
+            return self._hash_call_expected_annotations(expr, expected_return)
+        if expr.name == "len":
+            return self._len_call_expected_annotations(expr, expected_return)
+        if expr.name == "type":
+            return self._type_call_expected_annotations(expr, expected_return)
+        if expr.name in {"range", "slice", "ord", "chr"}:
+            return self._fixed_builtin_call_expected_annotations(expr, expected_return)
+        if expr.name in {"list", "set", "tuple"}:
+            return self._container_constructor_call_expected_annotations(expr, expected_return)
+        if expr.name in {"sorted", "reversed"}:
+            return self._iterable_to_list_call_expected_annotations(expr, expected_return)
+        if expr.name == "dict":
+            return self._dict_call_expected_annotations(expr, env, expected_return)
+        if expr.name not in {"isinstance", "issubclass"} or not self._expected_accepts_bool(expected_return):
+            return None
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        if len(projected_args) > 2:
+            return None
+        subject_name = "obj" if expr.name == "isinstance" else "cls"
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if any(name not in {subject_name, "type"} for name in keyword_map):
+            return None
+        subject_expr: Expr | None = None
+        type_expr: Expr | None = None
+        if projected_args:
+            subject_expr = projected_args[0]
+        if len(projected_args) == 2:
+            type_expr = projected_args[1]
+        if subject_name in keyword_map:
+            if subject_expr is not None:
+                return None
+            subject_expr = keyword_map[subject_name]
+        if "type" in keyword_map:
+            if type_expr is not None:
+                return None
+            type_expr = keyword_map["type"]
+        if subject_expr is None or type_expr is None:
+            return None
+        if expr.name == "isinstance":
+            subject_expected = self._isinstance_subject_expected_annotation_from_expr(type_expr, env)
+        else:
+            subject_expected = self._issubclass_subject_expected_annotation_from_expr(type_expr, env)
+        if subject_expected is None:
+            return None
+        positional_expected = [None for _ in projected_args]
+        keyword_expected: dict[str, str | None] = {name: None for name in keyword_map}
+        if projected_args and subject_expr is projected_args[0]:
+            positional_expected[0] = subject_expected
+        else:
+            keyword_expected[subject_name] = subject_expected
+        return tuple(positional_expected), keyword_expected
+
+    def _next_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        return self._call_layout_expected_annotations_from_param_map(
+            ("iterator", "default"),
+            projected_args,
+            projected_kwargs,
+            {"default": expected_return},
+        )
+
+    def _sum_call_expected_annotations(
+        self,
+        expr: Call,
+        expected_return: str,
+    ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
+        projected_args = self._projected_positional_arg_exprs(expr.args)
+        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        if projected_args is None or projected_kwargs is None:
+            return None
+        keyword_map = {name: value for name, value in projected_kwargs}
+        if any(name not in {"iterable", "start"} for name in keyword_map):
+            return None
+        if len(projected_args) > 2:
+            return None
+        if "iterable" in keyword_map and projected_args:
+            return None
+        if "start" in keyword_map and len(projected_args) >= 2:
+            return None
+        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("iterable")
+        if source_expr is None:
+            return None
+        source_expected = self._iterable_source_expected_annotation(source_expr, expected_return)
+        positional_expected: list[str | None] = []
+        for index, _ in enumerate(projected_args):
+            positional_expected.append(source_expected if index == 0 else expected_return)
+        keyword_expected = {
+            name: source_expected if name == "iterable" else expected_return
+            for name in keyword_map
+        }
+        return tuple(positional_expected), keyword_expected

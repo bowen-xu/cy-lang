@@ -1,0 +1,328 @@
+"""EngineStopIteration 职责的第 5 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Expr,
+    Literal,
+    TypeEnv,
+    TypeFlowError,
+    TypeKind,
+    TypeSet,
+)
+
+class _EngineStopIterationPart05:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _sort_key_callback_may_raise_stop_iteration(
+        self,
+        name: str,
+        key: AbstractValue | None,
+        iterable: AbstractValue,
+        env: TypeEnv | None,
+    ) -> bool:
+        if key is None:
+            return False
+        current = env or TypeEnv()
+        entries = self._static_iterable_entries(iterable)
+        if entries is not None:
+            return any(
+                self._callable_value_may_raise_stop_iteration(
+                    key,
+                    [entry],
+                    (Literal(index),),
+                    current,
+                    original_env=env,
+                )
+                for index, entry in enumerate(entries)
+            )
+        element_type = self._iter_element_storage_type(iterable, self._iter_element_type_set(iterable))
+        item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
+        return self._callable_value_may_raise_stop_iteration(
+            key,
+            [item],
+            (Literal(0),),
+            current,
+            original_env=env,
+        )
+
+    def _min_max_key_callback_may_raise_stop_iteration(
+        self,
+        name: str,
+        key: AbstractValue | None,
+        candidates: list[AbstractValue],
+        is_single_iterable: bool,
+        env: TypeEnv | None,
+    ) -> bool:
+        if key is None:
+            return False
+        current = env or TypeEnv()
+        if is_single_iterable:
+            iterable = candidates[0]
+            entries = self._static_iterable_entries(iterable)
+            if entries is not None:
+                callback_values = list(entries)
+            else:
+                element_type = self._iter_element_storage_type(iterable, self._iter_element_type_set(iterable))
+                callback_values = [self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)]
+        else:
+            callback_values = candidates
+        return any(
+            self._callable_value_may_raise_stop_iteration(
+                key,
+                [candidate],
+                (Literal(index),),
+                current,
+                original_env=env,
+            )
+            for index, candidate in enumerate(callback_values)
+        )
+
+    def _builtin_readonly_method_may_raise_stop_iteration(
+        self,
+        method_name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        env: TypeEnv | None,
+    ) -> bool:
+        if method_name == "contains" and len(args) == 1:
+            return self._membership_may_raise_stop_iteration(args[0], receiver, env)
+        return False
+
+    def _apply_iterable_consumption_effects(
+        self,
+        iterable_expr: Expr,
+        iterable: AbstractValue,
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        if iterable.type_set.is_top:
+            return env.invalidate_value_fields(iterable, preserve_possible=True)
+        if iterable.lazy_iterator_effects:
+            current = self._apply_lazy_iterator_effects(
+                iterable_expr,
+                iterable,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
+            if stop_iteration_only:
+                return current
+            return self._exhaust_static_iterator_expr(iterable_expr, iterable, current)
+        current = env
+        for iterable_type in iterable.type_set.members:
+            member_iterable = iterable.with_type_set(TypeSet.of(iterable_type), origin="iterable consumption")
+            if self._is_builtin_iterable_type(iterable_type):
+                if iterable_type.kind == TypeKind.ITER and not stop_iteration_only:
+                    current = self._exhaust_static_iterator_expr(iterable_expr, iterable, current)
+                continue
+            if self._is_ref_like_type(iterable_type):
+                inner = self._read_ref_like_value(member_iterable)
+                current = self._apply_iterable_consumption_effects(
+                    iterable_expr,
+                    inner,
+                    current,
+                    stop_iteration_only=stop_iteration_only,
+                )
+                continue
+            if self._sequence_protocol_element_type_set(member_iterable, iterable_type) is not None:
+                index = AbstractValue.of_type("int64", origin="iterable consumption sequence index")
+                index_expr = Literal(0)
+                if stop_iteration_only:
+                    branch = TypeEnv.unreachable()
+                    if self._sequence_len_may_raise_stop_iteration(member_iterable, current):
+                        branch = branch.join(
+                            self._apply_sequence_len_effects(
+                                iterable_expr,
+                                member_iterable,
+                                current,
+                                stop_iteration_only=True,
+                            ),
+                            max_members=self.max_variant_members,
+                        )
+                    len_current = self._apply_sequence_len_effects(iterable_expr, member_iterable, current)
+                    if self._sequence_getitem_may_raise_stop_iteration(member_iterable, index, len_current):
+                        branch = branch.join(
+                            self._apply_sequence_getitem_effects(
+                                iterable_expr,
+                                member_iterable,
+                                index_expr,
+                                index,
+                                len_current,
+                                stop_iteration_only=True,
+                            ),
+                            max_members=self.max_variant_members,
+                        )
+                    if branch.reachable:
+                        current = branch
+                    continue
+                current = self._apply_sequence_len_effects(iterable_expr, member_iterable, current)
+                current = self._apply_sequence_getitem_effects(
+                    iterable_expr,
+                    member_iterable,
+                    index_expr,
+                    index,
+                    current,
+                )
+                continue
+            iterator = self._iterator_protocol_iter_value(member_iterable, iterable_type)
+            if iterator is None:
+                continue
+            if stop_iteration_only:
+                branch = TypeEnv.unreachable()
+                if self._iterator_iter_may_raise_stop_iteration(member_iterable, iterable_type, current):
+                    branch = branch.join(
+                        self._apply_iterator_iter_effects(
+                            iterable_expr,
+                            member_iterable,
+                            current,
+                            stop_iteration_only=True,
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+                iter_current = self._apply_iterator_iter_effects(iterable_expr, member_iterable, current)
+                if self._iterator_next_may_raise_stop_iteration(iterator, iter_current):
+                    branch = branch.join(
+                        self._apply_iterator_next_effects(
+                            iterable_expr,
+                            iterator,
+                            iter_current,
+                            stop_iteration_only=True,
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+                if branch.reachable:
+                    current = branch
+                continue
+            current = self._apply_iterator_iter_effects(iterable_expr, member_iterable, current)
+            current = self._apply_iterator_next_effects(iterable_expr, iterator, current)
+        return current
+
+    def _apply_iterable_bool_reduction_effects(
+        self,
+        name: str,
+        iterable_expr: Expr,
+        iterable: AbstractValue,
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        if iterable.type_set.is_top:
+            return env.invalidate_value_fields(iterable, preserve_possible=True)
+        if iterable.lazy_iterator_effects:
+            return self._apply_lazy_iterator_bool_reduction_effects(
+                name,
+                iterable_expr,
+                iterable,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
+        static_cursor = self._apply_static_iterator_bool_reduction_cursor_effects(
+            name,
+            iterable_expr,
+            iterable,
+            env,
+            stop_iteration_only=stop_iteration_only,
+        )
+        if static_cursor is not None:
+            return static_cursor
+        static_entries = self._static_iterable_entries(iterable)
+        if static_entries is not None:
+            return self._apply_static_bool_reduction_entry_effects(
+                name,
+                static_entries,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
+        return self._apply_dynamic_iterable_bool_reduction_effects(
+            name,
+            iterable_expr,
+            iterable,
+            env,
+            stop_iteration_only=stop_iteration_only,
+        )
+
+    def _apply_dynamic_iterable_bool_reduction_effects(
+        self,
+        name: str,
+        iterable_expr: Expr,
+        iterable: AbstractValue,
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        items = self._dynamic_iterable_bool_reduction_items(name, iterable, env)
+        if stop_iteration_only:
+            branch = TypeEnv.unreachable()
+            if self._iterable_consumption_may_raise_stop_iteration(iterable, env):
+                branch = branch.join(
+                    self._apply_iterable_consumption_effects(
+                        iterable_expr,
+                        iterable,
+                        env,
+                        stop_iteration_only=True,
+                    ),
+                    max_members=self.max_variant_members,
+                )
+            consumed = self._apply_iterable_consumption_effects(iterable_expr, iterable, env)
+            for index, item in enumerate(items):
+                if self._dunder_backed_builtin_value_may_raise_stop_iteration("bool", item, consumed):
+                    branch = branch.join(
+                        self._apply_bool_like_value_effects(
+                            Literal(index),
+                            item,
+                            consumed,
+                            call_site=f"{name}:dynamic-bool-reduction{index}",
+                            stop_iteration_only=True,
+                        ),
+                        max_members=self.max_variant_members,
+                    )
+            return branch if branch.reachable else env
+        current = self._apply_iterable_consumption_effects(iterable_expr, iterable, env)
+        for index, item in enumerate(items):
+            current = self._apply_bool_like_value_effects(
+                Literal(index),
+                item,
+                current,
+                call_site=f"{name}:dynamic-bool-reduction{index}",
+            )
+        return current
+
+    def _dynamic_iterable_bool_reduction_items(
+        self,
+        name: str,
+        iterable: AbstractValue,
+        env: TypeEnv,
+    ) -> tuple[AbstractValue, ...]:
+        if iterable.type_set.is_top:
+            return ()
+        items: list[AbstractValue] = []
+        for iterable_type in iterable.type_set.members:
+            member_iterable = iterable.with_type_set(TypeSet.of(iterable_type), origin=f"{name} iterable")
+            if self._is_ref_like_type(iterable_type):
+                items.extend(self._dynamic_iterable_bool_reduction_items(name, self._read_ref_like_value(member_iterable), env))
+                continue
+            if self._is_builtin_iterable_type(iterable_type):
+                items.append(self._iter_element_value_from_storage(member_iterable, f"{name} item"))
+                continue
+            index = AbstractValue.of_type("int64", origin=f"{name} sequence index")
+            item = self._infer_sequence_getitem(member_iterable, iterable_type, index, env)
+            if item is not None:
+                items.append(item.with_type_set(item.type_set, origin=f"{name} item"))
+                continue
+            iterator = self._iterator_protocol_iter_value(member_iterable, iterable_type)
+            if iterator is None:
+                continue
+            for iterator_type in iterator.type_set.members:
+                item = self._infer_iterator_next_value(iterator, iterator_type, env)
+                if item is not None:
+                    items.append(item.with_type_set(item.type_set, origin=f"{name} item"))
+        if items:
+            return tuple(items)
+        try:
+            return (self._iter_element_value_from_storage(iterable, f"{name} item"),)
+        except TypeFlowError:
+            return ()

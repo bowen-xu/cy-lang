@@ -1,0 +1,328 @@
+"""EngineStopIteration 职责的第 3 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Expr,
+    LazyIteratorEffect,
+    TypeEnv,
+    replace,
+)
+
+class _EngineStopIterationPart03:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _apply_lazy_iterator_next_effect(
+        self,
+        iterator_expr: Expr,
+        effect: LazyIteratorEffect,
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        if not stop_iteration_only:
+            batch = self._lazy_iterator_current_arg_group_batch(effect)
+            if effect.arg_group_batches:
+                if not batch:
+                    return env
+                return self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    env,
+                    batch,
+                    next_source=True,
+                )
+            if effect.pending_arg_groups:
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    env,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                return self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                )
+            entries = self._lazy_iterator_current_arg_groups(effect)
+            if effect.arg_groups and not entries:
+                return env
+            return self._apply_lazy_iterator_effect(
+                iterator_expr,
+                effect,
+                env,
+                callback_args=entries[0] if entries else None,
+                next_source=True,
+            )
+        batch = self._lazy_iterator_current_arg_group_batch(effect)
+        if effect.arg_group_batches:
+            if not batch:
+                return env
+            branch = self._apply_lazy_iterator_effect_batch(
+                iterator_expr,
+                effect,
+                env,
+                batch,
+                next_source=True,
+                stop_iteration_only=True,
+            )
+            return branch if branch.reachable else env
+        if effect.pending_arg_groups:
+            branch = self._apply_lazy_iterator_effect_batch(
+                iterator_expr,
+                effect,
+                env,
+                effect.pending_arg_groups,
+                next_source=True,
+                stop_iteration_only=True,
+            )
+            prefix = self._apply_lazy_iterator_effect_batch(
+                iterator_expr,
+                effect,
+                env,
+                effect.pending_arg_groups,
+                next_source=True,
+            )
+            tail_branch = self._apply_lazy_iterator_effect(
+                iterator_expr,
+                self._lazy_iterator_effect_after_pending_groups(effect),
+                prefix,
+                next_source=True,
+                stop_iteration_only=True,
+            )
+            branch = branch.join(tail_branch, max_members=self.max_variant_members)
+            return branch if branch.reachable else env
+        if effect.stop_arg_groups:
+            branch = self._apply_lazy_iterator_effect_batch(
+                iterator_expr,
+                effect,
+                env,
+                effect.stop_arg_groups,
+                next_source=True,
+                stop_iteration_only=True,
+            )
+            exhausted_prefix = self._apply_lazy_iterator_effect_batch(
+                iterator_expr,
+                effect,
+                env,
+                effect.stop_arg_groups,
+                next_source=True,
+            )
+            branch = branch.join(exhausted_prefix, max_members=self.max_variant_members)
+            return branch if branch.reachable else env
+        entries = self._lazy_iterator_current_arg_groups(effect)
+        branch = TypeEnv.unreachable()
+        if effect.arg_groups and not entries:
+            branch = branch.join(env, max_members=self.max_variant_members)
+        else:
+            effect_branch = self._apply_lazy_iterator_effect(
+                iterator_expr,
+                effect,
+                env,
+                callback_args=entries[0] if entries else None,
+                next_source=True,
+                stop_iteration_only=True,
+            )
+            if effect_branch.reachable:
+                branch = branch.join(effect_branch, max_members=self.max_variant_members)
+        return branch if branch.reachable else env
+
+    def _lazy_iterator_effect_after_pending_groups(self, effect: LazyIteratorEffect) -> LazyIteratorEffect:
+        if not effect.pending_arg_groups:
+            return effect
+        drop = len(effect.pending_arg_groups)
+        return replace(
+            effect,
+            arg_groups=effect.arg_groups[drop:] if effect.arg_groups else (),
+            pending_arg_groups=(),
+        )
+
+    def _lazy_iterator_current_arg_groups(self, effect: LazyIteratorEffect) -> tuple[tuple[AbstractValue, ...], ...]:
+        return effect.arg_groups
+
+    def _lazy_iterator_current_arg_group_batch(
+        self,
+        effect: LazyIteratorEffect,
+    ) -> tuple[tuple[AbstractValue, ...], ...]:
+        return effect.arg_group_batches[0] if effect.arg_group_batches else ()
+
+    def _lazy_iterator_remaining_arg_group_batches(
+        self,
+        effect: LazyIteratorEffect,
+    ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]:
+        if effect.arg_group_batches:
+            return effect.arg_group_batches[1:]
+        if effect.arg_groups:
+            return tuple((group,) for group in effect.arg_groups[1:])
+        return ()
+
+    def _apply_lazy_iterator_remaining_success_effects(
+        self,
+        iterator_expr: Expr,
+        iterator: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        branch = TypeEnv.unreachable()
+        saw_static_cursor = False
+        for effect in iterator.lazy_iterator_effects:
+            if effect.arg_group_batches or effect.arg_groups or effect.pending_arg_groups:
+                saw_static_cursor = True
+            prefix = env
+            for batch in self._lazy_iterator_remaining_arg_group_batches(effect):
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    batch,
+                    next_source=True,
+                )
+                branch = branch.join(prefix, max_members=self.max_variant_members)
+            if effect.pending_arg_groups:
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                tail = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                )
+                branch = branch.join(tail, max_members=self.max_variant_members)
+        if not saw_static_cursor:
+            return self._apply_lazy_iterator_next_effects(iterator_expr, iterator, env)
+        return branch
+
+    def _apply_lazy_iterator_current_success_effects(
+        self,
+        iterator_expr: Expr,
+        iterator: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        branch = TypeEnv.unreachable()
+        saw_static_cursor = False
+        for effect in iterator.lazy_iterator_effects:
+            batches = self._lazy_iterator_all_arg_group_batches(effect)
+            if batches or effect.pending_arg_groups:
+                saw_static_cursor = True
+            prefix = env
+            for batch in batches:
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    batch,
+                    next_source=True,
+                )
+                branch = branch.join(prefix, max_members=self.max_variant_members)
+            if effect.pending_arg_groups:
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                tail = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                )
+                branch = branch.join(tail, max_members=self.max_variant_members)
+        if not saw_static_cursor:
+            return self._apply_lazy_iterator_next_effects(iterator_expr, iterator, env)
+        return branch
+
+    def _apply_lazy_iterator_after_first_stop_effects(
+        self,
+        iterator_expr: Expr,
+        iterator: AbstractValue,
+        env: TypeEnv,
+    ) -> TypeEnv:
+        branch = TypeEnv.unreachable()
+        saw_static_cursor = False
+        for effect in iterator.lazy_iterator_effects:
+            if effect.arg_group_batches or effect.arg_groups or effect.pending_arg_groups or effect.stop_arg_groups:
+                saw_static_cursor = True
+            prefix = env
+            for batch in self._lazy_iterator_remaining_arg_group_batches(effect):
+                stopped = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    batch,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if stopped.reachable:
+                    branch = branch.join(stopped, max_members=self.max_variant_members)
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    batch,
+                    next_source=True,
+                )
+            if effect.pending_arg_groups:
+                stopped = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if stopped.reachable:
+                    branch = branch.join(stopped, max_members=self.max_variant_members)
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.pending_arg_groups,
+                    next_source=True,
+                )
+                tail_stopped = self._apply_lazy_iterator_effect(
+                    iterator_expr,
+                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    prefix,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if tail_stopped.reachable:
+                    branch = branch.join(tail_stopped, max_members=self.max_variant_members)
+            if effect.stop_arg_groups:
+                stopped = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.stop_arg_groups,
+                    next_source=True,
+                    stop_iteration_only=True,
+                )
+                if stopped.reachable:
+                    branch = branch.join(stopped, max_members=self.max_variant_members)
+                prefix = self._apply_lazy_iterator_effect_batch(
+                    iterator_expr,
+                    effect,
+                    prefix,
+                    effect.stop_arg_groups,
+                    next_source=True,
+                )
+            branch = branch.join(prefix, max_members=self.max_variant_members)
+        if not saw_static_cursor:
+            return self._apply_lazy_iterator_next_effects(
+                iterator_expr,
+                iterator,
+                env,
+                stop_iteration_only=True,
+            )
+        return branch if branch.reachable else env

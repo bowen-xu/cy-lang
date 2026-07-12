@@ -1,0 +1,376 @@
+"""EngineTypes 职责的第 1 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    FunctionDef,
+    Iterable,
+    ModuleDef,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    module_import_dependencies,
+    parse_type,
+    storage_type_from_members,
+    type_members_from_storage_type,
+)
+
+class _EngineTypesPart01:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _function_base_env(self, function: FunctionDef) -> TypeEnv:
+        env = TypeEnv() if function.module is None else self._initialize_module(function.module)
+        for name, annotation in sorted(function.generic_bindings.items()):
+            env = env.assign(
+                name,
+                AbstractValue.of_type(
+                    f"type[{annotation}]",
+                    const_value=annotation,
+                    origin=f"generic type parameter {name}",
+                ),
+                declared_type=f"type[{annotation}]",
+                storage_type=f"type[{annotation}]",
+                scope="local",
+            )
+        return env
+
+    def _function_lookup_name(self, function: FunctionDef) -> str:
+        return f"{function.module}.{function.name}" if function.module else function.name
+
+    def _resolve_function_lookup(self, name: str) -> str | None:
+        name = self._resolve_import_alias_name(name)
+        if name in self.functions:
+            return name
+        if self.current_module is not None:
+            module_name = f"{self.current_module}.{name}"
+            if module_name in self.functions:
+                return module_name
+            if "." not in name:
+                imported = self._unique_imported_function_lookup(name)
+                if imported is not None:
+                    return imported
+        return None
+
+    def _unique_imported_function_lookup(self, name: str) -> str | None:
+        if self.current_module is None:
+            return None
+        current = self.modules.get(self.current_module)
+        if current is None:
+            return None
+        matches = tuple(
+            f"{imported}.{name}"
+            for imported in self._module_dependencies(current)
+            if f"{imported}.{name}" in self.functions
+        )
+        return matches[0] if len(matches) == 1 else None
+
+    def _static_function_value(self, name: str) -> AbstractValue | None:
+        lookup_name = self._resolve_function_lookup(name)
+        if lookup_name is None:
+            return None
+        members: list[TypeKey] = []
+        callable_ids: list[str] = []
+        for index, function in enumerate(self.functions.get(lookup_name, ())):
+            param_types = tuple(self._function_value_annotation(function, param.annotation) for param in function.params)
+            return_type = self._function_value_annotation(function, function.return_annotation)
+            members.append(parse_type(f"callable[[{', '.join(param_types)}], {return_type}]"))
+            callable_id = self._static_function_callable_id(lookup_name, index)
+            self._lambda_defs[callable_id] = (function, self._function_base_env(function))
+            self._lambda_captures[callable_id] = frozenset()
+            callable_ids.append(callable_id)
+        if not members:
+            return None
+        type_set = TypeSet.from_iterable(members)
+        return AbstractValue.from_type_set(
+            type_set,
+            storage_type=str(storage_type_from_members(tuple(members))),
+            callable_ids=callable_ids,
+            origin=f"function value {lookup_name}",
+        )
+
+    def _static_function_callable_id(self, lookup_name: str, index: int) -> str:
+        return f"function:{lookup_name}:{index}"
+
+    def _function_value_annotation(self, function: FunctionDef, annotation: str | None) -> str:
+        if annotation is None:
+            return "unknown"
+        previous_module = self.current_module
+        self.current_module = function.module
+        try:
+            return self._resolve_annotation(annotation) or "unknown"
+        finally:
+            self.current_module = previous_module
+
+    def _resolve_import_alias_name(self, name: str) -> str:
+        if self.current_module is None:
+            return name
+        current = self.modules.get(self.current_module)
+        if current is None:
+            return name
+        if "." not in name:
+            imported = current.import_symbols.get(name)
+            if imported is not None:
+                return imported
+            if self._current_module_defines_symbol(name):
+                return name
+            wildcard = self._wildcard_import_symbol_name(name, current)
+            return wildcard or name
+        if not current.import_aliases:
+            return name
+        prefix, rest = name.split(".", 1)
+        target = current.import_aliases.get(prefix)
+        if target is None:
+            return name
+        return f"{target}.{rest}"
+
+    def _resolve_import_alias_type(self, typ: TypeKey) -> TypeKey:
+        if typ.args:
+            return TypeKey(
+                typ.kind,
+                name=self._resolve_import_alias_name(typ.name) if typ.name is not None else None,
+                args=tuple(self._resolve_import_alias_type(arg) for arg in typ.args),
+                module=self._resolve_import_alias_name(typ.module) if typ.module is not None else None,
+            )
+        if typ.kind == TypeKind.CLASS and typ.name is not None:
+            return TypeKey(typ.kind, name=self._resolve_import_alias_name(typ.name), module=typ.module)
+        return typ
+
+    def _normalize_import_alias_annotation(self, annotation: str) -> str:
+        return str(self._resolve_import_alias_type(parse_type(annotation)))
+
+    def _current_module_defines_symbol(self, name: str) -> bool:
+        if self.current_module is None:
+            return False
+        return self._module_exports_symbol(self.current_module, name)
+
+    def _wildcard_import_symbol_name(self, name: str, module: ModuleDef) -> str | None:
+        matches = [
+            f"{imported}.{name}"
+            for imported in module.import_wildcards
+            if self._module_exports_symbol(imported, name)
+        ]
+        if not matches:
+            return None
+        unique = tuple(dict.fromkeys(matches))
+        if len(unique) > 1:
+            raise TypeFlowError(
+                f"wildcard import name '{name}' is ambiguous: {', '.join(unique)}"
+            )
+        return unique[0]
+
+    def _module_exports_symbol(self, module_name: str, name: str) -> bool:
+        qualified = f"{module_name}.{name}"
+        if qualified in self.functions:
+            return True
+        if qualified in self._classes_by_qualified_name:
+            return True
+        if qualified in self._interfaces_by_qualified_name:
+            return True
+        if qualified in self.type_resolver.aliases:
+            return True
+        return False
+
+    def _combined_type_aliases(
+        self,
+        type_aliases: dict[str, str] | None,
+        modules: Iterable[ModuleDef],
+    ) -> dict[str, str]:
+        aliases = dict(type_aliases or {})
+        for module in modules:
+            for name, target in module.type_aliases.items():
+                key = name if "." in name else f"{module.name}.{name}"
+                aliases[key] = target
+        return aliases
+
+    def _alias_module(self, alias: str) -> str | None:
+        if "." not in alias:
+            return None
+        return alias.rsplit(".", 1)[0]
+
+    def _alias_lookup_key(self, name: str) -> str | None:
+        if name in self.type_resolver.aliases:
+            return name
+        resolved_name = self._resolve_import_alias_name(name)
+        if resolved_name in self.type_resolver.aliases:
+            return resolved_name
+        if self.current_module is not None and "." not in name:
+            qualified = f"{self.current_module}.{name}"
+            if qualified in self.type_resolver.aliases:
+                return qualified
+        return None
+
+    def _check_alias_annotation_visible(self, annotation: str) -> None:
+        if self.current_module is None:
+            return
+        for alias in self._alias_refs_in_annotation(annotation):
+            key = self._alias_lookup_key(alias)
+            if key is None or "." not in key:
+                continue
+            module_name = key.rsplit(".", 1)[0]
+            if module_name == self.current_module:
+                continue
+            current = self.modules.get(self.current_module)
+            if current is not None and module_name in self._module_dependencies(current):
+                continue
+            raise TypeFlowError(f"module '{self.current_module}' cannot use type alias '{key}' without import")
+
+    def _alias_refs_in_annotation(self, annotation: str) -> tuple[str, ...]:
+        try:
+            root = parse_type(annotation)
+        except Exception:
+            return ()
+        refs: list[str] = []
+
+        def visit(typ: TypeKey) -> None:
+            if typ.kind == TypeKind.CLASS and typ.name:
+                refs.append(typ.name)
+            for arg in typ.args:
+                visit(arg)
+
+        visit(root)
+        return tuple(refs)
+
+    def _validate_type_aliases(self) -> None:
+        try:
+            for alias in self.type_resolver.aliases:
+                self.type_resolver.resolve(alias, module=self._alias_module(alias))
+        except ValueError as exc:
+            raise TypeFlowError(str(exc)) from exc
+
+    def _resolve_annotation(self, annotation: str | None) -> str | None:
+        if annotation is None:
+            return None
+        self._check_alias_annotation_visible(annotation)
+        resolved = self._resolve_annotation_storage(annotation)
+        self._check_type_annotation_visible(resolved)
+        self._validate_vref_annotation(resolved)
+        return resolved
+
+    def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]:
+        self._check_alias_annotation_visible(annotation)
+        resolved = self._resolve_annotation_storage(annotation)
+        self._check_type_annotation_visible(resolved)
+        self._validate_vref_annotation(resolved)
+        return self.type_resolver.members(resolved, module=self.current_module)
+
+    def _resolve_annotation_storage(self, annotation: str) -> str:
+        resolved = self.type_resolver.storage_type(annotation, module=self.current_module)
+        normalized = self._normalize_import_alias_annotation(resolved)
+        if normalized != resolved:
+            normalized = self.type_resolver.storage_type(normalized, module=self.current_module)
+            normalized = self._normalize_import_alias_annotation(normalized)
+        return str(self._close_class_defaults_in_type_key(parse_type(normalized)))
+
+    def _close_class_defaults_in_type_key(self, typ: TypeKey) -> TypeKey:
+        closed_args = tuple(self._close_class_defaults_in_type_key(arg) for arg in typ.args)
+        if typ.kind != TypeKind.CLASS or not typ.name:
+            if closed_args == typ.args:
+                return typ
+            return TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module)
+        class_name = str(TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module))
+        class_def = self._lookup_class_by_name(class_name)
+        if class_def is None or not class_def.type_params:
+            if closed_args == typ.args:
+                return typ
+            return TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module)
+        canonical_name = self._canonical_class_value_name(class_name, class_def)
+        bindings = self._class_type_arg_bindings(canonical_name, class_def)
+        return parse_type(self._closed_class_value_name(canonical_name, class_def, bindings))
+
+    def _validate_vref_annotation(self, annotation: str) -> None:
+        for member in self.type_resolver.members(annotation, module=self.current_module):
+            self._validate_vref_member(member)
+
+    def _validate_vref_member(self, member: TypeKey) -> None:
+        if member.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+            for arg in member.args:
+                self._validate_vref_member(arg)
+            return
+        if member.kind != TypeKind.VREF:
+            return
+        if not member.args:
+            raise TypeFlowError("vref target type must be explicit")
+        for inner in type_members_from_storage_type(member.args[0]):
+            name = str(inner)
+            interface_name, bindings = self._interface_constraint(name)
+            if self._lookup_class_by_name(name) is None and self._lookup_interface_by_name(interface_name) is None:
+                raise TypeFlowError(f"vref target '{inner}' must be a class or interface surface")
+            if self._lookup_interface_by_name(interface_name) is not None:
+                self._validate_interface_constraint_keys(name)
+                missing = [
+                    assoc_name
+                    for assoc_name, default in self._interface_associated_types(interface_name).items()
+                    if default is None and assoc_name not in bindings
+                ]
+                if missing:
+                    raise TypeFlowError(
+                        f"vref target '{inner}' is not closed; missing associated type binding(s): {', '.join(missing)}"
+                    )
+
+    def _check_type_annotation_visible(self, annotation: str) -> None:
+        if self.current_module is None:
+            return
+        for member in self.type_resolver.members(annotation, module=self.current_module):
+            self._check_type_visible(member)
+
+    def _check_type_visible(self, typ: TypeKey) -> None:
+        if typ.args:
+            for arg in typ.args:
+                self._check_type_visible(arg)
+        self._check_class_type_key_bounds(typ)
+        if typ.module is not None:
+            module_name = typ.module
+        elif typ.name and "." in typ.name:
+            module_name = self._qualified_lookup_module_name(typ.name)
+        else:
+            return
+        if module_name == self.current_module:
+            return
+        current = self.modules.get(self.current_module)
+        if current is not None and module_name in self._module_dependencies(current):
+            return
+        raise TypeFlowError(f"module '{self.current_module}' cannot use type '{typ}' without import")
+
+    def _check_type_key_class_bounds(self, typ: TypeKey) -> None:
+        if typ.args:
+            for arg in typ.args:
+                self._check_type_key_class_bounds(arg)
+        self._check_class_type_key_bounds(typ)
+
+    def _check_class_type_key_bounds(self, typ: TypeKey) -> None:
+        if typ.kind != TypeKind.CLASS or not typ.name:
+            return
+        class_def = self._lookup_class_by_name(typ.name)
+        if class_def is None or not class_def.type_params:
+            return
+        class_name = self._canonical_class_value_name(typ.name, class_def)
+        self._class_type_arg_bindings(class_name, class_def)
+
+    def _check_function_visible(self, lookup_name: str) -> None:
+        if self.current_module is None or "." not in lookup_name:
+            return
+        module_name = self._qualified_lookup_module_name(lookup_name)
+        if module_name == self.current_module:
+            return
+        current = self.modules.get(self.current_module)
+        if current is not None and module_name in self._module_dependencies(current):
+            return
+        raise TypeFlowError(f"module '{self.current_module}' cannot access '{lookup_name}' without import")
+
+    def _qualified_lookup_module_name(self, lookup_name: str) -> str:
+        for module_name in sorted(self.modules, key=len, reverse=True):
+            if lookup_name == module_name or lookup_name.startswith(f"{module_name}."):
+                return module_name
+        return lookup_name.split(".", 1)[0]
+
+    def _module_dependencies(self, module: ModuleDef) -> tuple[str, ...]:
+        return module_import_dependencies(module, self.modules)
+
+    def _validate_class_inheritance(self) -> None:
+        for class_def in self._class_defs():
+            self._class_mro(class_def)

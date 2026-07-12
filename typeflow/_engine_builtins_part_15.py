@@ -1,0 +1,343 @@
+"""EngineBuiltins 职责的第 15 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    Expr,
+    Literal,
+    Name,
+    NewObject,
+    TypeEnv,
+    TypeFlowError,
+    TypeKind,
+)
+
+class _EngineBuiltinsPart15:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _apply_sort_key_callback_effects(
+        self,
+        name: str,
+        key: AbstractValue | None,
+        iterable: AbstractValue,
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        if key is None:
+            return env
+        entries = self._static_iterable_entries(iterable)
+        if entries is not None:
+            current = env
+            for index, entry in enumerate(entries):
+                current = self._apply_invoke_effects(
+                    key,
+                    (Literal(index),),
+                    [entry],
+                    current,
+                    call_site=f"{call_site or name}:item{index}",
+                    stop_iteration_only=stop_iteration_only,
+                )
+            return current
+        element_type = self._iter_element_storage_type(iterable, self._iter_element_type_set(iterable))
+        item = self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)
+        return self._apply_invoke_effects(
+            key,
+            (Literal(0),),
+            [item],
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+
+    def _apply_min_max_key_callback_effects(
+        self,
+        name: str,
+        key: AbstractValue | None,
+        candidates: list[AbstractValue],
+        is_single_iterable: bool,
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        if key is None:
+            return env
+        if is_single_iterable:
+            iterable = candidates[0]
+            entries = self._static_iterable_entries(iterable)
+            if entries is not None:
+                callback_values = list(entries)
+            else:
+                element_type = self._iter_element_storage_type(iterable, self._iter_element_type_set(iterable))
+                callback_values = [self._iter_element_value_from_storage(iterable, f"{name} key item", element_type)]
+        else:
+            callback_values = candidates
+        current = env
+        for index, candidate in enumerate(callback_values):
+            current = self._apply_invoke_effects(
+                key,
+                (Literal(index),),
+                [candidate],
+                current,
+                call_site=f"{call_site or name}:item{index}",
+                stop_iteration_only=stop_iteration_only,
+            )
+        return current
+
+    def _mark_region_deleted(self, value: AbstractValue, env: TypeEnv) -> TypeEnv:
+        if not value.object_ids:
+            return env
+        current = env
+        for binding_name, binding in sorted(env.bindings.items()):
+            if binding.deleted or binding.moved:
+                continue
+            if binding.value.object_ids & value.object_ids:
+                current = current.mark_deleted(binding_name)
+        return current.mark_object_ids_deleted(value.object_ids)
+
+    def _reject_deallocated_region_value(
+        self,
+        value: AbstractValue,
+        env: TypeEnv | None,
+        context: str,
+    ) -> AbstractValue:
+        if env is None or not env.reachable or not value.object_ids:
+            return value
+        deleted_ids = value.object_ids & env.deleted_object_ids
+        if deleted_ids:
+            regions = ", ".join(sorted(deleted_ids))
+            raise TypeFlowError(f"{context} references deallocated allocation region(s): {regions}")
+        return value
+
+    def _apply_call_effects_named(
+        self,
+        name: str,
+        positional_exprs: tuple[Expr, ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        if not kwargs:
+            return self._apply_call_effects(
+                name,
+                positional_exprs,
+                args,
+                env,
+                call_site=call_site,
+                stop_iteration_only=stop_iteration_only,
+            )
+        builtin_args = self._normalize_builtin_call_kwargs(name, args, kwargs)
+        if builtin_args is not None:
+            builtin_exprs = self._normalize_builtin_call_expr_kwargs(name, positional_exprs, kwarg_exprs)
+            if builtin_exprs is not None:
+                return self._apply_call_effects(
+                    name,
+                    tuple(builtin_exprs),
+                    builtin_args,
+                    env,
+                    call_site=call_site,
+                    stop_iteration_only=stop_iteration_only,
+                )
+        lookup_name = self._resolve_function_lookup(name)
+        if lookup_name is None:
+            type_object = self._type_object_call_target(name, env)
+            if type_object is not None:
+                return self._apply_type_object_call_effects_named(
+                    name,
+                    type_object,
+                    positional_exprs,
+                    kwarg_exprs,
+                    args,
+                    kwargs,
+                    env,
+                    call_site=call_site,
+                    stop_iteration_only=stop_iteration_only,
+                )
+            if self.policy.unknown_external_calls == "allow":
+                keyword_values = tuple(value for _, value in kwargs)
+                keyword_expr_values = tuple(expr for _, expr in kwarg_exprs)
+                return self._apply_unknown_external_call_effects(
+                    (*positional_exprs, *keyword_expr_values),
+                    [*args, *keyword_values],
+                    env,
+                )
+            return env
+        current = TypeEnv.unreachable()
+        matched = False
+        for function in self.functions[lookup_name]:
+            ordered = self._complete_call_args(function.params, args, kwargs, env)
+            ordered_exprs = self._complete_call_exprs(function.params, positional_exprs, kwarg_exprs)
+            if ordered is None or ordered_exprs is None:
+                continue
+            for narrowed_args in self._function_call_narrowed_candidates(function, ordered, ordered_exprs, env):
+                specialized = self._specialize_function(function, narrowed_args)
+                self._record_generic_specialization(function, specialized, narrowed_args)
+                if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                    continue
+                key = self._function_key(specialized, narrowed_args)
+                summary = self._summaries.get(key)
+                if summary is None:
+                    self._infer_function_candidate(function, narrowed_args)
+                    summary = self._summaries.get(key)
+                if summary is not None:
+                    branch = self._apply_summary_effects(
+                        summary,
+                        ordered_exprs,
+                        narrowed_args,
+                        env,
+                        materialization_site=call_site,
+                    )
+                    current = current.join(branch, max_members=self.max_variant_members)
+                    matched = True
+        return current if matched else env
+
+    def _apply_unknown_external_call_effects(
+        self,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+    ) -> TypeEnv:
+        current = env
+        for arg_expr, arg in zip(arg_exprs, args, strict=True):
+            if isinstance(arg_expr, Name):
+                self._record_param_escape(arg_expr.name)
+                current = current.mark_value_escaped(arg_expr.name)
+            else:
+                root_name = self._lvalue_expr_root_name(arg_expr)
+                if root_name is not None:
+                    self._record_param_escape(root_name)
+            current = self._escape_value(arg, current)
+            self._record_effect_escape_site(arg_expr, arg, current)
+        return current
+
+    def _apply_type_object_call_effects_named(
+        self,
+        name: str,
+        type_object: AbstractValue,
+        positional_exprs: tuple[Expr, ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        class_names = self._type_object_constructible_class_names(name, type_object)
+        if not class_names:
+            return env
+        current = TypeEnv.unreachable()
+        for class_name in class_names:
+            expr = NewObject(class_name, tuple(), tuple(), tuple())
+            receiver = self._infer_new_object_with_values(
+                expr,
+                args,
+                kwargs,
+                env,
+                positional_exprs,
+                kwarg_exprs,
+                allocation_site_key=("type-object-call", call_site, class_name),
+            )
+            branch = self._apply_constructor_effects(
+                expr,
+                receiver,
+                positional_exprs,
+                kwarg_exprs,
+                args,
+                kwargs,
+                env,
+                stop_iteration_only=stop_iteration_only,
+            )
+            current = current.join(branch, max_members=self.max_variant_members)
+        return current
+
+    def _apply_type_object_method_call_effects(
+        self,
+        method_name: str,
+        receiver: AbstractValue,
+        positional_exprs: tuple[Expr, ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        try:
+            builtin_args = self._normalize_builtin_method_kwargs(method_name, receiver, args, kwargs)
+            if builtin_args is not None:
+                builtin = self._infer_builtin_method(method_name, receiver, builtin_args)
+                if builtin is not None:
+                    builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                        method_name,
+                        receiver,
+                        positional_exprs,
+                        kwarg_exprs,
+                    )
+                    return self._apply_builtin_method_iterable_consumption_effects(
+                        method_name,
+                        tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else positional_exprs,
+                        receiver,
+                        builtin_args,
+                        env,
+                        stop_iteration_only=stop_iteration_only,
+                    )
+        except TypeFlowError:
+            return env
+        current = TypeEnv.unreachable()
+        matched = False
+        for typ in self._type_object_value_members(receiver):
+            if typ.kind != TypeKind.TYPE_OBJECT or not typ.args:
+                continue
+            target = typ.args[0]
+            for class_def in self._type_object_dispatch_classes_for_target(target):
+                for method_owner, methods in self._lookup_method_layers(class_def, method_name):
+                    layer_matched = False
+                    for method in methods:
+                        method = self._substitute_method_for_receiver_type(method, target, method_owner)
+                        if self._method_expects_receiver(method):
+                            continue
+                        ordered = self._complete_call_args(method.params, args, kwargs, env)
+                        ordered_exprs = self._complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
+                        if ordered is None or ordered_exprs is None:
+                            continue
+                        for narrowed_args in self._function_call_narrowed_candidates(method, ordered, ordered_exprs, env):
+                            specialized = self._specialize_function(method, narrowed_args)
+                            self._record_generic_specialization(
+                                method,
+                                specialized,
+                                narrowed_args,
+                                owner_name=self._method_specialization_owner(method_owner, method),
+                            )
+                            key = self._method_key(method_owner, specialized, narrowed_args)
+                            summary = self._summaries.get(key)
+                            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+                                continue
+                            if summary is None:
+                                self._solve_static_method_summary(method_owner, specialized, narrowed_args)
+                                summary = self._summaries.get(key)
+                            if summary is None:
+                                continue
+                            branch = self._apply_summary_effects(
+                                summary,
+                                ordered_exprs,
+                                narrowed_args,
+                                env,
+                                materialization_site=call_site,
+                            )
+                            current = current.join(branch, max_members=self.max_variant_members)
+                            matched = True
+                            layer_matched = True
+                    if layer_matched:
+                        break
+        return current if matched else env

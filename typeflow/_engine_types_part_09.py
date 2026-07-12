@@ -1,0 +1,109 @@
+"""EngineTypes 职责的第 9 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    BindingFact,
+    TypeEnv,
+    TypeFlowError,
+    TypeFlowResult,
+    TypeKey,
+    VariantPolicy,
+    _WIDENED_ALLOC_GENERATION,
+    parse_type,
+    replace,
+)
+from typeflow._engine_helpers import (
+    _is_variant_candidate,
+)
+
+class _EngineTypesPart09:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _widen_env(self, env: TypeEnv) -> TypeEnv:
+        widened = env
+        for site_key, generation in env.allocation_generations.items():
+            if 0 < generation < _WIDENED_ALLOC_GENERATION:
+                widened = widened.with_allocation_generation(site_key, _WIDENED_ALLOC_GENERATION)
+        for name, binding in env.bindings.items():
+            if binding.version:
+                widened = widened.with_binding(replace(binding, version=0))
+                binding = replace(binding, version=0)
+            if binding.value.type_set.is_top:
+                continue
+            if len(binding.value.type_set.members) > self.max_variant_members:
+                bound = self._widen_bound_for_binding(binding)
+                value = replace(
+                    AbstractValue.unknown(origin=f"widen {name}", bound=bound),
+                    storage_type=binding.storage_type or "unknown",
+                )
+                widened = widened.assign(
+                    name,
+                    value,
+                    declared_type=binding.declared_type,
+                    storage_type=binding.storage_type or "unknown",
+                    initialized=binding.initialized,
+                )
+        return widened
+
+    def _widening_changes_user_visible_env(self, before: TypeEnv, after: TypeEnv) -> bool:
+        return self._env_without_binding_versions(before) != self._env_without_binding_versions(after)
+
+    def _env_without_binding_versions(self, env: TypeEnv) -> TypeEnv:
+        if not env.reachable:
+            return env
+        bindings = {
+            name: replace(binding, version=0) if binding.version else binding
+            for name, binding in env.bindings.items()
+        }
+        return replace(env, bindings=bindings)
+
+    def _widen_bound_for_binding(self, binding: BindingFact) -> TypeKey | None:
+        storage_type = binding.declared_type or binding.storage_type
+        if storage_type in {None, "unknown", "never"}:
+            return None
+        try:
+            return parse_type(storage_type)
+        except ValueError:
+            return None
+
+    def _apply_policy(self, result: TypeFlowResult) -> None:
+        for name, binding in sorted(result.env.bindings.items()):
+            if binding.declared_type is not None:
+                continue
+            if not _is_variant_candidate(binding.value):
+                continue
+            self._handle_variant_policy(
+                self.policy.implicit_local_variant,
+                f"implicit local variant inferred for '{name}': {binding.value.type_set.to_storage_type()}",
+            )
+        if _is_variant_candidate(result.return_value):
+            self._handle_variant_policy(
+                self.policy.implicit_return_variant,
+                f"implicit return variant inferred: {result.return_value.type_set.to_storage_type()}",
+            )
+
+    def _handle_variant_policy(self, policy: VariantPolicy, message: str) -> None:
+        if policy == VariantPolicy.ALLOW:
+            return
+        if policy == VariantPolicy.SUGGEST:
+            self._append_diagnostic_once(f"{message}; add an explicit variant annotation to materialize it")
+            return
+        if policy == VariantPolicy.REJECT:
+            raise TypeFlowError(f"{message}; explicit variant annotation required")
+
+    def _append_diagnostic_once(self, message: str) -> None:
+        if message not in self.diagnostics:
+            self.diagnostics.append(message)
+
+    def _apply_lowering_validation(self, result: TypeFlowResult) -> None:
+        issues = result.lowering_issues()
+        if not issues:
+            return
+        messages = [f"{issue.subject}: {issue.message}" for issue in issues]
+        if self.policy.validate_lowering_ready:
+            raise TypeFlowError("typeflow result is not ready for lowering: " + "; ".join(messages))
+        self.diagnostics.extend(f"lowering validation: {message}" for message in messages)

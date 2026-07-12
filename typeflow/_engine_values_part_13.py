@@ -1,0 +1,278 @@
+"""EngineValues 职责的第 13 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    DELETED_CONST,
+    FieldAccess,
+    MatchPattern,
+    MethodCall,
+    Name,
+    TypeEnv,
+    TypeFlowError,
+    TypeKey,
+    TypeKind,
+    TypeSet,
+    type_members_from_storage_type,
+)
+
+class _EngineValuesPart13:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _pattern_is_type_total(self, pattern: MatchPattern) -> bool:
+        if pattern.kind in {"wildcard", "type"}:
+            return True
+        if pattern.kind == "tuple":
+            return all(self._pattern_is_type_total(element) for element in pattern.elements)
+        if pattern.kind == "class":
+            return all(
+                self._pattern_is_type_total(field_pattern)
+                for _, field_pattern in pattern.fields
+            ) and all(self._pattern_is_type_total(element) for element in pattern.elements)
+        return False
+
+    def _infer_field_access(self, expr: FieldAccess, env: TypeEnv) -> AbstractValue:
+        if isinstance(expr.receiver, Name):
+            binding = env.lookup(expr.receiver.name)
+            if binding is None or not binding.initialized:
+                module_attr = self._module_namespace_attr_value(expr.receiver.name, expr.field_name)
+                if module_attr is not None:
+                    return module_attr
+                raise TypeFlowError(f"name '{expr.receiver.name}' is not definitely initialized")
+            if binding.deleted:
+                raise TypeFlowError(f"ref variable {expr.receiver.name} has already been deleted")
+            if binding.moved:
+                raise TypeFlowError(f"binding '{expr.receiver.name}' has been moved")
+            existing = env.lookup_field(expr.receiver.name, expr.field_name)
+            if existing is not None:
+                self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
+                return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
+        receiver_value = self.infer_expr(expr.receiver, env)
+        return self._field_access_with_value(expr, receiver_value, env)
+
+    def _field_access_with_value(self, expr: FieldAccess, receiver_value: AbstractValue, env: TypeEnv) -> AbstractValue:
+        if isinstance(expr.receiver, Name):
+            existing = env.lookup_field(expr.receiver.name, expr.field_name)
+            if existing is not None:
+                self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
+                return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
+        storage_type = self._field_storage_type(receiver_value, expr.field_name)
+        slice_value = self._slice_field_value(receiver_value, expr.field_name, storage_type)
+        if slice_value is not None:
+            return slice_value
+        existing = self._lookup_value_field(receiver_value, expr.field_name, env, storage_type)
+        if existing is not None:
+            self._reject_deleted_slot_value(existing, f"field {expr.field_name}")
+            return self._reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
+        value = AbstractValue.from_type_set(
+            TypeSet.from_iterable(self._annotation_members(storage_type)),
+            storage_type=storage_type,
+            origin=f"field {expr.field_name}",
+        )
+        return self._reject_deallocated_region_value(value, env, f"field {expr.field_name}")
+
+    def _module_namespace_attr_value(self, receiver_name: str, field_name: str) -> AbstractValue | None:
+        module_name = self._module_namespace_import_name(receiver_name)
+        if module_name is None:
+            return None
+        qualified = f"{module_name}.{field_name}"
+        function_value = self._static_function_value(qualified)
+        if function_value is not None:
+            return function_value
+        class_def = self._lookup_class_by_name(qualified)
+        if class_def is None:
+            return None
+        class_name = self._canonical_class_value_name(qualified, class_def)
+        return AbstractValue.of_type(
+            f"type[{class_name}]",
+            const_value=class_name,
+            origin=f"module type {qualified}",
+        )
+
+    def _module_namespace_import_name(self, receiver_name: str) -> str | None:
+        if self.current_module is None:
+            return None
+        current = self.modules.get(self.current_module)
+        if current is None:
+            return None
+        alias = current.import_aliases.get(receiver_name)
+        if alias is not None:
+            return alias
+        if receiver_name in self._module_dependencies(current):
+            return receiver_name
+        return None
+
+    def _lookup_value_field(
+        self,
+        receiver_value: AbstractValue,
+        field_name: str,
+        env: TypeEnv,
+        storage_type: str,
+    ) -> AbstractValue | None:
+        if not receiver_value.object_ids:
+            return None
+        result = AbstractValue.bottom()
+        missing = False
+        for object_id in sorted(receiver_value.object_ids):
+            value = env.field_facts.get((object_id, field_name))
+            if value is None:
+                missing = True
+                continue
+            result = result.join(value, max_members=self.max_variant_members)
+        if result.type_set.is_bottom:
+            return None
+        if missing:
+            fallback = AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(storage_type)),
+                storage_type=storage_type,
+                origin=f"field {field_name}",
+            )
+            result = result.join(fallback, max_members=self.max_variant_members)
+        return result
+
+    def _reject_deleted_slot_value(self, value: AbstractValue, context: str) -> None:
+        if value.const_value is DELETED_CONST:
+            raise TypeFlowError(f"{context} has been deleted")
+
+    def _lookup_value_field_path(
+        self,
+        receiver_value: AbstractValue,
+        field_path: tuple[str, ...],
+        env: TypeEnv,
+    ) -> AbstractValue | None:
+        if not field_path:
+            return receiver_value
+        current = receiver_value
+        for field_name in field_path:
+            storage_type = self._field_storage_type(current, field_name)
+            field_value = self._lookup_value_field(current, field_name, env, storage_type)
+            if field_value is None:
+                field_value = AbstractValue.from_type_set(
+                    TypeSet.from_iterable(self._annotation_members(storage_type)),
+                    storage_type=storage_type,
+                    origin=f"field {field_name}",
+                )
+            current = field_value
+        return current
+
+    def _contained_field_storage_type(
+        self,
+        receiver_value: AbstractValue,
+        field_name: str,
+        *,
+        fallback_storage: str | None = None,
+    ) -> str:
+        owner = self._contained_object_owner_value(receiver_value)
+        if owner is None:
+            return fallback_storage or "unknown"
+        try:
+            return self._field_storage_type(owner, field_name)
+        except TypeFlowError:
+            return fallback_storage or "unknown"
+
+    def _contained_object_owner_value(self, receiver_value: AbstractValue) -> AbstractValue | None:
+        if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
+            return None
+        members: list[TypeKey] = []
+        for typ in receiver_value.type_set.members:
+            if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY, TypeKind.SET} and typ.args:
+                storage = self._single_container_element_storage(receiver_value, typ.kind) or str(typ.args[0])
+                members.extend(type_members_from_storage_type(storage))
+            elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
+                _, value_type = self._dict_receiver_key_value_types(receiver_value, typ)
+                members.extend(type_members_from_storage_type(value_type))
+            elif typ.kind == TypeKind.TUPLE:
+                members.extend(typ.args)
+        if not members:
+            return None
+        return AbstractValue.from_type_set(
+            TypeSet.from_iterable(members),
+            storage_type=TypeSet.from_iterable(members).to_storage_type(),
+            object_ids=receiver_value.contained_object_ids,
+            origin="contained field owner",
+        )
+
+    def _lookup_contained_value_field(
+        self,
+        receiver_value: AbstractValue,
+        field_name: str,
+        env: TypeEnv,
+        storage_type: str,
+    ) -> AbstractValue | None:
+        if not receiver_value.contained_object_ids:
+            return None
+        possible_facts = env.possible_field_facts()
+        result = AbstractValue.bottom()
+        missing = False
+        for object_id in sorted(receiver_value.contained_object_ids):
+            key = (object_id, field_name)
+            value = possible_facts.get(key)
+            if value is None:
+                missing = True
+                continue
+            result = result.join(value, max_members=self.max_variant_members)
+            if key not in env.field_facts:
+                missing = True
+        if result.type_set.is_bottom:
+            return None
+        if missing:
+            fallback = AbstractValue.from_type_set(
+                TypeSet.from_iterable(self._annotation_members(storage_type)),
+                storage_type=storage_type,
+                origin=f"contained field {field_name}",
+            )
+            result = result.join(fallback, max_members=self.max_variant_members)
+        return result
+
+    def _possible_value_field(
+        self,
+        receiver_value: AbstractValue,
+        field_name: str,
+        env: TypeEnv,
+    ) -> AbstractValue | None:
+        if not receiver_value.object_ids:
+            return None
+        result = AbstractValue.bottom()
+        for object_id in sorted(receiver_value.object_ids):
+            value = env.possible_field_facts().get((object_id, field_name))
+            if value is None:
+                continue
+            result = result.join(value, max_members=self.max_variant_members)
+        if result.type_set.is_bottom:
+            return None
+        return result
+
+    def _infer_method_call(self, expr: MethodCall, env: TypeEnv) -> AbstractValue:
+        receiver_value = self.infer_expr(expr.receiver, env)
+        args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
+        kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
+        kwarg_exprs = tuple(expr.kwargs)
+        kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
+        kwarg_exprs = (*kwarg_exprs, *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env))
+        if receiver_value.type_set.is_top:
+            return AbstractValue.unknown(origin=f"method {expr.method_name}")
+        call_receiver = self._method_call_surface_receiver(receiver_value, env, expr.method_name)
+        if kwargs:
+            return self._infer_method_call_named(
+                expr,
+                call_receiver,
+                args,
+                kwargs,
+                env,
+                tuple(arg_exprs),
+                kwarg_exprs,
+                    readonly_receiver=self._has_cref_receiver(receiver_value),
+                    call_site=f"method:{id(expr)}",
+                )
+        return self._infer_method_call_with_values(
+            expr,
+            call_receiver,
+            args,
+            env,
+            tuple(arg_exprs),
+            readonly_receiver=self._has_cref_receiver(receiver_value),
+            call_site=f"method:{id(expr)}",
+        )

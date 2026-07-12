@@ -1,0 +1,377 @@
+"""EngineExpression 职责的第 2 个有界实现分片。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from typeflow._engine_model import (
+    AbstractValue,
+    ArrayLiteral,
+    BinOp,
+    Call,
+    ClassPatternMatch,
+    ConditionalExpr,
+    Deref,
+    DictLiteral,
+    Expr,
+    FieldAccess,
+    HasAttr,
+    IndexAccess,
+    Invoke,
+    IsInstance,
+    ListLiteral,
+    LiteralPatternMatch,
+    MethodCall,
+    Move,
+    Name,
+    NewObject,
+    PlacementArray,
+    PlacementNew,
+    RefOf,
+    SetLiteral,
+    SliceExpr,
+    StarArg,
+    TupleLiteral,
+    TuplePatternMatch,
+    TypeEnv,
+    TypeFlowError,
+    TypeIs,
+    TypeOf,
+    UNKNOWN_CONST,
+    UnaryOp,
+    UnsafeCast,
+    VariantCons,
+)
+
+class _EngineExpressionPart02:
+    """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
+
+    def _infer_expr_for_statement(self, expr: Expr, env: TypeEnv) -> tuple[AbstractValue, TypeEnv]:
+        if not env.reachable:
+            return AbstractValue.bottom(), env
+        if isinstance(expr, ConditionalExpr):
+            return self._infer_conditional_expr_for_statement(expr, env)
+        if isinstance(expr, BinOp) and expr.op in {"and", "or"}:
+            return self._infer_short_circuit_boolop_for_statement(expr, env)
+        if isinstance(expr, Call):
+            positional_expected, keyword_expected = self._call_expected_annotations(
+                expr.name,
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                env,
+            )
+            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                env,
+                positional_expected=positional_expected,
+                keyword_expected=keyword_expected,
+            )
+            value = self._infer_call_named(
+                expr.name,
+                args,
+                kwargs,
+                current,
+                arg_exprs,
+                kwarg_exprs,
+                call_site=f"call:{id(expr)}",
+            )
+            if self._next_call_is_definitely_exhausted(expr, args, kwargs):
+                return value, TypeEnv.unreachable()
+            current = self._advance_static_next_iterator(expr, current, arg_exprs, kwarg_exprs)
+            current = self._advance_alloc_generations_for_call(expr.name, args, current, call_site=f"call:{id(expr)}")
+            return value, self._apply_call_effects_named(
+                expr.name,
+                arg_exprs,
+                kwarg_exprs,
+                args,
+                kwargs,
+                current,
+                call_site=f"call:{id(expr)}",
+            )
+        if isinstance(expr, MethodCall):
+            current = env
+            receiver, current = self._infer_expr_for_statement(expr.receiver, current)
+            call_receiver = self._method_call_surface_receiver(receiver, current, expr.method_name)
+            positional_expected, keyword_expected = self._method_expected_annotations(
+                expr,
+                call_receiver,
+                current,
+            )
+            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
+                positional_expected=positional_expected,
+                keyword_expected=keyword_expected,
+            )
+            if receiver.type_set.is_top:
+                value = AbstractValue.unknown(origin=f"method {expr.method_name}")
+            elif kwargs:
+                value = self._infer_method_call_named(
+                    expr,
+                    call_receiver,
+                    args,
+                    kwargs,
+                    current,
+                    arg_exprs,
+                    kwarg_exprs,
+                    readonly_receiver=self._has_cref_receiver(receiver),
+                    call_site=f"method:{id(expr)}",
+                )
+            else:
+                value = self._infer_method_call_with_values(
+                    expr,
+                    call_receiver,
+                    args,
+                    current,
+                    arg_exprs,
+                    readonly_receiver=self._has_cref_receiver(receiver),
+                    call_site=f"method:{id(expr)}",
+                )
+            return value, self._apply_method_call_effects_named(
+                expr,
+                arg_exprs,
+                kwarg_exprs,
+                [call_receiver, *args],
+                kwargs,
+                current,
+                call_site=f"method:{id(expr)}",
+            )
+        if isinstance(expr, Invoke):
+            return self._infer_invoke_for_statement(expr, env)
+        if isinstance(expr, Move):
+            return self._infer_move_for_statement(expr, env)
+        if isinstance(expr, NewObject):
+            return self._infer_new_object_for_statement(expr, env)
+        if isinstance(expr, PlacementNew):
+            return self._infer_placement_new_for_statement(expr, env)
+        if isinstance(expr, PlacementArray):
+            return self._infer_placement_array_for_statement(expr, env)
+        if isinstance(expr, ListLiteral):
+            current = env
+            element_values: list[AbstractValue] = []
+            for element in expr.elements:
+                element_value, current = self._infer_expr_for_statement(element, current)
+                element_values.append(element_value)
+            return self._list_literal_from_values(expr, element_values, env=current), current
+        if isinstance(expr, ArrayLiteral):
+            current = env
+            element_values: list[AbstractValue] = []
+            for element in expr.elements:
+                element_value, current = self._infer_expr_for_statement(element, current)
+                element_values.append(element_value)
+            return self._array_literal_from_values(expr, tuple(element_values), env=current), current
+        if isinstance(expr, SetLiteral):
+            current = env
+            element_values: list[AbstractValue] = []
+            for element in expr.elements:
+                element_value, current = self._infer_expr_for_statement(element, current)
+                element_values.append(element_value)
+            return self._set_literal_from_values(expr, element_values, env=current), current
+        if isinstance(expr, TupleLiteral):
+            current = env
+            element_values: list[AbstractValue] = []
+            for element in expr.elements:
+                element_value, current = self._infer_expr_for_statement(element, current)
+                element_values.append(element_value)
+            return self._tuple_literal_from_values(element_values, env=current), current
+        if isinstance(expr, DictLiteral):
+            current = env
+            entries: list[tuple[AbstractValue, AbstractValue]] = []
+            for key_expr, value_expr in expr.entries:
+                key_value, current = self._infer_expr_for_statement(key_expr, current)
+                item_value, current = self._infer_expr_for_statement(value_expr, current)
+                entries.append((key_value, item_value))
+            return self._dict_literal_from_values(expr, entries, env=current), current
+        if isinstance(expr, BinOp):
+            left, current = self._infer_expr_for_statement(expr.left, env)
+            right, current = self._infer_expr_for_statement(expr.right, current)
+            left = self._read_cref_value(left, current)
+            right = self._read_cref_value(right, current)
+            if expr.op in {"in", "not in"}:
+                right = self._read_ref_like_value(right, current)
+            value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+            current = self._apply_binop_effects(
+                expr.op,
+                expr.left,
+                left,
+                expr.right,
+                right,
+                current,
+                call_site=f"binop:{id(expr)}",
+            )
+            return value, current
+        if isinstance(expr, UnaryOp):
+            operand, current = self._infer_expr_for_statement(expr.operand, env)
+            operand = self._read_cref_value(operand, current)
+            value = self._infer_unaryop(expr.op, operand)
+            current = self._apply_unaryop_effects(
+                expr.op,
+                expr.operand,
+                operand,
+                current,
+                call_site=f"unaryop:{id(expr)}",
+            )
+            return value, current
+        if isinstance(expr, FieldAccess):
+            if isinstance(expr.receiver, Name):
+                binding = env.lookup(expr.receiver.name)
+                if binding is None or not binding.initialized:
+                    module_attr = self._module_namespace_attr_value(expr.receiver.name, expr.field_name)
+                    if module_attr is not None:
+                        return module_attr, env
+            receiver, current = self._infer_expr_for_statement(expr.receiver, env)
+            return self._field_access_with_value(expr, receiver, current), current
+        if isinstance(expr, IndexAccess):
+            receiver, current = self._infer_expr_for_statement(expr.receiver, env)
+            index, current = self._infer_expr_for_statement(expr.index, current)
+            value = self._index_access_with_values(expr, receiver, index, current)
+            current = self._apply_sequence_getitem_effects(expr.receiver, receiver, expr.index, index, current)
+            return self._reject_deallocated_region_value(value, current, "index access"), current
+        if isinstance(expr, SliceExpr):
+            current = env
+            for part_name, part in (("start", expr.start), ("stop", expr.stop), ("step", expr.step)):
+                if part is None:
+                    continue
+                value, current = self._infer_expr_for_statement(part, current)
+                self._check_int_index(value, f"slice {part_name}")
+            return AbstractValue.of_type("slice", const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST, origin="slice"), current
+        if isinstance(expr, Deref):
+            ref_value, current = self._infer_expr_for_statement(expr.ref, env)
+            return self._deref_value(ref_value, current), current
+        if isinstance(expr, RefOf):
+            if isinstance(expr.target, IndexAccess):
+                current = env
+                receiver, current, receiver_name, lvalue_owner = self._infer_lvalue_expr_for_statement(expr.target.receiver, current)
+                index, current = self._infer_expr_for_statement(expr.target.index, current)
+                value = self._infer_index_ref_of_with_lvalue(
+                    expr,
+                    receiver,
+                    index,
+                    receiver_name,
+                    lvalue_owner,
+                    current,
+                )
+                current = self._apply_sequence_getitem_effects(expr.target.receiver, receiver, expr.target.index, index, current)
+                return value, current
+            if isinstance(expr.target, FieldAccess):
+                receiver, current, receiver_name, lvalue_owner = self._infer_lvalue_expr_for_statement(expr.target.receiver, env)
+                return self._infer_field_ref_of_with_lvalue(expr, receiver, receiver_name, lvalue_owner, current), current
+            if isinstance(expr.target, Name):
+                return self._infer_ref_of(expr, env), env
+            if expr.kind in {"ref", "cref", "vref"}:
+                value, current = self._infer_expr_for_statement(expr.target, env)
+                return self._infer_rvalue_ref_of_with_value(expr, value), current
+            raise TypeFlowError("reference target must be a name, field, or index lvalue")
+        if isinstance(expr, TypeOf):
+            value, current = self._infer_expr_for_statement(expr.expr, env)
+            return self._type_of_value(value, current), current
+        if isinstance(expr, TypeIs):
+            value, current = self._infer_expr_for_statement(expr.expr, env)
+            return self._infer_type_is_expr(expr, value, current), current
+        if isinstance(expr, VariantCons):
+            value, current = self._infer_expr_for_statement(expr.value, env)
+            return self._infer_variant_cons(expr, value), current
+        if isinstance(expr, UnsafeCast):
+            value, current = self._infer_expr_for_statement(expr.value, env)
+            return self._infer_unsafe_cast(expr, value), current
+        if isinstance(expr, IsInstance):
+            value, current = self._infer_expr_for_statement(expr.expr, env)
+            return self._infer_isinstance_expr(expr, value, current), current
+        if isinstance(expr, HasAttr):
+            value, current = self._infer_expr_for_statement(expr.expr, env)
+            return self._has_attr_value(value, expr.attr_name), current
+        if isinstance(expr, LiteralPatternMatch):
+            subject, current = self._infer_expr_for_statement(expr.subject, env)
+            literal, current = self._infer_expr_for_statement(expr.literal, current)
+            return self._literal_pattern_match_value(subject, literal), current
+        if isinstance(expr, TuplePatternMatch):
+            value, current = self._infer_expr_for_statement(expr.subject, env)
+            current = self._infer_match_pattern_literals_for_statement(expr.elements, current)
+            return self._tuple_pattern_match_value(value, expr.elements), current
+        if isinstance(expr, ClassPatternMatch):
+            value, current = self._infer_expr_for_statement(expr.subject, env)
+            current = self._infer_match_pattern_literals_for_statement((expr.pattern,), current)
+            return self._class_pattern_match_value(expr.subject, value, expr.pattern, current), current
+        value = self.infer_expr(expr, env)
+        return value, env
+
+    def _infer_raise_value_for_statement(self, expr: Expr, env: TypeEnv) -> TypeEnv:
+        if isinstance(expr, Name) and self._lookup_class_by_name(expr.name) is not None:
+            _, env = self._infer_expr_for_statement(NewObject(expr.name), env)
+            return env
+        if isinstance(expr, Call) and self._lookup_class_by_name(expr.name) is not None:
+            _, env = self._infer_expr_for_statement(
+                NewObject(expr.name, expr.args, expr.kwargs, expr.kwarg_unpacks),
+                env,
+            )
+            return env
+        _, env = self._infer_expr_for_statement(expr, env)
+        return env
+
+    def _infer_call_args(self, arg_exprs: tuple[Expr, ...], env: TypeEnv) -> list[AbstractValue]:
+        args: list[AbstractValue] = []
+        for arg_expr in arg_exprs:
+            if isinstance(arg_expr, StarArg):
+                args.extend(self._expand_star_arg(self.infer_expr(arg_expr.value, env)))
+            else:
+                args.append(self.infer_expr(arg_expr, env))
+        return args
+
+    def _infer_call_args_and_exprs(self, arg_exprs: tuple[Expr, ...], env: TypeEnv) -> tuple[list[AbstractValue], list[Expr]]:
+        args: list[AbstractValue] = []
+        expanded_exprs: list[Expr] = []
+        for arg_expr in arg_exprs:
+            if isinstance(arg_expr, StarArg):
+                source_expr = arg_expr.value
+                value = self.infer_expr(source_expr, env)
+                expanded = self._expand_star_arg(value)
+                args.extend(expanded)
+                expanded_exprs.extend(self._star_arg_source_exprs(source_expr, len(expanded)))
+            else:
+                args.append(self.infer_expr(arg_expr, env))
+                expanded_exprs.append(arg_expr)
+        return args, expanded_exprs
+
+    def _infer_call_arg_for_statement(self, arg_expr: Expr, env: TypeEnv) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
+        return self._infer_call_arg_for_statement_with_expected(arg_expr, env, None)
+
+    def _infer_call_arg_for_statement_with_expected(
+        self,
+        arg_expr: Expr,
+        env: TypeEnv,
+        expected: str | tuple[str | None, ...] | None,
+    ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
+        if isinstance(arg_expr, StarArg):
+            literal_elements = self._star_arg_literal_elements(arg_expr.value)
+            if literal_elements is not None:
+                return self._infer_static_star_arg_literal_for_statement(literal_elements, env, expected)
+            value, env = self._infer_expr_for_statement(arg_expr.value, env)
+            expanded = self._expand_star_arg(value)
+            env = self._apply_iterable_consumption_effects(arg_expr.value, value, env)
+            return expanded, self._star_arg_source_exprs(arg_expr.value, len(expanded)), env
+        if self._is_potential_lvalue_expr(arg_expr):
+            value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(arg_expr, env)
+            stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
+            return [value], [stable_expr or arg_expr], env
+        value, env = (
+            self._infer_expr_for_statement_with_expected(arg_expr, env, expected)
+            if expected is not None
+            else self._infer_expr_for_statement(arg_expr, env)
+        )
+        return [value], [arg_expr], env
+
+    def _star_arg_source_exprs(self, source_expr: Expr, count: int) -> list[Expr]:
+        literal_elements = self._star_arg_literal_elements(source_expr)
+        if literal_elements is None or len(literal_elements) != count:
+            return [source_expr] * count
+        return list(literal_elements)
+
+    def _star_arg_literal_elements(self, source_expr: Expr) -> tuple[Expr, ...] | None:
+        if isinstance(source_expr, (TupleLiteral, ListLiteral)):
+            return source_expr.elements
+        return None
