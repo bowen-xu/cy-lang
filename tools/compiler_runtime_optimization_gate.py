@@ -61,6 +61,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_llvm_type_codegen_*.py")))
     elif relative_path == "cyc/mir/cleanup.py":
         fragments = tuple(sorted(source_path.parent.glob("_cleanup_lowering_*.py")))
+    elif relative_path == "cyc/codegen/vref_wrappers.py":
+        fragments = tuple(sorted(source_path.parent.glob("_vref_wrapper_codegen_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4412,7 +4414,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     expression_calls_source = (ROOT / "cyc/mir/expression_calls.py").read_text(encoding="utf-8")
     function_params_source = (ROOT / "cyc/mir/function_params.py").read_text(encoding="utf-8")
     vref_tables_source = _read_gate_source(ROOT, "cyc/codegen/vref_tables.py")
-    vref_wrappers_source = (ROOT / "cyc/codegen/vref_wrappers.py").read_text(encoding="utf-8")
+    vref_wrappers_source = _read_gate_source(ROOT, "cyc/codegen/vref_wrappers.py")
     vref_abi_source = (ROOT / "cyc/vref_abi.py").read_text(encoding="utf-8")
     def method_source(source: str, name: str) -> str:
         start = source.find(f"    def {name}(")
@@ -5088,8 +5090,10 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             "isinstance(typ, HirVariantType)" in _read_gate_source(ROOT, "cyc/mir/exceptions.py")
         ),
         "cyc/codegen/vref_wrappers.py": (
-            "(HirUnionType, HirVariantType)" in (ROOT / "cyc/codegen/vref_wrappers.py").read_text()
-            or "(HirVariantType, HirUnionType)" in (ROOT / "cyc/codegen/vref_wrappers.py").read_text()
+            "(HirUnionType, HirVariantType)"
+            in _read_gate_source(ROOT, "cyc/codegen/vref_wrappers.py")
+            or "(HirVariantType, HirUnionType)"
+            in _read_gate_source(ROOT, "cyc/codegen/vref_wrappers.py")
         ),
         "cyc/mir/control_flow.py": (
             "HirUnionType" in (ROOT / "cyc/mir/control_flow.py").read_text()
