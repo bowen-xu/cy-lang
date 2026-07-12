@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import function_abi_symbol_name
+
 from cyc.mir.functions import (
     ExceptionLoweringMode,
     HirAssign,
@@ -242,20 +244,23 @@ class _FunctionLoweringModuleLifecycle01:
     def _lowered_function_name(self, func: HirFunction) -> str:
         if getattr(func, "_local_function", False):
             return self._nested_function_names.get(id(func), func.name)
-        owner = getattr(func, "_owner_class_name", None)
-        if owner is not None and not func.name.startswith(f"{owner}__"):
-            return self._external_dependency_abi_function_name(func, f"{owner}__{func.name}")
-        return self._external_dependency_abi_function_name(func, func.name)
+        return self._function_abi_symbol_name(func)
 
-    def _external_dependency_abi_function_name(self, func: HirFunction | None, base_name: str) -> str:
-        if func is None:
-            return base_name
-        origin_module = func.provenance.origin_module_name
-        if (
-            not getattr(self, "_externalize_imported_dependencies", False)
-            or origin_module is None
-            or origin_module == getattr(self, "_module_name", None)
-            or base_name.startswith(f"{origin_module}__")
-        ):
-            return base_name
-        return f"{origin_module}__{base_name}"
+    def _function_abi_symbol_name(
+        self,
+        func: HirFunction,
+        *,
+        fallback_owner_name: str | None = None,
+    ) -> str:
+        """从 HIR 身份编码 ABI 符号，fallback 仅用于旧调用路径的已解析 owner。"""
+
+        return function_abi_symbol_name(
+            func,
+            fallback_owner_name=(
+                fallback_owner_name
+                or getattr(func, "_owner_class_name", None)
+            ),
+            origin_module=func.provenance.origin_module_name,
+            current_module=getattr(self, "_module_name", None),
+            externalize_imported=getattr(self, "_externalize_imported_dependencies", False),
+        )

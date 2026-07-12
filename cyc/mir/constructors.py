@@ -72,9 +72,10 @@ class ConstructorCallLoweringMixin:
     def _constructor_name(self, class_name: str, ctor: HirFunction | None) -> str:
         if ctor is not None:
             owner = getattr(ctor, "_owner_class_name", None) or class_name
-            if ctor.name.startswith(f"{owner}__"):
-                return self._external_dependency_abi_function_name(ctor, ctor.name)
-            return self._external_dependency_abi_function_name(ctor, f"{owner}__{ctor.name}")
+            return self._function_abi_symbol_name(
+                ctor,
+                fallback_owner_name=owner,
+            )
         return f"{class_name}____init__"
 
     def _lower_constructor_arg_exprs(self, ctor: HirFunction | None, call: HirCall) -> list[MirVar]:

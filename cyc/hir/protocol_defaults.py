@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import HirFunction, HirParam, HirProtocol, HirProtocolMethod, HirUnresolvedType, HirVrefType
+from cyc.hir.symbol_identity import set_function_source_name
 
 
 def protocol_default_function(protocol: HirProtocol, method: HirProtocolMethod) -> HirFunction | None:
@@ -27,7 +28,7 @@ def protocol_default_function(protocol: HirProtocol, method: HirProtocolMethod) 
         return_type=method.return_type,
         body=list(method.body),
     )
-    func.source_name = method.name
+    set_function_source_name(func, method.name)
     func._owner_protocol_name = owner_name
     func._protocol_default_method = True
     method._default_function = func

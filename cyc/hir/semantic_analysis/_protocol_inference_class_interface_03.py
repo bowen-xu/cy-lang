@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from cyc.hir.symbol_identity import set_function_owner
+
 __all__: list[str] = []
 
 from cyc.hir.semantic_analysis.protocol import (
@@ -130,7 +132,7 @@ class _ProtocolInferenceClassInterface03:
         instance._interface_slot_requires_wrapper = bool(return_type is not None or req_return_is_variant)
         instance._duck_param_instance = True
         instance._monomorphized = bool(type_args)
-        instance._owner_class_name = owner_cls.name
+        set_function_owner(instance, owner_cls.name)
         instance._duck_param_template = False
         instance._generic_template = False
         instance._class_constraint_param_template = False

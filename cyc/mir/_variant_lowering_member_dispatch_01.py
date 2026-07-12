@@ -67,7 +67,10 @@ class _VariantLoweringMemberDispatch01:
         result = self._current_func.new_var("variant_method_call")
         result.type = result_type
         owner_cls_name = getattr(method, "_owner_class_name", None) or self._variant_method_receiver_class(member_type)
-        mangled = method.name if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{method.name}"
+        mangled = self._function_abi_symbol_name(
+            method,
+            fallback_owner_name=owner_cls_name,
+        )
         self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
@@ -87,7 +90,10 @@ class _VariantLoweringMemberDispatch01:
         result = self._current_func.new_var("variant_static_call")
         result.type = result_type
         owner_cls_name = getattr(method, "_owner_class_name", None)
-        mangled = method.name if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{method.name}"
+        mangled = self._function_abi_symbol_name(
+            method,
+            fallback_owner_name=owner_cls_name,
+        )
         self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,

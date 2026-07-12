@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import set_function_owner
+
 from cyc.hir.semantic_analysis.name_resolution_bodies import (
     DecoratorSemanticError,
     HirAssign,
@@ -66,7 +68,7 @@ class _BodyNameResolutionClassInitializersAndValidation:
             body=[],
         )
         init._synthetic_class_init = True
-        init._owner_class_name = cls.name
+        set_function_owner(init, cls.name)
         return init
 
     def _class_field_initializer_decls(self, cls: HirClass) -> list[HirVarDecl]:

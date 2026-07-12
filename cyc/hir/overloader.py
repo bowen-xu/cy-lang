@@ -30,6 +30,7 @@ from ._overload_resolution import _match_specificity as _match_specificity
 from ._overload_resolution import _type_annotation_specificity as _type_annotation_specificity
 from .decorators import decorators_mark_overload, function_decorator_binding_mode
 from .nodes import HirFunction, HirType
+from .symbol_identity import set_function_source_name
 
 if TYPE_CHECKING:  # pragma: no cover - imported only for typing
     from .nodes import HirModule, HirScope
@@ -219,7 +220,7 @@ class Overloads:
 def add_definition_to_scope(scope: "HirScope", func: HirFunction) -> Overloads:
     """Register a function definition into ``scope`` and return its overload set."""
     source_name = func.source_name or func.name
-    func.source_name = source_name
+    set_function_source_name(func, source_name)
     mode = function_decorator_binding_mode(getattr(func, "decorator_calls", []))
     return apply_binding_to_scope(scope, ScopeBinding(source_name, mode, func))
 
@@ -244,7 +245,7 @@ def apply_binding_to_scope(scope: "HirScope", binding: ScopeBinding) -> Overload
 
 def _apply_function_binding(scope: "HirScope", binding: ScopeBinding) -> Overloads:
     func = binding.source
-    func.source_name = func.source_name or binding.target_name
+    set_function_source_name(func, func.source_name or binding.target_name)
     if binding.mode == "append":
         overloads = scope.get_or_materialize_for_definition(binding.target_name)
         overloads.add_overload(func)

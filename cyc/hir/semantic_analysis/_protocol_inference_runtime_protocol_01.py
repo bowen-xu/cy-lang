@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import set_function_source_name
+
 from cyc.hir.type_identity import (
     semantic_type_key,
     semantic_type_spelling,
@@ -339,7 +341,7 @@ class _ProtocolInferenceRuntimeProtocol01:
             ),
             body=[],
         )
-        func.source_name = method.name
+        set_function_source_name(func, method.name)
         func._owner_protocol_name = key
         func._owner_protocol_base_name = protocol.name
         signatures[key] = func

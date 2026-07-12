@@ -4,11 +4,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from cyc.hir._nodes_declarations import HirFunction
 
 __all__: list[str] = [
     "FunctionCapability",
     "FunctionInstanceKind",
     "FunctionSymbolIdentity",
+    "function_abi_symbol_name",
+    "function_owner_symbol_name",
+    "set_function_owner",
+    "set_function_source_name",
 ]
 
 
@@ -53,3 +61,62 @@ class FunctionSymbolIdentity:
         """在身份构建阶段增加 capability。"""
 
         self.capabilities.add(capability)
+
+
+def set_function_source_name(function: HirFunction, source_name: str) -> None:
+    """同步更新函数的源码名称及其稳定身份。"""
+
+    function.source_name = source_name
+    function.symbol_identity.source_name = source_name
+
+
+def set_function_owner(
+    function: HirFunction,
+    owner_name: str,
+    *,
+    owner_qualified_name: str | None = None,
+) -> None:
+    """登记 owner，并可显式指定已经确定的 owner-qualified 名称。"""
+
+    function._owner_class_name = owner_name
+    function.symbol_identity.owner_name = owner_name
+    function.symbol_identity.emitted_name_override = owner_qualified_name
+
+
+def function_owner_symbol_name(
+    function: HirFunction,
+    *,
+    fallback_owner_name: str | None = None,
+) -> str:
+    """根据显式身份编码类成员符号，不反向解析现有字符串。"""
+
+    identity = function.symbol_identity
+    if identity.emitted_name_override is not None:
+        return identity.emitted_name_override
+    owner_name = identity.owner_name or fallback_owner_name
+    if owner_name is None:
+        return function.name
+    return f"{owner_name}__{function.name}"
+
+
+def function_abi_symbol_name(
+    function: HirFunction,
+    *,
+    fallback_owner_name: str | None = None,
+    origin_module: str | None = None,
+    current_module: str | None = None,
+    externalize_imported: bool = False,
+) -> str:
+    """编码函数 ABI 名称；origin 前缀只由 provenance 决定。"""
+
+    base_name = function_owner_symbol_name(
+        function,
+        fallback_owner_name=fallback_owner_name,
+    )
+    if (
+        not externalize_imported
+        or origin_module is None
+        or origin_module == current_module
+    ):
+        return base_name
+    return f"{origin_module}__{base_name}"

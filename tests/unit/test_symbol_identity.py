@@ -9,6 +9,10 @@ from cyc.hir.nodes import HirFunction
 from cyc.hir.symbol_identity import (
     FunctionCapability,
     FunctionInstanceKind,
+    function_abi_symbol_name,
+    function_owner_symbol_name,
+    set_function_owner,
+    set_function_source_name,
 )
 
 
@@ -34,6 +38,42 @@ class FunctionSymbolIdentityTests(unittest.TestCase):
             cloned.symbol_identity.has(FunctionCapability.VARIADIC_PRINT)
         )
         self.assertIsNone(function.symbol_identity.owner_name)
+
+    def test_owner_symbol_is_encoded_from_metadata(self) -> None:
+        function = HirFunction("render")
+        set_function_owner(function, "Widget")
+
+        self.assertEqual(function_owner_symbol_name(function), "Widget__render")
+        self.assertEqual(
+            function_abi_symbol_name(
+                function,
+                origin_module="ui",
+                current_module="app",
+                externalize_imported=True,
+            ),
+            "ui__Widget__render",
+        )
+
+    def test_generated_owner_qualified_name_is_explicit(self) -> None:
+        function = HirFunction("Widget__render__iface_T")
+        set_function_owner(
+            function,
+            "Widget",
+            owner_qualified_name=function.name,
+        )
+
+        self.assertEqual(
+            function_owner_symbol_name(function),
+            "Widget__render__iface_T",
+        )
+
+    def test_source_name_updates_identity(self) -> None:
+        function = HirFunction("generated")
+
+        set_function_source_name(function, "source")
+
+        self.assertEqual(function.source_name, "source")
+        self.assertEqual(function.symbol_identity.source_name, "source")
 
 
 if __name__ == "__main__":

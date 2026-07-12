@@ -50,7 +50,4 @@ class ClassAssignLoweringMixin:
         return True
 
     def _class_assign_callee(self, func: HirFunction) -> str:
-        owner = getattr(func, "_owner_class_name", None)
-        if owner is not None and not func.name.startswith(f"{owner}__"):
-            return f"{owner}__{func.name}"
         return self._lowered_function_name(func)

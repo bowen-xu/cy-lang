@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from cyc.hir.symbol_identity import function_owner_symbol_name, set_function_owner
+
 __all__: list[str] = []
 
 from cyc.mir.functions import (
@@ -58,9 +60,9 @@ class _FunctionLoweringModuleSurface01:
                 methods: set[str] = set()
                 for member in decl.members:
                     if isinstance(member, HirFunction):
-                        member._owner_class_name = decl.name
+                        set_function_owner(member, decl.name)
                         methods.add(member.name)
-                        methods.add(f"{decl.name}__{member.name}")
+                        methods.add(function_owner_symbol_name(member))
                 field_names = ordered_class_field_names(decl, self._classes)
                 fields = {name: idx for idx, name in enumerate(field_names)}
                 self._class_fields[decl.name] = fields

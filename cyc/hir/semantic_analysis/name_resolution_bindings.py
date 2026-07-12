@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.hir.overloader import ImportBinding, ScopeBinding, apply_binding_to_scope
+from cyc.hir.symbol_identity import set_function_source_name
 
 
 class TopLevelNameBindingMixin:
@@ -141,7 +142,7 @@ class TopLevelNameBindingMixin:
             if isinstance(node, HirFunction):
                 if self._is_generated_function_instance(node):
                     continue
-                node.source_name = node.source_name or node.name
+                set_function_source_name(node, node.source_name or node.name)
                 groups.setdefault(node.source_name, []).append(node)
         for source_name, funcs in groups.items():
             if len(funcs) == 1 and not decorators_mark_overload(getattr(funcs[0], "decorator_calls", [])):

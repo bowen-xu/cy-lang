@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from cyc.hir.symbol_identity import set_function_owner, set_function_source_name
+
 __all__: list[str] = []
 
 from cyc.hir.type_identity import semantic_types_equal
@@ -83,12 +85,16 @@ class _ProtocolInferenceClassInterface02:
             ),
             body=[],
         )
-        func.source_name = source_name
+        set_function_source_name(func, source_name)
         func.decorator_calls = list(getattr(method, "decorator_calls", []))
         func.decorators = list(getattr(method, "decorators", []))
         func.is_interface_abi = True
         func.is_ellipsis_body = getattr(method, "is_ellipsis_body", False)
-        func._owner_class_name = interface_key
+        set_function_owner(
+            func,
+            interface_key,
+            owner_qualified_name=func.name,
+        )
         func._owner_class_base_name = getattr(method, "_owner_class_name", None) or interface_key.split("__", 1)[0]
         self._validate_closed_interface_signature_defaults(func)
         signatures[interface_key] = func

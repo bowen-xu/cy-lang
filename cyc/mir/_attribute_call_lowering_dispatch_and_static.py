@@ -67,7 +67,7 @@ class _AttributeCallLoweringDispatchAndStatic:
             call_args,
             expr.resolved_func,
         )
-        callee_name = self._external_dependency_abi_function_name(expr.resolved_func, expr.resolved_func.name)
+        callee_name = self._lowered_function_name(expr.resolved_func)
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
         self._mark_attr_call_callable_return_abi(v, expr.resolved_func)
@@ -93,12 +93,10 @@ class _AttributeCallLoweringDispatchAndStatic:
                 owner_cls_name = target.name
         if owner_cls_name is None:
             raise NotImplementedError(f"staticmethod without owner class: {expr.callee.name}")
-        mangled = (
-            resolved_method.name
-            if resolved_method.name.startswith(f"{owner_cls_name}__")
-            else f"{owner_cls_name}__{resolved_method.name}"
+        mangled = self._function_abi_symbol_name(
+            resolved_method,
+            fallback_owner_name=owner_cls_name,
         )
-        mangled = self._external_dependency_abi_function_name(resolved_method, mangled)
         method_args = self._complete_call_args(resolved_method, list(expr.args), expr.kwargs)
         lowered_args = self._lower_attr_call_args_with_callable_abi(
             method_args,

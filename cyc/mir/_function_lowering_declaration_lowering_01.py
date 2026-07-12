@@ -130,7 +130,6 @@ class _FunctionLoweringDeclarationLowering01:
                     continue
                 if self._is_signature_only_interface(member):
                     continue
-                member.name = f"{cls.name}__{member.name}"
                 mir_func = self._lower_method(member, cls)
                 mir.functions.append(mir_func)
 
@@ -151,7 +150,13 @@ class _FunctionLoweringDeclarationLowering01:
         # 只属于各自 MirFunction，禁止把外层 landing block 传播给内层函数。
         self._zero_cost_eh_region_stack = []
         return_type = self._function_effective_return_type(func)
-        mf = MirFunction(name=func.name, return_type=return_type)
+        mf = MirFunction(
+            name=self._function_abi_symbol_name(
+                func,
+                fallback_owner_name=cls.name,
+            ),
+            return_type=return_type,
+        )
         self._configure_function_return_callable_abi(mf, func, return_type)
         mf.is_method = True
         mf.binds_receiver = self._method_binds_receiver(func)

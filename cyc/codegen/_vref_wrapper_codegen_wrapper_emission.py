@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import function_owner_symbol_name
+
 from cyc.codegen.vref_wrappers import (
     HirFuncType,
     HirFunction,
@@ -57,10 +59,16 @@ class _VrefWrapperCodegenWrapperEmission:
         if real_fn is None:
             raise TypeError(f"Cannot build vref wrapper for missing method {real_name}")
 
+        # 兼容既有 wrapper ABI：有函数体的 class-interface 方法曾在 MIR
+        # lowering 时被改写为 owner-qualified name；现在显式编码同一身份，
+        # 不再依赖 lowering 对 HIR 名称的副作用。
+        interface_symbol_name = interface_method.name
+        if not getattr(interface_method, "is_ellipsis_body", False):
+            interface_symbol_name = function_owner_symbol_name(interface_method)
         wrapper_name = vref_wrapper_symbol(
             actual_name=actual_name,
             owner_name=self._method_owner_name(interface_method),
-            method_name=interface_method.name,
+            method_name=interface_symbol_name,
             clean=True,
             slot_key=self._vref_symbol_slot_key(interface_method),
         )

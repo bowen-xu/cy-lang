@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import function_owner_symbol_name
 from cyc.hir.type_identity import semantic_types_equal
 
 from cyc.mir.call_attr import (
@@ -127,14 +128,21 @@ class _AttributeCallLoweringCollectionAndClass:
                 or self._owner_class_name_for_resolved_method(receiver_cls_name, resolved_method)
                 or receiver_cls_name
             )
-            mangled = resolved_method.name if resolved_method.name.startswith(f"{owner_cls_name}__") else f"{owner_cls_name}__{resolved_method.name}"
+            mangled = function_owner_symbol_name(
+                resolved_method,
+                fallback_owner_name=owner_cls_name,
+            )
         else:
             owner_cls_name = receiver_cls_name
             mangled = f"{receiver_cls_name}__{method_name}"
         unqualified_mangled = mangled
         if unqualified_mangled not in self._class_methods.get(owner_cls_name, set()):
             raise TypeError(f"unknown method {receiver_cls_name}.{method_name}")
-        mangled = self._external_dependency_abi_function_name(resolved_method, mangled)
+        if resolved_method is not None:
+            mangled = self._function_abi_symbol_name(
+                resolved_method,
+                fallback_owner_name=owner_cls_name,
+            )
         binds_receiver = self._method_binds_receiver(resolved_method)
         lowered_args = []
         if binds_receiver:

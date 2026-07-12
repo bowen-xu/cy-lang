@@ -251,6 +251,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             self_type = method.params[0].type_annotation or getattr(method.params[0], "resolved_type", None)
             if isinstance(self_type, HirUnresolvedType):
                 owner_cls_name = self_type.name
-        if owner_cls_name and not method.name.startswith(f"{owner_cls_name}__"):
-            return f"{owner_cls_name}__{method.name}"
-        return method.name
+        return self._function_abi_symbol_name(
+            method,
+            fallback_owner_name=owner_cls_name,
+        )

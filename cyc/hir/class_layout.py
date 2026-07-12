@@ -28,7 +28,7 @@ def class_init_functions(cls: HirClass) -> list[HirFunction]:
     return [
         member for member in cls.members
         if isinstance(member, HirFunction)
-        and (member.name == "__init__" or member.name.endswith("__init__") or member.name.endswith("____init__"))
+        and member.symbol_identity.source_name == "__init__"
     ]
 
 

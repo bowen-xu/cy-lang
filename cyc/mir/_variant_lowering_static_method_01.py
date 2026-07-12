@@ -287,9 +287,10 @@ class _VariantLoweringStaticMethod01:
 
     def _type_object_static_method_symbol(self, method: HirFunction) -> str:
         owner_cls_name = getattr(method, "_owner_class_name", None)
-        if owner_cls_name is None or method.name.startswith(f"{owner_cls_name}__"):
-            return method.name
-        return f"{owner_cls_name}__{method.name}"
+        return self._function_abi_symbol_name(
+            method,
+            fallback_owner_name=owner_cls_name,
+        )
 
     def _type_object_static_method_has_exact_slot_abi(self, method: HirFunction, requirement: HirFunction) -> bool:
         actual_params = list(method.params)

@@ -14,6 +14,7 @@ from cyc.hir.decorators import (
     validate_import_decorators as validate_import_decorator_registry,
 )
 from cyc.hir.nodes import HirFunction, HirModule, HirResolvedImport
+from cyc.hir.symbol_identity import set_function_source_name
 
 
 class ImportSelectionError(Exception):
@@ -164,7 +165,9 @@ def decl_public_name(decl) -> str | None:
 def clone_imported_decl(decl, local_name: str | None = None):
     cloned = copy.deepcopy(decl)
     cloned._imported = True
-    if local_name and hasattr(cloned, "name"):
+    if local_name and isinstance(cloned, HirFunction):
+        set_function_source_name(cloned, local_name)
+    elif local_name and hasattr(cloned, "name"):
         cloned.source_name = local_name
     return cloned
 
