@@ -152,7 +152,7 @@ def is_exportable_decl(decl) -> bool:
 
 
 def is_builtin_decl(decl) -> bool:
-    return getattr(decl, "_builtin_module", None) is not None
+    return decl.provenance.builtin_module is not None
 
 
 def decl_public_name(decl) -> str | None:

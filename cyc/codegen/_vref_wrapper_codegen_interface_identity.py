@@ -34,7 +34,7 @@ class _VrefWrapperCodegenInterfaceIdentity:
         raise TypeError(f"Cannot infer owner for method {method.name}")
 
     def _method_symbol_name(self, owner_name: str, method: HirFunction) -> str:
-        origin_module = getattr(method, "_origin_module_name", None)
+        origin_module = method.provenance.origin_module_name
         has_origin_prefix = bool(origin_module and method.name.startswith(f"{origin_module}__"))
         if has_origin_prefix:
             base_name = method.name

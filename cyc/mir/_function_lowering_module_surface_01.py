@@ -163,9 +163,9 @@ class _FunctionLoweringModuleSurface01:
     def _should_externalize_imported_dependency(self, decl) -> bool:
         if not getattr(self, "_externalize_imported_dependencies", False):
             return False
-        if getattr(decl, "_imported_dependency", False):
+        if decl.provenance.imported_dependency:
             return True
-        origin_module = getattr(decl, "_origin_module_name", None)
+        origin_module = decl.provenance.origin_module_name
         return origin_module is not None and origin_module != getattr(self, "_module_name", None)
 
     def _collect_external_dependency_value_type_origins(self, hir_module: HirModule) -> dict[str, str]:
@@ -234,7 +234,7 @@ class _FunctionLoweringModuleSurface01:
         for decl in hir_module.declarations:
             if not isinstance(decl, HirFunction) or not self._should_externalize_imported_dependency(decl):
                 continue
-            origin_module = getattr(decl, "_origin_module_name", None)
+            origin_module = decl.provenance.origin_module_name
             collect_type(self._function_effective_return_type(decl), origin_module=origin_module)
             for param in getattr(decl, "params", []) or []:
                 collect_type(
@@ -289,7 +289,7 @@ class _FunctionLoweringModuleSurface01:
 
     def _declare_external_class_methods_once(self, cls: HirClass, mir: MirModule) -> None:
         class_id = id(cls)
-        class_key = (getattr(cls, "_origin_module_name", None), cls.name)
+        class_key = (cls.provenance.origin_module_name, cls.name)
         if class_id in self._lowered_class_ids or class_key in self._lowered_class_keys:
             return
         self._lowered_class_ids.add(class_id)

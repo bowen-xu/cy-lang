@@ -10,6 +10,7 @@ from cyc.hir._nodes_declarations import (
 from cyc.hir._nodes_types import (
     HirNode,
 )
+from cyc.hir.metadata import HirImportMetadata, HirModuleMetadata
 
 __all__: list[str] = [
     "HirScope",
@@ -85,6 +86,12 @@ class HirImport(HirNode):
     is_namespace_import: bool = False
     decorators: list[str] = field(default_factory=list)
     decorator_calls: list[HirDecorator] = field(default_factory=list)
+    import_metadata: HirImportMetadata = field(
+        default_factory=HirImportMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"Import({self.module})"
@@ -105,6 +112,12 @@ class HirModule(HirNode):
     declarations: list[HirNode] = field(default_factory=list)  # HirFunction, HirClass, HirProtocol, HirVarDecl
     body: list[HirNode] = field(default_factory=list)  # Source-order top-level imports and declarations
     scope: HirScope | None = None
+    module_metadata: HirModuleMetadata = field(
+        default_factory=HirModuleMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"Module({self.name})"

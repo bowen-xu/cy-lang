@@ -23,7 +23,8 @@ from typeflow.reporting import (
 )
 
 def semantic_hir_report_modules(module: object) -> tuple[object, ...]:
-    return tuple(getattr(module, "_typeflow_report_modules", (module,)))
+    report_modules = module.module_metadata.typeflow_report_modules
+    return report_modules or (module,)
 
 def semantic_hir_module_functions(
     module: object,
@@ -141,8 +142,8 @@ def last_semantic_hir_return(function: object, *, require_resolved: bool = False
 def _semantic_hir_method_owner(module: object, function: object) -> str | None:
     function_name = getattr(function, "source_name", None) or getattr(function, "name", None)
     actual_name = getattr(function, "name", function_name)
-    module_order = getattr(function, "_module_order", None)
-    class_member_order = getattr(function, "_class_member_order", None)
+    module_order = function.provenance.module_order
+    class_member_order = function.provenance.class_member_order
     for class_node in (*getattr(module, "body", ()), *getattr(module, "declarations", ())):
         if type(class_node).__name__ != "HirClass":
             continue
@@ -157,8 +158,8 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
             if (
                 module_order is not None
                 and class_member_order is not None
-                and getattr(class_node, "_module_order", None) == module_order
-                and getattr(member, "_class_member_order", None) == class_member_order
+                and class_node.provenance.module_order == module_order
+                and member.provenance.class_member_order == class_member_order
             ):
                 order_matches.append(class_node)
                 break

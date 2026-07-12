@@ -88,7 +88,7 @@ class _CyHIRAdapterPart01:
                 continue
             if getattr(item, "captured_vars", ()):
                 continue
-            if getattr(item, "_imported_dependency", False):
+            if item.provenance.imported_dependency:
                 continue
             if item.name in seen:
                 continue

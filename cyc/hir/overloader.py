@@ -210,7 +210,7 @@ class Overloads:
             func_clone = copy.deepcopy(func)
             if name_prefix:
                 func_clone.name = f"{name_prefix}__{func_clone.name}"
-            func_clone._imported_dependency = True
+            func_clone.provenance.imported_dependency = True
             cloned.funcs.append(func_clone)
         cloned.kind = self.kind
         return cloned

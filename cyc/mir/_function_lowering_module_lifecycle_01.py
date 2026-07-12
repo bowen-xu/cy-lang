@@ -250,7 +250,7 @@ class _FunctionLoweringModuleLifecycle01:
     def _external_dependency_abi_function_name(self, func: HirFunction | None, base_name: str) -> str:
         if func is None:
             return base_name
-        origin_module = getattr(func, "_origin_module_name", None)
+        origin_module = func.provenance.origin_module_name
         if (
             not getattr(self, "_externalize_imported_dependencies", False)
             or origin_module is None

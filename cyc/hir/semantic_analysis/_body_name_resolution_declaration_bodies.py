@@ -22,13 +22,13 @@ class _BodyNameResolutionDeclarationBodies:
 
     def _resolve_decl_body(self, node: HirNode):
         if isinstance(node, HirFunction):
-            if getattr(node, "_imported_dependency", False):
+            if node.provenance.imported_dependency:
                 return
             if getattr(node, "_lambda_resolved_in_enclosing_scope", False):
                 return
             self._resolve_function_body(node)
         elif isinstance(node, HirClass):
-            if getattr(node, "_imported_dependency", False):
+            if node.provenance.imported_dependency:
                 return
             self._resolve_class_body(node)
         elif isinstance(node, HirProtocol):

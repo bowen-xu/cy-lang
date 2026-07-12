@@ -14,7 +14,7 @@ class _FunctionLoweringDeclarationLowering03:
     def _function_supports_zero_cost_fast_path_uncached(self, func: HirFunction) -> bool:
         if self._is_legacy_callable_storage_target(func):
             return False
-        if getattr(func, "_builtin_module", None):
+        if func.provenance.builtin_module:
             return True
         if self._lowered_function_name(func) in getattr(self, "_runtime_vref_method_names", set()):
             return False

@@ -76,7 +76,7 @@ def compile_builtins() -> None:
             continue
 
         for decl in hir_module.declarations:
-            decl._builtin_module = name
+            decl.provenance.builtin_module = name
         BUILTINS_HIR[name] = hir_module.declarations
 
 
@@ -291,34 +291,34 @@ def _inject_entry_declarations(
         type_annotation=HirPrimitiveType(kind=PrimitiveKind.STR),
     )
     name_decl.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
-    name_decl._origin_module_name = module_name
-    name_decl._module_order = len(hir_module.body)
+    name_decl.provenance.origin_module_name = module_name
+    name_decl.provenance.module_order = len(hir_module.body)
     hir_module.declarations.append(name_decl)
     hir_module.body.append(name_decl)
     if hasattr(builder, "_lambdas"):
         for lam in builder._lambdas:
-            lam._origin_module_name = module_name
-            lam._module_order = len(hir_module.body)
+            lam.provenance.origin_module_name = module_name
+            lam.provenance.module_order = len(hir_module.body)
             hir_module.declarations.append(lam)
             hir_module.body.append(lam)
 
 
 def _tag_module_origin(hir_module: HirModule) -> None:
     """
-    当前模块的顶层声明打上来源信息：
-    - _origin_module_name
-    - _module_order
-    - 类成员还会有 _class_member_order
+    当前模块的顶层声明写入显式 provenance：
+    - origin_module_name
+    - module_order
+    - 类成员还会有 class_member_order
     这些信息后面会用于 import 依赖、全局初始化、代码生成命名等场景。它的核心作用是保留“这个声明原本属于哪个模块、在模块里是什么顺序”。
     """
     for index, decl in enumerate(hir_module.body):
-        decl._origin_module_name = hir_module.name
-        decl._module_order = index
+        decl.provenance.origin_module_name = hir_module.name
+        decl.provenance.module_order = index
         if isinstance(decl, HirClass):
             for member_index, member in enumerate(decl.members):
-                member._origin_module_name = hir_module.name
-                member._module_order = index
-                member._class_member_order = member_index
+                member.provenance.origin_module_name = hir_module.name
+                member.provenance.module_order = index
+                member.provenance.class_member_order = member_index
 
 
 def _predeclare_signature_scope(hir_module: HirModule) -> None:
@@ -395,8 +395,8 @@ def _resolve_imports(
     2. 递归调用 `load_semantic_hir()` 加载被 import 模块。
     3. 用 `select_imports()` 根据 import 形式和装饰器选择导入内容。
     4. 把解析结果挂回 import 节点：
-    - `_resolved_modules`
-    - `_resolved_imports`
+    - `import_metadata.resolved_modules`
+    - `import_metadata.resolved_imports`
     5. 从 `hir_module.imports` 移除这个 import。
     6. 对 namespace import，把模块对象插入当前模块的 declarations/body。
 
@@ -435,11 +435,11 @@ def _resolve_imports(
                 modules, names = select_imports(imported, imp)
         except ImportSelectionError as e:
             raise ModuleLoadError(str(e)) from e
-        imp._resolved_modules = modules
-        imp._resolved_imports = names
+        imp.import_metadata.resolved_modules = tuple(modules)
+        imp.import_metadata.resolved_imports = tuple(names)
         imported_modules.extend(modules)
         hir_module.imports.remove(imp)
-    hir_module._resolved_import_modules = tuple(resolved_import_modules)
+    hir_module.module_metadata.resolved_import_modules = tuple(resolved_import_modules)
     with profiler.stage("imports.insert_modules", module=hir_module.name, module_count=len(imported_modules)):
         insert_imported_modules(hir_module, imported_modules)
 
@@ -449,7 +449,7 @@ def _apply_typeflow_return_bootstrap(hir_module: HirModule, *, strict: bool = Fa
 
     _attach_typeflow_bootstrap_report_modules(hir_module)
     result = apply_cy_typeflow_missing_return_type_bootstrap(hir_module)
-    hir_module._typeflow_return_bootstrap_result = result
+    hir_module.module_metadata.typeflow_return_bootstrap_result = result
     if strict and result.failed_count:
         details = "; ".join(
             f"{decision.label}: {decision.reason}"
@@ -471,14 +471,14 @@ def _attach_typeflow_bootstrap_report_modules(hir_module: HirModule) -> None:
             return
         seen.add(marker)
         modules.append(module)
-        for imported in getattr(module, "_resolved_import_modules", ()) or ():
+        for imported in module.module_metadata.resolved_import_modules:
             if isinstance(imported, HirModule):
                 visit(imported)
 
     visit(hir_module)
     report_modules = tuple(modules)
     for module in report_modules:
-        module._typeflow_report_modules = report_modules
+        module.module_metadata.typeflow_report_modules = report_modules
 
 
 def _check_global_initialization_cycles(hir_module: HirModule) -> None:
@@ -498,9 +498,9 @@ def _check_global_initialization_cycles(hir_module: HirModule) -> None:
     这个检查比普通 import 循环更具体。import 循环本身不一定错误，但“加载阶段需要求值的全局初始化循环”会导致语义不清或运行顺序不可定义，因此要拒绝。
     """
     for decl in hir_module.declarations:
-        if getattr(decl, "_builtin_module", None) is not None:
+        if decl.provenance.builtin_module is not None:
             continue
-        if getattr(decl, "_imported", False) or getattr(decl, "_imported_dependency", False):
+        if getattr(decl, "_imported", False) or decl.provenance.imported_dependency:
             continue
         if not isinstance(decl, HirVarDecl) or decl.initializer is None:
             continue

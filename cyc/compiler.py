@@ -210,7 +210,7 @@ def _attach_typeflow_report_modules(hir_module, compiled: dict) -> None:
         modules.append(item)
     report_modules = tuple(modules)
     for item in report_modules:
-        item._typeflow_report_modules = report_modules
+        item.module_metadata.typeflow_report_modules = report_modules
 
 
 def _normalize_typeflow_return_gate(mode: str | None) -> str:

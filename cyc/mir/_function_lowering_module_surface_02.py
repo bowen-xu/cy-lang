@@ -130,7 +130,7 @@ class _FunctionLoweringModuleSurface02:
 
     def _lower_class_once(self, cls: HirClass, mir: MirModule) -> None:
         class_id = id(cls)
-        class_key = (getattr(cls, "_origin_module_name", None), cls.name)
+        class_key = (cls.provenance.origin_module_name, cls.name)
         if class_id in self._lowered_class_ids or class_key in self._lowered_class_keys:
             return
         self._lowered_class_ids.add(class_id)
@@ -211,7 +211,10 @@ class _FunctionLoweringModuleSurface02:
                     None for _ in entry.arg_types
                 )
                 entry.helper_name = type_object_constructor_helper_symbol(
-                    module_name=getattr(class_obj, "_origin_module_name", None) or getattr(self, "_module_name", "module"),
+                    module_name=(
+                        class_obj.provenance.origin_module_name
+                        or getattr(self, "_module_name", "module")
+                    ),
                     actual_name=class_name,
                     arg_key=type_object_constructor_argument_key(
                         self._type_object_constructor_arg_key_items(entry)

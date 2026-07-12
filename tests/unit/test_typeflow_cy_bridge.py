@@ -67,7 +67,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
                 compiled=compiled,
                 include_entry_declarations=True,
             )
-            module._typeflow_report_modules = tuple(
+            module.module_metadata.typeflow_report_modules = tuple(
                 value
                 for value in compiled.values()
                 if isinstance(value, hir.HirModule)
@@ -266,7 +266,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
                 ]
             ),
         )
-        self.assertEqual(module._typeflow_return_bootstrap_result.counts()["applied"], 1)
+        self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.counts()["applied"], 1)
 
     def test_typeflow_bootstrap_infers_top_level_local_variant_in_explicit_return_function(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -301,7 +301,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         main_func = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
         local_x = next(stmt for stmt in main_func.body if getattr(stmt, "name", None) == "x")
         self.assertEqual(local_x.type_annotation, self._int_str_variant_type())
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.main.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.main.x#1"].typeflow_type, "variant[int64, str]")
         self.assertIn("define", ir)
@@ -343,7 +343,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         local_x = next(stmt for stmt in choose.body if getattr(stmt, "name", None) == "x")
         self.assertEqual(local_x.type_annotation, self._int_str_variant_type())
         self.assertEqual(choose.return_type, self._int_str_variant_type())
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.choose.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose"].target_attribute, "return_type")
         self.assertIn("define", ir)
@@ -389,7 +389,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         self.assertEqual(then_x.type_annotation, self._int_str_variant_type())
         self.assertEqual(else_x.type_annotation, self._int_str_variant_type())
         self.assertEqual(choose.return_type, self._int_str_variant_type())
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.choose.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose.x#2"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose"].target_attribute, "return_type")
@@ -434,7 +434,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             for stmt in _collect_hir_var_decls(side.body, "x")
         ]
         self.assertEqual(local_annotations, [self._int_str_variant_type(), self._int_str_variant_type()])
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.side.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.side.x#2"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.side"].reason, "function has no value return")
@@ -480,7 +480,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             for stmt in _collect_hir_var_decls(side.body, "x")
         ]
         self.assertEqual(local_annotations, [self._int_str_variant_type(), self._int_str_variant_type()])
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.side.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.side.x#2"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.side"].reason, "function has no value return")
@@ -526,7 +526,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             for stmt in _collect_hir_var_decls(side.body, "x")
         ]
         self.assertEqual(local_annotations, [self._int_str_variant_type(), self._int_str_variant_type()])
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.side.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.side.x#2"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.side"].reason, "function has no value return")
@@ -578,7 +578,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             local_annotations,
             [self._int_str_variant_type(), self._int_str_variant_type(), self._int_str_variant_type()],
         )
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.side.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.side.x#2"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.side.x#3"].target_attribute, "type_annotation")
@@ -630,7 +630,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         self.assertEqual(local_annotations, [self._int_str_variant_type(), self._int_str_variant_type()])
         self.assertEqual(joined_decl.type_annotation, self._int_str_variant_type())
         self.assertEqual(choose.return_type, self._int_str_variant_type())
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.choose.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose.x#2"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose"].target_attribute, "return_type")
@@ -681,7 +681,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         ]
         self.assertEqual(local_annotations, [self._int_str_variant_type(), self._int_str_variant_type()])
         self.assertEqual(choose.return_type, self._int_str_variant_type())
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.choose.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose.x#2"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose"].target_attribute, "return_type")
@@ -733,7 +733,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         self.assertEqual(local_annotations, [self._int_str_variant_type(), self._int_str_variant_type()])
         self.assertEqual(joined_decl.type_annotation, self._int_str_variant_type())
         self.assertEqual(choose.return_type, self._int_str_variant_type())
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.choose.x#1"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose.x#2"].target_attribute, "type_annotation")
         self.assertEqual(decisions["case.choose"].target_attribute, "return_type")
@@ -789,7 +789,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             for stmt in _collect_hir_var_decls(choose.body, "x")
         ]
         self.assertEqual(local_annotations, [None, None])
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["case.choose"].target_attribute, "return_type")
         self.assertEqual(decisions["case.choose"].typeflow_type, "int64")
         self.assertNotIn("case.choose.x#1", decisions)
@@ -832,7 +832,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             ]
         )
         self.assertEqual(returns, {"choose": expected, "outer": expected})
-        self.assertEqual(module._typeflow_return_bootstrap_result.counts()["applied"], 2)
+        self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.counts()["applied"], 2)
 
     def test_typeflow_return_bootstrap_handles_methods(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -869,7 +869,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
                 ]
             ),
         )
-        self.assertEqual(module._typeflow_return_bootstrap_result.counts()["applied"], 1)
+        self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.counts()["applied"], 1)
 
     def test_typeflow_return_bootstrap_handles_direct_recursive_missing_return(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -906,7 +906,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
                 ]
             ),
         )
-        self.assertEqual(module._typeflow_return_bootstrap_result.counts()["applied"], 1)
+        self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.counts()["applied"], 1)
 
     def test_typeflow_return_bootstrap_handles_mutual_recursive_missing_returns(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -948,7 +948,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             ]
         )
         self.assertEqual(returns, {"left": expected, "right": expected})
-        self.assertEqual(module._typeflow_return_bootstrap_result.counts()["applied"], 2)
+        self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.counts()["applied"], 2)
 
     def test_return_gate_apply_mode_writes_all_pending_return_sites(self):
         module = self._load_source(
@@ -1160,10 +1160,13 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         outer = next(decl for decl in module.declarations if getattr(decl, "name", None) == "outer")
         self.assertEqual(outer.return_type, self._int_str_variant_type())
         self.assertEqual(
-            [getattr(item, "name", None) for item in module._typeflow_report_modules],
+            [
+                getattr(item, "name", None)
+                for item in module.module_metadata.typeflow_report_modules
+            ],
             ["main", "dep"],
         )
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["main.outer"].status, "applied")
         self.assertEqual(decisions["main.outer"].typeflow_type, "variant[int64, str]")
 
@@ -1203,7 +1206,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
 
         outer = next(decl for decl in module.declarations if getattr(decl, "name", None) == "outer")
         self.assertEqual(outer.return_type, self._int_str_variant_type())
-        decisions = {decision.label: decision for decision in module._typeflow_return_bootstrap_result.decisions}
+        decisions = {decision.label: decision for decision in module.module_metadata.typeflow_return_bootstrap_result.decisions}
         self.assertEqual(decisions["main.outer"].status, "applied")
         self.assertEqual(decisions["main.outer"].typeflow_type, "variant[int64, str]")
 
@@ -1249,7 +1252,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
                         typeflow_return_bootstrap_strict=True,
                     )
 
-        self.assertEqual(module._typeflow_return_bootstrap_result.failed_count, 1)
+        self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.failed_count, 1)
 
     def test_compile_file_typeflow_return_gate_includes_imported_modules(self):
         with tempfile.TemporaryDirectory() as tmpdir:

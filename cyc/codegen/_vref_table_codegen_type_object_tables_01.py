@@ -195,7 +195,7 @@ class _VrefTableCodegenTypeObjectTables01:
     def _emit_type_object_result_layout(self, class_name: str):
         actual_cls = self._hir_class_map.get(class_name)
         module_name = (
-            getattr(actual_cls, "_origin_module_name", None)
+            actual_cls.provenance.origin_module_name
             if actual_cls is not None
             else None
         ) or self._module_name

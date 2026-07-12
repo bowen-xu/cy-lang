@@ -23,9 +23,9 @@ class TopLevelNameBindingMixin:
 
     def _declare_top_level(self, module: HirModule, decl: HirNode) -> None:
         if isinstance(decl, HirImport):
-            for namespace in getattr(decl, "_resolved_modules", []):
+            for namespace in decl.import_metadata.resolved_modules:
                 self._current_scope.define(namespace.name, namespace)
-            for import_info in getattr(decl, "_resolved_imports", []):
+            for import_info in decl.import_metadata.resolved_imports:
                 self._register_import_binding(module, import_info)
         elif isinstance(decl, HirFunction):
             self._register_function_binding(module.scope, decl, context="module function")

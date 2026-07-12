@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any
 
+from cyc.hir.metadata import HirProvenance
+
 __all__: list[str] = [
     "HirNode",
     "PrimitiveKind",
@@ -31,9 +33,16 @@ __all__: list[str] = [
 ]
 
 
+@dataclass
 class HirNode:
     """Base class for all HIR nodes."""
-    pass
+
+    provenance: HirProvenance = field(
+        default_factory=HirProvenance,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
 class PrimitiveKind(Enum):
     INT8 = auto();  INT16 = auto();  INT32 = auto();  INT64 = auto()

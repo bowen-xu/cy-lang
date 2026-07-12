@@ -102,7 +102,7 @@ class _FunctionLoweringDeclarationLowering01:
         return bool(cls.generic_params) and not getattr(cls, "_generic_class_instance", False)
 
     def _is_class_member_alias(self, func: HirFunction) -> bool:
-        if getattr(func, "_class_member_order", None) is not None:
+        if func.provenance.class_member_order is not None:
             return True
         for cls in self._classes.values():
             for member in cls.members:
@@ -140,7 +140,7 @@ class _FunctionLoweringDeclarationLowering01:
         prev_hir_func = getattr(self, "_current_hir_func", None)
         prev_match_narrowing_stack = list(getattr(self, "_match_narrowing_stack", []))
         prev_zero_cost_eh_regions = self._zero_cost_eh_region_stack
-        self._current_function_origin_module = getattr(func, "_origin_module_name", None)
+        self._current_function_origin_module = func.provenance.origin_module_name
         self._current_hir_func = func
         self._var_map = {}
         self._cleanup_vars = []
@@ -233,7 +233,7 @@ class _FunctionLoweringDeclarationLowering01:
         prev_hir_func = getattr(self, "_current_hir_func", None)
         prev_match_narrowing_stack = list(getattr(self, "_match_narrowing_stack", []))
         prev_zero_cost_eh_regions = self._zero_cost_eh_region_stack
-        self._current_function_origin_module = getattr(func, "_origin_module_name", None)
+        self._current_function_origin_module = func.provenance.origin_module_name
         self._current_hir_func = func
         if func.name.startswith('print__va_'):
             self._grounding = grounding_for_module(func.name)

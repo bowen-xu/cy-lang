@@ -99,7 +99,7 @@ class GlobalVariableLoweringMixin:
         result.sort(key=lambda decl: (
             0 if self._global_origin_name(decl, hir_module.name) != hir_module.name else 1,
             self._global_origin_name(decl, hir_module.name),
-            getattr(decl, "_module_order", 0),
+            decl.provenance.module_order or 0,
             decl.name,
         ))
         return result
@@ -135,7 +135,7 @@ class GlobalVariableLoweringMixin:
 
         result.sort(key=lambda decl: (
             self._global_origin_name(decl, hir_module.name),
-            getattr(decl, "_module_order", 0),
+            decl.provenance.module_order or 0,
             decl.name,
         ))
         return result
@@ -145,7 +145,7 @@ class GlobalVariableLoweringMixin:
             return False
         if not getattr(decl, "is_global", False):
             return False
-        if getattr(decl, "_builtin_module", None) is not None:
+        if decl.provenance.builtin_module is not None:
             return False
         if decl.name.startswith("__") and decl.name != "__name__":
             return False
@@ -325,10 +325,10 @@ class GlobalVariableLoweringMixin:
         return self._global_var_map.get((current_module, name)) or self._global_var_map.get((None, name))
 
     def _global_key(self, decl: HirVarDecl) -> tuple[str | None, str]:
-        return (getattr(decl, "_origin_module_name", None), decl.name)
+        return (decl.provenance.origin_module_name, decl.name)
 
     def _global_origin_name(self, decl: HirVarDecl, fallback: str) -> str:
-        return getattr(decl, "_origin_module_name", None) or fallback
+        return decl.provenance.origin_module_name or fallback
 
     def _walk_global_refs(self, nodes) -> list[HirVarDecl]:
         refs: list[HirVarDecl] = []

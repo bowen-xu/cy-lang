@@ -83,7 +83,7 @@ class _VrefWrapperCodegenActualMethodResolution:
         return self._vref_type_key(runtime_method.return_type) == self._vref_type_key(interface_method.return_type)
 
     def _method_is_imported_dependency(self, method: HirFunction) -> bool:
-        origin_module = getattr(method, "_origin_module_name", None)
+        origin_module = method.provenance.origin_module_name
         return bool(origin_module and origin_module != getattr(self, "_module_name", None))
 
     def _vref_actual_candidate_matches(self, candidate: HirFunction, interface_method: HirFunction) -> bool:

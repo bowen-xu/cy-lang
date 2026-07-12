@@ -102,7 +102,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 f.write(textwrap.dedent(source).lstrip())
             compiled: dict[str, object] = {}
             module = load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled=compiled, include_entry_declarations=True)
-            module._typeflow_report_modules = tuple(
+            module.module_metadata.typeflow_report_modules = tuple(
                 value
                 for value in compiled.values()
                 if isinstance(value, hir.HirModule)
@@ -123,7 +123,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 compiled=compiled,
                 include_entry_declarations=True,
             )
-            module._typeflow_report_modules = tuple(
+            module.module_metadata.typeflow_report_modules = tuple(
                 value
                 for value in compiled.values()
                 if isinstance(value, hir.HirModule)
@@ -6100,8 +6100,8 @@ class CyHIRAdapterTests(unittest.TestCase):
             return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
             body=[hir.HirReturn(hir.HirBinOp("+", hir.HirNameRef("x"), hir.HirLiteral(1, "int")))],
         )
-        target._origin_module_name = "dep"
-        target._imported_dependency = True
+        target.provenance.origin_module_name = "dep"
+        target.provenance.imported_dependency = True
         callee = hir.HirNameRef("inc", resolved_def=target)
         callee.resolved_type = hir.HirFuncType(
             params=[hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],

@@ -104,9 +104,9 @@ class _CyHIRAdapterPart09:
     def _imported_dependency_function_name(self, function: object) -> str | None:
         if not isinstance(function, cy.HirFunction):
             return None
-        if not getattr(function, "_imported_dependency", False):
+        if not function.provenance.imported_dependency:
             return None
-        module_name = getattr(function, "_origin_module_name", None)
+        module_name = function.provenance.origin_module_name
         source_name = getattr(function, "source_name", None) or getattr(function, "name", None)
         if module_name is None or source_name is None:
             return None

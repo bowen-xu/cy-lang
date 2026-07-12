@@ -14,10 +14,6 @@
     "dynamic_hir_metadata_write": {
       "reason": "迁移期库存：稳定跨阶段 metadata 需显式建模。",
       "path_counts": {
-        "cyc/compiler.py": 1,
-        "cyc/hir/module_dependencies.py": 2,
-        "cyc/hir/modules.py": 15,
-        "cyc/hir/overloader.py": 1,
         "cyc/hir/semantic_analysis/_call_expression_inference_dispatch_02.py": 1,
         "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 2,
         "cyc/hir/semantic_analysis/_generic_call_inference_variadic_rewrite_02.py": 1
@@ -26,35 +22,15 @@
     "dynamic_hir_metadata_read": {
       "reason": "迁移期库存：稳定跨阶段 metadata 读取需使用显式字段或类型化 accessor。",
       "path_counts": {
-        "cyc/_profile_snapshots.py": 5,
-        "cyc/codegen/_container_runtime_class_callbacks.py": 1,
-        "cyc/codegen/_vref_table_codegen_type_object_tables_01.py": 1,
-        "cyc/codegen/_vref_wrapper_codegen_actual_method_resolution.py": 1,
-        "cyc/codegen/_vref_wrapper_codegen_interface_identity.py": 1,
         "cyc/hir/match_narrowing.py": 1,
-        "cyc/hir/module_dependencies.py": 7,
-        "cyc/hir/module_imports.py": 1,
-        "cyc/hir/modules.py": 3,
-        "cyc/hir/semantic_analysis/_body_name_resolution_declaration_bodies.py": 2,
+        "cyc/hir/module_dependencies.py": 1,
         "cyc/hir/semantic_analysis/_call_expression_inference_generic_class_resolution_01.py": 3,
-        "cyc/hir/semantic_analysis/_call_expression_inference_method_resolution_01.py": 2,
         "cyc/hir/semantic_analysis/_generic_call_inference_variadic_rewrite_02.py": 3,
-        "cyc/hir/semantic_analysis/function_context.py": 5,
-        "cyc/hir/semantic_analysis/name_resolution_bindings.py": 2,
-        "cyc/hir/semantic_analysis/type_inference.py": 1,
         "cyc/mir/_attribute_call_lowering_dispatch_and_static.py": 1,
         "cyc/mir/_expression_lowering_dispatch_and_values.py": 1,
-        "cyc/mir/_function_lowering_declaration_lowering_01.py": 3,
-        "cyc/mir/_function_lowering_declaration_lowering_02.py": 3,
-        "cyc/mir/_function_lowering_declaration_lowering_03.py": 1,
         "cyc/mir/_function_lowering_dynamic_abi_analysis_03.py": 1,
-        "cyc/mir/_function_lowering_module_lifecycle_01.py": 1,
-        "cyc/mir/_function_lowering_module_surface_01.py": 4,
-        "cyc/mir/_function_lowering_module_surface_02.py": 2,
-        "cyc/mir/_function_lowering_zero_cost_support_07.py": 1,
         "cyc/mir/_variant_lowering_variant_method_01.py": 1,
-        "cyc/mir/constructors.py": 1,
-        "cyc/mir/globals.py": 5
+        "cyc/mir/constructors.py": 1
       }
     },
     "llvm_text_personality_fallback": {

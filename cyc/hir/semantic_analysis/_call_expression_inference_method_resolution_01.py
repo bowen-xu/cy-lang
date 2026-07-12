@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.nodes import HirImport
 from cyc.hir.semantic_analysis.call_expressions import (
     HirCall,
     HirClass,
@@ -288,10 +289,12 @@ class _CallExpressionInferenceMethodResolution01:
         for decl in list(getattr(root, "body", []) or []) + list(getattr(root, "declarations", []) or []):
             if isinstance(decl, HirModule):
                 add(decl)
-            for namespace in getattr(decl, "_resolved_modules", []) or []:
+            if not isinstance(decl, HirImport):
+                continue
+            for namespace in decl.import_metadata.resolved_modules:
                 if isinstance(namespace, HirModule):
                     add(namespace)
-            for import_info in getattr(decl, "_resolved_imports", []) or []:
+            for import_info in decl.import_metadata.resolved_imports:
                 imported = getattr(import_info, "imported_module", None)
                 if isinstance(imported, HirModule):
                     add(imported)

@@ -97,7 +97,7 @@ def load_semantic_hir_for_report(path: str, *, search_paths: Iterable[str]) -> o
         modules.append(item)
     report_modules = tuple(modules)
     for item in report_modules:
-        item._typeflow_report_modules = report_modules
+        item.module_metadata.typeflow_report_modules = report_modules
     return module
 
 

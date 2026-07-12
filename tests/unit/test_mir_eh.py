@@ -91,7 +91,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=return_type,
             body=[],
         )
-        helper._origin_module_name = "dep"
+        helper.provenance.origin_module_name = "dep"
         return helper
 
     def _zero_cost_throwing_helper(self, name: str, exception_name: str = "ValueError") -> HirFunction:
@@ -182,7 +182,7 @@ class MirEHModelTests(unittest.TestCase):
             ],
             body=[],
         )
-        assign_func._origin_module_name = "dep"
+        assign_func.provenance.origin_module_name = "dep"
         stmt._assign_func = assign_func
 
         self.assertTrue(lowerer._assign_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
@@ -844,7 +844,7 @@ class MirEHModelTests(unittest.TestCase):
             ],
             body=[],
         )
-        setitem_func._origin_module_name = "dep"
+        setitem_func.provenance.origin_module_name = "dep"
         target.resolved_setitem = setitem_func
 
         self.assertTrue(lowerer._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
@@ -872,7 +872,7 @@ class MirEHModelTests(unittest.TestCase):
             ],
             body=[],
         )
-        setitem_func._origin_module_name = "dep"
+        setitem_func.provenance.origin_module_name = "dep"
         subscript_target.resolved_setitem = setitem_func
 
         self.assertTrue(lowerer._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))

@@ -6,6 +6,7 @@ from cyc.hir.nodes import (
     HirClass,
     HirFunction,
     HirIListType,
+    HirImport,
     HirListType,
     HirModule,
     HirProtocol,
@@ -88,8 +89,8 @@ class FunctionInferenceMixin:
         self._destructor_local_constructor_receivers = set()
         self._destructor_self_ref_receivers = set()
 
-        if getattr(func, "_builtin_module", None):
-            self._grounding = grounding_for_module(func._builtin_module)
+        if func.provenance.builtin_module:
+            self._grounding = grounding_for_module(func.provenance.builtin_module)
         elif func.name.startswith("print__va_"):
             self._grounding = grounding_for_module(func.name)
 
@@ -256,7 +257,7 @@ class FunctionInferenceMixin:
                 self._type_aliases.setdefault(decl.name, decl.target_type)
 
     def _function_origin_module(self, func: HirFunction) -> HirModule | None:
-        origin_name = getattr(func, "_origin_module_name", None)
+        origin_name = func.provenance.origin_module_name
         root = getattr(self, "_module", None)
         if origin_name is None or root is None:
             return None
@@ -282,10 +283,12 @@ class FunctionInferenceMixin:
         for decl in root_declarations:
             if isinstance(decl, HirModule):
                 add(decl)
-            for namespace in getattr(decl, "_resolved_modules", []) or []:
+            if not isinstance(decl, HirImport):
+                continue
+            for namespace in decl.import_metadata.resolved_modules:
                 if isinstance(namespace, HirModule):
                     add(namespace)
-            for import_info in getattr(decl, "_resolved_imports", []) or []:
+            for import_info in decl.import_metadata.resolved_imports:
                 imported = getattr(import_info, "imported_module", None)
                 if isinstance(imported, HirModule):
                     add(imported)

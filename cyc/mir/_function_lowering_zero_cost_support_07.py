@@ -14,7 +14,7 @@ class _FunctionLoweringZeroCostSupport07:
     """封装 zero_cost_support 相关的 MIR lowering 行为。"""
 
     def _function_signature_supports_no_unwind_container_fast_path(self, func: HirFunction) -> bool:
-        if getattr(func, "_builtin_module", None):
+        if func.provenance.builtin_module:
             return True
         if self._lowered_function_name(func) in getattr(self, "_runtime_vref_method_names", set()):
             return False

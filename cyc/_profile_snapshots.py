@@ -109,16 +109,18 @@ def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
 
 def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
     module_name = getattr(hir_module, "name", "module")
-    origin = getattr(decl, "_origin_module_name", module_name)
+    provenance = decl.provenance
+    origin = provenance.origin_module_name or module_name
+    module_order = provenance.module_order if provenance.module_order is not None else index
     name = getattr(decl, "source_name", None) or getattr(decl, "name", None) or f"decl_{index}"
     kind = _hir_decl_kind(decl)
     node = {
-        "id": f"hir:{module_name}:decl:{origin}:{name}:{getattr(decl, '_module_order', index)}",
+        "id": f"hir:{module_name}:decl:{origin}:{name}:{module_order}",
         "kind": kind,
         "name": name,
         "internal_name": getattr(decl, "name", None),
         "origin_module": origin,
-        "module_order": getattr(decl, "_module_order", index),
+        "module_order": module_order,
         "type": _type_text(getattr(decl, "resolved_type", None) or getattr(decl, "type_annotation", None)),
         "decorators": _simple_names(getattr(decl, "decorators", []) or []),
         "generic_params": _json_safe(getattr(decl, "generic_params", []) or []),
@@ -145,8 +147,9 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
             for member in getattr(decl, "members", []) or []
             if _hir_decl_kind(member) == "function"
         ]
-    if hasattr(decl, "_resolved_imports"):
-        node["resolved_imports"] = _simple_names(getattr(decl, "_resolved_imports", []) or [])
+    import_metadata = getattr(decl, "import_metadata", None)
+    if import_metadata is not None:
+        node["resolved_imports"] = _simple_names(import_metadata.resolved_imports)
     return node
 
 def _hir_scope_summary(hir_module: Any, scope: Any) -> tuple[dict[str, Any], list[dict[str, str]]]:

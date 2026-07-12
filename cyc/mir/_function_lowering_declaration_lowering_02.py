@@ -73,7 +73,7 @@ class _FunctionLoweringDeclarationLowering02:
         lowered_name = self._lowered_function_name(func)
         if self._is_legacy_callable_storage_target_name(lowered_name):
             return "legacy_callable_storage_target"
-        if getattr(func, "_builtin_module", None):
+        if func.provenance.builtin_module:
             return None
         if lowered_name in getattr(self, "_runtime_vref_method_names", set()):
             return "runtime_vref_method_boundary"
@@ -163,7 +163,7 @@ class _FunctionLoweringDeclarationLowering02:
 
     def _module_lifecycle_supports_zero_cost_fast_path(self, hir_module: HirModule) -> bool:
         for decl in hir_module.declarations:
-            if getattr(decl, "_builtin_module", None):
+            if decl.provenance.builtin_module:
                 continue
             if isinstance(decl, HirFunction):
                 continue
@@ -223,7 +223,7 @@ class _FunctionLoweringDeclarationLowering02:
         Local classes still require all nominal bases to be present here.
         """
 
-        origin_module = getattr(cls, "_origin_module_name", None)
+        origin_module = cls.provenance.origin_module_name
         return origin_module is not None and origin_module != getattr(self, "_module_name", None)
 
     def _class_fields_support_zero_cost_fast_path(self, cls: HirClass) -> bool:

@@ -176,7 +176,7 @@ class _ContainerRuntimeClassCallbacks:
             raise CandidateMismatch(f"Cannot assign {inferred} to {declared}")
 
     def _class_method_symbol(self, cls_name: str, method) -> str:
-        origin_module = getattr(method, "_origin_module_name", None)
+        origin_module = method.provenance.origin_module_name
         if origin_module and method.name.startswith(f"{origin_module}__"):
             base_name = method.name
         elif method.name.startswith(f"{cls_name}__"):

@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirFuncType,
     HirIListType,
+    HirImport,
     HirListType,
     HirModule,
     HirNameRef,
@@ -43,7 +44,7 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
 
     `append_resolved_import_dependencies()` 会从已经解析过的调用和类型引用出发，把这些间接依赖补进当前模块 declarations。
     这一步对后续 MIR lowering 和 LLVM codegen 很重要：后端通常需要在当前 module 的声明列表里看到所有会被生成代码引用的函数和类。
-    它补进来的声明会带 `_imported_dependency=True`，便于后续阶段区分这些声明不是用户在当前模块里直接写的声明。
+    它补进来的声明会设置 `provenance.imported_dependency=True`，便于后续阶段区分这些声明不是用户在当前模块里直接写的声明。
     """
     modules_by_name = _dependency_modules_by_name(hir_module)
     existing = {id(decl) for decl in hir_module.declarations}
@@ -62,9 +63,9 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
                 continue
             if resolved.name in existing_class_names:
                 continue
-            if not getattr(resolved, "_imported_dependency", False):
+            if not resolved.provenance.imported_dependency:
                 resolved = copy.deepcopy(resolved)
-                resolved._imported_dependency = True
+                resolved.provenance.imported_dependency = True
             class_deps.append(resolved)
             existing.add(id(resolved))
             existing_class_names.add(resolved.name)
@@ -80,9 +81,9 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
                 continue
             if resolved.name in existing_names:
                 continue
-            if not getattr(resolved, "_imported_dependency", False):
+            if not resolved.provenance.imported_dependency:
                 resolved = copy.deepcopy(resolved)
-                resolved._imported_dependency = True
+                resolved.provenance.imported_dependency = True
             deps.append(resolved)
             existing.add(id(resolved))
             existing_names.add(resolved.name)
@@ -95,9 +96,11 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
 def _dependency_modules_by_name(hir_module: HirModule) -> dict[str, HirModule]:
     modules = {hir_module.name: hir_module}
     for decl in hir_module.body:
-        for namespace in getattr(decl, "_resolved_modules", []) or []:
+        if not isinstance(decl, HirImport):
+            continue
+        for namespace in decl.import_metadata.resolved_modules:
             modules[getattr(namespace, "name", "")] = namespace
-        for import_info in getattr(decl, "_resolved_imports", []) or []:
+        for import_info in decl.import_metadata.resolved_imports:
             imported = getattr(import_info, "imported_module", None)
             if isinstance(imported, HirModule):
                 modules[imported.name] = imported
@@ -196,7 +199,7 @@ def _class_from_origin_module(
 ) -> HirClass | None:
     if origin_decl is None:
         return None
-    module_name = getattr(origin_decl, "_origin_module_name", None)
+    module_name = origin_decl.provenance.origin_module_name
     module = modules_by_name.get(module_name)
     if module is None:
         return None
@@ -279,7 +282,12 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
                 if class_name is None and method is not None:
                     class_name = getattr(method, "_owner_class_name", None)
                 if class_name:
-                    module = modules_by_name.get(getattr(method, "_origin_module_name", None)) if method is not None else None
+                    module_name = (
+                        method.provenance.origin_module_name
+                        if method is not None
+                        else None
+                    )
+                    module = modules_by_name.get(module_name)
                     found = _class_from_module(class_name, module) if module is not None else None
                     if found is None:
                         found = _class_from_any_module(class_name, modules_by_name)

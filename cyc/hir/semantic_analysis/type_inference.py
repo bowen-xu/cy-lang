@@ -243,7 +243,7 @@ class TypeInferrer(
         alias._declared_target_type = copy.deepcopy(alias.target_type)
         self._attach_type_alias_constructor_metadata(alias)
         alias.target_type = self._storage_type_context(alias.target_type)
-        if getattr(alias, "_origin_module_name", None) is not None:
+        if alias.provenance.origin_module_name is not None:
             getattr(self, "_type_aliases", {})[alias.name] = alias.target_type
         alias.resolved_type = self._resolve_type(alias.target_type)
 
