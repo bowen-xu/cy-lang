@@ -30,7 +30,7 @@ class _CallCodegenCallableThunks01:
         if self._callable_value_uses_clean_abi(arg):
             return False
         clean_type = self._llvm_clean_callable_type(hir_type)
-        return str(target_type) == str(clean_type)
+        return self._llvm_types_equivalent(target_type, clean_type)
 
     def _emit_function_ptr_value(self, instr, args_raw: list) -> None:
         if not args_raw:
@@ -253,7 +253,7 @@ class _CallCodegenCallableThunks01:
             and isinstance(captured_decl.resolved_type, HirUnresolvedType)
             and captured_decl.resolved_type.name in self._class_types
             and hasattr(target_arg_type, "pointee")
-            and str(target_arg_type.pointee) == str(capture_type)
+            and self._llvm_types_equivalent(target_arg_type.pointee, capture_type)
         ):
             return slot if slot.type == target_arg_type else self._bitcast(slot, target_arg_type, name=f"{name}_addr")
         return self._load(slot, name=name)

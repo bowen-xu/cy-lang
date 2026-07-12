@@ -22,12 +22,16 @@ class _MemoryCodegenLoadAndPointers:
             self._is_pointer_type(src.type)
             and not self._is_pointer_type(dst_pointee)
             and hasattr(src.type, "pointee")
-            and str(src.type.pointee) == str(dst_pointee)
+            and self._llvm_types_equivalent(src.type.pointee, dst_pointee)
         ):
             src = self._load(src, name="agg_copy")
         elif self._is_pointer_type(src.type) and (self._is_array_type(dst_pointee) or self._is_literal_struct_type(dst_pointee)):
             src = self._load(self._bitcast(src, self._ptr_to(dst_pointee), name="agg_copy_ptr"), name="agg_copy")
-        if self._is_int_type(src.type) and self._is_literal_struct_type(dst_pointee) and str(dst_pointee) == str(self._vref_type):
+        if (
+            self._is_int_type(src.type)
+            and self._is_literal_struct_type(dst_pointee)
+            and self._llvm_types_equivalent(dst_pointee, self._vref_type)
+        ):
             src = self._null(self._vref_type)
         if self._is_int_type(dst_pointee) and self._is_pointer_type(src.type):
             return self._ptrtoint(src, dst_pointee)
@@ -35,7 +39,11 @@ class _MemoryCodegenLoadAndPointers:
             return self._inttoptr(src, dst_pointee)
         if self._is_pointer_type(src.type) and src.type != dst_pointee:
             return self._bitcast(src, dst_pointee)
-        if hasattr(src.type, "elements") and hasattr(dst_pointee, "elements") and str(src.type) == str(dst_pointee):
+        if (
+            hasattr(src.type, "elements")
+            and hasattr(dst_pointee, "elements")
+            and self._llvm_types_equivalent(src.type, dst_pointee)
+        ):
             return src
         if src.type != dst_pointee:
             return self._coerce_value_to_type(

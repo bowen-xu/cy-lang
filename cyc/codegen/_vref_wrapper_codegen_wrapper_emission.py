@@ -242,7 +242,10 @@ class _VrefWrapperCodegenWrapperEmission:
             return False
         legacy_type = self._legacy_callable_type_for_clean_vref_rejection(hir_type)
         clean_type = self._llvm_clean_callable_type(hir_type)
-        return str(value_type) == str(legacy_type) and str(target_type) == str(clean_type)
+        return (
+            self._llvm_types_equivalent(value_type, legacy_type)
+            and self._llvm_types_equivalent(target_type, clean_type)
+        )
 
     def _legacy_callable_type_for_clean_vref_rejection(self, hir_type: HirFuncType):
         return self._llvm_legacy_callable_type(hir_type)

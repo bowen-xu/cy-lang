@@ -158,7 +158,7 @@ class NumericCodegenMixin:
         try:
             elements = tuple(typ.elements)
         except AttributeError:
-            return str(typ) == str(self._str_type)
+            return self._llvm_types_equivalent(typ, self._str_type)
         if len(elements) != 2:
             return False
         return self._is_pointer_type(elements[0]) and self._is_int_type(elements[1]) and getattr(elements[1], "width", None) == 64

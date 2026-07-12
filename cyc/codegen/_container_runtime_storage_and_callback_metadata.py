@@ -84,7 +84,10 @@ class _ContainerRuntimeStorageAndCallbackMetadata:
         return self._llvm_type(hir_type)
 
     def _emit_temp_ptr(self, value, target_type, name: str):
-        if hasattr(value.type, "pointee") and str(value.type.pointee) == str(target_type):
+        if (
+            hasattr(value.type, "pointee")
+            and self._llvm_types_equivalent(value.type.pointee, target_type)
+        ):
             value = self._load(value, name=name + "_value")
         if value.type != target_type:
             value = self._coerce_value_to_type(value, target_type)

@@ -3,6 +3,7 @@
 import copy
 
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
+from cyc.hir.type_identity import semantic_type_spelling
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
@@ -136,7 +137,10 @@ class Monomorphizer:
         func: HirFunction,
         type_args: dict[str, HirType],
     ) -> HirFunction:
-        type_key = "_".join(str(value).replace(" ", "") for value in type_args.values())
+        type_key = "_".join(
+            semantic_type_spelling(value).replace(" ", "")
+            for value in type_args.values()
+        )
         key = f"{func.name}_{type_key}"
         if key in self._instances:
             return self._instances[key]
@@ -420,7 +424,7 @@ class Monomorphizer:
         if typ is None:
             return "unknown"
         return (
-            str(typ)
+            semantic_type_spelling(typ)
             .replace(" ", "")
             .replace("[", "")
             .replace("]", "")

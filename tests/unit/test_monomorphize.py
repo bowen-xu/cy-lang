@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirReturn,
     HirUnresolvedType,
+    HirVarDecl,
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
@@ -97,6 +98,34 @@ class MonomorphizerInstanceTests(unittest.TestCase):
         self.assertIs(second_call.resolved_func, instances[0])
         self.assertEqual(first_call.kwargs, {})
         self.assertEqual(second_call.kwargs, {})
+
+    def test_generic_instance_name_does_not_depend_on_type_repr(self) -> None:
+        class DiagnosticType(HirUnresolvedType):
+            def __repr__(self) -> str:
+                return "unstable diagnostic spelling"
+
+        template = HirFunction(
+            "identity",
+            generic_params=[HirGenericParam("T")],
+            params=[HirParam("value", type_annotation=HirUnresolvedType("T"))],
+            return_type=HirUnresolvedType("T"),
+            body=[HirReturn(HirNameRef("value"))],
+            is_template=True,
+        )
+        declaration = HirVarDecl("box")
+        declaration.resolved_type = DiagnosticType("Box")
+        argument = HirNameRef("box", resolved_def=declaration)
+        call = HirCall(
+            callee=HirNameRef(template.name, resolved_def=template),
+            args=[argument],
+            resolved_func=template,
+        )
+        caller = HirFunction("main", body=[HirExprStmt(call)])
+        module = HirModule("generic", declarations=[template, caller])
+
+        Monomorphizer().process(module)
+
+        self.assertEqual(call.resolved_func.name, "identity_Unresolved(Box)")
 
 
 if __name__ == "__main__":

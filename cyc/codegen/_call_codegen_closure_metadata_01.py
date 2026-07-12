@@ -243,7 +243,7 @@ class _CallCodegenClosureMetadata01:
             isinstance(hir_type, HirUnresolvedType)
             and hir_type.name in self._class_types
             and hasattr(value.type, "pointee")
-            and str(value.type.pointee) == str(capture_type)
+            and self._llvm_types_equivalent(value.type.pointee, capture_type)
         ):
             return self._load(value, name="closure_capture_class_value")
         if isinstance(hir_type, HirListType):

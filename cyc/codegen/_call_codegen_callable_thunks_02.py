@@ -125,7 +125,7 @@ class _CallCodegenCallableThunks02:
 
     def _coerce_callable_union_arg(self, arg, target_type):
         if hasattr(target_type, "pointee") and not hasattr(arg.type, "pointee"):
-            if str(arg.type) == str(target_type.pointee):
+            if self._llvm_types_equivalent(arg.type, target_type.pointee):
                 slot = self._alloca(arg.type, name="callable_union_class_arg")
                 self._store(arg, slot)
                 return slot

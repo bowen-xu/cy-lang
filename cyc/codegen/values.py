@@ -171,19 +171,31 @@ class LLVMValueCodegenMixin:
         return not self._is_alloca_value(value)
 
     def _adjust_class_pointer(self, ptr, actual_name: str | None, target_name: str | None):
-        if not actual_name or not target_name or actual_name == target_name:
-            return ptr
-        actual_cls = getattr(self, "_hir_class_map", {}).get(actual_name)
-        if actual_cls is None or target_name not in getattr(self, "_hir_class_map", {}):
-            return ptr
-        field_offset = class_base_field_offset(actual_cls, target_name, self._hir_class_map)
-        if not field_offset:
-            return ptr
-        byte_offset = self._class_field_byte_offset(actual_name, field_offset)
+        byte_offset = self._class_pointer_adjustment_byte_offset(
+            actual_name,
+            target_name,
+        )
         if byte_offset == 0:
             return ptr
         i8_ptr = self._coerce_value_to_type(ptr, self._ptr_to(self._int8))
         return self._gep(i8_ptr, [self._const_i64(byte_offset)], name=f"{target_name}_base_ptr")
+
+    def _class_pointer_adjustment_byte_offset(
+        self,
+        actual_name: str | None,
+        target_name: str | None,
+    ) -> int:
+        """返回显式 base-view byte offset；零表示无需调整。"""
+
+        if not actual_name or not target_name or actual_name == target_name:
+            return 0
+        actual_cls = getattr(self, "_hir_class_map", {}).get(actual_name)
+        if actual_cls is None or target_name not in getattr(self, "_hir_class_map", {}):
+            return 0
+        field_offset = class_base_field_offset(actual_cls, target_name, self._hir_class_map)
+        if not field_offset:
+            return 0
+        return self._class_field_byte_offset(actual_name, field_offset)
 
     def _class_field_byte_offset(self, class_name: str, field_offset: int) -> int:
         cls = getattr(self, "_hir_class_map", {}).get(class_name)

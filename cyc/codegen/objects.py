@@ -26,7 +26,10 @@ class ObjectLifecycleCodegenMixin:
         copy_from = meta.get("copy_from")
         if copy_from is not None:
             source = self._get_operand(MirOperand(kind="var", value=copy_from))
-            if hasattr(source.type, "pointee") and str(source.type.pointee) == str(struct_type):
+            if (
+                hasattr(source.type, "pointee")
+                and self._llvm_types_equivalent(source.type.pointee, struct_type)
+            ):
                 source = self._load(source, name="new_obj_copy")
             source = self._coerce_value_to_type(source, struct_type)
             self._store(source, obj_ptr)
@@ -76,7 +79,13 @@ class ObjectLifecycleCodegenMixin:
                 name="new_array_elem",
             )
             value = self._get_operand(MirOperand(kind="var", value=value_var))
-            if hasattr(value.type, "pointee") and str(value.type.pointee) == str(elem_ptr.type.pointee):
+            if (
+                hasattr(value.type, "pointee")
+                and self._llvm_types_equivalent(
+                    value.type.pointee,
+                    elem_ptr.type.pointee,
+                )
+            ):
                 value = self._load(value, name="new_array_elem_value")
             value = self._retain_value_for_container_boundary(
                 value,

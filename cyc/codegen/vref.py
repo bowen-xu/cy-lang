@@ -276,10 +276,13 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
             return ptr
         result = self._coerce_value_to_type(ptr, self._ptr_to(self._int8))
         for actual_name in sorted(getattr(self, "_hir_class_map", {})):
+            if self._class_pointer_adjustment_byte_offset(
+                actual_name,
+                target_name,
+            ) == 0:
+                continue
             adjusted = self._adjust_class_pointer(ptr, actual_name, target_name)
             adjusted = self._coerce_value_to_type(adjusted, self._ptr_to(self._int8))
-            if adjusted is result or str(adjusted) == str(result):
-                continue
             matches_actual = self._icmp_unsigned(
                 "==",
                 actual_type_id,
