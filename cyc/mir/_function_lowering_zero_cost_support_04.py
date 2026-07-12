@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.functions import (
     HirArrayType,
     HirClass,
@@ -243,7 +245,10 @@ class _FunctionLoweringZeroCostSupport04:
             fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
             if field_name not in fields:
                 continue
-            if repr(self._canonical_type(fields[field_name])) != repr(canonical_field_type):
+            if not semantic_types_equal(
+                self._canonical_type(fields[field_name]),
+                canonical_field_type,
+            ):
                 continue
             metadata = getattr(cls, attr_name, set() if set_metadata else {})
             if set_metadata:

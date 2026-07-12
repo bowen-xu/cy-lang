@@ -11,6 +11,7 @@ from cyc.codegen.vref_wrappers import (
     is_variant_family_type,
     is_vref_protocol_method_name,
 )
+from cyc.hir.type_identity import semantic_types_equal
 
 
 class _VrefWrapperCodegenActualMethodResolution:
@@ -142,4 +143,7 @@ class _VrefWrapperCodegenActualMethodResolution:
     def _vref_param_type_matches(self, actual, expected) -> bool:
         if actual is None or expected is None:
             return actual is expected
-        return repr(self._normalize_type_for_key(actual)) == repr(self._normalize_type_for_key(expected))
+        return semantic_types_equal(
+            self._normalize_type_for_key(actual),
+            self._normalize_type_for_key(expected),
+        )

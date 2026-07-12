@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.expression_constructors import (
     HirTupleLiteral,
     HirTupleType,
@@ -28,7 +30,10 @@ class _ConstructorExpressionLoweringTupleSetArray01:
         tuple_type = self._canonical_type(expr.resolved_type)
         expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
         expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
-        if isinstance(expected_type, HirTupleType) and repr(expected_type) == repr(tuple_type):
+        if isinstance(expected_type, HirTupleType) and semantic_types_equal(
+            expected_type,
+            tuple_type,
+        ):
             tuple_type = expected_type
         force_legacy_callable = self._force_legacy_callable_value_active()
 

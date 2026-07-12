@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.match_pattern_lowering import (
     HirTupleType,
     HirUnresolvedType,
@@ -122,7 +124,10 @@ class _MatchPatternPatternBindings:
     def _bind_scalar_match_pattern_value(self, value_addr: MirVar, bind_type, bind_name: str) -> None:
             bind_type = self._canonical_type(bind_type)
             value_type = self._canonical_type(value_addr.type)
-            if isinstance(value_type, HirVariantType) and repr(value_type) != repr(bind_type):
+            if isinstance(value_type, HirVariantType) and not semantic_types_equal(
+                value_type,
+                bind_type,
+            ):
                 self._bind_variant_scalar_match_pattern_value(value_addr, value_type, bind_type, bind_name)
                 return
             if self._class_name_from_type(bind_type) is not None:

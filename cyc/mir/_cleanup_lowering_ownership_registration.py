@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.cleanup import (
     HirArrayType,
     HirDictType,
@@ -48,7 +50,10 @@ class _CleanupLoweringOwnershipRegistration:
         alloc_type = getattr(alloc, "type", None)
         if alloc_type is None:
             return True
-        return repr(self._canonical_type(alloc_type)) == repr(self._canonical_type(expected_type))
+        return semantic_types_equal(
+            self._canonical_type(alloc_type),
+            self._canonical_type(expected_type),
+        )
 
     def _register_owned_container(self, name: str, typ) -> None:
         typ = self._canonical_type(typ)

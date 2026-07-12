@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.expression_constructors import (
     HirArrayConsExpr,
     HirCrefExpr,
@@ -73,7 +75,10 @@ class _ConstructorExpressionLoweringListDict01:
         list_type = self._canonical_type(expr.resolved_type)
         expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
         expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
-        if isinstance(expected_type, HirListType) and repr(expected_type) == repr(list_type):
+        if isinstance(expected_type, HirListType) and semantic_types_equal(
+            expected_type,
+            list_type,
+        ):
             list_type = expected_type
         if not isinstance(list_type, HirListType):
             raise TypeError(f"Expected list type, got {list_type}")
@@ -150,7 +155,10 @@ class _ConstructorExpressionLoweringListDict01:
         dict_type = self._canonical_type(expr.resolved_type)
         expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
         expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
-        if isinstance(expected_type, HirDictType) and repr(expected_type) == repr(dict_type):
+        if isinstance(expected_type, HirDictType) and semantic_types_equal(
+            expected_type,
+            dict_type,
+        ):
             dict_type = expected_type
         if not isinstance(dict_type, HirDictType):
             raise TypeError(f"Expected dict type, got {dict_type}")

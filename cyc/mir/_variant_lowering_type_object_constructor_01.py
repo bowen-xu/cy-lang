@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.variants import (
     HirCall,
     HirClass,
@@ -188,7 +190,7 @@ class _VariantLoweringTypeObjectConstructor01:
                 actual_type = self._canonical_type(self._param_declared_type(params[param_index]))
                 if (
                     not self._type_object_param_type_can_use_clean_callable_storage_abi(actual_type)
-                    or repr(actual_type) != repr(expected_type)
+                    or not semantic_types_equal(actual_type, expected_type)
                 ):
                     return None
             clean_indices.add(index)
@@ -250,7 +252,10 @@ class _VariantLoweringTypeObjectConstructor01:
                         arg_keys.append(("default", default_key))
                 for arg, param_type in zip(completed_args, arg_types):
                     arg_type = getattr(arg, "resolved_type", None)
-                    if repr(self._canonical_type(arg_type)) != repr(self._canonical_type(param_type)):
+                    if not semantic_types_equal(
+                        self._canonical_type(arg_type),
+                        self._canonical_type(param_type),
+                    ):
                         return None
             else:
                 return None
@@ -266,7 +271,10 @@ class _VariantLoweringTypeObjectConstructor01:
             if len(arg_types) != len(expected_arg_types):
                 return None
             for left_type, right_type in zip(arg_types, expected_arg_types):
-                if repr(self._canonical_type(left_type)) != repr(self._canonical_type(right_type)):
+                if not semantic_types_equal(
+                    self._canonical_type(left_type),
+                    self._canonical_type(right_type),
+                ):
                     return None
         if expected_args is None:
             return None

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.functions import (
     HirArrayConsExpr,
     HirArrayType,
@@ -212,7 +214,7 @@ class _FunctionLoweringCallableStorageAnalysis09:
             attr_type = self._canonical_type(
                 self._class_field_type_for_attr(expr) or getattr(expr, "resolved_type", None)
             )
-            if repr(attr_type) != repr(typ):
+            if not semantic_types_equal(attr_type, typ):
                 return False
             field_abi = self._class_field_clean_callable_storage_abi(
                 self._class_hint_for_expr(expr.obj),

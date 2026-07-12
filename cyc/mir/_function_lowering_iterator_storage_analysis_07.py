@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.functions import (
     HirArrayType,
     HirAttr,
@@ -219,7 +221,10 @@ class _FunctionLoweringIteratorStorageAnalysis07:
     def _vref_param_type_matches(self, actual, expected) -> bool:
         if actual is None or expected is None:
             return actual is expected
-        return repr(self._normalize_vref_type_for_key(actual)) == repr(self._normalize_vref_type_for_key(expected))
+        return semantic_types_equal(
+            self._normalize_vref_type_for_key(actual),
+            self._normalize_vref_type_for_key(expected),
+        )
 
     def _normalize_vref_type_for_key(self, typ):
         if isinstance(typ, HirRefType):

@@ -21,6 +21,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.hir.type_normalization import normalize_variant_family_type
 
@@ -63,7 +64,7 @@ class MirTypeHelperMixin:
             if actual.name == expected.name:
                 return True
             return self._is_subclass_name(actual.name, expected.name)
-        return repr(actual) == repr(expected)
+        return semantic_types_equal(actual, expected)
 
     def _canonical_type(self, typ: HirType | None) -> HirType | None:
         if typ is None:
@@ -295,7 +296,10 @@ class MirTypeHelperMixin:
             actual = actual_bindings.get(name)
             if actual is None:
                 return False
-            if repr(self._canonical_type(actual)) != repr(self._canonical_type(required)):
+            if not semantic_types_equal(
+                self._canonical_type(actual),
+                self._canonical_type(required),
+            ):
                 return False
         return True
 
@@ -336,7 +340,10 @@ class MirTypeHelperMixin:
         return indexes
 
     def _types_match(self, left: HirType | None, right: HirType | None) -> bool:
-        return repr(self._canonical_type(left)) == repr(self._canonical_type(right))
+        return semantic_types_equal(
+            self._canonical_type(left),
+            self._canonical_type(right),
+        )
 
     def _is_list_iterator_type(self, typ: HirType | None) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "list.iterator"

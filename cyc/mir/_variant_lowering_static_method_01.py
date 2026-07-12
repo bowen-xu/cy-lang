@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.variants import (
     HirCall,
     HirFuncType,
@@ -147,7 +149,7 @@ class _VariantLoweringStaticMethod01:
                 actual_type = self._canonical_type(self._param_declared_type(actual_params[index]))
                 if (
                     not self._type_object_param_type_can_use_clean_callable_storage_abi(actual_type)
-                    or repr(actual_type) != repr(required_type)
+                    or not semantic_types_equal(actual_type, required_type)
                 ):
                     return None
             clean_indices.add(index)
@@ -294,6 +296,12 @@ class _VariantLoweringStaticMethod01:
         for actual, required in zip(actual_params, required_params):
             actual_type = self._param_declared_type(actual)
             required_type = self._param_declared_type(required)
-            if repr(self._canonical_type(actual_type)) != repr(self._canonical_type(required_type)):
+            if not semantic_types_equal(
+                self._canonical_type(actual_type),
+                self._canonical_type(required_type),
+            ):
                 return False
-        return repr(self._canonical_type(method.return_type)) == repr(self._canonical_type(requirement.return_type))
+        return semantic_types_equal(
+            self._canonical_type(method.return_type),
+            self._canonical_type(requirement.return_type),
+        )

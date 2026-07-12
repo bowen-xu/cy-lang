@@ -9,6 +9,8 @@ from cyc.codegen.container_utils import (
     HirUnresolvedType,
     lookup_method_overloads,
 )
+from cyc.hir.candidate_outcomes import CandidateMismatch
+from cyc.hir.type_identity import semantic_types_equal
 
 
 class _ContainerRuntimeClassCallbacks:
@@ -170,8 +172,8 @@ class _ContainerRuntimeClassCallbacks:
         return method
 
     def _codegen_types_equal(self, declared, inferred) -> None:
-        if repr(declared) != repr(inferred):
-            raise TypeError(f"Cannot assign {inferred} to {declared}")
+        if not semantic_types_equal(declared, inferred):
+            raise CandidateMismatch(f"Cannot assign {inferred} to {declared}")
 
     def _class_method_symbol(self, cls_name: str, method) -> str:
         origin_module = getattr(method, "_origin_module_name", None)

@@ -123,25 +123,8 @@
       }
     },
     "repr_type_semantic_decision": {
-      "reason": "迁移期库存：repr 不得参与类型真假判断。",
-      "path_counts": {
-        "cyc/codegen/_container_runtime_class_callbacks.py": 2,
-        "cyc/codegen/_vref_wrapper_codegen_actual_method_resolution.py": 2,
-        "cyc/mir/_attribute_call_lowering_collection_and_class.py": 2,
-        "cyc/mir/_cleanup_lowering_ownership_registration.py": 2,
-        "cyc/mir/_constructor_expression_lowering_list_dict_01.py": 4,
-        "cyc/mir/_constructor_expression_lowering_tuple_set_array_01.py": 2,
-        "cyc/mir/_constructor_expression_lowering_tuple_set_array_02.py": 2,
-        "cyc/mir/_function_lowering_callable_storage_analysis_09.py": 2,
-        "cyc/mir/_function_lowering_iterator_storage_analysis_07.py": 2,
-        "cyc/mir/_function_lowering_module_surface_03.py": 2,
-        "cyc/mir/_function_lowering_zero_cost_support_04.py": 2,
-        "cyc/mir/_match_pattern_pattern_bindings.py": 2,
-        "cyc/mir/_variant_lowering_static_method_01.py": 6,
-        "cyc/mir/_variant_lowering_type_object_constructor_01.py": 6,
-        "cyc/mir/match_control_flow.py": 2,
-        "cyc/mir/type_helpers.py": 6
-      }
+      "reason": "已清零：repr 不得参与类型真假判断。",
+      "path_counts": {}
     },
     "silent_capability_fallback": {
       "reason": "已清零：ownership、cleanup、ABI、unwind capability 必须 fail-fast。",

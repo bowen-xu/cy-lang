@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.call_attr import (
     HirCall,
     HirDictType,
@@ -192,8 +194,16 @@ class _AttributeCallLoweringCollectionAndClass:
                 if len(member_params) != len(method_params):
                     continue
                 if all(
-                    repr(self._canonical_type(getattr(left, "type_annotation", None) or getattr(left, "resolved_type", None)))
-                    == repr(self._canonical_type(getattr(right, "type_annotation", None) or getattr(right, "resolved_type", None)))
+                    semantic_types_equal(
+                        self._canonical_type(
+                            getattr(left, "type_annotation", None)
+                            or getattr(left, "resolved_type", None)
+                        ),
+                        self._canonical_type(
+                            getattr(right, "type_annotation", None)
+                            or getattr(right, "resolved_type", None)
+                        ),
+                    )
                     for left, right in zip(member_params, method_params)
                 ):
                     return cls.name

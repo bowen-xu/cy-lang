@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_pattern_lowering import MatchPatternLoweringMixin
@@ -361,7 +362,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin):
     def _lower_match_binding_value_for_subject_type(self, subject_type, subject_value: MirVar, bind_type) -> MirVar:
         subject_type = self._canonical_type(subject_type)
         bind_type = self._canonical_type(bind_type)
-        if repr(subject_type) == repr(bind_type):
+        if semantic_types_equal(subject_type, bind_type):
             return subject_value
         if isinstance(subject_type, HirVariantType):
             if isinstance(bind_type, HirVariantType):

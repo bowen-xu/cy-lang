@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
+
 from cyc.mir.functions import (
     HirArrayType,
     HirClass,
@@ -65,16 +67,15 @@ class _FunctionLoweringModuleSurface03:
                     or not self._vref_param_type_can_use_clean_callable_storage_abi(
                         actual.params[index].type_annotation or getattr(actual.params[index], "resolved_type", None)
                     )
-                    or repr(
+                    or not semantic_types_equal(
                         self._canonical_type(
-                            actual.params[index].type_annotation or getattr(actual.params[index], "resolved_type", None)
-                        )
-                    )
-                    != repr(
+                            actual.params[index].type_annotation
+                            or getattr(actual.params[index], "resolved_type", None)
+                        ),
                         self._canonical_type(
                             interface_method.params[index].type_annotation
                             or getattr(interface_method.params[index], "resolved_type", None)
-                        )
+                        ),
                     )
                 ):
                     clean_indices.discard(index)
