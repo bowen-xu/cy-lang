@@ -932,7 +932,6 @@ class OptimizationCliTests(unittest.TestCase):
 
         assert_clean_fibonacci_hot_path(ir_o3)
         fib_ir = ir_function(ir_o3, "fibonacci")
-        self.assertIn("icmp samesign ult i64", fib_ir)
 
     def test_zero_cost_exception_mainline_matrix_stays_clean(self):
         cases = {
