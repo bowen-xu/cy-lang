@@ -49,6 +49,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_list_container_codegen_*.py")))
     elif relative_path == "cyc/mir/variants.py":
         fragments = tuple(sorted(source_path.parent.glob("_variant_lowering_*.py")))
+    elif relative_path == "cyc/codegen/container_cleanup.py":
+        fragments = tuple(sorted(source_path.parent.glob("_container_cleanup_codegen_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4385,7 +4387,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     codegen_eh_source = (ROOT / "cyc/codegen/eh.py").read_text(encoding="utf-8")
     codegen_memory_source = (ROOT / "cyc/codegen/memory.py").read_text(encoding="utf-8")
     codegen_container_list_source = _read_gate_source(ROOT, "cyc/codegen/container_list.py")
-    codegen_container_cleanup_source = (ROOT / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8")
+    codegen_container_cleanup_source = _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
     mir_call_builtins_source = (ROOT / "cyc/mir/call_builtins.py").read_text(encoding="utf-8")
     mir_functions_source = _read_gate_source(ROOT, "cyc/mir/functions.py")
     mir_constructors_source = (ROOT / "cyc/mir/constructors.py").read_text(encoding="utf-8")
@@ -4516,9 +4518,8 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         and "_callable_metadata_uses_clean_abi(" in (ROOT / "cyc/codegen/container_utils.py").read_text(
             encoding="utf-8"
         )
-        and "_callable_metadata_uses_clean_abi(" in (ROOT / "cyc/codegen/container_cleanup.py").read_text(
-            encoding="utf-8"
-        )
+        and "_callable_metadata_uses_clean_abi("
+        in _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
         and "_callable_metadata_uses_clean_abi(" in (ROOT / "cyc/codegen/variant.py").read_text(
             encoding="utf-8"
         )
@@ -4582,7 +4583,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         "clean: bool = False" not in method_source(codegen_calls_source, "_emit_callable_copy_value")
         and "clean: bool = False" not in method_source(codegen_calls_source, "_emit_callable_free_value")
         and "clean: bool = False" not in method_source(
-            (ROOT / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8"),
+            codegen_container_cleanup_source,
             "_callable_dtor_for_type",
         )
         and "clean: bool" in method_source(codegen_calls_source, "_emit_callable_copy_value")
@@ -4612,23 +4613,23 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             "_emit_callable_free_value",
         )
         and "clean: bool" in method_source(
-            (ROOT / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8"),
+            codegen_container_cleanup_source,
             "_callable_dtor_for_type",
         )
         and "_reject_legacy_callable_value_generation(\"callable destructor wrapper\")" in method_source(
-            (ROOT / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8"),
+            codegen_container_cleanup_source,
             "_callable_dtor_for_type",
         )
         and "__cy_callable_clean_dtor_" in method_source(
-            (ROOT / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8"),
+            codegen_container_cleanup_source,
             "_callable_dtor_for_type",
         )
         and "_llvm_clean_callable_type(hir_type)" in method_source(
-            (ROOT / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8"),
+            codegen_container_cleanup_source,
             "_callable_dtor_for_type",
         )
         and "_llvm_callable_type_for_abi(hir_type, clean=clean)" not in method_source(
-            (ROOT / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8"),
+            codegen_container_cleanup_source,
             "_callable_dtor_for_type",
         )
     )
@@ -5132,7 +5133,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         )
     expression_constructors_text = _read_gate_source(ROOT, "cyc/mir/expression_constructors.py")
     mir_cleanup_text = (ROOT / "cyc/mir/cleanup.py").read_text()
-    container_cleanup_text = (ROOT / "cyc/codegen/container_cleanup.py").read_text()
+    container_cleanup_text = _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
     variant_codegen_text = (ROOT / "cyc/codegen/variant.py").read_text()
     mir_literal_set_child_metadata_raw_shape_check = (
         'set_callable_storage_abi.kind == "set"' in expression_constructors_text
@@ -13277,7 +13278,7 @@ def external_lifecycle_guard_summary(*, root: Path = ROOT) -> dict[str, Any]:
     from cyc.compiler import compile_file
 
     mir_functions_source = _read_gate_source(root, "cyc/mir/functions.py")
-    codegen_container_cleanup_source = (root / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8")
+    codegen_container_cleanup_source = _read_gate_source(root, "cyc/codegen/container_cleanup.py")
     codegen_llvm_gen_source = (root / "cyc/codegen/llvm_gen.py").read_text(encoding="utf-8")
 
     def method_source(source: str, name: str) -> str:
