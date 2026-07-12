@@ -258,7 +258,10 @@ class _FunctionLoweringDeclarationLowering01:
         self._zero_cost_eh_region_stack = []
         return_type = self._function_effective_return_type(func)
         mf = MirFunction(
-            name=func.name,
+            # 定义与调用必须消费同一个显式 ABI 身份。imported overload
+            # 可能保留本地 HIR 名称，同时通过 symbol identity 指定最终符号；
+            # 若这里退回 func.name，调用点和定义点会生成不同的 LLVM 符号。
+            name=self._lowered_function_name(func),
             source_name=func.symbol_identity.source_name,
             is_entrypoint=func.symbol_identity.has(FunctionCapability.ENTRYPOINT),
             return_type=return_type,
