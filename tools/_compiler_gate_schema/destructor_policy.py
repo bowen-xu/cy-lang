@@ -1,0 +1,404 @@
+from __future__ import annotations
+from typing import Any
+
+
+def validate(summary: dict[str, Any]) -> str | None:
+    if not isinstance(summary.get("passed"), bool):
+        return "destructor_policy summary JSON is missing boolean field: passed"
+    checks = summary.get("checks")
+    if not isinstance(checks, dict):
+        return "destructor_policy summary JSON is missing object field: checks"
+    for field in (
+        "allows_direct_raise",
+        "allows_direct_user_exception_constructor_raise",
+        "allows_direct_exception_propagating_call",
+        "allows_user_exception_constructor_helper_call",
+        "allows_staticmethod_exception_propagating_call",
+        "allows_nested_staticmethod_exception_propagating_call",
+        "allows_self_method_exception_propagating_call",
+        "allows_branch_local_self_ref_alias_exception_propagating_call",
+        "allows_nested_self_method_exception_propagating_call",
+        "allows_nested_self_cref_method_exception_propagating_call",
+        "allows_self_field_method_exception_propagating_call",
+        "allows_nested_self_field_method_exception_propagating_call",
+        "allows_local_constructor_method_exception_propagating_call",
+        "allows_local_constructor_field_method_exception_propagating_call",
+        "allows_local_constructor_field_alias_exception_propagating_call",
+        "allows_nested_helper_local_constructor_method_exception_propagating_call",
+        "allows_nested_helper_local_constructor_field_method_exception_propagating_call",
+        "allows_nested_helper_local_constructor_field_alias_exception_propagating_call",
+        "allows_local_constructor_alias_exception_propagating_call",
+        "allows_nested_helper_local_constructor_alias_exception_propagating_call",
+        "allows_static_no_unwind_constructor",
+        "rejects_self_alias_exception_propagating_call",
+        "rejects_control_flow_invalidated_self_ref_alias",
+        "for_target_shadowing_invalidates_body_receiver_proofs",
+        "allows_outer_receiver_after_scoped_for_target",
+        "match_pattern_bindings_invalidate_receiver_proofs",
+        "match_pattern_bindings_clear_flow_receiver_proofs",
+        "rejects_for_target_shadowed_receiver",
+        "rejects_match_pattern_binding_shadowed_receiver",
+        "rejects_nested_helper_match_pattern_binding_shadowed_receiver",
+        "rejects_hidden_helper_restricted_boundary",
+        "rejects_hidden_try_finally_restricted_boundary",
+        "rejects_hidden_manual_del_restricted_boundary",
+        "rejects_hidden_staticmethod_restricted_boundary",
+        "rejects_hidden_nested_staticmethod_restricted_boundary",
+        "rejects_hidden_nested_self_method_restricted_boundary",
+        "rejects_hidden_self_field_method_restricted_boundary",
+        "rejects_cleanup_owning_nested_helper_local_constructor_field_alias",
+        "rejects_cleanup_owning_constructor",
+        "clean_no_unwind_helper",
+    ):
+        if checks.get(field) is not True:
+            return f"destructor_policy check did not pass: {field}"
+    direct_raise_ir = summary.get("direct_raise_ir")
+    if not isinstance(direct_raise_ir, dict):
+        return "destructor_policy summary JSON is missing object field: direct_raise_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if direct_raise_ir.get(field) is not True:
+            return f"destructor_policy direct raise IR check did not pass: {field}"
+    throwing_ir = summary.get("direct_exception_propagating_call_ir")
+    if not isinstance(throwing_ir, dict):
+        return "destructor_policy summary JSON is missing object field: direct_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if throwing_ir.get(field) is not True:
+            return (
+                f"destructor_policy throwing destructor IR check did not pass: {field}"
+            )
+    staticmethod_ir = summary.get("staticmethod_exception_propagating_call_ir")
+    if not isinstance(staticmethod_ir, dict):
+        return "destructor_policy summary JSON is missing object field: staticmethod_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_staticmethod_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if staticmethod_ir.get(field) is not True:
+            return f"destructor_policy throwing staticmethod destructor IR check did not pass: {field}"
+    nested_staticmethod_ir = summary.get(
+        "nested_staticmethod_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_staticmethod_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_staticmethod_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_helper_call",
+        "has_nested_staticmethod_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_staticmethod_ir.get(field) is not True:
+            return f"destructor_policy throwing nested staticmethod destructor IR check did not pass: {field}"
+    self_method_ir = summary.get("self_method_exception_propagating_call_ir")
+    if not isinstance(self_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: self_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_self_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if self_method_ir.get(field) is not True:
+            return f"destructor_policy throwing self-method destructor IR check did not pass: {field}"
+    self_ref_method_ir = summary.get("self_ref_method_exception_propagating_call_ir")
+    if not isinstance(self_ref_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: self_ref_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_self_ref_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if self_ref_method_ir.get(field) is not True:
+            return f"destructor_policy throwing self-ref-method destructor IR check did not pass: {field}"
+    branch_local_self_ref_alias_ir = summary.get(
+        "branch_local_self_ref_alias_exception_propagating_call_ir"
+    )
+    if not isinstance(branch_local_self_ref_alias_ir, dict):
+        return "destructor_policy summary JSON is missing object field: branch_local_self_ref_alias_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_branch_local_self_ref_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if branch_local_self_ref_alias_ir.get(field) is not True:
+            return f"destructor_policy throwing branch-local self-ref alias destructor IR check did not pass: {field}"
+    self_cref_method_ir = summary.get("self_cref_method_exception_propagating_call_ir")
+    if not isinstance(self_cref_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: self_cref_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_self_cref_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if self_cref_method_ir.get(field) is not True:
+            return f"destructor_policy throwing self-cref-method destructor IR check did not pass: {field}"
+    nested_self_method_ir = summary.get(
+        "nested_self_method_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_self_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_self_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_self_method_call",
+        "has_nested_self_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_self_method_ir.get(field) is not True:
+            return f"destructor_policy throwing nested self-method destructor IR check did not pass: {field}"
+    nested_self_ref_method_ir = summary.get(
+        "nested_self_ref_method_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_self_ref_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_self_ref_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_self_method_call",
+        "has_nested_self_ref_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_self_ref_method_ir.get(field) is not True:
+            return f"destructor_policy throwing nested self-ref-method destructor IR check did not pass: {field}"
+    nested_self_cref_method_ir = summary.get(
+        "nested_self_cref_method_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_self_cref_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_self_cref_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_self_method_call",
+        "has_nested_self_cref_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_self_cref_method_ir.get(field) is not True:
+            return f"destructor_policy throwing nested self-cref-method destructor IR check did not pass: {field}"
+    self_field_method_ir = summary.get(
+        "self_field_method_exception_propagating_call_ir"
+    )
+    if not isinstance(self_field_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: self_field_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_self_field_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if self_field_method_ir.get(field) is not True:
+            return f"destructor_policy throwing self-field-method destructor IR check did not pass: {field}"
+    nested_self_field_method_ir = summary.get(
+        "nested_self_field_method_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_self_field_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_self_field_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_self_method_call",
+        "has_nested_self_field_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_self_field_method_ir.get(field) is not True:
+            return f"destructor_policy throwing nested self-field-method destructor IR check did not pass: {field}"
+    local_constructor_method_ir = summary.get(
+        "local_constructor_method_exception_propagating_call_ir"
+    )
+    if not isinstance(local_constructor_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: local_constructor_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_local_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if local_constructor_method_ir.get(field) is not True:
+            return f"destructor_policy throwing local-constructor-method destructor IR check did not pass: {field}"
+    nested_helper_local_constructor_method_ir = summary.get(
+        "nested_helper_local_constructor_method_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_helper_local_constructor_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_helper_local_constructor_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_helper_call",
+        "has_local_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_helper_local_constructor_method_ir.get(field) is not True:
+            return f"destructor_policy throwing nested-helper-local-constructor-method IR check did not pass: {field}"
+    nested_helper_local_constructor_field_method_ir = summary.get(
+        "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_helper_local_constructor_field_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_helper_local_constructor_field_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_helper_call",
+        "has_local_field_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_helper_local_constructor_field_method_ir.get(field) is not True:
+            return f"destructor_policy throwing nested-helper-local-constructor-field-method IR check did not pass: {field}"
+    nested_helper_local_constructor_field_alias_ir = summary.get(
+        "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_helper_local_constructor_field_alias_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_helper_call",
+        "has_local_field_alias_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_helper_local_constructor_field_alias_ir.get(field) is not True:
+            return f"destructor_policy throwing nested-helper-local-constructor-field-alias IR check did not pass: {field}"
+    local_constructor_field_method_ir = summary.get(
+        "local_constructor_field_method_exception_propagating_call_ir"
+    )
+    if not isinstance(local_constructor_field_method_ir, dict):
+        return "destructor_policy summary JSON is missing object field: local_constructor_field_method_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_local_field_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if local_constructor_field_method_ir.get(field) is not True:
+            return f"destructor_policy throwing local-constructor-field-method destructor IR check did not pass: {field}"
+    local_constructor_field_alias_ir = summary.get(
+        "local_constructor_field_alias_exception_propagating_call_ir"
+    )
+    if not isinstance(local_constructor_field_alias_ir, dict):
+        return "destructor_policy summary JSON is missing object field: local_constructor_field_alias_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_local_field_alias_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if local_constructor_field_alias_ir.get(field) is not True:
+            return f"destructor_policy throwing local-constructor-field-alias destructor IR check did not pass: {field}"
+    local_constructor_alias_ir = summary.get(
+        "local_constructor_alias_exception_propagating_call_ir"
+    )
+    if not isinstance(local_constructor_alias_ir, dict):
+        return "destructor_policy summary JSON is missing object field: local_constructor_alias_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_local_alias_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if local_constructor_alias_ir.get(field) is not True:
+            return f"destructor_policy throwing local-constructor-alias destructor IR check did not pass: {field}"
+    nested_helper_local_constructor_alias_ir = summary.get(
+        "nested_helper_local_constructor_alias_exception_propagating_call_ir"
+    )
+    if not isinstance(nested_helper_local_constructor_alias_ir, dict):
+        return "destructor_policy summary JSON is missing object field: nested_helper_local_constructor_alias_exception_propagating_call_ir"
+    for field in (
+        "has_invoke_destructor",
+        "has_helper_call",
+        "has_local_alias_method_call",
+        "has_clean_destructor_cleanup_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if nested_helper_local_constructor_alias_ir.get(field) is not True:
+            return f"destructor_policy throwing nested-helper local-constructor-alias IR check did not pass: {field}"
+    no_unwind_constructor_ir = summary.get("static_no_unwind_constructor_ir")
+    if not isinstance(no_unwind_constructor_ir, dict):
+        return "destructor_policy summary JSON is missing object field: static_no_unwind_constructor_ir"
+    for field in (
+        "has_constructor_call",
+        "has_clean_destructor_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if no_unwind_constructor_ir.get(field) is not True:
+            return f"destructor_policy static no-unwind constructor IR check did not pass: {field}"
+    active_unwind_ir = summary.get("active_unwind_double_exception_ir")
+    if not isinstance(active_unwind_ir, dict):
+        return "destructor_policy summary JSON is missing object field: active_unwind_double_exception_ir"
+    for field in (
+        "has_cleanup_landing",
+        "calls_destructor_without_invoke",
+        "does_not_invoke_destructor_to_local_handler",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if active_unwind_ir.get(field) is not True:
+            return f"destructor_policy active unwind double-exception IR check did not pass: {field}"
+    clean_ir = summary.get("clean_no_unwind_helper_ir")
+    if not isinstance(clean_ir, dict):
+        return "destructor_policy summary JSON is missing object field: clean_no_unwind_helper_ir"
+    for field in (
+        "has_helper_call",
+        "has_clean_destructor_signature",
+        "has_no_legacy_state",
+        "has_no_call_exc_flag",
+    ):
+        if clean_ir.get(field) is not True:
+            return f"destructor_policy clean destructor IR check did not pass: {field}"
+    dynamic_check_failures = _failing_strict_true_checks(checks)
+    if dynamic_check_failures:
+        return "destructor_policy dynamic check did not pass: " + ", ".join(
+            dynamic_check_failures
+        )
+    for summary_field, container in summary.items():
+        if summary_field in {"passed", "checks", "errors"} or not isinstance(
+            container, dict
+        ):
+            continue
+        dynamic_ir_failures = _failing_strict_true_checks(container)
+        if dynamic_ir_failures:
+            return (
+                f"destructor_policy {summary_field} dynamic IR check did not pass: "
+                + ", ".join(dynamic_ir_failures)
+            )
+    errors = summary.get("errors")
+    if not isinstance(errors, list) or not all(
+        (isinstance(error, str) for error in errors)
+    ):
+        return "destructor_policy summary JSON is missing array field: errors"
+    if errors:
+        return "destructor_policy summary JSON reports errors"
+    return None
+    return None
