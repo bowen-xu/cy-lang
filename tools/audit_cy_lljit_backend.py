@@ -525,7 +525,10 @@ def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
                     )
                 )
             elif (
-                rel in {"cyc/codegen/ir_factory.py", "cyc/codegen/llvmlite_ir_provider.py"}
+                (
+                    rel in {"cyc/codegen/ir_factory.py", "cyc/codegen/llvmlite_ir_provider.py"}
+                    or rel.startswith("cyc/codegen/_ir_factory_")
+                )
                 and isinstance(node, ast.Attribute)
                 and _is_ir_factory_provider_value(node.value)
                 and node.attr in CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS
@@ -1017,23 +1020,26 @@ def producer_ir_shim_exports(root: Path) -> tuple[str, ...]:
 def producer_ir_factory_methods(root: Path) -> tuple[str, ...]:
     """Return transitional factory method names on grouped IR factory mixins."""
 
-    factory_path = root.resolve() / "cyc" / "codegen" / "ir_factory.py"
+    codegen_root = root.resolve() / "cyc" / "codegen"
+    factory_path = codegen_root / "ir_factory.py"
     if not factory_path.exists():
         return ()
-    source = factory_path.read_text(encoding="utf-8")
-    try:
-        tree = ast.parse(source, filename=str(factory_path))
-    except SyntaxError:
-        return ()
     methods: set[str] = set()
-    for node in tree.body:
-        if not isinstance(node, ast.ClassDef) or node.name not in PRODUCER_IR_FACTORY_CLASS_NAMES:
-            continue
-        methods.update(
-            item.name
-            for item in node.body
-            if isinstance(item, ast.FunctionDef) and item.name.startswith("_")
-        )
+    factory_paths = (factory_path, *sorted(codegen_root.glob("_ir_factory_*.py")))
+    for path in factory_paths:
+        source = path.read_text(encoding="utf-8")
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return ()
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef) or node.name not in PRODUCER_IR_FACTORY_CLASS_NAMES:
+                continue
+            methods.update(
+                item.name
+                for item in node.body
+                if isinstance(item, ast.FunctionDef) and item.name.startswith("_")
+            )
     return tuple(sorted(methods))
 
 
