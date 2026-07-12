@@ -9,7 +9,19 @@ from cyc.hir.exception_effects import (
     ExceptionEffectReason,
     ExceptionEffectSummary,
 )
-from cyc.hir.nodes import HirPass
+from cyc.hir.exception_effect_analysis import HirExceptionEffectAnalyzer
+from cyc.hir.nodes import (
+    HirBreak,
+    HirCall,
+    HirExprStmt,
+    HirExpression,
+    HirLiteral,
+    HirNameRef,
+    HirPass,
+    HirReturn,
+    HirTry,
+    HirWhile,
+)
 
 
 class ExceptionEffectSummaryTests(unittest.TestCase):
@@ -73,6 +85,44 @@ class ExceptionEffectSummaryTests(unittest.TestCase):
         self.assertFalse(summary.may_unwind)
         self.assertFalse(summary.thrown_types.includes_unknown)
         self.assertTrue(summary.dynamic_call_boundary)
+
+
+class HirExceptionEffectAnalyzerTests(unittest.TestCase):
+    """验证所有结构规则使用统一组合入口。"""
+
+    def test_nested_try_catches_dynamic_call_but_keeps_return_exit(self) -> None:
+        call = HirCall(HirNameRef("dynamic"), [])
+        statement = HirTry(
+            body=[HirExprStmt(call)],
+            except_clauses=[("Exception", None, [HirReturn(HirLiteral(1))])],
+        )
+
+        summary = HirExceptionEffectAnalyzer().analyze_statement(statement)
+
+        self.assertFalse(summary.may_unwind)
+        self.assertTrue(summary.dynamic_call_boundary)
+        self.assertIn(CatchExitEffect.RETURN, summary.catch_exit_effects)
+
+    def test_loop_consumes_break_from_nested_body(self) -> None:
+        loop = HirWhile(HirLiteral(True, "bool"), [HirBreak()])
+
+        summary = HirExceptionEffectAnalyzer().analyze_statement(loop)
+
+        self.assertFalse(summary.may_unwind)
+        self.assertFalse(summary.catch_exit_effects)
+
+    def test_unknown_expression_subclass_is_rejected(self) -> None:
+        class UnknownExpression(HirExpression):
+            pass
+
+        summary = HirExceptionEffectAnalyzer().analyze_expression(
+            UnknownExpression()
+        )
+
+        self.assertTrue(summary.may_unwind)
+        self.assertEqual(
+            frozenset({"UnknownExpression"}), summary.unknown_node_types
+        )
 
 
 if __name__ == "__main__":
