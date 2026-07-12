@@ -142,7 +142,12 @@ class _FunctionLoweringModuleSurface01:
                 self._declare_external_class_methods_once(decl, mir)
                 continue
             self._lower_class_once(decl, mir)
-        lowered_function_names = {func.name for func in mir.functions}
+        # Step 1: 普通声明在 mir.functions，本地函数在遍历外层函数时先进入
+        # _nested_functions。function-value 补集必须同时看见两者，否则逃逸的
+        # 本地函数会被再次 lowering，并产生同名 ABI 定义。
+        lowered_function_names = {
+            func.name for func in (*mir.functions, *self._nested_functions)
+        }
         for target in self._collect_function_value_targets(hir_module):
             lowered_name = self._lowered_function_name(target)
             if lowered_name in lowered_function_names:
