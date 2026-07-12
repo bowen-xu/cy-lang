@@ -1,0 +1,337 @@
+"""Load command summaries and enforce their stable schemas."""
+
+from __future__ import annotations
+
+import importlib
+import json
+import math
+import statistics
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
+from tools._compiler_gate_policy import *
+from tools._compiler_gate_primitives import primitive_operator_gate_expected_targets
+
+
+_COMPILER_GATE_SCHEMA_VALIDATORS: dict[str, tuple[str, ...]] = {
+    "exception_abi": ("exception_abi",),
+    "fibonacci": ("fibonacci",),
+    "primitive_support": ("primitive_support",),
+    "destructor_policy": ("destructor_policy",),
+    "external_lifecycle": (
+        "external_lifecycle_01",
+        "external_lifecycle_02",
+        "external_lifecycle_03",
+        "external_lifecycle_04",
+        "external_lifecycle_final",
+    ),
+    "callable_storage_abi": ("callable_storage_abi",),
+}
+
+
+def _run_compiler_gate_schema_validator(
+    name: str,
+    summary: dict[str, Any],
+) -> str | None:
+    """Validate one independently reviewable summary-schema section."""
+
+    module = importlib.import_module(f"tools._compiler_gate_schema.{name}")
+    for global_name, value in tuple(globals().items()):
+        if global_name != "validate" and not global_name.startswith("__"):
+            setattr(module, global_name, value)
+    return module.validate(summary)
+
+
+@dataclass
+class GateCommandResult:
+    name: str
+    command: list[str]
+    returncode: int
+    stdout: str
+    stderr: str
+    summary: dict[str, Any] | None
+    error: str | None = None
+
+    @property
+    def passed(self) -> bool:
+        return (
+            self.returncode == 0
+            and self.error is None
+            and _summary_passed(self.name, self.summary)
+        )
+
+
+def _failing_bool_checks(checks: dict[str, Any]) -> list[str]:
+    return sorted(
+        name
+        for name, value in checks.items()
+        if isinstance(value, bool) and value is not True
+    )
+
+
+def _failing_strict_true_checks(checks: dict[str, Any]) -> list[str]:
+    return sorted(name for name, value in checks.items() if value is not True)
+
+
+def _summary_schema_error(name: str, summary: dict[str, Any] | None) -> str | None:
+    if summary is None:
+        return f"{name} summary JSON was not loaded"
+    validators = _COMPILER_GATE_SCHEMA_VALIDATORS.get(name)
+    if validators is not None:
+        for validator in validators:
+            error = _run_compiler_gate_schema_validator(validator, summary)
+            if error is not None:
+                return error
+        return None
+    if not isinstance(summary.get("passed"), bool):
+        return f"{name} summary JSON is missing boolean field: passed"
+    return None
+
+
+def _is_positive_finite_number(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )
+
+
+def _validate_fibonacci_timing_section(value: Any, path: str) -> str | None:
+    if not isinstance(value, dict):
+        return f"fibonacci summary JSON is missing object field: {path}"
+    opt = value.get("opt")
+    if not isinstance(opt, str) or not opt:
+        return f"fibonacci summary JSON is missing optimization label: {path}.opt"
+    samples = value.get("samples")
+    if not isinstance(samples, list) or not samples:
+        return f"fibonacci summary JSON must report non-empty timing samples: {path}.samples"
+    if not all(_is_positive_finite_number(sample) for sample in samples):
+        return f"fibonacci summary JSON timing samples must be positive finite numbers: {path}.samples"
+    best_seconds = value.get("best_seconds")
+    if not _is_positive_finite_number(best_seconds):
+        return f"fibonacci summary JSON must report positive finite best_seconds: {path}.best_seconds"
+    median_seconds = value.get("median_seconds")
+    if not _is_positive_finite_number(median_seconds):
+        return f"fibonacci summary JSON must report positive finite median_seconds: {path}.median_seconds"
+    if not math.isclose(
+        float(best_seconds),
+        min(float(sample) for sample in samples),
+        rel_tol=1e-9,
+        abs_tol=1e-12,
+    ):
+        return f"fibonacci summary JSON best_seconds does not match samples: {path}.best_seconds"
+    expected_median = statistics.median(float(sample) for sample in samples)
+    if not math.isclose(
+        float(median_seconds), expected_median, rel_tol=1e-9, abs_tol=1e-12
+    ):
+        return f"fibonacci summary JSON median_seconds does not match samples: {path}.median_seconds"
+    if float(median_seconds) < float(best_seconds):
+        return f"fibonacci summary JSON median_seconds is less than best_seconds: {path}.median_seconds"
+    return None
+
+
+def _validate_fibonacci_ir_guard(value: Any, path: str) -> str | None:
+    if not isinstance(value, dict):
+        return f"fibonacci summary JSON is missing object field: {path}"
+    opt = value.get("opt")
+    if not isinstance(opt, str) or not opt:
+        return f"fibonacci IR guard is missing optimization label: {path}.opt"
+    if value.get("skipped") is not False:
+        return f"fibonacci IR guard must run and must not be skipped: {path}"
+    if value.get("passed") is not True:
+        return f"fibonacci IR guard did not pass: {path}"
+    checks = value.get("checks")
+    if not isinstance(checks, dict):
+        return f"fibonacci summary JSON is missing object field: {path}.checks"
+    if checks.get("hot_path") is not True:
+        return f"fibonacci hot-path IR check did not pass: {path}"
+    hot_path_checks = checks.get("hot_path_checks")
+    if not isinstance(hot_path_checks, dict):
+        return f"fibonacci summary JSON is missing object field: {path}.checks.hot_path_checks"
+    for field in (
+        "has_clean_signature",
+        "has_no_explicit_exception_state_traffic",
+        "has_no_invoke",
+        "has_no_throw_object_construction",
+        "has_no_inline_primitive_residuals",
+        "has_unsigned_base_case",
+        "has_no_signed_loop_base_case",
+        "has_plain_recursive_call",
+    ):
+        if hot_path_checks.get(field) is not True:
+            return f"fibonacci hot-path IR detailed check did not pass: {path}.{field}"
+    residual_symbols = hot_path_checks.get("inline_primitive_residual_symbols")
+    if not isinstance(residual_symbols, list) or not all(
+        isinstance(symbol, str) for symbol in residual_symbols
+    ):
+        return (
+            f"fibonacci hot-path IR detailed check must report residual symbols: {path}"
+        )
+    if residual_symbols:
+        return f"fibonacci hot-path IR detailed check reports inline primitive residual symbols: {path}"
+    violations = hot_path_checks.get("violations")
+    if not isinstance(violations, list) or not all(
+        isinstance(violation, str) for violation in violations
+    ):
+        return f"fibonacci hot-path IR detailed check must report violations: {path}"
+    if violations:
+        return f"fibonacci hot-path IR detailed check reports violations: {path}"
+    if checks.get("inline_primitive_module") is not True:
+        return f"fibonacci inline primitive module residual check did not pass: {path}"
+    symbol_count = checks.get("inline_primitive_symbol_count")
+    if not isinstance(symbol_count, int) or symbol_count <= 0:
+        return f"fibonacci inline primitive module residual check must report a positive symbol count: {path}"
+    dynamic_check_failures = _failing_bool_checks(checks)
+    if dynamic_check_failures:
+        return f"fibonacci IR guard dynamic check did not pass: {path}." + ", ".join(
+            dynamic_check_failures
+        )
+    dynamic_hot_path_failures = _failing_bool_checks(hot_path_checks)
+    if dynamic_hot_path_failures:
+        return f"fibonacci hot-path IR dynamic check did not pass: {path}." + ", ".join(
+            dynamic_hot_path_failures
+        )
+    return None
+
+
+def _validate_fibonacci_o0_inline_body_guard(value: Any, path: str) -> str | None:
+    if not isinstance(value, dict):
+        return f"fibonacci summary JSON is missing object field: {path}"
+    if value.get("skipped") is not False:
+        return (
+            f"fibonacci O0 inline body guard must run and must not be skipped: {path}"
+        )
+    if value.get("passed") is not True:
+        return f"fibonacci O0 inline body guard did not pass: {path}"
+    checks = value.get("checks")
+    if not isinstance(checks, dict):
+        return f"fibonacci summary JSON is missing object field: {path}.checks"
+    if checks.get("inline_body_module") is not True:
+        return f"fibonacci O0 inline body module check did not pass: {path}"
+    if checks.get("used_inline_primitive_no_invoke") is not True:
+        return (
+            f"fibonacci O0 inline primitive calls must report no invoke edges: {path}"
+        )
+    if checks.get("used_inline_primitive_required_attrs") is not True:
+        return f"fibonacci O0 inline primitive definitions must report required attrs: {path}"
+    registry_count = checks.get("inline_primitive_symbol_count")
+    if not isinstance(registry_count, int) or registry_count <= 0:
+        return f"fibonacci O0 inline body guard must report a positive registry symbol count: {path}"
+    used_count = checks.get("used_inline_primitive_symbol_count")
+    if not isinstance(used_count, int) or used_count <= 0:
+        return f"fibonacci O0 inline body guard must report a positive used symbol count: {path}"
+    if used_count > registry_count:
+        return f"fibonacci O0 inline body guard used symbol count exceeds registry symbol count: {path}"
+    used_symbols = checks.get("used_inline_primitive_symbols")
+    if not isinstance(used_symbols, list) or not all(
+        isinstance(symbol, str) for symbol in used_symbols
+    ):
+        return f"fibonacci O0 inline body guard must report used symbol names: {path}"
+    if len(used_symbols) != used_count:
+        return f"fibonacci O0 inline body guard used symbol count does not match names: {path}"
+    if used_symbols != sorted(set(used_symbols)):
+        return f"fibonacci O0 inline body guard used symbol names must be sorted and unique: {path}"
+    dynamic_check_failures = _failing_bool_checks(checks)
+    if dynamic_check_failures:
+        return (
+            f"fibonacci O0 inline body dynamic check did not pass: {path}."
+            + ", ".join(dynamic_check_failures)
+        )
+    return None
+
+
+def _summary_passed(name: str, summary: dict[str, Any] | None) -> bool:
+    if _summary_schema_error(name, summary) is not None or summary is None:
+        return False
+    if name == "fibonacci":
+        return bool(summary["ratio"]["passed"])
+    return bool(summary["passed"])
+
+
+def _read_summary(path: Path) -> tuple[dict[str, Any] | None, str | None]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")), None
+    except FileNotFoundError:
+        return None, f"summary JSON was not written: {path}"
+    except json.JSONDecodeError as exc:
+        return None, f"summary JSON is invalid: {path}: {exc}"
+
+
+def _run_command(
+    name: str, command: list[str], summary_path: Path, *, cwd: Path
+) -> GateCommandResult:
+    result = subprocess.run(
+        command,
+        cwd=cwd,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    summary, error = _read_summary(summary_path)
+    if error is None:
+        error = _summary_schema_error(name, summary)
+    return GateCommandResult(
+        name=name,
+        command=command,
+        returncode=result.returncode,
+        stdout=result.stdout,
+        stderr=result.stderr,
+        summary=summary,
+        error=error,
+    )
+
+
+def build_exception_audit_command(
+    *, root: Path, summary_path: Path, cy_globs: list[str]
+) -> list[str]:
+    command = [
+        sys.executable,
+        str(root / "tools" / "audit_exception_abi_residuals.py"),
+    ]
+    for pattern in cy_globs:
+        command.extend(["--cy-glob", pattern])
+    command.extend(
+        [
+            "--keep-going",
+            "--summary-only",
+            "--enforce-source-budget",
+            "--summary-json",
+            str(summary_path),
+        ]
+    )
+    return command
+
+
+def build_fibonacci_command(
+    *,
+    root: Path,
+    summary_path: Path,
+    runs: int,
+    cy_opt: str,
+    ir_guard_opt: str,
+    extra_ir_guard_opts: list[str],
+    max_ratio: float | None,
+    cpp_exe: Path | None = None,
+) -> list[str]:
+    command = [
+        sys.executable,
+        str(root / "tools" / "compare_fibonacci_perf.py"),
+        "--runs",
+        str(runs),
+        f"--cy-opt={cy_opt}",
+        f"--ir-guard-opt={ir_guard_opt}",
+        "--summary-json",
+        str(summary_path),
+    ]
+    for opt in extra_ir_guard_opts:
+        command.append(f"--extra-ir-guard-opt={opt}")
+    if max_ratio is not None:
+        command.extend(["--max-ratio", str(max_ratio)])
+    if cpp_exe is not None:
+        command.extend(["--cpp-exe", str(cpp_exe)])
+    return command

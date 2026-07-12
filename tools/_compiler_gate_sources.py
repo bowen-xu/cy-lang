@@ -1,0 +1,36 @@
+"""Read compiler gate source families after implementation decomposition."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def read_gate_source(root: Path, relative_path: str) -> str:
+    """读取 gate 权威源码，并聚合已模块化的实现家族。"""
+
+    source_path = root / relative_path
+    fragment_patterns = {
+        "cyc/mir/functions.py": "_function_lowering_*.py",
+        "cyc/mir/exceptions.py": "_exception_lowering_*.py",
+        "cyc/hir/semantic_analysis/call_expressions.py": "_call_expression_inference_*.py",
+        "cyc/mir/expression_constructors.py": "_constructor_expression_lowering_*.py",
+        "cyc/codegen/calls.py": "_call_codegen_*.py",
+        "cyc/mir/expr_utils.py": "_expression_helper_*.py",
+        "cyc/codegen/vref_tables.py": "_vref_table_codegen_*.py",
+        "cyc/codegen/container_list.py": "_list_container_codegen_*.py",
+        "cyc/mir/variants.py": "_variant_lowering_*.py",
+        "cyc/codegen/container_cleanup.py": "_container_cleanup_codegen_*.py",
+        "cyc/codegen/variant.py": "_variant_codegen_*.py",
+        "cyc/codegen/container_utils.py": "_container_runtime_*.py",
+        "cyc/mir/expressions.py": "_expression_lowering_*.py",
+        "cyc/codegen/types.py": "_llvm_type_codegen_*.py",
+        "cyc/mir/cleanup.py": "_cleanup_lowering_*.py",
+        "cyc/codegen/vref_wrappers.py": "_vref_wrapper_codegen_*.py",
+        "cyc/mir/call_attr.py": "_attribute_call_lowering_*.py",
+        "cyc/codegen/memory.py": "_memory_codegen_*.py",
+    }
+    pattern = fragment_patterns.get(relative_path)
+    fragments = tuple(sorted(source_path.parent.glob(pattern))) if pattern else ()
+    return "\n".join(
+        path.read_text(encoding="utf-8") for path in (source_path, *fragments)
+    )

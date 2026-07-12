@@ -1,0 +1,108 @@
+"""Command-line interface for the compiler/runtime optimization gate."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--cy-opt", default="-O3")
+    parser.add_argument("--ir-guard-opt", default="-O3")
+    parser.add_argument(
+        "--extra-ir-guard-opt",
+        action="append",
+        default=None,
+        help="Additional optimization level for the Fibonacci IR guard. Defaults to -O1 and -O2.",
+    )
+    parser.add_argument("--max-ratio", type=float, default=1.25)
+    parser.add_argument(
+        "--cpp-exe",
+        type=Path,
+        default=None,
+        help=(
+            "Optional prebuilt C++ fibonacci baseline executable passed through "
+            "to compare_fibonacci_perf.py."
+        ),
+    )
+    parser.add_argument(
+        "--cy-glob",
+        action="append",
+        default=None,
+        help="Cy source glob for the exception ABI audit. Defaults to the repository sample set.",
+    )
+    parser.add_argument(
+        "--summary-json",
+        type=Path,
+        default=None,
+        help="Write a combined machine-readable gate summary to this JSON file.",
+    )
+    args = parser.parse_args()
+
+    if args.runs <= 0:
+        raise SystemExit("--runs must be positive")
+    if args.max_ratio is not None and args.max_ratio <= 0:
+        raise SystemExit("--max-ratio must be positive")
+
+    root = args.root.resolve()
+    summary = run_gate(
+        root=root,
+        runs=args.runs,
+        cy_opt=args.cy_opt,
+        ir_guard_opt=args.ir_guard_opt,
+        extra_ir_guard_opts=args.extra_ir_guard_opt
+        or list(DEFAULT_EXTRA_IR_GUARD_OPTS),
+        max_ratio=args.max_ratio,
+        cy_globs=args.cy_glob or list(DEFAULT_CY_GLOBS),
+        cpp_exe=args.cpp_exe,
+    )
+    if args.summary_json is not None:
+        args.summary_json.parent.mkdir(parents=True, exist_ok=True)
+        args.summary_json.write_text(
+            json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+
+    exception_totals = (
+        (summary.get("exception_abi") or {}).get("cy_sources", {}).get("totals", {})
+    )
+    fibonacci_ratio = (
+        (summary.get("fibonacci") or {}).get("ratio", {}).get("cy_best_over_cpp_best")
+    )
+    print(
+        f"Compiler/runtime optimization gate: {'passed' if summary['passed'] else 'failed'}"
+    )
+    if exception_totals:
+        print(
+            "Exception ABI audit: "
+            f"files={exception_totals.get('files')}, "
+            f"explicit_files={exception_totals.get('explicit_files')}, "
+            f"marker_files={exception_totals.get('marker_files')}, "
+            f"error_files={exception_totals.get('error_files')}, "
+            f"legacy_callable_targets={exception_totals.get('legacy_callable_storage_targets')}"
+        )
+    if isinstance(fibonacci_ratio, (int, float)):
+        print(f"Fibonacci Cy/C++ best ratio: {fibonacci_ratio:.3f}x")
+    primitive_support = summary.get("primitive_support") or {}
+    primitive_count = primitive_support.get("inline_primitive_symbol_count")
+    if isinstance(primitive_count, int):
+        print(f"Inline primitive registry: symbols={primitive_count}")
+    external_lifecycle = summary.get("external_lifecycle") or {}
+    if "passed" in external_lifecycle:
+        print(
+            f"External lifecycle cleanup: {'passed' if external_lifecycle.get('passed') else 'failed'}"
+        )
+    for name, command in summary["commands"].items():
+        if not command["passed"]:
+            print(
+                f"{name} failed with returncode={command['returncode']}",
+                file=sys.stderr,
+            )
+            if command["error"]:
+                print(command["error"], file=sys.stderr)
+            if command["stderr"]:
+                print(command["stderr"].rstrip(), file=sys.stderr)
+    return 0 if summary["passed"] else 1

@@ -1,0 +1,228 @@
+"""Combine child gate reports into the release-readiness summary."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from tools._compiler_gate_blockers import _remaining_track_evidence
+from tools._compiler_gate_policy import *
+from tools._compiler_gate_schema_runtime import (
+    GateCommandResult,
+    _summary_schema_error,
+    _validate_fibonacci_ir_guard,
+    _validate_fibonacci_o0_inline_body_guard,
+)
+
+
+def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, Any]:
+    result_names = {result.name for result in results}
+    missing_commands = [
+        name for name in REQUIRED_GATE_COMMANDS if name not in result_names
+    ]
+    seen_names: set[str] = set()
+    duplicate_commands: list[str] = []
+    for result in results:
+        if result.name in seen_names and result.name not in duplicate_commands:
+            duplicate_commands.append(result.name)
+        seen_names.add(result.name)
+    result_by_name = {result.name: result for result in results}
+    schema_errors = {
+        result.name: _summary_schema_error(result.name, result.summary)
+        for result in results
+    }
+    command_passed = {
+        result.name: result.passed and schema_errors[result.name] is None
+        for result in results
+    }
+    passed = (
+        not missing_commands and not duplicate_commands and all(command_passed.values())
+    )
+    exception_summary = (
+        result_by_name.get("exception_abi").summary
+        if "exception_abi" in result_by_name
+        else None
+    )
+    fibonacci_summary = (
+        result_by_name.get("fibonacci").summary
+        if "fibonacci" in result_by_name
+        else None
+    )
+    primitive_summary = (
+        result_by_name.get("primitive_support").summary
+        if "primitive_support" in result_by_name
+        else None
+    )
+    destructor_summary = (
+        result_by_name.get("destructor_policy").summary
+        if "destructor_policy" in result_by_name
+        else None
+    )
+    external_lifecycle_summary = (
+        result_by_name.get("external_lifecycle").summary
+        if "external_lifecycle" in result_by_name
+        else None
+    )
+    callable_storage_summary = (
+        result_by_name.get("callable_storage_abi").summary
+        if "callable_storage_abi" in result_by_name
+        else None
+    )
+    compiler_source = (exception_summary or {}).get("compiler_source") or {}
+    legacy_api_usage = (exception_summary or {}).get(
+        "legacy_exception_abi_api_usage"
+    ) or {}
+    cy_totals = ((exception_summary or {}).get("cy_sources") or {}).get("totals") or {}
+    source_budget_violations = (exception_summary or {}).get(
+        "source_residual_budget_violations"
+    )
+    fibonacci_ratio = (fibonacci_summary or {}).get("ratio") or {}
+    fibonacci_guards = (fibonacci_summary or {}).get("guards") or {}
+    exception_compiler_source_clean = (
+        command_passed.get("exception_abi", False)
+        and compiler_source.get("total") == 0
+        and not compiler_source.get("by_category")
+        and not compiler_source.get("uncategorized")
+    )
+    exception_legacy_api_clean = (
+        command_passed.get("exception_abi", False)
+        and legacy_api_usage.get("total") == 0
+        and not legacy_api_usage.get("by_api")
+        and not legacy_api_usage.get("violations")
+    )
+    exception_source_budget_clean = (
+        command_passed.get("exception_abi", False)
+        and isinstance(source_budget_violations, list)
+        and not source_budget_violations
+    )
+    exception_cy_sources_clean = (
+        command_passed.get("exception_abi", False)
+        and bool(exception_summary)
+        and cy_totals.get("explicit_files") == 0
+        and cy_totals.get("marker_files") == 0
+        and cy_totals.get("error_files") == 0
+        and cy_totals.get("legacy_shim_disabled_functions") == 0
+        and cy_totals.get("legacy_callable_storage_targets") == 0
+    )
+    fibonacci_optimized_ir_guard_passed = (
+        bool(fibonacci_summary)
+        and _validate_fibonacci_ir_guard(fibonacci_guards.get("ir"), "guards.ir")
+        is None
+    )
+    fibonacci_o0_inline_body_guard_passed = (
+        bool(fibonacci_summary)
+        and _validate_fibonacci_o0_inline_body_guard(
+            fibonacci_guards.get("ir_o0"), "guards.ir_o0"
+        )
+        is None
+    )
+    fibonacci_extra_ir_guards = (
+        fibonacci_guards.get("ir_extra") if isinstance(fibonacci_guards, dict) else None
+    )
+    fibonacci_extra_ir_guards_passed = (
+        bool(fibonacci_summary)
+        and isinstance(fibonacci_extra_ir_guards, list)
+        and all(
+            _validate_fibonacci_ir_guard(guard, "guards.ir_extra") is None
+            for guard in fibonacci_extra_ir_guards
+        )
+    )
+    mainline_evidence = {
+        "required_commands_present": not missing_commands,
+        "no_duplicate_commands": not duplicate_commands,
+        "exception_audit_clean": (
+            exception_compiler_source_clean
+            and exception_legacy_api_clean
+            and exception_source_budget_clean
+            and exception_cy_sources_clean
+        ),
+        "exception_compiler_source_clean": exception_compiler_source_clean,
+        "exception_legacy_api_clean": exception_legacy_api_clean,
+        "exception_source_budget_clean": exception_source_budget_clean,
+        "exception_cy_sources_clean": exception_cy_sources_clean,
+        "fibonacci_ratio_passed": command_passed.get("fibonacci", False)
+        and fibonacci_ratio.get("passed") is True,
+        "fibonacci_ir_guards_passed": (
+            command_passed.get("fibonacci", False)
+            and fibonacci_optimized_ir_guard_passed
+            and fibonacci_o0_inline_body_guard_passed
+            and fibonacci_extra_ir_guards_passed
+        ),
+        "fibonacci_optimized_ir_guard_passed": fibonacci_optimized_ir_guard_passed,
+        "fibonacci_o0_inline_body_guard_passed": fibonacci_o0_inline_body_guard_passed,
+        "fibonacci_extra_ir_guards_passed": fibonacci_extra_ir_guards_passed,
+        "primitive_support_passed": command_passed.get("primitive_support", False),
+        "destructor_policy_passed": command_passed.get("destructor_policy", False),
+        "callable_storage_abi_passed": command_passed.get(
+            "callable_storage_abi", False
+        ),
+    }
+    if "external_lifecycle" in result_by_name:
+        mainline_evidence["external_lifecycle_passed"] = command_passed.get(
+            "external_lifecycle", False
+        )
+    remaining_track_evidence = _remaining_track_evidence(
+        command_passed=command_passed,
+        exception_summary=exception_summary,
+        result_by_name=result_by_name,
+    )
+    remaining_tracks_fully_guarded = all(
+        item.get("stage_evidence_passed") is True
+        and item.get("open_completion_blocker_count") == 0
+        for item in remaining_track_evidence
+    )
+    full_goal_complete = (
+        passed
+        and "external_lifecycle" in result_by_name
+        and remaining_tracks_fully_guarded
+    )
+    if full_goal_complete:
+        for item in remaining_track_evidence:
+            item["full_track_complete"] = True
+    full_goal_requirements = (
+        [] if full_goal_complete else list(UNPROVEN_FULL_GOAL_REQUIREMENTS)
+    )
+    completion_reason = (
+        "The compiler/runtime optimization goal is covered by the current audited gate: all required "
+        "commands passed, Fibonacci performance/IR guards passed, primitive inline support passed, "
+        "and every tracked zero-cost exception / dynamic storage / payload / destructor / external "
+        "lifecycle completion blocker is stage-closed by machine-readable evidence."
+        if full_goal_complete
+        else (
+            "This gate proves the current audited mainline sample set, Fibonacci performance/IR guards, "
+            "and inline primitive support boundaries. It does not prove the full zero-cost exception ABI migration."
+        )
+    )
+    return {
+        "passed": passed,
+        "completion_assessment": {
+            "gate_scope": "compiler/runtime mainline regression gate",
+            "full_goal_complete": full_goal_complete,
+            "mainline_regression_gate_passed": passed,
+            "mainline_evidence": mainline_evidence,
+            "mainline_status": MAINLINE_COMPLETION_STATEMENT,
+            "remaining_mainline_tracks": list(REMAINING_MAINLINE_TRACKS),
+            "remaining_track_evidence": remaining_track_evidence,
+            "remaining_work_bands": list(REMAINING_WORK_BANDS),
+            "reason": completion_reason,
+            "unproven_full_goal_requirements": full_goal_requirements,
+        },
+        "missing_commands": missing_commands,
+        "duplicate_commands": duplicate_commands,
+        "commands": {
+            result.name: {
+                "argv": result.command,
+                "returncode": result.returncode,
+                "passed": command_passed[result.name],
+                "error": result.error or schema_errors[result.name],
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+            }
+            for result in results
+        },
+        "exception_abi": exception_summary,
+        "primitive_support": primitive_summary,
+        "destructor_policy": destructor_summary,
+        "external_lifecycle": external_lifecycle_summary,
+        "callable_storage_abi": callable_storage_summary,
+        "fibonacci": fibonacci_summary,
+    }
