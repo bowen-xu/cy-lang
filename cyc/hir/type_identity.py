@@ -35,7 +35,9 @@ from cyc.hir.nodes import (
 __all__: list[str] = [
     "CanonicalTypeKey",
     "semantic_type_key",
+    "semantic_types_equal",
     "storage_abi_type_key",
+    "storage_abi_types_equal",
 ]
 
 
@@ -82,6 +84,22 @@ def storage_abi_type_key(typ: HirType) -> CanonicalTypeKey:
     """构造用于 storage layout/helper identity 的 canonical key。"""
 
     return _type_key(typ, storage_abi=True)
+
+
+def semantic_types_equal(left: HirType | None, right: HirType | None) -> bool:
+    """按语言层 identity 比较两个可空 HIR 类型。"""
+
+    if left is None or right is None:
+        return left is right
+    return semantic_type_key(left) == semantic_type_key(right)
+
+
+def storage_abi_types_equal(left: HirType | None, right: HirType | None) -> bool:
+    """按 storage ABI identity 比较两个可空 HIR 类型。"""
+
+    if left is None or right is None:
+        return left is right
+    return storage_abi_type_key(left) == storage_abi_type_key(right)
 
 
 def _type_key(typ: HirType, *, storage_abi: bool) -> CanonicalTypeKey:

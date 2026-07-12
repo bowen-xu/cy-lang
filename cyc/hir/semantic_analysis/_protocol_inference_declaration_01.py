@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.semantic_analysis.protocol import (
     HirAssociatedTypeDecl,
     HirAssociatedTypeRef,
@@ -181,7 +182,10 @@ class _ProtocolInferenceDeclaration01:
             return incoming
         if incoming_default is None:
             return existing
-        if repr(self._resolve_type(existing_default)) != repr(self._resolve_type(incoming_default)):
+        if not semantic_types_equal(
+            self._resolve_type(existing_default),
+            self._resolve_type(incoming_default),
+        ):
             conflict = HirAssociatedTypeDecl(name=existing.name)
             conflict._default_conflict = True
             return conflict

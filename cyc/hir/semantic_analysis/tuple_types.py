@@ -9,6 +9,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import semantic_types_equal
 
 
 class TupleTypeSupportMixin:
@@ -21,7 +22,7 @@ class TupleTypeSupportMixin:
             return None
         element_type = self._resolve_type(typ.elements[0])
         for other_type in typ.elements[1:]:
-            if repr(element_type) != repr(self._resolve_type(other_type)):
+            if not semantic_types_equal(element_type, self._resolve_type(other_type)):
                 return None
         return element_type
 

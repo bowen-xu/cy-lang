@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.semantic_analysis.flow import (
     ConstEvalError,
     HirBinOp,
@@ -169,7 +170,10 @@ class _FlowInferenceReachability:
             if len(subject_type.elements) != len(target_type.elements):
                 return False
             return all(
-                repr(self._resolve_type(subject_elem)) == repr(self._resolve_type(target_elem))
+                semantic_types_equal(
+                    self._resolve_type(subject_elem),
+                    self._resolve_type(target_elem),
+                )
                 for subject_elem, target_elem in zip(subject_type.elements, target_type.elements)
             )
         if isinstance(subject_type, HirPrimitiveType) and isinstance(target_type, HirPrimitiveType):

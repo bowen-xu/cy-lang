@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_type_key, semantic_types_equal
 from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirBinOp,
     HirCall,
@@ -96,9 +97,9 @@ class _StatementNameResolutionVariantUnion01:
         ]
         if not explicit_annotations:
             return None
-        annotation_key = repr(explicit_annotations[0])
+        annotation_key = semantic_type_key(explicit_annotations[0])
         for annotation in explicit_annotations[1:]:
-            if repr(annotation) != annotation_key:
+            if semantic_type_key(annotation) != annotation_key:
                 return None
         for writes in per_branch:
             if len(writes[name]) != 1:
@@ -277,7 +278,11 @@ class _StatementNameResolutionVariantUnion01:
         if isinstance(expr, HirTernary):
             true_type = self._static_variant_union_member_type(expr.true_val)
             false_type = self._static_variant_union_member_type(expr.false_val)
-            if true_type is not None and false_type is not None and repr(true_type) == repr(false_type):
+            if (
+                true_type is not None
+                and false_type is not None
+                and semantic_types_equal(true_type, false_type)
+            ):
                 return true_type
             return None
         if isinstance(expr, HirCall):

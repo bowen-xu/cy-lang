@@ -33,7 +33,9 @@ from cyc.hir.nodes import (
 from cyc.hir.type_identity import (
     CanonicalTypeKey,
     semantic_type_key,
+    semantic_types_equal,
     storage_abi_type_key,
+    storage_abi_types_equal,
 )
 
 
@@ -75,6 +77,8 @@ class HirTypeIdentityTests(unittest.TestCase):
             storage_abi_type_key(HirIListType(I64)),
             storage_abi_type_key(HirListType(I64)),
         )
+        self.assertFalse(semantic_types_equal(HirConstType(I64), I64))
+        self.assertTrue(storage_abi_types_equal(HirConstType(I64), I64))
 
     def test_protocol_bindings_are_order_independent(self) -> None:
         left = HirConstrainedProtocolType("Iterator", {"Item": I64, "Flag": BOOL})

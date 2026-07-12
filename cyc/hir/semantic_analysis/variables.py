@@ -32,6 +32,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.typed_direct_init import build_typed_direct_init, direct_init_args_from_call
 
 
@@ -93,7 +94,7 @@ class VariableInferenceMixin:
         decl_type = None
         if decl.type_annotation:
             decl_type = self._storage_type_context(decl.type_annotation)
-            if repr(decl_type) != repr(decl.type_annotation):
+            if not semantic_types_equal(decl_type, decl.type_annotation):
                 decl.type_annotation = decl_type
             decl.initializer = self._rewrite_type_alias_direct_initializer(decl, decl_type)
         if decl_type and isinstance(decl.initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
@@ -298,7 +299,7 @@ class VariableInferenceMixin:
         else:
             return init
         resolved_alias_type = self._storage_type_context(alias_type)
-        if repr(resolved_alias_type) != repr(decl_type):
+        if not semantic_types_equal(resolved_alias_type, decl_type):
             return init
         direct_init_type = declared_alias_type if isinstance(declared_alias_type, HirGenericClassType) else decl_type
         try:

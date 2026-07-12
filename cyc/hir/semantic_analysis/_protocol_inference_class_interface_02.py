@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.semantic_analysis.protocol import (
     HirConstrainedProtocolType,
     HirFunction,
@@ -44,7 +45,10 @@ class _ProtocolInferenceClassInterface02:
             actual = actual_bindings.get(name)
             if actual is None:
                 return False
-            if repr(self._resolve_type(actual)) != repr(self._resolve_type(required)):
+            if not semantic_types_equal(
+                self._resolve_type(actual),
+                self._resolve_type(required),
+            ):
                 return False
         return True
 

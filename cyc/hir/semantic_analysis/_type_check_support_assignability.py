@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.semantic_analysis.type_checks import (
     HirArrayType,
     HirConstType,
@@ -43,7 +44,10 @@ class _TypeCheckSupportAssignability:
                 if len(declared.members) != len(inferred.members):
                     raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
                 for declared_member, inferred_member in zip(declared.members, inferred.members):
-                    if repr(self._resolve_type(declared_member)) != repr(self._resolve_type(inferred_member)):
+                    if not semantic_types_equal(
+                        self._resolve_type(declared_member),
+                        self._resolve_type(inferred_member),
+                    ):
                         raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
                 return
             if self._select_variant_member(declared, inferred) is not None:
@@ -69,7 +73,10 @@ class _TypeCheckSupportAssignability:
             return
         if isinstance(declared, HirTypeObjectType):
             if isinstance(inferred, HirTypeObjectType):
-                if repr(self._resolve_type(declared.inner)) == repr(self._resolve_type(inferred.inner)):
+                if semantic_types_equal(
+                    self._resolve_type(declared.inner),
+                    self._resolve_type(inferred.inner),
+                ):
                     return
                 if self._type_object_static_interface_assignable(declared.inner, inferred.inner):
                     return
@@ -93,7 +100,10 @@ class _TypeCheckSupportAssignability:
             return
         if isinstance(declared, HirVrefType):
             if isinstance(inferred, HirVrefType):
-                if repr(self._resolve_type(declared.inner)) == repr(self._resolve_type(inferred.inner)):
+                if semantic_types_equal(
+                    self._resolve_type(declared.inner),
+                    self._resolve_type(inferred.inner),
+                ):
                     return
                 self._check_assignable(declared.inner, inferred.inner)
                 return
@@ -181,7 +191,10 @@ class _TypeCheckSupportAssignability:
             if declared.name == inferred.name or self._is_subclass(inferred.name, declared.name):
                 return
             raise self._type_error_cls(f"Cannot assign {inferred.name} to {declared.name}")
-        if repr(self._resolve_type(declared)) == repr(self._resolve_type(inferred)):
+        if semantic_types_equal(
+            self._resolve_type(declared),
+            self._resolve_type(inferred),
+        ):
             return
         if isinstance(declared, HirTupleType) and isinstance(inferred, HirTupleType):
             if len(declared.elements) != len(inferred.elements):

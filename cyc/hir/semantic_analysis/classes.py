@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     HirTypeAlias,
     HirVarDecl,
 )
+from cyc.hir.type_identity import semantic_types_equal
 
 
 class ClassInferenceMixin:
@@ -76,7 +77,10 @@ class ClassInferenceMixin:
         for base_cls in base_classes:
             for name, typ in (getattr(base_cls, "_associated_type_bindings", {}) or {}).items():
                 previous = associated_types.get(name)
-                if previous is not None and repr(self._resolve_type(previous)) != repr(self._resolve_type(typ)):
+                if previous is not None and not semantic_types_equal(
+                    self._resolve_type(previous),
+                    self._resolve_type(typ),
+                ):
                     if name not in local_concrete_associated_types:
                         raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts between base classes")
                     base_default_conflicts.add(name)
@@ -99,7 +103,10 @@ class ClassInferenceMixin:
                     raise self._type_error_cls(f"class {base_cls.name} has no associated type {name}")
                 resolved = self._resolve_type(typ)
                 previous = associated_types.get(name)
-                if previous is not None and repr(self._resolve_type(previous)) != repr(resolved):
+                if previous is not None and not semantic_types_equal(
+                    self._resolve_type(previous),
+                    resolved,
+                ):
                     raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts with inherited binding")
                 associated_types[name] = resolved
         local_associated_types: set[str] = set()
@@ -118,7 +125,7 @@ class ClassInferenceMixin:
             if (
                 previous is not None
                 and member.name not in base_default_conflicts
-                and repr(self._resolve_type(previous)) != repr(resolved)
+                and not semantic_types_equal(self._resolve_type(previous), resolved)
             ):
                 raise self._type_error_cls(f"class {cls.name} associated type {member.name} conflicts with inherited binding")
             associated_types[member.name] = resolved

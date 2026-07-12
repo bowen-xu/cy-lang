@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Callable
 
 from .candidate_outcomes import CandidateMismatch
+from .type_identity import semantic_types_equal
 
 from .nodes import (
     HirFunction,
@@ -225,7 +226,10 @@ def _bind_generic_type(
 ) -> bool:
     resolved_arg = resolve_type(arg_type)
     previous = generic_bindings.get(name)
-    if previous is not None and repr(resolve_type(previous)) != repr(resolved_arg):
+    if previous is not None and not semantic_types_equal(
+        resolve_type(previous),
+        resolved_arg,
+    ):
         return False
 
     generic = generic_params[name]
