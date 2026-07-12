@@ -1,0 +1,324 @@
+"""Protocol inference 的 runtime_protocol 职责分片 1。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.hir.semantic_analysis.protocol import (
+    HirAssociatedTypeDecl,
+    HirConstrainedProtocolType,
+    HirFunction,
+    HirProtocol,
+    HirProtocolMethod,
+    HirType,
+    HirUnresolvedType,
+    HirVrefExpr,
+    HirVrefType,
+    copy,
+)
+
+class _ProtocolInferenceRuntimeProtocol01:
+    """封装 runtime_protocol 相关的协议推导规则。"""
+
+    def _cache_protocol_runtime_classes(self) -> None:
+        for protocol in getattr(self, "_protocols", {}).values():
+            protocol_type = HirUnresolvedType(name=protocol.name)
+            protocol._runtime_class_names = [
+                class_name
+                for class_name in sorted(getattr(self, "_classes", {}))
+                if self._class_satisfies_protocol_runtime(HirUnresolvedType(name=class_name), protocol_type)
+            ]
+            runtime_class_names_by_key = {}
+            protocol_types_by_key = getattr(protocol, "_vref_protocol_types_by_key", {})
+            for key, keyed_protocol_type in sorted(protocol_types_by_key.items()):
+                runtime_class_names_by_key[key] = [
+                    class_name
+                    for class_name in sorted(getattr(self, "_classes", {}))
+                    if self._class_satisfies_protocol_runtime(HirUnresolvedType(name=class_name), keyed_protocol_type)
+                ]
+            protocol._runtime_class_names_by_key = runtime_class_names_by_key
+        self._cache_class_interface_runtime_classes()
+
+    def _cache_class_interface_runtime_classes(self) -> None:
+        for cls in getattr(self, "_classes", {}).values():
+            class_type = HirUnresolvedType(name=cls.name)
+            result = [
+                class_name
+                for class_name in sorted(getattr(self, "_classes", {}))
+                if self._class_satisfies_class_interface(HirUnresolvedType(name=class_name), class_type)
+            ]
+            cls._runtime_class_names = result
+            runtime_class_names_by_key = {}
+            interface_types_by_key = getattr(cls, "_vref_interface_types_by_key", {})
+            for key, interface_type in sorted(interface_types_by_key.items()):
+                runtime_class_names_by_key[key] = [
+                    class_name
+                    for class_name in sorted(getattr(self, "_classes", {}))
+                    if self._class_satisfies_class_interface(HirUnresolvedType(name=class_name), interface_type)
+                ]
+            cls._runtime_class_names_by_key = runtime_class_names_by_key
+
+    def _is_protocol_type(self, typ: HirType) -> bool:
+        return self._protocol_type_name(typ) in getattr(self, "_protocols", {})
+
+    def _protocol_type_name(self, typ: HirType | None) -> str | None:
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name
+        if isinstance(typ, HirConstrainedProtocolType):
+            return typ.name
+        typ = self._resolve_type(typ)
+        if isinstance(typ, HirUnresolvedType):
+            return typ.name
+        if isinstance(typ, HirConstrainedProtocolType):
+            return typ.name
+        return None
+
+    def _protocol_runtime_key(self, protocol_type: HirType) -> str:
+        if not isinstance(protocol_type, HirConstrainedProtocolType):
+            protocol_type = self._resolve_type(protocol_type)
+        if not isinstance(protocol_type, HirConstrainedProtocolType):
+            return getattr(protocol_type, "name", repr(protocol_type))
+        parts = [
+            f"{name}_{self._protocol_type_key(typ)}"
+            for name, typ in sorted(protocol_type.associated_types.items())
+        ]
+        return protocol_type.name + "__" + "__".join(parts)
+
+    def _protocol_type_key(self, typ: HirType) -> str:
+        text = repr(self._resolve_type(typ))
+        for old, new in (("[", "_"), ("]", "_"), (", ", "_"), (" ", ""), ("=", "_"), ("|", "_or_"), (".", "_")):
+            text = text.replace(old, new)
+        return text
+
+    def _protocol_runtime_bindings(self, protocol_type: HirType) -> dict[str, HirType]:
+        protocol_name = self._protocol_type_name(protocol_type)
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
+        if protocol is None:
+            return {}
+        self._infer_protocol(protocol)
+        bindings = self._protocol_associated_type_defaults(protocol)
+        if not isinstance(protocol_type, HirConstrainedProtocolType):
+            protocol_type = self._resolve_type(protocol_type)
+        if isinstance(protocol_type, HirConstrainedProtocolType):
+            allowed = {decl.name for decl in self._protocol_all_associated_types(protocol)}
+            for name, typ in protocol_type.associated_types.items():
+                if name not in allowed:
+                    raise self._type_error_cls(f"protocol {protocol.name} has no associated type {name}")
+                bindings[name] = self._resolve_type(typ)
+        return bindings
+
+    def _protocol_explicit_bindings(self, protocol_type: HirType) -> dict[str, HirType]:
+        protocol_name = self._protocol_type_name(protocol_type)
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
+        if protocol is None:
+            return {}
+        if not isinstance(protocol_type, HirConstrainedProtocolType):
+            protocol_type = self._resolve_type(protocol_type)
+        if not isinstance(protocol_type, HirConstrainedProtocolType):
+            return {}
+        self._infer_protocol(protocol)
+        allowed = {decl.name for decl in self._protocol_all_associated_types(protocol)}
+        bindings: dict[str, HirType] = {}
+        for name, typ in protocol_type.associated_types.items():
+            if name not in allowed:
+                raise self._type_error_cls(f"protocol {protocol.name} has no associated type {name}")
+            bindings[name] = self._resolve_type(typ)
+        return bindings
+
+    def _protocol_storage_type(self, typ: HirType) -> HirType:
+        typ = self._resolve_type(typ)
+        if self._is_protocol_type(typ):
+            self._ensure_protocol_can_be_runtime_vref(typ)
+            return HirVrefType(inner=typ)
+        return typ
+
+    def _coerce_protocol_value(self, expected_type: HirType, expr):
+        expected_type = self._resolve_type(expected_type)
+        if not self._is_protocol_type(expected_type):
+            return expr
+        self._ensure_protocol_can_be_runtime_vref(expected_type)
+        if isinstance(self._resolve_type(getattr(expr, "resolved_type", None)), HirVrefType):
+            return expr
+        wrapped = HirVrefExpr(target=expr, target_type=expected_type)
+        self._infer_vref_expr(wrapped)
+        return wrapped
+
+    def _check_protocol_return_value(self, protocol_type: HirType, expr) -> None:
+        protocol_type = self._resolve_type(protocol_type)
+        if not self._is_protocol_type(protocol_type):
+            return
+        self._ensure_protocol_can_be_runtime_vref(protocol_type)
+        expr_type = self._resolve_type(getattr(expr, "resolved_type", None))
+        if isinstance(expr_type, HirVrefType):
+            return
+        protocol_name = self._protocol_type_name(protocol_type)
+        raise self._type_error_cls(
+            f"Cannot return {expr_type} as protocol {protocol_name}; return an existing vref[{protocol_name}] value"
+        )
+
+    def _class_satisfies_protocol(self, cls_type: HirUnresolvedType, protocol_type: HirType) -> bool:
+        protocol_name = self._protocol_type_name(protocol_type)
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
+        cls = self._classes.get(cls_type.name)
+        if protocol is None or cls is None:
+            return False
+        self._infer_class(cls)
+        self._infer_protocol(protocol)
+        bindings = self._protocol_associated_type_bindings_for_class(protocol, cls)
+        required_bindings = self._protocol_explicit_bindings(protocol_type)
+        for name, required in required_bindings.items():
+            actual = bindings.get(name)
+            if actual is None or repr(self._resolve_type(actual)) != repr(self._resolve_type(required)):
+                return False
+        for associated_type in self._protocol_all_associated_types(protocol):
+            if associated_type.name not in bindings:
+                return False
+        for requirement in self._protocol_all_methods(protocol):
+            if (
+                self._resolve_protocol_requirement(cls, requirement, bindings) is None
+                and self._protocol_default_target(protocol, requirement) is None
+            ):
+                return False
+        return True
+
+    def _class_satisfies_protocol_runtime(self, cls_type: HirUnresolvedType, protocol_type: HirType) -> bool:
+        if not self._class_satisfies_protocol(cls_type, protocol_type):
+            return False
+        protocol_name = self._protocol_type_name(protocol_type)
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
+        cls = self._classes.get(cls_type.name)
+        if protocol is None or cls is None:
+            return False
+        signature_names = self._protocol_signature_associated_type_names(protocol)
+        if not signature_names:
+            return True
+        runtime_bindings = self._protocol_runtime_bindings(protocol_type)
+        if not signature_names <= set(runtime_bindings):
+            return False
+        bindings = self._protocol_associated_type_bindings_for_class(protocol, cls)
+        for name in signature_names:
+            binding = bindings.get(name)
+            expected = runtime_bindings.get(name)
+            if binding is None or expected is None:
+                return False
+            if repr(self._resolve_type(binding)) != repr(self._resolve_type(expected)):
+                return False
+        return True
+
+    def _protocol_all_associated_types(self, protocol: HirProtocol) -> list[HirAssociatedTypeDecl]:
+        return list(getattr(protocol, "_all_associated_types", getattr(protocol, "associated_types", [])))
+
+    def _protocol_associated_type_bindings_for_class(self, protocol: HirProtocol, cls) -> dict[str, HirType]:
+        bindings = self._protocol_associated_type_defaults(protocol)
+        bindings.update(getattr(cls, "_associated_type_bindings", {}) or {})
+        return bindings
+
+    def _protocol_associated_type_defaults(self, protocol: HirProtocol) -> dict[str, HirType]:
+        defaults: dict[str, HirType] = {}
+        for associated_type in self._protocol_all_associated_types(protocol):
+            if associated_type.type_annotation is not None:
+                defaults[associated_type.name] = self._resolve_type(associated_type.type_annotation)
+        return defaults
+
+    def _protocol_has_signature_associated_types(self, protocol: HirProtocol) -> bool:
+        return bool(self._protocol_signature_associated_type_names(protocol))
+
+    def _protocol_signature_associated_type_names(self, protocol: HirProtocol) -> set[str]:
+        self._infer_protocol(protocol)
+        names: set[str] = set()
+        for method in self._protocol_all_methods(protocol):
+            for param in method.params:
+                names.update(self._type_associated_type_ref_names(param.type_annotation))
+            names.update(self._type_associated_type_ref_names(method.return_type))
+        return names
+
+    def _protocol_has_complete_associated_type_defaults(self, protocol: HirProtocol) -> bool:
+        signature_names = self._protocol_signature_associated_type_names(protocol)
+        if not signature_names:
+            return True
+        defaults = self._protocol_associated_type_defaults(protocol)
+        return all(name in defaults for name in signature_names)
+
+    def _ensure_protocol_can_be_runtime_vref(self, protocol_type: HirType) -> None:
+        protocol_name = self._protocol_type_name(protocol_type)
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
+        if (
+            protocol is not None
+            and self._protocol_has_signature_associated_types(protocol)
+            and not self._protocol_signature_associated_type_names(protocol) <= set(self._protocol_runtime_bindings(protocol_type))
+        ):
+            raise self._type_error_cls(
+                f"protocol {protocol.name} uses associated types in method signatures without complete defaults or explicit runtime bindings"
+            )
+        if protocol is not None:
+            self._protocol_interface_methods(protocol_type)
+
+    def _protocol_interface_methods(self, protocol_type: HirType) -> list[HirFunction]:
+        protocol_name = self._protocol_type_name(protocol_type)
+        protocol = getattr(self, "_protocols", {}).get(protocol_name)
+        if protocol is None:
+            return []
+        self._infer_protocol(protocol)
+        key = self._protocol_runtime_key(protocol_type)
+        if key == protocol.name:
+            return list(getattr(protocol, "_vref_interface_methods", []))
+        methods_by_key = getattr(protocol, "_vref_interface_methods_by_key", {})
+        if key not in methods_by_key:
+            bindings = self._protocol_runtime_bindings(protocol_type)
+            methods_by_key[key] = [
+                self._protocol_method_function(
+                    protocol,
+                    method,
+                    runtime_bindings=bindings,
+                    interface_key=key,
+                )
+                for method in self._protocol_all_methods(protocol)
+            ]
+            protocol._vref_interface_methods_by_key = methods_by_key
+            protocol_types_by_key = getattr(protocol, "_vref_protocol_types_by_key", {})
+            protocol_types_by_key[key] = copy.deepcopy(self._resolve_type(protocol_type))
+            protocol._vref_protocol_types_by_key = protocol_types_by_key
+        return list(methods_by_key[key])
+
+    def _protocol_all_methods(self, protocol: HirProtocol) -> list[HirProtocolMethod]:
+        return list(getattr(protocol, "_all_methods", protocol.methods))
+
+    def _protocol_method_function(
+        self,
+        protocol: HirProtocol,
+        method: HirProtocolMethod,
+        *,
+        runtime_bindings: dict[str, HirType] | None = None,
+        interface_key: str | None = None,
+    ) -> HirFunction:
+        signatures = getattr(method, "_function_signatures", None)
+        if signatures is None:
+            signatures = {}
+            method._function_signatures = signatures
+        key = interface_key or protocol.name
+        existing = signatures.get(key)
+        if isinstance(existing, HirFunction):
+            return existing
+        runtime_bindings = runtime_bindings or self._protocol_associated_type_defaults(protocol)
+        func = HirFunction(
+            name=f"{key}__{method.name}",
+            generic_params=list(method.generic_params),
+            params=[
+                self._protocol_runtime_interface_param(param, runtime_bindings)
+                for param in method.params
+            ],
+            return_type=(
+                self._substitute_associated_types(method.return_type, runtime_bindings)
+                if (
+                    method.return_type is not None
+                    and self._type_associated_type_ref_names(method.return_type) <= set(runtime_bindings)
+                )
+                else method.return_type
+            ),
+            body=[],
+        )
+        func.source_name = method.name
+        func._owner_protocol_name = key
+        func._owner_protocol_base_name = protocol.name
+        signatures[key] = func
+        return func
