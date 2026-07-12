@@ -53,6 +53,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_container_cleanup_codegen_*.py")))
     elif relative_path == "cyc/codegen/variant.py":
         fragments = tuple(sorted(source_path.parent.glob("_variant_codegen_*.py")))
+    elif relative_path == "cyc/codegen/container_utils.py":
+        fragments = tuple(sorted(source_path.parent.glob("_container_runtime_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4517,9 +4519,8 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             "callable_storage_abi is not None and callable_storage_abi.kind == \"callable\""
         ) == 1
         and "_callable_metadata_uses_clean_abi(" in codegen_calls_source
-        and "_callable_metadata_uses_clean_abi(" in (ROOT / "cyc/codegen/container_utils.py").read_text(
-            encoding="utf-8"
-        )
+        and "_callable_metadata_uses_clean_abi("
+        in _read_gate_source(ROOT, "cyc/codegen/container_utils.py")
         and "_callable_metadata_uses_clean_abi("
         in _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
         and "_callable_metadata_uses_clean_abi(" in _read_gate_source(ROOT, "cyc/codegen/variant.py")
@@ -5226,7 +5227,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     codegen_container_dict_text = (ROOT / "cyc/codegen/container_dict.py").read_text()
     codegen_container_list_text = _read_gate_source(ROOT, "cyc/codegen/container_list.py")
     codegen_container_set_text = (ROOT / "cyc/codegen/container_set.py").read_text()
-    codegen_container_utils_text = (ROOT / "cyc/codegen/container_utils.py").read_text()
+    codegen_container_utils_text = _read_gate_source(ROOT, "cyc/codegen/container_utils.py")
     codegen_memory_text = (ROOT / "cyc/codegen/memory.py").read_text()
     codegen_variant_text = _read_gate_source(ROOT, "cyc/codegen/variant.py")
     callable_storage_abi_text = (ROOT / "cyc/mir/callable_storage_abi.py").read_text()
