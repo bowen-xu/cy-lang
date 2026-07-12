@@ -295,7 +295,8 @@ def run(state: Any) -> Any:
         state.mir_functions_source, "_expr_uses_runtime_callable_call"
     )
     state.update_clean_context_source = state.method_source(
-        state.mir_functions_source, "_update_clean_callable_context_from_stmt"
+        (ROOT / "cyc/mir/callable_tracking.py").read_text(encoding="utf-8"),
+        "_update_clean_callable_context_from_stmt",
     )
     state.emit_store_source = state.method_source(
         state.codegen_memory_source, "_emit_store"
@@ -477,6 +478,40 @@ def run(state: Any) -> Any:
         and (
             "self._expr_is_clean_callable_array_iterator_value("
             in state.callable_iterator_construction_source
+        )
+    )
+    # 分片后同一 clean-context 数据流跨 callable_tracking、function lowering 与
+    # exception lowering；按稳定 capability token 审计，避免依赖单个方法的排版。
+    state.array_callable_loop_context_preserves_clean_abi = (
+        0
+        <= state.for_body_context_index
+        < state.for_target_update_index
+        < state.for_expr_check_index
+        and all(
+            token in state.mir_functions_source
+            for token in (
+                'clean_callable_array_names=clean_context["callable_array"]',
+                'clean_callable_array_iterator_names=clean_context["callable_array_iterator"]',
+                "self._expr_is_clean_callable_array_element(callee, clean_callable_array_names)",
+                "self._expr_is_clean_callable_array_value(",
+                "self._expr_is_clean_callable_array_iterator_value(",
+            )
+        )
+        and all(
+            token in state.update_clean_context_source
+            for token in (
+                "clean_callable_array_names: set[str] | None = None",
+                "clean_callable_array_iterator_names: set[str] | None = None",
+            )
+        )
+        and all(
+            token in state.mir_exceptions_source
+            for token in (
+                "_clean_callable_targets_from_array_loop(",
+                "_clean_callable_targets_from_array_iterator_loop(",
+                "clean_callable_array_names=clean_callable_array_names",
+                "clean_callable_array_iterator_names=clean_callable_array_iterator_names",
+            )
         )
     )
     state.call_param_type_helper_resolved_type_fallback = (

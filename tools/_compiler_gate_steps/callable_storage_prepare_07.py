@@ -27,6 +27,7 @@ def run(state: Any) -> Any:
         target["runs"] = return_value == 42
         target["uses_type_object_constructor_table_call"] = (
             "type_object_ctor_box_fn" in make_ir
+            or "type_object_dispatch_entry_constructor" in make_ir
         )
         target["does_not_fallback_to_case_dispatch"] = (
             "interface_type_ctor_case" not in make_ir
@@ -62,6 +63,7 @@ def run(state: Any) -> Any:
         target["runs"] = return_value == 42
         target["uses_type_object_static_table_call"] = (
             "type_object_static_call_fn" in run_ir
+            or "type_object_dispatch_entry_function" in run_ir
         )
         target["does_not_fallback_to_case_dispatch"] = (
             "type_object_static_case" not in run_ir

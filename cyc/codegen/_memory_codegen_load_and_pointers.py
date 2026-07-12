@@ -71,7 +71,12 @@ class _MemoryCodegenLoadAndPointers:
             return value
         hir_type = getattr(var, "type", None)
         target_pointee = None
-        if isinstance(hir_type, (HirRefType, HirCrefType, HirUrefType)):
+        if isinstance(hir_type, (HirRefType, HirCrefType)):
+            # ref/cref 可能包裹 callable container；复用 MIR value metadata，避免
+            # 绕过 clean callable ABI 后落入已禁止的通用 HirFuncType lowering。
+            target_pointer = self._llvm_type_for_mir_var(var)
+            target_pointee = getattr(target_pointer, "pointee", None)
+        elif isinstance(hir_type, HirUrefType):
             target_pointee = self._llvm_type(hir_type.inner)
         elif isinstance(hir_type, (HirArrayType, HirTupleType)) or is_variant_family_type(hir_type):
             target_pointee = self._llvm_type_for_mir_var(var)

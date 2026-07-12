@@ -152,7 +152,11 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
     invoked: set[str] = set()
     declared: set[str] = set()
     definitions: dict[str, str] = {}
+    attribute_groups: dict[str, str] = {}
     for line in ir.splitlines():
+        attribute_match = re.match(r"^attributes\s+#(\d+)\s*=\s*\{(.*)\}\s*$", line)
+        if attribute_match:
+            attribute_groups[attribute_match.group(1)] = attribute_match.group(2)
         call_match = LLVM_CALL_REF_RE.search(line)
         if call_match:
             symbol = matched_llvm_global_name(call_match)
@@ -189,10 +193,22 @@ def inline_primitive_o0_body_summary(ir: str, symbols: frozenset[str] | None = N
         raise RuntimeError(f"Inline primitive O0 call lacks a definition: {preview}{more}")
 
     required_attrs = ("internal", "alwaysinline", "nounwind", "readnone")
+
+    def definition_with_attributes(definition: str) -> str:
+        """展开 native LLVM 打印器使用的 ``attributes #N`` 引用。"""
+
+        group_match = re.search(r"#(\d+)\s*\{?\s*$", definition)
+        if group_match is None:
+            return definition
+        return f"{definition} {attribute_groups.get(group_match.group(1), '')}"
+
     bad_defs = sorted(
         symbol
         for symbol in used
-        if any(not re.search(rf"\b{attr}\b", definitions[symbol]) for attr in required_attrs)
+        if any(
+            not re.search(rf"\b{attr}\b", definition_with_attributes(definitions[symbol]))
+            for attr in required_attrs
+        )
     )
     if bad_defs:
         preview = ", ".join(bad_defs[:8])

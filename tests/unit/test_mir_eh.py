@@ -1895,6 +1895,12 @@ class MirEHModelTests(unittest.TestCase):
             def _function_supports_zero_cost_fast_path(self, func):
                 return func is clean_target
 
+            def _call_site_uses_clean_value_param_abi(self, func):
+                return True
+
+            def _current_function_uses_zero_cost_call_cleanup(self):
+                return False
+
             def _emit_call_or_invoke(self, **kwargs):
                 return False
 
@@ -2061,6 +2067,9 @@ class MirEHModelTests(unittest.TestCase):
             def _uses_zero_cost_exceptions(self):
                 return True
 
+            def _call_site_uses_clean_value_param_abi(self, func):
+                return False
+
         lowerer = Lowerer()
 
         with self.assertRaisesRegex(TypeError, "unsupported runtime callable value without clean callable ABI"):
@@ -2112,6 +2121,12 @@ class MirEHModelTests(unittest.TestCase):
 
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
+
+            def _call_site_uses_clean_value_param_abi(self, func):
+                return True
+
+            def _current_function_uses_zero_cost_call_cleanup(self):
+                return False
 
             def _emit_call_or_invoke(self, **kwargs):
                 return False

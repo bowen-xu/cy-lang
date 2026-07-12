@@ -119,12 +119,12 @@ class LLVMValueCodegenMixin:
         if self._is_void_type(value.type) and not self._is_void_type(target_type):
             return self._null(target_type) if hasattr(target_type, "pointee") else self._const(target_type, 0)
         if self._is_literal_struct_type(value.type) and self._is_literal_struct_type(target_type):
-            if str(value.type) == str(target_type):
+            if self._llvm_types_equivalent(value.type, target_type):
                 return value
         if (
             self._is_literal_struct_type(value.type)
             and hasattr(target_type, "pointee")
-            and str(value.type) == str(target_type.pointee)
+            and self._llvm_types_equivalent(value.type, target_type.pointee)
         ):
             slot = self._alloca(target_type.pointee, name="by_value_arg")
             self._store(value, slot)
@@ -132,7 +132,7 @@ class LLVMValueCodegenMixin:
         if (
             hasattr(value.type, "pointee")
             and (self._is_array_type(target_type) or self._is_literal_struct_type(target_type))
-            and str(value.type.pointee) == str(target_type)
+            and self._llvm_types_equivalent(value.type.pointee, target_type)
         ):
             return self._load(value, name="by_value_arg")
         source_unsigned = self._is_unsigned(value)
@@ -156,7 +156,11 @@ class LLVMValueCodegenMixin:
             return self._inttoptr(value, target_type)
         if hasattr(value.type, "pointee") and self._is_int_type(target_type):
             return self._ptrtoint(value, target_type)
-        if self._is_int_type(value.type) and self._is_literal_struct_type(target_type) and str(target_type) == str(self._vref_type):
+        if (
+            self._is_int_type(value.type)
+            and self._is_literal_struct_type(target_type)
+            and self._llvm_types_equivalent(target_type, self._vref_type)
+        ):
             return self._null(self._vref_type)
         return value
 

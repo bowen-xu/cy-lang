@@ -41,12 +41,10 @@ def run(state: Any) -> Any:
         "def ref_inner_callable_storage_abi("
         in state.codegen_callable_storage_meta_text
         and "ref_inner_callable_storage_abi(" in state.codegen_types_source
-        and ("ref_inner_callable_storage_abi(" in state.codegen_container_dict_text)
-        and ("ref_inner_callable_storage_abi(" in state.codegen_container_list_text)
+        and ("ref_inner_callable_storage_abi(" in state.codegen_container_utils_text)
         and ("array_element_callable_storage_abi(" in state.codegen_types_source)
         and ('child("ref")' not in state.codegen_types_source)
-        and ('child("ref")' not in state.codegen_container_dict_text)
-        and ('child("ref")' not in state.codegen_container_list_text)
+        and ('child("ref")' not in state.codegen_container_utils_text)
         and ('child("array")' not in state.codegen_types_source)
     )
     state.variant_member_value_type_methods = (
@@ -89,12 +87,10 @@ def run(state: Any) -> Any:
             state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr(") == 2
         )
         and (
-            "_emit_owned_value_cleanup_from_ptr_with_meta(\n                elem_ptr"
-            in state.codegen_variant_text
-        )
-        and (
-            "_emit_owned_value_cleanup_from_ptr_with_meta(\n            typed_data_ptr"
-            in state.codegen_variant_text
+            state.codegen_variant_text.count(
+                "_emit_owned_value_cleanup_from_ptr_with_meta("
+            )
+            == 3
         )
     )
     state.set_container_instr_source = state.method_source(

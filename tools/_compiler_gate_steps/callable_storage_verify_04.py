@@ -43,8 +43,13 @@ def run(state: Any) -> Any:
     state.function_ref_variant_signature_abis = state.seen_layout_variant_abis[
         state.function_ref_signature_seen_offset :
     ]
-    state.declare_function_source = state.method_source(
-        state.codegen_functions_source, "_declare_function"
+    state.declare_function_source = "\n".join(
+        (
+            state.method_source(
+                state.codegen_functions_source, "_llvm_return_type_for_function"
+            ),
+            state.method_source(state.codegen_functions_source, "_declare_function"),
+        )
     )
     state.function_ref_signature_uses_recursive_inner_storage_abi = (
         "return_ref_inner_callable_storage_abi" in state.declare_function_source
@@ -220,27 +225,27 @@ def run(state: Any) -> Any:
             )
 
         state.return_copy_results = {
-            "list": state.return_copy_abi_description(
+            "list": return_copy_abi_description(
                 state.list_tuple_type,
                 state.Opcode.LIST_COPY,
                 "callable_storage_abi_gate_list_return_copy",
             ),
-            "dict": state.return_copy_abi_description(
+            "dict": return_copy_abi_description(
                 state.dict_tuple_type,
                 state.Opcode.DICT_COPY,
                 "callable_storage_abi_gate_dict_return_copy",
             ),
-            "set": state.return_copy_abi_description(
+            "set": return_copy_abi_description(
                 state.set_tuple_type,
                 state.Opcode.SET_COPY,
                 "callable_storage_abi_gate_set_return_copy",
             ),
-            "tuple": state.return_copy_abi_description(
+            "tuple": return_copy_abi_description(
                 state.tuple_value_type,
                 state.Opcode.TUPLE_COPY,
                 "callable_storage_abi_gate_tuple_return_copy",
             ),
-            "variant": state.return_copy_abi_description(
+            "variant": return_copy_abi_description(
                 state.variant_type,
                 state.Opcode.VARIANT_COPY,
                 "callable_storage_abi_gate_variant_return_copy",

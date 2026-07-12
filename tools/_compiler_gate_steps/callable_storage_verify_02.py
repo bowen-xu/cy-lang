@@ -249,7 +249,7 @@ def run(state: Any) -> Any:
         state.array_expr = state.HirArrayConsExpr(
             element_type=state.array_mutation_elem_type,
             size=1,
-            elements=[state.array_callable_tuple_value()],
+            elements=[array_callable_tuple_value()],
         )
         state.array_expr.resolved_type = state.array_mutation_type
         state.values_decl = state.HirVarDecl(
@@ -267,7 +267,7 @@ def run(state: Any) -> Any:
         )
         state.assign_target.resolved_type = state.array_mutation_elem_type
         state.assign_stmt = state.HirAssign(
-            target=state.assign_target, value=state.array_callable_tuple_value()
+            target=state.assign_target, value=array_callable_tuple_value()
         )
         state.zero = state.HirLiteral(value=0, kind="int")
         state.zero.resolved_type = state.int64_type

@@ -12,7 +12,9 @@ def run(state: Any) -> Any:
     from cyc.codegen.callable_storage_meta import bind_tuple_metadata_from_meta
 
     state.bind_tuple_metadata_from_meta = bind_tuple_metadata_from_meta
-    from cyc.codegen.llvm_gen import LLVMCodeGen
+    # 该 gate 构造并检查 typed-pointer fixture，不能隐式跟随生产默认 backend。
+    # 显式使用 test/tooling-only codegen，native producer 由专项 gate 单独验证。
+    from tests.unit.codegen_ir_helpers import LLVMCodeGen
 
     state.LLVMCodeGen = LLVMCodeGen
     from cyc.hir.nodes import (
@@ -410,10 +412,6 @@ def run(state: Any) -> Any:
         and (
             "_callable_metadata_uses_clean_abi("
             in _read_gate_source(ROOT, "cyc/codegen/container_list.py")
-        )
-        and (
-            "_callable_metadata_uses_clean_abi("
-            in (ROOT / "cyc/codegen/container_dict.py").read_text(encoding="utf-8")
         )
         and (
             "_callable_metadata_uses_clean_abi("

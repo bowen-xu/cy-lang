@@ -149,6 +149,9 @@ class _NativeIrProviderTypesModulesConstants01:
         return self._take_string_result(self._native.lljit_cy_ir_module_ir(ctypes.c_void_p(module.ptr)))
 
     def get_global(self, module, name: str):
+        cached = self._global_handles.get((module.ptr, name))
+        if cached is not None:
+            return cached
         self._require_open()
         error = self._error_out()
         ptr = self._native.lljit_cy_ir_module_get_global(
@@ -158,9 +161,14 @@ class _NativeIrProviderTypesModulesConstants01:
         )
         if error:
             raise RuntimeError(self._take_error_message(error))
-        return self._track(ptr, "value", self._value_class_names(ptr))
+        value = self._track(ptr, "value", self._value_class_names(ptr))
+        self._global_handles[(module.ptr, name)] = value
+        return value
 
     def find_global(self, module, name: str):
+        cached = self._global_handles.get((module.ptr, name))
+        if cached is not None:
+            return cached
         self._require_open()
         error = self._error_out()
         ptr = self._native.lljit_cy_ir_module_find_global(
@@ -172,7 +180,9 @@ class _NativeIrProviderTypesModulesConstants01:
             raise RuntimeError(self._take_error_message(error))
         if not ptr:
             return None
-        return self._track(ptr, "value", self._value_class_names(ptr))
+        value = self._track(ptr, "value", self._value_class_names(ptr))
+        self._global_handles[(module.ptr, name)] = value
+        return value
 
     def constant(self, typ, value):
         if value is None:

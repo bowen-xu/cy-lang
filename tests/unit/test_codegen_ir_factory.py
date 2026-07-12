@@ -120,8 +120,9 @@ class RecordingIRBackend:
         self.calls.append(("function_return_type", function))
         return "i64"
 
-    def function_set_personality(self, function, personality) -> None:
+    def function_set_personality(self, function, personality) -> bool:
         self.calls.append(("function_set_personality", function, personality))
+        return True
 
     def function_add_attribute(self, function, attribute: str) -> None:
         self.calls.append(("function_add_attribute", function, attribute))

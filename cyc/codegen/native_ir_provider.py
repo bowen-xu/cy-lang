@@ -308,7 +308,9 @@ def create_default_ir_backend_provider() -> NativeIRProviderSkeleton:
 def native_ir_provider_capabilities() -> dict[str, object]:
     """Return the current native producer capability report."""
 
-    provider = NativeIRProviderSkeleton()
+    # 在 capability 边界获取 probe，既避免 provider 分片缓存过期结果，也让
+    # 调用方可以稳定替换 probe 以验证 available / failure 两条路径。
+    provider = NativeIRProviderSkeleton(probe_report=native_ir_builder_probe_report())
     try:
         probe_report = provider.probe_report()
         missing_methods = sorted(set(IR_BACKEND_PROVIDER_MIGRATION_TARGETS) - set(_IMPLEMENTED_METHODS))

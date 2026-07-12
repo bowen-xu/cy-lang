@@ -28,6 +28,9 @@ class _NativeIrProviderLifecycleAndHandles01:
             raise RuntimeError("failed to create native Cy IR context")
         self._closed = False
         self._handles: list[_NativeIRHandle] = []
+        # 同一 module 内按名字复用创建时的 handle，保留 opaque pointer 的
+        # return/param/aggregate metadata；C API 的纯 name lookup 只能恢复 LLVM Value。
+        self._global_handles: dict[tuple[int, str], _NativeIRHandle] = {}
 
     def cache_key(self) -> str:
         return "native-ir-provider"
@@ -48,6 +51,7 @@ class _NativeIrProviderLifecycleAndHandles01:
         for handle in reversed(self._handles):
             destroyers[handle.kind](ctypes.c_void_p(handle.ptr))
         self._handles.clear()
+        self._global_handles.clear()
         self._native.lljit_cy_ir_context_destroy(ctypes.c_void_p(self._context))
         self._closed = True
 

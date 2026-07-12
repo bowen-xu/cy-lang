@@ -59,6 +59,56 @@ class LLVMTypePredicateMixin:
 
         return self._is_backend_instance(value, "Type")
 
+    def _llvm_types_equivalent(self, left: object, right: object) -> bool:
+        """按 LLVM 类型结构比较，避免依赖 backend 的调试字符串。"""
+
+        if left == right:
+            return True
+        if self._is_int_type(left) and self._is_int_type(right):
+            return left.width == right.width
+        if self._is_float32_type(left) and self._is_float32_type(right):
+            return True
+        if self._is_float64_type(left) and self._is_float64_type(right):
+            return True
+        if self._is_void_type(left) and self._is_void_type(right):
+            return True
+        if self._is_literal_struct_type(left) and self._is_literal_struct_type(right):
+            left_elements = tuple(left.elements)
+            right_elements = tuple(right.elements)
+            return len(left_elements) == len(right_elements) and all(
+                self._llvm_types_equivalent(left_item, right_item)
+                for left_item, right_item in zip(left_elements, right_elements)
+            )
+        if self._is_array_type(left) and self._is_array_type(right):
+            return left.count == right.count and self._llvm_types_equivalent(
+                left.element,
+                right.element,
+            )
+        # Native pointer-to-function handles expose both PointerType and
+        # FunctionType capability names；先按 pointer metadata 比较，不能把 pointer
+        # 本身传给 function_type_arg_types。
+        if self._is_pointer_type(left) and self._is_pointer_type(right):
+            left_pointee = getattr(left, "pointee", None)
+            right_pointee = getattr(right, "pointee", None)
+            if left_pointee is None or right_pointee is None:
+                return True
+            return self._llvm_types_equivalent(left_pointee, right_pointee)
+        if self._is_function_type(left) and self._is_function_type(right):
+            left_args = tuple(self._function_type_arg_types(left))
+            right_args = tuple(self._function_type_arg_types(right))
+            return (
+                len(left_args) == len(right_args)
+                and all(
+                    self._llvm_types_equivalent(left_arg, right_arg)
+                    for left_arg, right_arg in zip(left_args, right_args)
+                )
+                and self._llvm_types_equivalent(
+                    self._function_type_return_type(left),
+                    self._function_type_return_type(right),
+                )
+            )
+        return False
+
     def _is_llvm_value(self, value) -> bool:
         """Return whether an object is a generated LLVM value."""
 

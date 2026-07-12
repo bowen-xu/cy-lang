@@ -16,7 +16,7 @@ class _NativeIrProviderFunctionsAndGlobals01:
         return _NativeIRCatchClause(value)
 
     def function(self, module, function_type, name: str):
-        return self._call_handle(
+        function = self._call_handle(
             self._native.lljit_cy_ir_function_create,
             ctypes.c_void_p(module.ptr),
             ctypes.c_void_p(function_type.ptr),
@@ -24,6 +24,8 @@ class _NativeIrProviderFunctionsAndGlobals01:
             kind="value",
             class_names=("Function", "Value"),
         )
+        self._global_handles[(module.ptr, name)] = function
+        return function
 
     def function_args(self, function):
         count = self._take_u64_result(self._native.lljit_cy_ir_function_arg_count(ctypes.c_void_p(function.ptr)))
@@ -75,7 +77,7 @@ class _NativeIrProviderFunctionsAndGlobals01:
         )
 
     def global_variable(self, module, typ, name: str):
-        return self._call_handle(
+        global_value = self._call_handle(
             self._native.lljit_cy_ir_global_variable_create,
             ctypes.c_void_p(module.ptr),
             ctypes.c_void_p(typ.ptr),
@@ -83,6 +85,8 @@ class _NativeIrProviderFunctionsAndGlobals01:
             kind="value",
             class_names=("GlobalVariable", "Value"),
         )
+        self._global_handles[(module.ptr, name)] = global_value
+        return global_value
 
     def set_linkage(self, value, linkage: str) -> None:
         self._call_status(
