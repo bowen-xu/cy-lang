@@ -6,6 +6,7 @@ __all__: list[str] = []
 
 from cyc.codegen.native_ir_provider import (
     _NativeIRHandle,
+    _NativeIRMetadataUnavailableError,
     _UNKNOWN_CONSTANT_VALUE,
     ctypes,
     load_lljit,
@@ -194,12 +195,21 @@ class _NativeIrProviderLifecycleAndHandles01:
             ctypes.byref(error),
         )
         if not ptr:
-            raise RuntimeError(self._take_error_message(error))
+            # provider 生命周期保证 context 与 tracked handle 均有效；该操作在
+            # 此前置条件下返回空值，只表示 opaque pointer 没有 Cy pointee metadata。
+            self._take_error_message(error)
+            raise _NativeIRMetadataUnavailableError("pointee")
         return self._track(ptr, "type", self._type_class_names(ptr))
 
     def _type_elements(self, typ):
+        native_ptr = ctypes.c_void_p(typ.ptr)
+        if not (
+            self._native.lljit_cy_ir_type_is_array(native_ptr)
+            or self._native.lljit_cy_ir_type_is_literal_struct(native_ptr)
+        ):
+            raise _NativeIRMetadataUnavailableError("elements")
         count = self._take_u64_result(
-            self._native.lljit_cy_ir_type_element_count(ctypes.c_void_p(typ.ptr))
+            self._native.lljit_cy_ir_type_element_count(native_ptr)
         )
         return tuple(
             self._call_handle(

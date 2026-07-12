@@ -112,6 +112,10 @@ _UNKNOWN_CONSTANT_VALUE = object()
 class NativeIRProviderNotImplementedError(NotImplementedError):
     """Raised when the native provider skeleton receives an unimplemented call."""
 
+
+class _NativeIRMetadataUnavailableError(LookupError):
+    """Native handle 有效，但请求的可选类型 metadata 不存在。"""
+
 @dataclass(frozen=True)
 class _NativeIRCatchClause:
     value: object
@@ -169,10 +173,10 @@ class _NativeIRHandle:
             raise AttributeError("native Cy IR handle is detached from its provider")
         try:
             return self.owner._type_pointee_type(self)
-        except RuntimeError as exc:
-            if "does not carry pointee metadata" in str(exc):
-                raise AttributeError("native Cy IR type does not carry pointee metadata") from exc
-            raise
+        except _NativeIRMetadataUnavailableError as exc:
+            raise AttributeError(
+                "native Cy IR type does not carry pointee metadata"
+            ) from exc
 
     @property
     def elements(self):
@@ -180,10 +184,8 @@ class _NativeIRHandle:
             raise AttributeError("native Cy IR handle is detached from its provider")
         try:
             return self.owner._type_elements(self)
-        except RuntimeError as exc:
-            if "does not have elements" in str(exc):
-                raise AttributeError("native Cy IR type does not have elements") from exc
-            raise
+        except _NativeIRMetadataUnavailableError as exc:
+            raise AttributeError("native Cy IR type does not have elements") from exc
 
     @property
     def element(self):
