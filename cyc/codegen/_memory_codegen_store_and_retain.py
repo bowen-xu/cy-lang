@@ -38,7 +38,11 @@ class _MemoryCodegenStoreAndRetain:
                 target_var = instr.rhs.value if instr.rhs.kind == "var" else None
                 dst_pointee = dst.type.pointee
                 if isinstance(getattr(target_var, "type", None), (HirRefType, HirCrefType, HirUrefType)):
-                    dst_pointee = self._llvm_type_for_mir_var(target_var)
+                    ref_layout = self._llvm_type_for_mir_var(target_var)
+                    # ref slot 的 pointee 是 ref layout；through-ref 写值的 pointee
+                    # 则是 referent layout。只在两者结构一致时采用 metadata layout。
+                    if self._llvm_types_equivalent(dst_pointee, ref_layout):
+                        dst_pointee = ref_layout
                 src = self._coerce_store_value(src, dst_pointee, getattr(target_var, "type", None))
                 lhs_var = instr.lhs.value if instr.lhs.kind == "var" else None
                 if isinstance(getattr(lhs_var, "type", None), HirFuncType):

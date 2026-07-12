@@ -61,8 +61,6 @@ class _ExceptionLoweringPayloadBorrowSafety02:
                 caught_name,
                 visiting=visiting,
                 require_param_ref_type=False,
-                allow_direct_borrowed_return=True,
-                allow_direct_borrowed_container_return=True,
             ):
                 return False
         return True

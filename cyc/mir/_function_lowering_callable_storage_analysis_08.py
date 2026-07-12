@@ -256,14 +256,53 @@ class _FunctionLoweringCallableStorageAnalysis08:
         """证明 tuple subscript 结果继承来源容器的 clean callable storage。"""
 
         result_type = self._canonical_type(getattr(expr, "resolved_type", None))
+        result_storage_abi = self._callable_storage_abi_for_clean_signature(result_type)
         if (
             self._tuple_type_callable_abis_for_clean_signature(result_type) is None
             and self._tuple_type_list_elem_callable_abis_for_clean_signature(result_type) is None
             and self._tuple_type_tuple_elem_callable_abis_for_clean_signature(result_type) is None
             and self._tuple_type_dict_value_callable_abis_for_clean_signature(result_type) is None
+            and getattr(result_storage_abi, "kind", None) != "tuple"
         ):
             return False
         obj_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
+        if (
+            isinstance(expr.obj, HirNameRef)
+            and getattr(result_storage_abi, "kind", None) == "tuple"
+        ):
+            if expr.obj.name in (clean_list_names or set()):
+                return True
+            if expr.obj.name in (clean_dict_names or set()):
+                return True
+        # 优先按 recursive CallableStorageAbi 证明 container -> tuple child；
+        # fixed-depth helpers仅保留给迁移期旧 metadata。
+        source_storage_abi = self._callable_storage_abi_for_clean_signature(obj_type)
+        if isinstance(obj_type, HirListType):
+            child_storage_abi = self._list_element_callable_storage_abi(None, source_storage_abi)
+            if (
+                child_storage_abi is not None
+                and result_storage_abi is not None
+                and child_storage_abi.describe() == result_storage_abi.describe()
+            ):
+                return self._expr_is_clean_callable_list_value(
+                    expr.obj,
+                    clean_list_names=clean_list_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_dict_names=clean_dict_names,
+                )
+        if isinstance(obj_type, HirDictType):
+            child_storage_abi = self._dict_value_callable_storage_abi(None, source_storage_abi)
+            if (
+                child_storage_abi is not None
+                and result_storage_abi is not None
+                and child_storage_abi.describe() == result_storage_abi.describe()
+            ):
+                return self._expr_is_clean_callable_dict_value(
+                    expr.obj,
+                    clean_dict_names=clean_dict_names,
+                    clean_tuple_names=clean_tuple_names,
+                    clean_list_names=clean_list_names,
+                )
         if (
             isinstance(obj_type, HirListType)
             and (

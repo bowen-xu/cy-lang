@@ -300,8 +300,6 @@ class _ExceptionLoweringPayloadBorrowSafety01:
                 param.name,
                 caught_name,
                 visiting=visiting,
-                allow_direct_borrowed_return=True,
-                allow_direct_borrowed_container_return=True,
             ):
                 return False
         return True
