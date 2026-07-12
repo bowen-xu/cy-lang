@@ -51,6 +51,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_variant_lowering_*.py")))
     elif relative_path == "cyc/codegen/container_cleanup.py":
         fragments = tuple(sorted(source_path.parent.glob("_container_cleanup_codegen_*.py")))
+    elif relative_path == "cyc/codegen/variant.py":
+        fragments = tuple(sorted(source_path.parent.glob("_variant_codegen_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -4520,9 +4522,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
         )
         and "_callable_metadata_uses_clean_abi("
         in _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
-        and "_callable_metadata_uses_clean_abi(" in (ROOT / "cyc/codegen/variant.py").read_text(
-            encoding="utf-8"
-        )
+        and "_callable_metadata_uses_clean_abi(" in _read_gate_source(ROOT, "cyc/codegen/variant.py")
         and "_callable_metadata_uses_clean_abi(" in (ROOT / "cyc/codegen/memory.py").read_text(
             encoding="utf-8"
         )
@@ -5134,7 +5134,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     expression_constructors_text = _read_gate_source(ROOT, "cyc/mir/expression_constructors.py")
     mir_cleanup_text = (ROOT / "cyc/mir/cleanup.py").read_text()
     container_cleanup_text = _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py")
-    variant_codegen_text = (ROOT / "cyc/codegen/variant.py").read_text()
+    variant_codegen_text = _read_gate_source(ROOT, "cyc/codegen/variant.py")
     mir_literal_set_child_metadata_raw_shape_check = (
         'set_callable_storage_abi.kind == "set"' in expression_constructors_text
         or "set_callable_storage_abi.children" in expression_constructors_text
@@ -5228,7 +5228,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     codegen_container_set_text = (ROOT / "cyc/codegen/container_set.py").read_text()
     codegen_container_utils_text = (ROOT / "cyc/codegen/container_utils.py").read_text()
     codegen_memory_text = (ROOT / "cyc/codegen/memory.py").read_text()
-    codegen_variant_text = (ROOT / "cyc/codegen/variant.py").read_text()
+    codegen_variant_text = _read_gate_source(ROOT, "cyc/codegen/variant.py")
     callable_storage_abi_text = (ROOT / "cyc/mir/callable_storage_abi.py").read_text()
     mir_expr_utils_text = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
     recursive_child_accessor_is_centralized = (
