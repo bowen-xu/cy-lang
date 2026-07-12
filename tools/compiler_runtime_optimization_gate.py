@@ -25,6 +25,18 @@ if str(ROOT) not in sys.path:
 from cyc.optimization import llvm_global_name_reference_pattern, matched_llvm_global_name
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 
+
+def _read_gate_source(root: Path, relative_path: str) -> str:
+    """读取 gate 权威源码，并聚合已模块化的 MIR lowering 家族。"""
+
+    source_path = root / relative_path
+    fragments: tuple[Path, ...] = ()
+    if relative_path == "cyc/mir/functions.py":
+        fragments = tuple(sorted(source_path.parent.glob("_function_lowering_*.py")))
+    elif relative_path == "cyc/mir/exceptions.py":
+        fragments = tuple(sorted(source_path.parent.glob("_exception_lowering_*.py")))
+    return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
+
 DEFAULT_CY_GLOBS = (
     "*.cy",
     "builtins/*.cy",
@@ -4361,7 +4373,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     codegen_container_list_source = (ROOT / "cyc/codegen/container_list.py").read_text(encoding="utf-8")
     codegen_container_cleanup_source = (ROOT / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8")
     mir_call_builtins_source = (ROOT / "cyc/mir/call_builtins.py").read_text(encoding="utf-8")
-    mir_functions_source = (ROOT / "cyc/mir/functions.py").read_text(encoding="utf-8")
+    mir_functions_source = _read_gate_source(ROOT, "cyc/mir/functions.py")
     mir_constructors_source = (ROOT / "cyc/mir/constructors.py").read_text(encoding="utf-8")
     mir_call_attr_source = (ROOT / "cyc/mir/call_attr.py").read_text(encoding="utf-8")
     mir_expressions_source = (ROOT / "cyc/mir/expressions.py").read_text(encoding="utf-8")
@@ -4370,7 +4382,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     mir_lifetimes_source = (ROOT / "cyc/mir/lifetimes.py").read_text(encoding="utf-8")
     mir_sequence_loops_source = (ROOT / "cyc/mir/sequence_loops.py").read_text(encoding="utf-8")
     mir_variants_source = (ROOT / "cyc/mir/variants.py").read_text(encoding="utf-8")
-    mir_exceptions_source = (ROOT / "cyc/mir/exceptions.py").read_text(encoding="utf-8")
+    mir_exceptions_source = _read_gate_source(ROOT, "cyc/mir/exceptions.py")
     expression_calls_source = (ROOT / "cyc/mir/expression_calls.py").read_text(encoding="utf-8")
     function_params_source = (ROOT / "cyc/mir/function_params.py").read_text(encoding="utf-8")
     vref_tables_source = (ROOT / "cyc/codegen/vref_tables.py").read_text(encoding="utf-8")
@@ -4934,7 +4946,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
 
     def exception_scanner_clean_context_omissions() -> list[dict[str, Any]]:
-        text = (ROOT / "cyc/mir/exceptions.py").read_text()
+        text = _read_gate_source(ROOT, "cyc/mir/exceptions.py")
         call_names = (
             "_stmt_calls_explicit_exception_abi_function(",
             "_expr_calls_explicit_exception_abi_function(",
@@ -5052,7 +5064,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             or "normalize_variant_type" in (ROOT / "cyc/mir/type_helpers.py").read_text()
         ),
         "cyc/mir/exceptions.py": (
-            "isinstance(typ, HirVariantType)" in (ROOT / "cyc/mir/exceptions.py").read_text()
+            "isinstance(typ, HirVariantType)" in _read_gate_source(ROOT, "cyc/mir/exceptions.py")
         ),
         "cyc/codegen/vref_wrappers.py": (
             "(HirUnionType, HirVariantType)" in (ROOT / "cyc/codegen/vref_wrappers.py").read_text()
@@ -5063,9 +5075,9 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
             or "(HirVrefType, HirVariantType, HirUnionType)" in (ROOT / "cyc/mir/control_flow.py").read_text()
         ),
         "cyc/mir/functions.py": (
-            "(HirUnionType, HirVariantType)" in (ROOT / "cyc/mir/functions.py").read_text()
-            or "(HirVariantType, HirUnionType)" in (ROOT / "cyc/mir/functions.py").read_text()
-            or "elif isinstance(typ, HirVariantType)" in (ROOT / "cyc/mir/functions.py").read_text()
+            "(HirUnionType, HirVariantType)" in _read_gate_source(ROOT, "cyc/mir/functions.py")
+            or "(HirVariantType, HirUnionType)" in _read_gate_source(ROOT, "cyc/mir/functions.py")
+            or "elif isinstance(typ, HirVariantType)" in _read_gate_source(ROOT, "cyc/mir/functions.py")
         ),
     }
     array_element_metadata_sources = (
@@ -5078,7 +5090,7 @@ def callable_storage_abi_guard_summary() -> dict[str, Any]:
     )
     array_element_metadata_raw_checks: dict[str, bool] = {}
     for source in array_element_metadata_sources:
-        text = (ROOT / source).read_text()
+        text = _read_gate_source(ROOT, source)
         array_element_metadata_raw_checks[source] = (
             '_callable_storage_child_abi(array' in text
             or 'elem_metadata = project_callable_storage_fields_for_abi' in text
@@ -13244,7 +13256,7 @@ def _llvm_ir_has_no_call_exc_flag(*irs: str) -> bool:
 def external_lifecycle_guard_summary(*, root: Path = ROOT) -> dict[str, Any]:
     from cyc.compiler import compile_file
 
-    mir_functions_source = (root / "cyc/mir/functions.py").read_text(encoding="utf-8")
+    mir_functions_source = _read_gate_source(root, "cyc/mir/functions.py")
     codegen_container_cleanup_source = (root / "cyc/codegen/container_cleanup.py").read_text(encoding="utf-8")
     codegen_llvm_gen_source = (root / "cyc/codegen/llvm_gen.py").read_text(encoding="utf-8")
 

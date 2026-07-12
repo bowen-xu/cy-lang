@@ -1,0 +1,325 @@
+"""Exception lowering 的 zero_cost_lowering 职责分片 4。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.mir.exceptions import (
+    ExceptionObjectSlots,
+    HirPrimitiveType,
+    HirRaise,
+    HirUnresolvedType,
+    MirBuildStrValueInstr,
+    MirEndCatchInstr,
+    MirInstr,
+    MirOperand,
+    MirRethrowTerminator,
+    MirThrowTerminator,
+    MirVar,
+    Opcode,
+    PrimitiveKind,
+    except_binding_object_slots,
+    exception_object_slots,
+    exception_object_value_field,
+    exception_object_value_type,
+    exception_object_values,
+    exception_record_field,
+    exception_record_value_type,
+)
+
+class _ExceptionLoweringZeroCostLowering04:
+    """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
+
+    def _lower_except_binding_reraise(self, stmt: HirRaise) -> None:
+        expr = stmt.expr
+        except_decl = getattr(expr, "resolved_def", None)
+        if except_decl is None or not getattr(except_decl, "_except_exception_binding", False):
+            raise TypeError("raise except binding requires except exception binding")
+
+        if (
+            self._uses_zero_cost_exceptions()
+            and self._zero_cost_catch_sequence_stack
+            and self._active_except_binding_decl() is except_decl
+        ):
+            self._emit_zero_cost_current_exception_rethrow()
+            return
+
+        if self._active_except_binding_decl() is not except_decl:
+            self._emit_active_caught_exception_payload_cleanup()
+
+        binding_slots = except_binding_object_slots(except_decl)
+        if binding_slots is None:
+            raise TypeError("except binding is missing exception state slots")
+
+        if self._exc_state is None:
+            self._emit_exception_payload_cleanup_by_slots(
+                binding_slots.payload,
+                binding_slots.type_id,
+                binding_slots.payload_class_name,
+            )
+            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+            return
+
+        self._copy_exception_object_slots_to_state(
+            binding_slots,
+            self._exc_state,
+            "except_raise_exc",
+            flag_name="exc_on",
+        )
+        self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
+
+    def _emit_zero_cost_current_exception_rethrow(self) -> None:
+        unwind_label = self._active_zero_cost_unwind_label()
+        sequence = self._zero_cost_catch_sequence_stack[-1]
+        if unwind_label is not None and unwind_label != "main_uncaught_landing":
+            message = self._current_func.new_var("current_rethrow_message")
+            message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+            self._current_block.instructions.append(MirBuildStrValueInstr(
+                ptr=sequence.message_ptr,
+                length=sequence.message_len,
+                dest=message,
+            ))
+            thrown_object = self._build_zero_cost_exception_object_from_values(
+                exception_object_values(
+                    type_id=sequence.type_id,
+                    message=message,
+                    payload=sequence.payload,
+                    payload_class_name=None,
+                ),
+                "current_rethrow",
+            )
+            self._current_block.instructions.append(MirEndCatchInstr())
+            self._current_block.terminator = MirThrowTerminator(
+                exception_object=thrown_object.object,
+                unwind_label=unwind_label,
+            )
+            return
+        caught = sequence.caught_exception
+        self._current_block.terminator = MirRethrowTerminator(
+            caught_exception=caught,
+            unwind_label=unwind_label,
+        )
+
+    def _lower_zero_cost_user_exception_object_reraise(self, stmt: HirRaise) -> None:
+        class_name, payload = self._lower_zero_cost_user_exception_object_payload(stmt)
+        current_payload = self._zero_cost_catch_sequence_stack[-1].payload
+        same_payload = self._current_func.new_var("user_obj_raise_same_payload")
+        same_payload.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_EQ,
+            dest=same_payload,
+            lhs=MirOperand(kind="var", value=payload),
+            rhs=MirOperand(kind="var", value=current_payload),
+        ))
+
+        rethrow_block = self._current_func.new_block("user_obj_raise_rethrow_current")
+        throw_block = self._current_func.new_block("user_obj_raise_throw_object")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=same_payload),
+            rhs=MirOperand(kind="const", value=(rethrow_block.label, throw_block.label)),
+        )
+
+        self._current_block = rethrow_block
+        self._emit_zero_cost_current_exception_rethrow()
+
+        self._current_block = throw_block
+        current_class_name = (
+            self._except_exception_payload_class_stack[-1]
+            if self._except_exception_payload_class_stack
+            else None
+        )
+        self._emit_zero_cost_catch_consumed_cleanup(
+            current_class_name,
+            self._zero_cost_catch_sequence_stack[-1],
+        )
+        thrown_object = self._build_zero_cost_exception_object_from_values(
+            exception_object_values(
+                type_id=self._type_id(HirUnresolvedType(name=class_name)),
+                message=None,
+                payload=payload,
+                payload_class_name=class_name,
+            ),
+            "throw_user_obj_exc",
+        )
+        unwind_label = self._active_zero_cost_unwind_label()
+        if unwind_label is not None:
+            self._current_block.terminator = MirThrowTerminator(
+                exception_object=thrown_object.object,
+                unwind_label=unwind_label,
+            )
+            return
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.THROW,
+            lhs=MirOperand(kind="var", value=thrown_object.object),
+        )
+
+    def _is_exception_record_raise(self, stmt: HirRaise) -> bool:
+        return bool(getattr(stmt, "_raise_exception_record", False))
+
+    def _lower_exception_record_raise(self, stmt: HirRaise) -> None:
+        if self._uses_zero_cost_exceptions():
+            self._lower_zero_cost_exception_record_raise(stmt)
+            return
+        if self._exc_state is None:
+            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)
+            return
+        record_addr = self._lower_lvalue_addr(stmt.expr) if self._is_lowerable_lvalue_expr(stmt.expr) else self._lower_record_temp_addr(stmt.expr)
+        record_values = self._load_exception_record_values(record_addr, "record_raise")
+        payload_value = exception_object_value_field(record_values, "payload")
+        if not isinstance(payload_value, MirVar):
+            raise TypeError("ExceptionRecord payload field did not lower to a MIR value")
+        self._emit_active_caught_exception_payload_cleanup_unless_payload(payload_value)
+        self._store_exception_values(
+            self._exc_state,
+            record_values,
+            flag_name="exc_on",
+        )
+
+    def _lower_zero_cost_exception_record_raise(self, stmt: HirRaise) -> None:
+        record_addr = self._lower_lvalue_addr(stmt.expr) if self._is_lowerable_lvalue_expr(stmt.expr) else self._lower_record_temp_addr(stmt.expr)
+        record_values = self._load_exception_record_values(record_addr, "record_raise")
+        thrown_object = self._build_zero_cost_exception_object_from_values(record_values, "record_raise")
+        unwind_label = self._active_zero_cost_unwind_label()
+        if unwind_label is not None:
+            self._current_block.terminator = MirThrowTerminator(
+                exception_object=thrown_object.object,
+                unwind_label=unwind_label,
+            )
+            return
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.THROW,
+            lhs=MirOperand(kind="var", value=thrown_object.object),
+        )
+
+    def _build_zero_cost_exception_object_from_values(
+        self,
+        values,
+        name: str,
+    ) -> ExceptionObjectSlots:
+        obj = MirVar(name=f"%{name}_exc_obj", type=exception_object_value_type())
+        self._current_func.locals.append(obj)
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=obj))
+        slots = exception_object_slots(obj)
+        self._bind_exception_object_field_slots(obj, slots)
+        self._store_active_exception_object(slots, values)
+        return slots
+
+    def _lower_record_temp_addr(self, expr) -> MirVar:
+        value, _ = self._lower_expr(expr)
+        slot = self._current_func.new_var("record_raise_tmp")
+        slot.type = getattr(value, "type", exception_record_value_type())
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=slot),
+        ))
+        return slot
+
+    def _exception_record_field_slot(self, record_addr: MirVar, field_name: str, name: str) -> MirVar:
+        field = exception_record_field(field_name)
+        if field is None:
+            raise KeyError(f"Unknown ExceptionRecord field {field_name}")
+        slot = self._current_func.new_var(name)
+        slot.type = field.type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.GEP,
+            dest=slot,
+            lhs=MirOperand(kind="var", value=record_addr),
+            rhs=MirOperand(kind="const", value=field.index),
+        ))
+        return slot
+
+    def _load_exception_record_field(self, record_addr: MirVar, field_name: str, name: str) -> MirVar:
+        slot = self._exception_record_field_slot(record_addr, field_name, f"{name}_slot")
+        field = exception_record_field(field_name)
+        if field is None:
+            raise KeyError(f"Unknown ExceptionRecord field {field_name}")
+        value = self._current_func.new_var(name)
+        value.type = field.type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=value,
+            lhs=MirOperand(kind="var", value=slot),
+        ))
+        return value
+
+    def _load_exception_record_values(self, record_addr: MirVar, name: str):
+        return exception_object_values(
+            type_id=self._load_exception_record_field(record_addr, "type_id", f"{name}_type"),
+            message=self._load_exception_record_field(record_addr, "message", f"{name}_message"),
+            payload=self._load_exception_record_field(record_addr, "payload", f"{name}_payload"),
+            payload_class_name=None,
+        )
+
+    def _active_except_binding_decl(self):
+        if not self._except_exception_decl_stack:
+            return None
+        return self._except_exception_decl_stack[-1]
+
+    def _emit_current_scope_cleanups_for_exception(self) -> None:
+        start = self._scope_stack[-1] if self._scope_stack else 0
+        self._emit_cleanup_range(start, len(self._cleanup_vars))
+        previous = getattr(self._current_block, "_cleanup_emitted_start", None)
+        self._current_block._cleanup_emitted_start = start if previous is None else min(previous, start)
+
+    def _emit_try_finally_uncaught_propagation(
+        self,
+        exc_state,
+        outer_exc_state,
+    ) -> None:
+        if self._current_block.terminator is not None:
+            return
+        mf = self._current_func
+        flag_value = self._load_exception_state_flag(exc_state, "finally_exc_flag")
+        has_exception = mf.new_var("finally_has_exception")
+        has_exception.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.CMP_NE,
+            dest=has_exception,
+            lhs=MirOperand(kind="var", value=flag_value),
+            rhs=MirOperand(kind="const", value=0),
+        ))
+        propagate_block = mf.new_block("finally_exception")
+        normal_block = mf.new_block("finally_no_exception")
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=has_exception),
+            rhs=MirOperand(kind="const", value=(propagate_block.label, normal_block.label)),
+        )
+
+        self._current_block = propagate_block
+        transfer_state = exc_state
+        if outer_exc_state is not None:
+            self._copy_exception_state(exc_state, outer_exc_state, "finally_exc", flag_name="outer_exc_on")
+            transfer_state = outer_exc_state
+        self._emit_exception_transfer(transfer_state, emit_pending_destructors=True)
+
+        self._current_block = normal_block
+
+    def _emit_exception_transfer(
+        self,
+        exc_state,
+        *,
+        emit_pending_destructors: bool = False,
+    ) -> None:
+        target_check_label = self._try_stack[-1]["check_label"] if self._try_stack else None
+        self._emit_active_finally_bodies(target_check_label=target_check_label)
+        if self._current_block.terminator is not None:
+            return
+        if target_check_label is not None:
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=target_check_label),
+            )
+            return
+        if emit_pending_destructors:
+            self._emit_pending_destructors()
+            if self._current_block.terminator is not None:
+                return
+        if self._exception_state_propagates_to_caller(exc_state):
+            self._current_block.terminator = self._default_exception_return()
+        else:
+            self._emit_exception_payload_cleanup_before_trap(exc_state)
+            self._current_block.terminator = MirInstr(opcode=Opcode.TRAP)

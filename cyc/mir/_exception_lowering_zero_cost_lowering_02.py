@@ -1,0 +1,303 @@
+"""Exception lowering 的 zero_cost_lowering 职责分片 2。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.mir.exceptions import (
+    DEFAULT_EH_PERSONALITY,
+    HirBreak,
+    HirContinue,
+    HirIf,
+    HirPrimitiveType,
+    HirRaise,
+    HirReturn,
+    HirUrefType,
+    MirBeginCatchInstr,
+    MirBuildStrValueInstr,
+    MirCatchClause,
+    MirCatchCleanupLayout,
+    MirCatchLandingSequence,
+    MirCaughtExceptionField,
+    MirCaughtExceptionFieldInstr,
+    MirEHRegion,
+    MirEndCatchInstr,
+    MirLandingPad,
+    MirResumeTerminator,
+    MirRethrowTerminator,
+    MirThrowTerminator,
+    MirVar,
+    PrimitiveKind,
+    exception_object_values,
+)
+
+class _ExceptionLoweringZeroCostLowering02:
+    """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
+
+    def _build_zero_cost_finally_call_override_region(
+        self,
+        old_landing_pad: MirLandingPad,
+        *,
+        region_name: str,
+        parent_unwind_label: str | None = None,
+        old_exception: MirCatchLandingSequence | None = None,
+    ) -> MirEHRegion:
+        mf = self._current_func
+        saved_block = self._current_block
+        landing_block = mf.new_block(f"{region_name}_cleanup_landing")
+        landing_pad = MirLandingPad(
+            label=landing_block.label,
+            cleanup=True,
+            catches=[
+                MirCatchClause(type_name=None, type_id=None, target_label=landing_block.label),
+            ] if parent_unwind_label is not None else [],
+        )
+        landing_pad.result = MirVar(name=f"%{landing_block.label}_lp")
+        mf.locals.append(landing_pad.result)
+        mf.landing_blocks[landing_block.label] = landing_pad
+        if mf.personality is None:
+            mf.personality = DEFAULT_EH_PERSONALITY
+
+        self._current_block = landing_block
+        if old_exception is None:
+            old_exception = self._emit_zero_cost_finally_pending_exception_sequence(old_landing_pad)
+        self._emit_exception_payload_dynamic_value_cleanup(
+            old_exception.payload,
+            old_exception.type_id,
+        )
+        self._current_block.instructions.append(MirEndCatchInstr())
+        if parent_unwind_label is None:
+            self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+        else:
+            new_exception = self._emit_zero_cost_finally_pending_exception_sequence(landing_pad)
+            self._current_block.terminator = MirRethrowTerminator(
+                caught_exception=new_exception.caught_exception,
+                unwind_label=parent_unwind_label,
+            )
+        self._current_block = saved_block
+
+        region = MirEHRegion(name=region_name, landing_pad=landing_pad)
+        mf.eh_regions.append(region)
+        return region
+
+    def _build_zero_cost_finally_cleanup_region(
+        self,
+        finally_body,
+        *,
+        region_name: str,
+    ):
+        mf = self._current_func
+        parent_unwind_label = self._active_zero_cost_unwind_label()
+        after_block = mf.new_block("zero_finally_after")
+        cleanup_block = mf.new_block("zero_finally_cleanup")
+        handles_override = self._finally_body_always_exits(finally_body) or self._finally_body_may_override(finally_body)
+        landing_pad = MirLandingPad(
+            label=cleanup_block.label,
+            cleanup=True,
+            catches=[
+                MirCatchClause(type_name=None, type_id=None, target_label=cleanup_block.label),
+            ] if handles_override or parent_unwind_label is not None else [],
+        )
+        landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
+        mf.locals.append(landing_pad.result)
+        mf.landing_blocks[cleanup_block.label] = landing_pad
+        if mf.personality is None:
+            mf.personality = DEFAULT_EH_PERSONALITY
+        region = MirEHRegion(name=region_name, landing_pad=landing_pad)
+        mf.eh_regions.append(region)
+        return after_block, cleanup_block, landing_pad, region, handles_override, parent_unwind_label
+
+    def _finally_body_may_override(self, body) -> bool:
+        return any(
+            isinstance(nested, (HirRaise, HirReturn, HirBreak, HirContinue))
+            for nested in self._walk_statements(body)
+        )
+
+    def _finally_body_always_raises(self, body) -> bool:
+        if not body:
+            return False
+        last = body[-1]
+        if isinstance(last, HirRaise):
+            return True
+        if isinstance(last, HirIf):
+            return (
+                self._finally_body_always_raises(last.then_body)
+                and all(
+                    self._finally_body_always_raises(elif_body)
+                    for _, elif_body in last.elif_clauses
+                )
+                and last.else_body is not None
+                and self._finally_body_always_raises(last.else_body)
+            )
+        return False
+
+    def _finally_body_always_exits(self, body) -> bool:
+        if not body:
+            return False
+        last = body[-1]
+        if isinstance(last, (HirRaise, HirReturn, HirBreak, HirContinue)):
+            return True
+        if isinstance(last, HirIf):
+            return (
+                self._finally_body_always_exits(last.then_body)
+                and all(
+                    self._finally_body_always_exits(elif_body)
+                    for _, elif_body in last.elif_clauses
+                )
+                and last.else_body is not None
+                and self._finally_body_always_exits(last.else_body)
+            )
+        return False
+
+    def _emit_zero_cost_finally_pending_exception_sequence(
+        self,
+        landing_pad: MirLandingPad,
+    ) -> MirCatchLandingSequence:
+        mf = self._current_func
+        caught_exception = mf.new_var("zero_finally_exception")
+        caught_exception.type = HirUrefType()
+        type_id = mf.new_var("zero_finally_type")
+        type_id.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        message_ptr = mf.new_var("zero_finally_message_ptr")
+        message_ptr.type = HirUrefType()
+        message_len = mf.new_var("zero_finally_message_len")
+        message_len.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        payload = mf.new_var("zero_finally_payload")
+        payload.type = HirUrefType()
+        self._current_block.instructions.extend([
+            MirBeginCatchInstr(landing_pad=landing_pad.result, dest=caught_exception),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.TYPE_ID,
+                dest=type_id,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_PTR,
+                dest=message_ptr,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_LEN,
+                dest=message_len,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.PAYLOAD,
+                dest=payload,
+            ),
+        ])
+        return MirCatchLandingSequence(
+            landing_pad=landing_pad,
+            caught_exception=caught_exception,
+            type_id=type_id,
+            message_ptr=message_ptr,
+            message_len=message_len,
+            payload=payload,
+        )
+
+    def _build_zero_cost_catch_cleanup_layout(
+        self,
+        cleanup_class_name: str | None,
+        landing_sequence: MirCatchLandingSequence,
+        *,
+        name_prefix: str,
+    ) -> MirCatchCleanupLayout:
+        """Create the unwind cleanup for calls emitted inside a catch body."""
+
+        mf = self._current_func
+        outer_unwind_label = self._active_zero_cost_unwind_label()
+        cleanup_block = mf.new_block(f"{name_prefix}_catch_cleanup_landing")
+        needs_caught_exception = outer_unwind_label is not None or cleanup_class_name is not None
+        landing_pad = MirLandingPad(
+            label=cleanup_block.label,
+            cleanup=True,
+            catches=[] if not needs_caught_exception else [
+                MirCatchClause(type_name=None, type_id=None, target_label=cleanup_block.label)
+            ],
+        )
+        landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
+        mf.locals.append(landing_pad.result)
+        if mf.personality is None:
+            mf.personality = DEFAULT_EH_PERSONALITY
+        mf.landing_blocks[cleanup_block.label] = landing_pad
+        region = MirEHRegion(name=f"{name_prefix}_catch_cleanup", landing_pad=landing_pad)
+        mf.eh_regions.append(region)
+
+        previous_block = self._current_block
+        self._current_block = cleanup_block
+        if not needs_caught_exception:
+            self._emit_zero_cost_catch_consumed_cleanup(cleanup_class_name, landing_sequence)
+            self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+            self._current_block = previous_block
+            return MirCatchCleanupLayout(
+                region=region,
+                landing_block=cleanup_block,
+                landing_pad=landing_pad,
+            )
+
+        caught_exception = mf.new_var(f"{cleanup_block.label}_exception")
+        caught_exception.type = HirUrefType()
+        type_id = mf.new_var(f"{cleanup_block.label}_type")
+        type_id.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        message_ptr = mf.new_var(f"{cleanup_block.label}_message_ptr")
+        message_ptr.type = HirUrefType()
+        message_len = mf.new_var(f"{cleanup_block.label}_message_len")
+        message_len.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        payload = mf.new_var(f"{cleanup_block.label}_payload")
+        payload.type = HirUrefType()
+        cleanup_block.instructions.extend([
+            MirBeginCatchInstr(landing_pad=landing_pad.result, dest=caught_exception),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.TYPE_ID,
+                dest=type_id,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_PTR,
+                dest=message_ptr,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_LEN,
+                dest=message_len,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.PAYLOAD,
+                dest=payload,
+            ),
+        ])
+        message = mf.new_var(f"{cleanup_block.label}_message")
+        message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        cleanup_block.instructions.append(MirBuildStrValueInstr(
+            ptr=message_ptr,
+            length=message_len,
+            dest=message,
+        ))
+        thrown_object = self._build_zero_cost_exception_object_from_values(
+            exception_object_values(
+                type_id=type_id,
+                message=message,
+                payload=payload,
+                payload_class_name=None,
+            ),
+            f"{cleanup_block.label}_rethrow",
+        )
+        self._current_block.instructions.append(MirEndCatchInstr())
+        self._emit_zero_cost_catch_consumed_cleanup_unless_payload(
+            cleanup_class_name,
+            landing_sequence,
+            payload,
+        )
+        self._current_block.terminator = MirThrowTerminator(
+            exception_object=thrown_object.object,
+            unwind_label=outer_unwind_label,
+        )
+        self._current_block = previous_block
+        return MirCatchCleanupLayout(
+            region=region,
+            landing_block=cleanup_block,
+            landing_pad=landing_pad,
+        )

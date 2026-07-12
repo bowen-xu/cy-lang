@@ -1,0 +1,300 @@
+"""Exception lowering 的 try_fast_path 职责分片 6。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.mir.exceptions import (
+    HirBreak,
+    HirContinue,
+    HirDel,
+    HirFunction,
+    HirNameRef,
+    HirRaise,
+    HirReturn,
+    HirTry,
+    HirVarDecl,
+)
+
+class _ExceptionLoweringTryFastPath06:
+    """封装 try_fast_path 相关的 zero-cost EH 行为。"""
+
+    def _zero_cost_catch_stmt_supports_fast_path(
+        self,
+        nested,
+        *,
+        caught_name: str | None,
+        as_name: str | None,
+        body,
+        thrown_names: set[str] | None,
+        record_view_aliases: set[str],
+        current_func: HirFunction | None,
+        visiting: set[int],
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_set_names: set[str],
+        clean_callable_tuple_names: set[str],
+        clean_callable_array_names: set[str],
+        clean_callable_list_iterator_names: set[str],
+        clean_callable_set_iterator_names: set[str],
+        clean_callable_tuple_iterator_names: set[str],
+        clean_callable_array_iterator_names: set[str],
+        clean_callable_dict_view_iterator_names: set[str],
+        legacy_callable_boundary_names: set[str] | None = None,
+    ) -> bool:
+        legacy_callable_boundary_names = legacy_callable_boundary_names or set()
+        if self._stmt_mutates_user_exception_payload_ref(
+            nested,
+            caught_name,
+            as_name,
+            record_view_aliases,
+            body,
+        ):
+            return False
+        if self._stmt_stores_user_exception_payload_ref_to_persistent_storage(
+            nested,
+            caught_name,
+            as_name,
+            record_view_aliases,
+            body,
+        ):
+            return False
+        if self._stmt_passes_user_exception_payload_ref_to_call(
+            nested,
+            caught_name,
+            as_name,
+            record_view_aliases,
+            body,
+        ):
+            return False
+        if isinstance(nested, HirRaise):
+            if nested.expr is None:
+                return True
+            if self._is_exception_record_raise(nested):
+                return True
+            if as_name and isinstance(nested.expr, HirNameRef) and nested.expr.name == as_name:
+                return True
+            if isinstance(nested.expr, HirNameRef) and nested.expr.name in record_view_aliases:
+                return True
+            if self._is_user_exception_object_raise(nested):
+                return True
+            return self._zero_cost_catch_new_exception_raise_supported(
+                nested,
+                current_func=current_func,
+                visiting=visiting,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_set_names=clean_callable_set_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_array_names=clean_callable_array_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
+            )
+        if isinstance(nested, HirReturn):
+            if self._return_escapes_user_exception_payload_ref(
+                nested,
+                caught_name,
+                as_name,
+                record_view_aliases,
+                body,
+            ):
+                return False
+            if self._stmt_uses_dynamic_exception_abi_call(
+                nested,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_set_names=clean_callable_set_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_array_names=clean_callable_array_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
+                allow_clean_vref_dispatch=True,
+            ):
+                return False
+            if current_func is not None and self._stmt_calls_explicit_exception_abi_function(
+                nested,
+                current_func,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_set_names=clean_callable_set_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_array_names=clean_callable_array_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
+            ):
+                return False
+            return self._zero_cost_catch_return_is_supported(caught_name, as_name, body, thrown_names)
+        if isinstance(nested, HirTry):
+            return self._nested_try_does_not_unwind_in_zero_cost_context(
+                nested,
+                current_func,
+                visiting,
+            ) or self._nested_try_unwind_can_leave_zero_cost_catch_body(
+                nested,
+                current_func,
+                visiting,
+            )
+        if isinstance(nested, (HirBreak, HirContinue)):
+            return False
+        if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
+            return False
+        if isinstance(nested, HirVarDecl):
+            record_view_names = {as_name, *record_view_aliases} if as_name else set()
+            if not (
+                record_view_names
+                and nested.initializer is not None
+                and self._expr_is_exception_record_container_aggregate_literal(
+                    nested.initializer,
+                    record_view_names,
+                )
+            ) and not self._zero_cost_catch_var_decl_supports_fast_path(
+                nested,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_set_names=clean_callable_set_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_array_names=clean_callable_array_names,
+                clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+                clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
+            ):
+                return False
+        if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
+            return False
+        if self._stmt_uses_dynamic_exception_abi_call(
+            nested,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_array_names=clean_callable_array_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
+            allow_clean_vref_dispatch=True,
+        ):
+            return False
+        if self._stmt_calls_explicit_exception_abi_function(
+            nested,
+            current_func,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_array_names=clean_callable_array_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
+        ):
+            return False
+        return True
+
+    def _zero_cost_catch_var_decl_supports_fast_path(
+        self,
+        stmt: HirVarDecl,
+        *,
+        clean_callable_names: set[str],
+        clean_callable_list_names: set[str],
+        clean_callable_dict_names: set[str],
+        clean_callable_set_names: set[str],
+        clean_callable_tuple_names: set[str],
+        clean_callable_array_names: set[str],
+        clean_callable_list_iterator_names: set[str],
+        clean_callable_set_iterator_names: set[str],
+        clean_callable_tuple_iterator_names: set[str],
+        clean_callable_array_iterator_names: set[str],
+        clean_callable_dict_view_iterator_names: set[str],
+        legacy_callable_boundary_names: set[str] | None = None,
+    ) -> bool:
+        typ = stmt.type_annotation or stmt.resolved_type
+        if self._type_supports_zero_cost_fast_path(typ):
+            return True
+        if self._type_is_top_level_vref_tuple(typ) and not self._expr_creates_cleanup_temporary(stmt.initializer):
+            return True
+        if self._type_is_top_level_vref_list(typ) or self._type_is_top_level_vref_dict_value(typ):
+            return True
+        return (
+            self._list_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_list_names,
+                clean_callable_tuple_names,
+            )
+            or self._dict_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_list_names=clean_callable_list_names,
+                clean_dict_names=clean_callable_dict_names,
+                clean_tuple_names=clean_callable_tuple_names,
+            )
+            or self._set_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_set_names,
+            )
+            or self._tuple_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_tuple_names,
+            )
+            or self._array_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_names,
+                clean_callable_array_names,
+            )
+            or self._list_iterator_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_list_names,
+                clean_callable_list_iterator_names,
+                clean_callable_dict_names,
+                clean_callable_tuple_names,
+            )
+            or self._set_iterator_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_set_names,
+                clean_callable_set_iterator_names,
+            )
+            or self._tuple_iterator_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_tuple_names,
+                clean_callable_tuple_iterator_names,
+            )
+            or self._array_iterator_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_array_names,
+                clean_callable_array_iterator_names,
+            )
+            or self._dict_view_iterator_decl_uses_clean_callable_storage(
+                stmt,
+                clean_callable_dict_names,
+                clean_callable_dict_view_iterator_names,
+            )
+        )

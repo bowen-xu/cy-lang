@@ -653,6 +653,10 @@ def _central_exception_abi_category(token: str, line: str) -> str:
 def _category_for_residual_hit(rel_path: str, token: str, line: str) -> str | None:
     if rel_path == "cyc/mir/exception_abi.py":
         return _central_exception_abi_category(token, line)
+    if rel_path.startswith("cyc/mir/_function_lowering_"):
+        return "lowering_policy"
+    if rel_path.startswith("cyc/mir/_exception_lowering_"):
+        return "exception_lowering_helpers"
     category = CATEGORY_BY_PATH.get(rel_path)
     return category.name if category is not None else None
 
@@ -1010,11 +1014,10 @@ def legacy_exception_abi_boundary_policy_summary_dict() -> dict[str, Any]:
 
 def user_exception_payload_escape_guard_summary(root: Path) -> dict[str, Any]:
     rel_path = "cyc/mir/exceptions.py"
-    source_path = root.resolve() / rel_path
-    try:
-        source = source_path.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
-        source = source_path.read_text()
+    mir_root = root.resolve() / "cyc/mir"
+    source_paths = (mir_root / "exceptions.py", *sorted(mir_root.glob("_exception_lowering_*.py")))
+    # 门面只负责组合；payload ownership 证明分布在按职责拆分的实现模块中。
+    source = "\n".join(path.read_text(encoding="utf-8") for path in source_paths)
     checks: dict[str, bool] = {}
     missing: dict[str, list[str]] = {}
     for name, patterns in REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS.items():
