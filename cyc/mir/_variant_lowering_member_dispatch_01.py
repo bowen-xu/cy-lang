@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import function_abi_symbol_name
+
 from cyc.mir.variants import (
     HirCall,
     HirFunction,
@@ -67,9 +69,16 @@ class _VariantLoweringMemberDispatch01:
         result = self._current_func.new_var("variant_method_call")
         result.type = result_type
         owner_cls_name = getattr(method, "_owner_class_name", None) or self._variant_method_receiver_class(member_type)
-        mangled = self._function_abi_symbol_name(
+        mangled = function_abi_symbol_name(
             method,
             fallback_owner_name=owner_cls_name,
+            origin_module=method.provenance.origin_module_name,
+            current_module=getattr(self, "_module_name", None),
+            externalize_imported=getattr(
+                self,
+                "_externalize_imported_dependencies",
+                False,
+            ),
         )
         self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
@@ -90,9 +99,16 @@ class _VariantLoweringMemberDispatch01:
         result = self._current_func.new_var("variant_static_call")
         result.type = result_type
         owner_cls_name = getattr(method, "_owner_class_name", None)
-        mangled = self._function_abi_symbol_name(
+        mangled = function_abi_symbol_name(
             method,
             fallback_owner_name=owner_cls_name,
+            origin_module=method.provenance.origin_module_name,
+            current_module=getattr(self, "_module_name", None),
+            externalize_imported=getattr(
+                self,
+                "_externalize_imported_dependencies",
+                False,
+            ),
         )
         self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),

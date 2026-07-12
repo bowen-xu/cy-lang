@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.symbol_identity import function_abi_symbol_name
+
 from cyc.hir.type_identity import semantic_types_equal
 
 from cyc.mir.variants import (
@@ -287,9 +289,16 @@ class _VariantLoweringStaticMethod01:
 
     def _type_object_static_method_symbol(self, method: HirFunction) -> str:
         owner_cls_name = getattr(method, "_owner_class_name", None)
-        return self._function_abi_symbol_name(
+        return function_abi_symbol_name(
             method,
             fallback_owner_name=owner_cls_name,
+            origin_module=method.provenance.origin_module_name,
+            current_module=getattr(self, "_module_name", None),
+            externalize_imported=getattr(
+                self,
+                "_externalize_imported_dependencies",
+                False,
+            ),
         )
 
     def _type_object_static_method_has_exact_slot_abi(self, method: HirFunction, requirement: HirFunction) -> bool:
