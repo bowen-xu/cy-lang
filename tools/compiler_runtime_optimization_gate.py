@@ -35,6 +35,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_function_lowering_*.py")))
     elif relative_path == "cyc/mir/exceptions.py":
         fragments = tuple(sorted(source_path.parent.glob("_exception_lowering_*.py")))
+    elif relative_path == "cyc/hir/semantic_analysis/call_expressions.py":
+        fragments = tuple(sorted(source_path.parent.glob("_call_expression_inference_*.py")))
     return "\n".join(path.read_text(encoding="utf-8") for path in (source_path, *fragments))
 
 DEFAULT_CY_GLOBS = (
@@ -11105,7 +11107,9 @@ def destructor_policy_guard_summary() -> dict[str, Any]:
         "has_no_legacy_state": False,
         "has_no_call_exc_flag": False,
     }
-    call_expressions_source = (ROOT / "cyc/hir/semantic_analysis/call_expressions.py").read_text(encoding="utf-8")
+    call_expressions_source = _read_gate_source(
+        ROOT, "cyc/hir/semantic_analysis/call_expressions.py"
+    )
     loops_source = (ROOT / "cyc/hir/semantic_analysis/loops.py").read_text(encoding="utf-8")
     match_flow_source = (ROOT / "cyc/hir/semantic_analysis/match_flow.py").read_text(encoding="utf-8")
 

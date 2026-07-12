@@ -1,0 +1,295 @@
+"""Call inference 的 constructor_resolution 职责分片 1。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.hir.semantic_analysis.call_expressions import (
+    BUILTIN_CALL_NAMES,
+    BUILTIN_EXCEPTIONS,
+    HirAssociatedTypeDecl,
+    HirCall,
+    HirClass,
+    HirExpression,
+    HirFuncType,
+    HirFunction,
+    HirGenericClassType,
+    HirNameRef,
+    HirPrimitiveType,
+    HirProtocol,
+    HirType,
+    HirTypeObjectType,
+    HirUnresolvedType,
+    HirVarDecl,
+    HirVariantType,
+    PrimitiveKind,
+    is_interface_only_class,
+)
+
+class _CallExpressionInferenceConstructorResolution01:
+    """封装 constructor_resolution 相关的 HIR 调用语义。"""
+
+    def _infer_name_call_expr(self, expr: HirCall) -> None:
+        target = expr.callee.resolved_def
+        if self._infer_builtin_name_call(expr):
+            return
+        if (
+            isinstance(target, HirVarDecl)
+            and getattr(target, "_function_alias", None) is not None
+            and not (
+                target.type_annotation is not None
+                and isinstance(self._resolve_type(target.type_annotation), HirFuncType)
+            )
+        ):
+            target = target._function_alias
+        if isinstance(target, HirVarDecl) and getattr(target, "_class_alias", None) is not None:
+            target = target._class_alias
+            expr.callee.resolved_def = target
+        if isinstance(target, HirFunction):
+            self._infer_function_call_expr(expr, target)
+        elif isinstance(target, HirClass):
+            if target.generic_params:
+                target = self._generic_class_instance_for_type(
+                    HirGenericClassType(name=target.name, type_args=[]),
+                    target=target,
+                )
+                expr.callee.resolved_def = target
+            self._infer_constructor_call_expr(expr, target)
+        elif isinstance(target, HirVarDecl):
+            type_object_class = self._type_object_constructor_class(target)
+            if type_object_class is not None:
+                expr._type_object_constructor_class = type_object_class
+                self._infer_constructor_call_expr(expr, type_object_class)
+            elif isinstance(self._resolve_type(target.resolved_type), HirFuncType):
+                self._infer_function_value_call_expr(expr, self._resolve_type(target.resolved_type))
+        elif (
+            target is None
+            and expr.callee.name not in BUILTIN_CALL_NAMES
+            and expr.callee.name not in BUILTIN_EXCEPTIONS
+            and not self._grounding.is_function(expr.callee.name)
+        ):
+            raise self._type_error_cls(f"Undefined function: {expr.callee.name}")
+
+    def _type_object_constructor_class(self, target: HirVarDecl) -> HirClass | None:
+        target_type = self._resolve_type(target.resolved_type)
+        return self._type_object_type_constructor_class(target_type)
+
+    def _type_object_expr_constructor_class(self, expr: HirExpression) -> HirClass | None:
+        target_type = self._resolve_type(getattr(expr, "resolved_type", None))
+        return self._type_object_type_constructor_class(target_type)
+
+    def _type_object_type_constructor_class(self, target_type: HirType | None) -> HirClass | None:
+        if not isinstance(target_type, HirTypeObjectType):
+            return None
+        inner = self._resolve_type(target_type.inner)
+        if isinstance(inner, HirUnresolvedType):
+            return self._classes.get(inner.name)
+        return None
+
+    def _type_object_expr_interface_class(self, expr: HirExpression) -> HirClass | None:
+        if isinstance(expr, HirNameRef):
+            resolved = getattr(expr, "resolved_def", None)
+            if isinstance(resolved, (HirClass, HirProtocol)):
+                return None
+            if isinstance(getattr(resolved, "_class_alias", None), HirClass):
+                return None
+        target_type = self._resolve_type(getattr(expr, "resolved_type", None))
+        if not isinstance(target_type, HirTypeObjectType):
+            return None
+        inner = self._resolve_type(target_type.inner)
+        if not isinstance(inner, HirUnresolvedType):
+            return None
+        cls = self._classes.get(inner.name)
+        if cls is not None and self._class_type_object_needs_witness_table(cls):
+            return cls
+        return None
+
+    def _class_type_object_needs_witness_table(self, cls: HirClass) -> bool:
+        if getattr(cls, "_is_hard_protocol", False):
+            return True
+        for member in getattr(cls, "members", []):
+            if isinstance(member, HirAssociatedTypeDecl):
+                return True
+            if isinstance(member, HirFunction) and getattr(member, "is_interface_abi", False):
+                return True
+        return False
+
+    def _variant_type_object_constructor_cases(self, expr: HirCall) -> list[dict] | None:
+        callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+        if not isinstance(callee_type, HirVariantType):
+            return None
+
+        result_members: list[HirType] = []
+        cases: list[dict] = []
+        for type_object_index, member in enumerate(callee_type.members):
+            member = self._resolve_type(member)
+            target_class = self._type_object_type_constructor_class(member)
+            if target_class is None:
+                return None
+            fake_call = HirCall(
+                callee=HirNameRef(name=target_class.name, resolved_def=target_class),
+                args=list(expr.args),
+                kwargs=dict(expr.kwargs),
+            )
+            ctor = self._resolve_constructor(target_class, target_class.name, fake_call)
+            if ctor:
+                self._check_destructor_call_boundary(ctor)
+            elif fake_call.args or fake_call.kwargs:
+                raise self._type_error_cls(f"{target_class.name} has no __init__ accepting arguments")
+            result_type = HirUnresolvedType(name=target_class.name)
+            result_members.append(result_type)
+            cases.append({
+                "type_object_index": type_object_index,
+                "class": target_class,
+                "ctor": ctor,
+                "args": fake_call.args,
+                "kwargs": fake_call.kwargs,
+            })
+
+        if not cases:
+            return None
+
+        result_variant_type = HirVariantType(members=result_members)
+        for case, result_type in zip(cases, result_members):
+            result_index = self._select_variant_member(result_variant_type, result_type)
+            if result_index is None:
+                raise self._type_error_cls(f"Cannot construct {result_variant_type} from {result_type}")
+            case["result_index"] = result_index
+            case["result_variant_type"] = result_variant_type
+        return cases
+
+    def _interface_type_object_constructor_cases(self, expr: HirCall) -> list[dict] | None:
+        callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+        if not isinstance(callee_type, HirTypeObjectType):
+            return None
+        if isinstance(expr.callee, HirNameRef):
+            resolved = getattr(expr.callee, "resolved_def", None)
+            if isinstance(resolved, (HirClass, HirProtocol)):
+                return None
+            if isinstance(getattr(resolved, "_class_alias", None), HirClass):
+                return None
+        target_type = self._resolve_type(callee_type.inner)
+        target_name = self._class_interface_type_name(target_type)
+        if target_name is None:
+            return None
+        witness_classes = self._type_object_static_witness_class_bindings()
+        target_cls = witness_classes.get(target_name)
+        if target_cls is None or not self._class_type_object_needs_witness_table(target_cls):
+            return None
+
+        original_classes = self._classes
+        self._classes = witness_classes
+        try:
+            expected_type_object = HirTypeObjectType(inner=target_type)
+            result_members: list[HirType] = []
+            cases: list[dict] = []
+            for class_name, actual_cls in sorted(witness_classes.items()):
+                if getattr(actual_cls, "_is_hard_protocol", False):
+                    continue
+                if is_interface_only_class(actual_cls, witness_classes):
+                    continue
+                actual_type = HirUnresolvedType(name=class_name)
+                try:
+                    self._check_assignable(expected_type_object, HirTypeObjectType(inner=actual_type))
+                except Exception:
+                    continue
+                fake_call = HirCall(
+                    callee=HirNameRef(name=actual_cls.name, resolved_def=actual_cls),
+                    args=list(expr.args),
+                    kwargs=dict(expr.kwargs),
+                )
+                ctor = self._resolve_constructor(actual_cls, actual_cls.name, fake_call)
+                if ctor:
+                    self._check_destructor_call_boundary(ctor)
+                elif fake_call.args or fake_call.kwargs:
+                    raise self._type_error_cls(f"{actual_cls.name} has no __init__ accepting arguments")
+                result_type = HirUnresolvedType(name=actual_cls.name)
+                result_members.append(result_type)
+                cases.append({
+                    "actual_type": actual_type,
+                    "class": actual_cls,
+                    "ctor": ctor,
+                    "args": fake_call.args,
+                    "kwargs": fake_call.kwargs,
+                })
+        finally:
+            self._classes = original_classes
+
+        if not cases:
+            raise self._type_error_cls(f"type[{target_name}] has no runtime constructor cases")
+        expr._interface_type_object_constructor_target_name = target_name
+
+        for case in cases:
+            actual_cls = case.get("class")
+            if isinstance(actual_cls, HirClass):
+                self._classes.setdefault(actual_cls.name, actual_cls)
+
+        result_variant_type = HirVariantType(members=result_members)
+        for case, result_type in zip(cases, result_members):
+            result_index = self._select_variant_member(result_variant_type, result_type)
+            if result_index is None:
+                raise self._type_error_cls(f"Cannot construct {result_variant_type} from {result_type}")
+            case["result_index"] = result_index
+            case["result_variant_type"] = result_variant_type
+        return cases
+
+    def _infer_function_value_call_expr(self, expr: HirCall, func_type: HirFuncType) -> None:
+        if self._current_function_is_destructor():
+            raise self._type_error_cls("__del__ cannot call runtime function values in the current exception ABI")
+        if expr.kwargs:
+            raise self._type_error_cls("function value calls do not support keyword arguments")
+        if len(expr.args) != len(func_type.params):
+            raise self._type_error_cls(f"function value expects {len(func_type.params)} arguments, got {len(expr.args)}")
+        coerced_args = []
+        for arg, param_type in zip(expr.args, func_type.params):
+            self._infer_expr(arg)
+            runtime_param_type = self._callable_runtime_param_type(param_type)
+            arg = self._coerce_argument_expr(arg, runtime_param_type)
+            self._check_explicit_numeric_conversion_assignable(runtime_param_type, arg.resolved_type)
+            coerced_args.append(arg)
+        expr.args = coerced_args
+        expr.resolved_type = self._resolve_type(func_type.return_type) if func_type.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+
+    def _infer_function_call_expr(self, expr: HirCall, target: HirFunction) -> None:
+        if not getattr(target, "_local_function", False):
+            target = self._runtime_kw_unpack_name_call_target(expr, target)
+            self._expand_runtime_kw_star_call_args_for_function(expr, target)
+        selected = target if getattr(target, "_local_function", False) else self._resolve_function_call(expr) or target
+        self._expand_runtime_kw_star_call_args_for_function(expr, selected)
+        if self._function_has_varargs(selected):
+            selected = self._monomorphize_varargs(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
+        if self._function_has_kwargs(selected):
+            selected = self._monomorphize_kwargs(selected, expr.args, expr.kwargs, call_expr=expr) or selected
+            self._infer_function(selected)
+        if selected.generic_params:
+            type_args = self._infer_generic_args(selected, expr.args, expr.kwargs)
+            if type_args and not hasattr(selected, "_monomorphized"):
+                mono = self._monomorphize(selected, type_args)
+                if mono:
+                    self._mono_instances.append(mono)
+                    selected = mono
+        if getattr(selected, "_monomorphized", False):
+            self._infer_function(selected)
+        if self._function_has_class_constraint_params(selected):
+            selected = self._monomorphize_class_constraint_params(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
+        if self._function_has_duck_params(selected):
+            selected = self._monomorphize_duck_params(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
+        if self._function_has_union_params(selected):
+            selected = self._monomorphize_union_params(selected, expr.args, expr.kwargs) or selected
+            self._infer_function(selected)
+        expr.resolved_func = selected
+        expr.callee.resolved_def = selected
+        is_interface_call = getattr(selected, "is_interface_abi", False)
+        self._complete_and_coerce_call_args(expr, selected, closed_interface=is_interface_call)
+        if is_interface_call:
+            self._check_interface_call_args_closed_abi(expr, selected)
+        return_type = self._function_effective_return_type(selected)
+        expr.resolved_type = (
+            self._resolve_type(return_type)
+            if return_type
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
+        self._check_destructor_call_boundary(selected)
