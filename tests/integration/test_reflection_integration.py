@@ -2,13 +2,30 @@ import os
 import tempfile
 import textwrap
 import unittest
+from functools import partial
 
-from cyc.compiler import compile_file
+from cyc.compiler import compile_file as _compile_file
 from cyc.hir.modules import ModuleLoadError
 from cyc.interface_abi import collect_interface_abi_manifests
 from cyc.support import jit_execute, link_support_into_module
 from cyc.vref_abi import abi_identity_hash
-from tests.integration.ref_model_helpers import ROOT, compile_source
+from tests.integration.ref_model_helpers import ROOT
+from tests.integration.ref_model_helpers import compile_source as _compile_source
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+# Reflection/ABI tests intentionally cover both handwritten opaque IR and the
+# legacy typed-pointer producer shape. Fix generated fixtures to the test-only
+# provider while leaving handwritten opaque modules unchanged.
+_TEST_IR_BACKEND_PROVIDER = create_test_ir_backend_provider()
+compile_file = partial(
+    _compile_file,
+    ir_backend_provider=_TEST_IR_BACKEND_PROVIDER,
+)
+compile_source = partial(
+    _compile_source,
+    ir_backend_provider=_TEST_IR_BACKEND_PROVIDER,
+)
 
 
 class ReflectionIntegrationTests(unittest.TestCase):

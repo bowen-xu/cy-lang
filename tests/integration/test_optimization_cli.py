@@ -8,6 +8,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
@@ -16,9 +17,9 @@ from cyc import support as support_module
 from cyc.lljit_loader import load_lljit
 from cyc.target_info import default_triple
 
-from cyc.compiler import _run_post_inference_hir_passes, compile_file
+from cyc.compiler import _run_post_inference_hir_passes
+from cyc.compiler import compile_file as _compile_file
 from cyc.compiler import CompileError
-from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.grounding.grounded import GroundedFunction, GroundedFunctionKind, InlinePolicy, is_supported_inline_primitive
 from cyc.grounding.grounding_space import (
     GroundingSpace,
@@ -40,7 +41,15 @@ from cyc.optimization import (
 )
 from cyc.support import emit_object, ir_needs_zero_cost_eh_execution, jit_execute, link_support_into_module
 from tests.integration.ref_model_helpers import ir_function
+from tests.unit.codegen_ir_helpers import LLVMCodeGen, create_test_ir_backend_provider
 from tools.compare_fibonacci_perf import assert_clean_fibonacci_hot_path, assert_direct_native_fibonacci_call
+
+
+# 优化套件保留 typed-pointer IR 的精细文本断言；CLI 子进程仍覆盖默认 native producer。
+compile_file = partial(
+    _compile_file,
+    ir_backend_provider=create_test_ir_backend_provider(),
+)
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -2669,7 +2678,7 @@ class OptimizationCliTests(unittest.TestCase):
             )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('@"B__version"', result.stdout)
+        self.assertRegex(result.stdout, r'@"?B__version')
         self.assertRegex(result.stdout, r'@"?__cy_type_object_static_witness_Versioned_version_0_entries"? = internal constant \[2 x')
 
     def test_cli_build_dependency_source_imports_does_not_duplicate_import_lifecycle(self):

@@ -1,13 +1,25 @@
 import unittest
 import os
 import re
+from functools import partial
 
 from cyc.compiler import CompileError
 from cyc.hir.modules import ModuleLoadError
 from cyc.hir.nodes import HirFunction, HirTry
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.lljit_execution_helpers import run_linked_main, run_linked_main_value
-from tests.integration.ref_model_helpers import compile_source, ir_block, ir_function
+from tests.integration.ref_model_helpers import compile_source as _compile_source
+from tests.integration.ref_model_helpers import ir_block, ir_function
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+# Step 1: 本文件同时执行异常语义并验证 legacy typed-pointer IR 的细粒度形状。
+# Step 2: 显式注入 test-only provider，固定其 IR 观察层；native opaque-pointer
+#         producer 继续由其专项测试和其余 integration suites 覆盖。
+compile_source = partial(
+    _compile_source,
+    ir_backend_provider=create_test_ir_backend_provider(),
+)
 
 
 def execute_linked_main(ir: str) -> int:

@@ -3,15 +3,31 @@ import re
 import tempfile
 import textwrap
 import unittest
+from functools import partial
 
-from cyc.compiler import compile_file
+from cyc.compiler import compile_file as _compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
 from cyc.optimization import inline_primitive_symbols
 from cyc.support import jit_execute, link_support_into_module, reset_jit_state
 from cyc.lljit_loader import load_lljit
 from tests.integration.lljit_execution_helpers import run_linked_main_value
-from tests.integration.ref_model_helpers import REF_MODEL, ROOT, compile_source, function, ir_block, ir_function
+from tests.integration.ref_model_helpers import REF_MODEL, ROOT
+from tests.integration.ref_model_helpers import compile_source as _compile_source
+from tests.integration.ref_model_helpers import function, ir_block, ir_function
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+# 该历史集成套件同时执行程序并检查 typed-pointer IR 的细粒度 ABI 形状。
+_TEST_IR_BACKEND_PROVIDER = create_test_ir_backend_provider()
+compile_file = partial(
+    _compile_file,
+    ir_backend_provider=_TEST_IR_BACKEND_PROVIDER,
+)
+compile_source = partial(
+    _compile_source,
+    ir_backend_provider=_TEST_IR_BACKEND_PROVIDER,
+)
 
 
 def execute_linked_main_value(ir: str) -> int:
@@ -3653,7 +3669,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "local_function_capture"), 12)
 
     def test_local_function_nonlocal_capture_updates_outer_slot(self):
-        module, ir = compile_source("""
+        source = """
             def outer() -> int64:
                 count = 0
                 def inc() -> int64:
@@ -3666,13 +3682,19 @@ class RefModelIntegrationTests(unittest.TestCase):
 
             def main() -> int64:
                 return outer()
-        """)
+        """
+        module, ir = compile_source(source)
 
         inner = next(stmt for stmt in function(module, "outer").body if isinstance(stmt, HirFunction))
         self.assertEqual([decl.name for decl in inner.captured_by_ref], ["count"])
         self.assertIn('define i64 @"outer__local_inc_0"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_function_nonlocal_capture"), 212)
+
+        # native opaque-pointer producer 也必须保留 referent store 的值类型。
+        _, native_ir = _compile_source(source)
+        native_linked = link_support_into_module(native_ir)
+        self.assertEqual(jit_execute(native_linked, "native_local_function_nonlocal_capture"), 212)
 
     def test_local_function_inside_main_receives_exception_state(self):
         module, ir = compile_source("""

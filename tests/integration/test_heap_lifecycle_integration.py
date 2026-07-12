@@ -1,9 +1,20 @@
 import unittest
+from functools import partial
 
 from cyc.hir.modules import ModuleLoadError
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.lljit_execution_helpers import run_linked_main
-from tests.integration.ref_model_helpers import compile_source, ir_block
+from tests.integration.ref_model_helpers import compile_source as _compile_source
+from tests.integration.ref_model_helpers import ir_block
+from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+
+
+# Step 1: 生命周期场景通过 JIT 验证行为，并保留 typed-pointer IR 的精细 cleanup 断言。
+# Step 2: 仅为本文件固定 test-only provider；native producer 由独立 suites 覆盖。
+compile_source = partial(
+    _compile_source,
+    ir_backend_provider=create_test_ir_backend_provider(),
+)
 
 
 def execute_linked_main(ir: str) -> int:
