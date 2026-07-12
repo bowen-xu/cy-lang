@@ -11,6 +11,14 @@ def run(state: Any) -> Any:
             "from cyc.vref_abi import abi_identity_hash"
             in state.codegen_container_cleanup_source
         )
+        and (
+            "storage_abi_type_key("
+            in state.closure_lifecycle_suffix_source
+        )
+        and (
+            "captured.type_annotation or captured.resolved_type"
+            in state.closure_lifecycle_suffix_source
+        )
         and ("abi_identity_hash(repr(key))" in state.closure_lifecycle_suffix_source)
         and (
             "abi_identity_hash(repr(key))"
@@ -19,11 +27,11 @@ def run(state: Any) -> Any:
             )
         )
         and (
-            "abi_identity_hash(repr(hir_type) + suffix)"
+            "storage_abi_type_key(hir_type).stable_text() + suffix"
             in state.codegen_container_cleanup_source
         )
         and (
-            "abi_identity_hash(repr(hir_type))"
+            "storage_abi_type_key(hir_type).stable_text()"
             in state.codegen_container_cleanup_source
         )
         and (

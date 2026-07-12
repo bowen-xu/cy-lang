@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.type_identity import storage_abi_type_key
+
 from cyc.codegen.calls import (
     CallableStorageAbi,
     HirDictType,
@@ -106,13 +108,20 @@ class _CallCodegenClosureMetadata01:
 
     def _closure_capture_lifecycle_suffix(self, hir_func, capture_types: list) -> str:
         captured_vars = tuple(getattr(hir_func, "captured_vars", ()) or ())
+        if len(captured_vars) != len(capture_types):
+            raise ValueError("closure capture HIR types and LLVM layouts diverged")
         by_ref_ids = {id(captured) for captured in getattr(hir_func, "captured_by_ref", [])}
         storage_abis = tuple(
             abi.describe() if abi is not None else None
             for abi in (getattr(hir_func, "_capture_callable_storage_abis", ()) or ())
         )
         key = (
-            tuple(str(capture_type) for capture_type in capture_types),
+            tuple(
+                storage_abi_type_key(
+                    captured.type_annotation or captured.resolved_type
+                ).stable_text()
+                for captured in captured_vars
+            ),
             tuple(id(captured) in by_ref_ids for captured in captured_vars),
             storage_abis,
             tuple(getattr(hir_func, "_capture_callable_abis", ()) or ()),

@@ -31,15 +31,16 @@ def run(state: Any) -> Any:
             )
         )
     )
+    owner_resolution_source = state.method_source(
+        state.mir_call_attr_source,
+        "_owner_class_name_for_resolved_method",
+    )
     state.method_dispatch_declared_type_resolved_type_fallback = (
-        'getattr(left, "type_annotation", None) or getattr(left, "resolved_type", None)'
-        in state.method_source(
-            state.mir_call_attr_source, "_owner_class_name_for_resolved_method"
-        )
-        and 'getattr(right, "type_annotation", None) or getattr(right, "resolved_type", None)'
-        in state.method_source(
-            state.mir_call_attr_source, "_owner_class_name_for_resolved_method"
-        )
+        "semantic_types_equal(" in owner_resolution_source
+        and 'getattr(left, "type_annotation", None)' in owner_resolution_source
+        and 'getattr(left, "resolved_type", None)' in owner_resolution_source
+        and 'getattr(right, "type_annotation", None)' in owner_resolution_source
+        and 'getattr(right, "resolved_type", None)' in owner_resolution_source
         and (
             'method.params[0].type_annotation or getattr(method.params[0], "resolved_type", None)'
             in state.method_source(

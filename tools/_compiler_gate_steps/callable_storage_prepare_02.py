@@ -137,7 +137,9 @@ def run(state: Any) -> Any:
         and "abi.describe() if abi is not None else None"
         in state.closure_lifecycle_suffix_source
         and (
-            "tuple(str(capture_type) for capture_type in capture_types)"
+            "storage_abi_type_key("
+            in state.closure_lifecycle_suffix_source
+            and "captured.type_annotation or captured.resolved_type"
             in state.closure_lifecycle_suffix_source
         )
         and (
@@ -163,7 +165,7 @@ def run(state: Any) -> Any:
     state.callable_clean_thunk_key_uses_capture_layout = (
         "capture_types = self._closure_capture_types(hir_func)"
         in state.callable_clean_thunk_source
-        and "type_key = abi_identity_hash(repr(func_type))"
+        and "type_key = abi_identity_hash(storage_abi_type_key(func_type).stable_text())"
         in state.callable_clean_thunk_source
         and (
             'capture_suffix = self._closure_capture_lifecycle_suffix(hir_func, capture_types) if capture_types else ""'
