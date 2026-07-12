@@ -1,0 +1,221 @@
+"""Statement name resolution 的 match_and_join 职责分片 1。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.hir.semantic_analysis.name_resolution_statements import (
+    HirIf,
+    HirMatch,
+    HirMatchCase,
+    HirNameRef,
+    HirScope,
+    HirStatement,
+    HirType,
+    HirUnionType,
+    HirVarDecl,
+)
+
+class _StatementNameResolutionMatchAndJoin01:
+    """封装 match_and_join 相关的名称绑定规则。"""
+
+    def _resolve_match_stmt(self, stmt: HirMatch) -> None:
+        self._resolve_expr(stmt.subject)
+        for case in stmt.cases:
+            self._resolve_match_case_pattern(case)
+            if case.guard is not None:
+                self._resolve_expr(case.guard)
+        self._prepare_match_variant_union_bindings(stmt)
+        self._prepare_match_joined_local_bindings(stmt)
+        for case in stmt.cases:
+            prev = self._current_scope
+            self._current_scope = HirScope(parent=prev)
+            self._define_match_case_subject_narrowing(stmt, case)
+            if case.bind_name:
+                case.bind_decl = HirVarDecl(name=case.bind_name)
+                self._current_scope.define(case.bind_name, case.bind_decl)
+            self._define_match_pattern_bindings(case)
+            for child in case.body:
+                self._resolve_stmt(child)
+            self._current_scope = prev
+
+    def _prepare_match_variant_union_bindings(self, stmt: HirMatch) -> None:
+        branches = self._match_explicit_variant_union_branches(stmt)
+        if not branches:
+            return
+        self._prepare_explicit_variant_union_binding(stmt, branches)
+
+    def _prepare_match_joined_local_bindings(self, stmt: HirMatch) -> None:
+        if getattr(stmt, "_predeclare_explicit_variant_union_decls", None):
+            return
+        branches = self._match_joined_local_branches(stmt)
+        if not branches:
+            return
+        self._prepare_unannotated_joined_local_binding(stmt, branches)
+
+    def _prepare_unannotated_joined_local_binding(
+        self,
+        stmt: HirStatement,
+        branches: list[dict[str, list[HirVarDecl]]],
+    ) -> None:
+        name = next(iter(branches[0]))
+        if self._current_scope.lookup(name) is not None:
+            return
+        joined_decl = HirVarDecl(name=name)
+        joined_decl._typeflow_joined_local_decl = True
+        self._current_scope.define(name, joined_decl)
+        stmt._predeclare_explicit_variant_union_decls = [joined_decl]
+        for writes in branches:
+            for decl in writes[name]:
+                decl._is_redefinition = True
+                decl._redefined_target = joined_decl
+                decl._variant_union_initial_write = True
+
+    def _match_explicit_variant_union_branches(self, stmt: HirMatch) -> list[dict[str, list[HirVarDecl]]] | None:
+        branch_bodies = self._match_covered_branch_bodies(stmt)
+        if branch_bodies is None:
+            return None
+        return self._explicit_variant_union_branches_from_bodies(branch_bodies)
+
+    def _match_joined_local_branches(self, stmt: HirMatch) -> list[dict[str, list[HirVarDecl]]] | None:
+        branch_bodies = self._match_covered_branch_bodies(stmt)
+        if branch_bodies is None:
+            return None
+        return self._joined_local_branches_from_bodies(branch_bodies)
+
+    def _joined_local_branches_from_bodies(
+        self,
+        branch_bodies: list[list[HirStatement]],
+    ) -> list[dict[str, list[HirVarDecl]]] | None:
+        if len(branch_bodies) < 2:
+            return None
+        per_branch = [self._joined_local_decls_in_branch(body) for body in branch_bodies]
+        common_names = set(per_branch[0])
+        for writes in per_branch[1:]:
+            common_names &= set(writes)
+        if len(common_names) != 1:
+            return None
+        name = next(iter(common_names))
+        for writes in per_branch:
+            if len(writes[name]) != 1:
+                return None
+        return [{name: writes[name]} for writes in per_branch]
+
+    def _joined_local_decls_in_branch(self, body: list[HirStatement]) -> dict[str, list[HirVarDecl]]:
+        writes: dict[str, list[HirVarDecl]] = {}
+        repeated_names: set[str] = set()
+        for stmt in body:
+            stmt_writes = self._joined_local_decls_in_statement(stmt)
+            if not stmt_writes:
+                continue
+            for name, candidates in stmt_writes.items():
+                if name in writes or name in repeated_names:
+                    writes.pop(name, None)
+                    repeated_names.add(name)
+                    continue
+                writes[name] = candidates
+        return writes
+
+    def _joined_local_decls_in_statement(
+        self,
+        stmt: HirStatement,
+    ) -> dict[str, list[HirVarDecl]] | None:
+        if isinstance(stmt, HirVarDecl):
+            if stmt.initializer is None:
+                return None
+            return {stmt.name: [stmt]}
+        if isinstance(stmt, HirIf):
+            return self._joined_local_decls_from_nested_if(stmt)
+        return None
+
+    def _joined_local_decls_from_nested_if(
+        self,
+        stmt: HirIf,
+    ) -> dict[str, list[HirVarDecl]] | None:
+        branches = self._if_explicit_variant_union_branches(stmt)
+        if not branches:
+            return None
+        name = next(iter(branches[0]))
+        candidates: list[HirVarDecl] = []
+        for writes in branches:
+            candidates.extend(writes[name])
+        return {name: candidates}
+
+    def _match_type_object_union_branches(self, stmt: HirMatch) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+        branch_bodies = self._match_covered_branch_bodies(stmt)
+        if branch_bodies is None:
+            return None
+        return self._type_object_union_branches_from_bodies(branch_bodies)
+
+    def _match_covered_branch_bodies(self, stmt: HirMatch) -> list[list[HirStatement]] | None:
+        if not stmt.cases:
+            return None
+        branch_bodies = []
+        has_wildcard = False
+        for case in stmt.cases:
+            branch_bodies.append(case.body)
+            if case.kind == "wildcard":
+                has_wildcard = True
+                break
+        if not has_wildcard:
+            return None
+        return branch_bodies
+
+    def _type_object_union_branches_from_bodies(
+        self,
+        branch_bodies: list[list[HirStatement]],
+        *,
+        require_distinct_classes: bool = True,
+    ) -> list[dict[str, list[tuple[HirVarDecl, HirType]]]] | None:
+        if len(branch_bodies) < 2:
+            return None
+        per_branch = [self._type_object_union_writes_in_branch(body) for body in branch_bodies]
+        common_names = set(per_branch[0])
+        for writes in per_branch[1:]:
+            common_names &= set(writes)
+        if len(common_names) != 1:
+            return None
+        name = next(iter(common_names))
+        seen_members = set()
+        for writes in per_branch:
+            for _decl, member_type in writes[name]:
+                seen_members.add(repr(member_type))
+        if require_distinct_classes and len(seen_members) < 2:
+            return None
+        return [{name: writes[name]} for writes in per_branch]
+
+    def _resolve_match_case_pattern(self, case: HirMatchCase) -> None:
+        if case.pattern_expr is not None:
+            self._resolve_expr(case.pattern_expr)
+        if case.pattern_type is not None:
+            self._resolve_type_exprs(case.pattern_type)
+        for element in getattr(case, "pattern_elements", []):
+            self._resolve_match_case_pattern(element)
+        for field in getattr(case, "pattern_fields", []):
+            self._resolve_match_case_pattern(field)
+
+    def _define_match_pattern_bindings(self, case: HirMatchCase) -> None:
+        for element in getattr(case, "pattern_elements", []):
+            if element.bind_name:
+                element.bind_decl = HirVarDecl(name=element.bind_name)
+                self._current_scope.define(element.bind_name, element.bind_decl)
+            self._define_match_pattern_bindings(element)
+        for field in getattr(case, "pattern_fields", []):
+            if field.bind_name:
+                field.bind_decl = HirVarDecl(name=field.bind_name)
+                self._current_scope.define(field.bind_name, field.bind_decl)
+            self._define_match_pattern_bindings(field)
+
+    def _define_match_case_subject_narrowing(self, stmt: HirMatch, case) -> None:
+        if case.kind != "type" or not isinstance(stmt.subject, HirNameRef):
+            return
+        if isinstance(case.pattern_type, HirUnionType):
+            return
+        original = stmt.subject.resolved_def
+        if not isinstance(original, HirVarDecl):
+            return
+        narrowed = HirVarDecl(name=stmt.subject.name, type_annotation=case.pattern_type)
+        narrowed._match_subject_decl = original
+        narrowed._match_case = case
+        case.narrowed_subject_decl = narrowed
+        self._current_scope.define(stmt.subject.name, narrowed)
