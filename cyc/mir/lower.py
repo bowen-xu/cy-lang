@@ -14,6 +14,7 @@ which mixin owns each language feature. Lowering should consume resolved HIR
 metadata rather than redo name/type/overload decisions.
 """
 
+from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
@@ -160,3 +161,6 @@ class MirLowerer(
         self._finally_stack: list[dict] = []
         self._constructor_initialized_fields_stack: list[set[str]] = []
         self._constructor_cleanup_context_stack: list[dict] = []
+        # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
+        # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
+        self._exception_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}

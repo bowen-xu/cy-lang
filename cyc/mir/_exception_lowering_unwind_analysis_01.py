@@ -20,6 +20,13 @@ class _ExceptionLoweringUnwindAnalysis01:
     """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
 
     def _function_may_unwind_in_zero_cost_context(self, func: HirFunction, visiting: set[int] | None = None) -> bool:
+        return self._function_exception_effect_summary(func, visiting).may_unwind
+
+    def _legacy_function_may_unwind_in_zero_cost_context(
+        self,
+        func: HirFunction,
+        visiting: set[int] | None = None,
+    ) -> bool:
         if visiting is None:
             visiting = set()
         if id(func) in visiting:

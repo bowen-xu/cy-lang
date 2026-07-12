@@ -223,6 +223,7 @@ from ._exception_lowering_raise_construction_03 import _ExceptionLoweringRaiseCo
 from ._exception_lowering_raise_construction_04 import _ExceptionLoweringRaiseConstruction04
 from ._exception_lowering_raise_construction_05 import _ExceptionLoweringRaiseConstruction05
 from ._exception_lowering_constructor_cleanup_01 import _ExceptionLoweringConstructorCleanup01
+from ._exception_lowering_effect_summary_01 import _ExceptionLoweringEffectSummary01
 from ._exception_lowering_unwind_analysis_01 import _ExceptionLoweringUnwindAnalysis01
 from ._exception_lowering_unwind_analysis_02 import _ExceptionLoweringUnwindAnalysis02
 from ._exception_lowering_unwind_analysis_03 import _ExceptionLoweringUnwindAnalysis03
@@ -281,6 +282,7 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringRaiseConstruction04,
     _ExceptionLoweringRaiseConstruction05,
     _ExceptionLoweringConstructorCleanup01,
+    _ExceptionLoweringEffectSummary01,
     _ExceptionLoweringUnwindAnalysis01,
     _ExceptionLoweringUnwindAnalysis02,
     _ExceptionLoweringUnwindAnalysis03,

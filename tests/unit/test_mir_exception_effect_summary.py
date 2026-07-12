@@ -1,0 +1,68 @@
+"""MIR exception effect summary 迁移适配测试。"""
+
+from __future__ import annotations
+
+import unittest
+
+from cyc.hir.exception_effects import ExceptionEffectReason
+from cyc.hir.nodes import HirFunction
+from cyc.mir.lower import MirLowerer
+
+
+class MirExceptionEffectSummaryTests(unittest.TestCase):
+    """验证 MIR no-unwind 决策只读取结构化摘要。"""
+
+    def test_empty_function_has_no_unwind_effect(self) -> None:
+        lowerer = MirLowerer()
+        function = HirFunction("empty")
+
+        summary = lowerer._function_exception_effect_summary(function)
+
+        self.assertFalse(summary.may_unwind)
+        self.assertIs(
+            summary,
+            lowerer._function_exception_effect_summary(function),
+        )
+        self.assertFalse(
+            lowerer._function_may_unwind_in_zero_cost_context(function)
+        )
+
+    def test_unsupported_boundary_has_structured_reason(self) -> None:
+        lowerer = MirLowerer()
+        function = HirFunction("legacy_target")
+        lowerer._legacy_callable_storage_target_names = {"legacy_target"}
+
+        summary = lowerer._function_exception_effect_summary(function)
+
+        self.assertTrue(summary.may_unwind)
+        self.assertIn(
+            ExceptionEffectReason.UNSUPPORTED_EXCEPTION_ABI,
+            summary.reasons,
+        )
+
+    def test_bool_oracle_wins_but_disagreement_is_recorded(self) -> None:
+        summary = MirLowerer()._summary_from_unwind_oracles(
+            may_unwind=False,
+            thrown_names={"ValueError"},
+        )
+
+        self.assertFalse(summary.may_unwind)
+        self.assertIn(
+            ExceptionEffectReason.LEGACY_ORACLE_DISAGREEMENT,
+            summary.reasons,
+        )
+
+    def test_dual_oracle_audit_is_explicit(self) -> None:
+        summary = MirLowerer()._audit_function_exception_effect_oracles(
+            HirFunction("empty")
+        )
+
+        self.assertFalse(summary.may_unwind)
+        self.assertNotIn(
+            ExceptionEffectReason.LEGACY_ORACLE_DISAGREEMENT,
+            summary.reasons,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
