@@ -1,0 +1,292 @@
+"""Variant lowering 的 type_object_constructor 职责分片 1。"""
+
+from __future__ import annotations
+
+__all__: list[str] = []
+
+from cyc.mir.variants import (
+    HirCall,
+    HirClass,
+    HirFuncType,
+    HirFunction,
+    HirLiteral,
+    HirNameRef,
+    HirUnresolvedType,
+    MirInstr,
+    MirOperand,
+    Opcode,
+)
+
+class _VariantLoweringTypeObjectConstructor01:
+    """封装 type_object_constructor 相关的 MIR tag dispatch。"""
+
+    def _param_declared_type(self, param):
+        return getattr(param, "type_annotation", None) or getattr(param, "resolved_type", None)
+
+    def _lower_interface_type_object_constructor_call(self, expr: HirCall):
+        cases = getattr(expr, "_interface_type_object_constructor_cases", None) or []
+        if not cases:
+            return None
+
+        type_object_value, _ = self._lower_expr(expr.callee)
+        result_type = expr.resolved_type
+        target_name = getattr(expr, "_interface_type_object_constructor_target_name", None)
+        table_symbol = None
+        if target_name is not None:
+            table_symbol = self._register_type_object_constructor_table(target_name=target_name, cases=cases)
+            expr._interface_type_object_constructor_table_symbol = table_symbol
+        if self._can_emit_interface_type_object_constructor_table_call(expr, cases, table_symbol):
+            return self._emit_interface_type_object_constructor_table_call(expr, type_object_value, cases, table_symbol, result_type)
+
+        result_slot = self._current_func.new_var("interface_type_ctor_result_addr")
+        result_slot.type = result_type
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+
+        merge_block = self._current_func.new_block("interface_type_ctor_merge")
+        case_blocks = [self._current_func.new_block(f"interface_type_ctor_case{index}") for index, _ in enumerate(cases)]
+        trap_block = self._current_func.new_block("interface_type_ctor_bad_type")
+        self._emit_interface_type_object_constructor_dispatch(type_object_value, cases, case_blocks, trap_block, table_symbol)
+
+        for case_block, case in zip(case_blocks, cases):
+            self._current_block = case_block
+            case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
+            class_obj = case["class"]
+            class_name = class_obj.name if isinstance(class_obj, HirClass) else str(class_obj)
+            class_type = HirUnresolvedType(name=class_name)
+            struct_var = self._current_func.new_var(f"{class_name}_ctor")
+            struct_var.type = class_type
+            struct_var.type_hint = class_name
+            self._cleanup_vars.append(("class", struct_var.name, class_name))
+            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=struct_var))
+
+            ctor = case.get("ctor")
+            case_call = HirCall(
+                callee=HirNameRef(name=class_name, resolved_def=class_obj),
+                args=list(case.get("args") or []),
+                kwargs=dict(case.get("kwargs") or {}),
+            )
+            self._emit_constructor_call(
+                class_name=class_name,
+                self_var=struct_var,
+                ctor=ctor,
+                args=self._lower_constructor_arg_exprs(ctor, case_call),
+            )
+            if self._current_block.terminator is not None:
+                self._discard_variant_case_cleanup(case_cleanup_start)
+                continue
+            boxed = self._current_func.new_var("interface_type_ctor_boxed")
+            boxed.type = result_type
+            self._discard_class_cleanup_for_var(struct_var)
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.VARIANT_NEW,
+                dest=boxed,
+                lhs=MirOperand(kind="var", value=struct_var),
+                rhs=MirOperand(kind="const", value={
+                    "variant_type": result_type,
+                    "selected_index": case["result_index"],
+                    "value_type": class_type,
+                }),
+            ))
+            self._current_block.instructions.append(MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=boxed),
+                rhs=MirOperand(kind="var", value=result_slot),
+            ))
+            self._emit_and_discard_variant_case_cleanup(case_cleanup_start)
+            if self._current_block.terminator is None:
+                self._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=merge_block.label),
+                )
+
+        self._current_block = trap_block
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.TRAP))
+
+        self._current_block = merge_block
+        result_var = self._current_func.new_var("interface_type_ctor_result")
+        result_var.type = result_type
+        self._current_block.instructions.append(MirInstr(
+            opcode=Opcode.LOAD,
+            dest=result_var,
+            lhs=MirOperand(kind="var", value=result_slot),
+        ))
+        return result_var, result_type
+
+    def _can_emit_interface_type_object_constructor_table_call(
+        self,
+        expr: HirCall,
+        cases,
+        table_symbol: str | None,
+        *,
+        owned_result: bool | None = None,
+    ) -> bool:
+        if table_symbol is None:
+            return False
+        table_args = self._interface_type_object_constructor_table_args(expr, cases)
+        if table_args is None:
+            return False
+        constructor_may_unwind = self._interface_type_object_constructor_cases_may_unwind(cases)
+        if owned_result is None:
+            owned_result = self._interface_type_object_constructor_uses_owned_result(expr, getattr(expr, "resolved_type", None))
+        if (
+            not self._current_function_can_use_clean_dynamic_dispatch()
+            and constructor_may_unwind
+        ):
+            return False
+        if constructor_may_unwind and not self._uses_zero_cost_exceptions():
+            return False
+        arg_exprs, expected_arg_types = table_args
+        clean_callable_arg_indices = self._interface_type_object_constructor_clean_callable_arg_indices(cases, expected_arg_types)
+        if clean_callable_arg_indices is None:
+            return False
+        for index in clean_callable_arg_indices:
+            if index >= len(arg_exprs) or index >= len(expected_arg_types or ()):
+                continue
+            expected_type = self._canonical_type(expected_arg_types[index])
+            expr_lowers_to_clean_callable = getattr(self, "_expr_lowers_to_clean_callable", None)
+            if (
+                isinstance(expected_type, HirFuncType)
+                and callable(expr_lowers_to_clean_callable)
+                and not expr_lowers_to_clean_callable(arg_exprs[index])
+            ):
+                return False
+        for index, arg_type in enumerate(expected_arg_types or ()):
+            if (
+                index not in clean_callable_arg_indices
+                and self._type_contains_runtime_callable_storage(arg_type)
+            ):
+                return False
+        for case in cases:
+            ctor = case.get("ctor")
+            class_obj = case.get("class")
+            if not isinstance(class_obj, HirClass):
+                return False
+            if ctor is None:
+                continue
+            if not isinstance(ctor, HirFunction):
+                return False
+            class_name = class_obj.name
+            if not self._function_supports_zero_cost_fast_path(ctor):
+                return False
+        return expected_arg_types is not None
+
+    def _interface_type_object_constructor_clean_callable_arg_indices(self, cases, expected_arg_types) -> set[int] | None:
+        clean_indices: set[int] = set()
+        for index, expected_type in enumerate(expected_arg_types or ()):
+            expected_type = self._canonical_type(expected_type)
+            if not self._type_object_param_type_can_use_clean_callable_storage_abi(expected_type):
+                continue
+            for case in cases:
+                ctor = case.get("ctor")
+                if not isinstance(ctor, HirFunction):
+                    return None
+                if not self._function_supports_zero_cost_fast_path(ctor):
+                    return None
+                params = list(getattr(ctor, "params", []) or [])
+                param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+                param_index = param_offset + index
+                if param_index >= len(params):
+                    return None
+                actual_type = self._canonical_type(self._param_declared_type(params[param_index]))
+                if (
+                    not self._type_object_param_type_can_use_clean_callable_storage_abi(actual_type)
+                    or repr(actual_type) != repr(expected_type)
+                ):
+                    return None
+            clean_indices.add(index)
+        return clean_indices
+
+    def _type_object_clean_callable_storage_abis_for_args(self, arg_types, clean_indices: set[int]):
+        return tuple(
+            self._callable_storage_abi_for_clean_signature(arg_type)
+            if index in clean_indices
+            else None
+            for index, arg_type in enumerate(arg_types or ())
+        )
+
+    def _interface_type_object_constructor_table_args(self, expr: HirCall, cases):
+        """Return the single positional ABI argument list usable by a table call.
+
+        The boxed constructor helper ABI is shared by all entries in a dispatch
+        table.  It is safe to lower the fast path for multiple cases only when
+        every case consumes the same user-provided expressions in the same
+        constructor-parameter order and with the same closed parameter types.
+        Defaults are accepted only when there is no runtime choice between
+        actual-specific defaults, or when every actual contributes the same
+        side-effect-free literal default at the same ABI position.
+        """
+        allow_defaults = len(cases) == 1
+        expected_args = None
+        expected_arg_keys = None
+        expected_arg_types = None
+        for case in cases:
+            ctor = case.get("ctor")
+            case_args = list(case.get("args") or [])
+            case_kwargs = dict(case.get("kwargs") or {})
+            if ctor is None:
+                completed_args = []
+                arg_keys = ()
+                arg_types = ()
+                if case_args or case_kwargs:
+                    return None
+            elif isinstance(ctor, HirFunction):
+                completed_args = self._complete_call_args(ctor, case_args, case_kwargs, skip_self=True)
+                params = list(getattr(ctor, "params", []) or [])
+                param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+                params = params[param_offset:param_offset + len(completed_args)]
+                if len(params) != len(completed_args):
+                    return None
+                arg_types = tuple(self._param_declared_type(param) for param in params)
+                arg_keys = []
+                for index, (arg, param) in enumerate(zip(completed_args, params)):
+                    if index < len(case_args):
+                        arg_keys.append(("provided", id(arg)))
+                    elif getattr(param, "name", None) in case_kwargs:
+                        arg_keys.append(("provided", id(arg)))
+                    elif allow_defaults:
+                        arg_keys.append(("default", id(arg)))
+                    else:
+                        default_key = self._interface_type_object_constructor_default_arg_key(arg)
+                        if default_key is None:
+                            return None
+                        arg_keys.append(("default", default_key))
+                for arg, param_type in zip(completed_args, arg_types):
+                    arg_type = getattr(arg, "resolved_type", None)
+                    if repr(self._canonical_type(arg_type)) != repr(self._canonical_type(param_type)):
+                        return None
+            else:
+                return None
+            if expected_args is None:
+                expected_args = completed_args
+                expected_arg_keys = tuple(arg_keys)
+                expected_arg_types = arg_types
+                continue
+            if len(completed_args) != len(expected_args):
+                return None
+            if tuple(arg_keys) != expected_arg_keys:
+                return None
+            if len(arg_types) != len(expected_arg_types):
+                return None
+            for left_type, right_type in zip(arg_types, expected_arg_types):
+                if repr(self._canonical_type(left_type)) != repr(self._canonical_type(right_type)):
+                    return None
+        if expected_args is None:
+            return None
+        return list(expected_args), tuple(expected_arg_types or ())
+
+    def _interface_type_object_constructor_default_arg_key(self, arg):
+        if isinstance(arg, HirLiteral):
+            return ("literal", arg.kind, arg.value)
+        return None
+
+    def _interface_type_object_constructor_cases_may_unwind(self, cases) -> bool:
+        may_unwind = getattr(self, "_function_may_unwind_in_zero_cost_context", None)
+        for case in cases:
+            ctor = case.get("ctor")
+            if ctor is None:
+                continue
+            if not isinstance(ctor, HirFunction):
+                return True
+            if may_unwind is None or may_unwind(ctor, set()):
+                return True
+        return False

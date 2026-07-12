@@ -657,6 +657,8 @@ def _category_for_residual_hit(rel_path: str, token: str, line: str) -> str | No
         return "lowering_policy"
     if rel_path.startswith("cyc/mir/_exception_lowering_"):
         return "exception_lowering_helpers"
+    if rel_path.startswith("cyc/mir/_variant_lowering_"):
+        return "legacy_bridge_call_sites"
     category = CATEGORY_BY_PATH.get(rel_path)
     return category.name if category is not None else None
 
