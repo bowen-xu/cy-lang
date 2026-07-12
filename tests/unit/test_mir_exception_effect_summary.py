@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import unittest
 
-from cyc.hir.exception_effects import CatchExitEffect, ExceptionEffectReason
+from cyc.hir.exception_effects import (
+    CatchExitEffect,
+    CleanupEffect,
+    ExceptionEffectReason,
+)
 from cyc.hir.nodes import HirBreak, HirFunction, HirNameRef, HirReturn, HirWhile
 from cyc.mir.lower import MirLowerer
 
@@ -97,6 +101,29 @@ class MirExceptionEffectSummaryTests(unittest.TestCase):
             frozenset({CatchExitEffect.RETURN}),
             summary.catch_exit_effects,
         )
+
+    def test_cleanup_hazard_has_structured_effect_and_reason(self) -> None:
+        class HazardLowerer(MirLowerer):
+            def _stmt_has_unwind_call_with_cleanup_temporary(
+                self,
+                statement,
+                current_func,
+                visiting,
+            ) -> bool:
+                return True
+
+        summary = HazardLowerer()._statement_cleanup_effect_summary(
+            HirReturn(),
+            HirFunction("current"),
+            set(),
+        )
+
+        self.assertIn(CleanupEffect.TEMPORARY, summary.cleanup_effects)
+        self.assertIn(
+            ExceptionEffectReason.CLEANUP_MAY_UNWIND,
+            summary.reasons,
+        )
+        self.assertIn(CatchExitEffect.RETURN, summary.catch_exit_effects)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ __all__: list[str] = []
 
 from cyc.hir.exception_effect_analysis import HirExceptionEffectAnalyzer
 from cyc.hir.exception_effects import (
+    CleanupEffect,
     ExceptionEffectReason,
     ExceptionEffectSummary,
     ExceptionTypeSet,
@@ -161,6 +162,38 @@ class _ExceptionLoweringEffectSummary01:
             dynamic_call_boundary=summary.dynamic_call_boundary,
             reasons=reasons,
             unknown_node_types=unknown_nodes,
+        )
+
+    def _statement_cleanup_effect_summary(
+        self,
+        statement: object,
+        current_function: HirFunction | None,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary:
+        control_flow = HirExceptionEffectAnalyzer().analyze_body([statement])
+        if not self._stmt_has_unwind_call_with_cleanup_temporary(
+            statement,
+            current_function,
+            visiting,
+        ):
+            return self._with_control_flow_effects(
+                ExceptionEffectSummary.no_effect(),
+                control_flow,
+            )
+        cleanup_summary = ExceptionEffectSummary(
+            may_unwind=True,
+            thrown_types=ExceptionTypeSet.unknown(),
+            cleanup_effects=frozenset({CleanupEffect.TEMPORARY}),
+            reasons=frozenset(
+                {
+                    ExceptionEffectReason.CLEANUP_MAY_UNWIND,
+                    ExceptionEffectReason.UNKNOWN_THROWN_TYPE,
+                }
+            ),
+        )
+        return self._with_control_flow_effects(
+            cleanup_summary,
+            control_flow,
         )
 
     def _with_effect_reason(

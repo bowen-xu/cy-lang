@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.exception_effects import CleanupEffect
 from cyc.mir.exceptions import (
     BUILTIN_EXCEPTIONS,
     HirBreak,
@@ -234,7 +235,12 @@ class _ExceptionLoweringTryFastPath04:
                 return False
             if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
                 return False
-            if self._stmt_has_unwind_call_with_cleanup_temporary(nested, current_func, visiting):
+            nested_effect = self._statement_cleanup_effect_summary(
+                nested,
+                current_func,
+                visiting,
+            )
+            if CleanupEffect.TEMPORARY in nested_effect.cleanup_effects:
                 return False
             if self._stmt_uses_dynamic_exception_abi_call(
                 nested,
