@@ -1,6 +1,6 @@
 # Cy 编译器 Ad Hoc 实现硬化计划
 
-状态：待实施
+状态：已完成
 
 建立日期：2026-07-13
 
@@ -392,16 +392,33 @@ python tools/compiler_runtime_optimization_gate.py \
 
 只有同时满足以下条件，计划才可标记完成：
 
-- [ ] 参与语义等价的 `repr(type)` 已清零。
-- [ ] 稳定跨阶段 HIR metadata 全部显式建模。
-- [ ] ownership、cleanup、ABI 和 unwind capability 不再有静默默认值。
-- [ ] semantic candidate probing 不再捕获宽泛 `Exception`。
-- [ ] exception eligibility 与 lowering 消费统一的 effect summary。
-- [ ] `print__va_`、method owner prefix 等字符串不再承担 capability 判断。
-- [ ] native provider 不解析人类错误消息，生产路径不 patch LLVM personality 文本。
-- [ ] Fibonacci canonicalization 已通用化或删除，并通过性能/IR gate。
-- [ ] 完整 unit、integration、TypeFlow、compiler/runtime gate 与全部 examples 通过。
-- [ ] `git diff` 不含生成物、调试代码、无删除条件的兼容层或无关格式化。
+- [x] 参与语义等价的 `repr(type)` 已清零。
+- [x] 稳定跨阶段 HIR metadata 全部显式建模。
+- [x] ownership、cleanup、ABI 和 unwind capability 不再有静默默认值。
+- [x] semantic candidate probing 不再捕获宽泛 `Exception`。
+- [x] exception eligibility 与 lowering 消费统一的 effect summary。
+- [x] `print__va_`、method owner prefix 等字符串不再承担 capability 判断。
+- [x] native provider 不解析人类错误消息，生产路径不 patch LLVM personality 文本。
+- [x] Fibonacci canonicalization 已删除，并通过性能/IR gate。
+- [x] 完整 unit、integration、TypeFlow、compiler/runtime gate 与全部 examples 通过。
+- [x] `git diff` 不含生成物、调试代码、无删除条件的兼容层或无关格式化。
+
+完成验证（2026-07-13）：
+
+- `python -m pytest -q tests/unit`：4141 passed，1377 subtests passed；仅保留一条既有的
+  `TestFactory` collection warning。
+- `python -m pytest -q tests/integration`：1736 passed，213 subtests passed。
+- Conda `cylang` 的 Python 3.14.4：`compileall` 通过，symbol identity、scope/overload、ref model
+  和 optimization CLI 的 525 项关键回归通过；workspace loader 会优先选择同仓库 LLJIT，避免旧
+  site-packages 包遮蔽当前 native ABI。
+- `python tools/typeflow_gate.py --preset smoke-plus --keep-going`：全部 gate 通过，所有 source/corpus
+  分片均为 0 failure、0 bug、0 diagnostic、0 lowering issue。
+- compiler/runtime optimization gate（3 次采样、1.25x 阈值）：84 个源文件 ABI 审计 clean，
+  Cy/C++ 最佳比值 1.004x，
+  1798 个 inline primitive registry 符号和 external lifecycle cleanup 通过。
+- 权威发现的 79 个 examples 中，71 个含 `main` 的文件实际运行成功，8 个库文件生成 IR 成功。
+- `python tools/audit_cyc_adhoc_contracts.py`：所有脆弱分类清零；只保留已分类的 4 个 raw ABI
+  linker 边界、2 个诊断用途 type repr/key 和 1 个保留源名称策略。
 
 ## 8. 风险与缓解
 
