@@ -698,21 +698,21 @@ class value global 会在内部 `__cy_module_fini()` 中按初始化列表逆序
 
 主要实现文件：
 
-- [cyc/hir/overloader.py](../cyc/hir/overloader.py)：`Overloads`、`ImportBinding`、`ImportBindingGroup`、`ScopeBinding`、候选匹配逻辑。
-- [cyc/hir/nodes.py](../cyc/hir/nodes.py)：`HirScope`、`HirImport`、`HirResolvedImport`、`HirModule`。
-- [cyc/hir/modules.py](../cyc/hir/modules.py)：module loading 主流程、builtins 注入、循环 import placeholder、global initialization cycle 检查。
-- [cyc/hir/module_imports.py](../cyc/hir/module_imports.py)：import/export 选择规则、namespace import clone、imported module 插入位置。
-- [cyc/hir/module_dependencies.py](../cyc/hir/module_dependencies.py)：global initializer 中的 loading-module 引用检查、已解析 imported call dependency 补齐。
-- [cyc/hir/semantic_analysis/name_resolution.py](../cyc/hir/semantic_analysis/name_resolution.py)：按源码顺序应用 top-level binding，建立 scope 链，检查局部函数限制。
-- [cyc/hir/semantic_analysis/call_resolution.py](../cyc/hir/semantic_analysis/call_resolution.py)：module/class/function call 的 overload set 查找与候选选择辅助逻辑。
-- [cyc/hir/semantic_analysis/type_inference.py](../cyc/hir/semantic_analysis/type_inference.py)：在类型推断过程中调用 overload resolution，并把结果写入 `HirCall.resolved_func`。
-- [cyc/mir/lower.py](../cyc/mir/lower.py)：lowering 直接使用 `HirCall.resolved_func`，不重新做 overload resolution。
+- [cyc/hir/overloader.py](../../cyc/hir/overloader.py)：`Overloads`、`ImportBinding`、`ImportBindingGroup`、`ScopeBinding`、候选匹配逻辑。
+- [cyc/hir/nodes.py](../../cyc/hir/nodes.py)：`HirScope`、`HirImport`、`HirResolvedImport`、`HirModule`。
+- [cyc/hir/modules.py](../../cyc/hir/modules.py)：module loading 主流程、builtins 注入、循环 import placeholder、global initialization cycle 检查。
+- [cyc/hir/module_imports.py](../../cyc/hir/module_imports.py)：import/export 选择规则、namespace import clone、imported module 插入位置。
+- [cyc/hir/module_dependencies.py](../../cyc/hir/module_dependencies.py)：global initializer 中的 loading-module 引用检查、已解析 imported call dependency 补齐。
+- [cyc/hir/semantic_analysis/name_resolution.py](../../cyc/hir/semantic_analysis/name_resolution.py)：按源码顺序应用 top-level binding，建立 scope 链，检查局部函数限制。
+- [cyc/hir/semantic_analysis/call_resolution.py](../../cyc/hir/semantic_analysis/call_resolution.py)：module/class/function call 的 overload set 查找与候选选择辅助逻辑。
+- [cyc/hir/semantic_analysis/type_inference.py](../../cyc/hir/semantic_analysis/type_inference.py)：在类型推断过程中调用 overload resolution，并把结果写入 `HirCall.resolved_func`。
+- [cyc/mir/lower.py](../../cyc/mir/lower.py)：lowering 直接使用 `HirCall.resolved_func`，不重新做 overload resolution。
 
 验证入口：
 
-- [tests/unit/test_scope_overloader.py](../tests/unit/test_scope_overloader.py)
-- [tests/integration/test_scope_overloader_integration.py](../tests/integration/test_scope_overloader_integration.py)
-- [examples/overload_model](../examples/overload_model)
+- [tests/unit/test_scope_overloader.py](../../tests/unit/test_scope_overloader.py)
+- [tests/integration/test_scope_overloader_integration.py](../../tests/integration/test_scope_overloader_integration.py)
+- [examples/overload_model](../../examples/overload_model)
 
 常用验证命令：
 

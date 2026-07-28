@@ -2,7 +2,7 @@
 
 Reading guide: use this file as the central index after ``cyc/main.py`` and
 ``cyc/support.py``. The full reading route is documented in
-``docs/code-reading-order.md``.
+``.codex/design/code-reading-order.md``.
 """
 
 from __future__ import annotations

@@ -2,7 +2,8 @@
 
 本文是一份面向新用户的 Cy 入门指南，目标是让你快速写出能运行的小程序，并理解当前仓库实现中的主要语言特性。
 
-Cy 的语法接近 Python：使用缩进组织代码，函数和类写法简洁。语义更接近 C++：值语义、确定性析构、显式引用、可重载运算符，以及面向系统编程的类型模型。更完整的设计说明见 [docs/grammar.md](docs/grammar.md)。
+Cy 的语法接近 Python：使用缩进组织代码，函数和类写法简洁。语义更接近 C++：值语义、确定性析构、显式引用、可重载运算符，以及面向系统编程的类型模型。更完整的设计说明见
+[`.codex/design/grammar.md`](.codex/design/grammar.md)。
 
 ## Quick Start
 
@@ -437,7 +438,9 @@ def main() -> int64:
     return total(vref[Scored](box))
 ```
 
-`class Name(Protocol)` 表示 hard interface，编译器会在 concrete 使用点检查所有 `@interface ...` requirement 和 associated type requirement。更完整的接口、associated type 和 vtable 规则见 `docs/grammar.md`。
+`class Name(Protocol)` 表示 hard interface，编译器会在 concrete 使用点检查所有 `@interface ...` requirement
+和 associated type requirement。更完整的接口、associated type 和 vtable 规则见
+`.codex/design/grammar.md`。
 
 ## Variant、Optional 和 `|`
 

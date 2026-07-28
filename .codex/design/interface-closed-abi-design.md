@@ -930,7 +930,8 @@ unimplemented interface method Speaker.speak called through vref[Speaker] for ac
 
 ## 与现有设计文档的差异
 
-当前 `class-interface-vtable-design.md` 中曾倾向于让普通 instance methods 也进入 `vref[T]` surface。引入 `@interface` 后建议修正为：
+早期 class-as-protocol 草案曾倾向于让普通 instance methods 也进入 `vref[T]` surface。引入
+`@interface` 后修正为：
 
 - 普通 methods 默认不进入 vtable surface。
 - `@interface` concrete methods 才是 default interface implementation。

@@ -11,9 +11,9 @@
 <p align="center">
   <a href="User-guide.md">User Guide</a>
   ·
-  <a href="docs/grammar.md">Language Grammar</a>
+  <a href=".codex/design/grammar.md">Language Grammar</a>
   ·
-  <a href="docs/architecture.md">Architecture</a>
+  <a href=".codex/design/architecture.md">Architecture</a>
   ·
   <a href="web/">Website</a>
 </p>
@@ -77,8 +77,8 @@ Build an executable:
 Start with the language guide:
 
 - [User Guide](User-guide.md)
-- [Grammar Reference](docs/grammar.md)
-- [Overload Resolution](docs/overload-resolution.md)
+- [Grammar Reference](.codex/design/grammar.md)
+- [Overload Resolution](.codex/design/overload-resolution.md)
 
 The `examples/` directory contains small programs that exercise individual language features. The `web/` directory contains the website and interactive learning pages.
 
@@ -92,7 +92,9 @@ cy-lang/
     hir/                     # high-level IR and semantic analysis
     mir/                     # mid-level IR
     codegen/                 # LLVM code generation helpers
-  docs/                      # design and implementation notes
+  .codex/
+    design/                  # development design and architecture
+    plans/                   # active implementation plans and open requirements
   examples/                  # runnable Cy examples
   logo/                      # project logo assets
   web/                       # Cy website and learning UI
@@ -100,15 +102,17 @@ cy-lang/
 
 ## Documentation
 
-Implementation notes live under `docs/`:
+Development design and implementation notes live under `.codex/design/`:
 
-- [Compiler Pipeline](docs/compiler-pipeline.md)
-- [Architecture](docs/architecture.md)
-- [HIR](docs/hir.md)
-- [MIR](docs/mir.md)
-- [Caching](docs/caching.md)
+- [Compiler Pipeline](.codex/design/compiler-pipeline.md)
+- [Architecture](.codex/design/architecture.md)
+- [HIR](.codex/design/hir.md)
+- [MIR](.codex/design/mir.md)
+- [Caching](.codex/design/caching.md)
 
 Grammar maintenance notes are in [cyc/grammar/definition/README.md](cyc/grammar/definition/README.md).
+Open implementation requirements are tracked in
+[.codex/plans/unimplemented-requirements.md](.codex/plans/unimplemented-requirements.md).
 
 ## Status
 

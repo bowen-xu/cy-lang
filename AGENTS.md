@@ -5,10 +5,18 @@
 ## 1. 开始工作前
 
 - 先阅读与任务相关的设计文档、测试和调用方，再修改实现。
+- 编译器 review、修改和例子程序工作开始前，必须先阅读
+  [`.codex/review/compiler-review.md`](.codex/review/compiler-review.md)，并在其中持续维护 review 路线、
+  阶段计划、阅读笔记、问题发现、设计决策、验证结果和例子索引。
+- 开发设计文档统一维护在 [`.codex/design/`](.codex/design/)；新增或修订语言、编译器、ABI、运行时和
+  Web 设计时，不在 `docs/` 或仓库根目录另建开发文档。
+- 实现计划统一维护在 [`.codex/plans/`](.codex/plans/)；开始实现前先核对
+  [未实现需求清单](.codex/plans/unimplemented-requirements.md)，完成后将稳定结论合并回设计文档并清理过程计划。
 - 修改 Python 代码前必须完整阅读并遵守 [`.codex/python-coding-standard.md`](.codex/python-coding-standard.md)。
-- 重构前必须阅读 [`.codex/refactor-spec.md`](.codex/refactor-spec.md)，保留其中的 LLJIT 与 native IR 边界约束。
-- 涉及编译流水线时，优先阅读 `docs/architecture.md`、`docs/compiler-pipeline.md` 和
-  `docs/code-reading-order.md`；涉及专项 ABI 或迁移时，同时阅读对应计划与审计文档。
+- 重构前必须阅读 [`.codex/design/refactor-spec.md`](.codex/design/refactor-spec.md)，保留其中的 LLJIT 与
+  native IR 边界约束。
+- 涉及编译流水线时，优先阅读 `.codex/design/architecture.md`、`.codex/design/compiler-pipeline.md` 和
+  `.codex/design/code-reading-order.md`；涉及专项 ABI 或迁移时，同时阅读对应设计和实现计划。
 - 先检查 `git status`。现有修改、未跟踪文件和子模块状态均视为用户工作，不得擅自覆盖、删除或回滚。
 
 ## 2. 核心原则

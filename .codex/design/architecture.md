@@ -1,8 +1,8 @@
 # Cy 编译器架构设计
 
 本文描述当前实现中的编译器架构。若目标是系统掌握代码，先按
-`docs/code-reading-order.md` 阅读；若只需要流水线摘要，再看
-`docs/compiler-pipeline.md`。
+[`code-reading-order.md`](code-reading-order.md) 阅读；若只需要流水线摘要，再看
+[`compiler-pipeline.md`](compiler-pipeline.md)。
 
 ## 1. 总体架构
 

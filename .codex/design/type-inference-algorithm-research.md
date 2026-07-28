@@ -8,9 +8,8 @@
 
 相关已有文档：
 
-- `docs/type-inference.md`：当前 `cyc` 的类型推断实现笔记。
-- `docs/reference-type-inference.md`：旧项目中两版类型推断实现总结。
-- `docs/grammar.md`：当前 Cy 语法语义背景。
+- [`type-inference.md`](type-inference.md)：当前 `cyc` 的类型推断实现笔记。
+- [`grammar.md`](grammar.md)：当前 Cy 语法语义背景。
 
 本文不是要替换当前 `TypeInferrer`，而是定义一套可独立实现、逐步接入的核心推断引擎。它可以先作为实验模块运行在 HIR 上，输出类型事实、diagnostics 和建议 rewrite；成熟后再替换或增强当前局部推断逻辑。
 

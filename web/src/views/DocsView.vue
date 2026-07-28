@@ -28,19 +28,19 @@ const docs = [
   {
     tag: 'grammar',
     title: '语言语法设计',
-    path: 'docs/grammar.md',
+    path: '.codex/design/grammar.md',
     desc: '首页语言定位和语义描述依据，覆盖 RAII、引用、variant、泛型等核心概念。'
   },
   {
     tag: 'compiler',
     title: '编译器架构',
-    path: 'docs/architecture.md',
+    path: '.codex/design/architecture.md',
     desc: '解释 Cy 从解析、HIR、MIR 到 LLVM/JIT 的完整流程。'
   },
   {
     tag: 'pipeline',
     title: '编译流水线',
-    path: 'docs/compiler-pipeline.md',
+    path: '.codex/design/compiler-pipeline.md',
     desc: '后端运行接口的调用依据，避免前端重复实现编译流程。'
   }
 ];
