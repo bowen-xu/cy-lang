@@ -1,21 +1,28 @@
-"""List container codegen 的 copy_and_loops 职责分片 1。"""
+"""生成 list copy 与元素 retain 循环。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.codegen.container_list import (
-    CallableStorageAbi,
-    HirListType,
-    projected_list_element_fields,
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
 )
+from cyc.codegen.list_container_contracts import projected_list_element_metadata
+from cyc.codegen.list_container_host import ListContainerHost
+from cyc.hir.nodes import HirListType, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 
-class _ListContainerCodegenCopyAndLoops01:
-    """封装 copy_and_loops 相关的 list/array LLVM 生成。"""
+__all__: list[str] = ["ListContainerCopyLoopsMixin"]
 
+
+class ListContainerCopyLoopsMixin(ListContainerHost):
+    """生成 list clone、in-place retain 与元素 retain loop。"""
+
+    @override
     def _emit_list_copy_value(
         self,
-        list_ptr,
+        list_ptr: ContainerIRValueLike,
         list_type: HirListType,
         name: str,
         *,
@@ -24,49 +31,62 @@ class _ListContainerCodegenCopyAndLoops01:
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ):
-        projected = projected_list_element_fields(callable_storage_abi)
-        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
-        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+    ) -> ContainerIRValueLike:
+        """复制 list，并 retain 新 list 拥有的每个元素。"""
+
+        projected = projected_list_element_metadata(callable_storage_abi, None)
+        elem_callable_abi = projected.elem_callable_abi or elem_callable_abi
+        elem_list_elem_callable_abi = (
+            projected.elem_list_elem_callable_abi or elem_list_elem_callable_abi
+        )
         elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+            projected.elem_tuple_elem_callable_abis or elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+            projected.elem_tuple_elem_list_elem_callable_abis
+            or elem_tuple_elem_list_elem_callable_abis
         )
         elem_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+            projected.elem_tuple_elem_tuple_elem_callable_abis
+            or elem_tuple_elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+            projected.elem_tuple_elem_dict_value_callable_abis
+            or elem_tuple_elem_dict_value_callable_abis
         )
         elem_dict_value_callable_abi = (
-            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+            projected.elem_dict_value_callable_abi or elem_dict_value_callable_abi
         )
         elem_dict_value_list_elem_callable_abi = (
-            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+            projected.elem_dict_value_list_elem_callable_abi
+            or elem_dict_value_list_elem_callable_abi
         )
         elem_dict_value_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+            projected.elem_dict_value_tuple_elem_callable_abis
+            or elem_dict_value_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            projected.elem_dict_value_tuple_elem_list_elem_callable_abis
             or elem_dict_value_tuple_elem_list_elem_callable_abis
         )
         elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            projected.elem_dict_value_tuple_elem_tuple_elem_callable_abis
             or elem_dict_value_tuple_elem_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            projected.elem_dict_value_tuple_elem_dict_value_callable_abis
             or elem_dict_value_tuple_elem_dict_value_callable_abis
         )
         return self._clone_list_with_retained_values(
@@ -83,15 +103,22 @@ class _ListContainerCodegenCopyAndLoops01:
             elem_dict_value_callable_abi=elem_dict_value_callable_abi,
             elem_dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
             elem_dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
-            elem_dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            elem_dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
+            elem_dict_value_tuple_elem_list_elem_callable_abis=(
+                elem_dict_value_tuple_elem_list_elem_callable_abis
+            ),
+            elem_dict_value_tuple_elem_tuple_elem_callable_abis=(
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis
+            ),
+            elem_dict_value_tuple_elem_dict_value_callable_abis=(
+                elem_dict_value_tuple_elem_dict_value_callable_abis
+            ),
         )
 
+    @override
     def _retain_list_elements_in_place(
         self,
-        list_ptr,
-        elem_hir_type,
+        list_ptr: ContainerIRValueLike,
+        elem_hir_type: HirType,
         name: str,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -99,49 +126,62 @@ class _ListContainerCodegenCopyAndLoops01:
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
-        projected = projected_list_element_fields(callable_storage_abi)
-        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
-        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+        """原地 retain list 中每个拥有递归资源的元素。"""
+
+        projected = projected_list_element_metadata(callable_storage_abi, None)
+        elem_callable_abi = projected.elem_callable_abi or elem_callable_abi
+        elem_list_elem_callable_abi = (
+            projected.elem_list_elem_callable_abi or elem_list_elem_callable_abi
+        )
         elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+            projected.elem_tuple_elem_callable_abis or elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+            projected.elem_tuple_elem_list_elem_callable_abis
+            or elem_tuple_elem_list_elem_callable_abis
         )
         elem_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+            projected.elem_tuple_elem_tuple_elem_callable_abis
+            or elem_tuple_elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+            projected.elem_tuple_elem_dict_value_callable_abis
+            or elem_tuple_elem_dict_value_callable_abis
         )
         elem_dict_value_callable_abi = (
-            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+            projected.elem_dict_value_callable_abi or elem_dict_value_callable_abi
         )
         elem_dict_value_list_elem_callable_abi = (
-            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+            projected.elem_dict_value_list_elem_callable_abi
+            or elem_dict_value_list_elem_callable_abi
         )
         elem_dict_value_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+            projected.elem_dict_value_tuple_elem_callable_abis
+            or elem_dict_value_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            projected.elem_dict_value_tuple_elem_list_elem_callable_abis
             or elem_dict_value_tuple_elem_list_elem_callable_abis
         )
         elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            projected.elem_dict_value_tuple_elem_tuple_elem_callable_abis
             or elem_dict_value_tuple_elem_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            projected.elem_dict_value_tuple_elem_dict_value_callable_abis
             or elem_dict_value_tuple_elem_dict_value_callable_abis
         )
         if not self._list_element_needs_value_retain(elem_hir_type):
@@ -173,15 +213,22 @@ class _ListContainerCodegenCopyAndLoops01:
             dict_value_callable_abi=elem_dict_value_callable_abi,
             dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
             dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
-            dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
-            dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
+            dict_value_tuple_elem_list_elem_callable_abis=(
+                elem_dict_value_tuple_elem_list_elem_callable_abis
+            ),
+            dict_value_tuple_elem_tuple_elem_callable_abis=(
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis
+            ),
+            dict_value_tuple_elem_dict_value_callable_abis=(
+                elem_dict_value_tuple_elem_dict_value_callable_abis
+            ),
         )
 
+    @override
     def _clone_list_with_retained_values(
         self,
-        list_ptr,
-        elem_hir_type,
+        list_ptr: ContainerIRValueLike,
+        elem_hir_type: HirType,
         name: str,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -189,49 +236,62 @@ class _ListContainerCodegenCopyAndLoops01:
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ):
-        projected = projected_list_element_fields(callable_storage_abi)
-        elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
-        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+    ) -> ContainerIRValueLike:
+        """创建 list clone，并逐元素建立独立 ownership。"""
+
+        projected = projected_list_element_metadata(callable_storage_abi, None)
+        elem_callable_abi = projected.elem_callable_abi or elem_callable_abi
+        elem_list_elem_callable_abi = (
+            projected.elem_list_elem_callable_abi or elem_list_elem_callable_abi
+        )
         elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+            projected.elem_tuple_elem_callable_abis or elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+            projected.elem_tuple_elem_list_elem_callable_abis
+            or elem_tuple_elem_list_elem_callable_abis
         )
         elem_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+            projected.elem_tuple_elem_tuple_elem_callable_abis
+            or elem_tuple_elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+            projected.elem_tuple_elem_dict_value_callable_abis
+            or elem_tuple_elem_dict_value_callable_abis
         )
         elem_dict_value_callable_abi = (
-            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+            projected.elem_dict_value_callable_abi or elem_dict_value_callable_abi
         )
         elem_dict_value_list_elem_callable_abi = (
-            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+            projected.elem_dict_value_list_elem_callable_abi
+            or elem_dict_value_list_elem_callable_abi
         )
         elem_dict_value_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+            projected.elem_dict_value_tuple_elem_callable_abis
+            or elem_dict_value_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
+            projected.elem_dict_value_tuple_elem_list_elem_callable_abis
             or elem_dict_value_tuple_elem_list_elem_callable_abis
         )
         elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis")
+            projected.elem_dict_value_tuple_elem_tuple_elem_callable_abis
             or elem_dict_value_tuple_elem_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis")
+            projected.elem_dict_value_tuple_elem_dict_value_callable_abis
             or elem_dict_value_tuple_elem_dict_value_callable_abis
         )
         elem_callable_clean = elem_callable_abi == "clean"
@@ -243,9 +303,13 @@ class _ListContainerCodegenCopyAndLoops01:
             tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
         )
         create = self._get_global("cy_list_create")
-        clone = self._call(create, [
-            self._const_i64(self._abi_sizeof(elem_type)),
-        ], name=name)
+        clone = self._call(
+            create,
+            [
+                self._const_i64(self._abi_sizeof(elem_type)),
+            ],
+            name=name,
+        )
         len_fn = self._get_global("cy_list_len")
         get_fn = self._get_global("cy_list_get_ref")
         length = self._call(len_fn, [list_ptr], name=f"{name}_len")
@@ -267,19 +331,26 @@ class _ListContainerCodegenCopyAndLoops01:
             dict_value_callable_abi=elem_dict_value_callable_abi,
             dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
             dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
-            dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
-            dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
+            dict_value_tuple_elem_list_elem_callable_abis=(
+                elem_dict_value_tuple_elem_list_elem_callable_abis
+            ),
+            dict_value_tuple_elem_tuple_elem_callable_abis=(
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis
+            ),
+            dict_value_tuple_elem_dict_value_callable_abis=(
+                elem_dict_value_tuple_elem_dict_value_callable_abis
+            ),
         )
         return clone
 
+    @override
     def _emit_list_retain_loop(
         self,
-        list_ptr,
-        length,
-        get_fn,
-        elem_hir_type,
-        elem_type,
+        list_ptr: ContainerIRValueLike,
+        length: ContainerIRValueLike,
+        get_fn: ContainerIRFunctionLike,
+        elem_hir_type: HirType,
+        elem_type: object,
         name: str,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -287,27 +358,31 @@ class _ListContainerCodegenCopyAndLoops01:
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
         dict_value_list_elem_callable_abi: str | None = None,
         dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        | None = None,
         dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
+        """生成在原 list storage 上逐元素 retain 的循环。"""
+
         current_func = self._current_function()
         cond_block = self._append_basic_block(current_func, f"{name}_cond")
         body_block = self._append_basic_block(current_func, f"{name}_body")
         done_block = self._append_basic_block(current_func, f"{name}_done")
         idx_slot = self._alloca(self._int64, name=f"{name}_idx")
-        self._store(self._const_i64(0), idx_slot)
-        self._branch(cond_block)
+        _ = self._store(self._const_i64(0), idx_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         idx = self._load(idx_slot, name=f"{name}_idx_value")
         has_next = self._icmp_unsigned("<", idx, length, name=f"{name}_has_next")
-        self._cbranch(has_next, body_block, done_block)
+        _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
         raw = self._call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
@@ -326,13 +401,19 @@ class _ListContainerCodegenCopyAndLoops01:
             dict_value_callable_abi=dict_value_callable_abi,
             dict_value_list_elem_callable_abi=dict_value_list_elem_callable_abi,
             dict_value_tuple_elem_callable_abis=dict_value_tuple_elem_callable_abis,
-            dict_value_tuple_elem_list_elem_callable_abis=dict_value_tuple_elem_list_elem_callable_abis,
-            dict_value_tuple_elem_tuple_elem_callable_abis=dict_value_tuple_elem_tuple_elem_callable_abis,
-            dict_value_tuple_elem_dict_value_callable_abis=dict_value_tuple_elem_dict_value_callable_abis,
+            dict_value_tuple_elem_list_elem_callable_abis=(
+                dict_value_tuple_elem_list_elem_callable_abis
+            ),
+            dict_value_tuple_elem_tuple_elem_callable_abis=(
+                dict_value_tuple_elem_tuple_elem_callable_abis
+            ),
+            dict_value_tuple_elem_dict_value_callable_abis=(
+                dict_value_tuple_elem_dict_value_callable_abis
+            ),
         )
-        self._store(retained, elem_ptr)
+        _ = self._store(retained, elem_ptr)
         next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
-        self._store(next_idx, idx_slot)
-        self._branch(cond_block)
+        _ = self._store(next_idx, idx_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(done_block)

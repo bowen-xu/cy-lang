@@ -1,56 +1,35 @@
-"""LLVM lowering helpers for list runtime calls."""
+"""组合 list runtime lowering 的公开 facade。"""
 
 from __future__ import annotations
 
-from cyc.codegen.callable_storage_meta import (
-    array_element_callable_storage_abi,
-    bind_list_element_metadata_from_meta,
-    bind_list_metadata_from_meta,
-    dict_value_callable_storage_abi,
-    list_element_callable_storage_abi,
-    projected_list_element_fields,
-    with_projected_callable_storage_fields,
+from typing import ClassVar
+
+from cyc.codegen.list_container_clone_loop import ListContainerCloneLoopMixin
+from cyc.codegen.list_container_copy_loops import ListContainerCopyLoopsMixin
+from cyc.codegen.list_container_instruction_dispatch import (
+    ListContainerInstructionDispatchMixin,
 )
-
-from cyc.hir.nodes import (
-    HirArrayType,
-    HirDictType,
-    HirFuncType,
-    HirListType,
-    HirSetType,
-    HirTupleType,
-    HirType,
+from cyc.codegen.list_container_list_retain import ListContainerListRetainMixin
+from cyc.codegen.list_container_metadata_and_types import (
+    ListContainerMetadataAndTypesMixin,
 )
-
-from cyc.hir.type_normalization import is_variant_family_type
-
-from cyc.mir.callable_storage_abi import CallableStorageAbi
-
-from cyc.mir.ir import MirOperand, Opcode
-
-__all__: list[str] = ["ListContainerCodegenMixin"]
-
-from ._list_container_codegen_instruction_dispatch_01 import _ListContainerCodegenInstructionDispatch01
-from ._list_container_codegen_metadata_and_types_01 import _ListContainerCodegenMetadataAndTypes01
-from ._list_container_codegen_value_boundary_retain_01 import _ListContainerCodegenValueBoundaryRetain01
-from ._list_container_codegen_value_boundary_retain_02 import _ListContainerCodegenValueBoundaryRetain02
-from ._list_container_codegen_copy_and_loops_01 import _ListContainerCodegenCopyAndLoops01
-from ._list_container_codegen_copy_and_loops_02 import _ListContainerCodegenCopyAndLoops02
+from cyc.codegen.list_container_value_retain import ListContainerValueRetainMixin
+from cyc.mir.ir import Opcode
 
 __all__: list[str] = ["ListContainerCodegenMixin"]
 
 
 class ListContainerCodegenMixin(
-    _ListContainerCodegenInstructionDispatch01,
-    _ListContainerCodegenMetadataAndTypes01,
-    _ListContainerCodegenValueBoundaryRetain01,
-    _ListContainerCodegenValueBoundaryRetain02,
-    _ListContainerCodegenCopyAndLoops01,
-    _ListContainerCodegenCopyAndLoops02,
+    ListContainerInstructionDispatchMixin,
+    ListContainerMetadataAndTypesMixin,
+    ListContainerValueRetainMixin,
+    ListContainerListRetainMixin,
+    ListContainerCopyLoopsMixin,
+    ListContainerCloneLoopMixin,
 ):
     """组合 list/array 指令、metadata、retain、copy 与循环生成。"""
 
-    _LIST_CONTAINER_OPS = {
+    _LIST_CONTAINER_OPS: ClassVar[set[Opcode]] = {
         Opcode.LIST_NEW,
         Opcode.LIST_COPY,
         Opcode.LIST_APPEND,

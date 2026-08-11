@@ -1,0 +1,158 @@
+"""绑定 list callable metadata 并选择 list/array LLVM layout。"""
+
+from __future__ import annotations
+
+from typing import cast, override
+
+from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.codegen.list_container_contracts import (
+    ListContainerElementTypeMetadata,
+    ListContainerMetadata,
+    bind_list_element_variable_metadata,
+    bind_list_variable_metadata,
+    list_container_instruction_metadata,
+    list_element_storage_abi,
+    mir_var_operand_value,
+    required_destination,
+    required_element_type,
+    required_lhs,
+)
+from cyc.codegen.list_container_host import ListContainerHost
+from cyc.hir.nodes import HirArrayType, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.ir import MirInstr, MirOperand, MirVar
+
+__all__: list[str] = ["ListContainerMetadataAndTypesMixin"]
+
+
+class ListContainerMetadataAndTypesMixin(ListContainerHost):
+    """维护 list MIR metadata 与 list/array backend 类型选择。"""
+
+    @override
+    def _emit_array_copy(self, instr: MirInstr) -> None:
+        """按 MIR metadata 复制一个 owned array value。"""
+
+        meta = list_container_instruction_metadata(instr)
+        lhs = required_lhs(instr)
+        dest = required_destination(instr)
+        source = self._get_operand(lhs)
+        array_type = meta.get("type") or cast(object, dest.type)
+        if not isinstance(array_type, HirArrayType):
+            self._bind_mir_var(dest, source)
+            return
+        copied = self._retain_array_for_value_boundary(
+            source,
+            array_type,
+            mir_var_operand_value(lhs),
+            callable_storage_abi=meta.get("callable_storage_abi"),
+        )
+        self._bind_mir_var(dest, copied)
+
+    @override
+    def _bind_list_metadata_from_meta(
+        self,
+        var: MirVar,
+        meta: ListContainerMetadata,
+    ) -> None:
+        """把 list-level callable ABI metadata 绑定到 MIR value。"""
+
+        bind_list_variable_metadata(var, meta)
+
+    @override
+    def _bind_list_element_metadata_from_meta(
+        self,
+        var: MirVar,
+        meta: ListContainerMetadata,
+    ) -> None:
+        """把 list element callable ABI metadata 绑定到 MIR value。"""
+
+        bind_list_element_variable_metadata(var, meta)
+
+    @override
+    def _slice_flag_i1(
+        self,
+        value: bool | MirVar | None,
+        name: str,
+    ) -> ContainerIRValueLike:
+        """把 slice flag 规范化为 i1。"""
+
+        if isinstance(value, bool):
+            return self._const_i1(value)
+        flag = self._get_operand(MirOperand(kind="var", value=value))
+        if flag.type == self._int1:
+            return flag
+        return self._icmp_unsigned("!=", flag, self._const(flag.type, 0), name=name)
+
+    @override
+    def _slice_flag_i64(
+        self,
+        value: bool | MirVar | None,
+        name: str,
+    ) -> ContainerIRValueLike:
+        """把 slice flag 规范化为 runtime 使用的 i64。"""
+
+        flag = self._slice_flag_i1(value, name)
+        return self._zext(flag, self._int64, name=f"{name}_i64")
+
+    @override
+    def _emit_list_append(
+        self,
+        list_ptr: ContainerIRValueLike,
+        value: ContainerIRValueLike,
+        elem_type: object,
+    ) -> None:
+        """调用 runtime append，并按元素 LLVM 类型擦除指针。"""
+
+        erased = self._emit_temp_ptr(value, elem_type, "list_append_elem")
+        fn = self._get_global("cy_list_append")
+        _ = self._call(fn, [list_ptr, erased])
+
+    @override
+    def _llvm_list_elem_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        ref_inner_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        | None = None,
+    ) -> object:
+        return self._llvm_container_storage_type(
+            hir_type,
+            callable_storage_abi=callable_storage_abi,
+            clean_callable=clean_callable,
+            ref_inner_callable_abi=ref_inner_callable_abi,
+            tuple_elem_callable_abis=tuple_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+        )
+
+    @override
+    def _list_element_type_metadata(
+        self,
+        meta: ListContainerMetadata,
+    ) -> ListContainerElementTypeMetadata:
+        """返回 list element layout 所需的固定 metadata。"""
+
+        return ListContainerElementTypeMetadata(
+            callable_storage_abi=list_element_storage_abi(meta.get("callable_storage_abi")),
+            clean_callable=meta.get("elem_callable_abi") == "clean",
+            ref_inner_callable_abi=meta.get("elem_ref_inner_callable_abi"),
+            tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
+            tuple_elem_tuple_elem_callable_abis=meta.get(
+                "elem_tuple_elem_tuple_elem_callable_abis"
+            ),
+        )
+
+    @override
+    def _llvm_list_elem_type_from_meta(
+        self,
+        meta: ListContainerMetadata,
+    ) -> object:
+        """按 list MIR metadata 生成元素 LLVM 类型。"""
+
+        return self._llvm_list_elem_type(
+            required_element_type(meta),
+            **self._list_element_type_metadata(meta),
+        )
