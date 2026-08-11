@@ -1,25 +1,27 @@
-"""Scoped cleanup lowering for RAII values and owned containers."""
+"""组合 MIR scoped cleanup 的公开 facade。"""
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirArrayType, HirDictType, HirFuncType, HirListType, HirSetType, HirTupleType, HirUnionType, HirUnresolvedType, HirVariantType
-from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
-
-from ._cleanup_lowering_scope_stack import _CleanupLoweringScopeStack
-from ._cleanup_lowering_class_destructors import _CleanupLoweringClassDestructors
-from ._cleanup_lowering_owned_value_destructors import _CleanupLoweringOwnedValueDestructors
-from ._cleanup_lowering_ownership_registration import _CleanupLoweringOwnershipRegistration
-from ._cleanup_lowering_guarded_class_cleanup import _CleanupLoweringGuardedClassCleanup
+from cyc.mir.cleanup_class_destructors import (
+    CleanupClassDestructorLoweringMixin,
+)
+from cyc.mir.cleanup_guarded_class import CleanupGuardedClassLoweringMixin
+from cyc.mir.cleanup_owned_value_destructors import (
+    CleanupOwnedValueDestructorLoweringMixin,
+)
+from cyc.mir.cleanup_ownership_registration import (
+    CleanupOwnershipRegistrationLoweringMixin,
+)
+from cyc.mir.cleanup_scope_stack import CleanupScopeStackLoweringMixin
 
 __all__: list[str] = ["CleanupLoweringMixin"]
 
 
 class CleanupLoweringMixin(
-    _CleanupLoweringScopeStack,
-    _CleanupLoweringClassDestructors,
-    _CleanupLoweringOwnedValueDestructors,
-    _CleanupLoweringOwnershipRegistration,
-    _CleanupLoweringGuardedClassCleanup,
+    CleanupScopeStackLoweringMixin,
+    CleanupClassDestructorLoweringMixin,
+    CleanupOwnedValueDestructorLoweringMixin,
+    CleanupOwnershipRegistrationLoweringMixin,
+    CleanupGuardedClassLoweringMixin,
 ):
-    """组合 scope cleanup、析构、所有权注册与 guarded cleanup。"""
+    """组合 cleanup stack、析构、所有权登记与 class guard lowering。"""

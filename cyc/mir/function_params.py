@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from cyc.hir.nodes import HirCrefType, HirFuncType, HirFunction, HirParam, HirRefType, HirTupleType, HirUnresolvedType
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -114,7 +115,7 @@ class FunctionParamLoweringMixin:
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         self._var_map[param.name] = alloc_var
-        self._cleanup_vars.append(("class", param.name, cls_name))
+        self._cleanup_vars.append(CleanupEntry("class", param.name, cls_name))
         if self._emit_class_assign_from_vars(param, alloc_var, [param_var]):
             return
         self._current_block.instructions.append(MirInstr(

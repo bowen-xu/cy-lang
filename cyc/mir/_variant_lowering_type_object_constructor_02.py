@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.mir.cleanup_contract import CleanupEntry
+
 from cyc.mir.variants import (
     HirCall,
     HirPrimitiveType,
@@ -77,7 +79,13 @@ class _VariantLoweringTypeObjectConstructor02:
         unwind_label = None
         if owned_result and result_address is not None:
             if not any(kind == "type_object_owned_result" and name == result_address.name for kind, name, _ in self._cleanup_vars):
-                self._cleanup_vars.append(("type_object_owned_result", result_address.name, None))
+                self._cleanup_vars.append(
+                    CleanupEntry(
+                        "type_object_owned_result",
+                        result_address.name,
+                        None,
+                    )
+                )
         if self._interface_type_object_constructor_cases_may_unwind(cases):
             unwind_label = self._active_zero_cost_call_unwind_label()
             if unwind_label is None and (

@@ -7,11 +7,13 @@ that LLVM codegen can emit without re-running overload or type resolution.
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any
+from typing import Any, Literal
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
+
+CleanupOwnershipKind = Literal["list", "dict", "set", "array", "variant"]
 
 # -- shared constants ---------------------------------------------------------
 
@@ -174,6 +176,11 @@ class MirVar:
     _callable_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _tuple_env_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _tuple_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _list_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _dict_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _set_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _array_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _variant_moved: bool = field(default=False, init=False, repr=False, compare=False)
 
     @property
     def is_address_value(self) -> bool:
@@ -252,6 +259,47 @@ class MirVar:
         self._callable_env_moved = False
         self._tuple_env_moved = False
 
+    def cleanup_ownership_was_moved(self, kind: CleanupOwnershipKind) -> bool:
+        """报告指定 aggregate/container cleanup ownership 是否已转移。"""
+
+        if kind == "list":
+            return self._list_moved
+        if kind == "dict":
+            return self._dict_moved
+        if kind == "set":
+            return self._set_moved
+        if kind == "array":
+            return self._array_moved
+        return self._variant_moved
+
+    def mark_cleanup_ownership_moved(
+        self,
+        kind: CleanupOwnershipKind,
+        moved: bool = True,
+    ) -> None:
+        """记录 aggregate/container cleanup ownership 转移状态。"""
+
+        if kind == "list":
+            self._list_moved = moved
+        elif kind == "dict":
+            self._dict_moved = moved
+        elif kind == "set":
+            self._set_moved = moved
+        elif kind == "array":
+            self._array_moved = moved
+        else:
+            self._variant_moved = moved
+
+    def reset_cleanup_ownership_transfers(self) -> None:
+        """在 storage 重新初始化后复位全部 cleanup ownership 状态。"""
+
+        self.reset_environment_ownership_transfers()
+        self._list_moved = False
+        self._dict_moved = False
+        self._set_moved = False
+        self._array_moved = False
+        self._variant_moved = False
+
 
 @dataclass
 class MirOperand:
@@ -278,6 +326,7 @@ class MirBasicBlock:
     terminator: MirInstr | None = None  # BR, BR_COND, RET, RET_VOID
     predecessors: list[str] = field(default_factory=list)
     zero_cost_finally_exception_consumed: bool = False
+    cleanup_emitted_start: int | None = None
 
 
 @dataclass

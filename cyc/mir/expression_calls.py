@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
+from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
     MirInvokeTerminator,
 )
@@ -72,7 +73,9 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 args=self._lower_constructor_arg_exprs(ctor, expr),
             )
             if self._current_block.terminator is None:
-                self._cleanup_vars.append(("class", struct_var.name, class_name))
+                self._cleanup_vars.append(
+                    CleanupEntry("class", struct_var.name, class_name)
+                )
             return struct_var, None
 
         if getattr(expr, "_type_object_zero_call", False):

@@ -56,7 +56,7 @@ class _VariantLoweringStaticMethod01:
 
         for case_block, (_actual_type, method) in zip(case_blocks, cases):
             self._current_block = case_block
-            case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
+            case_cleanup_start = len(self._cleanup_vars)
             call_result = self._emit_variant_member_staticmethod_call(expr, method, result_type)
             if self._current_block.terminator is not None:
                 self._discard_variant_case_cleanup(case_cleanup_start)

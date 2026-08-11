@@ -61,6 +61,11 @@ from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expressions import ExpressionLoweringMixin
 from cyc.mir.variables import VariableLoweringMixin
 from cyc.mir.cleanup import CleanupLoweringMixin
+from cyc.mir.cleanup_contract import (
+    CleanupEntry,
+    CleanupLoopInfo,
+    CleanupRangeContext,
+)
 from cyc.mir.contains_calls import ContainsCallLoweringMixin
 from cyc.mir.control_flow import ControlFlowLoweringMixin
 from cyc.mir.constructors import ConstructorCallLoweringMixin
@@ -144,7 +149,7 @@ class MirLowerer(
         self._class_fields: dict[str, dict[str, int]] = {}  # class → {field: idx}
         self._class_methods: dict[str, set[str]] = {}  # class → mangled method names
         self._classes: dict[str, HirClass] = {}
-        self._loop_stack: list[dict] = []  # {merge_label, continue_label, cleanup_start}
+        self._loop_stack: list[CleanupLoopInfo] = []
         self._for_depth = 0
         self._nested_functions: list[MirFunction] = []  # collected nested MIR functions
         self._nested_function_names: dict[int, str] = {}
@@ -154,8 +159,11 @@ class MirLowerer(
         self._module_global_decls: list[HirVarDecl] = []
         self._global_init_stack: list[tuple[MirVar, HirType]] = []
         self._current_function_origin_module: str | None = None
-        self._cleanup_vars: list[tuple[str, str, str | None]] = []  # (kind, var_name, metadata)
-        self._scope_stack: list[int] = []  # lengths of _cleanup_vars at scope entry
+        self._cleanup_vars: list[CleanupEntry] = []
+        self._scope_stack: list[int] = []
+        self._active_cleanup_range_context: CleanupRangeContext | None = None
+        self._emitting_zero_cost_cleanup_landing: bool = False
+        self._external_dependency_value_type_names: set[str] = set()
         self._init_exception_lowering_state()
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._match_narrowing_stack: list[dict[str, MirVar]] = []

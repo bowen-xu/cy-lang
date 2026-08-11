@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from cyc.hir.type_identity import semantic_types_equal
+from cyc.mir.cleanup_contract import CleanupEntry
 
 from cyc.mir.variants import (
     HirCall,
@@ -51,14 +52,16 @@ class _VariantLoweringTypeObjectConstructor01:
 
         for case_block, case in zip(case_blocks, cases):
             self._current_block = case_block
-            case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
+            case_cleanup_start = len(self._cleanup_vars)
             class_obj = case["class"]
             class_name = class_obj.name if isinstance(class_obj, HirClass) else str(class_obj)
             class_type = HirUnresolvedType(name=class_name)
             struct_var = self._current_func.new_var(f"{class_name}_ctor")
             struct_var.type = class_type
             struct_var.type_hint = class_name
-            self._cleanup_vars.append(("class", struct_var.name, class_name))
+            self._cleanup_vars.append(
+                CleanupEntry("class", struct_var.name, class_name)
+            )
             self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=struct_var))
 
             ctor = case.get("ctor")

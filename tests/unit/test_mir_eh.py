@@ -78,6 +78,7 @@ from cyc.mir.callable_storage_abi import (
     clean_callable_storage_abi_for_type,
     project_callable_storage_fields_for_abi,
 )
+from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.type_helpers import MirTypeHelperMixin
 from cyc.mir.variants import VariantLoweringMixin
 from cyc.mir.ir import MirFunction, MirOperand, MirVar, Opcode
@@ -310,7 +311,7 @@ class MirEHModelTests(unittest.TestCase):
         alloc = MirVar(name="%item_addr", type=HirUnresolvedType(name="Box"))
         mf.locals.append(alloc)
         lowerer._var_map = {"item": alloc}
-        lowerer._cleanup_vars = [("class", "item", "Box")]
+        lowerer._cleanup_vars = [CleanupEntry("class", "item", "Box")]
 
         cleanup_label = lowerer._zero_cost_function_cleanup_unwind_label()
 
@@ -357,8 +358,8 @@ class MirEHModelTests(unittest.TestCase):
         mf.locals.extend([first_alloc, second_alloc])
         lowerer._var_map = {"first": first_alloc, "second": second_alloc}
         lowerer._cleanup_vars = [
-            ("class", "first", "First"),
-            ("class", "second", "Second"),
+            CleanupEntry("class", "first", "First"),
+            CleanupEntry("class", "second", "Second"),
         ]
 
         lowerer._emit_cleanup_range(0, 2)
@@ -2776,7 +2777,7 @@ class MirEHModelTests(unittest.TestCase):
                 return False
 
             def _register_owned_callable(self, name, typ):
-                self._cleanup_vars.append(("callable", name, typ))
+                self._cleanup_vars.append(CleanupEntry("callable", name, typ))
 
             def _register_owned_container(self, name, typ):
                 pass
@@ -4309,6 +4310,8 @@ class MirEHModelTests(unittest.TestCase):
         result = MirVar(name="%call", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
         lowerer._current_func = func
         lowerer._current_block = entry
+        lowerer._scope_stack = []
+        lowerer._cleanup_vars = []
         lowerer._zero_cost_eh_region_stack = [{"landing_label": "landing"}]
 
         emitted_invoke = lowerer._emit_call_or_invoke(
@@ -4338,6 +4341,8 @@ class MirEHModelTests(unittest.TestCase):
         result = MirVar(name="%call", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
         lowerer._current_func = func
         lowerer._current_block = entry
+        lowerer._scope_stack = []
+        lowerer._cleanup_vars = []
         lowerer._zero_cost_eh_region_stack = [region]
 
         emitted_invoke = lowerer._emit_call_or_invoke(

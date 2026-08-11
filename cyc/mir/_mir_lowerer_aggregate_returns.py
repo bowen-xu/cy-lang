@@ -90,7 +90,7 @@ class _MirLowererAggregateReturns:
         """移动自有 variant；借用值则复制 active member 与递归 ABI metadata。"""
 
         if bool(getattr(value, "_variant_owned", False)):
-            value._variant_moved = True
+            value.mark_cleanup_ownership_moved("variant")
             return value
 
         return_storage_abi = (

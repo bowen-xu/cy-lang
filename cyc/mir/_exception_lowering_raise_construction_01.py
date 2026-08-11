@@ -186,7 +186,7 @@ class _ExceptionLoweringRaiseConstruction01:
 
         saved_block = self._current_block
         self._current_block = cleanup_block
-        previous_cleanup_landing_state = getattr(self, "_emitting_zero_cost_cleanup_landing", False)
+        previous_cleanup_landing_state = self._emitting_zero_cost_cleanup_landing
         self._emitting_zero_cost_cleanup_landing = True
         try:
             self._emit_cleanup_range(0, len(self._cleanup_vars))
@@ -200,7 +200,7 @@ class _ExceptionLoweringRaiseConstruction01:
     def _zero_cost_function_needs_cleanup(self) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
-        cleanup_vars = getattr(self, "_cleanup_vars", [])
+        cleanup_vars = self._cleanup_vars
         has_cleanup = self._cleanup_range_has_effect(0, len(cleanup_vars))
         return has_cleanup or self._constructor_cleanup_has_initialized_fields()
 
@@ -225,7 +225,7 @@ class _ExceptionLoweringRaiseConstruction01:
 
         saved_block = self._current_block
         self._current_block = cleanup_block
-        previous_cleanup_landing_state = getattr(self, "_emitting_zero_cost_cleanup_landing", False)
+        previous_cleanup_landing_state = self._emitting_zero_cost_cleanup_landing
         self._emitting_zero_cost_cleanup_landing = True
         try:
             self._emit_cleanup_range(start, end)
@@ -240,8 +240,8 @@ class _ExceptionLoweringRaiseConstruction01:
             return None
         if not self._current_func or not self._current_block:
             return None
-        scope_stack = getattr(self, "_scope_stack", [])
-        cleanup_vars = getattr(self, "_cleanup_vars", [])
+        scope_stack = self._scope_stack
+        cleanup_vars = self._cleanup_vars
         start = scope_stack[-1] if scope_stack else 0
         has_cleanup = self._cleanup_range_has_effect(start, len(cleanup_vars))
         if not has_cleanup:
@@ -267,14 +267,16 @@ class _ExceptionLoweringRaiseConstruction01:
             landing_pad=landing_pad.result,
             dest=caught_exception,
         ))
-        previous_cleanup_landing_state = getattr(self, "_emitting_zero_cost_cleanup_landing", False)
+        previous_cleanup_landing_state = self._emitting_zero_cost_cleanup_landing
         self._emitting_zero_cost_cleanup_landing = True
         try:
             self._emit_cleanup_range(start, len(cleanup_vars))
         finally:
             self._emitting_zero_cost_cleanup_landing = previous_cleanup_landing_state
-        previous = getattr(cleanup_block, "_cleanup_emitted_start", None)
-        cleanup_block._cleanup_emitted_start = start if previous is None else min(previous, start)
+        previous = cleanup_block.cleanup_emitted_start
+        cleanup_block.cleanup_emitted_start = (
+            start if previous is None else min(previous, start)
+        )
         cleanup_block.terminator = MirRethrowTerminator(
             caught_exception=caught_exception,
             unwind_label=parent_unwind_label,

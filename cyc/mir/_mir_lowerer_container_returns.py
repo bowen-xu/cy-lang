@@ -53,7 +53,7 @@ class _MirLowererContainerReturns:
         """移动自有 list；借用值则复制 storage 与元素 ABI metadata。"""
 
         if bool(getattr(value, "_list_owned", False)):
-            value._list_moved = True
+            value.mark_cleanup_ownership_moved("list")
             return value
 
         return_storage_abi = (
@@ -97,7 +97,7 @@ class _MirLowererContainerReturns:
         """移动自有 dict；借用值则复制 storage 与 value ABI metadata。"""
 
         if bool(getattr(value, "_dict_owned", False)):
-            value._dict_moved = True
+            value.mark_cleanup_ownership_moved("dict")
             return value
 
         return_storage_abi = (
@@ -141,7 +141,7 @@ class _MirLowererContainerReturns:
         """移动自有 set；借用值则复制 storage 与元素 ABI metadata。"""
 
         if bool(getattr(value, "_set_owned", False)):
-            value._set_moved = True
+            value.mark_cleanup_ownership_moved("set")
             return value
 
         return_storage_abi = (

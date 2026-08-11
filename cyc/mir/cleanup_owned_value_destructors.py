@@ -1,0 +1,276 @@
+"""MIR owned container、callable 与 aggregate cleanup lowering。"""
+
+from __future__ import annotations
+
+from typing import override
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirFuncType,
+    HirTupleType,
+    HirType,
+    HirUnionType,
+    HirVariantType,
+)
+from cyc.mir.cleanup_contract import (
+    ArrayCleanupPayload,
+    CallableCleanupPayload,
+    CleanupContainerKind,
+    CleanupLoweringContext,
+    ContainerFreePayload,
+    IteratorFreePayload,
+    TupleCleanupPayload,
+    VariantCleanupPayload,
+    mir_callable_storage_abi,
+    required_current_block,
+    required_current_function,
+)
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["CleanupOwnedValueDestructorLoweringMixin"]
+
+
+class CleanupOwnedValueDestructorLoweringMixin(
+    CleanupLoweringContext,
+):
+    """降低容器、callable、iterator、variant、array 与 tuple cleanup。"""
+
+    @override
+    def _emit_container_free(
+        self,
+        variable_name: str,
+        kind: CleanupContainerKind,
+        container_type: HirType,
+    ) -> None:
+        allocation = self._alloc_for_cleanup_name(variable_name, container_type)
+        if allocation is None:
+            return
+        current_function = required_current_function(self._current_func)
+        current_block = required_current_block(self._current_block)
+        value = current_function.new_var(f"{kind}_cleanup")
+        value.type = container_type
+        current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value,
+                lhs=MirOperand(kind="var", value=allocation),
+            )
+        )
+        payload = ContainerFreePayload(
+            kind=kind,
+            container_type=container_type,
+            callable_metadata=self._container_free_callable_metadata(
+                allocation,
+                kind,
+            ),
+        )
+        current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CONTAINER_FREE,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(kind="const", value=payload.as_metadata()),
+            )
+        )
+
+    @override
+    def _emit_callable_free(
+        self,
+        variable_name: str,
+        callable_type: HirFuncType,
+    ) -> None:
+        allocation = self._alloc_for_cleanup_name(variable_name, callable_type)
+        if allocation is None:
+            return
+        current_function = required_current_function(self._current_func)
+        current_block = required_current_block(self._current_block)
+        value = current_function.new_var("callable_cleanup")
+        value.type = callable_type
+        value.callable_abi = allocation.callable_abi
+        current_block.instructions.extend(
+            (
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=value,
+                    lhs=MirOperand(kind="var", value=allocation),
+                ),
+                MirInstr(
+                    opcode=Opcode.CALLABLE_FREE,
+                    lhs=MirOperand(kind="var", value=value),
+                    rhs=MirOperand(
+                        kind="const",
+                        value=CallableCleanupPayload(type=callable_type),
+                    ),
+                ),
+            )
+        )
+
+    @override
+    def _emit_iterator_free(
+        self,
+        variable_name: str,
+        iterator_type: HirType,
+    ) -> None:
+        allocation = self._alloc_for_cleanup_name(variable_name, iterator_type)
+        if allocation is None:
+            return
+        payload = IteratorFreePayload(
+            value_type=iterator_type,
+            callable_metadata=self._iterator_container_free_callable_metadata(
+                allocation,
+                iterator_type,
+            ),
+        )
+        required_current_block(self._current_block).instructions.append(
+            MirInstr(
+                opcode=Opcode.ITERATOR_FREE,
+                lhs=MirOperand(kind="var", value=allocation),
+                rhs=MirOperand(kind="const", value=payload.as_metadata()),
+            )
+        )
+
+    @override
+    def _emit_dict_view_free(
+        self,
+        variable_name: str,
+        view_type: HirType,
+    ) -> None:
+        allocation = self._alloc_for_cleanup_name(variable_name, view_type)
+        if allocation is None:
+            return
+        payload = IteratorFreePayload(
+            value_type=view_type,
+            callable_metadata=self._container_free_callable_metadata(
+                allocation,
+                "dict",
+            ),
+        )
+        required_current_block(self._current_block).instructions.append(
+            MirInstr(
+                opcode=Opcode.DICT_VIEW_FREE,
+                lhs=MirOperand(kind="var", value=allocation),
+                rhs=MirOperand(kind="const", value=payload.as_metadata()),
+            )
+        )
+
+    def _iterator_container_free_callable_metadata(
+        self,
+        iterator_variable: MirVar,
+        iterator_type: HirType,
+    ) -> dict[str, object]:
+        kind = self._iterator_container_cleanup_kind(iterator_type)
+        if kind is None:
+            return {}
+        return self._container_free_callable_metadata(iterator_variable, kind)
+
+    def _iterator_container_cleanup_kind(
+        self,
+        iterator_type: HirType,
+    ) -> CleanupContainerKind | None:
+        if self._is_list_iterator_type(iterator_type):
+            return "list"
+        if self._is_dict_iterator_type(
+            iterator_type
+        ) or self._is_dict_view_iterator_type(iterator_type):
+            return "dict"
+        if self._is_set_iterator_type(iterator_type):
+            return "set"
+        return None
+
+    @override
+    def _emit_variant_destructor(
+        self,
+        variable_name: str,
+        variant_type: HirVariantType | HirUnionType,
+    ) -> None:
+        allocation = self._alloc_for_cleanup_name(variable_name, variant_type)
+        if allocation is not None:
+            self._emit_variant_destructor_for_addr(allocation, variant_type)
+
+    @override
+    def _emit_variant_destructor_for_addr(
+        self,
+        address: MirVar,
+        variant_type: HirVariantType | HirUnionType,
+    ) -> None:
+        payload = VariantCleanupPayload(
+            variant_type=variant_type,
+            member_callable_storage_abis=tuple(
+                self._callable_storage_abi_for_clean_signature(member)
+                for member in variant_type.members
+            ),
+        )
+        required_current_block(self._current_block).instructions.append(
+            MirInstr(
+                opcode=Opcode.VARIANT_DESTROY,
+                lhs=MirOperand(kind="var", value=address),
+                rhs=MirOperand(kind="const", value=payload),
+            )
+        )
+
+    @override
+    def _emit_array_destructor(
+        self,
+        variable_name: str,
+        array_type: HirArrayType,
+    ) -> None:
+        allocation = self._alloc_for_cleanup_name(variable_name, array_type)
+        if allocation is None:
+            return
+        payload = ArrayCleanupPayload(
+            array_type=array_type,
+            callable_storage_abi=(
+                mir_callable_storage_abi(allocation)
+                or self._callable_storage_abi_for_clean_signature(array_type)
+            ),
+            constructed_count=self._array_static_size_value(array_type),
+            owns_storage=False,
+        )
+        required_current_block(self._current_block).instructions.append(
+            MirInstr(
+                opcode=Opcode.ARRAY_CTOR_CLEANUP,
+                lhs=MirOperand(kind="var", value=allocation),
+                rhs=MirOperand(kind="const", value=payload),
+            )
+        )
+
+    @override
+    def _emit_type_object_owned_result_free(self, variable_name: str) -> None:
+        allocation = self._alloc_for_name(variable_name)
+        if allocation is not None:
+            required_current_block(self._current_block).instructions.append(
+                MirInstr(
+                    opcode=Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY,
+                    lhs=MirOperand(kind="var", value=allocation),
+                )
+            )
+
+    @override
+    def _emit_tuple_destructor(
+        self,
+        variable_name: str,
+        tuple_type: HirTupleType,
+    ) -> None:
+        allocation = self._alloc_for_cleanup_name(variable_name, tuple_type)
+        if allocation is None:
+            return
+        payload = TupleCleanupPayload(
+            tuple_type=tuple_type,
+            callable_storage_abi=mir_callable_storage_abi(allocation),
+            tuple_elem_callable_abis=allocation.tuple_elem_callable_abis,
+            tuple_elem_list_elem_callable_abis=(
+                allocation.tuple_elem_list_elem_callable_abis
+            ),
+            tuple_elem_tuple_elem_callable_abis=(
+                allocation.tuple_elem_tuple_elem_callable_abis
+            ),
+            tuple_elem_dict_value_callable_abis=(
+                allocation.tuple_elem_dict_value_callable_abis
+            ),
+        )
+        required_current_block(self._current_block).instructions.append(
+            MirInstr(
+                opcode=Opcode.TUPLE_DESTROY,
+                lhs=MirOperand(kind="var", value=allocation),
+                rhs=MirOperand(kind="const", value=payload),
+            )
+        )

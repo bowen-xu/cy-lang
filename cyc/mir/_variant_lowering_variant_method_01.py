@@ -75,7 +75,7 @@ class _VariantLoweringVariantMethod01:
             member_type = case.member_type
             method = case.method
             self._current_block = case_block
-            case_cleanup_start = len(getattr(self, "_cleanup_vars", []))
+            case_cleanup_start = len(self._cleanup_vars)
             if decorators_mark_staticmethod(getattr(method, "decorator_calls", [])):
                 call_result = self._emit_variant_member_staticmethod_call(expr, method, result_type)
             else:
@@ -126,12 +126,12 @@ class _VariantLoweringVariantMethod01:
         return result_var, result_type
 
     def _discard_variant_case_cleanup(self, start: int) -> None:
-        cleanup_vars = getattr(self, "_cleanup_vars", [])
+        cleanup_vars = self._cleanup_vars
         if len(cleanup_vars) > start:
             del cleanup_vars[start:]
 
     def _emit_and_discard_variant_case_cleanup(self, start: int) -> None:
-        cleanup_vars = getattr(self, "_cleanup_vars", [])
+        cleanup_vars = self._cleanup_vars
         end = len(cleanup_vars)
         if end <= start:
             return

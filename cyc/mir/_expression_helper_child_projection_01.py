@@ -14,7 +14,10 @@ class _ExpressionHelperChildProjection01:
     """封装 child_projection 相关的 MIR helper。"""
 
     def _has_registered_cleanup_owner(self, var_name: str) -> bool:
-        return any(name == var_name for _kind, name, _metadata in getattr(self, "_cleanup_vars", []))
+        return any(
+            name == var_name
+            for _kind, name, _metadata in self._cleanup_vars
+        )
 
     def _callable_storage_child_abi(self, abi, expected_kind: str):
         if abi is None or not hasattr(abi, "child"):

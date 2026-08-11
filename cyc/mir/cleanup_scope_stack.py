@@ -1,0 +1,217 @@
+"""MIR scoped cleanup stack 与 control-flow cleanup lowering。"""
+
+from __future__ import annotations
+
+from typing import cast, override
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirDictType,
+    HirFuncType,
+    HirListType,
+    HirSetType,
+    HirTupleType,
+    HirType,
+    HirUnionType,
+    HirVariantType,
+)
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.cleanup_contract import (
+    CleanupEntry,
+    CleanupKind,
+    CleanupLoopInfo,
+    CleanupLoweringContext,
+    CleanupRangeContext,
+    required_class_cleanup_metadata,
+)
+from cyc.mir.ir import MirVar
+
+__all__: list[str] = ["CleanupScopeStackLoweringMixin"]
+
+
+def _required_cleanup_type(entry: CleanupEntry) -> HirType:
+    """返回 cleanup 项必须携带的 HIR 类型 metadata。"""
+
+    if isinstance(entry.metadata, HirType):
+        return entry.metadata
+    raise TypeError(f"{entry.kind} cleanup requires HIR type metadata")
+
+
+class CleanupScopeStackLoweringMixin(
+    CleanupLoweringContext,
+):
+    """维护作用域 cleanup 栈并按所有权状态逆序发出清理。"""
+
+    _active_cleanup_range_context: CleanupRangeContext | None
+
+    @override
+    def _emit_pending_destructors(self) -> None:
+        if self._current_func is None or self._current_block is None:
+            return
+        self._emit_cleanup_range(0, len(self._cleanup_vars))
+        self._cleanup_vars.clear()
+
+    @override
+    def _enter_scope(self) -> None:
+        self._scope_stack.append(len(self._cleanup_vars))
+
+    @override
+    def _leave_scope(self) -> None:
+        current_block = self._current_block
+        if not self._scope_stack or current_block is None:
+            return
+        saved_length = self._scope_stack.pop()
+        current_length = len(self._cleanup_vars)
+        if current_length <= saved_length:
+            return
+        cleaned_start = current_block.cleanup_emitted_start
+        if (
+            current_block.terminator is not None
+            and cleaned_start is not None
+            and cleaned_start <= saved_length
+        ):
+            del self._cleanup_vars[saved_length:current_length]
+            return
+        self._emit_cleanup_range(saved_length, current_length)
+        del self._cleanup_vars[saved_length:current_length]
+
+    @override
+    def _loop_info(
+        self,
+        merge_label: str,
+        continue_label: str,
+    ) -> CleanupLoopInfo:
+        return {
+            "merge": merge_label,
+            "continue": continue_label,
+            "cleanup_start": len(self._cleanup_vars),
+        }
+
+    @override
+    def _emit_control_flow_cleanup(self, loop_info: CleanupLoopInfo) -> None:
+        current_block = self._current_block
+        if current_block is None:
+            return
+        start = loop_info["cleanup_start"]
+        end = len(self._cleanup_vars)
+        if end <= start:
+            return
+        self._emit_cleanup_range(start, end)
+        previous = current_block.cleanup_emitted_start
+        current_block.cleanup_emitted_start = (
+            start if previous is None else min(previous, start)
+        )
+
+    @override
+    def _emit_cleanup_range(self, start: int, end: int) -> None:
+        for index in range(end - 1, start - 1, -1):
+            entry = self._cleanup_vars[index]
+            allocation = self._alloc_for_name(entry.variable_name)
+            if self._cleanup_owner_moved(entry.kind, allocation):
+                continue
+            previous_context = self._active_cleanup_range_context
+            self._active_cleanup_range_context = (start, index)
+            try:
+                self._emit_cleanup_entry(entry)
+            finally:
+                self._active_cleanup_range_context = previous_context
+
+    @override
+    def _emit_cleanup_entry(self, entry: CleanupEntry) -> None:
+        if entry.kind == "class":
+            metadata = required_class_cleanup_metadata(entry)
+            if metadata.initialized_flag is None:
+                self._emit_class_destructor(
+                    entry.variable_name,
+                    metadata.class_name,
+                )
+            else:
+                self._emit_guarded_class_destructor(
+                    entry.variable_name,
+                    metadata.class_name,
+                    metadata.initialized_flag,
+                )
+            return
+
+        if entry.kind == "type_object_owned_result":
+            self._emit_type_object_owned_result_free(entry.variable_name)
+            return
+
+        value_type = _required_cleanup_type(entry)
+        if entry.kind == "variant":
+            if not is_variant_family_type(value_type):
+                raise TypeError("variant cleanup requires variant type metadata")
+            variant_type = cast(HirVariantType | HirUnionType, value_type)
+            self._emit_variant_destructor(entry.variable_name, variant_type)
+        elif entry.kind == "tuple":
+            if not isinstance(value_type, HirTupleType):
+                raise TypeError("tuple cleanup requires tuple type metadata")
+            self._emit_tuple_destructor(entry.variable_name, value_type)
+        elif entry.kind == "list":
+            if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
+                raise TypeError("container cleanup requires container type metadata")
+            self._emit_container_free(entry.variable_name, "list", value_type)
+        elif entry.kind == "dict":
+            if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
+                raise TypeError("container cleanup requires container type metadata")
+            self._emit_container_free(entry.variable_name, "dict", value_type)
+        elif entry.kind == "set":
+            if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
+                raise TypeError("container cleanup requires container type metadata")
+            self._emit_container_free(entry.variable_name, "set", value_type)
+        elif entry.kind == "array":
+            if not isinstance(value_type, HirArrayType):
+                raise TypeError("array cleanup requires array type metadata")
+            self._emit_array_destructor(entry.variable_name, value_type)
+        elif entry.kind == "callable":
+            if not isinstance(value_type, HirFuncType):
+                raise TypeError("callable cleanup requires function type metadata")
+            self._emit_callable_free(entry.variable_name, value_type)
+        elif entry.kind == "iterator":
+            self._emit_iterator_free(entry.variable_name, value_type)
+        elif entry.kind == "dict_view":
+            self._emit_dict_view_free(entry.variable_name, value_type)
+
+    @override
+    def _cleanup_range_has_effect(self, start: int, end: int) -> bool:
+        bounded_end = min(end, len(self._cleanup_vars))
+        if bounded_end <= start:
+            return False
+        return any(
+            self._cleanup_entry_has_effect(entry)
+            for entry in self._cleanup_vars[start:bounded_end]
+        )
+
+    @override
+    def _cleanup_entry_has_effect(self, entry: CleanupEntry) -> bool:
+        allocation = self._alloc_for_name(entry.variable_name)
+        if self._cleanup_owner_moved(entry.kind, allocation):
+            return False
+        if entry.kind == "class":
+            class_name = required_class_cleanup_metadata(entry).class_name
+            return class_name is not None and self._class_has_cleanup_effect(class_name)
+        return True
+
+    @override
+    def _cleanup_owner_moved(
+        self,
+        kind: CleanupKind,
+        allocation: MirVar | None,
+    ) -> bool:
+        if allocation is None:
+            return False
+        if kind == "list":
+            return allocation.cleanup_ownership_was_moved("list")
+        if kind == "dict":
+            return allocation.cleanup_ownership_was_moved("dict")
+        if kind == "set":
+            return allocation.cleanup_ownership_was_moved("set")
+        if kind == "array":
+            return allocation.cleanup_ownership_was_moved("array")
+        if kind == "variant":
+            return allocation.cleanup_ownership_was_moved("variant")
+        if kind == "callable":
+            return allocation.callable_environment_was_moved
+        if kind == "tuple":
+            return allocation.tuple_environment_was_moved
+        return False

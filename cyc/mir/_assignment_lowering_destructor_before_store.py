@@ -19,10 +19,10 @@ from cyc.mir._assignment_lowering_contract import (
     ArrayCleanupMetadata,
     AssignmentLoweringContext,
     CallableFreeMetadata,
-    ContainerFreePayload,
     TupleDestroyMetadata,
     callable_storage_abi,
 )
+from cyc.mir.cleanup_contract import ContainerFreePayload
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AssignmentDestructorBeforeStoreLoweringMixin"]

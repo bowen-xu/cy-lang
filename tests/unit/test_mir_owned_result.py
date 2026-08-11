@@ -18,8 +18,10 @@ class OwnedResultCleanupLowerer(CleanupLoweringMixin):
         self._current_func.locals.append(self.owned_addr)
         self._var_map = {"owned": self.owned_addr}
         self._class_fields = {}
+        self._external_dependency_value_type_names = set()
         self._cleanup_vars = []
         self._scope_stack = []
+        self._active_cleanup_range_context = None
 
     def _canonical_type(self, typ):
         return typ

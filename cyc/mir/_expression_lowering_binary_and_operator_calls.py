@@ -208,7 +208,7 @@ class _ExpressionLoweringBinaryAndOperatorCalls:
         )
         operator_args_need_cleanup = False
         if self._current_function_uses_zero_cost_call_cleanup():
-            cleanup_vars = getattr(self, "_cleanup_vars", [])
+            cleanup_vars = self._cleanup_vars
             cleanup_count = len(cleanup_vars)
             materialized_args = [lowered_args[0]]
             if len(lowered_args) > 1:

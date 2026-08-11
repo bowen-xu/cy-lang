@@ -27,6 +27,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -93,13 +94,13 @@ class LvalueLoweringMixin:
             rhs=MirOperand(kind="var", value=slot),
         ))
         if kind in {"list", "dict", "set"}:
-            self._cleanup_vars.append((kind, slot.name, typ))
+            self._cleanup_vars.append(CleanupEntry(kind, slot.name, typ))
         elif kind == "tuple":
-            self._cleanup_vars.append(("tuple", slot.name, typ))
+            self._cleanup_vars.append(CleanupEntry("tuple", slot.name, typ))
         elif kind == "variant":
-            self._cleanup_vars.append(("variant", slot.name, typ))
+            self._cleanup_vars.append(CleanupEntry("variant", slot.name, typ))
         else:
-            self._cleanup_vars.append(("callable", slot.name, typ))
+            self._cleanup_vars.append(CleanupEntry("callable", slot.name, typ))
         return value
 
     def _lower_slice_subscript(self, expr: HirSubscript) -> tuple[MirVar, Any]:

@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
-    Literal,
     TypedDict,
     cast,
     overload,
@@ -37,7 +36,6 @@ __all__: list[str] = [
     "ArrayCleanupMetadata",
     "AssignmentLoweringContext",
     "CallableFreeMetadata",
-    "ContainerFreePayload",
     "DictSetPayload",
     "TupleDestroyMetadata",
     "callable_storage_abi",
@@ -94,24 +92,6 @@ class DictSetPayload:
             "value": self.value,
             **self.callable_metadata,
             "callable_storage_abi": self.callable_storage_abi,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class ContainerFreePayload:
-    """封装 container free 的固定种类、类型与 callable metadata。"""
-
-    kind: Literal["list", "dict", "set"]
-    container_type: HirType
-    callable_metadata: dict[str, object]
-
-    def as_metadata(self) -> dict[str, object]:
-        """返回 MIR CONTAINER_FREE 消费的稳定 metadata 字典。"""
-
-        return {
-            "kind": self.kind,
-            "type": self.container_type,
-            **self.callable_metadata,
         }
 
 

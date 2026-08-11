@@ -265,8 +265,10 @@ class _ExceptionLoweringZeroCostLowering04:
     def _emit_current_scope_cleanups_for_exception(self) -> None:
         start = self._scope_stack[-1] if self._scope_stack else 0
         self._emit_cleanup_range(start, len(self._cleanup_vars))
-        previous = getattr(self._current_block, "_cleanup_emitted_start", None)
-        self._current_block._cleanup_emitted_start = start if previous is None else min(previous, start)
+        previous = self._current_block.cleanup_emitted_start
+        self._current_block.cleanup_emitted_start = (
+            start if previous is None else min(previous, start)
+        )
 
     def _emit_try_finally_uncaught_propagation(
         self,

@@ -69,7 +69,7 @@ class MirAssignmentDependencyTests(unittest.TestCase):
         self.assertNotIn("_canonical_type", AssignmentLoweringContext.__dict__)
         self.assertEqual("cyc.mir.type_helpers", MirLowerer._canonical_type.__module__)
         self.assertEqual(
-            "cyc.mir._cleanup_lowering_owned_value_destructors",
+            "cyc.mir.cleanup_owned_value_destructors",
             MirLowerer._emit_tuple_destructor.__module__,
         )
 
