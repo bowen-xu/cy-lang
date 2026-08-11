@@ -48,7 +48,7 @@ class _ExceptionLoweringPayloadBorrowSafety02:
         if not targets:
             return False
         for target in targets:
-            if getattr(target, "_owner_class_name", None) != caught_name:
+            if target.symbol_identity.owner_name != caught_name:
                 return False
             if not decorators_mark_const_method(getattr(target, "decorator_calls", [])):
                 return False
@@ -258,7 +258,7 @@ class _ExceptionLoweringPayloadBorrowSafety02:
         )
         if receiver_is_payload_ref:
             for target in targets:
-                if getattr(target, "_owner_class_name", None) != caught_name:
+                if target.symbol_identity.owner_name != caught_name:
                     return False
                 if not decorators_mark_const_method(getattr(target, "decorator_calls", [])):
                     return False

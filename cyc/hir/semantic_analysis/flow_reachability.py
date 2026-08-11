@@ -5,13 +5,13 @@ from __future__ import annotations
 from abc import ABC
 from typing import TYPE_CHECKING, override
 
-from cyc.hir._nodes_expressions import (
+from cyc.hir.expression_nodes import (
     HirBinOp,
     HirExpression,
     HirIsinstance,
     HirUnaryOp,
 )
-from cyc.hir._nodes_statements import (
+from cyc.hir.statement_nodes import (
     HirBreak,
     HirContinue,
     HirIf,
@@ -22,7 +22,7 @@ from cyc.hir._nodes_statements import (
     HirTry,
     HirWhile,
 )
-from cyc.hir._nodes_types import (
+from cyc.hir.type_nodes import (
     HirCrefType,
     HirPrimitiveType,
     HirRefType,

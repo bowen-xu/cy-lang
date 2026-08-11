@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirFuncType,
     HirGenericClassType,
     HirNameRef,
+    HirNode,
     HirPrimitiveType,
     HirProtocol,
     HirType,
@@ -144,7 +145,9 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
     def _variant_type_object_constructor_cases(
         self,
         expr: HirCall,
-    ) -> tuple[HirTypeObjectConstructorCase, ...] | None:
+    ) -> (
+        tuple[HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression], ...] | None
+    ):
         callee_type = self._resolve_type(expr.callee.resolved_type)
         if not isinstance(callee_type, HirVariantType):
             return None
@@ -192,7 +195,7 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
             return None
 
         result_variant_type = HirVariantType(members=result_members)
-        cases: list[HirTypeObjectConstructorCase] = []
+        cases: list[HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression]] = []
         for pending_case, result_type in zip(
             pending_cases, result_members, strict=True
         ):
@@ -203,7 +206,7 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
                 )
             type_object_index, target_class, ctor, args, kwargs = pending_case
             cases.append(
-                HirTypeObjectConstructorCase(
+                HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression](
                     class_definition=target_class,
                     constructor=ctor,
                     arguments=args,
@@ -219,7 +222,9 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
     def _interface_type_object_constructor_cases(
         self,
         expr: HirCall,
-    ) -> tuple[HirTypeObjectConstructorCase, ...] | None:
+    ) -> (
+        tuple[HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression], ...] | None
+    ):
         callee_type = self._resolve_type(expr.callee.resolved_type)
         if not isinstance(callee_type, HirTypeObjectType):
             return None
@@ -305,7 +310,7 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
             _ = self._classes.setdefault(actual_cls.name, actual_cls)
 
         result_variant_type = HirVariantType(members=result_members)
-        cases: list[HirTypeObjectConstructorCase] = []
+        cases: list[HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression]] = []
         for pending_case, result_type in zip(
             pending_cases, result_members, strict=True
         ):
@@ -316,7 +321,7 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
                 )
             actual_type, actual_cls, ctor, args, kwargs = pending_case
             cases.append(
-                HirTypeObjectConstructorCase(
+                HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression](
                     class_definition=actual_cls,
                     constructor=ctor,
                     arguments=args,

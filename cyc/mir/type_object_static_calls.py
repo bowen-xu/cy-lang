@@ -16,6 +16,7 @@ from cyc.mir.variant_contract import (
     TypeObjectStaticCallPayload,
     TypeObjectStaticCase,
     VariantLoweringResult,
+    resolved_type_object_static_cases,
     variant_call_receiver,
 )
 from cyc.mir.variant_host import VariantLoweringHost
@@ -31,7 +32,9 @@ class TypeObjectStaticCallLoweringMixin:
         self: VariantLoweringHost,
         expr: HirCall,
     ) -> VariantLoweringResult:
-        cases = expr.runtime_dispatch.type_object_static_method_cases
+        cases = resolved_type_object_static_cases(
+            expr.runtime_dispatch.type_object_static_method_cases
+        )
         if not cases:
             raise NotImplementedError(
                 "type object static method call has no resolved cases"
@@ -40,7 +43,10 @@ class TypeObjectStaticCallLoweringMixin:
         result_type = expr.resolved_type
         dispatch = expr.runtime_dispatch
         target_name = dispatch.type_object_static_target_name
-        requirement = dispatch.type_object_static_requirement
+        requirement_node = dispatch.type_object_static_requirement
+        requirement = (
+            requirement_node if isinstance(requirement_node, HirFunction) else None
+        )
         method_name = requirement.source_name if requirement is not None else None
         table_symbol = None
         if target_name is not None and method_name is not None:

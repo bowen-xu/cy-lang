@@ -6,9 +6,9 @@ from abc import ABC
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, override
 
-from cyc.hir._nodes_expressions import HirExpression, HirIsinstance, HirUnaryOp
-from cyc.hir._nodes_statements import HirIf, HirStatement, HirVarDecl
-from cyc.hir._nodes_types import HirType, HirUnionType, HirVariantType
+from cyc.hir.expression_nodes import HirExpression, HirIsinstance, HirUnaryOp
+from cyc.hir.statement_nodes import HirIf, HirStatement, HirVarDecl
+from cyc.hir.type_nodes import HirType, HirUnionType, HirVariantType
 from cyc.hir.match_narrowing import match_narrowing_key
 from cyc.hir.semantic_analysis.flow_contract import FlowState
 

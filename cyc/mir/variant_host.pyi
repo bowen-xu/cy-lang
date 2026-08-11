@@ -4,7 +4,6 @@ from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
-from cyc.hir.metadata import HirTypeObjectConstructorCase, HirVariantMethodCase
 from cyc.hir.nodes import (
     HirCall,
     HirExpression,
@@ -18,8 +17,10 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar
 from cyc.mir.variant_contract import (
     ConstructorDefaultArgumentKey,
     ConstructorTableArguments,
+    TypeObjectConstructorCase,
     TypeObjectStaticCase,
     VariantLoweringResult,
+    VariantMethodCase,
 )
 
 __all__: list[str] = ["VariantLoweringHost"]
@@ -148,13 +149,13 @@ class VariantLoweringHost(Protocol):
         self,
         *,
         target_name: str,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
     ) -> str: ...
     def _enable_type_object_constructor_table_helpers(
         self,
         *,
         table_symbol: str,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         arg_types: tuple[HirType | None, ...],
         arg_callable_abis: tuple[str | None, ...] = (),
         arg_callable_storage_abis: tuple[CallableStorageAbi | None, ...] = (),
@@ -169,7 +170,7 @@ class VariantLoweringHost(Protocol):
     def _can_emit_interface_type_object_constructor_table_call(
         self,
         expr: HirCall,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         table_symbol: str | None,
         *,
         owned_result: bool | None = None,
@@ -186,11 +187,11 @@ class VariantLoweringHost(Protocol):
     def _interface_type_object_constructor_table_args(
         self,
         expr: HirCall,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
     ) -> ConstructorTableArguments | None: ...
     def _interface_type_object_constructor_clean_callable_arg_indices(
         self,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         expected_arg_types: Sequence[HirType | None],
     ) -> set[int] | None: ...
     def _type_object_clean_callable_storage_abis_for_args(
@@ -200,7 +201,7 @@ class VariantLoweringHost(Protocol):
     ) -> tuple[CallableStorageAbi | None, ...]: ...
     def _interface_type_object_constructor_cases_may_unwind(
         self,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
     ) -> bool: ...
     def _interface_type_object_constructor_uses_owned_result(
         self,
@@ -211,7 +212,7 @@ class VariantLoweringHost(Protocol):
         self,
         expr: HirCall,
         type_object_value: MirVar,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         table_symbol: str | None,
         result_type: HirType | None,
         *,
@@ -220,7 +221,7 @@ class VariantLoweringHost(Protocol):
     def _emit_interface_type_object_constructor_dispatch(
         self,
         type_object_value: MirVar,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         case_blocks: Sequence[MirBasicBlock],
         trap_block: MirBasicBlock,
         table_symbol: str | None = None,
@@ -250,7 +251,7 @@ class VariantLoweringHost(Protocol):
     def _emit_variant_method_dispatch(
         self,
         tag_var: MirVar,
-        cases: Sequence[HirVariantMethodCase],
+        cases: Sequence[VariantMethodCase],
         case_blocks: Sequence[MirBasicBlock],
         trap_block: MirBasicBlock,
     ) -> None: ...
@@ -268,7 +269,7 @@ class VariantLoweringHost(Protocol):
     ) -> MirVar | None: ...
     def _variant_method_needs_member_addr(
         self,
-        cases: Sequence[HirVariantMethodCase],
+        cases: Sequence[VariantMethodCase],
     ) -> bool: ...
     def _mark_dispatch_call_result_abi(
         self,
@@ -339,7 +340,7 @@ class VariantLoweringHost(Protocol):
     def _emit_variant_type_object_constructor_dispatch(
         self,
         tag_var: MirVar,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         case_blocks: Sequence[MirBasicBlock],
         trap_block: MirBasicBlock,
     ) -> None: ...

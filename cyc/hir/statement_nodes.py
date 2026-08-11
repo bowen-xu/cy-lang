@@ -1,13 +1,14 @@
-"""HIR statements node definitions。"""
+"""HIR 语句节点定义。"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import override
 
-from cyc.hir._nodes_expressions import (
+from cyc.hir.expression_nodes import (
     HirExpression,
 )
-from cyc.hir._nodes_types import (
+from cyc.hir.type_nodes import (
     HirNode,
     HirType,
 )
@@ -36,7 +37,7 @@ __all__: list[str] = [
 
 @dataclass
 class HirStatement(HirNode):
-    """Base for statement nodes."""
+    """所有 HIR 语句节点的共同基类。"""
 
     predeclared_variant_union_decls: list[HirVarDecl] = field(
         default_factory=list,
@@ -45,12 +46,14 @@ class HirStatement(HirNode):
         compare=False,
     )
 
+
 @dataclass
 class HirVarDecl(HirStatement, HirExpression):
     """Variable declaration: name : type = init.
 
     Acts as both statement and expression (evaluates to the var ref).
     """
+
     name: str
     type_annotation: HirType | None = None
     initializer: HirExpression | None = None
@@ -126,12 +129,15 @@ class HirVarDecl(HirStatement, HirExpression):
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"VarDecl({self.name})"
+
 
 @dataclass
 class HirAssign(HirStatement):
     """Assignment: target = expr (when target already defined)."""
+
     target: HirExpression
     value: HirExpression
     class_assign_function: HirNode | None = field(
@@ -147,56 +153,76 @@ class HirAssign(HirStatement):
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return "Assign"
+
 
 @dataclass
 class HirDel(HirStatement):
     """Manual heap destruction: del ref_value."""
+
     target: HirExpression
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return "Del"
+
 
 @dataclass
 class HirReturn(HirStatement):
     """Return statement."""
+
     value: HirExpression | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Return({self.value})"
+
 
 @dataclass
 class HirExprStmt(HirStatement):
     """Expression used as statement (e.g., function call)."""
+
     expr: HirExpression
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"ExprStmt({self.expr})"
+
 
 @dataclass
 class HirIf(HirStatement):
     """If/elif/else statement."""
+
     cond: HirExpression
     then_body: list[HirStatement]
-    elif_clauses: list[tuple[HirExpression, list[HirStatement]]] = field(default_factory=list)
+    elif_clauses: list[tuple[HirExpression, list[HirStatement]]] = field(
+        default_factory=list
+    )
     else_body: list[HirStatement] | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return "If"
+
 
 @dataclass
 class HirWhile(HirStatement):
     """While loop."""
+
     cond: HirExpression
     body: list[HirStatement]
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return "While"
+
 
 @dataclass
 class HirFor(HirStatement):
     """For loop."""
+
     target: str
     iterable: HirExpression
     body: list[HirStatement]
@@ -214,16 +240,19 @@ class HirFor(HirStatement):
         compare=False,
     )
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not self.targets:
             self.targets = [self.target]
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"For({', '.join(self.targets)})"
+
 
 @dataclass
 class HirMatchCase(HirNode):
     """One match/case arm."""
+
     kind: str  # "wildcard", "literal", "type", "tuple", or "class"
     body: list[HirStatement]
     pattern_expr: HirExpression | None = None
@@ -237,42 +266,59 @@ class HirMatchCase(HirNode):
     narrowed_subject_decl: HirVarDecl | None = field(default=None, repr=False)
     is_rest: bool = False
 
+
 @dataclass
 class HirMatch(HirStatement):
     """match statement with first-match case semantics."""
+
     subject: HirExpression
     cases: list[HirMatchCase] = field(default_factory=list)
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Match({len(self.cases)} cases)"
+
 
 @dataclass
 class HirBreak(HirStatement):
-    pass
+    """终止当前循环。"""
+
+
 
 @dataclass
 class HirContinue(HirStatement):
-    pass
+    """继续当前循环的下一轮。"""
+
+
 
 @dataclass
 class HirPass(HirStatement):
-    pass
+    """不执行操作的占位语句。"""
+
+
 
 @dataclass
 class HirNonlocal(HirStatement):
     """nonlocal x, y, z declaration."""
+
     names: list[str] = field(default_factory=list)
+
 
 @dataclass
 class HirGlobal(HirStatement):
     """global x, y, z declaration."""
+
     names: list[str] = field(default_factory=list)
+
 
 @dataclass
 class HirTry(HirStatement):
     """try/except block."""
+
     body: list[HirStatement]
-    except_clauses: list[tuple[str, str | None, list[HirStatement]]]  # (exc_type, as_name, body)
+    except_clauses: list[
+        tuple[str, str | None, list[HirStatement]]
+    ]  # (exc_type, as_name, body)
     finally_body: list[HirStatement] = field(default_factory=list)
     except_decls: list[HirVarDecl | None] = field(
         default_factory=list,
@@ -281,10 +327,14 @@ class HirTry(HirStatement):
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         suffix = ", finally" if self.finally_body else ""
         return f"Try({len(self.except_clauses)} excepts{suffix})"
 
+
 @dataclass
 class HirRaise(HirStatement):
+    """抛出异常或重新抛出当前异常。"""
+
     expr: HirExpression | None = None

@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC
 from typing import TYPE_CHECKING, override
 
-from cyc.hir._nodes_statements import (
+from cyc.hir.statement_nodes import (
     HirBreak,
     HirContinue,
     HirIf,

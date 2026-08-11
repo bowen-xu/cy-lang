@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, cast
 
 __all__: list[str] = ["TypeObjectConstructorDispatchLoweringMixin"]
 
-from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
     HirCall,
     HirPrimitiveType,
@@ -19,6 +18,7 @@ from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.variant_contract import (
     TypeObjectConstructorCallPayload,
+    TypeObjectConstructorCase,
     TypeObjectDispatchPayload,
     VariantLoweringResult,
 )
@@ -35,7 +35,7 @@ class TypeObjectConstructorDispatchLoweringMixin:
         self: VariantLoweringHost,
         expr: HirCall,
         type_object_value: MirVar,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         table_symbol: str | None,
         result_type: HirType | None,
         *,
@@ -156,7 +156,7 @@ class TypeObjectConstructorDispatchLoweringMixin:
         self: VariantLoweringHost,
         expr: HirCall,
         type_object_value: MirVar,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         table_symbol: str | None,
         result_type: HirType | None,
     ) -> tuple[MirVar, HirType]:
@@ -220,7 +220,7 @@ class TypeObjectConstructorDispatchLoweringMixin:
     def _emit_interface_type_object_constructor_dispatch(
         self: VariantLoweringHost,
         type_object_value: MirVar,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         case_blocks: Sequence[MirBasicBlock],
         trap_block: MirBasicBlock,
         table_symbol: str | None = None,

@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, cast
 __all__: list[str] = ["VariantMemberCallLoweringMixin"]
 
 from cyc.hir.decorators import decorators_mark_staticmethod
-from cyc.hir.metadata import HirVariantMethodCase
 from cyc.hir.nodes import (
     HirCall,
     HirExpression,
@@ -24,6 +23,7 @@ from cyc.hir.symbol_identity import function_abi_symbol_name
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.variant_contract import (
     VariantMemberProjectionPayload,
+    VariantMethodCase,
     variant_call_receiver,
 )
 from cyc.mir.variant_host import VariantLoweringHost
@@ -38,7 +38,7 @@ class VariantMemberCallLoweringMixin:
     def _emit_variant_method_dispatch(
         self: VariantLoweringHost,
         tag_var: MirVar,
-        cases: Sequence[HirVariantMethodCase],
+        cases: Sequence[VariantMethodCase],
         case_blocks: Sequence[MirBasicBlock],
         trap_block: MirBasicBlock,
     ) -> None:
@@ -157,7 +157,7 @@ class VariantMemberCallLoweringMixin:
 
     def _variant_method_needs_member_addr(
         self: VariantLoweringHost,
-        cases: Sequence[HirVariantMethodCase],
+        cases: Sequence[VariantMethodCase],
     ) -> bool:
         return any(
             not decorators_mark_staticmethod(case.method.decorator_calls)

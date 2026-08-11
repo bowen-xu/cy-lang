@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING
 
-from cyc.hir._nodes_types import (
+from cyc.hir.type_nodes import (
     HirArrayType,
     HirConstType,
     HirCrefType,

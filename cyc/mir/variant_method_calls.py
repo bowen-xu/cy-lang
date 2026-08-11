@@ -9,7 +9,11 @@ __all__: list[str] = ["VariantMethodCallLoweringMixin"]
 from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import HirCall, HirPrimitiveType, PrimitiveKind
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, Opcode
-from cyc.mir.variant_contract import VariantLoweringResult, variant_call_receiver
+from cyc.mir.variant_contract import (
+    VariantLoweringResult,
+    resolved_variant_method_cases,
+    variant_call_receiver,
+)
 from cyc.mir.variant_host import VariantLoweringHost
 
 
@@ -23,7 +27,9 @@ class VariantMethodCallLoweringMixin:
         self: VariantLoweringHost,
         expr: HirCall,
     ) -> VariantLoweringResult:
-        cases = expr.runtime_dispatch.variant_method_cases
+        cases = resolved_variant_method_cases(
+            expr.runtime_dispatch.variant_method_cases
+        )
         if not cases:
             raise NotImplementedError("variant method call has no resolved cases")
         receiver_expr = variant_call_receiver(expr)

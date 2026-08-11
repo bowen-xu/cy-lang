@@ -456,7 +456,9 @@ class CallExpressionInferenceMixinBase:
     def _interface_type_object_constructor_cases(
         self,
         expr: HirCall,
-    ) -> tuple[HirTypeObjectConstructorCase, ...] | None: ...
+    ) -> (
+        tuple[HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression], ...] | None
+    ): ...
     def _runtime_kw_unpack_name_call_target(
         self,
         expr: HirCall,
@@ -487,4 +489,6 @@ class CallExpressionInferenceMixinBase:
     def _variant_type_object_constructor_cases(
         self,
         expr: HirCall,
-    ) -> tuple[HirTypeObjectConstructorCase, ...] | None: ...
+    ) -> (
+        tuple[HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression], ...] | None
+    ): ...

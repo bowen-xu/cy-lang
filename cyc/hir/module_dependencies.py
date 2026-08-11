@@ -271,17 +271,19 @@ def walk_resolved_calls(nodes):
     for node in walk_hir(nodes):
         if not isinstance(node, HirCall):
             continue
-        if node.resolved_func is not None:
+        if isinstance(node.resolved_func, HirFunction):
             yield node.resolved_func
         for case in node.runtime_dispatch.variant_method_cases:
-            yield case.method
+            if isinstance(case.method, HirFunction):
+                yield case.method
         for (
             _actual_type,
             method,
         ) in node.runtime_dispatch.type_object_static_method_cases:
-            yield method
+            if isinstance(method, HirFunction):
+                yield method
         for case in node.runtime_dispatch.interface_type_object_constructor_cases:
-            if case.constructor is not None:
+            if isinstance(case.constructor, HirFunction):
                 yield case.constructor
 
 
@@ -307,10 +309,14 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
                         yield resolved
                         continue
                     class_name = actual_type.name
-                if class_name is None:
+                if class_name is None and isinstance(method, HirFunction):
                     class_name = method.symbol_identity.owner_name
                 if class_name:
-                    module_name = method.provenance.origin_module_name
+                    module_name = (
+                        method.provenance.origin_module_name
+                        if isinstance(method, HirFunction)
+                        else None
+                    )
                     module = modules_by_name.get(module_name)
                     found = (
                         _class_from_module(class_name, module)
@@ -328,6 +334,8 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
                 if isinstance(target, HirClass):
                     yield target
             for case in node.runtime_dispatch.variant_type_object_constructor_cases:
-                yield case.class_definition
+                if isinstance(case.class_definition, HirClass):
+                    yield case.class_definition
             for case in node.runtime_dispatch.interface_type_object_constructor_cases:
-                yield case.class_definition
+                if isinstance(case.class_definition, HirClass):
+                    yield case.class_definition

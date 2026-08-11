@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, cast
 
+from cyc.hir.metadata import HirTypeObjectConstructorCase, HirVariantMethodCase
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
+    HirClass,
     HirExpression,
     HirFunction,
     HirFuncType,
     HirLiteral,
+    HirNode,
     HirType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -21,18 +25,29 @@ __all__: list[str] = [
     "ConstructorDefaultArgumentKey",
     "ConstructorTableArguments",
     "TypeObjectConstructorCallPayload",
+    "TypeObjectConstructorCase",
     "TypeObjectDispatchPayload",
     "TypeObjectStaticCallPayload",
     "TypeObjectStaticCase",
     "VariantLoweringResult",
     "VariantMemberProjectionPayload",
+    "VariantMethodCase",
     "VariantNewPayload",
     "VariantTypePayload",
+    "resolved_type_object_constructor_cases",
+    "resolved_type_object_static_cases",
+    "resolved_variant_method_cases",
     "variant_call_receiver",
 ]
 
 
 TypeObjectStaticCase = tuple[HirType, HirFunction]
+TypeObjectConstructorCase = HirTypeObjectConstructorCase[
+    HirClass,
+    HirFunction,
+    HirExpression,
+]
+VariantMethodCase = HirVariantMethodCase[HirFunction]
 ConstructorTableArguments = tuple[
     list[HirExpression],
     tuple[HirType | None, ...],
@@ -118,3 +133,47 @@ def variant_call_receiver(call: HirCall) -> HirExpression:
     if not isinstance(call.callee, HirAttr):
         raise TypeError("variant member call callee 必须是 HirAttr")
     return call.callee.obj
+
+
+def resolved_type_object_constructor_cases(
+    cases: Sequence[HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression]],
+) -> tuple[TypeObjectConstructorCase, ...]:
+    """验证并收窄 HIR type-object constructor dispatch 分支。"""
+
+    resolved: list[TypeObjectConstructorCase] = []
+    for case in cases:
+        if not isinstance(case.class_definition, HirClass):
+            raise TypeError("type-object constructor case 缺少已解析 class")
+        if case.constructor is not None and not isinstance(
+            case.constructor,
+            HirFunction,
+        ):
+            raise TypeError("type-object constructor case 的 constructor 未解析")
+        resolved.append(cast(TypeObjectConstructorCase, case))
+    return tuple(resolved)
+
+
+def resolved_type_object_static_cases(
+    cases: Sequence[tuple[HirType, HirNode]],
+) -> tuple[TypeObjectStaticCase, ...]:
+    """验证并收窄 HIR type-object static dispatch 分支。"""
+
+    resolved: list[TypeObjectStaticCase] = []
+    for actual_type, function in cases:
+        if not isinstance(function, HirFunction):
+            raise TypeError("type-object static case 缺少已解析函数")
+        resolved.append((actual_type, function))
+    return tuple(resolved)
+
+
+def resolved_variant_method_cases(
+    cases: Sequence[HirVariantMethodCase[HirNode]],
+) -> tuple[VariantMethodCase, ...]:
+    """验证并收窄 HIR variant method dispatch 分支。"""
+
+    resolved: list[VariantMethodCase] = []
+    for case in cases:
+        if not isinstance(case.method, HirFunction):
+            raise TypeError("variant method case 缺少已解析函数")
+        resolved.append(cast(VariantMethodCase, case))
+    return tuple(resolved)

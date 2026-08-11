@@ -10,6 +10,7 @@ from cyc.mir.exceptions import (
     HirClass,
     HirFunction,
 )
+from cyc.mir.variant_contract import resolved_type_object_constructor_cases
 
 
 class _ExceptionLoweringUnwindAnalysis09:
@@ -269,7 +270,9 @@ class _ExceptionLoweringUnwindAnalysis09:
         *,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        cases = call.runtime_dispatch.interface_type_object_constructor_cases
+        cases = resolved_type_object_constructor_cases(
+            call.runtime_dispatch.interface_type_object_constructor_cases
+        )
         if not cases:
             return None
         names: set[str] = set()

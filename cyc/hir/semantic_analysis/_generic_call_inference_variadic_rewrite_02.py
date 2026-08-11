@@ -6,8 +6,8 @@ import copy
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, TypeVar, cast
 
-from cyc.hir._nodes_declarations import HirParam
-from cyc.hir._nodes_expressions import (
+from cyc.hir.declaration_nodes import HirParam
+from cyc.hir.expression_nodes import (
     HirAttr,
     HirBinOp,
     HirCall,
@@ -24,7 +24,7 @@ from cyc.hir._nodes_expressions import (
     HirTupleLiteral,
     HirUnaryOp,
 )
-from cyc.hir._nodes_statements import (
+from cyc.hir.statement_nodes import (
     HirAssign,
     HirExprStmt,
     HirFor,
@@ -38,7 +38,7 @@ from cyc.hir._nodes_statements import (
     HirVarDecl,
     HirWhile,
 )
-from cyc.hir._nodes_types import HirNode
+from cyc.hir.type_nodes import HirNode
 from cyc.hir.traversal import walk_hir
 
 if TYPE_CHECKING:

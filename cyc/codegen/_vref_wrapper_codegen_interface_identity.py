@@ -24,7 +24,7 @@ class _VrefWrapperCodegenInterfaceIdentity:
         protocol_owner = method.owner_protocol_name
         if protocol_owner:
             return protocol_owner
-        owner = getattr(method, "_owner_class_name", None)
+        owner = method.symbol_identity.owner_name
         if owner:
             return owner
         for class_name, cls in getattr(self, "_hir_class_map", {}).items():

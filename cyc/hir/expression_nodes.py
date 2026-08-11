@@ -1,17 +1,17 @@
-"""HIR expressions node definitions。"""
+"""HIR 表达式节点定义。"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import override
 
-from cyc.hir._nodes_types import (
+from cyc.hir.metadata import HirResolvedCallMetadata, HirRuntimeDispatchMetadata
+from cyc.hir.scope_contract import SemanticScopeView
+from cyc.hir.type_nodes import (
     HirNode,
     HirType,
     HirVariantType,
 )
-from cyc.hir.metadata import HirResolvedCallMetadata, HirRuntimeDispatchMetadata
-from cyc.hir.scope_contract import SemanticScopeView
 
 __all__: list[str] = [
     "HirArrayConsExpr",
@@ -74,7 +74,7 @@ class HirExpression(HirNode):
         repr=False,
         compare=False,
     )
-    call_metadata: HirResolvedCallMetadata = field(
+    call_metadata: HirResolvedCallMetadata[HirCall] = field(
         default_factory=HirResolvedCallMetadata,
         init=False,
         repr=False,
@@ -105,11 +105,12 @@ class HirArrayConsExpr(HirExpression):
     """Fixed-size array constructor: array[T, N]([values])."""
 
     element_type: HirType
-    size: Any
+    size: HirNode | int | str | None
     elements: list[HirExpression] = field(default_factory=list)
     default_initialized: bool = False
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"ArrayCons({self.element_type}, {self.size})"
 
 
@@ -124,7 +125,8 @@ class HirGenericClassConsExpr(HirExpression):
     kw_unpack_args: list[HirKwStarArg] = field(default_factory=list)
     resolved_call: HirExpression | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"GenericClassCons({self.class_name})"
 
 
@@ -136,7 +138,8 @@ class HirVariantConsExpr(HirExpression):
     value: HirExpression
     selected_index: int | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"VariantCons({self.variant_type}, {self.value})"
 
 
@@ -147,7 +150,8 @@ class HirLiteral(HirExpression):
     value: int | float | str | bool | None = 0
     kind: str = "int"  # "int", "float", "str", "bool", "none"
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Literal({self.value!r}:{self.kind})"
 
 
@@ -158,7 +162,8 @@ class HirNameRef(HirExpression):
     name: str
     generic_type_object_type: HirType | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Name({self.name})"
 
 
@@ -182,7 +187,8 @@ class HirBinOp(HirExpression):
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"BinOp({self.op})"
 
 
@@ -193,7 +199,8 @@ class HirUnaryOp(HirExpression):
     op: str
     operand: HirExpression
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Unary({self.op})"
 
 
@@ -238,14 +245,19 @@ class HirCall(HirExpression):
     )
     concrete_types: list[HirType] | None = None
     runtime_kwarg_sources: list[HirExpression] = field(default_factory=list)
-    runtime_dispatch: HirRuntimeDispatchMetadata = field(
+    runtime_dispatch: HirRuntimeDispatchMetadata[
+        HirNode,
+        HirNode,
+        HirExpression,
+    ] = field(
         default_factory=HirRuntimeDispatchMetadata,
         init=False,
         repr=False,
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Call({self.callee})"
 
 
@@ -269,7 +281,7 @@ class HirSubscript(HirExpression):
 
     obj: HirExpression
     index: HirExpression
-    resolved_setitem: Any = None
+    resolved_setitem: HirNode | None = None
     resolved_getitem_function: HirNode | None = field(
         default=None,
         init=False,
@@ -283,7 +295,8 @@ class HirSubscript(HirExpression):
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return "Subscript"
 
 
@@ -294,7 +307,8 @@ class HirAttr(HirExpression):
     obj: HirExpression
     name: str
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Attr({self.name})"
 
 
@@ -306,7 +320,8 @@ class HirTernary(HirExpression):
     true_val: HirExpression
     false_val: HirExpression
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return "Ternary"
 
 
@@ -318,7 +333,8 @@ class HirSlice(HirExpression):
     stop: HirExpression | None = None
     step: HirExpression | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         s = f"{self.start or ''}:{self.stop or ''}"
         if self.step:
             s += f":{self.step}"
@@ -331,7 +347,8 @@ class HirListLiteral(HirExpression):
 
     elements: list[HirExpression] = field(default_factory=list)
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"List[{len(self.elements)}]"
 
 
@@ -341,7 +358,8 @@ class HirTupleLiteral(HirExpression):
 
     elements: list[HirExpression] = field(default_factory=list)
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Tuple[{len(self.elements)}]"
 
 
@@ -351,7 +369,8 @@ class HirDictLiteral(HirExpression):
 
     entries: list[tuple[HirExpression, HirExpression]] = field(default_factory=list)
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Dict[{len(self.entries)}]"
 
 
@@ -361,7 +380,8 @@ class HirSetLiteral(HirExpression):
 
     elements: list[HirExpression] = field(default_factory=list)
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Set[{len(self.elements)}]"
 
 
@@ -377,7 +397,8 @@ class HirRefExpr(HirExpression):
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"ref({self.target})"
 
 
@@ -393,7 +414,8 @@ class HirCrefExpr(HirExpression):
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"cref({self.target})"
 
 
@@ -403,7 +425,8 @@ class HirCrefLoadExpr(HirExpression):
 
     source: HirExpression
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"cref_load({self.source})"
 
 
@@ -420,7 +443,8 @@ class HirVrefExpr(HirExpression):
         compare=False,
     )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"vref[{self.target_type}]({self.target})"
 
 
@@ -431,7 +455,8 @@ class HirUnsafeCastExpr(HirExpression):
     target_type: HirType
     value: HirExpression
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"{self.target_type}.unsafe_cast({self.value})"
 
 
@@ -446,7 +471,8 @@ class HirNewExpr(HirExpression):
     placement: HirExpression | None = None
     resolved_ctor: HirNode | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         if self.placement is not None:
             return f"new ({self.placement}) {self.target_type}"
         return f"new {self.target_type}"
@@ -459,7 +485,8 @@ class HirIsinstance(HirExpression):
     expr: HirExpression
     type: HirType
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"isinstance({self.expr}, {self.type})"
 
 
@@ -470,7 +497,8 @@ class HirHasattr(HirExpression):
     obj: HirExpression
     name: str
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"hasattr({self.obj}, {self.name!r})"
 
 
@@ -480,7 +508,8 @@ class HirTypeExpr(HirExpression):
 
     expr: HirExpression
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"type({self.expr})"
 
 
@@ -490,9 +519,10 @@ class HirGenericClassTypeObjectExpr(HirExpression):
 
     class_name: str
     type_args: list[HirType] = field(default_factory=list)
-    resolved_class: Any = None
+    resolved_class: HirNode | None = None
     subscript_fallback: HirSubscript | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         args = ", ".join(repr(arg) for arg in self.type_args)
         return f"type_object({self.class_name}[{args}])"

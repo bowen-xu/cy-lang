@@ -77,7 +77,7 @@ class ConstructorCallLoweringMixin:
 
     def _constructor_name(self, class_name: str, ctor: HirFunction | None) -> str:
         if ctor is not None:
-            owner = getattr(ctor, "_owner_class_name", None) or class_name
+            owner = ctor.symbol_identity.owner_name or class_name
             return self._function_abi_symbol_name(
                 ctor,
                 fallback_owner_name=owner,

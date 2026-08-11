@@ -152,7 +152,7 @@ class ConstructorInferenceMixin:
         for arg_index, (param, arg) in enumerate(zip(params, expr.args)):
             if param.type_annotation and arg.resolved_type:
                 param_type = self._resolve_type(
-                    getattr(param, "_surface_type_annotation", None) or param.type_annotation
+                    param.surface_type_annotation or param.type_annotation
                 )
                 arg = self._coerce_argument_for_param(arg, param, generic_params=ctor.generic_params)
                 expr.args[arg_index] = arg

@@ -340,7 +340,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         if not param.type_annotation or not arg.resolved_type:
             return arg
         param_type = self._resolve_type(
-            getattr(param, "_surface_type_annotation", None) or param.type_annotation
+            param.surface_type_annotation or param.type_annotation
         )
         generic_params = (
             generic_params
@@ -555,7 +555,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
     ) -> HirExpression:
         if param.type_annotation and arg.resolved_type:
             param_type = self._resolve_type(
-                getattr(param, "_surface_type_annotation", None)
+                param.surface_type_annotation
                 or param.type_annotation
             )
             generic_params = (

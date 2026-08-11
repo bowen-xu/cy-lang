@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from hashlib import sha256
-import json
 
-from cyc.hir.nodes import (
+from cyc.hir.expression_nodes import HirLiteral, HirNameRef
+from cyc.hir.type_nodes import (
     HirArrayType,
     HirAssociatedTypeRef,
     HirConstrainedProtocolType,
@@ -17,8 +18,6 @@ from cyc.hir.nodes import (
     HirGenericClassType,
     HirIListType,
     HirListType,
-    HirLiteral,
-    HirNameRef,
     HirPrimitiveType,
     HirRefType,
     HirSetType,
@@ -184,13 +183,17 @@ def _type_key(typ: HirType, *, storage_abi: bool) -> CanonicalTypeKey:
     if isinstance(typ, HirTypeObjectType):
         return _unary_key("type_object", typ.inner, storage_abi=storage_abi)
     if isinstance(typ, HirFuncType):
-        params = tuple(_type_key(param, storage_abi=storage_abi) for param in typ.params)
+        params = tuple(
+            _type_key(param, storage_abi=storage_abi) for param in typ.params
+        )
         return_type = (
             CanonicalTypeKey("implicit_none")
             if typ.return_type is None
             else _type_key(typ.return_type, storage_abi=storage_abi)
         )
-        return CanonicalTypeKey("callable", (*params, CanonicalTypeKey("returns", (return_type,))))
+        return CanonicalTypeKey(
+            "callable", (*params, CanonicalTypeKey("returns", (return_type,)))
+        )
     if isinstance(typ, (HirListType, HirIListType)):
         kind = "list" if storage_abi or isinstance(typ, HirListType) else "ilist"
         return _unary_key(kind, typ.inner, storage_abi=storage_abi)
@@ -207,7 +210,9 @@ def _type_key(typ: HirType, *, storage_abi: bool) -> CanonicalTypeKey:
     if isinstance(typ, HirTupleType):
         return CanonicalTypeKey(
             "tuple",
-            tuple(_type_key(element, storage_abi=storage_abi) for element in typ.elements),
+            tuple(
+                _type_key(element, storage_abi=storage_abi) for element in typ.elements
+            ),
         )
     if isinstance(typ, HirArrayType):
         return CanonicalTypeKey(
@@ -223,10 +228,7 @@ def _type_key(typ: HirType, *, storage_abi: bool) -> CanonicalTypeKey:
             tuple(_type_key(member, storage_abi=storage_abi) for member in typ.members),
         )
     if isinstance(typ, HirUnionType):
-        members = {
-            _type_key(member, storage_abi=storage_abi)
-            for member in typ.members
-        }
+        members = {_type_key(member, storage_abi=storage_abi) for member in typ.members}
         return CanonicalTypeKey(
             "union",
             tuple(sorted(members, key=CanonicalTypeKey.stable_text)),

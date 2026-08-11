@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.variant_contract import resolved_type_object_constructor_cases
 
 __all__: list[str] = ["ConstructorVariantReferenceMixin"]
 
@@ -161,7 +162,9 @@ class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
         """通过闭合 constructor table 构造由 vref 持有的动态对象。"""
 
         dispatch = target_call.runtime_dispatch
-        cases = dispatch.interface_type_object_constructor_cases
+        cases = resolved_type_object_constructor_cases(
+            dispatch.interface_type_object_constructor_cases
+        )
         target_name = dispatch.type_object_constructor_target_name
         type_object_value, _ = self._lower_expr(target_call.callee)
         table_symbol: str | None = None

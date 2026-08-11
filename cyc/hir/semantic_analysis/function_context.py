@@ -212,7 +212,7 @@ class FunctionInferenceMixin:
         for param in func.params:
             if param.type_annotation:
                 original_param_type = self._resolve_type(param.type_annotation)
-                param._surface_type_annotation = original_param_type
+                param.surface_type_annotation = original_param_type
                 if isinstance(original_param_type, HirIListType):
                     original_param_type = HirListType(inner=original_param_type.inner)
                 param._protocol_annotation = (
@@ -316,7 +316,7 @@ class FunctionInferenceMixin:
     def _should_skip_self_for_template_detection(self, func: HirFunction) -> bool:
         if not (func.params and func.params[0].name == "self"):
             return False
-        if getattr(func, "_owner_class_name", None) is not None:
+        if func.symbol_identity.owner_name is not None:
             return True
         if func.declaring_protocol_name is not None:
             return True

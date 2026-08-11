@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Protocol, TypeVar
 
-from cyc.hir._nodes_declarations import HirClass, HirFunction, HirParam
-from cyc.hir._nodes_expressions import HirCall, HirExpression, HirNameRef
-from cyc.hir._nodes_statements import HirMatchCase, HirStatement, HirVarDecl
-from cyc.hir._nodes_types import HirNode, HirType
+from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
+from cyc.hir.expression_nodes import HirCall, HirExpression, HirNameRef
+from cyc.hir.statement_nodes import HirMatchCase, HirStatement, HirVarDecl
+from cyc.hir.type_nodes import HirNode, HirType
 
 __all__: list[str] = ["GenericCallInferenceContext"]
 

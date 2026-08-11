@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import Literal, Protocol
 
-if TYPE_CHECKING:
-    from cyc.hir._nodes_declarations import HirClass, HirFunction
-    from cyc.hir._nodes_expressions import HirCall, HirExpression
-    from cyc.hir._nodes_module import HirModule, HirResolvedImport
-    from cyc.hir._nodes_types import HirType, HirVariantType
-    from typeflow.cy_bridge import CyTypeFlowReturnBootstrapResult
+from cyc.hir.provenance import HirProvenance
+from cyc.hir.type_nodes import HirNode, HirType, HirVariantType
 
 __all__: list[str] = [
     "HirImportMetadata",
@@ -20,64 +17,90 @@ __all__: list[str] = [
     "HirRuntimeDispatchMetadata",
     "HirTypeObjectConstructorCase",
     "HirVariantMethodCase",
+    "TypeFlowReturnBootstrapDecisionView",
+    "TypeFlowReturnBootstrapResultView",
 ]
 
 
+class TypeFlowReturnBootstrapDecisionView(Protocol):
+    """HIR 模块记录 TypeFlow 决策所需的最小只读契约。"""
+
+    @property
+    def label(self) -> str:
+        """返回决策的稳定标签。"""
+
+        ...
+
+
+class TypeFlowReturnBootstrapResultView(Protocol):
+    """HIR 模块跨阶段保留 TypeFlow 结果所需的只读契约。"""
+
+    @property
+    def decisions(self) -> Sequence[TypeFlowReturnBootstrapDecisionView]:
+        """返回逐函数的 bootstrap 决策。"""
+
+        ...
+
+    @property
+    def failed_count(self) -> int:
+        """返回失败决策数量。"""
+
+        ...
+
+    def counts(self) -> dict[str, int]:
+        """按决策状态统计数量。"""
+
+        ...
+
+
 @dataclass(slots=True)
-class HirProvenance:
-    """声明的来源、源码顺序与 import/builtin 身份。"""
-
-    origin_module_name: str | None = None
-    module_order: int | None = None
-    class_member_order: int | None = None
-    builtin_module: str | None = None
-    imported_dependency: bool = False
-
-
-@dataclass(slots=True)
-class HirImportMetadata:
+class HirImportMetadata[ModuleT: HirNode, ResolvedImportT]:
     """单条 import 在解析阶段产出的模块与名称绑定。"""
 
-    resolved_modules: tuple[HirModule, ...] = ()
-    resolved_imports: tuple[HirResolvedImport, ...] = ()
+    resolved_modules: tuple[ModuleT, ...] = ()
+    resolved_imports: tuple[ResolvedImportT, ...] = ()
 
 
 @dataclass(slots=True)
-class HirModuleMetadata:
+class HirModuleMetadata[ModuleT: HirNode]:
     """模块图与可选 TypeFlow bridge 的跨阶段结果。"""
 
-    resolved_import_modules: tuple[HirModule, ...] = ()
-    typeflow_report_modules: tuple[HirModule, ...] = ()
-    typeflow_return_bootstrap_result: CyTypeFlowReturnBootstrapResult | None = field(
+    resolved_import_modules: tuple[ModuleT, ...] = ()
+    typeflow_report_modules: tuple[ModuleT, ...] = ()
+    typeflow_return_bootstrap_result: TypeFlowReturnBootstrapResultView | None = field(
         default=None,
         repr=False,
     )
 
 
 @dataclass(slots=True)
-class HirResolvedCallMetadata:
+class HirResolvedCallMetadata[CallT: HirNode]:
     """表达式在语义阶段解析出的替代调用。"""
 
-    fallback: HirCall | None = None
+    fallback: CallT | None = None
 
 
 @dataclass(frozen=True, slots=True)
-class HirVariantMethodCase:
+class HirVariantMethodCase[FunctionT: HirNode]:
     """variant method dispatch 的一个已解析 tag/method 分支。"""
 
     member_index: int
     member_type: HirType
-    method: HirFunction
+    method: FunctionT
 
 
 @dataclass(frozen=True, slots=True)
-class HirTypeObjectConstructorCase:
+class HirTypeObjectConstructorCase[
+    DefinitionT: HirNode,
+    FunctionT: HirNode,
+    ExpressionT: HirNode,
+]:
     """运行时 type-object constructor 的一个已解析分支。"""
 
-    class_definition: HirClass
-    constructor: HirFunction | None
-    arguments: tuple[HirExpression, ...]
-    keyword_arguments: dict[str, HirExpression]
+    class_definition: DefinitionT
+    constructor: FunctionT | None
+    arguments: tuple[ExpressionT, ...]
+    keyword_arguments: dict[str, ExpressionT]
     result_index: int
     result_variant_type: HirVariantType
     actual_type: HirType | None = None
@@ -85,20 +108,26 @@ class HirTypeObjectConstructorCase:
 
 
 @dataclass(slots=True)
-class HirRuntimeDispatchMetadata:
+class HirRuntimeDispatchMetadata[
+    FunctionT: HirNode,
+    DefinitionT: HirNode,
+    ExpressionT: HirNode,
+]:
     """调用表达式供 MIR 消费的运行时 dispatch 结果。"""
 
-    variant_method_cases: tuple[HirVariantMethodCase, ...] = ()
+    variant_method_cases: tuple[HirVariantMethodCase[FunctionT], ...] = ()
     class_static_method_call: bool = False
-    type_object_static_method_cases: tuple[tuple[HirType, HirFunction], ...] = ()
-    type_object_static_requirement: HirFunction | None = None
+    type_object_static_method_cases: tuple[tuple[HirType, FunctionT], ...] = ()
+    type_object_static_requirement: FunctionT | None = None
     type_object_static_target_name: str | None = None
     type_object_static_witness_table_symbol: str | None = None
-    cref_method_receiver: HirExpression | None = None
+    cref_method_receiver: ExpressionT | None = None
     interface_type_object_constructor_cases: tuple[
-        HirTypeObjectConstructorCase, ...
+        HirTypeObjectConstructorCase[DefinitionT, FunctionT, ExpressionT], ...
     ] = ()
-    variant_type_object_constructor_cases: tuple[HirTypeObjectConstructorCase, ...] = ()
+    variant_type_object_constructor_cases: tuple[
+        HirTypeObjectConstructorCase[DefinitionT, FunctionT, ExpressionT], ...
+    ] = ()
     type_object_constructor_target_name: str | None = None
     type_object_constructor_table_symbol: str | None = None
     type_object_constructor_result_kind: Literal["owned"] | None = None

@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, cast
 
 __all__: list[str] = ["VariantTypeObjectConstructorLoweringMixin"]
 
-from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
     HirCall,
     HirNameRef,
@@ -18,9 +17,11 @@ from cyc.hir.nodes import (
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.variant_contract import (
+    TypeObjectConstructorCase,
     VariantLoweringResult,
     VariantNewPayload,
     VariantTypePayload,
+    resolved_type_object_constructor_cases,
 )
 from cyc.mir.variant_host import VariantLoweringHost
 
@@ -35,7 +36,9 @@ class VariantTypeObjectConstructorLoweringMixin:
         self: VariantLoweringHost,
         expr: HirCall,
     ) -> VariantLoweringResult | None:
-        cases = expr.runtime_dispatch.variant_type_object_constructor_cases
+        cases = resolved_type_object_constructor_cases(
+            expr.runtime_dispatch.variant_type_object_constructor_cases
+        )
         if not cases:
             return None
 
@@ -156,7 +159,7 @@ class VariantTypeObjectConstructorLoweringMixin:
     def _emit_variant_type_object_constructor_dispatch(
         self: VariantLoweringHost,
         tag_var: MirVar,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         case_blocks: Sequence[MirBasicBlock],
         trap_block: MirBasicBlock,
     ) -> None:

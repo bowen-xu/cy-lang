@@ -4,20 +4,26 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from cyc.hir._nodes_declarations import HirFunction
+from typing import Protocol
 
 __all__: list[str] = [
     "FunctionCapability",
     "FunctionInstanceKind",
     "FunctionSymbolIdentity",
+    "FunctionSymbolOwner",
     "function_abi_symbol_name",
     "function_owner_symbol_name",
     "set_function_owner",
     "set_function_source_name",
 ]
+
+
+class FunctionSymbolOwner(Protocol):
+    """符号身份 helper 所需的最小函数节点契约。"""
+
+    name: str
+    source_name: str
+    symbol_identity: FunctionSymbolIdentity
 
 
 class FunctionCapability(Enum):
@@ -65,7 +71,10 @@ class FunctionSymbolIdentity:
         self.capabilities.add(capability)
 
 
-def set_function_source_name(function: HirFunction, source_name: str) -> None:
+def set_function_source_name(
+    function: FunctionSymbolOwner,
+    source_name: str,
+) -> None:
     """同步更新函数的源码名称及其稳定身份。"""
 
     function.source_name = source_name
@@ -73,20 +82,19 @@ def set_function_source_name(function: HirFunction, source_name: str) -> None:
 
 
 def set_function_owner(
-    function: HirFunction,
+    function: FunctionSymbolOwner,
     owner_name: str,
     *,
     owner_qualified_name: str | None = None,
 ) -> None:
     """登记 owner，并可显式指定已经确定的 owner-qualified 名称。"""
 
-    function._owner_class_name = owner_name
     function.symbol_identity.owner_name = owner_name
     function.symbol_identity.emitted_name_override = owner_qualified_name
 
 
 def function_owner_symbol_name(
-    function: HirFunction,
+    function: FunctionSymbolOwner,
     *,
     fallback_owner_name: str | None = None,
 ) -> str:
@@ -102,7 +110,7 @@ def function_owner_symbol_name(
 
 
 def function_abi_symbol_name(
-    function: HirFunction,
+    function: FunctionSymbolOwner,
     *,
     fallback_owner_name: str | None = None,
     origin_module: str | None = None,

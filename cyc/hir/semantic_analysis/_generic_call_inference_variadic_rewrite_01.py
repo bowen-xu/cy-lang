@@ -5,16 +5,16 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING, TypeVar
 
-from cyc.hir._nodes_declarations import HirClass, HirFunction, HirParam
-from cyc.hir._nodes_expressions import (
+from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
+from cyc.hir.expression_nodes import (
     HirCall,
     HirExpression,
     HirLiteral,
     HirNameRef,
     HirSubscript,
 )
-from cyc.hir._nodes_statements import HirStatement, HirVarDecl
-from cyc.hir._nodes_types import HirDictType, HirPrimitiveType, PrimitiveKind
+from cyc.hir.statement_nodes import HirStatement, HirVarDecl
+from cyc.hir.type_nodes import HirDictType, HirPrimitiveType, PrimitiveKind
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
 

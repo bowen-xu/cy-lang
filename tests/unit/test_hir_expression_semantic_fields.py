@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from cyc.hir._nodes_expressions import HirAttr, HirLiteral, HirNameRef, HirSubscript
-from cyc.hir._nodes_types import HirUnresolvedType
+from cyc.hir.expression_nodes import HirAttr, HirLiteral, HirNameRef, HirSubscript
+from cyc.hir.type_nodes import HirUnresolvedType
 
 __all__: list[str] = ["HirExpressionSemanticFieldsTests"]
 

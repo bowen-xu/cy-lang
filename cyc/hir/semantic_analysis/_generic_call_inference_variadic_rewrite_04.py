@@ -5,8 +5,8 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING
 
-from cyc.hir._nodes_declarations import HirClass, HirFunction
-from cyc.hir._nodes_expressions import (
+from cyc.hir.declaration_nodes import HirClass, HirFunction
+from cyc.hir.expression_nodes import (
     HirArrayConsExpr,
     HirAttr,
     HirBinOp,
@@ -31,8 +31,8 @@ from cyc.hir._nodes_expressions import (
     HirVariantConsExpr,
     HirVrefExpr,
 )
-from cyc.hir._nodes_statements import HirVarDecl
-from cyc.hir._nodes_types import HirType, HirUnionType
+from cyc.hir.statement_nodes import HirVarDecl
+from cyc.hir.type_nodes import HirType, HirUnionType
 from cyc.hir.function_specialization import FunctionSpecializationKind
 
 if TYPE_CHECKING:

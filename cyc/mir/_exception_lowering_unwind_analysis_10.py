@@ -17,6 +17,7 @@ from cyc.mir.exceptions import (
     HirVarDecl,
     HirVrefType,
 )
+from cyc.mir.variant_contract import resolved_type_object_constructor_cases
 
 
 class _ExceptionLoweringUnwindAnalysis10:
@@ -304,7 +305,10 @@ class _ExceptionLoweringUnwindAnalysis10:
                 return []
             classes: list[HirClass] = []
             seen: set[str] = set()
-            for case in target.runtime_dispatch.interface_type_object_constructor_cases:
+            cases = resolved_type_object_constructor_cases(
+                target.runtime_dispatch.interface_type_object_constructor_cases
+            )
+            for case in cases:
                 cls = case.class_definition
                 if cls.name in seen:
                     continue

@@ -2,7 +2,6 @@
 
 from collections.abc import Mapping, Sequence
 
-from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirCall,
@@ -36,6 +35,7 @@ from cyc.mir.expression_helper_contract import (
 )
 from cyc.mir.expression_helper_host import ExpressionHelperHost
 from cyc.mir.ir import MirFunction, MirVar
+from cyc.mir.variant_contract import TypeObjectConstructorCase
 
 __all__: list[str] = ["ConstructorExpressionHost"]
 
@@ -320,12 +320,12 @@ class ConstructorExpressionHost(ExpressionHelperHost):
         self,
         *,
         target_name: str,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
     ) -> str: ...
     def _can_emit_interface_type_object_constructor_table_call(
         self,
         expr: HirCall,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         table_symbol: str | None,
         *,
         owned_result: bool | None = None,
@@ -334,7 +334,7 @@ class ConstructorExpressionHost(ExpressionHelperHost):
         self,
         expr: HirCall,
         type_object_value: MirVar,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         table_symbol: str | None,
         result_type: HirType | None,
     ) -> tuple[MirVar, HirType]: ...

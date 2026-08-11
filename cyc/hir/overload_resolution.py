@@ -1,21 +1,15 @@
-"""Pure overload-candidate matching rules.
-
-This module is intentionally independent from scope mutation.  It answers
-whether a candidate matches and how specific that match is; ``overloader``
-continues to own binding lifetime and source-order semantics.
-"""
+"""纯重载候选匹配规则，与作用域绑定的生命周期管理相互独立。"""
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from .candidate_outcomes import CandidateMismatch
+from .declaration_nodes import HirFunction, HirGenericParam
+from .expression_nodes import HirExpression, HirListLiteral
 from .type_identity import semantic_types_equal
-
-from .nodes import (
-    HirFunction,
+from .type_nodes import (
     HirIListType,
-    HirListLiteral,
     HirPrimitiveType,
     HirType,
     HirUnionType,
@@ -24,12 +18,20 @@ from .nodes import (
     PrimitiveKind,
 )
 
+__all__: list[str] = [
+    "bind_generic_type",
+    "match_specificity",
+    "matches_function",
+    "matches_generic_constraint",
+    "matches_type_annotation",
+    "type_annotation_specificity",
+]
 
 TypeResolver = Callable[[HirType], HirType]
 AssignableChecker = Callable[[HirType, HirType], None]
 
 
-def _matches_function(
+def matches_function(
     func: HirFunction,
     arg_types: list[HirType],
     kwargs: dict[str, HirType],
@@ -37,11 +39,15 @@ def _matches_function(
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
     skip_self: bool = False,
-    arg_exprs: list | None = None,
-    kwarg_exprs: dict | None = None,
+    arg_exprs: list[HirExpression] | None = None,
+    kwarg_exprs: dict[str, HirExpression] | None = None,
 ) -> bool:
-    """Return whether one function can accept the given call shape/types."""
-    params = func.params[1:] if skip_self and func.params and func.params[0].name == "self" else func.params
+    """判断一个函数是否接受给定的调用形状与参数类型。"""
+    params = (
+        func.params[1:]
+        if skip_self and func.params and func.params[0].name == "self"
+        else func.params
+    )
     generic_params = {param.name: param for param in func.generic_params}
     generic_bindings: dict[str, HirType] = {}
 
@@ -58,7 +64,7 @@ def _matches_function(
     if len(arg_types) > len(positional_params) and not has_args:
         return False
 
-    assigned: dict[str, tuple[HirType, object | None]] = {}
+    assigned: dict[str, tuple[HirType, HirExpression | None]] = {}
     arg_exprs = arg_exprs or []
     kwarg_exprs = kwarg_exprs or {}
     for index, (param, arg_type) in enumerate(zip(positional_params, arg_types)):
@@ -82,10 +88,10 @@ def _matches_function(
                 continue
             return False
         arg_type, arg_expr = assigned_arg
-        annotation = getattr(param, "_surface_type_annotation", None) or param.type_annotation
+        annotation = param.surface_type_annotation or param.type_annotation
         if annotation is None:
             continue
-        if not _matches_type_annotation(
+        if not matches_type_annotation(
             annotation,
             arg_type,
             arg_expr=arg_expr,
@@ -99,39 +105,61 @@ def _matches_function(
     return True
 
 
-def _match_specificity(
+def match_specificity(
     func: HirFunction,
-    arg_exprs: list | None,
-    kwarg_exprs: dict | None,
+    arg_exprs: list[HirExpression] | None,
+    kwarg_exprs: dict[str, HirExpression] | None,
     *,
     resolve_type: TypeResolver,
     skip_self: bool = False,
 ) -> int:
-    """Rank matches that are semantically more specific than ordinary assignability."""
-    params = func.params[1:] if skip_self and func.params and func.params[0].name == "self" else func.params
+    """计算候选相对普通可赋值关系的语义特异度。"""
+    params = (
+        func.params[1:]
+        if skip_self and func.params and func.params[0].name == "self"
+        else func.params
+    )
     positional_params = [p for p in params if not p.is_args and not p.is_kwargs]
     score = 0
     for param, arg_expr in zip(positional_params, arg_exprs or []):
-        annotation = getattr(param, "_surface_type_annotation", None) or param.type_annotation
-        score += _type_annotation_specificity(annotation, getattr(arg_expr, "resolved_type", None), resolve_type=resolve_type)
-        if isinstance(resolve_type(annotation), HirIListType) and isinstance(arg_expr, HirListLiteral):
+        annotation = param.surface_type_annotation or param.type_annotation
+        score += type_annotation_specificity(
+            annotation,
+            arg_expr.resolved_type,
+            resolve_type=resolve_type,
+        )
+        if (
+            annotation is not None
+            and isinstance(resolve_type(annotation), HirIListType)
+            and isinstance(arg_expr, HirListLiteral)
+        ):
             score += 1
     kwarg_exprs = kwarg_exprs or {}
-    for param in positional_params[len(arg_exprs or []):]:
+    for param in positional_params[len(arg_exprs or []) :]:
         arg_expr = kwarg_exprs.get(param.name)
-        annotation = getattr(param, "_surface_type_annotation", None) or param.type_annotation
-        score += _type_annotation_specificity(annotation, getattr(arg_expr, "resolved_type", None), resolve_type=resolve_type)
-        if isinstance(resolve_type(annotation), HirIListType) and isinstance(arg_expr, HirListLiteral):
+        annotation = param.surface_type_annotation or param.type_annotation
+        score += type_annotation_specificity(
+            annotation,
+            None if arg_expr is None else arg_expr.resolved_type,
+            resolve_type=resolve_type,
+        )
+        if (
+            annotation is not None
+            and isinstance(resolve_type(annotation), HirIListType)
+            and isinstance(arg_expr, HirListLiteral)
+        ):
             score += 1
     return score
 
 
-def _type_annotation_specificity(
+def type_annotation_specificity(
     annotation: HirType | None,
     arg_type: HirType | None,
     *,
     resolve_type: TypeResolver,
 ) -> int:
+    """计算一个声明类型相对实参类型的匹配特异度。"""
+
     if annotation is None or arg_type is None:
         return 0
     try:
@@ -148,18 +176,20 @@ def _type_annotation_specificity(
     return 0
 
 
-def _matches_type_annotation(
+def matches_type_annotation(
     annotation: HirType,
     arg_type: HirType,
     *,
-    arg_expr=None,
-    generic_params: dict,
+    arg_expr: HirExpression | None = None,
+    generic_params: dict[str, HirGenericParam],
     generic_bindings: dict[str, HirType],
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
 ) -> bool:
+    """判断一个声明类型是否接受给定实参类型。"""
+
     if isinstance(annotation, HirUnresolvedType) and annotation.name in generic_params:
-        return _bind_generic_type(
+        return bind_generic_type(
             annotation.name,
             arg_type,
             generic_params=generic_params,
@@ -169,12 +199,14 @@ def _matches_type_annotation(
         )
     try:
         annotation = resolve_type(annotation)
-        if isinstance(annotation, HirIListType) and not isinstance(arg_expr, HirListLiteral):
+        if isinstance(annotation, HirIListType) and not isinstance(
+            arg_expr, HirListLiteral
+        ):
             return False
         if isinstance(annotation, HirUnionType):
             members = annotation.members
             return any(
-                _matches_type_annotation(
+                matches_type_annotation(
                     member,
                     arg_type,
                     arg_expr=arg_expr,
@@ -188,17 +220,26 @@ def _matches_type_annotation(
         if isinstance(annotation, HirVariantType):
             try:
                 check_assignable(annotation, arg_type)
-                return True
             except CandidateMismatch:
-                pass
-            if isinstance(arg_type, HirPrimitiveType) and arg_type.kind == PrimitiveKind.NONETYPE:
-                return any(
-                    isinstance(resolve_type(member), HirPrimitiveType)
-                    and resolve_type(member).kind == PrimitiveKind.NONETYPE
-                    for member in annotation.members
-                )
+                variant_is_assignable = False
+            else:
+                variant_is_assignable = True
+            if variant_is_assignable:
+                return True
+            if (
+                isinstance(arg_type, HirPrimitiveType)
+                and arg_type.kind == PrimitiveKind.NONETYPE
+            ):
+                for member in annotation.members:
+                    resolved_member = resolve_type(member)
+                    if (
+                        isinstance(resolved_member, HirPrimitiveType)
+                        and resolved_member.kind == PrimitiveKind.NONETYPE
+                    ):
+                        return True
+                return False
             return any(
-                _matches_type_annotation(
+                matches_type_annotation(
                     member,
                     arg_type,
                     arg_expr=arg_expr,
@@ -215,15 +256,17 @@ def _matches_type_annotation(
     return True
 
 
-def _bind_generic_type(
+def bind_generic_type(
     name: str,
     arg_type: HirType,
     *,
-    generic_params: dict,
+    generic_params: dict[str, HirGenericParam],
     generic_bindings: dict[str, HirType],
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
 ) -> bool:
+    """绑定一个泛型参数，并验证重复绑定与约束。"""
+
     resolved_arg = resolve_type(arg_type)
     previous = generic_bindings.get(name)
     if previous is not None and not semantic_types_equal(
@@ -233,8 +276,8 @@ def _bind_generic_type(
         return False
 
     generic = generic_params[name]
-    constraint = getattr(generic, "constraint", None)
-    if constraint is not None and not _matches_generic_constraint(
+    constraint = generic.constraint
+    if constraint is not None and not matches_generic_constraint(
         constraint,
         resolved_arg,
         resolve_type=resolve_type,
@@ -246,17 +289,19 @@ def _bind_generic_type(
     return True
 
 
-def _matches_generic_constraint(
+def matches_generic_constraint(
     constraint: HirType,
     arg_type: HirType,
     *,
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
 ) -> bool:
+    """判断实参类型是否满足泛型约束。"""
+
     constraint = resolve_type(constraint)
     if isinstance(constraint, HirUnionType):
         return any(
-            _matches_generic_constraint(
+            matches_generic_constraint(
                 member,
                 arg_type,
                 resolve_type=resolve_type,

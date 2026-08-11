@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, cast
 
 __all__: list[str] = ["InterfaceTypeObjectConstructorLoweringMixin"]
 
-from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
     HirCall,
     HirExpression,
@@ -25,8 +24,10 @@ from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, Opcode
 from cyc.mir.variant_contract import (
     ConstructorDefaultArgumentKey,
     ConstructorTableArguments,
+    TypeObjectConstructorCase,
     VariantLoweringResult,
     VariantNewPayload,
+    resolved_type_object_constructor_cases,
 )
 from cyc.mir.variant_host import VariantLoweringHost
 
@@ -47,7 +48,9 @@ class InterfaceTypeObjectConstructorLoweringMixin:
         self: VariantLoweringHost,
         expr: HirCall,
     ) -> VariantLoweringResult | None:
-        cases = expr.runtime_dispatch.interface_type_object_constructor_cases
+        cases = resolved_type_object_constructor_cases(
+            expr.runtime_dispatch.interface_type_object_constructor_cases
+        )
         if not cases:
             return None
 
@@ -165,7 +168,7 @@ class InterfaceTypeObjectConstructorLoweringMixin:
     def _can_emit_interface_type_object_constructor_table_call(
         self: VariantLoweringHost,
         expr: HirCall,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         table_symbol: str | None,
         *,
         owned_result: bool | None = None,
@@ -221,7 +224,7 @@ class InterfaceTypeObjectConstructorLoweringMixin:
 
     def _interface_type_object_constructor_clean_callable_arg_indices(
         self: VariantLoweringHost,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
         expected_arg_types: Sequence[HirType | None],
     ) -> set[int] | None:
         clean_indices: set[int] = set()
@@ -267,7 +270,7 @@ class InterfaceTypeObjectConstructorLoweringMixin:
     def _interface_type_object_constructor_table_args(
         self: VariantLoweringHost,
         _expr: HirCall,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
     ) -> ConstructorTableArguments | None:
         """Return the single positional ABI argument list usable by a table call.
 
@@ -358,7 +361,7 @@ class InterfaceTypeObjectConstructorLoweringMixin:
 
     def _interface_type_object_constructor_cases_may_unwind(
         self: VariantLoweringHost,
-        cases: Sequence[HirTypeObjectConstructorCase],
+        cases: Sequence[TypeObjectConstructorCase],
     ) -> bool:
         for case in cases:
             ctor = case.constructor

@@ -6,9 +6,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from cyc.hir._nodes_declarations import HirClass
-from cyc.hir._nodes_expressions import HirExpression
-from cyc.hir._nodes_statements import (
+from cyc.hir.declaration_nodes import HirClass
+from cyc.hir.expression_nodes import HirExpression
+from cyc.hir.statement_nodes import (
     HirFor,
     HirIf,
     HirMatch,
@@ -18,7 +18,7 @@ from cyc.hir._nodes_statements import (
     HirVarDecl,
     HirWhile,
 )
-from cyc.hir._nodes_types import HirType, HirUnresolvedType
+from cyc.hir.type_nodes import HirType, HirUnresolvedType
 
 __all__: list[str] = ["FlowInferenceContext", "FlowState"]
 

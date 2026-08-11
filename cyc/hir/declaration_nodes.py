@@ -1,27 +1,27 @@
-"""HIR declarations node definitions。"""
+"""HIR 声明节点定义。"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import override
 
-from cyc.hir._nodes_expressions import (
+from cyc.hir.callable_dispatch import CallableUnionDispatch
+from cyc.hir.expression_nodes import (
     HirExpression,
 )
-from cyc.hir._nodes_statements import (
+from cyc.hir.function_specialization import FunctionSpecializationMetadata
+from cyc.hir.scope_contract import SemanticScopeView
+from cyc.hir.statement_nodes import (
     HirStatement,
     HirVarDecl,
 )
-from cyc.hir._nodes_types import (
-    HirNode,
-    HirType,
-)
-from cyc.hir.callable_dispatch import CallableUnionDispatch
-from cyc.hir.function_specialization import FunctionSpecializationMetadata
-from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.symbol_identity import (
     FunctionCapability,
     FunctionSymbolIdentity,
+)
+from cyc.hir.type_nodes import (
+    HirNode,
+    HirType,
 )
 
 __all__: list[str] = [
@@ -48,6 +48,12 @@ class HirParam(HirNode):
     is_kwargs: bool = False  # **kwargs
     declaration: HirVarDecl | None = field(default=None, repr=False)
     resolved_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    surface_type_annotation: HirType | None = field(
         default=None,
         init=False,
         repr=False,
