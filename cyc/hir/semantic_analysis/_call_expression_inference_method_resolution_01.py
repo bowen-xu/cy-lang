@@ -41,7 +41,7 @@ class _CallExpressionInferenceMethodResolution01:
             return
 
         const_receiver = (
-            getattr(expr, "_cref_method_receiver", None) is not None
+            expr.runtime_dispatch.cref_method_receiver is not None
             or self._is_readonly_expr(expr.callee.obj)
         )
         method_overloads = lookup_method_overloads(
@@ -204,7 +204,7 @@ class _CallExpressionInferenceMethodResolution01:
             method = self._monomorphize_union_params(method, expr.args, expr.kwargs, owner_class=cls) or method
             self._infer_function_with_owner_class(method, cls)
         expr.resolved_func = method
-        expr._class_staticmethod_call = True
+        expr.runtime_dispatch.class_static_method_call = True
         is_interface_call = getattr(method, "is_interface_abi", False)
         self._complete_and_coerce_call_args(expr, method, closed_interface=is_interface_call)
         if is_interface_call:
@@ -259,7 +259,7 @@ class _CallExpressionInferenceMethodResolution01:
 
         if not cases:
             raise self._type_error_cls(f"type[{target_name}] has no runtime static method cases for {expr.callee.name}")
-        expr._type_object_static_method_cases = cases
+        expr.runtime_dispatch.type_object_static_method_cases = tuple(cases)
         expr._type_object_static_requirement = requirement
         expr._type_object_static_target_name = target_name
         expr.resolved_type = return_type

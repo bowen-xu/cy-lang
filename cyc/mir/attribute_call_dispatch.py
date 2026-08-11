@@ -1,0 +1,174 @@
+"""Attribute call 的 dispatch 编排与 static/module call lowering。"""
+
+from __future__ import annotations
+
+from typing import override
+
+from cyc.hir.nodes import (
+    HirAttr,
+    HirCall,
+    HirClass,
+    HirModule,
+    HirNameRef,
+    HirUnresolvedType,
+    HirVarDecl,
+    HirVrefType,
+)
+from cyc.mir.attribute_call_contract import (
+    AttributeCallLoweringContext,
+    AttributeCallResult,
+    resolved_call_function,
+)
+from cyc.mir.ir import MirOperand
+
+__all__: list[str] = ["AttributeCallDispatchAndStaticLoweringMixin"]
+
+
+def _attribute_method_name(expr: HirCall) -> str:
+    if isinstance(expr.callee, HirAttr):
+        return expr.callee.name
+    return "<unknown>"
+
+
+def _static_call_owner_from_callee(expr: HirCall) -> str | None:
+    if not isinstance(expr.callee, HirAttr):
+        return None
+    obj = expr.callee.obj
+    if not isinstance(obj, HirNameRef):
+        return None
+    target = obj.resolved_def
+    if isinstance(target, HirClass):
+        return target.name
+    if isinstance(target, HirVarDecl):
+        target_type = target.resolved_type
+        if isinstance(target_type, HirUnresolvedType):
+            return target_type.name
+    return None
+
+
+class AttributeCallDispatchAndStaticLoweringMixin(AttributeCallLoweringContext):
+    """按 HIR 已解析 metadata 编排 attribute call 的具体 lowering。"""
+
+    def _lower_attr_call_expr(self, expr: HirCall) -> AttributeCallResult:
+        if expr.runtime_dispatch.class_static_method_call:
+            return self._lower_class_staticmethod_call(expr)
+        if expr.runtime_dispatch.type_object_static_method_cases:
+            return self._lower_type_object_static_method_call(expr)
+        if expr.runtime_dispatch.variant_method_cases:
+            return self._lower_variant_method_call(expr)
+
+        dict_view = self._lower_dict_view_expr(expr)
+        if dict_view is not None:
+            return dict_view
+        if not isinstance(expr.callee, HirAttr):
+            raise TypeError("attribute call lowering requires HirAttr callee")
+
+        resolved_func = resolved_call_function(expr)
+        if (
+            resolved_func is not None
+            and isinstance(expr.callee.obj, HirNameRef)
+            and isinstance(expr.callee.obj.resolved_def, HirModule)
+        ):
+            return self._lower_module_attr_call(expr)
+
+        obj = expr.callee.obj
+        method_name = expr.callee.name
+        if isinstance(obj.resolved_type, HirVrefType):
+            return self._lower_vref_method_call(expr, obj, method_name)
+
+        primitive_call = self._lower_primitive_method_call(expr, obj, method_name)
+        if primitive_call is not None:
+            return primitive_call
+
+        collection_call = self._lower_collection_method_call(expr, obj, method_name)
+        if collection_call is not None:
+            return collection_call
+
+        contains_call = self._lower_builtin_contains_method_call(expr)
+        if contains_call is not None:
+            return contains_call
+        return self._lower_class_method_call(expr, obj, method_name)
+
+    def _lower_module_attr_call(self, expr: HirCall) -> AttributeCallResult:
+        resolved_func = resolved_call_function(expr)
+        if resolved_func is None:
+            raise TypeError("module attribute call requires resolved function metadata")
+
+        call_args = self._complete_call_args(
+            resolved_func,
+            list(expr.args),
+            expr.kwargs,
+        )
+        lowered_args = self._lower_attr_call_args_with_callable_abi(
+            call_args,
+            resolved_func,
+        )
+        lowered_args = self._materialize_owned_attr_call_args(
+            lowered_args,
+            call_args,
+            resolved_func,
+        )
+        result = self._current_func.new_var("call")
+        result.type = expr.resolved_type
+        self._mark_attr_call_callable_return_abi(result, resolved_func)
+        _ = self._emit_call_or_invoke(
+            callee=MirOperand(
+                kind="const",
+                value=self._lowered_function_name(resolved_func),
+            ),
+            args=lowered_args,
+            dest=result,
+            return_type=expr.resolved_type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(
+                resolved_func
+            ),
+        )
+        return result, expr.resolved_type
+
+    @override
+    def _lower_class_staticmethod_call(self, expr: HirCall) -> AttributeCallResult:
+        resolved_method = resolved_call_function(expr)
+        if resolved_method is None:
+            raise NotImplementedError(
+                f"unresolved staticmethod call: {_attribute_method_name(expr)}"
+            )
+
+        owner_cls_name = (
+            resolved_method.symbol_identity.owner_name
+            or _static_call_owner_from_callee(expr)
+        )
+        if owner_cls_name is None:
+            raise NotImplementedError(
+                f"staticmethod without owner class: {_attribute_method_name(expr)}"
+            )
+        mangled = self._function_abi_symbol_name(
+            resolved_method,
+            fallback_owner_name=owner_cls_name,
+        )
+        method_args = self._complete_call_args(
+            resolved_method,
+            list(expr.args),
+            expr.kwargs,
+        )
+        lowered_args = self._lower_attr_call_args_with_callable_abi(
+            method_args,
+            resolved_method,
+        )
+        lowered_args = self._materialize_owned_attr_call_args(
+            lowered_args,
+            method_args,
+            resolved_method,
+        )
+        result = self._current_func.new_var("call")
+        result.type = expr.resolved_type
+        self._mark_attr_call_callable_return_abi(result, resolved_method)
+        _ = self._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=mangled),
+            args=lowered_args,
+            dest=result,
+            return_type=expr.resolved_type,
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(
+                resolved_method
+            ),
+        )
+        return result, expr.resolved_type

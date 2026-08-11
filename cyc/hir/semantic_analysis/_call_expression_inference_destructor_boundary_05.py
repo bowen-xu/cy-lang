@@ -46,7 +46,7 @@ class _CallExpressionInferenceDestructorBoundary05:
             return False
         if not isinstance(expr.callee, HirAttr):
             return False
-        receiver = getattr(expr, "_cref_method_receiver", None) or expr.callee.obj
+        receiver = expr.runtime_dispatch.cref_method_receiver or expr.callee.obj
         if isinstance(receiver, HirCrefLoadExpr):
             receiver = receiver.source
         return (
@@ -63,7 +63,7 @@ class _CallExpressionInferenceDestructorBoundary05:
             return False
         if not isinstance(expr.callee, HirAttr):
             return False
-        receiver = getattr(expr, "_cref_method_receiver", None) or expr.callee.obj
+        receiver = expr.runtime_dispatch.cref_method_receiver or expr.callee.obj
         if isinstance(receiver, HirCrefLoadExpr):
             receiver = receiver.source
         return self._destructor_receiver_is_self_field_chain(receiver)
@@ -77,7 +77,7 @@ class _CallExpressionInferenceDestructorBoundary05:
             return False
         if not isinstance(expr.callee, HirAttr):
             return False
-        receiver = getattr(expr, "_cref_method_receiver", None) or expr.callee.obj
+        receiver = expr.runtime_dispatch.cref_method_receiver or expr.callee.obj
         if isinstance(receiver, HirCrefLoadExpr):
             receiver = receiver.source
         return self._destructor_receiver_is_local_constructor_chain(receiver)
@@ -188,7 +188,7 @@ class _CallExpressionInferenceDestructorBoundary05:
             self_ref_receivers.add(name)
 
     def _destructor_staticmethod_call_target(self, expr: HirCall) -> HirFunction | None:
-        if not getattr(expr, "_class_staticmethod_call", False):
+        if not expr.runtime_dispatch.class_static_method_call:
             return None
         target = getattr(expr, "resolved_func", None)
         if not isinstance(target, HirFunction):
@@ -212,7 +212,7 @@ class _CallExpressionInferenceDestructorBoundary05:
             return None
         if not isinstance(expr.callee, HirAttr):
             return None
-        receiver = getattr(expr, "_cref_method_receiver", None) or expr.callee.obj
+        receiver = expr.runtime_dispatch.cref_method_receiver or expr.callee.obj
         if isinstance(receiver, HirCrefLoadExpr):
             receiver = receiver.source
         if (

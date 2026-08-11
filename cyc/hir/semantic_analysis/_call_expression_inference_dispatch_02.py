@@ -149,7 +149,7 @@ class _CallExpressionInferenceDispatch02:
         if isinstance(self._resolve_type(obj_type), HirCrefType):
             original_obj = expr.callee.obj
             expr.callee.obj = self._coerce_cref_rvalue(expr.callee.obj)
-            expr._cref_method_receiver = original_obj
+            expr.runtime_dispatch.cref_method_receiver = original_obj
             obj_type = expr.callee.obj.resolved_type
 
         variant_method = self._resolve_variant_method_call(expr, obj_type)

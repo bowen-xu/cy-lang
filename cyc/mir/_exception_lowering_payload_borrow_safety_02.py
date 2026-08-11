@@ -30,7 +30,7 @@ class _ExceptionLoweringPayloadBorrowSafety02:
         callee = call.callee
         if not isinstance(callee, HirAttr):
             return None
-        receiver = getattr(call, "_cref_method_receiver", None) or callee.obj
+        receiver = call.runtime_dispatch.cref_method_receiver or callee.obj
         if isinstance(receiver, HirCrefLoadExpr):
             return receiver.source
         return receiver

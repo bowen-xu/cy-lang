@@ -1,43 +1,27 @@
-"""MIR lowering for attribute-style call expressions."""
+"""Attribute-style call lowering 的组合入口。"""
 
 from __future__ import annotations
 
-from cyc.hir.class_layout import class_base_field_offset, class_linearization
-from cyc.hir.decorators import decorators_mark_staticmethod
-from cyc.hir.nodes import (
-    HirCall,
-    HirClass,
-    HirDictType,
-    HirExpression,
-    HirFuncType,
-    HirFunction,
-    HirListType,
-    HirModule,
-    HirNameRef,
-    HirPrimitiveType,
-    HirSetType,
-    HirTupleType,
-    HirUnresolvedType,
-    HirUrefType,
-    HirVarDecl,
-    HirVrefType,
-    PrimitiveKind,
+from cyc.mir.attribute_call_arguments import (
+    AttributeCallArgumentsAndReceiverLoweringMixin,
 )
-from cyc.mir.exception_context import ExceptionAbiContextMixin
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
-
-from ._attribute_call_lowering_dispatch_and_static import _AttributeCallLoweringDispatchAndStatic
-from ._attribute_call_lowering_vref_and_primitive import _AttributeCallLoweringVrefAndPrimitive
-from ._attribute_call_lowering_collection_and_class import _AttributeCallLoweringCollectionAndClass
-from ._attribute_call_lowering_arguments_and_receiver import _AttributeCallLoweringArgumentsAndReceiver
+from cyc.mir.attribute_call_collections import (
+    AttributeCallCollectionAndClassLoweringMixin,
+)
+from cyc.mir.attribute_call_dispatch import (
+    AttributeCallDispatchAndStaticLoweringMixin,
+)
+from cyc.mir.attribute_call_vref_primitive import (
+    AttributeCallVrefAndPrimitiveLoweringMixin,
+)
 
 __all__: list[str] = ["AttributeCallLoweringMixin"]
 
 
 class AttributeCallLoweringMixin(
-    _AttributeCallLoweringDispatchAndStatic,
-    _AttributeCallLoweringVrefAndPrimitive,
-    _AttributeCallLoweringCollectionAndClass,
-    _AttributeCallLoweringArgumentsAndReceiver,
+    AttributeCallDispatchAndStaticLoweringMixin,
+    AttributeCallVrefAndPrimitiveLoweringMixin,
+    AttributeCallCollectionAndClassLoweringMixin,
+    AttributeCallArgumentsAndReceiverLoweringMixin,
 ):
-    """组合 static、vref、primitive、collection 与 class 属性调用 lowering。"""
+    """Attribute call 的 facade，仅组合四个职责 fragment。"""

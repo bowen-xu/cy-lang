@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from cyc.hir._nodes_declarations import HirFunction
-    from cyc.hir._nodes_expressions import HirCall
+    from cyc.hir._nodes_expressions import HirCall, HirExpression
     from cyc.hir._nodes_module import HirModule, HirResolvedImport
     from cyc.hir._nodes_types import HirType
     from typeflow.cy_bridge import CyTypeFlowReturnBootstrapResult
@@ -74,3 +74,6 @@ class HirRuntimeDispatchMetadata:
     """调用表达式供 MIR 消费的运行时 dispatch 结果。"""
 
     variant_method_cases: tuple[HirVariantMethodCase, ...] = ()
+    class_static_method_call: bool = False
+    type_object_static_method_cases: tuple[tuple[HirType, HirFunction], ...] = ()
+    cref_method_receiver: HirExpression | None = None

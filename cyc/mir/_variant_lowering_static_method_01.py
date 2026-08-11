@@ -23,7 +23,7 @@ class _VariantLoweringStaticMethod01:
     """封装 static_method 相关的 MIR tag dispatch。"""
 
     def _lower_type_object_static_method_call(self, expr: HirCall):
-        cases = getattr(expr, "_type_object_static_method_cases", None) or []
+        cases = expr.runtime_dispatch.type_object_static_method_cases
         if not cases:
             raise NotImplementedError("type object static method call has no resolved cases")
         type_object_value, _ = self._lower_expr(expr.callee.obj)
