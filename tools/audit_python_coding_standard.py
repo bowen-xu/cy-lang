@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import sys
-from typing import Final
+from typing import Final, cast
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
@@ -41,6 +41,17 @@ class _Arguments:
     write_policy: Path | None
 
 
+class _ParsedNamespace(argparse.Namespace):
+    """声明 argparse 写入的字段类型。"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.policy: Path = _DEFAULT_POLICY
+        self.json_output: bool = False
+        self.no_policy: bool = False
+        self.write_policy: Path | None = None
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="审计 HIR/MIR/codegen 的 Python 结构规范债务",
@@ -53,7 +64,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _parse_args(argv: Sequence[str] | None) -> _Arguments:
-    namespace = _parser().parse_args(argv)
+    namespace = _parser().parse_args(argv, namespace=_ParsedNamespace())
     return _Arguments(
         policy=namespace.policy,
         json_output=namespace.json_output,
@@ -63,7 +74,7 @@ def _parse_args(argv: Sequence[str] | None) -> _Arguments:
 
 
 def _load_policy(path: Path) -> CodingStandardPolicy:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload = cast(object, json.loads(path.read_text(encoding="utf-8")))
     return coding_standard_policy_from_json(payload)
 
 
@@ -117,11 +128,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     policy = None if arguments.no_policy else _load_policy(arguments.policy)
     result = audit_python_coding_standard(_ROOT, policy=policy)
     if arguments.write_policy is not None:
-        arguments.write_policy.write_text(_policy_json(result), encoding="utf-8")
+        _ = arguments.write_policy.write_text(
+            _policy_json(result),
+            encoding="utf-8",
+        )
     if arguments.json_output:
-        print(json.dumps(result.as_json(), ensure_ascii=False, indent=2, sort_keys=True))
+        _ = print(
+            json.dumps(result.as_json(), ensure_ascii=False, indent=2, sort_keys=True)
+        )
     else:
-        print(_text_report(result))
+        _ = print(_text_report(result))
     return 0 if result.passed else 1
 
 

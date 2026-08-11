@@ -7,7 +7,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, cast
+from typing import Final, cast, override
 
 __all__: list[str] = [
     "CodingStandardAuditResult",
@@ -155,9 +155,10 @@ def audit_python_coding_standard(
 
 def _finding_from_json(payload: object) -> tuple[CodingStandardFinding, int]:
     if isinstance(payload, list):
-        if len(payload) != 5:
+        finding_values = cast(list[object], payload)
+        if len(finding_values) != 5:
             raise ValueError("compact Python coding standard findings require five values")
-        code, module, scope, detail, count = cast(list[object], payload)
+        code, module, scope, detail, count = finding_values
         return _validated_finding(code, module, scope, detail, count)
     if not isinstance(payload, dict):
         raise ValueError("Python coding standard finding entries must be objects or lists")
@@ -226,10 +227,10 @@ def _policy_violations(
         allowed_count = policy.allowed.get(finding, 0)
         if current_count <= allowed_count:
             continue
-        violations.append(
-            f"new {finding.code}: {finding.module}:{finding.scope} "
-            f"{finding.detail} ({current_count}>{allowed_count})"
-        )
+        location = f"{finding.module}:{finding.scope}"
+        message = f"new {finding.code}: {location} {finding.detail}"
+        message += f" ({current_count}>{allowed_count})"
+        violations.append(message)
     return tuple(violations)
 
 
@@ -237,13 +238,14 @@ class _CodingStandardVisitor(ast.NodeVisitor):
     """提取可稳定比较的 Python 结构规范问题。"""
 
     def __init__(self, *, module: str, source: str) -> None:
-        self._module = module
-        self._source = source
+        self._module: str = module
+        self._source: str = source
         self._scope: list[str] = []
         self._scope_kinds: list[str] = []
         self.findings: Counter[CodingStandardFinding] = Counter()
 
     # ast.NodeVisitor 依赖固定方法名执行类型分派，不能改成普通 snake_case。
+    @override
     def visit_Module(self, node: ast.Module) -> None:  # noqa: N802
         if not any(_is_all_assignment(statement) for statement in node.body):
             self._add("missing-all", "__all__")
@@ -252,6 +254,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         self._check_docstring_style(node, "<module>")
         self._visit_body(node.body)
 
+    @override
     def visit_ClassDef(self, node: ast.ClassDef) -> None:  # noqa: N802
         self._scope.append(node.name)
         self._scope_kinds.append("class")
@@ -262,12 +265,15 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         _ = self._scope_kinds.pop()
         _ = self._scope.pop()
 
+    @override
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:  # noqa: N802
         self._visit_function(node)
 
+    @override
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:  # noqa: N802
         self._visit_function(node)
 
+    @override
     def visit_Call(self, node: ast.Call) -> None:  # noqa: N802
         if isinstance(node.func, ast.Name) and node.func.id in _DYNAMIC_CALL_NAMES:
             if node.func.id != "getattr" or len(node.args) >= 3:
@@ -275,24 +281,29 @@ class _CodingStandardVisitor(ast.NodeVisitor):
                 self._add(f"dynamic-{node.func.id}", attribute or "*")
         self.generic_visit(node)
 
+    @override
     def visit_Attribute(self, node: ast.Attribute) -> None:  # noqa: N802
         if node.attr == "__dict__":
             self._add("dynamic-dunder-dict", "__dict__")
         self.generic_visit(node)
 
+    @override
     def visit_Assign(self, node: ast.Assign) -> None:  # noqa: N802
         for target in node.targets:
             self._check_external_private_attribute_write(target)
         self.generic_visit(node)
 
+    @override
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:  # noqa: N802
         self._check_external_private_attribute_write(node.target)
         self.generic_visit(node)
 
+    @override
     def visit_AugAssign(self, node: ast.AugAssign) -> None:  # noqa: N802
         self._check_external_private_attribute_write(node.target)
         self.generic_visit(node)
 
+    @override
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:  # noqa: N802
         if node.module is None:
             return
