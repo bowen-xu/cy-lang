@@ -6,30 +6,28 @@ LLVM IRBuilder 克隆。所有 handle 与 LLVM context 均由同一个 provider 
 
 from __future__ import annotations
 
-from cyc.codegen._native_ir_provider_core import (
+from cyc.codegen.ir_backend_provider import IR_BACKEND_PROVIDER_MIGRATION_TARGETS
+from cyc.codegen.native_ir_provider_arithmetic_and_casts import (
+    NativeIRProviderArithmeticAndCastsMixin,
+)
+from cyc.codegen.native_ir_provider_calls_and_eh import (
+    NativeIRProviderCallsAndEHMixin,
+)
+from cyc.codegen.native_ir_provider_control_flow import NativeIRProviderControlFlowMixin
+from cyc.codegen.native_ir_provider_functions_and_globals import (
+    NativeIRProviderFunctionsAndGlobalsMixin,
+)
+from cyc.codegen.native_ir_provider_handles import (
     NativeIRProviderNotImplementedError,
-    native_ir_builder_probe_report,
 )
-from cyc.codegen._native_ir_provider_arithmetic_and_casts_01 import (
-    _NativeIrProviderArithmeticAndCasts01,
+from cyc.codegen.native_ir_provider_memory_and_aggregates import (
+    NativeIRProviderMemoryAndAggregatesMixin,
 )
-from cyc.codegen._native_ir_provider_calls_eh_and_fallback_01 import (
-    _NativeIrProviderCallsEhAndFallback01,
+from cyc.codegen.native_ir_provider_probe import native_ir_builder_probe_report
+from cyc.codegen.native_ir_provider_runtime import NativeIRProviderRuntimeMixin
+from cyc.codegen.native_ir_provider_types_modules_constants import (
+    NativeIRProviderTypesModulesConstantsMixin,
 )
-from cyc.codegen._native_ir_provider_control_flow_01 import _NativeIrProviderControlFlow01
-from cyc.codegen._native_ir_provider_functions_and_globals_01 import (
-    _NativeIrProviderFunctionsAndGlobals01,
-)
-from cyc.codegen._native_ir_provider_lifecycle_and_handles_01 import (
-    _NativeIrProviderLifecycleAndHandles01,
-)
-from cyc.codegen._native_ir_provider_memory_and_aggregates_01 import (
-    _NativeIrProviderMemoryAndAggregates01,
-)
-from cyc.codegen._native_ir_provider_types_modules_constants_01 import (
-    _NativeIrProviderTypesModulesConstants01,
-)
-from cyc.codegen.ir_backend_provider import IR_BACKEND_PROVIDER_MIGRATION_TARGETS, IRBackendProvider
 
 __all__: list[str] = [
     "NativeIRProviderNotImplementedError",
@@ -39,107 +37,108 @@ __all__: list[str] = [
     "native_ir_provider_capabilities",
 ]
 
-_IMPLEMENTED_METHODS: frozenset[str] = frozenset({
-    "append_basic_block",
-    "array_type",
-    "bitcast_value",
-    "builder_add",
-    "builder_alloca",
-    "builder_and_",
-    "builder_at",
-    "builder_bitcast",
-    "block_is_empty",
-    "block_is_terminated",
-    "block_name",
-    "builder_branch",
-    "builder_call",
-    "builder_conditional_branch",
-    "builder_current_block",
-    "builder_current_function",
-    "builder_extract_value",
-    "builder_fadd",
-    "builder_fcmp_ordered",
-    "builder_fdiv",
-    "builder_fmul",
-    "builder_fpext",
-    "builder_fptrunc",
-    "builder_fsub",
-    "builder_gep",
-    "builder_ashr",
-    "builder_icmp_signed",
-    "builder_icmp_unsigned",
-    "builder_insert_value",
-    "builder_inttoptr",
-    "builder_invoke",
-    "builder_landingpad",
-    "builder_load",
-    "builder_lshr",
-    "builder_mul",
-    "builder_not_",
-    "builder_or_",
-    "builder_ptrtoint",
-    "builder_return",
-    "builder_return_void",
-    "builder_resume",
-    "builder_phi",
-    "builder_position_at_end",
-    "builder_select",
-    "builder_sext",
-    "builder_sdiv",
-    "builder_shl",
-    "builder_sitofp",
-    "builder_srem",
-    "builder_store",
-    "builder_sub",
-    "builder_switch",
-    "builder_trunc",
-    "builder_udiv",
-    "builder_uitofp",
-    "builder_unreachable",
-    "builder_urem",
-    "builder_xor",
-    "builder_zext",
-    "cache_key",
-    "catch_clause",
-    "constant",
-    "double_type",
-    "find_global",
-    "float_type",
-    "function",
-    "function_arg_types",
-    "function_args",
-    "function_return_type",
-    "function_add_attribute",
-    "function_set_personality",
-    "function_type",
-    "function_type_arg_types",
-    "function_type_return_type",
-    "gep_value",
-    "get_global",
-    "global_variable",
-    "int_type",
-    "is_backend_instance",
-    "literal_struct_type",
-    "module",
-    "module_ir",
-    "pointer_type",
-    "set_global_constant",
-    "set_initializer",
-    "set_linkage",
-    "set_module_triple",
-    "void_type",
-})
+_IMPLEMENTED_METHODS: frozenset[str] = frozenset(
+    {
+        "append_basic_block",
+        "array_type",
+        "bitcast_value",
+        "builder_add",
+        "builder_alloca",
+        "builder_and_",
+        "builder_at",
+        "builder_bitcast",
+        "block_is_empty",
+        "block_is_terminated",
+        "block_name",
+        "builder_branch",
+        "builder_call",
+        "builder_conditional_branch",
+        "builder_current_block",
+        "builder_current_function",
+        "builder_extract_value",
+        "builder_fadd",
+        "builder_fcmp_ordered",
+        "builder_fdiv",
+        "builder_fmul",
+        "builder_fpext",
+        "builder_fptrunc",
+        "builder_fsub",
+        "builder_gep",
+        "builder_ashr",
+        "builder_icmp_signed",
+        "builder_icmp_unsigned",
+        "builder_insert_value",
+        "builder_inttoptr",
+        "builder_invoke",
+        "builder_landingpad",
+        "builder_load",
+        "builder_lshr",
+        "builder_mul",
+        "builder_not_",
+        "builder_or_",
+        "builder_ptrtoint",
+        "builder_return",
+        "builder_return_void",
+        "builder_resume",
+        "builder_phi",
+        "builder_position_at_end",
+        "builder_select",
+        "builder_sext",
+        "builder_sdiv",
+        "builder_shl",
+        "builder_sitofp",
+        "builder_srem",
+        "builder_store",
+        "builder_sub",
+        "builder_switch",
+        "builder_trunc",
+        "builder_udiv",
+        "builder_uitofp",
+        "builder_unreachable",
+        "builder_urem",
+        "builder_xor",
+        "builder_zext",
+        "cache_key",
+        "catch_clause",
+        "constant",
+        "double_type",
+        "find_global",
+        "float_type",
+        "function",
+        "function_arg_types",
+        "function_args",
+        "function_return_type",
+        "function_add_attribute",
+        "function_set_personality",
+        "function_type",
+        "function_type_arg_types",
+        "function_type_return_type",
+        "gep_value",
+        "get_global",
+        "global_variable",
+        "int_type",
+        "is_backend_instance",
+        "literal_struct_type",
+        "module",
+        "module_ir",
+        "pointer_type",
+        "set_global_constant",
+        "set_initializer",
+        "set_linkage",
+        "set_module_triple",
+        "void_type",
+    }
+)
 
 
 class NativeIRProviderSkeleton(
-    _NativeIrProviderLifecycleAndHandles01,
-    _NativeIrProviderTypesModulesConstants01,
-    _NativeIrProviderFunctionsAndGlobals01,
-    _NativeIrProviderControlFlow01,
-    _NativeIrProviderMemoryAndAggregates01,
-    _NativeIrProviderArithmeticAndCasts01,
-    _NativeIrProviderCallsEhAndFallback01,
-    IRBackendProvider,
+    NativeIRProviderRuntimeMixin,
+    NativeIRProviderTypesModulesConstantsMixin,
+    NativeIRProviderFunctionsAndGlobalsMixin,
+    NativeIRProviderControlFlowMixin,
+    NativeIRProviderMemoryAndAggregatesMixin,
+    NativeIRProviderArithmeticAndCastsMixin,
+    NativeIRProviderCallsAndEHMixin,
 ):
     """组合 native IR handle、类型、builder、call 与 EH capability。"""
 
@@ -174,7 +173,9 @@ def native_ir_provider_capabilities() -> dict[str, object]:
                 "IR construction methods are incomplete"
             )
         else:
-            message = "native/C++ producer provider skeleton is available but probe failed"
+            message = (
+                "native/C++ producer provider skeleton is available but probe failed"
+            )
     finally:
         provider.close()
     return {
