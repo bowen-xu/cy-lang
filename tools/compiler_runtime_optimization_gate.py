@@ -27,6 +27,21 @@ from tools import _compiler_gate_schema_runtime as _schema_runtime
 _CALLABLE_STORAGE_CHILD_ACCESSOR_PATTERN = (
     r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']"
 )
+_CALL_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "call_argument_dispatch.py",
+    "call_constructors.py",
+    "call_destructor_expressions.py",
+    "call_destructor_policy.py",
+    "call_destructor_raises.py",
+    "call_destructor_receivers.py",
+    "call_destructor_statements.py",
+    "call_destructor_unwind.py",
+    "call_dispatch.py",
+    "call_generic_classes.py",
+    "call_interface_dispatch.py",
+    "call_method_resolution.py",
+    "call_target_resolution.py",
+)
 
 for _implementation in (
     _policy,
@@ -78,7 +93,8 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(sorted(source_path.parent.glob("_exception_lowering_*.py")))
     elif relative_path == "cyc/hir/semantic_analysis/call_expressions.py":
         fragments = tuple(
-            sorted(source_path.parent.glob("_call_expression_inference_*.py"))
+            source_path.parent / filename
+            for filename in _CALL_EXPRESSION_IMPLEMENTATION_FILES
         )
     elif relative_path == "cyc/mir/expression_constructors.py":
         fragments = tuple(

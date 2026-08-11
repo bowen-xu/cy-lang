@@ -6,6 +6,22 @@ from pathlib import Path
 
 __all__: list[str] = ["read_gate_source"]
 
+_CALL_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "call_argument_dispatch.py",
+    "call_constructors.py",
+    "call_destructor_expressions.py",
+    "call_destructor_policy.py",
+    "call_destructor_raises.py",
+    "call_destructor_receivers.py",
+    "call_destructor_statements.py",
+    "call_destructor_unwind.py",
+    "call_dispatch.py",
+    "call_generic_classes.py",
+    "call_interface_dispatch.py",
+    "call_method_resolution.py",
+    "call_target_resolution.py",
+)
+
 
 def read_gate_source(root: Path, relative_path: str) -> str:
     """读取 gate 权威源码，并聚合已模块化的实现家族。"""
@@ -14,7 +30,6 @@ def read_gate_source(root: Path, relative_path: str) -> str:
     fragment_patterns = {
         "cyc/mir/functions.py": "_function_lowering_*.py",
         "cyc/mir/exceptions.py": "_exception_lowering_*.py",
-        "cyc/hir/semantic_analysis/call_expressions.py": "_call_expression_inference_*.py",
         "cyc/mir/expression_constructors.py": "_constructor_expression_lowering_*.py",
         "cyc/codegen/calls.py": "_call_codegen_*.py",
         "cyc/mir/expr_utils.py": "_expression_helper_*.py",
@@ -33,6 +48,11 @@ def read_gate_source(root: Path, relative_path: str) -> str:
     }
     pattern = fragment_patterns.get(relative_path)
     fragments = tuple(sorted(source_path.parent.glob(pattern))) if pattern else ()
+    if relative_path == "cyc/hir/semantic_analysis/call_expressions.py":
+        fragments = tuple(
+            source_path.parent / filename
+            for filename in _CALL_EXPRESSION_IMPLEMENTATION_FILES
+        )
     if relative_path == "cyc/codegen/types.py":
         fragments = tuple(
             path for path in fragments if path.name != "llvm_type_contracts.py"

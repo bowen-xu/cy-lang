@@ -3978,6 +3978,33 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertNotIn("_memory_codegen_", gate_source)
         self.assertNotIn("_cleanup_lowering_", gate_source)
 
+    def test_gate_source_reader_tracks_public_call_responsibilities(self) -> None:
+        """验证 runtime gate 精确聚合公开 call 实现并排除静态契约。"""
+
+        call_source = read_gate_source(
+            Path.cwd(),
+            "cyc/hir/semantic_analysis/call_expressions.py",
+        )
+        public_reader = Path("tools/_compiler_gate_sources.py").read_text(
+            encoding="utf-8"
+        )
+        runtime_reader = Path("tools/compiler_runtime_optimization_gate.py").read_text(
+            encoding="utf-8"
+        )
+        reader_source = public_reader + runtime_reader
+
+        self.assertIn("def _infer_call_expr(", call_source)
+        self.assertIn("def _infer_constructor_call_expr(", call_source)
+        self.assertIn("def _destructor_expr_may_unwind(", call_source)
+        self.assertNotIn("type GenericClassInstanceKey =", call_source)
+        self.assertNotIn("class CallExpressionInferenceMixinBase:", call_source)
+        self.assertNotIn("_call_expression_inference_*.py", reader_source)
+        self.assertIn('"call_argument_dispatch.py"', reader_source)
+        self.assertIn('"call_target_resolution.py"', reader_source)
+        self.assertNotIn('"call_contract.py"', reader_source)
+        self.assertNotIn('"call_expression_host.py"', reader_source)
+        self.assertNotIn('"call_expression_host.pyi"', reader_source)
+
     def test_combine_gate_summary_rejects_callable_storage_abi_failures(self):
         for field in (
             "variant_ref_member_consumes_recursive_pointee_abi",
