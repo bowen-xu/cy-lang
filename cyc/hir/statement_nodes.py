@@ -292,6 +292,12 @@ class HirMatch(HirStatement):
 
     subject: HirExpression
     cases: list[HirMatchCase] = field(default_factory=list)
+    subject_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:
