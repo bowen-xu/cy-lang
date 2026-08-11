@@ -1,4 +1,4 @@
-"""Generic call inference 的 parameter_specialization 职责分片 1。"""
+"""泛型调用推断的参数特化职责。"""
 
 from __future__ import annotations
 
@@ -7,11 +7,13 @@ from typing import TYPE_CHECKING
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction
 from cyc.hir.expression_nodes import HirExpression
-from cyc.hir.type_nodes import HirType, HirUnionType, HirUnresolvedType
 from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.type_nodes import HirType, HirUnionType, HirUnresolvedType
 
 if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import GenericCallInferenceContext
+    from cyc.hir.semantic_analysis.generic_call_contract import (
+        GenericCallInferenceContext,
+    )
 
 __all__: list[str] = ["ParameterSpecializationMixin"]
 

@@ -1,4 +1,4 @@
-"""Generic call inference 的 variadic_rewrite 职责分片 2。"""
+"""泛型调用推断的关键字参数重写职责。"""
 
 from __future__ import annotations
 
@@ -38,11 +38,13 @@ from cyc.hir.statement_nodes import (
     HirVarDecl,
     HirWhile,
 )
-from cyc.hir.type_nodes import HirNode
 from cyc.hir.traversal import walk_hir
+from cyc.hir.type_nodes import HirNode
 
 if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import GenericCallInferenceContext
+    from cyc.hir.semantic_analysis.generic_call_contract import (
+        GenericCallInferenceContext,
+    )
 
 __all__: list[str] = ["KeywordArgumentRewriteMixin"]
 

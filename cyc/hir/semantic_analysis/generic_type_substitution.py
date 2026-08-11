@@ -1,4 +1,4 @@
-"""Generic call inference 的 generic_substitution 职责分片 2。"""
+"""泛型调用推断的类型泛型替换职责。"""
 
 from __future__ import annotations
 
@@ -26,7 +26,9 @@ from cyc.hir.type_nodes import (
 )
 
 if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import GenericCallInferenceContext
+    from cyc.hir.semantic_analysis.generic_call_contract import (
+        GenericCallInferenceContext,
+    )
 
 __all__: list[str] = ["GenericTypeSubstitutionMixin"]
 

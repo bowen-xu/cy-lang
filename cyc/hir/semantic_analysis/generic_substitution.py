@@ -1,4 +1,4 @@
-"""Generic call inference 的 generic_substitution 职责分片 1。"""
+"""泛型调用推断的函数体泛型替换职责。"""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ from cyc.hir.expression_nodes import (
     HirVariantConsExpr,
     HirVrefExpr,
 )
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.statement_nodes import (
     HirAssign,
     HirExprStmt,
@@ -43,12 +44,12 @@ from cyc.hir.statement_nodes import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.hir.type_identity import semantic_type_spelling
 from cyc.hir.type_nodes import (
     HirArrayType,
     HirCrefType,
     HirDictType,
     HirListType,
-    HirNode,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -57,11 +58,11 @@ from cyc.hir.type_nodes import (
     HirUnresolvedType,
     HirVrefType,
 )
-from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.type_identity import semantic_type_spelling
 
 if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import GenericCallInferenceContext
+    from cyc.hir.semantic_analysis.generic_call_contract import (
+        GenericCallInferenceContext,
+    )
 
 __all__: list[str] = ["GenericSubstitutionMixin"]
 

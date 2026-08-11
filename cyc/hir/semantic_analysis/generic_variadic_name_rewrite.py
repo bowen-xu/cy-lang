@@ -1,11 +1,10 @@
-"""Generic call inference 的 variadic_rewrite 职责分片 3。"""
+"""泛型调用推断的 variadic 名称重写职责。"""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypeVar
 
 from cyc.hir.declaration_nodes import HirFunction
-
 from cyc.hir.expression_nodes import (
     HirArrayConsExpr,
     HirAttr,
@@ -46,7 +45,9 @@ from cyc.hir.statement_nodes import (
 )
 
 if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import GenericCallInferenceContext
+    from cyc.hir.semantic_analysis.generic_call_contract import (
+        GenericCallInferenceContext,
+    )
 
 __all__: list[str] = ["VariadicNameRewriteMixin"]
 

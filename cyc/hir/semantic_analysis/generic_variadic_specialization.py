@@ -1,4 +1,4 @@
-"""Generic call inference 的 variadic_rewrite 职责分片 1。"""
+"""泛型调用推断的 variadic 函数特化职责。"""
 
 from __future__ import annotations
 
@@ -13,13 +13,15 @@ from cyc.hir.expression_nodes import (
     HirNameRef,
     HirSubscript,
 )
-from cyc.hir.statement_nodes import HirStatement, HirVarDecl
-from cyc.hir.type_nodes import HirDictType, HirPrimitiveType, PrimitiveKind
 from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.statement_nodes import HirStatement, HirVarDecl
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
+from cyc.hir.type_nodes import HirDictType, HirPrimitiveType, PrimitiveKind
 
 if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import GenericCallInferenceContext
+    from cyc.hir.semantic_analysis.generic_call_contract import (
+        GenericCallInferenceContext,
+    )
 
 __all__: list[str] = ["VariadicSpecializationMixin"]
 

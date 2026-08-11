@@ -16,13 +16,22 @@ _PACKAGE: Final[str] = "cyc.hir.semantic_analysis"
 _FACADE: Final[str] = f"{_PACKAGE}.generic_calls"
 _CONTRACT: Final[str] = f"{_PACKAGE}.generic_call_contract"
 _FRAGMENTS: Final[tuple[str, ...]] = (
-    f"{_PACKAGE}._generic_call_inference_generic_substitution_01",
-    f"{_PACKAGE}._generic_call_inference_generic_substitution_02",
-    f"{_PACKAGE}._generic_call_inference_parameter_specialization_01",
-    f"{_PACKAGE}._generic_call_inference_variadic_rewrite_01",
-    f"{_PACKAGE}._generic_call_inference_variadic_rewrite_02",
-    f"{_PACKAGE}._generic_call_inference_variadic_rewrite_03",
-    f"{_PACKAGE}._generic_call_inference_variadic_rewrite_04",
+    f"{_PACKAGE}.generic_substitution",
+    f"{_PACKAGE}.generic_type_substitution",
+    f"{_PACKAGE}.generic_parameter_specialization",
+    f"{_PACKAGE}.generic_variadic_specialization",
+    f"{_PACKAGE}.generic_keyword_argument_rewrite",
+    f"{_PACKAGE}.generic_variadic_name_rewrite",
+    f"{_PACKAGE}.generic_union_parameter_specialization",
+)
+_PRIVATE_FRAGMENT_NAMES: Final[tuple[str, ...]] = (
+    "_generic_call_inference_generic_substitution_01",
+    "_generic_call_inference_generic_substitution_02",
+    "_generic_call_inference_parameter_specialization_01",
+    "_generic_call_inference_variadic_rewrite_01",
+    "_generic_call_inference_variadic_rewrite_02",
+    "_generic_call_inference_variadic_rewrite_03",
+    "_generic_call_inference_variadic_rewrite_04",
 )
 _PUBLIC_CLASSES: Final[tuple[str, ...]] = (
     "GenericSubstitutionMixin",
@@ -103,6 +112,16 @@ class GenericCallModuleStructureTests(unittest.TestCase):
                 }
                 self.assertIn(class_name, classes)
                 self.assertEqual((class_name,), _exported_names(tree))
+
+    def test_legacy_private_fragment_paths_are_removed(self) -> None:
+        """旧编号私有分片路径不得继续存在或被 facade 导入。"""
+        facade_source = _module_path(self.root, _FACADE).read_text(encoding="utf-8")
+        for module_name in _PRIVATE_FRAGMENT_NAMES:
+            with self.subTest(module=module_name):
+                self.assertFalse(
+                    (self.root / "cyc" / "hir" / "semantic_analysis" / f"{module_name}.py").exists()
+                )
+                self.assertNotIn(module_name, facade_source)
 
     def test_fragment_methods_declare_typed_host_context(self) -> None:
         """分片方法必须显式声明静态宿主能力契约。"""
