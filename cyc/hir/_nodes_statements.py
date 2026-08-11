@@ -70,6 +70,18 @@ class HirVarDecl(HirStatement, HirExpression):
     is_global: bool = False
     is_redefinition: bool = False
     redefined_target: HirVarDecl | None = field(default=None, repr=False)
+    static_name_resolution_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    class_alias_target: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     class_assign_function: HirNode | None = field(
         default=None,
         init=False,

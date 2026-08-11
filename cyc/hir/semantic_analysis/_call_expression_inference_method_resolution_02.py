@@ -128,7 +128,7 @@ class _CallExpressionInferenceMethodResolution02:
             if isinstance(target, HirClass):
                 return target
             if isinstance(target, HirVarDecl):
-                alias = getattr(target, "_class_alias", None)
+                alias = target.class_alias_target
                 if isinstance(alias, HirClass):
                     return alias
         obj_type = self._resolve_type(getattr(obj, "resolved_type", None))

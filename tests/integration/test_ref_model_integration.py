@@ -3795,7 +3795,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         alias = next(decl for decl in module.declarations if isinstance(decl, HirVarDecl) and decl.name == "DogAlias")
-        self.assertEqual(getattr(alias, "_class_alias").name, "Dog")
+        self.assertEqual(alias.class_alias_target.name, "Dog")
         second = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "second")
         self.assertEqual(repr(second.resolved_type), "Unresolved(Dog)")
         linked = link_support_into_module(ir)
@@ -3816,7 +3816,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "DogAlias")
-        self.assertEqual(getattr(alias, "_class_alias").name, "Dog")
+        self.assertEqual(alias.class_alias_target.name, "Dog")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_class_alias_construct_annotate"), 66)
 

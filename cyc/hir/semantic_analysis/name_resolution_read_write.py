@@ -1,10 +1,11 @@
-"""Flow name resolution 的 read_write_collection 职责分片。"""
+"""名称解析控制流的外层读取与隐式局部写入收集。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from abc import ABC
+from typing import TYPE_CHECKING, override
 
-from cyc.hir.semantic_analysis.name_resolution_flow import (
+from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirAssign,
     HirAttr,
@@ -13,8 +14,8 @@ from cyc.hir.semantic_analysis.name_resolution_flow import (
     HirCrefExpr,
     HirCrefLoadExpr,
     HirDictLiteral,
-    HirExprStmt,
     HirExpression,
+    HirExprStmt,
     HirFor,
     HirFunction,
     HirHasattr,
@@ -24,6 +25,7 @@ from cyc.hir.semantic_analysis.name_resolution_flow import (
     HirListLiteral,
     HirNameRef,
     HirNewExpr,
+    HirNode,
     HirRaise,
     HirRefExpr,
     HirReturn,
@@ -43,11 +45,31 @@ from cyc.hir.semantic_analysis.name_resolution_flow import (
     HirWhile,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.name_resolution_flow_contract import (
+        FlowNameResolutionContext,
+    )
 
-class _FlowNameResolutionReadWriteCollection:
-    """封装名称解析控制流的 read_write_collection 阶段。"""
+    class _FlowNameResolutionMixinBase(FlowNameResolutionContext, ABC):
+        pass
+else:
 
-    def _collect_outer_reads(self, node, reads: set[str]) -> None:
+    class _FlowNameResolutionMixinBase:
+        pass
+
+
+__all__: list[str] = ["ReadWriteNameResolutionMixin"]
+
+
+class ReadWriteNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
+    """收集控制流分支中的外层读取与隐式局部写入。"""
+
+    @override
+    def _collect_outer_reads(
+        self: FlowNameResolutionContext,
+        node: HirNode,
+        reads: set[str],
+    ) -> None:
         if isinstance(node, HirNameRef):
             if self._is_outer_binding_name(node.name):
                 reads.add(node.name)
@@ -118,9 +140,7 @@ class _FlowNameResolutionReadWriteCollection:
                 self._collect_outer_reads(arg, reads)
             for arg in node.kw_unpack_args:
                 self._collect_outer_reads(arg, reads)
-        elif isinstance(node, HirStarArg):
-            self._collect_outer_reads(node.value, reads)
-        elif isinstance(node, HirKwStarArg):
+        elif isinstance(node, (HirStarArg, HirKwStarArg)):
             self._collect_outer_reads(node.value, reads)
         elif isinstance(node, (HirTupleLiteral, HirListLiteral, HirSetLiteral)):
             for element in node.elements:
@@ -154,9 +174,7 @@ class _FlowNameResolutionReadWriteCollection:
             self._collect_outer_reads(node.source, reads)
         elif isinstance(node, HirVrefExpr):
             self._collect_outer_reads(node.target, reads)
-        elif isinstance(node, HirVariantConsExpr):
-            self._collect_outer_reads(node.value, reads)
-        elif isinstance(node, HirUnsafeCastExpr):
+        elif isinstance(node, (HirVariantConsExpr, HirUnsafeCastExpr)):
             self._collect_outer_reads(node.value, reads)
         elif isinstance(node, HirNewExpr):
             if node.placement is not None:
@@ -165,19 +183,27 @@ class _FlowNameResolutionReadWriteCollection:
                 self._collect_outer_reads(arg, reads)
             for arg in node.kwargs.values():
                 self._collect_outer_reads(arg, reads)
-        elif isinstance(node, HirIsinstance):
-            self._collect_outer_reads(node.expr, reads)
-        elif isinstance(node, HirTypeExpr):
+        elif isinstance(node, (HirIsinstance, HirTypeExpr)):
             self._collect_outer_reads(node.expr, reads)
         elif isinstance(node, HirHasattr):
             self._collect_outer_reads(node.obj, reads)
 
-    def _collect_outer_reads_from_assignment_target(self, target: HirExpression, reads: set[str]) -> None:
+    @override
+    def _collect_outer_reads_from_assignment_target(
+        self: FlowNameResolutionContext,
+        target: HirExpression,
+        reads: set[str],
+    ) -> None:
         if isinstance(target, HirNameRef):
             return
         self._collect_outer_reads(target, reads)
 
-    def _collect_implicit_local_writes(self, node, writes: set[str]) -> None:
+    @override
+    def _collect_implicit_local_writes(
+        self: FlowNameResolutionContext,
+        node: HirNode,
+        writes: set[str],
+    ) -> None:
         if isinstance(node, HirVarDecl):
             if self._is_outer_binding_name(node.name):
                 writes.add(node.name)
@@ -207,7 +233,12 @@ class _FlowNameResolutionReadWriteCollection:
             for stmt in node.finally_body:
                 self._collect_implicit_local_writes(stmt, writes)
 
-    def _collect_implicit_local_writes_from_target(self, target: HirExpression, writes: set[str]) -> None:
+    @override
+    def _collect_implicit_local_writes_from_target(
+        self: FlowNameResolutionContext,
+        target: HirExpression,
+        writes: set[str],
+    ) -> None:
         if isinstance(target, HirNameRef):
             if self._is_outer_binding_name(target.name):
                 writes.add(target.name)
@@ -216,5 +247,12 @@ class _FlowNameResolutionReadWriteCollection:
             for element in target.elements:
                 self._collect_implicit_local_writes_from_target(element, writes)
 
-    def _is_outer_binding_name(self, name: str) -> bool:
-        return self._current_scope.lookup_local(name) is None and self._current_scope.lookup(name) is not None
+    @override
+    def _is_outer_binding_name(
+        self: FlowNameResolutionContext,
+        name: str,
+    ) -> bool:
+        return (
+            self._current_scope.lookup_local(name) is None
+            and self._current_scope.lookup(name) is not None
+        )

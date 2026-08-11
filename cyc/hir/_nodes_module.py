@@ -27,6 +27,7 @@ class HirScope:
     symbols: dict[str, HirNode] = field(default_factory=dict)
     overloads: dict[str, Any] = field(default_factory=dict)
     imports: dict[str, Any] = field(default_factory=dict)
+    outer_reads_before_local_write: set[str] = field(default_factory=set, repr=False)
 
     def lookup(self, name: str) -> HirNode | None:
         if name in self.symbols:

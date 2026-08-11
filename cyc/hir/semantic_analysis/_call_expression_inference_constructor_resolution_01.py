@@ -43,8 +43,11 @@ class _CallExpressionInferenceConstructorResolution01:
             )
         ):
             target = target._function_alias
-        if isinstance(target, HirVarDecl) and getattr(target, "_class_alias", None) is not None:
-            target = target._class_alias
+        if isinstance(target, HirVarDecl) and isinstance(
+            target.class_alias_target,
+            HirClass,
+        ):
+            target = target.class_alias_target
             expr.callee.resolved_def = target
         if isinstance(target, HirFunction):
             self._infer_function_call_expr(expr, target)
@@ -92,7 +95,10 @@ class _CallExpressionInferenceConstructorResolution01:
             resolved = getattr(expr, "resolved_def", None)
             if isinstance(resolved, (HirClass, HirProtocol)):
                 return None
-            if isinstance(getattr(resolved, "_class_alias", None), HirClass):
+            if isinstance(resolved, HirVarDecl) and isinstance(
+                resolved.class_alias_target,
+                HirClass,
+            ):
                 return None
         target_type = self._resolve_type(getattr(expr, "resolved_type", None))
         if not isinstance(target_type, HirTypeObjectType):
@@ -167,7 +173,10 @@ class _CallExpressionInferenceConstructorResolution01:
             resolved = getattr(expr.callee, "resolved_def", None)
             if isinstance(resolved, (HirClass, HirProtocol)):
                 return None
-            if isinstance(getattr(resolved, "_class_alias", None), HirClass):
+            if isinstance(resolved, HirVarDecl) and isinstance(
+                resolved.class_alias_target,
+                HirClass,
+            ):
                 return None
         target_type = self._resolve_type(callee_type.inner)
         target_name = self._class_interface_type_name(target_type)

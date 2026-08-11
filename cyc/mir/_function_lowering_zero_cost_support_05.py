@@ -335,5 +335,5 @@ class _FunctionLoweringZeroCostSupport05:
             return False
         target = initializer.callee.resolved_def
         if isinstance(target, HirVarDecl):
-            target = getattr(target, "_class_alias", None)
+            target = target.class_alias_target
         return isinstance(target, HirClass) and target.name == cls.name

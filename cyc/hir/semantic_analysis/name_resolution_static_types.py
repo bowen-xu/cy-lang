@@ -1,13 +1,15 @@
-"""Flow name resolution 的 static_types 职责分片。"""
+"""名称解析控制流的静态表达式与注解类型归一化。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from abc import ABC
+from typing import TYPE_CHECKING, override
 
-from cyc.hir.semantic_analysis.name_resolution_flow import (
+from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
+    HirExpression,
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
@@ -20,32 +22,60 @@ from cyc.hir.semantic_analysis.name_resolution_flow import (
     PrimitiveKind,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.name_resolution_flow_contract import (
+        FlowNameResolutionContext,
+    )
 
-class _FlowNameResolutionStaticTypes:
-    """封装名称解析控制流的 static_types 阶段。"""
+    class _FlowNameResolutionMixinBase(FlowNameResolutionContext, ABC):
+        pass
+else:
 
-    def _static_expr_type(self, expr) -> HirType | None:
+    class _FlowNameResolutionMixinBase:
+        pass
+
+
+__all__: list[str] = ["StaticTypeNameResolutionMixin"]
+
+
+class StaticTypeNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
+    """提供名称解析阶段不依赖类型推断器的静态类型判断。"""
+
+    @override
+    def _static_expr_type(
+        self: FlowNameResolutionContext,
+        expr: HirExpression,
+    ) -> HirType | None:
         if isinstance(expr, HirLiteral):
             return self._literal_type(expr)
         if isinstance(expr, HirNameRef):
             target = expr.resolved_def or self._current_scope.lookup(expr.name)
             if isinstance(target, HirVarDecl):
                 annotation = (
-                    getattr(target, "_static_name_resolution_type", None)
+                    target.static_name_resolution_type
                     or target.resolved_type
                     or target.type_annotation
                 )
                 if annotation is not None:
                     return self._static_type_annotation(annotation)
         if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
-            target = expr.callee.resolved_def or self._current_scope.lookup(expr.callee.name)
+            target = expr.callee.resolved_def or self._current_scope.lookup(
+                expr.callee.name
+            )
             if isinstance(target, HirClass):
                 return HirUnresolvedType(name=target.name)
-            if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
-                return HirUnresolvedType(name=target._class_alias.name)
+            if isinstance(target, HirVarDecl) and isinstance(
+                target.class_alias_target,
+                HirClass,
+            ):
+                return HirUnresolvedType(name=target.class_alias_target.name)
         return None
 
-    def _literal_type(self, expr: HirLiteral) -> HirPrimitiveType:
+    @override
+    def _literal_type(
+        self: FlowNameResolutionContext,
+        expr: HirLiteral,
+    ) -> HirPrimitiveType:
         if expr.kind == "int":
             return HirPrimitiveType(kind=PrimitiveKind.INT64)
         if expr.kind == "float":
@@ -56,32 +86,51 @@ class _FlowNameResolutionStaticTypes:
             return HirPrimitiveType(kind=PrimitiveKind.BOOL)
         return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
-    def _static_type_annotation(self, typ) -> HirType | None:
+    @override
+    def _static_type_annotation(
+        self: FlowNameResolutionContext,
+        typ: HirType,
+    ) -> HirType | None:
         if isinstance(typ, HirUnresolvedType):
             primitive = self._primitive_type_for_name(typ.name)
             if primitive is not None:
                 return primitive
             return typ
-        if isinstance(typ, (HirRefType, HirCrefType)):
+        if isinstance(typ, HirRefType):
             inner = self._static_type_annotation(typ.inner)
             if inner is None:
                 return None
-            return type(typ)(inner=inner)
-        if isinstance(typ, HirVariantType):
-            members = [self._static_type_annotation(member) for member in typ.members]
-            if any(member is None for member in members):
+            return HirRefType(inner=inner)
+        if isinstance(typ, HirCrefType):
+            inner = self._static_type_annotation(typ.inner)
+            if inner is None:
                 return None
+            return HirCrefType(inner=inner)
+        if isinstance(typ, HirVariantType):
+            members: list[HirType] = []
+            for member in typ.members:
+                resolved_member = self._static_type_annotation(member)
+                if resolved_member is None:
+                    return None
+                members.append(resolved_member)
             return HirVariantType(members=members)
         if isinstance(typ, HirUnionType):
-            members = [self._static_type_annotation(member) for member in typ.members]
-            if any(member is None for member in members):
-                return None
+            members = []
+            for member in typ.members:
+                resolved_member = self._static_type_annotation(member)
+                if resolved_member is None:
+                    return None
+                members.append(resolved_member)
             return HirUnionType(members=members)
         if isinstance(typ, HirPrimitiveType):
             return typ
         return None
 
-    def _primitive_type_for_name(self, name: str) -> HirPrimitiveType | None:
+    @override
+    def _primitive_type_for_name(
+        self: FlowNameResolutionContext,
+        name: str,
+    ) -> HirPrimitiveType | None:
         primitives = {
             "int8": PrimitiveKind.INT8,
             "int16": PrimitiveKind.INT16,

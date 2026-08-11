@@ -36,7 +36,7 @@ class _ExceptionLoweringFinallyFastPath06:
             return True
         target = initializer.callee.resolved_def
         if isinstance(target, HirVarDecl):
-            target = getattr(target, "_class_alias", None)
+            target = target.class_alias_target
         if not isinstance(target, HirClass):
             return True
         for arg in [*getattr(initializer, "args", []), *(getattr(initializer, "kwargs", {}) or {}).values()]:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from cyc.hir.nodes import HirImport
+from cyc.hir.nodes import HirImport, HirVarDecl
 from cyc.hir.semantic_analysis.call_expressions import (
     HirCall,
     HirClass,
@@ -225,7 +225,10 @@ class _CallExpressionInferenceMethodResolution01:
             resolved = getattr(expr.callee.obj, "resolved_def", None)
             if isinstance(resolved, (HirClass, HirProtocol)):
                 return False
-            if isinstance(getattr(resolved, "_class_alias", None), HirClass):
+            if isinstance(resolved, HirVarDecl) and isinstance(
+                resolved.class_alias_target,
+                HirClass,
+            ):
                 return False
         target_type = self._resolve_type(obj_type.inner)
         target_name = self._class_interface_type_name(target_type)

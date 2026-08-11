@@ -193,7 +193,10 @@ class _ExpressionLoweringDispatchAndValues:
             isinstance(self._canonical_type(expr.resolved_type), HirTypeObjectType)
             and (
                 isinstance(resolved, (HirClass, HirProtocol))
-                or isinstance(getattr(resolved, "_class_alias", None), HirClass)
+                or (
+                    isinstance(resolved, HirVarDecl)
+                    and isinstance(resolved.class_alias_target, HirClass)
+                )
             )
         ):
             return self._lower_type_object_value(getattr(expr, "_type_object_actual_type", None) or expr.resolved_type)

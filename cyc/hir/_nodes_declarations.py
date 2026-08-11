@@ -84,7 +84,7 @@ class HirFunction(HirNode):
     captured_vars: list[HirVarDecl] = field(default_factory=list)
     captured_by_ref: list[HirVarDecl] = field(default_factory=list)
     decorators: list[str] = field(default_factory=list)  # @decorator names
-    decorator_calls: list[Any] = field(default_factory=list)
+    decorator_calls: list[HirDecorator] = field(default_factory=list)
     scope: Any = None  # HirScope
     is_ellipsis_body: bool = False
     is_interface_abi: bool = False

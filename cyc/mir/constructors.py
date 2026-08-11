@@ -38,8 +38,11 @@ class ConstructorCallLoweringMixin:
         if not isinstance(call.callee, HirNameRef):
             return None
         target = call.callee.resolved_def
-        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
-            target = target._class_alias
+        if isinstance(target, HirVarDecl) and isinstance(
+            target.class_alias_target,
+            HirClass,
+        ):
+            target = target.class_alias_target
         if not isinstance(target, HirClass):
             return None
         return getattr(target, "_method_defs", {}).get("__init__")
@@ -59,8 +62,11 @@ class ConstructorCallLoweringMixin:
         if not isinstance(call.callee, HirNameRef):
             return None
         target = call.callee.resolved_def
-        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
-            target = target._class_alias
+        if isinstance(target, HirVarDecl) and isinstance(
+            target.class_alias_target,
+            HirClass,
+        ):
+            target = target.class_alias_target
         if isinstance(target, HirVarDecl):
             target_type = getattr(target, "resolved_type", None)
             if isinstance(target_type, HirTypeObjectType):

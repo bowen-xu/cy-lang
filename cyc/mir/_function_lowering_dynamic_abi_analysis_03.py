@@ -39,7 +39,7 @@ class _FunctionLoweringDynamicAbiAnalysis03:
             return False
         target = getattr(callee, "resolved_def", None)
         if isinstance(target, HirVarDecl):
-            target = getattr(target, "_class_alias", None)
+            target = target.class_alias_target
         if not isinstance(target, HirClass):
             return False
         if getattr(call, "resolved_ctor", None) is not None:
@@ -104,7 +104,7 @@ class _FunctionLoweringDynamicAbiAnalysis03:
             return False
         target = initializer.callee.resolved_def
         if isinstance(target, HirVarDecl):
-            target = getattr(target, "_class_alias", None)
+            target = target.class_alias_target
         if not isinstance(target, HirClass) or target.name != class_name:
             return False
         ctor = self._resolved_constructor_for_call(initializer)

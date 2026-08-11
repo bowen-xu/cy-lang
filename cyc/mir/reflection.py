@@ -6,6 +6,7 @@ from typing import Any
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import (
+    HirClass,
     HirHasattr,
     HirIsinstance,
     HirNameRef,
@@ -201,9 +202,11 @@ class ReflectionLoweringMixin:
 
     def _type_expr_target_name(self, expr: HirNameRef) -> str:
         target = getattr(expr, "resolved_def", None)
-        class_alias = getattr(target, "_class_alias", None)
-        if class_alias is not None:
-            return class_alias.name
+        if isinstance(target, HirVarDecl) and isinstance(
+            target.class_alias_target,
+            HirClass,
+        ):
+            return target.class_alias_target.name
         return expr.name
 
     def _lower_exception_record_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:

@@ -211,7 +211,7 @@ class VariableInferenceMixin:
             raise self._type_error_cls(f"empty set initializer for {decl.name} requires an explicit type annotation")
 
     def _bind_class_alias(self, decl: HirVarDecl, alias_target: HirClass) -> None:
-        decl._class_alias = alias_target
+        decl.class_alias_target = alias_target
         decl.resolved_type = HirUnresolvedType(name=alias_target.name)
         if getattr(decl, "is_global", False):
             getattr(self, "_class_aliases", {})[decl.name] = alias_target
@@ -332,7 +332,7 @@ class VariableInferenceMixin:
         if isinstance(expr.resolved_def, HirClass):
             return expr.resolved_def
         if isinstance(expr.resolved_def, HirVarDecl):
-            target = getattr(expr.resolved_def, "_class_alias", None)
+            target = expr.resolved_def.class_alias_target
             if isinstance(target, HirClass):
                 return target
         return None

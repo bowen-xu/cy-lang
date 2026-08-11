@@ -6154,7 +6154,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             members=[hir.HirVarDecl("score", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))],
         )
         alias_decl = hir.HirVarDecl("DogAlias", initializer=hir.HirNameRef("Dog", resolved_def=dog))
-        alias_decl._class_alias = dog
+        alias_decl.class_alias_target = dog
 
         result = TypeFlowEngine(classes=(adapter.adapt_class(dog),)).analyze_cfg(
             adapter.adapt_module_body(

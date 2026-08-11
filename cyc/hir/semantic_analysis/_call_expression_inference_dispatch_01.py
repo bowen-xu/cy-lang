@@ -193,8 +193,11 @@ class _CallExpressionInferenceDispatch01:
         target = getattr(expr.callee, "resolved_def", None)
         if isinstance(target, HirClass):
             return target
-        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
-            target = target._class_alias
+        if isinstance(target, HirVarDecl) and isinstance(
+            target.class_alias_target,
+            HirClass,
+        ):
+            target = target.class_alias_target
             expr.callee.resolved_def = target
             return target
         return None

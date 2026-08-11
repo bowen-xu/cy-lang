@@ -188,7 +188,7 @@ class _CyHIRAdapterPart09:
             return None
         target = node.resolved_def
         if isinstance(target, cy.HirVarDecl):
-            target = getattr(target, "_class_alias", None)
+            target = target.class_alias_target
         if isinstance(target, cy.HirClass):
             return self._resolve_local_type_name(target.name)
         for scope in reversed(self._class_alias_scopes):
@@ -200,7 +200,7 @@ class _CyHIRAdapterPart09:
     def _compile_time_alias_kind(self, node: object) -> str | None:
         if not isinstance(node, cy.HirVarDecl):
             return None
-        if getattr(node, "_class_alias", None) is not None:
+        if node.class_alias_target is not None:
             return "class"
         if getattr(node, "_type_alias", None) is not None:
             return "type"
@@ -224,7 +224,7 @@ class _CyHIRAdapterPart09:
                 continue
             if not isinstance(node, cy.HirVarDecl):
                 continue
-            class_alias = getattr(node, "_class_alias", None)
+            class_alias = node.class_alias_target
             if isinstance(class_alias, cy.HirClass):
                 class_aliases[node.name] = self._resolve_local_type_name(class_alias.name)
             type_alias = self._type_alias_target(node)

@@ -80,7 +80,7 @@ class VariableLoweringMixin:
             return
         if getattr(decl, "_function_alias", None) is not None:
             return
-        if getattr(decl, "_class_alias", None) is not None:
+        if decl.class_alias_target is not None:
             return
         if getattr(decl, "_type_alias", None) is not None:
             return

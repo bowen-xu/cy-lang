@@ -142,7 +142,7 @@ class _TypeCheckSupportTypeResolution:
         scope = getattr(t, "scope", None)
         target = scope.lookup(t.name) if scope is not None else None
         if isinstance(target, HirVarDecl):
-            alias = getattr(target, "_class_alias", None)
+            alias = target.class_alias_target
             if isinstance(alias, HirClass):
                 return alias
         return None

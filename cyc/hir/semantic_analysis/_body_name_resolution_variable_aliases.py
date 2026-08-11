@@ -30,7 +30,7 @@ class _BodyNameResolutionVariableAliases:
             self._resolve_expr(decl.initializer)
             self._record_function_alias_initializer(decl)
             self._resolve_lambda_alias_initializer(decl.initializer)
-        decl._static_name_resolution_type = self._static_var_decl_type(decl)
+        decl.static_name_resolution_type = self._static_var_decl_type(decl)
 
     def _static_var_decl_type(self, decl: HirVarDecl) -> HirType | None:
         if decl.type_annotation is not None:

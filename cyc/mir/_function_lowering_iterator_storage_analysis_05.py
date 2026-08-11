@@ -316,7 +316,7 @@ class _FunctionLoweringIteratorStorageAnalysis05:
             return False
         target = getattr(callee, "resolved_def", None)
         if isinstance(target, HirVarDecl):
-            target = getattr(target, "_class_alias", None)
+            target = target.class_alias_target
         if not isinstance(target, HirClass):
             return False
         if getattr(expr, "kw_unpack_args", None) or getattr(expr, "kwargs", None):

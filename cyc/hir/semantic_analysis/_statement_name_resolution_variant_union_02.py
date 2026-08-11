@@ -166,8 +166,11 @@ class _StatementNameResolutionVariantUnion02:
         target = self._current_scope.lookup(expr.callee.name)
         if isinstance(target, HirClass):
             return target
-        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_class_alias", None), HirClass):
-            return target._class_alias
+        if isinstance(target, HirVarDecl) and isinstance(
+            target.class_alias_target,
+            HirClass,
+        ):
+            return target.class_alias_target
         return None
 
     def _class_target_name_ref(self, expr: HirExpression) -> HirClass | None:

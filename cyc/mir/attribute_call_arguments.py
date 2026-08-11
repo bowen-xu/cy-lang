@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import override
 
 from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.decorators import DECORATOR_HANDLERS
 from cyc.hir.nodes import (
-    HirDecorator,
     HirExpression,
     HirFunction,
     HirType,
@@ -134,7 +133,7 @@ class AttributeCallArgumentsAndReceiverLoweringMixin(AttributeCallLoweringContex
     def _method_binds_receiver(self, method: HirFunction | None) -> bool:
         if method is None:
             return True
-        decorators = cast(list[HirDecorator], method.decorator_calls)
+        decorators = method.decorator_calls
         return not any(
             (handler := DECORATOR_HANDLERS.get(decorator.name)) is not None
             and handler.strips_implicit_self
