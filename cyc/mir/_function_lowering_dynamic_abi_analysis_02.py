@@ -283,8 +283,8 @@ class _FunctionLoweringDynamicAbiAnalysis02:
                 return self._type_contains_explicit_dynamic_exception_abi(self._dict_view_iterator_value_type(typ))
         if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
             fields = (
-                getattr(self._classes[typ.name], "_field_types", {})
-                or getattr(self._classes[typ.name], "_direct_field_types", {})
+                self._classes[typ.name].field_types
+                or self._classes[typ.name].direct_field_types
                 or {}
             )
             return any(self._type_contains_explicit_dynamic_exception_abi(field_type) for field_type in fields.values())

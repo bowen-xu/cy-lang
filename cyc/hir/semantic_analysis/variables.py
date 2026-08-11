@@ -250,7 +250,10 @@ class VariableInferenceMixin:
         if not isinstance(inner, HirUnresolvedType):
             return False
         concrete = getattr(self, "_classes", {}).get(inner.name)
-        return isinstance(concrete, HirClass) and getattr(concrete, "_generic_class_template", None) is template
+        return (
+            isinstance(concrete, HirClass)
+            and concrete.generic_class_template is template
+        )
 
     def _bind_function_alias(self, decl: HirVarDecl, alias_target: HirFunction) -> None:
         self._ensure_function_inferred(alias_target)
@@ -311,7 +314,7 @@ class VariableInferenceMixin:
             raise self._type_error_cls(str(exc)) from exc
         if isinstance(rewritten, HirGenericClassConsExpr):
             rewritten.scope = getattr(init, "scope", None)
-            template = getattr(alias_decl, "_generic_class_template", None)
+            template = alias_decl.generic_class_template
             if isinstance(template, HirClass):
                 rewritten.resolved_def = template
             else:
@@ -353,7 +356,7 @@ class VariableInferenceMixin:
                 target_type=HirGenericClassType(name=expr.class_name, type_args=list(expr.type_args)),
             )
             alias.declared_target_type = copy.deepcopy(alias.target_type)
-            alias._generic_class_template = expr.resolved_def
+            alias.generic_class_template = expr.resolved_def
             return alias
         return None
 

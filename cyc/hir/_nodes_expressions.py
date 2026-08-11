@@ -11,6 +11,7 @@ from cyc.hir._nodes_types import (
     HirVariantType,
 )
 from cyc.hir.metadata import HirResolvedCallMetadata, HirRuntimeDispatchMetadata
+from cyc.hir.scope_contract import SemanticScopeView
 
 __all__: list[str] = [
     "HirArrayConsExpr",
@@ -55,13 +56,19 @@ class HirExpression(HirNode):
         repr=False,
         compare=False,
     )
+    resolved_def: HirNode | None = field(
+        default=None,
+        kw_only=True,
+        repr=False,
+        compare=False,
+    )
     declared_target_type: HirType | None = field(
         default=None,
         init=False,
         repr=False,
         compare=False,
     )
-    scope: object | None = field(
+    scope: SemanticScopeView[HirNode, HirNode] | None = field(
         default=None,
         init=False,
         repr=False,
@@ -81,6 +88,12 @@ class HirExpression(HirNode):
     )
     type_object_actual_type: HirType | None = field(
         default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    is_readonly: bool = field(
+        default=False,
         init=False,
         repr=False,
         compare=False,
@@ -143,7 +156,6 @@ class HirNameRef(HirExpression):
     """Reference to a variable/function/class name."""
 
     name: str
-    resolved_def: HirNode | None = None  # filled by resolver
     generic_type_object_type: HirType | None = None
 
     def __repr__(self):
@@ -193,7 +205,37 @@ class HirCall(HirExpression):
     args: list[HirExpression]
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
     kw_unpack_args: list[HirKwStarArg] = field(default_factory=list)
-    resolved_func: Any = None  # HirFunction after resolution
+    resolved_func: HirNode | None = None
+    resolved_ctor: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    type_alias_constructor_class: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    type_object_constructor_class: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    unpack_temporaries: list[HirNode] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    is_type_object_zero_call: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     concrete_types: list[HirType] | None = None
     runtime_kwarg_sources: list[HirExpression] = field(default_factory=list)
     runtime_dispatch: HirRuntimeDispatchMetadata = field(
@@ -402,7 +444,7 @@ class HirNewExpr(HirExpression):
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
     kw_unpack_args: list[HirExpression] = field(default_factory=list)
     placement: HirExpression | None = None
-    resolved_ctor: Any = None
+    resolved_ctor: HirNode | None = None
 
     def __repr__(self):
         if self.placement is not None:

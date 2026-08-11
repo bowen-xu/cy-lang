@@ -271,7 +271,7 @@ def walk_resolved_calls(nodes):
     for node in walk_hir(nodes):
         if not isinstance(node, HirCall):
             continue
-        if getattr(node, "resolved_func", None) is not None:
+        if node.resolved_func is not None:
             yield node.resolved_func
         for case in node.runtime_dispatch.variant_method_cases:
             yield case.method
@@ -321,11 +321,10 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
                         found = _class_from_any_module(class_name, modules_by_name)
                     if isinstance(found, HirClass):
                         yield found
-            for attr_name in (
-                "_type_alias_constructor_class",
-                "_type_object_constructor_class",
+            for target in (
+                node.type_alias_constructor_class,
+                node.type_object_constructor_class,
             ):
-                target = getattr(node, attr_name, None)
                 if isinstance(target, HirClass):
                     yield target
             for case in node.runtime_dispatch.variant_type_object_constructor_cases:

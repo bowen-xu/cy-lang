@@ -935,8 +935,8 @@ class CallableStorageAbiTests(unittest.TestCase):
             body=[HirReturn(value=attr)],
         )
         cls = HirClass(name="Box", members=[field_decl, method])
-        cls._direct_field_types = {"values": storage_type}
-        cls._field_types = {"values": storage_type}
+        cls.direct_field_types = {"values": storage_type}
+        cls.field_types = {"values": storage_type}
         module = HirModule(name="case", declarations=[cls])
 
         mir = MirLowerer().lower_module(module)
@@ -986,8 +986,8 @@ class CallableStorageAbiTests(unittest.TestCase):
             body=[HirReturn(value=attr)],
         )
         cls = HirClass(name="Box", members=[field_decl, method])
-        cls._direct_field_types = {"values": storage_type}
-        cls._field_types = {"values": storage_type}
+        cls.direct_field_types = {"values": storage_type}
+        cls.field_types = {"values": storage_type}
         module = HirModule(name="case", declarations=[cls])
 
         mir = MirLowerer().lower_module(module)
@@ -1027,8 +1027,8 @@ class CallableStorageAbiTests(unittest.TestCase):
             body=[HirReturn(value=attr)],
         )
         cls = HirClass(name="Box", members=[field_decl, method])
-        cls._direct_field_types = {"values": storage_type}
-        cls._field_types = {"values": storage_type}
+        cls.direct_field_types = {"values": storage_type}
+        cls.field_types = {"values": storage_type}
         module = HirModule(name="case", declarations=[cls])
 
         mir = MirLowerer().lower_module(module)
@@ -1070,8 +1070,8 @@ class CallableStorageAbiTests(unittest.TestCase):
             body=[HirReturn(value=attr)],
         )
         cls = HirClass(name="Box", members=[field_decl, method])
-        cls._direct_field_types = {"values": storage_type}
-        cls._field_types = {"values": storage_type}
+        cls.direct_field_types = {"values": storage_type}
+        cls.field_types = {"values": storage_type}
         module = HirModule(name="case", declarations=[cls])
 
         mir = MirLowerer().lower_module(module)
@@ -1092,8 +1092,8 @@ class CallableStorageAbiTests(unittest.TestCase):
             "mapping": HirDictType(key=INT64, value=tuple_type),
         }
         cls = HirClass(name="Box")
-        cls._direct_field_types = fields
-        cls._field_types = fields
+        cls.direct_field_types = fields
+        cls.field_types = fields
         module = HirModule(name="case", declarations=[cls])
 
         MirLowerer().lower_module(module)
@@ -1129,8 +1129,8 @@ class CallableStorageAbiTests(unittest.TestCase):
             body=[HirAssign(target=attr, value=replacement_ref), HirReturn(value=literal)],
         )
         cls = HirClass(name="Box", members=[field_decl, method])
-        cls._direct_field_types = {"values": storage_type}
-        cls._field_types = {"values": storage_type}
+        cls.direct_field_types = {"values": storage_type}
+        cls.field_types = {"values": storage_type}
         module = HirModule(name="case", declarations=[cls])
 
         mir = MirLowerer().lower_module(module)
@@ -1152,7 +1152,7 @@ class CallableStorageAbiTests(unittest.TestCase):
             inner=HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
         )
         cls = HirClass(name="Box")
-        cls._field_types = {"values": storage_type}
+        cls.field_types = {"values": storage_type}
         lowerer = MirLowerer()
         lowerer._classes = {"Box": cls}
         lowerer._class_fields = {"Box": {"values": 0}}
@@ -1186,8 +1186,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         field_decl = HirVarDecl(name="payload", type_annotation=field_type)
         field_decl.resolved_type = field_type
         cls = HirClass(name="Box", members=[field_decl])
-        cls._direct_field_types = {"payload": field_type}
-        cls._field_types = {"payload": field_type}
+        cls.direct_field_types = {"payload": field_type}
+        cls.field_types = {"payload": field_type}
         cls._clean_callable_field_storage_abis = {
             "payload": clean_callable_storage_abi_for_type(field_type),
         }
@@ -1212,8 +1212,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         field_decl = HirVarDecl(name="payload", type_annotation=field_type)
         field_decl.resolved_type = field_type
         cls = HirClass(name="Box", members=[field_decl])
-        cls._direct_field_types = {"payload": field_type}
-        cls._field_types = {"payload": field_type}
+        cls.direct_field_types = {"payload": field_type}
+        cls.field_types = {"payload": field_type}
         cls._clean_callable_field_storage_abis = {
             "payload": clean_callable_storage_abi_for_type(field_type),
         }
@@ -1241,8 +1241,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         base_field = HirVarDecl(name="payload", type_annotation=base_field_type)
         base_field.resolved_type = base_field_type
         base_cls = HirClass(name="Base", members=[base_field])
-        base_cls._direct_field_types = {"payload": base_field_type}
-        base_cls._field_types = {"payload": base_field_type}
+        base_cls.direct_field_types = {"payload": base_field_type}
+        base_cls.field_types = {"payload": base_field_type}
         base_cls._clean_callable_field_storage_abis = {
             "payload": clean_callable_storage_abi_for_type(base_field_type),
         }
@@ -1250,8 +1250,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         child_field.resolved_type = INT64
         child_cls = HirClass(name="Child", members=[child_field])
         child_cls.base_types = [HirUnresolvedType(name="Base")]
-        child_cls._direct_field_types = {"value": INT64}
-        child_cls._field_types = {"payload": base_field_type, "value": INT64}
+        child_cls.direct_field_types = {"value": INT64}
+        child_cls.field_types = {"payload": base_field_type, "value": INT64}
         child_cls._clean_callable_field_storage_abis = {}
         seen_variant_abis: list[str | None] = []
 

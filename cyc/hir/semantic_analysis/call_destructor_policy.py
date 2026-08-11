@@ -1,17 +1,22 @@
-"""Call inference 的 destructor_boundary 职责分片 1。"""
+"""析构函数调用的异常传播策略。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.hir.semantic_analysis.call_expressions import (
-    HirFunction,
-    decorators_mark_staticmethod,
+from cyc.hir.decorators import decorators_mark_staticmethod
+from cyc.hir.nodes import HirFunction, HirStatement
+from cyc.hir.semantic_analysis.call_expression_host import (
+    CallExpressionInferenceMixinBase,
 )
 
-class _CallExpressionInferenceDestructorBoundary01:
-    """封装 destructor_boundary 相关的 HIR 调用语义。"""
+__all__: list[str] = ["CallDestructorPolicyMixin"]
 
+
+class CallDestructorPolicyMixin(CallExpressionInferenceMixinBase):
+    """验证析构函数调用是否跨越受限异常边界。"""
+
+    @override
     def _check_destructor_call_boundary(
         self,
         target: HirFunction | None,
@@ -28,9 +33,12 @@ class _CallExpressionInferenceDestructorBoundary01:
             allow_self_field_method=allow_self_field_method,
             allow_local_constructor_method=allow_local_constructor_method,
         ):
-            public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
-            raise self._type_error_cls(f"__del__ cannot call exception-propagating function {public_name}")
+            public_name = target.source_name
+            raise self._type_error_cls(
+                f"__del__ cannot call exception-propagating function {public_name}"
+            )
 
+    @override
     def _destructor_call_crosses_restricted_boundary(
         self,
         target: HirFunction,
@@ -46,8 +54,8 @@ class _CallExpressionInferenceDestructorBoundary01:
             allow_local_constructor_method=allow_local_constructor_method,
         ):
             return False
-        public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
-        if public_name == "__del__" or getattr(target, "name", None) == "main":
+        public_name = target.source_name
+        if public_name == "__del__" or target.name == "main":
             return False
         return not self._destructor_target_is_static_no_unwind(target, set())
 
@@ -67,6 +75,7 @@ class _CallExpressionInferenceDestructorBoundary01:
             allow_local_constructor_method=allow_local_constructor_method,
         )
 
+    @override
     def _destructor_exception_propagating_target_is_supported(
         self,
         target: HirFunction,
@@ -79,34 +88,44 @@ class _CallExpressionInferenceDestructorBoundary01:
         target_id = id(target)
         if target_id in visiting:
             return False
-        public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
-        if public_name in {"__init__", "__del__"} or getattr(target, "name", None) == "main":
+        public_name = target.source_name
+        if public_name in {"__init__", "__del__"} or target.name == "main":
             return False
-        if getattr(target, "_owner_class_name", None) and not decorators_mark_staticmethod(
-            getattr(target, "decorator_calls", [])
+        if (
+            target.symbol_identity.owner_name
+            and not decorators_mark_staticmethod(target.decorator_calls)
+            and not (
+                allow_self_method
+                or allow_self_field_method
+                or allow_local_constructor_method
+            )
         ):
-            if not (allow_self_method or allow_self_field_method or allow_local_constructor_method):
-                return False
-        if target.params and target.params[0].name == "self" and not (
-            allow_self_method or allow_self_field_method or allow_local_constructor_method
+            return False
+        if (
+            target.params
+            and target.params[0].name == "self"
+            and not (
+                allow_self_method
+                or allow_self_field_method
+                or allow_local_constructor_method
+            )
         ):
             return False
         if target.is_interface_abi or target.specialization.interface_slot is not None:
             return False
-        if getattr(target, "is_external", False) or getattr(target, "is_runtime", False):
-            return False
-        body = getattr(target, "body", None)
-        if body is None:
-            return False
+        body = target.body
         visiting.add(target_id)
         try:
-            return not self._destructor_body_uses_restricted_exception_boundary(body, visiting)
+            return not self._destructor_body_uses_restricted_exception_boundary(
+                body, visiting
+            )
         finally:
             visiting.remove(target_id)
 
+    @override
     def _destructor_body_uses_restricted_exception_boundary(
         self,
-        body,
+        body: list[HirStatement],
         visiting: set[int],
         local_receivers: set[str] | None = None,
         self_ref_receivers: set[str] | None = None,

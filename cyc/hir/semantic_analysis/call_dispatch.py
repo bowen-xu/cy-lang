@@ -1,17 +1,19 @@
-"""Call inference 的 dispatch 职责分片 1。"""
+"""调用表达式的入口分派与静态参数展开。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+import copy
+from typing import override
 
-from cyc.hir.semantic_analysis.call_expressions import (
-    BUILTIN_EXCEPTIONS,
+from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirClass,
     HirCrefType,
     HirExpression,
     HirFuncType,
+    HirGenericClassConsExpr,
     HirGenericClassType,
     HirKwStarArg,
     HirLiteral,
@@ -29,16 +31,22 @@ from cyc.hir.semantic_analysis.call_expressions import (
     HirVarDecl,
     HirVrefType,
     PrimitiveKind,
-    copy,
+)
+from cyc.hir.semantic_analysis.call_expression_host import (
+    CallExpressionInferenceMixinBase,
 )
 
+__all__: list[str] = ["CallDispatchMixin"]
 
-class _CallExpressionInferenceDispatch01:
-    """封装 dispatch 相关的 HIR 调用语义。"""
+
+class CallDispatchMixin(CallExpressionInferenceMixinBase):
+    """分派调用入口并展开静态位置与关键字参数。"""
 
     def _infer_call_expr(self, expr: HirCall) -> None:
         alias_constructor_class = self._type_alias_call_constructor_class(expr)
         if alias_constructor_class is not None:
+            if not isinstance(expr.callee, HirNameRef):
+                raise TypeError("type alias constructor requires a name callee")
             for arg in expr.args:
                 self._infer_expr(arg)
             for arg in expr.kwargs.values():
@@ -47,7 +55,7 @@ class _CallExpressionInferenceDispatch01:
                 self._infer_expr(arg)
             self._expand_star_call_args(expr)
             self._expand_kw_star_call_args(expr)
-            expr._type_alias_constructor_class = alias_constructor_class
+            expr.type_alias_constructor_class = alias_constructor_class
             expr.callee.resolved_def = alias_constructor_class
             self._infer_constructor_call_expr(expr, alias_constructor_class)
             return
@@ -95,7 +103,7 @@ class _CallExpressionInferenceDispatch01:
                     HirGenericClassType(name=type_object_class.name, type_args=[]),
                     target=type_object_class,
                 )
-            expr._type_object_constructor_class = type_object_class
+            expr.type_object_constructor_class = type_object_class
             self._infer_constructor_call_expr(expr, type_object_class)
             return
 
@@ -122,9 +130,7 @@ class _CallExpressionInferenceDispatch01:
             return
 
         if expr.resolved_type is None:
-            callee_type = self._resolve_type(
-                getattr(expr.callee, "resolved_type", None)
-            )
+            callee_type = self._resolve_type(expr.callee.resolved_type)
             if isinstance(callee_type, HirFuncType):
                 self._infer_function_value_call_expr(expr, callee_type)
 
@@ -133,9 +139,7 @@ class _CallExpressionInferenceDispatch01:
 
     def _raise_unresolved_call(self, expr: HirCall) -> None:
         if isinstance(expr.callee, HirAttr):
-            receiver_type = self._resolve_type(
-                getattr(expr.callee.obj, "resolved_type", None)
-            )
+            receiver_type = self._resolve_type(expr.callee.obj.resolved_type)
             if isinstance(receiver_type, HirVrefType):
                 raise self._type_error_cls(
                     f"{self._call_type_display(receiver_type)} has no method {expr.callee.name}"
@@ -149,7 +153,7 @@ class _CallExpressionInferenceDispatch01:
             raise self._type_error_cls(
                 f"{self._call_type_display(receiver_type)} has no method {expr.callee.name}"
             )
-        callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+        callee_type = self._resolve_type(expr.callee.resolved_type)
         if callee_type is not None:
             raise self._type_error_cls(
                 f"{self._call_type_display(callee_type)} is not callable"
@@ -162,7 +166,7 @@ class _CallExpressionInferenceDispatch01:
             or expr.callee.name not in BUILTIN_EXCEPTIONS
         ):
             return False
-        if not getattr(self, "_allow_builtin_exception_constructor_call", False):
+        if not self._allow_builtin_exception_constructor_call:
             raise self._type_error_cls(
                 "built-in exception constructor calls are only valid in raise statements"
             )
@@ -173,9 +177,12 @@ class _CallExpressionInferenceDispatch01:
                 "built-in exception constructor accepts at most one message"
             )
         if expr.args:
+            argument_type = expr.args[0].resolved_type
+            if argument_type is None:
+                raise self._type_error_cls("exception message type is unresolved")
             self._check_assignable(
                 HirPrimitiveType(kind=PrimitiveKind.STR),
-                expr.args[0].resolved_type,
+                argument_type,
             )
         expr.resolved_type = HirUnresolvedType(name=expr.callee.name)
         return True
@@ -197,7 +204,7 @@ class _CallExpressionInferenceDispatch01:
         if not isinstance(expr.callee, HirNameRef):
             return None
         alias_decl = None
-        target = getattr(expr.callee, "resolved_def", None)
+        target = expr.callee.resolved_def
         if isinstance(target, HirTypeAlias):
             alias_decl = target
         elif isinstance(target, HirVarDecl):
@@ -207,7 +214,7 @@ class _CallExpressionInferenceDispatch01:
         if alias_decl is None:
             return None
         declared_type = alias_decl.declared_target_type or alias_decl.target_type
-        template = getattr(alias_decl, "_generic_class_template", None)
+        template = alias_decl.generic_class_template
         if isinstance(declared_type, HirGenericClassType) and isinstance(
             template, HirClass
         ):
@@ -220,10 +227,11 @@ class _CallExpressionInferenceDispatch01:
             return self._classes.get(resolved.name)
         return None
 
+    @override
     def _class_name_call_target(self, expr: HirCall) -> HirClass | None:
         if not isinstance(expr.callee, HirNameRef):
             return None
-        target = getattr(expr.callee, "resolved_def", None)
+        target = expr.callee.resolved_def
         if isinstance(target, HirClass):
             return target
         if isinstance(target, HirVarDecl) and isinstance(
@@ -244,7 +252,7 @@ class _CallExpressionInferenceDispatch01:
             if not isinstance(arg, HirStarArg):
                 expanded.append(arg)
                 continue
-            tuple_type = self._resolve_type(getattr(arg.value, "resolved_type", None))
+            tuple_type = self._resolve_type(arg.value.resolved_type)
             if not isinstance(tuple_type, HirTupleType):
                 raise self._type_error_cls(
                     "call argument unpacking with * requires a tuple value"
@@ -258,7 +266,7 @@ class _CallExpressionInferenceDispatch01:
                         obj=copy.deepcopy(arg.value),
                         index=HirLiteral(value=index, kind="int"),
                     )
-                    item.scope = getattr(arg.value, "scope", None)
+                    item.scope = arg.value.scope
                     self._infer_expr(item)
                     expanded.append(item)
                 continue
@@ -269,18 +277,18 @@ class _CallExpressionInferenceDispatch01:
                     obj=HirNameRef(name=temp.name, resolved_def=temp),
                     index=HirLiteral(value=index, kind="int"),
                 )
-                item.scope = getattr(arg.value, "scope", None)
+                item.scope = arg.value.scope
                 self._infer_expr(item)
                 expanded.append(item)
         expr.args = expanded
         if unpack_temps:
-            expr._unpack_temps = [*getattr(expr, "_unpack_temps", []), *unpack_temps]
+            expr.unpack_temporaries.extend(unpack_temps)
 
     def _make_call_unpack_temp(
         self, value: HirExpression, tuple_type: HirTupleType
     ) -> HirVarDecl:
-        counter = getattr(self, "_unpack_temp_counter", 0)
-        self._unpack_temp_counter = counter + 1
+        counter = self._unpack_temp_counter
+        self._unpack_temp_counter: int = counter + 1
         name = f"__cy_unpack_tmp_{counter}"
         temp = HirVarDecl(
             name=name,
@@ -288,13 +296,16 @@ class _CallExpressionInferenceDispatch01:
             initializer=value,
         )
         temp.resolved_type = copy.deepcopy(tuple_type)
-        temp.scope = getattr(value, "scope", None)
-        temp._synthetic_call_unpack_temp = True
-        temp._hidden = True
+        temp.scope = value.scope
+        temp.is_synthetic_call_unpack_temp = True
         self._assigned.add(name)
         return temp
 
-    def _expand_kw_star_call_args(self, expr: HirCall) -> None:
+    @override
+    def _expand_kw_star_call_args(
+        self,
+        expr: HirCall | HirGenericClassConsExpr,
+    ) -> None:
         if not expr.kw_unpack_args:
             return
         pending: list[HirKwStarArg] = []
@@ -306,6 +317,10 @@ class _CallExpressionInferenceDispatch01:
                 continue
             for key_expr, value_expr in literal.entries:
                 if not isinstance(key_expr, HirLiteral) or key_expr.kind != "str":
+                    raise self._type_error_cls(
+                        "call keyword unpacking with ** requires string literal keys"
+                    )
+                if not isinstance(key_expr.value, str):
                     raise self._type_error_cls(
                         "call keyword unpacking with ** requires string literal keys"
                     )

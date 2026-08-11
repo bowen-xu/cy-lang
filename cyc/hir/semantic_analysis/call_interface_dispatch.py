@@ -1,11 +1,14 @@
-"""Call inference 的 method_resolution 职责分片 2。"""
+"""interface、vref 与泛型方法调用解析。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
+from cyc.hir.class_layout import class_linearization
+from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.semantic_analysis.call_expressions import (
+from cyc.hir.nodes import (
+    HirAttr,
     HirCall,
     HirClass,
     HirExpression,
@@ -17,31 +20,40 @@ from cyc.hir.semantic_analysis.call_expressions import (
     HirUnresolvedType,
     HirVarDecl,
     PrimitiveKind,
-    class_linearization,
-    decorators_mark_staticmethod,
+)
+from cyc.hir.semantic_analysis.call_expression_host import (
+    CallExpressionInferenceMixinBase,
 )
 
-class _CallExpressionInferenceMethodResolution02:
-    """封装 method_resolution 相关的 HIR 调用语义。"""
+__all__: list[str] = ["CallInterfaceDispatchMixin"]
 
+
+class CallInterfaceDispatchMixin(CallExpressionInferenceMixinBase):
+    """解析 interface、vref 与泛型方法调用。"""
+
+    @override
     def _select_interface_type_object_static_requirement(
         self,
         expr: HirCall,
         target_type: HirType,
         target_cls: HirClass,
     ) -> HirFunction | None:
+        if not isinstance(expr.callee, HirAttr):
+            raise TypeError("static interface dispatch requires an attribute callee")
         if target_cls.is_hard_protocol:
             requirements = self._class_hard_requirement_methods_for_type(target_type)
         else:
             requirements = [
-                method for method in self._class_static_interface_methods_for_type(target_type)
-                if getattr(method, "is_ellipsis_body", False)
+                method
+                for method in self._class_static_interface_methods_for_type(target_type)
+                if method.is_ellipsis_body
             ]
         requirements = [
-            method for method in requirements
+            method
+            for method in requirements
             if (
                 (method.source_name or method.name) == expr.callee.name
-                and decorators_mark_staticmethod(getattr(method, "decorator_calls", []))
+                and decorators_mark_staticmethod(method.decorator_calls)
             )
         ]
         last_error = None
@@ -52,7 +64,9 @@ class _CallExpressionInferenceMethodResolution02:
                 kwargs=dict(expr.kwargs),
             )
             try:
-                self._complete_and_coerce_call_args(fake_call, candidate, closed_interface=True)
+                self._complete_and_coerce_call_args(
+                    fake_call, candidate, closed_interface=True
+                )
                 self._check_interface_call_args_closed_abi(fake_call, candidate)
                 self._check_call_kwargs(candidate, fake_call)
             except self._type_error_cls as exc:
@@ -63,7 +77,10 @@ class _CallExpressionInferenceMethodResolution02:
             raise last_error
         return None
 
-    def _class_static_interface_methods_for_type(self, interface_type: HirType) -> list[HirFunction]:
+    @override
+    def _class_static_interface_methods_for_type(
+        self, interface_type: HirType
+    ) -> list[HirFunction]:
         class_name = self._class_interface_type_name(interface_type)
         cls = self._classes.get(class_name) if class_name is not None else None
         if cls is None:
@@ -72,13 +89,13 @@ class _CallExpressionInferenceMethodResolution02:
         bindings = self._class_interface_runtime_bindings(interface_type)
         interface_key = self._protocol_runtime_key(interface_type)
         methods: list[HirFunction] = []
-        index_by_key: dict[tuple, int] = {}
+        index_by_key: dict[tuple[object, ...], int] = {}
         for current in class_linearization(cls, self._classes):
-            for member in getattr(current, "members", []):
+            for member in current.members:
                 if (
                     isinstance(member, HirFunction)
-                    and getattr(member, "is_interface_abi", False)
-                    and decorators_mark_staticmethod(getattr(member, "decorator_calls", []))
+                    and member.is_interface_abi
+                    and decorators_mark_staticmethod(member.decorator_calls)
                 ):
                     method = self._class_runtime_interface_method(
                         member,
@@ -94,6 +111,7 @@ class _CallExpressionInferenceMethodResolution02:
                         methods.append(method)
         return methods
 
+    @override
     def _monomorphize_generic_method_call(
         self,
         method: HirFunction,
@@ -104,7 +122,9 @@ class _CallExpressionInferenceMethodResolution02:
     ) -> HirFunction:
         if not method.generic_params:
             return method
-        type_args = self._infer_generic_args(method, expr.args, expr.kwargs, skip_self=skip_self)
+        type_args = self._infer_generic_args(
+            method, expr.args, expr.kwargs, skip_self=skip_self
+        )
         if not type_args or method.specialization.is_instance(
             FunctionSpecializationKind.GENERIC
         ):
@@ -113,7 +133,11 @@ class _CallExpressionInferenceMethodResolution02:
         if mono is None:
             return method
         existing = next(
-            (item for item in cls.members if isinstance(item, HirFunction) and item.name == mono.name),
+            (
+                item
+                for item in cls.members
+                if isinstance(item, HirFunction) and item.name == mono.name
+            ),
             None,
         )
         if existing is not None:
@@ -122,31 +146,40 @@ class _CallExpressionInferenceMethodResolution02:
         self._infer_function_with_owner_class(mono, cls)
         return mono
 
+    @override
     def _class_staticmethod_owner(self, obj: HirExpression) -> HirClass | None:
         if isinstance(obj, HirNameRef):
-            target = getattr(obj, "resolved_def", None)
+            target = obj.resolved_def
             if isinstance(target, HirClass):
                 return target
             if isinstance(target, HirVarDecl):
                 alias = target.class_alias_target
                 if isinstance(alias, HirClass):
                     return alias
-        obj_type = self._resolve_type(getattr(obj, "resolved_type", None))
+        obj_type = self._resolve_type(obj.resolved_type)
         if isinstance(obj_type, HirTypeObjectType):
             inner = self._resolve_type(obj_type.inner)
             if isinstance(inner, HirUnresolvedType):
                 return self._classes.get(inner.name)
         return None
 
-    def _infer_protocol_vref_method_call(self, expr: HirCall, protocol_type: HirUnresolvedType) -> None:
+    @override
+    def _infer_protocol_vref_method_call(
+        self, expr: HirCall, protocol_type: HirUnresolvedType
+    ) -> None:
+        if not isinstance(expr.callee, HirAttr):
+            raise TypeError("protocol dispatch requires an attribute callee")
         methods = [
-            method for method in self._protocol_interface_methods(protocol_type)
+            method
+            for method in self._protocol_interface_methods(protocol_type)
             if (method.source_name or method.name) == expr.callee.name
         ]
         method = None
         for candidate in reversed(methods):
             try:
-                self._complete_and_coerce_call_args(expr, candidate, skip_self=True, closed_interface=True)
+                self._complete_and_coerce_call_args(
+                    expr, candidate, skip_self=True, closed_interface=True
+                )
             except self._type_error_cls:
                 continue
             self._check_interface_call_args_closed_abi(expr, candidate, skip_self=True)
@@ -162,15 +195,23 @@ class _CallExpressionInferenceMethodResolution02:
         )
         self._check_destructor_call_boundary(method)
 
-    def _infer_class_vref_method_call(self, expr: HirCall, interface_type: HirType) -> bool:
+    @override
+    def _infer_class_vref_method_call(
+        self, expr: HirCall, interface_type: HirType
+    ) -> bool:
+        if not isinstance(expr.callee, HirAttr):
+            raise TypeError("interface dispatch requires an attribute callee")
         methods = [
-            method for method in self._class_interface_methods_for_type(interface_type)
+            method
+            for method in self._class_interface_methods_for_type(interface_type)
             if (method.source_name or method.name) == expr.callee.name
         ]
         method = None
         for candidate in reversed(methods):
             try:
-                self._complete_and_coerce_call_args(expr, candidate, skip_self=True, closed_interface=True)
+                self._complete_and_coerce_call_args(
+                    expr, candidate, skip_self=True, closed_interface=True
+                )
             except self._type_error_cls:
                 continue
             self._check_interface_call_args_closed_abi(expr, candidate, skip_self=True)

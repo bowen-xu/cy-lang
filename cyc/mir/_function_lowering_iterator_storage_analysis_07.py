@@ -150,9 +150,9 @@ class _FunctionLoweringIteratorStorageAnalysis07:
         cls = getattr(self, "_classes", {}).get(target_type.name)
         if cls is None:
             return self._type_needs_cleanup(target_type)
-        if getattr(cls, "_method_defs", {}).get("__del__") is not None:
+        if cls.method_definitions.get("__del__") is not None:
             return True
-        fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
+        fields = cls.field_types or cls.direct_field_types
         return any(self._type_needs_cleanup(field_type) for field_type in fields.values())
 
     def _vref_expr_actual_class(self, expr: HirVrefExpr) -> HirClass | None:

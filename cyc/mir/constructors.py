@@ -45,7 +45,7 @@ class ConstructorCallLoweringMixin:
             target = target.class_alias_target
         if not isinstance(target, HirClass):
             return None
-        return getattr(target, "_method_defs", {}).get("__init__")
+        return target.method_definitions.get("__init__")
 
     def _constructor_class_for_call(self, call: HirCall) -> HirClass | None:
         if (
@@ -53,10 +53,10 @@ class ConstructorCallLoweringMixin:
             or call.runtime_dispatch.variant_type_object_constructor_cases
         ):
             return None
-        target_class = getattr(call, "_type_object_constructor_class", None)
+        target_class = call.type_object_constructor_class
         if isinstance(target_class, HirClass):
             return target_class
-        target_class = getattr(call, "_type_alias_constructor_class", None)
+        target_class = call.type_alias_constructor_class
         if isinstance(target_class, HirClass):
             return target_class
         if not isinstance(call.callee, HirNameRef):

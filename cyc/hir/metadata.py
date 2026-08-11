@@ -91,6 +91,9 @@ class HirRuntimeDispatchMetadata:
     variant_method_cases: tuple[HirVariantMethodCase, ...] = ()
     class_static_method_call: bool = False
     type_object_static_method_cases: tuple[tuple[HirType, HirFunction], ...] = ()
+    type_object_static_requirement: HirFunction | None = None
+    type_object_static_target_name: str | None = None
+    type_object_static_witness_table_symbol: str | None = None
     cref_method_receiver: HirExpression | None = None
     interface_type_object_constructor_cases: tuple[
         HirTypeObjectConstructorCase, ...

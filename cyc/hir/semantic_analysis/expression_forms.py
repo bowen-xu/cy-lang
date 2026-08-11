@@ -162,7 +162,7 @@ class ExpressionFormInferenceMixin:
                 f"Cannot implicitly load non-cref value {source_type}"
             )
         expr.resolved_type = source_type.inner
-        expr._readonly = True
+        expr.is_readonly = True
 
     def _infer_vref_expr(self, expr: HirVrefExpr):
         self._infer_expr(expr.target)
@@ -334,15 +334,14 @@ class ExpressionFormInferenceMixin:
     def _class_field_types_for_attr_object(
         self, obj_type: HirUnresolvedType
     ) -> dict[str, HirType]:
-        field_types = getattr(obj_type, "_field_types", None)
-        if field_types:
-            return field_types
+        if obj_type.class_field_types:
+            return obj_type.class_field_types
         cls = getattr(obj_type, "resolved_def", None)
         if not isinstance(cls, HirClass):
             cls = self._classes.get(obj_type.name)
         if isinstance(cls, HirClass):
             self._infer_class(cls)
-            return getattr(cls, "_field_types", {}) or {}
+            return cls.field_types
         return {}
 
     def _slice_field_type(self, obj_type: HirType, field_name: str):

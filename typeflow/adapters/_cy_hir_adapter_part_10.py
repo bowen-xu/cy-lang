@@ -16,14 +16,14 @@ class _CyHIRAdapterPart10:
     """保留原协作类方法契约的内部实现分片。"""
 
     def _adapt_call_args_for_call(self, node: object) -> tuple[Expr, ...]:
-        unpack_temps = tuple(getattr(node, "_unpack_temps", ()) or ())
+        unpack_temps = tuple(node.unpack_temporaries)
         if not unpack_temps:
             return self._adapt_call_args(node.args)
         temp_by_name = {
             temp.name: temp
             for temp in unpack_temps
             if isinstance(temp, cy.HirVarDecl)
-            and getattr(temp, "_synthetic_call_unpack_temp", False)
+            and temp.is_synthetic_call_unpack_temp
             and temp.initializer is not None
         }
         if not temp_by_name:
@@ -60,7 +60,7 @@ class _CyHIRAdapterPart10:
         if not isinstance(obj, cy.HirNameRef):
             return None, None
         target = getattr(obj, "resolved_def", None)
-        if not isinstance(target, cy.HirVarDecl) or not getattr(target, "_synthetic_call_unpack_temp", False):
+        if not isinstance(target, cy.HirVarDecl) or not target.is_synthetic_call_unpack_temp:
             return None, None
         index = node.index
         if not isinstance(index, cy.HirLiteral) or not isinstance(index.value, int):

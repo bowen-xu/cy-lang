@@ -1,29 +1,40 @@
-"""Variant lowering 的 variant_constructor 职责分片 1。"""
+"""Variant type-object constructor 的 tag dispatch。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, cast
 
-from cyc.mir.cleanup_contract import CleanupEntry
+__all__: list[str] = ["VariantTypeObjectConstructorLoweringMixin"]
 
-from cyc.mir.variants import (
+from cyc.hir.metadata import HirTypeObjectConstructorCase
+from cyc.hir.nodes import (
     HirCall,
-    HirClass,
     HirNameRef,
     HirPrimitiveType,
     HirUnresolvedType,
-    MirInstr,
-    MirOperand,
-    MirVar,
-    Opcode,
     PrimitiveKind,
 )
+from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.variant_contract import (
+    VariantLoweringResult,
+    VariantNewPayload,
+    VariantTypePayload,
+)
+from cyc.mir.variant_host import VariantLoweringHost
 
 
-class _VariantLoweringVariantConstructor01:
+class VariantTypeObjectConstructorLoweringMixin:
     """封装 variant_constructor 相关的 MIR tag dispatch。"""
 
-    def _lower_variant_type_object_constructor_call(self, expr: HirCall):
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
+    def _lower_variant_type_object_constructor_call(
+        self: VariantLoweringHost,
+        expr: HirCall,
+    ) -> VariantLoweringResult | None:
         cases = expr.runtime_dispatch.variant_type_object_constructor_cases
         if not cases:
             return None
@@ -53,7 +64,10 @@ class _VariantLoweringVariantConstructor01:
                 dest=tag_var,
                 lhs=MirOperand(kind="var", value=type_object_value),
                 rhs=MirOperand(
-                    kind="const", value={"variant_type": expr.callee.resolved_type}
+                    kind="const",
+                    value=VariantTypePayload(
+                        variant_type=expr.callee.resolved_type,
+                    ),
                 ),
             )
         )
@@ -102,11 +116,11 @@ class _VariantLoweringVariantConstructor01:
                     lhs=MirOperand(kind="var", value=struct_var),
                     rhs=MirOperand(
                         kind="const",
-                        value={
-                            "variant_type": result_type,
-                            "selected_index": case.result_index,
-                            "value_type": class_type,
-                        },
+                        value=VariantNewPayload(
+                            variant_type=result_type,
+                            selected_index=case.result_index,
+                            value_type=class_type,
+                        ),
                     ),
                 )
             )
@@ -140,7 +154,11 @@ class _VariantLoweringVariantConstructor01:
         return result_var, result_type
 
     def _emit_variant_type_object_constructor_dispatch(
-        self, tag_var: MirVar, cases, case_blocks, trap_block
+        self: VariantLoweringHost,
+        tag_var: MirVar,
+        cases: Sequence[HirTypeObjectConstructorCase],
+        case_blocks: Sequence[MirBasicBlock],
+        trap_block: MirBasicBlock,
     ) -> None:
         for idx, (case, case_block) in enumerate(zip(cases, case_blocks)):
             next_block = (

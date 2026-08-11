@@ -153,7 +153,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 skip_self=True,
                 error_type=self._type_error_cls,
             )
-        return getattr(cls, "_method_defs", {}).get(method_name)
+        return cls.method_definitions.get(method_name)
 
     def _check_call_kwargs(self, func: HirFunction, call: HirCall):
         if not call.kwargs:

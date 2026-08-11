@@ -1,8 +1,12 @@
 """HIR types node definitions。"""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from enum import Enum, auto
+
 from cyc.hir.metadata import HirProvenance
+from cyc.hir.scope_contract import SemanticScopeView
 
 __all__: list[str] = [
     "HirNode",
@@ -55,8 +59,14 @@ class PrimitiveKind(Enum):
 class HirType(HirNode):
     """Base for all type nodes."""
 
-    scope: object | None = field(
+    scope: SemanticScopeView[HirNode, HirNode] | None = field(
         default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    class_field_types: dict[str, HirType] = field(
+        default_factory=dict,
         init=False,
         repr=False,
         compare=False,

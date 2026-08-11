@@ -354,7 +354,7 @@ class VariantTypeSupportMixin:
                     ),
                 )
                 if method_overloads is None:
-                    method = getattr(cls, "_method_defs", {}).get(expr.callee.name)
+                    method = cls.method_definitions.get(expr.callee.name)
                     if (
                         method is None
                         or not decorators_mark_staticmethod(

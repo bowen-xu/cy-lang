@@ -3860,7 +3860,7 @@ class MirEHModelTests(unittest.TestCase):
                 HirParam("f", type_annotation=callable_type),
             ],
         )
-        method._owner_class_name = "Box"
+        method.symbol_identity.owner_name = "Box"
         callback = HirNameRef("callback")
         call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
         receiver = MirVar("%receiver", type=HirUnresolvedType(name="Box"))
@@ -4056,7 +4056,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
-        call._type_object_static_requirement = requirement
+        call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
             _current_func = MirFunction(
@@ -4112,7 +4112,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
-        call._type_object_static_requirement = requirement
+        call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
             _current_func = MirFunction(
@@ -4189,7 +4189,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
-        call._type_object_static_requirement = requirement
+        call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
             _current_func = MirFunction(
@@ -4292,7 +4292,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
-        call._type_object_static_requirement = requirement
+        call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
             _current_func = MirFunction(
@@ -4356,7 +4356,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
-        call._type_object_static_requirement = requirement
+        call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
             _current_func = MirFunction(
@@ -4397,7 +4397,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
-        call._type_object_static_requirement = requirement
+        call.runtime_dispatch.type_object_static_requirement = requirement
         current_func = MirFunction(
             name="caller",
             exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,

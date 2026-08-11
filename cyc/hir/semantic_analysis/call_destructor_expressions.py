@@ -1,10 +1,10 @@
-"""Call inference 的 destructor_boundary 职责分片 4。"""
+"""析构函数表达式的受限异常边界扫描。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.hir.semantic_analysis.call_expressions import (
+from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirAttr,
     HirBinOp,
@@ -12,6 +12,7 @@ from cyc.hir.semantic_analysis.call_expressions import (
     HirCrefExpr,
     HirCrefLoadExpr,
     HirDictLiteral,
+    HirExpression,
     HirFunction,
     HirGenericClassConsExpr,
     HirHasattr,
@@ -33,14 +34,20 @@ from cyc.hir.semantic_analysis.call_expressions import (
     HirUnsafeCastExpr,
     HirVariantConsExpr,
 )
+from cyc.hir.semantic_analysis.call_expression_host import (
+    CallExpressionInferenceMixinBase,
+)
+
+__all__: list[str] = ["CallDestructorExpressionMixin"]
 
 
-class _CallExpressionInferenceDestructorBoundary04:
-    """封装 destructor_boundary 相关的 HIR 调用语义。"""
+class CallDestructorExpressionMixin(CallExpressionInferenceMixinBase):
+    """递归扫描析构函数表达式中的受限异常边界。"""
 
+    @override
     def _destructor_expr_uses_restricted_exception_boundary(
         self,
-        expr,
+        expr: HirExpression | None,
         visiting: set[int],
         local_receivers: set[str] | None = None,
         self_ref_receivers: set[str] | None = None,
@@ -71,8 +78,10 @@ class _CallExpressionInferenceDestructorBoundary04:
                 for arg in expr.kw_unpack_args
             ):
                 return True
-            ctor = getattr(expr, "resolved_ctor", None)
+            ctor = expr.resolved_ctor
             if ctor is not None:
+                if not isinstance(ctor, HirFunction):
+                    raise TypeError("resolved constructor must be a function")
                 target_class = self._destructor_constructor_expr_class(expr)
                 if (
                     target_class is None
@@ -113,7 +122,7 @@ class _CallExpressionInferenceDestructorBoundary04:
                         set(),
                     )
             if (
-                getattr(expr, "_type_object_constructor_class", None) is not None
+                expr.type_object_constructor_class is not None
                 or expr.runtime_dispatch.interface_type_object_constructor_cases
                 or expr.runtime_dispatch.variant_type_object_constructor_cases
             ):
@@ -143,10 +152,8 @@ class _CallExpressionInferenceDestructorBoundary04:
                 )
             if not isinstance(expr.callee, HirNameRef):
                 return True
-            target = getattr(expr, "resolved_func", None)
-            if target is None and isinstance(
-                getattr(expr.callee, "resolved_def", None), HirFunction
-            ):
+            target = expr.resolved_func
+            if target is None and isinstance(expr.callee.resolved_def, HirFunction):
                 target = expr.callee.resolved_def
             if not isinstance(target, HirFunction):
                 return True
@@ -251,9 +258,16 @@ class _CallExpressionInferenceDestructorBoundary04:
                 )
                 for key, value in expr.entries
             )
-        if isinstance(expr, (HirRefExpr, HirCrefExpr, HirCrefLoadExpr)):
+        if isinstance(expr, (HirRefExpr, HirCrefExpr)):
             return self._destructor_expr_uses_restricted_exception_boundary(
-                getattr(expr, "target", None) or getattr(expr, "source", None),
+                expr.target,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            )
+        if isinstance(expr, HirCrefLoadExpr):
+            return self._destructor_expr_uses_restricted_exception_boundary(
+                expr.source,
                 visiting,
                 local_receivers,
                 self_ref_receivers,

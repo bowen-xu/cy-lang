@@ -78,7 +78,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 )
             return struct_var, None
 
-        if getattr(expr, "_type_object_zero_call", False):
+        if expr.is_type_object_zero_call:
             return self._zero_value(self._current_func, expr.resolved_type), expr.resolved_type
     
         callee_name = "unknown"
@@ -279,7 +279,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         return []
 
     def _lower_call_unpack_temps(self, expr: HirCall) -> None:
-        for temp in getattr(expr, "_unpack_temps", []) or []:
+        for temp in expr.unpack_temporaries:
             self._lower_var_decl(temp)
 
     def _lower_explicit_deref_call(self, expr: HirCall):

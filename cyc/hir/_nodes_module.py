@@ -1,5 +1,7 @@
 """HIR module_scope node definitions。"""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -101,7 +103,7 @@ class HirImport(HirNode):
 class HirResolvedImport:
     """One resolved import binding in a module's source order."""
     local_name: str
-    imported_module: Any
+    imported_module: HirModule
     source_name: str
     mode: str = "replace"
 

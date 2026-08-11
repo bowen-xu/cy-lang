@@ -2,52 +2,35 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import (
-    HirCall,
-    HirDictType,
-    HirFuncType,
-    HirFunction,
-    HirClass,
-    HirListType,
-    HirLiteral,
-    HirNameRef,
-    HirPrimitiveType,
-    HirRefType,
-    HirSetType,
-    HirTupleType,
-    HirType,
-    HirTypeObjectType,
-    HirUnresolvedType,
-    PrimitiveKind,
-)
-
-from cyc.hir.decorators import decorators_mark_staticmethod
-
-from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
-
 from cyc.mir.exception_context import ExceptionAbiContextMixin
-
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
-
-from ._variant_lowering_type_object_constructor_01 import _VariantLoweringTypeObjectConstructor01
-from ._variant_lowering_type_object_constructor_02 import _VariantLoweringTypeObjectConstructor02
-from ._variant_lowering_variant_constructor_01 import _VariantLoweringVariantConstructor01
-from ._variant_lowering_variant_method_01 import _VariantLoweringVariantMethod01
-from ._variant_lowering_static_method_01 import _VariantLoweringStaticMethod01
-from ._variant_lowering_static_method_02 import _VariantLoweringStaticMethod02
-from ._variant_lowering_member_dispatch_01 import _VariantLoweringMemberDispatch01
+from cyc.mir.interface_type_object_constructors import (
+    InterfaceTypeObjectConstructorLoweringMixin,
+)
+from cyc.mir.type_object_constructor_dispatch import (
+    TypeObjectConstructorDispatchLoweringMixin,
+)
+from cyc.mir.type_object_static_calls import TypeObjectStaticCallLoweringMixin
+from cyc.mir.type_object_static_dispatch import TypeObjectStaticDispatchLoweringMixin
+from cyc.mir.variant_member_calls import VariantMemberCallLoweringMixin
+from cyc.mir.variant_method_calls import VariantMethodCallLoweringMixin
+from cyc.mir.variant_type_object_constructors import (
+    VariantTypeObjectConstructorLoweringMixin,
+)
 
 __all__: list[str] = ["VariantLoweringMixin"]
 
 
 class VariantLoweringMixin(
-    _VariantLoweringTypeObjectConstructor01,
-    _VariantLoweringTypeObjectConstructor02,
-    _VariantLoweringVariantConstructor01,
-    _VariantLoweringVariantMethod01,
-    _VariantLoweringStaticMethod01,
-    _VariantLoweringStaticMethod02,
-    _VariantLoweringMemberDispatch01,
+    InterfaceTypeObjectConstructorLoweringMixin,
+    TypeObjectConstructorDispatchLoweringMixin,
+    VariantTypeObjectConstructorLoweringMixin,
+    VariantMethodCallLoweringMixin,
+    TypeObjectStaticCallLoweringMixin,
+    TypeObjectStaticDispatchLoweringMixin,
+    VariantMemberCallLoweringMixin,
     ExceptionAbiContextMixin,
 ):
     """组合 type-object、variant constructor、method 与 member dispatch。"""
+
+    _module_name: str | None = None
+    _externalize_imported_dependencies: bool = False

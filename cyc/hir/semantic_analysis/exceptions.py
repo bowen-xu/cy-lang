@@ -31,8 +31,10 @@ class ExceptionInferenceMixin:
             if not getattr(self, "_except_depth", 0):
                 raise self._type_error_cls("bare raise is only valid inside except")
             return
-        prev_allow_builtin_exception_ctor = getattr(self, "_allow_builtin_exception_constructor_call", False)
-        prev_allow_destructor_exception_ctor = getattr(self, "_allow_destructor_exception_constructor_call", False)
+        prev_allow_builtin_exception_ctor = self._allow_builtin_exception_constructor_call
+        prev_allow_destructor_exception_ctor = (
+            self._allow_destructor_exception_constructor_call
+        )
         self._allow_builtin_exception_constructor_call = True
         self._allow_destructor_exception_constructor_call = self._current_function_is_destructor()
         try:
@@ -75,7 +77,7 @@ class ExceptionInferenceMixin:
             return False
         if not self._is_exception_class(expr.callee.resolved_def):
             raise self._type_error_cls(f"cannot raise {expr.callee.name}: exception classes must inherit BaseException")
-        return getattr(expr, "resolved_ctor", None) is not None or (not expr.args and not expr.kwargs)
+        return expr.resolved_ctor is not None or (not expr.args and not expr.kwargs)
 
     def _is_user_exception_name(self, expr) -> bool:
         if not isinstance(expr, HirNameRef) or not isinstance(getattr(expr, "resolved_def", None), HirClass):

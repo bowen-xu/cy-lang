@@ -283,7 +283,7 @@ class _FunctionLoweringDeclarationLowering02:
         return origin_module is not None and origin_module != getattr(self, "_module_name", None)
 
     def _class_fields_support_zero_cost_fast_path(self, cls: HirClass) -> bool:
-        fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
+        fields = cls.field_types or cls.direct_field_types
         return all(self._class_field_supports_zero_cost_fast_path(field_type) for field_type in fields.values())
 
     def _class_field_supports_zero_cost_fast_path(self, typ: HirType | None) -> bool:

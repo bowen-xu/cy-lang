@@ -109,7 +109,7 @@ class _FunctionLoweringZeroCostSupport04:
                 not self._is_generic_class_template(decl)
                 and self._class_value_storage_supports_zero_cost_fast_path(decl)
             ):
-                fields = getattr(decl, "_field_types", {}) or getattr(decl, "_direct_field_types", {}) or {}
+                fields = decl.field_types or decl.direct_field_types
                 clean_storage_fields = {
                     name: storage_abi
                     for name, field_type in fields.items()
@@ -242,7 +242,7 @@ class _FunctionLoweringZeroCostSupport04:
         canonical_field_type = self._canonical_type(field_type)
         matches = []
         for cls in getattr(self, "_classes", {}).values():
-            fields = getattr(cls, "_field_types", {}) or getattr(cls, "_direct_field_types", {}) or {}
+            fields = cls.field_types or cls.direct_field_types
             if field_name not in fields:
                 continue
             if not semantic_types_equal(

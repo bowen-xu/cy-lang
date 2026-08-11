@@ -119,6 +119,12 @@ class HirVarDecl(HirStatement, HirExpression):
         repr=False,
         compare=False,
     )
+    is_synthetic_call_unpack_temp: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"VarDecl({self.name})"

@@ -242,7 +242,7 @@ class _ExceptionLoweringPayloadBorrowSafety01:
                         visiting=visiting,
                     ):
                         return True
-                for unpack_temp in getattr(node, "_unpack_temps", []) or []:
+                for unpack_temp in node.unpack_temporaries:
                     if self._expr_yields_payload_ref_alias(
                         getattr(unpack_temp, "initializer", None),
                         ref_alias_names,

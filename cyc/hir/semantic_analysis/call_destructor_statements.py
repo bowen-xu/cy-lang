@@ -1,35 +1,45 @@
-"""Call inference 的 destructor_boundary 职责分片 2。"""
+"""析构函数语句级异常边界扫描。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.hir.semantic_analysis.call_expressions import (
+from cyc.hir.nodes import (
     HirAssign,
     HirBreak,
     HirContinue,
+    HirExpression,
     HirExprStmt,
     HirFor,
     HirGlobal,
     HirIf,
     HirListLiteral,
     HirMatch,
+    HirMatchCase,
     HirNameRef,
     HirNonlocal,
     HirPass,
     HirRaise,
     HirReturn,
+    HirStatement,
     HirTupleLiteral,
     HirVarDecl,
     HirWhile,
 )
+from cyc.hir.semantic_analysis.call_expression_host import (
+    CallExpressionInferenceMixinBase,
+)
 
-class _CallExpressionInferenceDestructorBoundary02:
-    """封装 destructor_boundary 相关的 HIR 调用语义。"""
+__all__: list[str] = ["CallDestructorStatementMixin"]
 
+
+class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
+    """扫描析构函数语句并维护接收者证明。"""
+
+    @override
     def _destructor_stmt_uses_restricted_exception_boundary(
         self,
-        stmt,
+        stmt: HirStatement,
         visiting: set[int],
         local_receivers: set[str],
         self_ref_receivers: set[str],
@@ -42,11 +52,14 @@ class _CallExpressionInferenceDestructorBoundary02:
                 self_ref_receivers,
             )
         if isinstance(stmt, HirVarDecl):
-            if stmt.initializer is not None and self._destructor_expr_uses_restricted_exception_boundary(
-                stmt.initializer,
-                visiting,
-                local_receivers,
-                self_ref_receivers,
+            if (
+                stmt.initializer is not None
+                and self._destructor_expr_uses_restricted_exception_boundary(
+                    stmt.initializer,
+                    visiting,
+                    local_receivers,
+                    self_ref_receivers,
+                )
             ):
                 return True
             self._destructor_update_scanned_local_constructor_receiver(
@@ -61,19 +74,16 @@ class _CallExpressionInferenceDestructorBoundary02:
             )
             return False
         if isinstance(stmt, HirAssign):
-            if (
-                self._destructor_expr_uses_restricted_exception_boundary(
-                    stmt.target,
-                    visiting,
-                    local_receivers,
-                    self_ref_receivers,
-                )
-                or self._destructor_expr_uses_restricted_exception_boundary(
-                    stmt.value,
-                    visiting,
-                    local_receivers,
-                    self_ref_receivers,
-                )
+            if self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.target,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
+            ) or self._destructor_expr_uses_restricted_exception_boundary(
+                stmt.value,
+                visiting,
+                local_receivers,
+                self_ref_receivers,
             ):
                 return True
             if isinstance(stmt.target, HirNameRef):
@@ -89,11 +99,14 @@ class _CallExpressionInferenceDestructorBoundary02:
                 )
             return False
         if isinstance(stmt, HirReturn):
-            return stmt.value is not None and self._destructor_expr_uses_restricted_exception_boundary(
-                stmt.value,
-                visiting,
-                local_receivers,
-                self_ref_receivers,
+            return (
+                stmt.value is not None
+                and self._destructor_expr_uses_restricted_exception_boundary(
+                    stmt.value,
+                    visiting,
+                    local_receivers,
+                    self_ref_receivers,
+                )
             )
         if isinstance(stmt, HirExprStmt):
             return self._destructor_expr_uses_restricted_exception_boundary(
@@ -120,23 +133,22 @@ class _CallExpressionInferenceDestructorBoundary02:
                 return True
             for cond, body in stmt.elif_clauses:
                 assigned_names.update(self._destructor_assigned_names_in_body(body))
-                if (
-                    self._destructor_expr_uses_restricted_exception_boundary(
-                        cond,
-                        visiting,
-                        local_receivers,
-                        self_ref_receivers,
-                    )
-                    or self._destructor_body_uses_restricted_exception_boundary(
-                        body,
-                        visiting,
-                        local_receivers,
-                        self_ref_receivers,
-                    )
+                if self._destructor_expr_uses_restricted_exception_boundary(
+                    cond,
+                    visiting,
+                    local_receivers,
+                    self_ref_receivers,
+                ) or self._destructor_body_uses_restricted_exception_boundary(
+                    body,
+                    visiting,
+                    local_receivers,
+                    self_ref_receivers,
                 ):
                     return True
             if stmt.else_body:
-                assigned_names.update(self._destructor_assigned_names_in_body(stmt.else_body))
+                assigned_names.update(
+                    self._destructor_assigned_names_in_body(stmt.else_body)
+                )
                 if self._destructor_body_uses_restricted_exception_boundary(
                     stmt.else_body,
                     visiting,
@@ -144,7 +156,9 @@ class _CallExpressionInferenceDestructorBoundary02:
                     self_ref_receivers,
                 ):
                     return True
-            self._destructor_invalidate_receiver_proofs(assigned_names, local_receivers, self_ref_receivers)
+            self._destructor_invalidate_receiver_proofs(
+                assigned_names, local_receivers, self_ref_receivers
+            )
             return False
         if isinstance(stmt, HirWhile):
             if self._destructor_expr_uses_restricted_exception_boundary(
@@ -183,10 +197,16 @@ class _CallExpressionInferenceDestructorBoundary02:
                 body_local_receivers,
                 body_self_ref_receivers,
             )
-            prev_flow_local_receivers = set(getattr(self, "_destructor_local_constructor_receivers", set()))
-            prev_flow_self_ref_receivers = set(getattr(self, "_destructor_self_ref_receivers", set()))
-            self._destructor_local_constructor_receivers = prev_flow_local_receivers - for_target_names
-            self._destructor_self_ref_receivers = prev_flow_self_ref_receivers - for_target_names
+            prev_flow_local_receivers = set(
+                self._destructor_local_constructor_receivers
+            )
+            prev_flow_self_ref_receivers = set(self._destructor_self_ref_receivers)
+            self._destructor_local_constructor_receivers: set[str] = (
+                prev_flow_local_receivers - for_target_names
+            )
+            self._destructor_self_ref_receivers: set[str] = (
+                prev_flow_self_ref_receivers - for_target_names
+            )
             try:
                 if self._destructor_body_uses_restricted_exception_boundary(
                     stmt.body,
@@ -199,7 +219,9 @@ class _CallExpressionInferenceDestructorBoundary02:
                 self._destructor_local_constructor_receivers = prev_flow_local_receivers
                 self._destructor_self_ref_receivers = prev_flow_self_ref_receivers
             assigned_names = self._destructor_assigned_names_in_body(stmt.body)
-            self._destructor_invalidate_receiver_proofs(assigned_names, local_receivers, self_ref_receivers)
+            self._destructor_invalidate_receiver_proofs(
+                assigned_names, local_receivers, self_ref_receivers
+            )
             return False
         if isinstance(stmt, HirMatch):
             if self._destructor_expr_uses_restricted_exception_boundary(
@@ -220,12 +242,17 @@ class _CallExpressionInferenceDestructorBoundary02:
                     case_local_receivers,
                     case_self_ref_receivers,
                 )
-                assigned_names.update(self._destructor_assigned_names_in_body(case.body))
-                if case.guard is not None and self._destructor_expr_uses_restricted_exception_boundary(
-                    case.guard,
-                    visiting,
-                    case_local_receivers,
-                    case_self_ref_receivers,
+                assigned_names.update(
+                    self._destructor_assigned_names_in_body(case.body)
+                )
+                if (
+                    case.guard is not None
+                    and self._destructor_expr_uses_restricted_exception_boundary(
+                        case.guard,
+                        visiting,
+                        case_local_receivers,
+                        case_self_ref_receivers,
+                    )
                 ):
                     return True
                 if self._destructor_body_uses_restricted_exception_boundary(
@@ -235,11 +262,14 @@ class _CallExpressionInferenceDestructorBoundary02:
                     case_self_ref_receivers,
                 ):
                     return True
-            self._destructor_invalidate_receiver_proofs(assigned_names, local_receivers, self_ref_receivers)
+            self._destructor_invalidate_receiver_proofs(
+                assigned_names, local_receivers, self_ref_receivers
+            )
             return False
-        if isinstance(stmt, (HirBreak, HirContinue, HirPass, HirNonlocal, HirGlobal)):
-            return False
-        return True
+        return not isinstance(
+            stmt,
+            (HirBreak, HirContinue, HirPass, HirNonlocal, HirGlobal),
+        )
 
     def _destructor_invalidate_receiver_proofs(
         self,
@@ -252,13 +282,16 @@ class _CallExpressionInferenceDestructorBoundary02:
         local_receivers.difference_update(names)
         self_ref_receivers.difference_update(names)
 
-    def _destructor_assigned_names_in_body(self, body) -> set[str]:
+    def _destructor_assigned_names_in_body(
+        self,
+        body: list[HirStatement] | None,
+    ) -> set[str]:
         names: set[str] = set()
         for stmt in body or []:
             names.update(self._destructor_assigned_names_in_stmt(stmt))
         return names
 
-    def _destructor_assigned_names_in_stmt(self, stmt) -> set[str]:
+    def _destructor_assigned_names_in_stmt(self, stmt: HirStatement) -> set[str]:
         if isinstance(stmt, HirVarDecl):
             return {stmt.name}
         if isinstance(stmt, HirAssign):
@@ -282,23 +315,29 @@ class _CallExpressionInferenceDestructorBoundary02:
             return names
         return set()
 
-    def _destructor_bound_names_in_match_case(self, case) -> set[str]:
+    def _destructor_bound_names_in_match_case(
+        self,
+        case: HirMatchCase,
+    ) -> set[str]:
         names: set[str] = set()
-        bind_name = getattr(case, "bind_name", None)
+        bind_name = case.bind_name
         if bind_name:
             names.add(bind_name)
-        for element in getattr(case, "pattern_elements", []) or []:
+        for element in case.pattern_elements:
             names.update(self._destructor_bound_names_in_match_case(element))
-        for field in getattr(case, "pattern_fields", []) or []:
+        for field in case.pattern_fields:
             names.update(self._destructor_bound_names_in_match_case(field))
         return names
 
     def _destructor_assigned_names_in_for_target(self, stmt: HirFor) -> set[str]:
-        names = set(getattr(stmt, "targets", []) or [])
-        names.update(self._destructor_assigned_names_in_target(getattr(stmt, "target", None)))
+        names = set(stmt.targets)
+        names.update(self._destructor_assigned_names_in_target(stmt.target))
         return names
 
-    def _destructor_assigned_names_in_target(self, target) -> set[str]:
+    def _destructor_assigned_names_in_target(
+        self,
+        target: HirExpression | str | None,
+    ) -> set[str]:
         if isinstance(target, str):
             return {target}
         if isinstance(target, HirNameRef):

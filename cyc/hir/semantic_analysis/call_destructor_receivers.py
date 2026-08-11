@@ -1,10 +1,11 @@
-"""Call inference 的 destructor_boundary 职责分片 5。"""
+"""析构函数接收者证明与 cleanup 风险分析。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.hir.semantic_analysis.call_expressions import (
+from cyc.hir.decorators import decorators_mark_staticmethod
+from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
     HirBreak,
@@ -13,8 +14,8 @@ from cyc.hir.semantic_analysis.call_expressions import (
     HirContinue,
     HirCrefExpr,
     HirCrefLoadExpr,
-    HirExprStmt,
     HirExpression,
+    HirExprStmt,
     HirFor,
     HirFunction,
     HirGlobal,
@@ -27,20 +28,30 @@ from cyc.hir.semantic_analysis.call_expressions import (
     HirRaise,
     HirRefExpr,
     HirReturn,
+    HirStatement,
+    HirType,
     HirUnresolvedType,
     HirVarDecl,
     HirWhile,
     PrimitiveKind,
-    decorators_mark_staticmethod,
+)
+from cyc.hir.semantic_analysis.call_expression_host import (
+    CallExpressionInferenceMixinBase,
 )
 
-class _CallExpressionInferenceDestructorBoundary05:
-    """封装 destructor_boundary 相关的 HIR 调用语义。"""
+__all__: list[str] = ["CallDestructorReceiverMixin"]
 
-    def _destructor_call_uses_self_receiver(self, expr: HirCall, target: HirFunction | None) -> bool:
+
+class CallDestructorReceiverMixin(CallExpressionInferenceMixinBase):
+    """维护析构函数接收者证明并分析 cleanup 风险。"""
+
+    @override
+    def _destructor_call_uses_self_receiver(
+        self, expr: HirCall, target: HirFunction | None
+    ) -> bool:
         if not self._current_function_is_destructor() or target is None:
             return False
-        if decorators_mark_staticmethod(getattr(target, "decorator_calls", [])):
+        if decorators_mark_staticmethod(target.decorator_calls):
             return False
         if not target.params or target.params[0].name != "self":
             return False
@@ -50,14 +61,16 @@ class _CallExpressionInferenceDestructorBoundary05:
         if isinstance(receiver, HirCrefLoadExpr):
             receiver = receiver.source
         return (
-            (isinstance(receiver, HirNameRef) and receiver.name == "self")
-            or self._destructor_receiver_is_self_ref_receiver(receiver)
-        )
+            isinstance(receiver, HirNameRef) and receiver.name == "self"
+        ) or self._destructor_receiver_is_self_ref_receiver(receiver)
 
-    def _destructor_call_uses_self_field_receiver(self, expr: HirCall, target: HirFunction | None) -> bool:
+    @override
+    def _destructor_call_uses_self_field_receiver(
+        self, expr: HirCall, target: HirFunction | None
+    ) -> bool:
         if not self._current_function_is_destructor() or target is None:
             return False
-        if decorators_mark_staticmethod(getattr(target, "decorator_calls", [])):
+        if decorators_mark_staticmethod(target.decorator_calls):
             return False
         if not target.params or target.params[0].name != "self":
             return False
@@ -68,10 +81,13 @@ class _CallExpressionInferenceDestructorBoundary05:
             receiver = receiver.source
         return self._destructor_receiver_is_self_field_chain(receiver)
 
-    def _destructor_call_uses_local_constructor_receiver(self, expr: HirCall, target: HirFunction | None) -> bool:
+    @override
+    def _destructor_call_uses_local_constructor_receiver(
+        self, expr: HirCall, target: HirFunction | None
+    ) -> bool:
         if not self._current_function_is_destructor() or target is None:
             return False
-        if decorators_mark_staticmethod(getattr(target, "decorator_calls", [])):
+        if decorators_mark_staticmethod(target.decorator_calls):
             return False
         if not target.params or target.params[0].name != "self":
             return False
@@ -82,7 +98,11 @@ class _CallExpressionInferenceDestructorBoundary05:
             receiver = receiver.source
         return self._destructor_receiver_is_local_constructor_chain(receiver)
 
-    def _destructor_receiver_is_self_field_chain(self, expr) -> bool:
+    @override
+    def _destructor_receiver_is_self_field_chain(
+        self,
+        expr: HirExpression | None,
+    ) -> bool:
         saw_field = False
         current = expr
         while isinstance(current, HirAttr):
@@ -90,33 +110,51 @@ class _CallExpressionInferenceDestructorBoundary05:
             current = current.obj
         return saw_field and isinstance(current, HirNameRef) and current.name == "self"
 
-    def _destructor_receiver_is_local_constructor_chain(self, expr) -> bool:
+    @override
+    def _destructor_receiver_is_local_constructor_chain(
+        self,
+        expr: HirExpression | None,
+    ) -> bool:
         current = expr
         while isinstance(current, HirAttr):
             current = current.obj
         return (
             isinstance(current, HirNameRef)
-            and current.name in getattr(self, "_destructor_local_constructor_receivers", set())
+            and current.name in self._destructor_local_constructor_receivers
         )
 
-    def _destructor_receiver_is_self_ref_receiver(self, expr) -> bool:
+    @override
+    def _destructor_receiver_is_self_ref_receiver(
+        self,
+        expr: HirExpression | None,
+    ) -> bool:
         return (
             isinstance(expr, HirNameRef)
-            and expr.name in getattr(self, "_destructor_self_ref_receivers", set())
+            and expr.name in self._destructor_self_ref_receivers
         )
 
-    def _destructor_receiver_is_scanned_local_constructor_chain(self, expr, local_receivers: set[str]) -> bool:
+    @override
+    def _destructor_receiver_is_scanned_local_constructor_chain(
+        self,
+        expr: HirExpression | None,
+        local_receivers: set[str],
+    ) -> bool:
         current = expr
         while isinstance(current, HirAttr):
             current = current.obj
         return isinstance(current, HirNameRef) and current.name in local_receivers
 
-    def _destructor_receiver_is_scanned_self_ref_receiver(self, expr, self_ref_receivers: set[str]) -> bool:
+    @override
+    def _destructor_receiver_is_scanned_self_ref_receiver(
+        self,
+        expr: HirExpression | None,
+        self_ref_receivers: set[str],
+    ) -> bool:
         return isinstance(expr, HirNameRef) and expr.name in self_ref_receivers
 
     def _destructor_expr_is_safe_local_constructor_field_receiver(
         self,
-        expr,
+        expr: HirExpression | None,
         local_receivers: set[str],
     ) -> bool:
         current = expr
@@ -128,12 +166,17 @@ class _CallExpressionInferenceDestructorBoundary05:
             return False
         if not isinstance(current, HirNameRef) or current.name not in local_receivers:
             return False
-        typ = self._resolve_type(getattr(expr, "resolved_type", None))
+        if expr is None:
+            return False
+        typ = self._resolve_type(expr.resolved_type)
         if not isinstance(typ, HirUnresolvedType):
             return False
         cls = self._classes.get(typ.name)
-        return cls is not None and not self._destructor_class_has_cleanup_risk(cls, set())
+        return cls is not None and not self._destructor_class_has_cleanup_risk(
+            cls, set()
+        )
 
+    @override
     def _destructor_update_scanned_local_constructor_receiver(
         self,
         name: str,
@@ -141,16 +184,17 @@ class _CallExpressionInferenceDestructorBoundary05:
         local_receivers: set[str],
     ) -> None:
         local_receivers.discard(name)
-        if isinstance(initializer, HirNameRef):
-            if initializer.name in local_receivers:
-                local_receivers.add(name)
-                return
-        if self._destructor_expr_is_safe_local_constructor_field_receiver(initializer, local_receivers):
+        if isinstance(initializer, HirNameRef) and initializer.name in local_receivers:
+            local_receivers.add(name)
+            return
+        if self._destructor_expr_is_safe_local_constructor_field_receiver(
+            initializer, local_receivers
+        ):
             local_receivers.add(name)
             return
         if not isinstance(initializer, HirCall):
             return
-        ctor = getattr(initializer, "resolved_ctor", None)
+        ctor = initializer.resolved_ctor
         target_class = self._destructor_constructor_expr_class(initializer)
         if target_class is None:
             return
@@ -163,6 +207,8 @@ class _CallExpressionInferenceDestructorBoundary05:
             ):
                 local_receivers.add(name)
             return
+        if not isinstance(ctor, HirFunction):
+            raise TypeError("resolved constructor must be a function")
         if self._destructor_constructor_call_is_static_no_unwind(
             target_class,
             ctor,
@@ -170,6 +216,7 @@ class _CallExpressionInferenceDestructorBoundary05:
         ):
             local_receivers.add(name)
 
+    @override
     def _destructor_update_scanned_self_ref_receiver(
         self,
         name: str,
@@ -177,7 +224,10 @@ class _CallExpressionInferenceDestructorBoundary05:
         self_ref_receivers: set[str],
     ) -> None:
         self_ref_receivers.discard(name)
-        if isinstance(initializer, HirNameRef) and initializer.name in self_ref_receivers:
+        if (
+            isinstance(initializer, HirNameRef)
+            and initializer.name in self_ref_receivers
+        ):
             self_ref_receivers.add(name)
             return
         if (
@@ -187,26 +237,28 @@ class _CallExpressionInferenceDestructorBoundary05:
         ):
             self_ref_receivers.add(name)
 
+    @override
     def _destructor_staticmethod_call_target(self, expr: HirCall) -> HirFunction | None:
         if not expr.runtime_dispatch.class_static_method_call:
             return None
-        target = getattr(expr, "resolved_func", None)
+        target = expr.resolved_func
         if not isinstance(target, HirFunction):
             return None
-        if not decorators_mark_staticmethod(getattr(target, "decorator_calls", [])):
+        if not decorators_mark_staticmethod(target.decorator_calls):
             return None
         return target
 
+    @override
     def _destructor_instance_method_call_target(
         self,
         expr: HirCall,
         local_receivers: set[str] | None = None,
         self_ref_receivers: set[str] | None = None,
     ) -> tuple[HirFunction, bool, bool, bool] | None:
-        target = getattr(expr, "resolved_func", None)
+        target = expr.resolved_func
         if not isinstance(target, HirFunction):
             return None
-        if decorators_mark_staticmethod(getattr(target, "decorator_calls", [])):
+        if decorators_mark_staticmethod(target.decorator_calls):
             return None
         if not target.params or target.params[0].name != "self":
             return None
@@ -215,45 +267,61 @@ class _CallExpressionInferenceDestructorBoundary05:
         receiver = expr.runtime_dispatch.cref_method_receiver or expr.callee.obj
         if isinstance(receiver, HirCrefLoadExpr):
             receiver = receiver.source
-        if (
-            isinstance(receiver, HirNameRef)
-            and receiver.name == "self"
-        ):
+        if isinstance(receiver, HirNameRef) and receiver.name == "self":
             return target, True, False, False
         if self._destructor_receiver_is_self_ref_receiver(receiver):
             return target, True, False, False
-        if self_ref_receivers is not None and self._destructor_receiver_is_scanned_self_ref_receiver(
-            receiver,
-            self_ref_receivers,
+        if (
+            self_ref_receivers is not None
+            and self._destructor_receiver_is_scanned_self_ref_receiver(
+                receiver,
+                self_ref_receivers,
+            )
         ):
             return target, True, False, False
         if self._destructor_receiver_is_self_field_chain(receiver):
             return target, False, True, False
-        if local_receivers is not None and self._destructor_receiver_is_scanned_local_constructor_chain(receiver, local_receivers):
+        if (
+            local_receivers is not None
+            and self._destructor_receiver_is_scanned_local_constructor_chain(
+                receiver, local_receivers
+            )
+        ):
             return target, False, False, True
         return None
 
+    @override
     def _destructor_constructor_expr_class(self, expr: HirCall) -> HirClass | None:
-        if isinstance(expr.callee, HirNameRef) and isinstance(getattr(expr.callee, "resolved_def", None), HirClass):
+        if isinstance(expr.callee, HirNameRef) and isinstance(
+            expr.callee.resolved_def,
+            HirClass,
+        ):
             return expr.callee.resolved_def
         return None
 
-    def _destructor_class_has_cleanup_risk(self, cls: HirClass, visiting: set[int]) -> bool:
+    @override
+    def _destructor_class_has_cleanup_risk(
+        self, cls: HirClass, visiting: set[int]
+    ) -> bool:
         cls_id = id(cls)
         if cls_id in visiting:
             return True
-        if "__del__" in getattr(cls, "_method_defs", {}):
+        if "__del__" in cls.method_definitions:
             return True
         visiting.add(cls_id)
         try:
-            for field_type in getattr(cls, "_field_types", {}).values():
+            for field_type in cls.field_types.values():
                 if not self._destructor_type_is_trivial_cleanup(field_type, visiting):
                     return True
             return False
         finally:
             visiting.remove(cls_id)
 
-    def _destructor_type_is_trivial_cleanup(self, typ, visiting: set[int]) -> bool:
+    def _destructor_type_is_trivial_cleanup(
+        self,
+        typ: HirType,
+        visiting: set[int],
+    ) -> bool:
         typ = self._resolve_type(typ)
         if isinstance(typ, HirPrimitiveType):
             return typ.kind != PrimitiveKind.STR
@@ -261,9 +329,13 @@ class _CallExpressionInferenceDestructorBoundary05:
             if typ.name == "NoneType":
                 return True
             field_class = self._classes.get(typ.name)
-            return field_class is not None and not self._destructor_class_has_cleanup_risk(field_class, visiting)
+            return (
+                field_class is not None
+                and not self._destructor_class_has_cleanup_risk(field_class, visiting)
+            )
         return False
 
+    @override
     def _destructor_target_is_static_no_unwind(
         self,
         target: HirFunction,
@@ -274,36 +346,48 @@ class _CallExpressionInferenceDestructorBoundary05:
         target_id = id(target)
         if target_id in visiting:
             return False
-        public_name = getattr(target, "source_name", None) or getattr(target, "name", None)
-        if public_name == "__del__" or getattr(target, "name", None) == "main":
+        public_name = target.source_name
+        if public_name == "__del__" or target.name == "main":
             return True
         if public_name == "__init__" and not allow_constructor:
             return False
         if target.is_interface_abi or target.specialization.interface_slot is not None:
             return False
-        if getattr(target, "is_external", False) or getattr(target, "is_runtime", False):
-            return False
-        body = getattr(target, "body", None)
-        if body is None:
-            return False
+        body = target.body
         visiting.add(target_id)
         try:
             return not self._destructor_body_may_unwind(body, visiting)
         finally:
             visiting.remove(target_id)
 
-    def _destructor_body_may_unwind(self, body, visiting: set[int]) -> bool:
+    @override
+    def _destructor_body_may_unwind(
+        self,
+        body: list[HirStatement],
+        visiting: set[int],
+    ) -> bool:
         return any(self._destructor_stmt_may_unwind(stmt, visiting) for stmt in body)
 
-    def _destructor_stmt_may_unwind(self, stmt, visiting: set[int]) -> bool:
+    @override
+    def _destructor_stmt_may_unwind(
+        self,
+        stmt: HirStatement,
+        visiting: set[int],
+    ) -> bool:
         if isinstance(stmt, HirRaise):
             return True
         if isinstance(stmt, HirVarDecl):
-            return stmt.initializer is not None and self._destructor_expr_may_unwind(stmt.initializer, visiting)
+            return stmt.initializer is not None and self._destructor_expr_may_unwind(
+                stmt.initializer, visiting
+            )
         if isinstance(stmt, HirAssign):
-            return self._destructor_expr_may_unwind(stmt.target, visiting) or self._destructor_expr_may_unwind(stmt.value, visiting)
+            return self._destructor_expr_may_unwind(
+                stmt.target, visiting
+            ) or self._destructor_expr_may_unwind(stmt.value, visiting)
         if isinstance(stmt, HirReturn):
-            return stmt.value is not None and self._destructor_expr_may_unwind(stmt.value, visiting)
+            return stmt.value is not None and self._destructor_expr_may_unwind(
+                stmt.value, visiting
+            )
         if isinstance(stmt, HirExprStmt):
             return self._destructor_expr_may_unwind(stmt.expr, visiting)
         if isinstance(stmt, HirIf):
@@ -312,24 +396,35 @@ class _CallExpressionInferenceDestructorBoundary05:
             if self._destructor_body_may_unwind(stmt.then_body, visiting):
                 return True
             for cond, body in stmt.elif_clauses:
-                if self._destructor_expr_may_unwind(cond, visiting) or self._destructor_body_may_unwind(body, visiting):
+                if self._destructor_expr_may_unwind(
+                    cond, visiting
+                ) or self._destructor_body_may_unwind(body, visiting):
                     return True
-            return bool(stmt.else_body) and self._destructor_body_may_unwind(stmt.else_body, visiting)
+            return bool(stmt.else_body) and self._destructor_body_may_unwind(
+                stmt.else_body, visiting
+            )
         if isinstance(stmt, HirWhile):
-            return self._destructor_expr_may_unwind(stmt.cond, visiting) or self._destructor_body_may_unwind(stmt.body, visiting)
+            return self._destructor_expr_may_unwind(
+                stmt.cond, visiting
+            ) or self._destructor_body_may_unwind(stmt.body, visiting)
         if isinstance(stmt, HirFor):
-            return self._destructor_expr_may_unwind(stmt.iterable, visiting) or self._destructor_body_may_unwind(stmt.body, visiting)
+            return self._destructor_expr_may_unwind(
+                stmt.iterable, visiting
+            ) or self._destructor_body_may_unwind(stmt.body, visiting)
         if isinstance(stmt, HirMatch):
             if self._destructor_expr_may_unwind(stmt.subject, visiting):
                 return True
             for case in stmt.cases:
-                if case.guard is not None and self._destructor_expr_may_unwind(case.guard, visiting):
+                if case.guard is not None and self._destructor_expr_may_unwind(
+                    case.guard, visiting
+                ):
                     return True
                 if self._destructor_body_may_unwind(case.body, visiting):
                     return True
             return False
-        if isinstance(stmt, (HirBreak, HirContinue, HirPass, HirNonlocal, HirGlobal)):
-            return False
         # Manual del and try/finally require destructor-unwind policy; keep them outside
         # this no-unwind helper fast path.
-        return True
+        return not isinstance(
+            stmt,
+            (HirBreak, HirContinue, HirPass, HirNonlocal, HirGlobal),
+        )

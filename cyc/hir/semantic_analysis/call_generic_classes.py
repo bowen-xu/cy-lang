@@ -1,12 +1,11 @@
-"""Call inference 的 generic_class_resolution 职责分片 1。"""
+"""泛型类调用、实例化与类型替换。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+import copy
+from typing import override
 
-from cyc.hir.type_identity import semantic_type_key, semantic_type_spelling
-
-from cyc.hir.semantic_analysis.call_expressions import (
+from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
     HirAssociatedTypeRef,
     HirAttr,
@@ -18,23 +17,33 @@ from cyc.hir.semantic_analysis.call_expressions import (
     HirGenericClassType,
     HirGenericClassTypeObjectExpr,
     HirNameRef,
+    HirNode,
     HirScope,
     HirSubscript,
     HirType,
     HirTypeObjectType,
     HirUnresolvedType,
     HirVarDecl,
-    copy,
 )
+from cyc.hir.scope_contract import SemanticScopeView
+from cyc.hir.semantic_analysis.call_expression_host import (
+    CallExpressionInferenceMixinBase,
+)
+from cyc.hir.type_identity import semantic_type_key, semantic_type_spelling
 
-class _CallExpressionInferenceGenericClassResolution01:
-    """封装 generic_class_resolution 相关的 HIR 调用语义。"""
+__all__: list[str] = ["CallGenericClassResolutionMixin"]
+
+
+class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
+    """实例化泛型类并替换其 HIR 类型。"""
 
     def _infer_generic_class_cons_expr(self, expr: HirGenericClassConsExpr) -> None:
-        target = getattr(expr, "resolved_def", None)
+        target = expr.resolved_def
         if not isinstance(target, HirClass):
-            scope = getattr(expr, "scope", None)
-            index = self._generic_bracket_subscript_fallback_index(expr.class_name, expr.type_args, scope=scope)
+            scope = expr.scope
+            index = self._generic_bracket_subscript_fallback_index(
+                expr.class_name, expr.type_args, scope=scope
+            )
             obj = HirNameRef(name=expr.class_name, resolved_def=target)
             obj.scope = scope
             callee = HirSubscript(
@@ -70,18 +79,22 @@ class _CallExpressionInferenceGenericClassResolution01:
             kwargs=expr.kwargs,
             kw_unpack_args=expr.kw_unpack_args,
         )
-        call.scope = getattr(expr, "scope", None)
+        call.scope = expr.scope
         self._infer_constructor_call_expr(call, concrete)
         expr.resolved_call = call
         expr.args = call.args
         expr.kwargs = call.kwargs
         expr.resolved_type = call.resolved_type
 
-    def _infer_generic_class_type_object_expr(self, expr: HirGenericClassTypeObjectExpr) -> None:
-        target = getattr(expr, "resolved_def", None)
+    def _infer_generic_class_type_object_expr(
+        self, expr: HirGenericClassTypeObjectExpr
+    ) -> None:
+        target = expr.resolved_def
         if not isinstance(target, HirClass):
-            scope = getattr(expr, "scope", None)
-            index = self._generic_bracket_subscript_fallback_index(expr.class_name, expr.type_args, scope=scope)
+            scope = expr.scope
+            index = self._generic_bracket_subscript_fallback_index(
+                expr.class_name, expr.type_args, scope=scope
+            )
             obj = HirNameRef(name=expr.class_name, resolved_def=target)
             obj.scope = scope
             expr.subscript_fallback = HirSubscript(
@@ -97,21 +110,30 @@ class _CallExpressionInferenceGenericClassResolution01:
             target=target,
         )
         expr.resolved_class = concrete
-        expr.resolved_type = HirTypeObjectType(inner=HirUnresolvedType(name=concrete.name))
+        expr.resolved_type = HirTypeObjectType(
+            inner=HirUnresolvedType(name=concrete.name)
+        )
 
+    @override
     def _generic_bracket_subscript_fallback_index(
         self,
         class_name: str,
         type_args: list[HirType],
         *,
-        scope=None,
+        scope: SemanticScopeView[HirNode, HirNode] | None = None,
     ) -> HirExpression:
         if len(type_args) != 1:
-            raise self._type_error_cls(f"{class_name}[...] is not a generic class form or single-index subscript")
+            raise self._type_error_cls(
+                f"{class_name}[...] is not a generic class form or single-index subscript"
+            )
         index = type_args[0]
         if isinstance(index, HirAssociatedTypeRef):
-            index_scope = getattr(index, "scope", None) or scope
-            resolved = index_scope.lookup(index.protocol_name) if index_scope is not None else None
+            index_scope = index.scope or scope
+            resolved = (
+                index_scope.lookup(index.protocol_name)
+                if index_scope is not None
+                else None
+            )
             if not isinstance(resolved, HirClass):
                 obj = HirNameRef(name=index.protocol_name, resolved_def=resolved)
                 obj.scope = index_scope
@@ -120,23 +142,32 @@ class _CallExpressionInferenceGenericClassResolution01:
                 return attr
         if isinstance(index, HirUnresolvedType):
             resolved = None
-            index_scope = getattr(index, "scope", None) or scope
+            index_scope = index.scope or scope
             if index_scope is not None:
                 resolved = index_scope.lookup(index.name)
             name_ref = HirNameRef(name=index.name, resolved_def=resolved)
             name_ref.scope = index_scope
             return name_ref
         if isinstance(index, HirExpression):
-            if getattr(index, "scope", None) is None:
+            if index.scope is None:
                 index.scope = scope
             return index
-        raise self._type_error_cls(f"{class_name}[...] is not a generic class form or expression subscript")
+        raise self._type_error_cls(
+            f"{class_name}[...] is not a generic class form or expression subscript"
+        )
 
-    def _resolve_generic_class_type(self, typ: HirGenericClassType) -> HirUnresolvedType:
+    def _resolve_generic_class_type(
+        self, typ: HirGenericClassType
+    ) -> HirUnresolvedType:
         concrete = self._generic_class_instance_for_type(typ)
         return HirUnresolvedType(name=concrete.name)
 
-    def _generic_class_instance_for_type(self, typ: HirGenericClassType, target=None) -> HirClass:
+    @override
+    def _generic_class_instance_for_type(
+        self,
+        typ: HirGenericClassType,
+        target: HirClass | None = None,
+    ) -> HirClass:
         if target is None:
             target = self._classes.get(typ.name)
         if not isinstance(target, HirClass):
@@ -146,7 +177,8 @@ class _CallExpressionInferenceGenericClassResolution01:
         type_arg_values = self._complete_generic_class_type_args(target, typ.type_args)
         if len(type_arg_values) != len(target.generic_params):
             raise self._type_error_cls(
-                f"class {target.name} expects {len(target.generic_params)} type arguments, got {len(typ.type_args)}"
+                f"class {target.name} expects {len(target.generic_params)} type "
+                + f"arguments, got {len(typ.type_args)}"
             )
         type_args = {
             param.name: self._resolve_type(type_arg)
@@ -155,7 +187,9 @@ class _CallExpressionInferenceGenericClassResolution01:
         self._check_generic_class_type_args(target, type_args)
         return self._generic_class_instance(target, type_args)
 
-    def _complete_generic_class_type_args(self, target: HirClass, type_args: list[HirType]) -> list[HirType]:
+    def _complete_generic_class_type_args(
+        self, target: HirClass, type_args: list[HirType]
+    ) -> list[HirType]:
         if len(type_args) > len(target.generic_params):
             return list(type_args)
         completed = list(type_args)
@@ -163,7 +197,7 @@ class _CallExpressionInferenceGenericClassResolution01:
             param.name: self._resolve_type(type_arg)
             for param, type_arg in zip(target.generic_params, completed)
         }
-        for param in target.generic_params[len(completed):]:
+        for param in target.generic_params[len(completed) :]:
             if param.default is None:
                 break
             default = self._substitute_type_args(param.default, bindings)
@@ -171,9 +205,11 @@ class _CallExpressionInferenceGenericClassResolution01:
             bindings[param.name] = self._resolve_type(default)
         return completed
 
-    def _check_generic_class_type_args(self, target: HirClass, type_args: dict[str, HirType]) -> None:
+    def _check_generic_class_type_args(
+        self, target: HirClass, type_args: dict[str, HirType]
+    ) -> None:
         for param in target.generic_params:
-            constraint = getattr(param, "constraint", None)
+            constraint = param.constraint
             if constraint is None:
                 continue
             actual = type_args[param.name]
@@ -182,10 +218,13 @@ class _CallExpressionInferenceGenericClassResolution01:
                 self._check_assignable(constraint, actual)
             except self._type_error_cls as exc:
                 raise self._type_error_cls(
-                    f"class {target.name} type argument {param.name}={actual} does not satisfy constraint {constraint}"
+                    f"class {target.name} type argument {param.name}={actual} does "
+                    + f"not satisfy constraint {constraint}"
                 ) from exc
 
-    def _generic_class_instance(self, template: HirClass, type_args: dict[str, HirType]) -> HirClass:
+    def _generic_class_instance(
+        self, template: HirClass, type_args: dict[str, HirType]
+    ) -> HirClass:
         key = (
             template.name,
             tuple(
@@ -193,16 +232,18 @@ class _CallExpressionInferenceGenericClassResolution01:
                 for name, typ in sorted(type_args.items())
             ),
         )
-        instances = getattr(self, "_generic_class_instances", {})
+        instances = self._generic_class_instances
         if key in instances:
             return instances[key]
 
-        suffix = "_".join(self._generic_class_type_key(type_args[param.name]) for param in template.generic_params)
+        suffix = "_".join(
+            self._generic_class_type_key(type_args[param.name])
+            for param in template.generic_params
+        )
         concrete_name = f"{template.name}__{suffix}"
         existing = self._existing_generic_class_instance(concrete_name)
         if existing is not None:
             instances[key] = existing
-            self._generic_class_instances = instances
             self._infer_class(existing)
             return existing
 
@@ -210,22 +251,23 @@ class _CallExpressionInferenceGenericClassResolution01:
         concrete.name = concrete_name
         concrete.generic_params = []
         concrete.is_template = False
-        concrete._generic_class_instance = True
-        concrete._generic_class_template = template
+        concrete.is_generic_class_instance = True
+        concrete.generic_class_template = template
         self._substitute_generic_class_types(concrete, type_args)
         self._rebuild_generic_class_scope(concrete, template)
 
         instances[key] = concrete
-        self._generic_class_instances = instances
         self._classes[concrete.name] = concrete
-        if self._module is not None and not any(decl is concrete for decl in self._module.declarations):
+        if self._module is not None and not any(
+            decl is concrete for decl in self._module.declarations
+        ):
             self._module.declarations.append(concrete)
         self._infer_class(concrete)
         return concrete
 
     def _existing_generic_class_instance(self, name: str) -> HirClass | None:
         existing = self._classes.get(name)
-        if isinstance(existing, HirClass) and getattr(existing, "_generic_class_instance", False):
+        if isinstance(existing, HirClass) and existing.is_generic_class_instance:
             return existing
         if self._module is None:
             return None
@@ -233,20 +275,20 @@ class _CallExpressionInferenceGenericClassResolution01:
             if (
                 isinstance(decl, HirClass)
                 and decl.name == name
-                and getattr(decl, "_generic_class_instance", False)
+                and decl.is_generic_class_instance
             ):
                 self._classes[name] = decl
                 return decl
         return None
 
     def _rebuild_generic_class_scope(self, cls: HirClass, template: HirClass) -> None:
-        parent = getattr(getattr(template, "scope", None), "parent", None)
+        parent = template.scope.parent if template.scope is not None else None
         cls.scope = HirScope(parent=parent)
         for member in cls.members:
             if isinstance(member, HirFunction):
                 source_name = member.source_name or member.name
                 cls.scope.define(source_name, member)
-                cls.scope.add_definition(member)
+                _ = cls.scope.add_definition(member)
             elif isinstance(member, HirAssociatedTypeDecl):
                 cls.scope.define(member.name, member)
 
@@ -254,49 +296,74 @@ class _CallExpressionInferenceGenericClassResolution01:
         text = semantic_type_spelling(self._resolve_type(typ))
         return "".join(ch if ch.isalnum() else "_" for ch in text).strip("_") or "T"
 
-    def _substitute_generic_class_types(self, cls: HirClass, type_args: dict[str, HirType]) -> None:
-        cls.base_types = [self._substitute_type_args(base, type_args) for base in getattr(cls, "base_types", [])]
+    def _substitute_generic_class_types(
+        self, cls: HirClass, type_args: dict[str, HirType]
+    ) -> None:
+        cls.base_types = [
+            self._substitute_type_args(base, type_args) for base in cls.base_types
+        ]
         cls.base_type = cls.base_types[0] if cls.base_types else None
         self._substitute_generic_class_type_metadata(cls, type_args)
         for member in cls.members:
             self._substitute_generic_class_node(member, type_args)
 
-    def _substitute_generic_class_type_metadata(self, cls: HirClass, type_args: dict[str, HirType]) -> None:
-        for attr_name in ("_declared_field_types", "_direct_field_types", "_field_types"):
-            values = getattr(cls, attr_name, None)
-            if isinstance(values, dict):
-                setattr(
-                    cls,
-                    attr_name,
-                    {name: self._substitute_type_args(typ, type_args) for name, typ in values.items()},
-                )
+    def _substitute_generic_class_type_metadata(
+        self, cls: HirClass, type_args: dict[str, HirType]
+    ) -> None:
+        cls.declared_field_types = {
+            name: self._substitute_type_args(typ, type_args)
+            for name, typ in cls.declared_field_types.items()
+        }
+        cls.direct_field_types = {
+            name: self._substitute_type_args(typ, type_args)
+            for name, typ in cls.direct_field_types.items()
+        }
+        cls.field_types = {
+            name: self._substitute_type_args(typ, type_args)
+            for name, typ in cls.field_types.items()
+        }
 
-    def _substitute_generic_class_node(self, node, type_args: dict[str, HirType]) -> None:
-        if hasattr(node, "resolved_type"):
-            node.resolved_type = self._substitute_type_args(node.resolved_type, type_args)
+    def _substitute_generic_class_node(
+        self,
+        node: HirNode,
+        type_args: dict[str, HirType],
+    ) -> None:
+        if isinstance(node, HirExpression) and node.resolved_type is not None:
+            node.resolved_type = self._substitute_type_args(
+                node.resolved_type, type_args
+            )
         if isinstance(node, HirAssociatedTypeDecl) and node.type_annotation is not None:
-            node.type_annotation = self._substitute_type_args(node.type_annotation, type_args)
+            node.type_annotation = self._substitute_type_args(
+                node.type_annotation, type_args
+            )
             return
         if isinstance(node, HirVarDecl):
             if node.type_annotation is not None:
-                node.type_annotation = self._substitute_type_args(node.type_annotation, type_args)
+                node.type_annotation = self._substitute_type_args(
+                    node.type_annotation, type_args
+                )
                 node.resolved_type = None
             if node.initializer is not None:
-                node.initializer = self._substitute_type_object_exprs(node.initializer, type_args)
+                node.initializer = self._substitute_type_object_exprs(
+                    node.initializer, type_args
+                )
             return
         if isinstance(node, HirFunction):
-            if hasattr(node, "resolved_type"):
-                node.resolved_type = None
             node.generic_params = []
             for param in node.params:
                 if param.type_annotation is not None:
-                    param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
+                    param.type_annotation = self._substitute_type_args(
+                        param.type_annotation, type_args
+                    )
                     if param.declaration is not None:
                         param.declaration.type_annotation = param.type_annotation
                         param.declaration.resolved_type = param.type_annotation
             if node.return_type is not None:
-                node.return_type = self._substitute_type_args(node.return_type, type_args)
-            node.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in node.body]
+                node.return_type = self._substitute_type_args(
+                    node.return_type, type_args
+                )
+            node.body = [
+                self._substitute_type_object_exprs(stmt, type_args)
+                for stmt in node.body
+            ]
             return
-        for child in getattr(node, "body", []) or []:
-            self._substitute_generic_class_node(child, type_args)

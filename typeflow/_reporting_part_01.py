@@ -165,7 +165,7 @@ def _semantic_hir_method_owner(module: object, function: object) -> str | None:
                 break
     if order_matches:
         for class_node in order_matches:
-            if getattr(class_node, "_generic_class_instance", False):
+            if class_node.is_generic_class_instance:
                 return getattr(class_node, "name", None)
         return getattr(order_matches[0], "name", None)
     for class_node in (*getattr(module, "body", ()), *getattr(module, "declarations", ())):

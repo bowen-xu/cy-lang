@@ -18,7 +18,7 @@ from cyc.hir._nodes_types import (
 )
 from cyc.hir.callable_dispatch import CallableUnionDispatch
 from cyc.hir.function_specialization import FunctionSpecializationMetadata
-from cyc.hir.scope_contract import ScopeOverloadView
+from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.symbol_identity import (
     FunctionCapability,
     FunctionSymbolIdentity,
@@ -47,6 +47,12 @@ class HirParam(HirNode):
     is_args: bool = False  # *args
     is_kwargs: bool = False  # **kwargs
     declaration: HirVarDecl | None = field(default=None, repr=False)
+    resolved_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     class_assign_function: HirFunction | None = field(
         default=None,
         init=False,
@@ -94,7 +100,7 @@ class HirFunction(HirNode):
     captured_by_ref: list[HirVarDecl] = field(default_factory=list)
     decorators: list[str] = field(default_factory=list)  # @decorator names
     decorator_calls: list[HirDecorator] = field(default_factory=list)
-    scope: ScopeOverloadView[HirFunction] | None = None
+    scope: SemanticScopeView[HirNode, HirFunction] | None = None
     is_ellipsis_body: bool = False
     is_interface_abi: bool = False
     is_lambda_function: bool = field(
@@ -244,7 +250,55 @@ class HirClass(HirNode):
     members: list[HirNode] = field(default_factory=list)  # methods & field decls
     decorators: list[str] = field(default_factory=list)
     decorator_calls: list[HirDecorator] = field(default_factory=list)
-    scope: ScopeOverloadView[HirFunction] | None = None
+    scope: SemanticScopeView[HirNode, HirFunction] | None = None
+    declared_field_types: dict[str, HirType] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    direct_field_types: dict[str, HirType] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    field_types: dict[str, HirType] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    external_field_order: list[str] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    method_definitions: dict[str, HirFunction] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    generic_class_template: HirClass | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    is_generic_class_instance: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    is_template: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     is_hard_protocol: bool = field(
         default=False,
         init=False,
@@ -324,6 +378,12 @@ class HirTypeAlias(HirStatement):
     name: str
     target_type: HirType
     declared_target_type: HirType | None = None
+    generic_class_template: HirClass | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:

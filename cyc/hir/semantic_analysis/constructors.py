@@ -144,7 +144,7 @@ class ConstructorInferenceMixin:
                 error_type=self._type_error_cls,
             )
         if ctor is None:
-            ctor = getattr(cls, "_method_defs", {}).get("__init__")
+            ctor = cls.method_definitions.get("__init__")
         if ctor is None:
             return None
 
@@ -201,7 +201,7 @@ class ConstructorInferenceMixin:
         elem_type = self._resolve_type(target_type.inner)
         if isinstance(elem_type, HirUnresolvedType) and elem_type.name in self._classes and initializer_elements is None:
             cls = self._classes[elem_type.name]
-            ctor = getattr(cls, "_method_defs", {}).get("__init__")
+            ctor = cls.method_definitions.get("__init__")
             if ctor:
                 params = ctor.params[1:] if ctor.params and ctor.params[0].name == "self" else ctor.params
                 required = [

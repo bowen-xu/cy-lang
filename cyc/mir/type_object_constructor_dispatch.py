@@ -1,37 +1,46 @@
-"""Variant lowering 的 type_object_constructor 职责分片 2。"""
+"""Interface type-object constructor table 与 tag dispatch。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, cast
 
-from cyc.mir.cleanup_contract import CleanupEntry
+__all__: list[str] = ["TypeObjectConstructorDispatchLoweringMixin"]
 
-from cyc.mir.variants import (
+from cyc.hir.metadata import HirTypeObjectConstructorCase
+from cyc.hir.nodes import (
     HirCall,
     HirPrimitiveType,
     HirType,
     HirUnresolvedType,
-    MirInstr,
-    MirOperand,
-    MirVar,
-    Opcode,
     PrimitiveKind,
 )
+from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.variant_contract import (
+    TypeObjectConstructorCallPayload,
+    TypeObjectDispatchPayload,
+    VariantLoweringResult,
+)
+from cyc.mir.variant_host import VariantLoweringHost
 
 
-class _VariantLoweringTypeObjectConstructor02:
+class TypeObjectConstructorDispatchLoweringMixin:
     """封装 type_object_constructor 相关的 MIR tag dispatch。"""
 
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+
     def _emit_interface_type_object_constructor_table_call(
-        self,
+        self: VariantLoweringHost,
         expr: HirCall,
         type_object_value: MirVar,
-        cases,
+        cases: Sequence[HirTypeObjectConstructorCase],
         table_symbol: str | None,
-        result_type,
+        result_type: HirType | None,
         *,
         result_address: MirVar | None = None,
-    ):
+    ) -> VariantLoweringResult:
         table_args = self._interface_type_object_constructor_table_args(expr, cases)
         if table_args is None:
             raise ValueError(
@@ -45,12 +54,12 @@ class _VariantLoweringTypeObjectConstructor02:
             )
             or set()
         )
-        lowered_args = []
+        lowered_args: list[MirVar] = []
         for index, arg in enumerate(arg_exprs):
             expected_type = (
                 constructor_arg_types[index]
                 if index < len(constructor_arg_types)
-                else getattr(arg, "resolved_type", None)
+                else arg.resolved_type
             )
             av, _ = self._lower_expr_with_callable_abi_context(
                 arg,
@@ -73,13 +82,13 @@ class _VariantLoweringTypeObjectConstructor02:
         if owned_result:
             result_type = HirUnresolvedType(name="__cy_type_object_owned_result")
         result.type = result_type
-        if table_symbol is not None:
-            arg_callable_storage_abis = (
-                self._type_object_clean_callable_storage_abis_for_args(
-                    constructor_arg_types,
-                    clean_callable_arg_indices,
-                )
+        arg_callable_storage_abis = (
+            self._type_object_clean_callable_storage_abis_for_args(
+                constructor_arg_types,
+                clean_callable_arg_indices,
             )
+        )
+        if table_symbol is not None:
             self._enable_type_object_constructor_table_helpers(
                 table_symbol=table_symbol,
                 cases=cases,
@@ -91,18 +100,21 @@ class _VariantLoweringTypeObjectConstructor02:
                 arg_callable_storage_abis=arg_callable_storage_abis,
             )
         unwind_label = None
-        if owned_result and result_address is not None:
-            if not any(
+        if (
+            owned_result
+            and result_address is not None
+            and not any(
                 kind == "type_object_owned_result" and name == result_address.name
                 for kind, name, _ in self._cleanup_vars
-            ):
-                self._cleanup_vars.append(
-                    CleanupEntry(
-                        "type_object_owned_result",
-                        result_address.name,
-                        None,
-                    )
+            )
+        ):
+            self._cleanup_vars.append(
+                CleanupEntry(
+                    "type_object_owned_result",
+                    result_address.name,
+                    None,
                 )
+            )
         if self._interface_type_object_constructor_cases_may_unwind(cases):
             unwind_label = self._active_zero_cost_call_unwind_label()
             if unwind_label is None and (
@@ -120,36 +132,33 @@ class _VariantLoweringTypeObjectConstructor02:
                 lhs=MirOperand(kind="var", value=type_object_value),
                 rhs=MirOperand(
                     kind="const",
-                    value={
-                        "table_symbol": table_symbol,
-                        "case_count": len(cases),
-                        "args": lowered_args,
-                        "arg_types": constructor_arg_types,
-                        "arg_callable_abis": tuple(
+                    value=TypeObjectConstructorCallPayload(
+                        table_symbol=table_symbol,
+                        case_count=len(cases),
+                        args=lowered_args,
+                        arg_types=constructor_arg_types,
+                        arg_callable_abis=tuple(
                             "clean" if index in clean_callable_arg_indices else None
                             for index, _ in enumerate(constructor_arg_types)
                         ),
-                        "arg_callable_storage_abis": self._type_object_clean_callable_storage_abis_for_args(
-                            constructor_arg_types,
-                            clean_callable_arg_indices,
-                        ),
-                        "variant_type": result_type,
-                        "result_kind": "owned" if owned_result else "variant",
-                        "result_address": result_address,
-                        "unwind_label": unwind_label,
-                    },
+                        arg_callable_storage_abis=arg_callable_storage_abis,
+                        variant_type=result_type,
+                        result_kind="owned" if owned_result else "variant",
+                        result_address=result_address,
+                        unwind_label=unwind_label,
+                    ),
                 ),
             )
         )
         return result, result_type
 
     def _emit_interface_type_object_owned_constructor_local(
-        self,
+        self: VariantLoweringHost,
         expr: HirCall,
         type_object_value: MirVar,
-        cases,
+        cases: Sequence[HirTypeObjectConstructorCase],
         table_symbol: str | None,
-        result_type,
+        result_type: HirType | None,
     ) -> tuple[MirVar, HirType]:
         """Emit an owned-erased constructor result into a cleanup-owned local slot.
 
@@ -169,7 +178,7 @@ class _VariantLoweringTypeObjectConstructor02:
         old_result_kind = dispatch.type_object_constructor_result_kind
         dispatch.type_object_constructor_result_kind = "owned"
         try:
-            value, value_type = self._emit_interface_type_object_constructor_table_call(
+            _, value_type = self._emit_interface_type_object_constructor_table_call(
                 expr,
                 type_object_value,
                 cases,
@@ -180,10 +189,14 @@ class _VariantLoweringTypeObjectConstructor02:
         finally:
             dispatch.type_object_constructor_result_kind = old_result_kind
 
+        if value_type is None:
+            raise ValueError("owned type-object constructor 结果缺少类型")
         return result_slot, value_type
 
     def _interface_type_object_constructor_uses_owned_result(
-        self, expr: HirCall, result_type
+        self: VariantLoweringHost,
+        expr: HirCall,
+        result_type: HirType | None,
     ) -> bool:
         if expr.runtime_dispatch.type_object_constructor_result_kind == "owned":
             return True
@@ -193,18 +206,23 @@ class _VariantLoweringTypeObjectConstructor02:
             and result_type.name == "__cy_type_object_owned_result"
         )
 
-    def _type_object_constructor_call_needs_owned_arg_cleanup(self) -> bool:
+    def _type_object_constructor_call_needs_owned_arg_cleanup(
+        self: VariantLoweringHost,
+    ) -> bool:
         return self._current_function_uses_zero_cost_call_cleanup()
 
-    def _type_object_constructor_args_may_need_owned_cleanup(self, arg_types) -> bool:
+    def _type_object_constructor_args_may_need_owned_cleanup(
+        self: VariantLoweringHost,
+        arg_types: Sequence[HirType | None],
+    ) -> bool:
         return any(self._type_needs_cleanup(arg_type) for arg_type in arg_types or ())
 
     def _emit_interface_type_object_constructor_dispatch(
-        self,
+        self: VariantLoweringHost,
         type_object_value: MirVar,
-        cases,
-        case_blocks,
-        trap_block,
+        cases: Sequence[HirTypeObjectConstructorCase],
+        case_blocks: Sequence[MirBasicBlock],
+        trap_block: MirBasicBlock,
         table_symbol: str | None = None,
     ) -> None:
         if table_symbol is not None:
@@ -214,14 +232,14 @@ class _VariantLoweringTypeObjectConstructor02:
                     lhs=MirOperand(kind="var", value=type_object_value),
                     rhs=MirOperand(
                         kind="const",
-                        value={
-                            "table_symbol": table_symbol,
-                            "entry_kind": "constructor",
-                            "case_labels": [
+                        value=TypeObjectDispatchPayload(
+                            table_symbol=table_symbol,
+                            entry_kind="constructor",
+                            case_labels=[
                                 case_block.label for case_block in case_blocks
                             ],
-                            "trap_label": trap_block.label,
-                        },
+                            trap_label=trap_block.label,
+                        ),
                     ),
                 )
             )

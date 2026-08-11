@@ -32,7 +32,7 @@ class ClassInferenceMixin:
 
     def _infer_class(self, cls: HirClass):
         """Infer field types from ``__init__`` overloads and record methods."""
-        if cls.generic_params and not getattr(cls, "_generic_class_instance", False):
+        if cls.generic_params and not cls.is_generic_class_instance:
             self._inferred_classes.add(id(cls))
             return
         if id(cls) in self._inferred_classes:
@@ -136,17 +136,17 @@ class ClassInferenceMixin:
 
         inherited_field_types = self._inherited_field_types(base_classes)
         self._collect_declared_field_types(cls, fields)
-        cls._direct_field_types = fields
-        cls._field_types = ordered_class_field_types(cls, self._classes)
+        cls.direct_field_types = fields
+        cls.field_types = ordered_class_field_types(cls, self._classes)
         init_members = class_init_functions(cls)
         for member in init_members:
             self._infer_function(member)
             self._collect_init_field_types(member, fields, inherited_field_types)
         self._collect_external_field_types(cls, fields, inherited_field_types, external_field_types)
 
-        cls._direct_field_types = fields
-        cls._field_types = ordered_class_field_types(cls, self._classes)
-        cls._method_defs = methods
+        cls.direct_field_types = fields
+        cls.field_types = ordered_class_field_types(cls, self._classes)
+        cls.method_definitions = methods
         cls.associated_type_bindings = associated_types
         for member in functions:
             if getattr(member, "is_interface_abi", False) and getattr(member, "is_ellipsis_body", False):
@@ -349,10 +349,10 @@ class ClassInferenceMixin:
                 fields[target.name] = assigned_type
 
     def _existing_external_field_types(self, cls: HirClass) -> dict[str, HirType]:
-        existing = getattr(cls, "_direct_field_types", {}) or {}
+        existing = cls.direct_field_types
         return {
             name: existing[name]
-            for name in getattr(cls, "_external_field_order", []) or []
+            for name in cls.external_field_order
             if name in existing
         }
 
@@ -382,27 +382,25 @@ class ClassInferenceMixin:
         return None
 
     def _record_external_class_field(self, cls: HirClass, name: str, typ: HirType) -> HirType:
-        existing = (getattr(cls, "_field_types", {}) or {}).get(name)
+        existing = cls.field_types.get(name)
         if existing is not None:
             self._check_assignable(existing, typ)
             self._check_assignable(typ, existing)
             return existing
 
-        direct = dict(getattr(cls, "_direct_field_types", {}) or {})
+        direct = dict(cls.direct_field_types)
         direct[name] = typ
-        cls._direct_field_types = direct
-        order = list(getattr(cls, "_external_field_order", []) or [])
+        cls.direct_field_types = direct
+        order = list(cls.external_field_order)
         if name not in order:
             order.append(name)
-        cls._external_field_order = order
+        cls.external_field_order = order
         self._refresh_class_field_types()
         return typ
 
     def _refresh_class_field_types(self) -> None:
         for cls in self._classes.values():
-            if not hasattr(cls, "_direct_field_types"):
-                continue
-            cls._field_types = ordered_class_field_types(cls, self._classes)
+            cls.field_types = ordered_class_field_types(cls, self._classes)
 
     def _is_unknown_type(self, typ) -> bool:
         return typ is None or (hasattr(typ, "name") and typ.name == "?")

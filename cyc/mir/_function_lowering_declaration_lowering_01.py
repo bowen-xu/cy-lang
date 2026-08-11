@@ -107,7 +107,7 @@ class _FunctionLoweringDeclarationLowering01:
         return bool(getattr(func, "is_interface_abi", False) and getattr(func, "is_ellipsis_body", False))
 
     def _is_generic_class_template(self, cls: HirClass) -> bool:
-        return bool(cls.generic_params) and not getattr(cls, "_generic_class_instance", False)
+        return bool(cls.generic_params) and not cls.is_generic_class_instance
 
     def _is_class_member_alias(self, func: HirFunction) -> bool:
         if func.provenance.class_member_order is not None:

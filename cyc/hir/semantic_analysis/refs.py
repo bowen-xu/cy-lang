@@ -58,7 +58,7 @@ class CrefTypeSupportMixin:
             return expr
         loaded = HirCrefLoadExpr(source=expr)
         loaded.resolved_type = self._resolve_type(expr_type.inner)
-        loaded._readonly = True
+        loaded.is_readonly = True
         return loaded
 
     def _bind_cref_argument(
@@ -119,7 +119,7 @@ class CrefTypeSupportMixin:
         ):
             return True
         self._infer_expr(expr)
-        if getattr(expr, "_readonly", False):
+        if expr.is_readonly:
             return True
         if isinstance(self._resolve_type(expr.resolved_type), HirCrefType):
             return True
@@ -186,7 +186,7 @@ class CrefTypeSupportMixin:
         if isinstance(typ, HirUnresolvedType) and typ.name in getattr(
             self, "_classes", {}
         ):
-            field_types = getattr(self._classes[typ.name], "_field_types", {})
+            field_types = self._classes[typ.name].field_types
             return field_name in field_types
         return False
 

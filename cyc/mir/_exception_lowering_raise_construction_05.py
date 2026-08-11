@@ -131,7 +131,7 @@ class _ExceptionLoweringRaiseConstruction05:
         initialized_fields: list[str] | None = None,
     ) -> None:
         cls = getattr(self, "_classes", {}).get(class_name)
-        field_types = getattr(cls, "_field_types", {}) if cls is not None else {}
+        field_types = cls.field_types if cls is not None else {}
         field_indexes = getattr(self, "_class_fields", {}).get(class_name, {})
         field_names = list(field_indexes)
         if initialized_fields is not None:

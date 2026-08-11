@@ -275,7 +275,7 @@ class StatementInferenceMixin:
             self._infer_expr(target.obj)
             cls = self._class_for_attr_assignment_target(target)
             if cls is not None:
-                target_type = (getattr(cls, "_field_types", {}) or {}).get(
+                target_type = cls.field_types.get(
                     target.name,
                     HirUnresolvedType(name="?"),
                 )

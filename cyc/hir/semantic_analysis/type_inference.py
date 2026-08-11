@@ -33,6 +33,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
+from cyc.hir.semantic_analysis.call_contract import GenericClassInstanceKey
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin
 from cyc.hir.semantic_analysis.class_assign import ClassAssignInferenceMixin
@@ -107,6 +108,9 @@ class TypeInferrer(
         self._deleted_refs: set[str] = set()  # definitely deleted ref variables
         self._destructor_local_constructor_receivers: set[str] = set()
         self._destructor_self_ref_receivers: set[str] = set()
+        self._allow_builtin_exception_constructor_call: bool = False
+        self._allow_destructor_exception_constructor_call: bool = False
+        self._generic_class_instances: dict[GenericClassInstanceKey, HirClass] = {}
         self._mono_instances: list[HirFunction] = []  # monomorphized functions to register
         self._current_return_type: HirType | None = None
         self._current_return_constraint_type: HirType | None = None
@@ -131,7 +135,7 @@ class TypeInferrer(
         self._inferring_protocols: set[int] = set()
         self._except_depth = 0
         self._match_narrowing_stack: list[dict[str, HirType]] = []
-        self._unpack_temp_counter = 0
+        self._unpack_temp_counter: int = 0
     
     def infer(self, module: HirModule):
         """
@@ -259,7 +263,7 @@ class TypeInferrer(
         declared_type = alias.declared_target_type or alias.target_type
         if not isinstance(declared_type, HirGenericClassType):
             return
-        template = getattr(alias, "_generic_class_template", None)
+        template = alias.generic_class_template
         if isinstance(template, HirClass):
             return
         scope = getattr(declared_type, "scope", None)
@@ -267,7 +271,7 @@ class TypeInferrer(
         if not isinstance(target, HirClass):
             target = self._classes.get(declared_type.name)
         if isinstance(target, HirClass):
-            alias._generic_class_template = target
+            alias.generic_class_template = target
 
     def _type_contains_ilist(self, typ: HirType | None) -> bool:
         if typ is None:

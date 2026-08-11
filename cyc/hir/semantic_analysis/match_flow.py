@@ -312,7 +312,7 @@ class MatchFlowInferenceMixin:
 
     def _class_field_types(self, class_name: str) -> dict[str, object]:
         cls = self._classes.get(class_name)
-        return dict(getattr(cls, "_field_types", {}) or {})
+        return dict(cls.field_types)
 
     def _class_positional_pattern_fields(self, case, class_name: str, fields: dict[str, object]) -> list[tuple[object, str]]:
         elements = list(getattr(case, "pattern_elements", []) or [])

@@ -9,20 +9,22 @@ updates the field type metadata but does not create a new storage slot.
 from __future__ import annotations
 
 from cyc.hir.nodes import (
-    HirAssociatedTypeDecl,
     HirAssign,
+    HirAssociatedTypeDecl,
     HirAttr,
     HirClass,
     HirConstrainedProtocolType,
     HirFunction,
     HirNameRef,
+    HirType,
     HirUnresolvedType,
     HirVarDecl,
 )
 
 
 def class_init_functions(cls: HirClass) -> list[HirFunction]:
-    overloads = cls.scope.lookup_overloads("__init__") if getattr(cls, "scope", None) else None
+    scope = cls.scope
+    overloads = scope.lookup_overloads("__init__") if scope is not None else None
     if overloads is not None:
         return list(overloads.funcs)
     return [
@@ -47,7 +49,7 @@ def direct_class_field_names(cls: HirClass) -> list[str]:
                 and target.name not in fields
             ):
                 fields.append(target.name)
-    for name in getattr(cls, "_external_field_order", []) or []:
+    for name in cls.external_field_order:
         if name not in fields:
             fields.append(name)
     return fields
@@ -95,7 +97,7 @@ def is_interface_only_class(
         if base is not None and not is_interface_only_class(base, classes, seen):
             return False
 
-    for member in getattr(cls, "members", []):
+    for member in cls.members:
         if isinstance(member, HirVarDecl):
             return False
         if isinstance(member, HirAssociatedTypeDecl):
@@ -167,12 +169,15 @@ def ordered_class_field_names(cls: HirClass, classes: dict[str, HirClass]) -> li
     return fields
 
 
-def ordered_class_field_types(cls: HirClass, classes: dict[str, HirClass]) -> dict[str, object]:
-    field_types: dict[str, object] = {}
+def ordered_class_field_types(
+    cls: HirClass,
+    classes: dict[str, HirClass],
+) -> dict[str, HirType]:
+    field_types: dict[str, HirType] = {}
     for scan_cls in class_inheritance_chain(cls, classes):
-        field_types.update(getattr(scan_cls, "_direct_field_types", {}) or {})
+        field_types.update(scan_cls.direct_field_types)
     return {
-        name: field_types.get(name)
+        name: field_types[name]
         for name in ordered_class_field_names(cls, classes)
         if name in field_types
     }

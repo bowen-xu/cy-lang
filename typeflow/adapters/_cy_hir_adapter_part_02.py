@@ -200,7 +200,7 @@ class _CyHIRAdapterPart02:
                 }
             )
         known_fields = {field.name for field in fields}
-        for name, annotation in getattr(node, "_field_types", {}).items():
+        for name, annotation in node.field_types.items():
             if name in known_fields:
                 continue
             fields.append(FieldDef(name, self.adapt_type(annotation) or "unknown"))

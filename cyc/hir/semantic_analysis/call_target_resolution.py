@@ -1,20 +1,20 @@
-"""Call inference 的 constructor_resolution 职责分片 1。"""
+"""名称、函数与 type-object 调用目标解析。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
+from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.hir.class_layout import is_interface_only_class
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.metadata import HirTypeObjectConstructorCase
-from cyc.hir.semantic_analysis.call_expressions import (
-    BUILTIN_CALL_NAMES,
-    BUILTIN_EXCEPTIONS,
+from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
     HirCall,
     HirClass,
     HirExpression,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirGenericClassType,
     HirNameRef,
     HirPrimitiveType,
@@ -25,14 +25,22 @@ from cyc.hir.semantic_analysis.call_expressions import (
     HirVarDecl,
     HirVariantType,
     PrimitiveKind,
-    is_interface_only_class,
+)
+from cyc.hir.semantic_analysis.call_contract import BUILTIN_CALL_NAMES
+from cyc.hir.semantic_analysis.call_expression_host import (
+    CallExpressionInferenceMixinBase,
 )
 
+__all__: list[str] = ["CallTargetResolutionMixin"]
 
-class _CallExpressionInferenceConstructorResolution01:
-    """封装 constructor_resolution 相关的 HIR 调用语义。"""
 
+class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
+    """解析名称、函数值与 type-object 的调用目标。"""
+
+    @override
     def _infer_name_call_expr(self, expr: HirCall) -> None:
+        if not isinstance(expr.callee, HirNameRef):
+            raise TypeError("name call inference requires a name callee")
         target = expr.callee.resolved_def
         if self._infer_builtin_name_call(expr):
             return
@@ -64,12 +72,12 @@ class _CallExpressionInferenceConstructorResolution01:
         elif isinstance(target, HirVarDecl):
             type_object_class = self._type_object_constructor_class(target)
             if type_object_class is not None:
-                expr._type_object_constructor_class = type_object_class
+                expr.type_object_constructor_class = type_object_class
                 self._infer_constructor_call_expr(expr, type_object_class)
-            elif isinstance(self._resolve_type(target.resolved_type), HirFuncType):
-                self._infer_function_value_call_expr(
-                    expr, self._resolve_type(target.resolved_type)
-                )
+            else:
+                target_type = self._resolve_type(target.resolved_type)
+                if isinstance(target_type, HirFuncType):
+                    self._infer_function_value_call_expr(expr, target_type)
         elif (
             target is None
             and expr.callee.name not in BUILTIN_CALL_NAMES
@@ -78,14 +86,16 @@ class _CallExpressionInferenceConstructorResolution01:
         ):
             raise self._type_error_cls(f"Undefined function: {expr.callee.name}")
 
+    @override
     def _type_object_constructor_class(self, target: HirVarDecl) -> HirClass | None:
         target_type = self._resolve_type(target.resolved_type)
         return self._type_object_type_constructor_class(target_type)
 
+    @override
     def _type_object_expr_constructor_class(
         self, expr: HirExpression
     ) -> HirClass | None:
-        target_type = self._resolve_type(getattr(expr, "resolved_type", None))
+        target_type = self._resolve_type(expr.resolved_type)
         return self._type_object_type_constructor_class(target_type)
 
     def _type_object_type_constructor_class(
@@ -100,7 +110,7 @@ class _CallExpressionInferenceConstructorResolution01:
 
     def _type_object_expr_interface_class(self, expr: HirExpression) -> HirClass | None:
         if isinstance(expr, HirNameRef):
-            resolved = getattr(expr, "resolved_def", None)
+            resolved = expr.resolved_def
             if isinstance(resolved, (HirClass, HirProtocol)):
                 return None
             if isinstance(resolved, HirVarDecl) and isinstance(
@@ -108,7 +118,7 @@ class _CallExpressionInferenceConstructorResolution01:
                 HirClass,
             ):
                 return None
-        target_type = self._resolve_type(getattr(expr, "resolved_type", None))
+        target_type = self._resolve_type(expr.resolved_type)
         if not isinstance(target_type, HirTypeObjectType):
             return None
         inner = self._resolve_type(target_type.inner)
@@ -119,23 +129,23 @@ class _CallExpressionInferenceConstructorResolution01:
             return cls
         return None
 
+    @override
     def _class_type_object_needs_witness_table(self, cls: HirClass) -> bool:
         if cls.is_hard_protocol:
             return True
-        for member in getattr(cls, "members", []):
+        for member in cls.members:
             if isinstance(member, HirAssociatedTypeDecl):
                 return True
-            if isinstance(member, HirFunction) and getattr(
-                member, "is_interface_abi", False
-            ):
+            if isinstance(member, HirFunction) and member.is_interface_abi:
                 return True
         return False
 
+    @override
     def _variant_type_object_constructor_cases(
         self,
         expr: HirCall,
     ) -> tuple[HirTypeObjectConstructorCase, ...] | None:
-        callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+        callee_type = self._resolve_type(expr.callee.resolved_type)
         if not isinstance(callee_type, HirVariantType):
             return None
 
@@ -205,15 +215,16 @@ class _CallExpressionInferenceConstructorResolution01:
             )
         return tuple(cases)
 
+    @override
     def _interface_type_object_constructor_cases(
         self,
         expr: HirCall,
     ) -> tuple[HirTypeObjectConstructorCase, ...] | None:
-        callee_type = self._resolve_type(getattr(expr.callee, "resolved_type", None))
+        callee_type = self._resolve_type(expr.callee.resolved_type)
         if not isinstance(callee_type, HirTypeObjectType):
             return None
         if isinstance(expr.callee, HirNameRef):
-            resolved = getattr(expr.callee, "resolved_def", None)
+            resolved = expr.callee.resolved_def
             if isinstance(resolved, (HirClass, HirProtocol)):
                 return None
             if isinstance(resolved, HirVarDecl) and isinstance(
@@ -233,7 +244,7 @@ class _CallExpressionInferenceConstructorResolution01:
             return None
 
         original_classes = self._classes
-        self._classes = witness_classes
+        self._classes: dict[str, HirClass] = witness_classes
         try:
             expected_type_object = HirTypeObjectType(inner=target_type)
             result_members: list[HirType] = []
@@ -291,7 +302,7 @@ class _CallExpressionInferenceConstructorResolution01:
         expr.runtime_dispatch.type_object_constructor_target_name = target_name
 
         for _, actual_cls, _, _, _ in pending_cases:
-            self._classes.setdefault(actual_cls.name, actual_cls)
+            _ = self._classes.setdefault(actual_cls.name, actual_cls)
 
         result_variant_type = HirVariantType(members=result_members)
         cases: list[HirTypeObjectConstructorCase] = []
@@ -317,6 +328,7 @@ class _CallExpressionInferenceConstructorResolution01:
             )
         return tuple(cases)
 
+    @override
     def _infer_function_value_call_expr(
         self, expr: HirCall, func_type: HirFuncType
     ) -> None:
@@ -332,11 +344,13 @@ class _CallExpressionInferenceConstructorResolution01:
             raise self._type_error_cls(
                 f"function value expects {len(func_type.params)} arguments, got {len(expr.args)}"
             )
-        coerced_args = []
+        coerced_args: list[HirExpression] = []
         for arg, param_type in zip(expr.args, func_type.params):
             self._infer_expr(arg)
             runtime_param_type = self._callable_runtime_param_type(param_type)
             arg = self._coerce_argument_expr(arg, runtime_param_type)
+            if arg.resolved_type is None:
+                raise self._type_error_cls("function value argument type is unresolved")
             self._check_explicit_numeric_conversion_assignable(
                 runtime_param_type, arg.resolved_type
             )
@@ -348,6 +362,7 @@ class _CallExpressionInferenceConstructorResolution01:
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
 
+    @override
     def _infer_function_call_expr(self, expr: HirCall, target: HirFunction) -> None:
         if not target.is_local_function:
             target = self._runtime_kw_unpack_name_call_target(expr, target)
@@ -404,7 +419,7 @@ class _CallExpressionInferenceConstructorResolution01:
             self._infer_function(selected)
         expr.resolved_func = selected
         expr.callee.resolved_def = selected
-        is_interface_call = getattr(selected, "is_interface_abi", False)
+        is_interface_call = selected.is_interface_abi
         self._complete_and_coerce_call_args(
             expr, selected, closed_interface=is_interface_call
         )

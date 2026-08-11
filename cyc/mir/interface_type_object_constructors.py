@@ -1,35 +1,52 @@
-"""Variant lowering 的 type_object_constructor 职责分片 1。"""
+"""Interface type-object constructor 解析结果的 MIR lowering。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, cast
 
-from cyc.hir.type_identity import semantic_types_equal
-from cyc.mir.cleanup_contract import CleanupEntry
+__all__: list[str] = ["InterfaceTypeObjectConstructorLoweringMixin"]
 
-from cyc.mir.variants import (
+from cyc.hir.metadata import HirTypeObjectConstructorCase
+from cyc.hir.nodes import (
     HirCall,
-    HirClass,
+    HirExpression,
     HirFuncType,
-    HirFunction,
     HirLiteral,
     HirNameRef,
+    HirParam,
+    HirType,
     HirUnresolvedType,
-    MirInstr,
-    MirOperand,
-    Opcode,
 )
+from cyc.hir.type_identity import semantic_types_equal
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, Opcode
+from cyc.mir.variant_contract import (
+    ConstructorDefaultArgumentKey,
+    ConstructorTableArguments,
+    VariantLoweringResult,
+    VariantNewPayload,
+)
+from cyc.mir.variant_host import VariantLoweringHost
 
 
-class _VariantLoweringTypeObjectConstructor01:
+class InterfaceTypeObjectConstructorLoweringMixin:
     """封装 type_object_constructor 相关的 MIR tag dispatch。"""
 
-    def _param_declared_type(self, param):
-        return getattr(param, "type_annotation", None) or getattr(
-            param, "resolved_type", None
-        )
+    if TYPE_CHECKING:
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
 
-    def _lower_interface_type_object_constructor_call(self, expr: HirCall):
+    def _param_declared_type(
+        self: VariantLoweringHost,
+        param: HirParam,
+    ) -> HirType | None:
+        return param.type_annotation or param.resolved_type
+
+    def _lower_interface_type_object_constructor_call(
+        self: VariantLoweringHost,
+        expr: HirCall,
+    ) -> VariantLoweringResult | None:
         cases = expr.runtime_dispatch.interface_type_object_constructor_cases
         if not cases:
             return None
@@ -108,11 +125,11 @@ class _VariantLoweringTypeObjectConstructor01:
                     lhs=MirOperand(kind="var", value=struct_var),
                     rhs=MirOperand(
                         kind="const",
-                        value={
-                            "variant_type": result_type,
-                            "selected_index": case.result_index,
-                            "value_type": class_type,
-                        },
+                        value=VariantNewPayload(
+                            variant_type=result_type,
+                            selected_index=case.result_index,
+                            value_type=class_type,
+                        ),
                     ),
                 )
             )
@@ -146,9 +163,9 @@ class _VariantLoweringTypeObjectConstructor01:
         return result_var, result_type
 
     def _can_emit_interface_type_object_constructor_table_call(
-        self,
+        self: VariantLoweringHost,
         expr: HirCall,
-        cases,
+        cases: Sequence[HirTypeObjectConstructorCase],
         table_symbol: str | None,
         *,
         owned_result: bool | None = None,
@@ -163,7 +180,7 @@ class _VariantLoweringTypeObjectConstructor01:
         )
         if owned_result is None:
             owned_result = self._interface_type_object_constructor_uses_owned_result(
-                expr, getattr(expr, "resolved_type", None)
+                expr, expr.resolved_type
             )
         if (
             not self._current_function_can_use_clean_dynamic_dispatch()
@@ -196,18 +213,16 @@ class _VariantLoweringTypeObjectConstructor01:
                 return False
         for case in cases:
             ctor = case.constructor
-            class_obj = case.class_definition
             if ctor is None:
                 continue
-            if not isinstance(ctor, HirFunction):
-                return False
-            class_name = class_obj.name
             if not self._function_supports_zero_cost_fast_path(ctor):
                 return False
-        return expected_arg_types is not None
+        return True
 
     def _interface_type_object_constructor_clean_callable_arg_indices(
-        self, cases, expected_arg_types
+        self: VariantLoweringHost,
+        cases: Sequence[HirTypeObjectConstructorCase],
+        expected_arg_types: Sequence[HirType | None],
     ) -> set[int] | None:
         clean_indices: set[int] = set()
         for index, expected_type in enumerate(expected_arg_types or ()):
@@ -218,14 +233,12 @@ class _VariantLoweringTypeObjectConstructor01:
                 continue
             for case in cases:
                 ctor = case.constructor
-                if not isinstance(ctor, HirFunction):
+                if ctor is None:
                     return None
                 if not self._function_supports_zero_cost_fast_path(ctor):
                     return None
-                params = list(getattr(ctor, "params", []) or [])
-                param_offset = (
-                    1 if params and getattr(params[0], "name", None) == "self" else 0
-                )
+                params = list(ctor.params)
+                param_offset = 1 if params and params[0].name == "self" else 0
                 param_index = param_offset + index
                 if param_index >= len(params):
                     return None
@@ -240,8 +253,10 @@ class _VariantLoweringTypeObjectConstructor01:
         return clean_indices
 
     def _type_object_clean_callable_storage_abis_for_args(
-        self, arg_types, clean_indices: set[int]
-    ):
+        self: VariantLoweringHost,
+        arg_types: Sequence[HirType | None],
+        clean_indices: set[int],
+    ) -> tuple[CallableStorageAbi | None, ...]:
         return tuple(
             self._callable_storage_abi_for_clean_signature(arg_type)
             if index in clean_indices
@@ -249,7 +264,11 @@ class _VariantLoweringTypeObjectConstructor01:
             for index, arg_type in enumerate(arg_types or ())
         )
 
-    def _interface_type_object_constructor_table_args(self, expr: HirCall, cases):
+    def _interface_type_object_constructor_table_args(
+        self: VariantLoweringHost,
+        _expr: HirCall,
+        cases: Sequence[HirTypeObjectConstructorCase],
+    ) -> ConstructorTableArguments | None:
         """Return the single positional ABI argument list usable by a table call.
 
         The boxed constructor helper ABI is shared by all entries in a dispatch
@@ -261,36 +280,34 @@ class _VariantLoweringTypeObjectConstructor01:
         side-effect-free literal default at the same ABI position.
         """
         allow_defaults = len(cases) == 1
-        expected_args = None
-        expected_arg_keys = None
-        expected_arg_types = None
+        expected_args: list[HirExpression] | None = None
+        expected_arg_keys: (
+            tuple[tuple[str, int | ConstructorDefaultArgumentKey], ...] | None
+        ) = None
+        expected_arg_types: tuple[HirType | None, ...] | None = None
         for case in cases:
             ctor = case.constructor
             case_args = list(case.arguments)
             case_kwargs = dict(case.keyword_arguments)
             if ctor is None:
-                completed_args = []
-                arg_keys = ()
-                arg_types = ()
+                completed_args: list[HirExpression] = []
+                arg_keys: list[tuple[str, int | ConstructorDefaultArgumentKey]] = []
+                arg_types: tuple[HirType | None, ...] = ()
                 if case_args or case_kwargs:
                     return None
-            elif isinstance(ctor, HirFunction):
+            else:
                 completed_args = self._complete_call_args(
                     ctor, case_args, case_kwargs, skip_self=True
                 )
-                params = list(getattr(ctor, "params", []) or [])
-                param_offset = (
-                    1 if params and getattr(params[0], "name", None) == "self" else 0
-                )
+                params = list(ctor.params)
+                param_offset = 1 if params and params[0].name == "self" else 0
                 params = params[param_offset : param_offset + len(completed_args)]
                 if len(params) != len(completed_args):
                     return None
                 arg_types = tuple(self._param_declared_type(param) for param in params)
                 arg_keys = []
                 for index, (arg, param) in enumerate(zip(completed_args, params)):
-                    if index < len(case_args):
-                        arg_keys.append(("provided", id(arg)))
-                    elif getattr(param, "name", None) in case_kwargs:
+                    if index < len(case_args) or param.name in case_kwargs:
                         arg_keys.append(("provided", id(arg)))
                     elif allow_defaults:
                         arg_keys.append(("default", id(arg)))
@@ -302,14 +319,12 @@ class _VariantLoweringTypeObjectConstructor01:
                             return None
                         arg_keys.append(("default", default_key))
                 for arg, param_type in zip(completed_args, arg_types):
-                    arg_type = getattr(arg, "resolved_type", None)
+                    arg_type = arg.resolved_type
                     if not semantic_types_equal(
                         self._canonical_type(arg_type),
                         self._canonical_type(param_type),
                     ):
                         return None
-            else:
-                return None
             if expected_args is None:
                 expected_args = completed_args
                 expected_arg_keys = tuple(arg_keys)
@@ -318,6 +333,8 @@ class _VariantLoweringTypeObjectConstructor01:
             if len(completed_args) != len(expected_args):
                 return None
             if tuple(arg_keys) != expected_arg_keys:
+                return None
+            if expected_arg_types is None:
                 return None
             if len(arg_types) != len(expected_arg_types):
                 return None
@@ -331,18 +348,22 @@ class _VariantLoweringTypeObjectConstructor01:
             return None
         return list(expected_args), tuple(expected_arg_types or ())
 
-    def _interface_type_object_constructor_default_arg_key(self, arg):
+    def _interface_type_object_constructor_default_arg_key(
+        self: VariantLoweringHost,
+        arg: HirExpression,
+    ) -> ConstructorDefaultArgumentKey | None:
         if isinstance(arg, HirLiteral):
-            return ("literal", arg.kind, arg.value)
+            return ConstructorDefaultArgumentKey.from_literal(arg)
         return None
 
-    def _interface_type_object_constructor_cases_may_unwind(self, cases) -> bool:
+    def _interface_type_object_constructor_cases_may_unwind(
+        self: VariantLoweringHost,
+        cases: Sequence[HirTypeObjectConstructorCase],
+    ) -> bool:
         for case in cases:
             ctor = case.constructor
             if ctor is None:
                 continue
-            if not isinstance(ctor, HirFunction):
-                return True
             if self._function_exception_effect_summary(ctor, set()).may_unwind:
                 return True
         return False
