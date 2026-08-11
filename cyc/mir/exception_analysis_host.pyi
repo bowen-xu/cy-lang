@@ -3,13 +3,20 @@
 from collections.abc import Iterator
 from typing import Protocol, overload
 
+from cyc.hir.exception_effects import ExceptionEffectReason, ExceptionEffectSummary
 from cyc.hir.nodes import (
+    HirCall,
     HirExpression,
     HirFunction,
+    HirIf,
+    HirMatch,
     HirReturn,
     HirStatement,
+    HirTry,
     HirType,
 )
+from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = ["ExceptionAnalysisHost"]
 
@@ -17,7 +24,12 @@ class ExceptionAnalysisHost(Protocol):
     """为静态检查提供异常纯分析所需的宿主能力。"""
 
     _class_fields: dict[str, dict[str, int]]
+    _control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary]
+    _current_block: MirBasicBlock | None
+    _current_func: MirFunction | None
+    _exception_effect_summary_cache: dict[int, ExceptionEffectSummary]
 
+    def activate_mir_block(self, block: MirBasicBlock) -> None: ...
     @overload
     def _canonical_type(self, typ: None) -> None: ...
     @overload
@@ -136,3 +148,192 @@ class ExceptionAnalysisHost(Protocol):
         caught_name: str | None,
         thrown_names: set[str] | None,
     ) -> str | None: ...
+    def _function_exception_effect_summary(
+        self,
+        function: HirFunction,
+        visiting: set[int] | None = None,
+    ) -> ExceptionEffectSummary: ...
+    def _body_exception_effect_summary(
+        self,
+        body: list[HirStatement],
+        current_function: HirFunction,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary: ...
+    def _try_exception_effect_summary(
+        self,
+        statement: HirTry,
+        current_function: HirFunction,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary: ...
+    def _summary_from_thrown_names(
+        self,
+        thrown_names: set[str] | None,
+    ) -> ExceptionEffectSummary: ...
+    def _body_conservative_unwind_effect_summary(
+        self,
+        body: list[HirStatement],
+        current_function: HirFunction,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary: ...
+    def _conservative_unwind_boundary_summary(self) -> ExceptionEffectSummary: ...
+    def _metadata_expr_exception_effect_summary(
+        self,
+        expression: HirExpression,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary: ...
+    def _metadata_stmt_exception_effect_summary(
+        self,
+        statement: HirStatement,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary: ...
+    def _legacy_thrown_names_from_summary(
+        self,
+        summary: ExceptionEffectSummary,
+    ) -> set[str] | None: ...
+    def _control_flow_exception_effect_summary(
+        self,
+        body: list[HirStatement],
+    ) -> ExceptionEffectSummary: ...
+    def _with_control_flow_effects(
+        self,
+        summary: ExceptionEffectSummary,
+        control_flow: ExceptionEffectSummary,
+    ) -> ExceptionEffectSummary: ...
+    def _statement_cleanup_effect_summary(
+        self,
+        statement: HirStatement,
+        current_function: HirFunction | None,
+        visiting: set[int],
+    ) -> ExceptionEffectSummary: ...
+    def _function_payload_borrow_effect_summary(
+        self,
+        function: HirFunction,
+    ) -> ExceptionEffectSummary: ...
+    def _return_payload_borrow_effect_summary(
+        self,
+        statement: HirReturn,
+        caught_name: str,
+        binding_name: str,
+        aliases: set[str],
+        body: list[HirStatement],
+    ) -> ExceptionEffectSummary: ...
+    def _payload_borrow_effect_summary(
+        self,
+        *,
+        escapes: bool,
+    ) -> ExceptionEffectSummary: ...
+    def _with_effect_reason(
+        self,
+        summary: ExceptionEffectSummary,
+        reason: ExceptionEffectReason,
+    ) -> ExceptionEffectSummary: ...
+    def _function_unwind_exception_names_in_zero_cost_context(
+        self,
+        function: HirFunction,
+        visiting: set[int],
+    ) -> set[str] | None: ...
+    def _body_unwind_exception_names_in_zero_cost_context(
+        self,
+        body: list[HirStatement],
+        current_function: HirFunction,
+        visiting: set[int],
+    ) -> set[str] | None: ...
+    def _try_unwind_exception_names_in_zero_cost_context(
+        self,
+        statement: HirTry,
+        current_function: HirFunction,
+        visiting: set[int],
+    ) -> set[str] | None: ...
+    def _function_is_unsupported_exception_abi_boundary(
+        self,
+        function: object,
+    ) -> bool: ...
+    def _stmt_expressions(self, statement: HirStatement) -> list[HirExpression]: ...
+    def _walk_expressions(
+        self,
+        expression: HirExpression,
+    ) -> Iterator[HirExpression]: ...
+    def _call_is_known_no_unwind_builtin_name(self, call: HirCall) -> bool: ...
+    def _call_is_known_no_unwind_runtime_method(self, call: HirCall) -> bool: ...
+    def _call_is_known_no_unwind_ref_deref(self, call: HirCall) -> bool: ...
+    def _call_target_functions(self, call: HirCall) -> list[HirFunction]: ...
+    def _metadata_expr_target_functions(
+        self,
+        expression: HirExpression,
+    ) -> list[HirFunction]: ...
+    def _metadata_stmt_target_functions(
+        self,
+        statement: HirStatement,
+    ) -> list[HirFunction]: ...
+    def _stmt_has_unwind_call_with_cleanup_temporary(
+        self,
+        statement: HirStatement,
+        current_function: HirFunction | None,
+        visiting: set[int],
+    ) -> bool: ...
+    def _constructor_cleanup_context(self) -> ConstructorCleanupContext | None: ...
+    def _constructor_cleanup_has_initialized_fields(self) -> bool: ...
+    def _emit_constructor_initialized_fields_cleanup(self) -> None: ...
+    def _zero_cost_ctor_initialized_fields_before_unwind(
+        self,
+        constructor: HirFunction | None,
+    ) -> list[str]: ...
+    def _zero_cost_ctor_initialized_fields_after_body(
+        self,
+        body: list[HirStatement],
+        constructor: HirFunction | None,
+        visiting: set[int],
+        initial_fields: list[str],
+    ) -> tuple[list[str], bool]: ...
+    def _zero_cost_ctor_initialized_fields_after_if(
+        self,
+        statement: HirIf,
+        constructor: HirFunction | None,
+        visiting: set[int],
+        initial_fields: list[str],
+    ) -> list[str] | None: ...
+    def _zero_cost_ctor_initialized_fields_after_match(
+        self,
+        statement: HirMatch,
+        constructor: HirFunction | None,
+        visiting: set[int],
+        initial_fields: list[str],
+    ) -> list[str] | None: ...
+    def _zero_cost_match_has_exhaustive_bool_literal_cases(
+        self,
+        statement: HirMatch,
+    ) -> bool: ...
+    def _merge_zero_cost_ctor_definite_branch_fields(
+        self,
+        initial_fields: list[str],
+        completed_branches: list[list[str]],
+    ) -> list[str]: ...
+    def _stmt_can_throw_in_zero_cost_ctor(
+        self,
+        statement: HirStatement,
+        constructor: HirFunction | None,
+        visiting: set[int],
+    ) -> bool: ...
+    def _expr_may_unwind_before_assignment_completes(
+        self,
+        expression: HirExpression,
+        visiting: set[int],
+    ) -> bool: ...
+    def _emit_class_fields_cleanup_for_addr(
+        self,
+        object_reference: MirVar,
+        class_name: str,
+        initialized_fields: list[str] | None = None,
+    ) -> None: ...
+    def _stmt_contains_call_expr(self, statement: HirStatement) -> bool: ...
+    def _stmt_calls_only_zero_cost_no_unwind_functions(
+        self,
+        statement: HirStatement,
+        visiting: set[int] | None = None,
+    ) -> bool: ...
+    def _try_finally_supports_zero_cost_normal_only(
+        self,
+        statement: HirTry,
+        current_func: HirFunction | None = None,
+        visiting: set[int] | None = None,
+    ) -> bool: ...

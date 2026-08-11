@@ -44,6 +44,8 @@ _CALL_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
 )
 _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "exception_catch_payload_fields.py",
+    "exception_constructor_cleanup.py",
+    "exception_effect_summary.py",
     "exception_payload_escape_analysis.py",
     "exception_payload_type_analysis.py",
 )

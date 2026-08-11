@@ -1,8 +1,6 @@
-"""Exception lowering 的结构化 effect summary 适配层。"""
+"""汇总 MIR exception lowering 消费的结构化 effect。"""
 
 from __future__ import annotations
-
-__all__: list[str] = []
 
 from cyc.hir.exception_effect_analysis import HirExceptionEffectAnalyzer
 from cyc.hir.exception_effects import (
@@ -12,18 +10,28 @@ from cyc.hir.exception_effects import (
     ExceptionTypeSet,
     PayloadBorrowEffect,
 )
-from cyc.mir.exceptions import HirCall, HirFunction, HirReturn, HirTry
+from cyc.hir.nodes import (
+    HirCall,
+    HirExpression,
+    HirFunction,
+    HirReturn,
+    HirStatement,
+    HirTry,
+)
+from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
+
+__all__: list[str] = ["ExceptionEffectSummaryMixin"]
 
 
-class _ExceptionLoweringEffectSummary01:
-    """将迁移期 unwind oracles 收敛为 MIR 唯一消费的结构化摘要。"""
+class ExceptionEffectSummaryMixin:
+    """将 unwind oracles 收敛为 MIR exception lowering 的结构化摘要。"""
 
     def _function_exception_effect_summary(
-        self,
+        self: ExceptionAnalysisHost,
         function: HirFunction,
         visiting: set[int] | None = None,
     ) -> ExceptionEffectSummary:
-        active = set() if visiting is None else visiting
+        active: set[int] = set() if visiting is None else visiting
         is_root_query = not active
         cache = self._exception_effect_summary_cache
         if is_root_query and id(function) in cache:
@@ -56,8 +64,8 @@ class _ExceptionLoweringEffectSummary01:
         return summary
 
     def _body_exception_effect_summary(
-        self,
-        body: list[object],
+        self: ExceptionAnalysisHost,
+        body: list[HirStatement],
         current_function: HirFunction,
         visiting: set[int],
     ) -> ExceptionEffectSummary:
@@ -80,7 +88,7 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _try_exception_effect_summary(
-        self,
+        self: ExceptionAnalysisHost,
         statement: HirTry,
         current_function: HirFunction,
         visiting: set[int],
@@ -96,24 +104,22 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _summary_from_thrown_names(
-        self,
+        self: ExceptionAnalysisHost,
         thrown_names: set[str] | None,
     ) -> ExceptionEffectSummary:
         if thrown_names is None:
             return ExceptionEffectSummary(
                 may_unwind=True,
                 thrown_types=ExceptionTypeSet.unknown(),
-                reasons=frozenset(
-                    {ExceptionEffectReason.UNKNOWN_THROWN_TYPE}
-                ),
+                reasons=frozenset({ExceptionEffectReason.UNKNOWN_THROWN_TYPE}),
             )
         if not thrown_names:
             return ExceptionEffectSummary.no_effect()
         return ExceptionEffectSummary.throwing(*sorted(thrown_names))
 
     def _body_conservative_unwind_effect_summary(
-        self,
-        body: list[object],
+        self: ExceptionAnalysisHost,
+        body: list[HirStatement],
         current_function: HirFunction,
         visiting: set[int],
     ) -> ExceptionEffectSummary:
@@ -145,18 +151,16 @@ class _ExceptionLoweringEffectSummary01:
             visiting.remove(id(current_function))
 
     def _conservative_unwind_boundary_summary(
-        self,
+        self: ExceptionAnalysisHost,
     ) -> ExceptionEffectSummary:
         return ExceptionEffectSummary(
             may_unwind=True,
-            reasons=frozenset(
-                {ExceptionEffectReason.CONSERVATIVE_UNWIND_BOUNDARY}
-            ),
+            reasons=frozenset({ExceptionEffectReason.CONSERVATIVE_UNWIND_BOUNDARY}),
         )
 
     def _metadata_expr_exception_effect_summary(
-        self,
-        expression: object,
+        self: ExceptionAnalysisHost,
+        expression: HirExpression,
         visiting: set[int],
     ) -> ExceptionEffectSummary:
         return ExceptionEffectSummary.join(
@@ -167,8 +171,8 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _metadata_stmt_exception_effect_summary(
-        self,
-        statement: object,
+        self: ExceptionAnalysisHost,
+        statement: HirStatement,
         visiting: set[int],
     ) -> ExceptionEffectSummary:
         return ExceptionEffectSummary.join(
@@ -179,7 +183,7 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _legacy_thrown_names_from_summary(
-        self,
+        self: ExceptionAnalysisHost,
         summary: ExceptionEffectSummary,
     ) -> set[str] | None:
         if summary.thrown_types.includes_unknown:
@@ -187,19 +191,20 @@ class _ExceptionLoweringEffectSummary01:
         return set(summary.thrown_types.known)
 
     def _control_flow_exception_effect_summary(
-        self,
-        body: list[object],
+        self: ExceptionAnalysisHost,
+        body: list[HirStatement],
     ) -> ExceptionEffectSummary:
         cache = self._control_flow_effect_summary_cache
         cached = cache.get(id(body))
         if cached is not None:
             return cached
-        summary = HirExceptionEffectAnalyzer().analyze_body(body)
+        analysis_body: list[object] = list(body)
+        summary = HirExceptionEffectAnalyzer().analyze_body(analysis_body)
         cache[id(body)] = summary
         return summary
 
     def _with_control_flow_effects(
-        self,
+        self: ExceptionAnalysisHost,
         summary: ExceptionEffectSummary,
         control_flow: ExceptionEffectSummary,
     ) -> ExceptionEffectSummary:
@@ -228,8 +233,8 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _statement_cleanup_effect_summary(
-        self,
-        statement: object,
+        self: ExceptionAnalysisHost,
+        statement: HirStatement,
         current_function: HirFunction | None,
         visiting: set[int],
     ) -> ExceptionEffectSummary:
@@ -260,7 +265,7 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _function_payload_borrow_effect_summary(
-        self,
+        self: ExceptionAnalysisHost,
         function: HirFunction,
     ) -> ExceptionEffectSummary:
         return self._payload_borrow_effect_summary(
@@ -270,12 +275,12 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _return_payload_borrow_effect_summary(
-        self,
+        self: ExceptionAnalysisHost,
         statement: HirReturn,
         caught_name: str,
         binding_name: str,
         aliases: set[str],
-        body: list[object],
+        body: list[HirStatement],
     ) -> ExceptionEffectSummary:
         return self._payload_borrow_effect_summary(
             escapes=self._return_escapes_user_exception_payload_ref(
@@ -288,7 +293,7 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _payload_borrow_effect_summary(
-        self,
+        self: ExceptionAnalysisHost,
         *,
         escapes: bool,
     ) -> ExceptionEffectSummary:
@@ -300,7 +305,7 @@ class _ExceptionLoweringEffectSummary01:
         )
 
     def _with_effect_reason(
-        self,
+        self: ExceptionAnalysisHost,
         summary: ExceptionEffectSummary,
         reason: ExceptionEffectReason,
     ) -> ExceptionEffectSummary:

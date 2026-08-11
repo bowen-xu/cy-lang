@@ -20,16 +20,22 @@ _FACADE: Final[str] = "cyc.mir.exceptions"
 _CONTRACT: Final[str] = "cyc.mir.exception_contract"
 _HOST: Final[str] = "cyc.mir.exception_analysis_host"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
+    "cyc.mir.exception_constructor_cleanup",
+    "cyc.mir.exception_effect_summary",
     "cyc.mir.exception_catch_payload_fields",
     "cyc.mir.exception_payload_type_analysis",
     "cyc.mir.exception_payload_escape_analysis",
 )
 _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
+    "ExceptionConstructorCleanupMixin",
+    "ExceptionEffectSummaryMixin",
     "ExceptionCatchPayloadFieldAnalysisMixin",
     "ExceptionPayloadTypeAnalysisMixin",
     "ExceptionPayloadEscapeAnalysisMixin",
 )
 _LEGACY_PATHS: Final[tuple[str, ...]] = (
+    "_exception_lowering_constructor_cleanup_01.py",
+    "_exception_lowering_effect_summary_01.py",
     "_exception_lowering_catch_binding_analysis_09.py",
     "_exception_lowering_payload_borrow_safety_05.py",
 )
@@ -77,7 +83,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_public_analysis_responsibilities(self) -> None:
-        """facade 应直接组合三个公开 catch/payload 分析职责。"""
+        """facade 应直接组合已迁出的公开 exception 分析与清理职责。"""
 
         imports = {
             (node.module, alias.name)
@@ -157,7 +163,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_legacy_private_fragments_are_removed(self) -> None:
-        """已迁出的两个私有编号 fragment 不得残留。"""
+        """已迁出的私有编号 fragment 不得残留。"""
 
         mir_root = _ROOT / "cyc" / "mir"
         remaining = tuple(path.name for path in mir_root.iterdir())

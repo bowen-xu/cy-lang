@@ -221,6 +221,15 @@ class MirLowerer(
         self._zero_cost_eh_region_stack = state.zero_cost_regions
         self._grounding = state.grounding
 
+    def activate_mir_block(self, block: MirBasicBlock) -> None:
+        """把后续 lowering 输出切换到指定 MIR block。
+
+        Args:
+            block: 已加入当前 MIR 函数的目标 basic block。
+        """
+
+        self._current_block = block
+
     def capture_function_module_state(self) -> FunctionModuleState:
         """返回模块函数 lowering 状态快照。"""
 

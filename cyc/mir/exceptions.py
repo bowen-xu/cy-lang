@@ -117,6 +117,8 @@ from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 from cyc.mir.exception_catch_payload_fields import (
     ExceptionCatchPayloadFieldAnalysisMixin,
 )
+from cyc.mir.exception_constructor_cleanup import ExceptionConstructorCleanupMixin
+from cyc.mir.exception_effect_summary import ExceptionEffectSummaryMixin
 from cyc.mir.exception_payload_escape_analysis import (
     ExceptionPayloadEscapeAnalysisMixin,
 )
@@ -127,8 +129,6 @@ from ._exception_lowering_raise_construction_02 import _ExceptionLoweringRaiseCo
 from ._exception_lowering_raise_construction_03 import _ExceptionLoweringRaiseConstruction03
 from ._exception_lowering_raise_construction_04 import _ExceptionLoweringRaiseConstruction04
 from ._exception_lowering_raise_construction_05 import _ExceptionLoweringRaiseConstruction05
-from ._exception_lowering_constructor_cleanup_01 import _ExceptionLoweringConstructorCleanup01
-from ._exception_lowering_effect_summary_01 import _ExceptionLoweringEffectSummary01
 from ._exception_lowering_unwind_analysis_02 import _ExceptionLoweringUnwindAnalysis02
 from ._exception_lowering_unwind_analysis_03 import _ExceptionLoweringUnwindAnalysis03
 from ._exception_lowering_unwind_analysis_04 import _ExceptionLoweringUnwindAnalysis04
@@ -183,8 +183,8 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringRaiseConstruction03,
     _ExceptionLoweringRaiseConstruction04,
     _ExceptionLoweringRaiseConstruction05,
-    _ExceptionLoweringConstructorCleanup01,
-    _ExceptionLoweringEffectSummary01,
+    ExceptionConstructorCleanupMixin,
+    ExceptionEffectSummaryMixin,
     _ExceptionLoweringUnwindAnalysis02,
     _ExceptionLoweringUnwindAnalysis03,
     _ExceptionLoweringUnwindAnalysis04,
