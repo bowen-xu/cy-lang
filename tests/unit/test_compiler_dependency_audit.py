@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from typing import cast
 
 from tools.audit_compiler_dependencies import main
-from tools._compiler_dependency_audit import (
+from tools.compiler_dependency_audit import (
     DependencyPolicy,
     ImportEdge,
     audit_compiler_dependencies,
@@ -32,10 +32,16 @@ class CompilerDependencyAuditTests(unittest.TestCase):
     def test_detects_forbidden_stage_edges_and_classifies_json_by_stage(self) -> None:
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            _write_module(root, "cyc/hir/source.py", "from cyc.mir.model import Value\n")
-            _write_module(root, "cyc/hir/direct_codegen.py", "from cyc.codegen.emit import emit\n")
+            _write_module(
+                root, "cyc/hir/source.py", "from cyc.mir.model import Value\n"
+            )
+            _write_module(
+                root, "cyc/hir/direct_codegen.py", "from cyc.codegen.emit import emit\n"
+            )
             _write_module(root, "cyc/mir/model.py", "class Value: pass\n")
-            _write_module(root, "cyc/mir/lower.py", "from cyc.codegen.emit import emit\n")
+            _write_module(
+                root, "cyc/mir/lower.py", "from cyc.codegen.emit import emit\n"
+            )
             _write_module(root, "cyc/codegen/emit.py", "def emit() -> None: pass\n")
 
             result = audit_compiler_dependencies(root)
@@ -57,7 +63,9 @@ class CompilerDependencyAuditTests(unittest.TestCase):
     def test_exact_stage_edge_policy_rejects_new_residual(self) -> None:
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            _write_module(root, "cyc/hir/source.py", "from cyc.mir.model import Value\n")
+            _write_module(
+                root, "cyc/hir/source.py", "from cyc.mir.model import Value\n"
+            )
             _write_module(root, "cyc/mir/model.py", "class Value: pass\n")
             baseline = audit_compiler_dependencies(root)
             policy = DependencyPolicy(
@@ -81,7 +89,9 @@ class CompilerDependencyAuditTests(unittest.TestCase):
     def test_detects_facade_fragment_scc_and_rejects_expansion(self) -> None:
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            _write_module(root, "cyc/mir/facade.py", "from ._fragment import Fragment\n")
+            _write_module(
+                root, "cyc/mir/facade.py", "from ._fragment import Fragment\n"
+            )
             _write_module(
                 root,
                 "cyc/mir/_fragment.py",
@@ -147,7 +157,9 @@ class CompilerDependencyAuditTests(unittest.TestCase):
     def test_cli_emits_machine_readable_json(self) -> None:
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            _write_module(root, "cyc/hir/source.py", "from cyc.mir.model import Value\n")
+            _write_module(
+                root, "cyc/hir/source.py", "from cyc.mir.model import Value\n"
+            )
             _write_module(root, "cyc/mir/model.py", "class Value: pass\n")
             output = StringIO()
 
@@ -187,6 +199,7 @@ class CompilerDependencyAuditTests(unittest.TestCase):
         result = audit_compiler_dependencies(root, policy=policy)
 
         self.assertTrue(result.passed, result.violations)
+
 
 if __name__ == "__main__":
     _ = unittest.main()

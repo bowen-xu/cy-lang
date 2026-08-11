@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from typing import Final, cast
 
-from tools._compiler_dependency_audit import audit_compiler_dependencies
+from tools.compiler_dependency_audit import audit_compiler_dependencies
 
 __all__: list[str] = ["GenericCallModuleStructureTests"]
 

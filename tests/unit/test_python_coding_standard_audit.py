@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools._python_coding_standard_audit import (
+from tools.python_coding_standard_audit import (
     CodingStandardFinding,
     CodingStandardPolicy,
     audit_python_coding_standard,
@@ -128,6 +128,119 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
 
             self.assertIn("cross-module-private-import", codes)
             self.assertIn("external-private-attribute-write", codes)
+
+    def test_scanner_finds_private_module_and_star_imports(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module_path = root / "cyc" / "hir" / "sample.py"
+            module_path.parent.mkdir(parents=True)
+            source = _source_lines(
+                '"""示例。"""',
+                "from cyc.hir._private_helpers import *",
+                "__all__: list[str] = []",
+            )
+            _ = module_path.write_text(source + "\n", encoding="utf-8")
+
+            result = audit_python_coding_standard(root)
+            codes = {finding.code for finding in result.findings}
+
+            self.assertIn("cross-module-private-module-import", codes)
+            self.assertIn("star-import", codes)
+
+    def test_scanner_requires_literal_public_all_exports(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "cyc" / "hir"
+            package.mkdir(parents=True)
+            _ = (package / "private_export.py").write_text(
+                _source_lines(
+                    '"""示例。"""',
+                    '__all__: list[str] = ["_private_helper"]',
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            _ = (package / "computed_export.py").write_text(
+                _source_lines(
+                    '"""示例。"""',
+                    "__all__: list[str] = list[str]()",
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            result = audit_python_coding_standard(root)
+            codes = {finding.code for finding in result.findings}
+
+            self.assertIn("private-name-in-all", codes)
+            self.assertIn("nonliteral-all", codes)
+
+    def test_scanner_finds_mutable_defaults_and_unsafe_exception_handlers(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module_path = root / "cyc" / "mir" / "sample.py"
+            module_path.parent.mkdir(parents=True)
+            source = _source_lines(
+                '"""示例。"""',
+                "__all__: list[str] = []",
+                "def _collect(values: list[int] = []) -> None:",
+                "    try:",
+                "        _ = values[0]",
+                "    except:",
+                "        pass",
+                "def _probe() -> None:",
+                "    try:",
+                "        raise RuntimeError",
+                "    except Exception:",
+                "        ...",
+                "def _convert() -> None:",
+                "    try:",
+                "        raise ValueError",
+                "    except ValueError:",
+                "        raise RuntimeError",
+            )
+            _ = module_path.write_text(source + "\n", encoding="utf-8")
+
+            result = audit_python_coding_standard(root)
+            codes = {finding.code for finding in result.findings}
+
+            self.assertIn("mutable-default-argument", codes)
+            self.assertIn("bare-except", codes)
+            self.assertIn("broad-exception-catch", codes)
+            self.assertIn("silent-exception-handler", codes)
+            self.assertIn("unlinked-exception-raise", codes)
+
+    def test_scanner_requires_scoped_tool_ignores_with_chinese_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module_path = root / "cyc" / "codegen" / "sample.py"
+            module_path.parent.mkdir(parents=True)
+            source = _source_lines(
+                "# 第三方 stub 参数名必须保持调用端关键字兼容。",
+                "# pyright: reportPrivateUsage=false",
+                '"""示例。"""',
+                "__all__: list[str] = []",
+                "_value = 1  # type: ignore",
+                "_safe = 2  # pyright: ignore[reportAssignmentType] 外部库类型错误",
+                "_unsafe = 3  # pyright: ignore[reportAssignmentType]",
+            )
+            _ = module_path.write_text(source + "\n", encoding="utf-8")
+
+            result = audit_python_coding_standard(root)
+            findings = {
+                (finding.code, finding.detail): count
+                for finding, count in result.findings.items()
+            }
+
+            self.assertEqual(1, findings[("unexplained-tool-ignore", "pyright")])
+            self.assertEqual(1, findings[("broad-tool-ignore", "pyright")])
+            self.assertEqual(
+                1,
+                findings[("unexplained-tool-ignore", "type: ignore")],
+            )
+            self.assertEqual(1, findings[("broad-tool-ignore", "type: ignore")])
 
     def test_policy_json_requires_positive_counts(self) -> None:
         payload = {

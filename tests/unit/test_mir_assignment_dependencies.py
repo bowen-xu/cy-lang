@@ -11,8 +11,7 @@ from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.nodes import HirAssign, HirFunction, HirLiteral, HirParam, HirVarDecl
 from cyc.mir._assignment_lowering_contract import AssignmentLoweringContext
 from cyc.mir.lower import MirLowerer
-from tools._compiler_dependency_audit import audit_compiler_dependencies
-
+from tools.compiler_dependency_audit import audit_compiler_dependencies
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _ASSIGNMENT_FACADE: Final[str] = "cyc.mir.assignments"

@@ -126,15 +126,18 @@ def dependency_policy_from_json(payload: object) -> DependencyPolicy:
         经过结构校验的依赖 policy。
 
     Raises:
+        TypeError: policy 根对象或成员类型不正确。
         ValueError: policy 结构或 schema version 不受支持。
     """
 
     if not isinstance(payload, dict):
-        raise ValueError("compiler dependency policy root must be an object")
+        raise TypeError("compiler dependency policy root must be an object")
     policy_mapping = cast(Mapping[str, object], payload)
     schema_version = policy_mapping.get("schema_version")
     if schema_version != 1:
-        raise ValueError(f"unsupported compiler dependency policy schema: {schema_version!r}")
+        raise ValueError(
+            f"unsupported compiler dependency policy schema: {schema_version!r}"
+        )
     raw_stage_edges = policy_mapping.get("stage_edges")
     raw_scc_edges = policy_mapping.get("scc_edges")
     raw_sccs = policy_mapping.get("sccs")
@@ -143,7 +146,7 @@ def dependency_policy_from_json(payload: object) -> DependencyPolicy:
         or not isinstance(raw_scc_edges, list)
         or not isinstance(raw_sccs, list)
     ):
-        raise ValueError(
+        raise TypeError(
             "compiler dependency policy requires stage_edges, scc_edges, and sccs lists"
         )
     stage_edges = frozenset(
@@ -199,32 +202,38 @@ def audit_compiler_dependencies(
 
 def _import_edge_from_json(payload: object) -> ImportEdge:
     if not isinstance(payload, dict):
-        raise ValueError("stage edge entries must be objects")
+        raise TypeError("stage edge entries must be objects")
     edge_mapping = cast(Mapping[str, object], payload)
     source = edge_mapping.get("source")
     target = edge_mapping.get("target")
     if not isinstance(source, str) or not isinstance(target, str):
-        raise ValueError("stage edge source and target must be strings")
+        raise TypeError("stage edge source and target must be strings")
     return ImportEdge(source=source, target=target)
 
 
 def _import_scc_from_json(payload: object) -> ImportScc:
     if not isinstance(payload, dict):
-        raise ValueError("SCC entries must be objects")
+        raise TypeError("SCC entries must be objects")
     scc_mapping = cast(Mapping[str, object], payload)
     stage = scc_mapping.get("stage")
     category = scc_mapping.get("category")
     members = scc_mapping.get("members")
-    if not isinstance(stage, str) or not isinstance(category, str) or not isinstance(members, list):
-        raise ValueError("SCC entries require stage, category, and members")
+    if (
+        not isinstance(stage, str)
+        or not isinstance(category, str)
+        or not isinstance(members, list)
+    ):
+        raise TypeError("SCC entries require stage, category, and members")
     if not members:
         raise ValueError("SCC members must be a non-empty string list")
     member_names: set[str] = set()
     for member in cast(list[object], members):
         if not isinstance(member, str):
-            raise ValueError("SCC members must be a non-empty string list")
+            raise TypeError("SCC members must be a non-empty string list")
         member_names.add(member)
-    return ImportScc(stage=stage, category=category, members=tuple(sorted(member_names)))
+    return ImportScc(
+        stage=stage, category=category, members=tuple(sorted(member_names))
+    )
 
 
 def _compiler_module_paths(root: Path) -> dict[str, Path]:
@@ -346,7 +355,9 @@ def _import_sccs(
     return result
 
 
-def _strongly_connected_components(adjacency: Mapping[str, set[str]]) -> list[tuple[str, ...]]:
+def _strongly_connected_components(
+    adjacency: Mapping[str, set[str]],
+) -> list[tuple[str, ...]]:
     index = 0
     indexes: dict[str, int] = {}
     lowlinks: dict[str, int] = {}
@@ -392,7 +403,10 @@ def _edges_within_sccs(
     return {
         edge
         for edge in edges
-        if any(edge.source in members and edge.target in members for members in member_groups)
+        if any(
+            edge.source in members and edge.target in members
+            for members in member_groups
+        )
     }
 
 
@@ -417,7 +431,9 @@ def _policy_violations(
     violations: list[str] = []
     for edge in forbidden_stage_edges:
         if edge not in policy.stage_edges:
-            violations.append(f"new forbidden stage edge: {edge.source} -> {edge.target}")
+            violations.append(
+                f"new forbidden stage edge: {edge.source} -> {edge.target}"
+            )
     for edge in scc_edges:
         if edge not in policy.scc_edges:
             violations.append(
@@ -432,7 +448,9 @@ def _policy_violations(
     return tuple(violations)
 
 
-def _scc_is_within_policy(current: ImportScc, allowed_sccs: Sequence[ImportScc]) -> bool:
+def _scc_is_within_policy(
+    current: ImportScc, allowed_sccs: Sequence[ImportScc]
+) -> bool:
     current_members = frozenset(current.members)
     return any(
         current.stage == allowed.stage

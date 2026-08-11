@@ -16,7 +16,7 @@ if str(_ROOT) not in sys.path:
     # 直接执行 tools/ 脚本时显式恢复仓库包导入根。
     sys.path.insert(0, str(_ROOT))
 
-from tools._python_coding_standard_audit import (
+from tools.python_coding_standard_audit import (
     CodingStandardAuditResult,
     CodingStandardPolicy,
     audit_python_coding_standard,

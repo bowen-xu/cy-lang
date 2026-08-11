@@ -9,7 +9,7 @@ from typing import Final, cast
 
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
 from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext, FlowState
-from tools._compiler_dependency_audit import audit_compiler_dependencies
+from tools.compiler_dependency_audit import audit_compiler_dependencies
 
 __all__: list[str] = ["FlowInferenceModuleStructureTests", "FlowStateTests"]
 

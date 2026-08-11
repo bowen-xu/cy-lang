@@ -9,8 +9,8 @@ from typing import Final, cast
 
 from cyc.mir.cleanup_contract import CleanupLoweringContext
 from cyc.mir.lower import MirLowerer
-from tools._compiler_dependency_audit import audit_compiler_dependencies
-from tools._python_coding_standard_audit import audit_python_coding_standard
+from tools.compiler_dependency_audit import audit_compiler_dependencies
+from tools.python_coding_standard_audit import audit_python_coding_standard
 
 __all__: list[str] = ["MirCleanupDependencyTests"]
 

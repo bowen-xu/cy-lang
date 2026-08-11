@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import ast
+import io
+import re
+import tokenize
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -26,6 +29,18 @@ _COMPILER_PACKAGE_PATHS: Final[tuple[str, ...]] = (
 _DYNAMIC_CALL_NAMES: Final[frozenset[str]] = frozenset(
     {"getattr", "hasattr", "setattr"}
 )
+_BROAD_EXCEPTION_NAMES: Final[frozenset[str]] = frozenset(
+    {"BaseException", "Exception"}
+)
+_MUTABLE_DEFAULT_CONSTRUCTORS: Final[frozenset[str]] = frozenset(
+    {"dict", "list", "set"}
+)
+_TOOL_IGNORE_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"(?:type\s*:\s*ignore|pyright\s*:\s*(?:ignore|report\w+\s*=)|"
+    + r"ruff\s*:\s*noqa|noqa\b)",
+    re.IGNORECASE,
+)
+_CHINESE_CHARACTER_PATTERN: Final[re.Pattern[str]] = re.compile(r"[\u3400-\u9fff]")
 
 
 @dataclass(frozen=True, order=True, slots=True)
@@ -147,6 +162,7 @@ def audit_python_coding_standard(
         visitor.visit(tree)
         findings.update(visitor.findings)
         findings.update(_line_width_findings(module, source))
+        findings.update(_tool_ignore_findings(module, source))
     violations = _policy_violations(findings, policy)
     return CodingStandardAuditResult(
         module_count=len(module_paths),
@@ -250,13 +266,25 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         self._source: str = source
         self._scope: list[str] = []
         self._scope_kinds: list[str] = []
+        self._exception_handler_depth: int = 0
         self.findings: Counter[CodingStandardFinding] = Counter()
 
     # ast.NodeVisitor 依赖固定方法名执行类型分派，不能改成普通 snake_case。
     @override
     def visit_Module(self, node: ast.Module) -> None:
-        if not any(_is_all_assignment(statement) for statement in node.body):
+        all_assignments = tuple(
+            statement for statement in node.body if _is_all_assignment(statement)
+        )
+        if not all_assignments:
             self._add("missing-all", "__all__")
+        for assignment in all_assignments:
+            exports = _all_export_names(assignment)
+            if exports is None:
+                self._add("nonliteral-all", "__all__")
+                continue
+            for export in exports:
+                if _is_private_name(export):
+                    self._add("private-name-in-all", export)
         if ast.get_docstring(node, clean=False) is None:
             self._add("missing-public-docstring", "<module>")
         self._check_docstring_style(node, "<module>")
@@ -269,7 +297,10 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         if _is_public_name(node.name) and ast.get_docstring(node, clean=False) is None:
             self._add("missing-public-docstring", node.name)
         self._check_docstring_style(node, node.name)
+        exception_handler_depth = self._exception_handler_depth
+        self._exception_handler_depth = 0
         self._visit_body(node.body)
+        self._exception_handler_depth = exception_handler_depth
         _ = self._scope_kinds.pop()
         _ = self._scope.pop()
 
@@ -315,14 +346,49 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     @override
-    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
-        if node.module is None:
-            return
+    def visit_Import(self, node: ast.Import) -> None:
         for alias in node.names:
+            if _module_path_has_private_segment(alias.name):
+                self._add("cross-module-private-module-import", alias.name)
+
+    @override
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        imported_module = node.module or "." * node.level
+        if node.module is not None and _module_path_has_private_segment(node.module):
+            self._add("cross-module-private-module-import", node.module)
+        for alias in node.names:
+            if alias.name == "*":
+                self._add("star-import", imported_module)
+                continue
             if node.module == "typing" and alias.name == "Any":
                 self._add("typing-any-import", "typing.Any")
-            if alias.name.startswith("_") and alias.name != "__all__":
-                self._add("cross-module-private-import", f"{node.module}:{alias.name}")
+            if _is_private_name(alias.name):
+                self._add(
+                    "cross-module-private-import",
+                    f"{imported_module}:{alias.name}",
+                )
+
+    @override
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        if node.type is None:
+            self._add("bare-except", "except:")
+        elif _exception_type_names(node.type) & _BROAD_EXCEPTION_NAMES:
+            self._add("broad-exception-catch", _exception_type_detail(node.type))
+        if _exception_handler_is_silent(node):
+            self._add("silent-exception-handler", "pass")
+        self._exception_handler_depth += 1
+        self._visit_body(node.body)
+        self._exception_handler_depth -= 1
+
+    @override
+    def visit_Raise(self, node: ast.Raise) -> None:
+        if (
+            self._exception_handler_depth
+            and node.exc is not None
+            and node.cause is None
+        ):
+            self._add("unlinked-exception-raise", "raise-without-from")
+        self.generic_visit(node)
 
     def _visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         is_public_api = _is_public_name(node.name) and (
@@ -333,12 +399,18 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         missing_parameters = _missing_parameter_annotations(node.args)
         if missing_parameters:
             self._add("missing-parameter-annotation", ",".join(missing_parameters))
+        mutable_defaults = _mutable_default_parameter_names(node.args)
+        if mutable_defaults:
+            self._add("mutable-default-argument", ",".join(mutable_defaults))
         if node.returns is None:
             self._add("missing-return-annotation", node.name)
         if is_public_api and ast.get_docstring(node, clean=False) is None:
             self._add("missing-public-docstring", node.name)
         self._check_docstring_style(node, node.name)
+        exception_handler_depth = self._exception_handler_depth
+        self._exception_handler_depth = 0
         self._visit_body(node.body)
+        self._exception_handler_depth = exception_handler_depth
         _ = self._scope_kinds.pop()
         _ = self._scope.pop()
 
@@ -368,7 +440,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     def _check_external_private_attribute_write(self, target: ast.expr) -> None:
         for attribute in _attribute_store_targets(target):
-            if not attribute.attr.startswith("_"):
+            if not _is_private_name(attribute.attr):
                 continue
             root_name = _attribute_root_name(attribute)
             if root_name in {"self", "cls"}:
@@ -426,6 +498,20 @@ def _is_all_assignment(statement: ast.stmt) -> bool:
     )
 
 
+def _all_export_names(statement: ast.stmt) -> tuple[str, ...] | None:
+    value: ast.expr | None = None
+    if isinstance(statement, (ast.AnnAssign, ast.Assign)):
+        value = statement.value
+    if not isinstance(value, (ast.List, ast.Tuple)):
+        return None
+    exports: list[str] = []
+    for element in value.elts:
+        if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
+            return None
+        exports.append(element.value)
+    return tuple(exports)
+
+
 def _is_public_name(name: str) -> bool:
     return not name.startswith("_")
 
@@ -442,3 +528,158 @@ def _string_literal(expression: ast.expr) -> str | None:
     if isinstance(expression, ast.Constant) and isinstance(expression.value, str):
         return expression.value
     return None
+
+
+def _module_path_has_private_segment(module: str) -> bool:
+    return any(_is_private_name(segment) for segment in module.split("."))
+
+
+def _is_private_name(name: str) -> bool:
+    return name.startswith("_") and not name.startswith("__")
+
+
+def _mutable_default_parameter_names(arguments: ast.arguments) -> tuple[str, ...]:
+    positional = [*arguments.posonlyargs, *arguments.args]
+    positional_with_defaults = positional[len(positional) - len(arguments.defaults) :]
+    mutable = [
+        parameter.arg
+        for parameter, default in zip(
+            positional_with_defaults,
+            arguments.defaults,
+            strict=True,
+        )
+        if _is_mutable_default(default)
+    ]
+    mutable.extend(
+        parameter.arg
+        for parameter, default in zip(
+            arguments.kwonlyargs,
+            arguments.kw_defaults,
+            strict=True,
+        )
+        if default is not None and _is_mutable_default(default)
+    )
+    return tuple(mutable)
+
+
+def _is_mutable_default(expression: ast.expr) -> bool:
+    if isinstance(
+        expression,
+        (ast.Dict, ast.DictComp, ast.List, ast.ListComp, ast.Set, ast.SetComp),
+    ):
+        return True
+    return (
+        isinstance(expression, ast.Call)
+        and isinstance(expression.func, ast.Name)
+        and expression.func.id in _MUTABLE_DEFAULT_CONSTRUCTORS
+    )
+
+
+def _exception_type_names(expression: ast.expr) -> frozenset[str]:
+    if isinstance(expression, ast.Name):
+        return frozenset({expression.id})
+    if isinstance(expression, ast.Attribute):
+        return frozenset({expression.attr})
+    if isinstance(expression, ast.Tuple):
+        return frozenset(
+            name
+            for element in expression.elts
+            for name in _exception_type_names(element)
+        )
+    return frozenset()
+
+
+def _exception_type_detail(expression: ast.expr) -> str:
+    names = sorted(_exception_type_names(expression) & _BROAD_EXCEPTION_NAMES)
+    return ",".join(names) or "broad-exception"
+
+
+def _exception_handler_is_silent(node: ast.ExceptHandler) -> bool:
+    if len(node.body) != 1:
+        return False
+    statement = node.body[0]
+    return isinstance(statement, ast.Pass) or (
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Constant)
+        and statement.value.value is Ellipsis
+    )
+
+
+def _tool_ignore_findings(
+    module: str,
+    source: str,
+) -> Counter[CodingStandardFinding]:
+    findings: Counter[CodingStandardFinding] = Counter()
+    source_lines = source.splitlines()
+    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+    for token in tokens:
+        if token.type != tokenize.COMMENT:
+            continue
+        match = _TOOL_IGNORE_PATTERN.search(token.string)
+        if match is None:
+            continue
+        marker = _normalized_ignore_marker(match.group(0))
+        if not _tool_ignore_has_chinese_reason(
+            source_lines,
+            line_number=token.start[0],
+            comment=token.string,
+        ):
+            findings[
+                CodingStandardFinding(
+                    "unexplained-tool-ignore",
+                    module,
+                    "<module>",
+                    marker,
+                )
+            ] += 1
+        if _tool_ignore_is_broad(marker, token.string):
+            findings[
+                CodingStandardFinding(
+                    "broad-tool-ignore",
+                    module,
+                    "<module>",
+                    marker,
+                )
+            ] += 1
+    return findings
+
+
+def _tool_ignore_has_chinese_reason(
+    source_lines: Sequence[str],
+    *,
+    line_number: int,
+    comment: str,
+) -> bool:
+    if _CHINESE_CHARACTER_PATTERN.search(comment) is not None:
+        return True
+    previous_index = line_number - 2
+    while previous_index >= 0:
+        previous = source_lines[previous_index].strip()
+        if not previous.startswith("#"):
+            return False
+        if _CHINESE_CHARACTER_PATTERN.search(previous) is not None:
+            return True
+        previous_index -= 1
+    return False
+
+
+def _normalized_ignore_marker(marker: str) -> str:
+    lowered = " ".join(marker.lower().split())
+    if lowered.startswith("type"):
+        return "type: ignore"
+    if lowered.startswith("pyright"):
+        return "pyright"
+    if lowered.startswith("ruff"):
+        return "ruff: noqa"
+    return "noqa"
+
+
+def _tool_ignore_is_broad(marker: str, comment: str) -> bool:
+    compact = comment.lower().replace(" ", "")
+    if marker == "type: ignore":
+        return "type:ignore[" not in compact
+    if marker == "pyright":
+        return "pyright:ignore[" not in compact
+    if marker == "ruff: noqa":
+        return True
+    return re.search(r"noqa\s*:\s*[a-z]\d", comment, re.IGNORECASE) is None

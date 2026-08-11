@@ -12,7 +12,7 @@ from cyc.hir.semantic_analysis.name_resolution_flow import FlowNameResolutionMix
 from cyc.hir.semantic_analysis.name_resolution_flow_contract import (
     FlowNameResolutionContext,
 )
-from tools._compiler_dependency_audit import audit_compiler_dependencies
+from tools.compiler_dependency_audit import audit_compiler_dependencies
 
 __all__: list[str] = ["NameResolutionFlowModuleStructureTests"]
 

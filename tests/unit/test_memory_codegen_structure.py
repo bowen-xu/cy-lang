@@ -10,8 +10,8 @@ from typing import Final
 from cyc.codegen.memory import MemoryCodegenMixin
 from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.mir.ir import MirVar
-from tools._compiler_dependency_audit import audit_compiler_dependencies
-from tools._python_coding_standard_audit import audit_python_coding_standard
+from tools.compiler_dependency_audit import audit_compiler_dependencies
+from tools.python_coding_standard_audit import audit_python_coding_standard
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _CODEGEN_ROOT: Final[Path] = _ROOT / "cyc" / "codegen"

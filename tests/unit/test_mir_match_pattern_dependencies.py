@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from typing import Final
 
-from tools._compiler_dependency_audit import audit_compiler_dependencies
+from tools.compiler_dependency_audit import audit_compiler_dependencies
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _MATCH_PATTERN_FACADE: Final[str] = "cyc.mir.match_pattern_lowering"

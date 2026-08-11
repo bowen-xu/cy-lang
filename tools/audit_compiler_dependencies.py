@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
     # 直接执行 tools/ 脚本时显式恢复仓库包导入根。
     sys.path.insert(0, str(ROOT))
 
-from tools._compiler_dependency_audit import (
+from tools.compiler_dependency_audit import (
     audit_compiler_dependencies,
     dependency_policy_from_json,
 )
@@ -77,7 +77,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         policy = dependency_policy_from_json(payload)
     result = audit_compiler_dependencies(args.root.resolve(), policy=policy)
     if args.as_json:
-        print(json.dumps(result.as_json(), ensure_ascii=False, indent=2, sort_keys=True))
+        print(
+            json.dumps(result.as_json(), ensure_ascii=False, indent=2, sort_keys=True)
+        )
     else:
         print(f"Compiler dependency audit: {'passed' if result.passed else 'failed'}")
         print(f"  modules: {result.module_count}")
