@@ -167,7 +167,7 @@ class MirTypeHelperMixin:
         protocol = getattr(self, "_protocols", {}).get(protocol_name)
         if protocol is None:
             return False
-        for method in getattr(protocol, "_all_methods", getattr(protocol, "methods", [])):
+        for method in protocol.all_methods or protocol.methods:
             if method.name == member_name:
                 return True
         return False
@@ -239,8 +239,8 @@ class MirTypeHelperMixin:
             return []
         key = self._protocol_runtime_key(protocol_type)
         if key is not None and key != protocol_name:
-            return list(getattr(protocol, "_runtime_class_names_by_key", {}).get(key, []))
-        return list(getattr(protocol, "_runtime_class_names", []))
+            return list(protocol.runtime_class_names_by_key.get(key, []))
+        return list(protocol.runtime_class_names)
 
     def _type_satisfies_runtime_protocol(self, actual: HirType | None, protocol_type: HirType) -> bool:
         actual = self._canonical_type(actual)
@@ -274,8 +274,8 @@ class MirTypeHelperMixin:
             return []
         key = self._protocol_runtime_key(interface_type)
         if key is not None and key != class_name:
-            return list(getattr(cls, "_runtime_class_names_by_key", {}).get(key, []))
-        return list(getattr(cls, "_runtime_class_names", []))
+            return list(cls.runtime_class_names_by_key.get(key, []))
+        return list(cls.runtime_class_names)
 
     def _type_satisfies_runtime_class_interface(self, actual: HirType | None, interface_type: HirType) -> bool | None:
         actual = self._canonical_type(actual)
@@ -305,7 +305,7 @@ class MirTypeHelperMixin:
         if not isinstance(interface_type, HirConstrainedProtocolType):
             return True
         actual_cls = getattr(self, "_classes", {}).get(actual_name)
-        actual_bindings = getattr(actual_cls, "_associated_type_bindings", {}) or {}
+        actual_bindings = actual_cls.associated_type_bindings
         for name, required in interface_type.associated_types.items():
             actual = actual_bindings.get(name)
             if actual is None:

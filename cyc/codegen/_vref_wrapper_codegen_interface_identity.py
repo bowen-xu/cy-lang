@@ -21,7 +21,7 @@ class _VrefWrapperCodegenInterfaceIdentity:
     """封装 vref wrapper 的 interface_identity 能力。"""
 
     def _method_owner_name(self, method: HirFunction) -> str:
-        protocol_owner = getattr(method, "_owner_protocol_name", None)
+        protocol_owner = method.owner_protocol_name
         if protocol_owner:
             return protocol_owner
         owner = getattr(method, "_owner_class_name", None)
@@ -137,13 +137,13 @@ class _VrefWrapperCodegenInterfaceIdentity:
     def _vref_protocol_interface_methods(self, protocol_name: str) -> list[HirFunction]:
         protocol = self._protocol_for_vref_key(protocol_name)
         if protocol is not None:
-            methods_by_key = getattr(protocol, "_vref_interface_methods_by_key", {})
+            methods_by_key = protocol.vref_interface_methods_by_key
             if protocol_name in methods_by_key:
                 return list(methods_by_key[protocol_name])
-            return list(getattr(protocol, "_vref_interface_methods", []))
+            return list(protocol.vref_interface_methods)
         cls = self._class_for_vref_key(protocol_name)
         if cls is not None:
-            methods_by_key = getattr(cls, "_vref_interface_methods_by_key", {})
+            methods_by_key = cls.vref_interface_methods_by_key
             if protocol_name in methods_by_key:
                 return list(methods_by_key[protocol_name])
             return self._vref_interface_methods(cls)

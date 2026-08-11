@@ -89,7 +89,7 @@ def decorators_strip_implicit_self(decorators: Iterable[_NamedDecorator]) -> boo
     return False
 
 
-def decorators_mark_const_method(decorators: Iterable) -> bool:
+def decorators_mark_const_method(decorators: Iterable[_NamedDecorator]) -> bool:
     for decorator in decorators:
         handler = DECORATOR_HANDLERS.get(decorator.name)
         if handler is not None and handler.method_const_receiver:

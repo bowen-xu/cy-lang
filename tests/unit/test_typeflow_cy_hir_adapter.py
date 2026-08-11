@@ -2057,10 +2057,10 @@ class CyHIRAdapterTests(unittest.TestCase):
             Return(MethodCall(Name("reader"), "get")),
         ]
         hir_readable = hir.HirProtocol(name="Readable")
-        hir_readable._all_associated_types = [
+        hir_readable.all_associated_types = [
             hir.HirAssociatedTypeDecl("Item", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))
         ]
-        hir_readable._all_methods = [
+        hir_readable.all_methods = [
             hir.HirProtocolMethod(
                 name="get",
                 params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
@@ -2079,7 +2079,9 @@ class CyHIRAdapterTests(unittest.TestCase):
                 )
             ],
         )
-        hir_int_box._associated_type_bindings = {"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)}
+        hir_int_box.associated_type_bindings = {
+            "Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)
+        }
         hir_body = [
             hir.HirVarDecl("box", initializer=hir.HirNewExpr(hir.HirUnresolvedType("IntBox"))),
             hir.HirVarDecl(
@@ -3458,10 +3460,10 @@ class CyHIRAdapterTests(unittest.TestCase):
     def test_adapter_uses_resolved_protocol_associated_surface_metadata(self):
         adapter = CyHIRAdapter()
         readable = hir.HirProtocol(name="Readable")
-        readable._all_associated_types = [
+        readable.all_associated_types = [
             hir.HirAssociatedTypeDecl("Item", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))
         ]
-        readable._all_methods = [
+        readable.all_methods = [
             hir.HirProtocolMethod(
                 name="get",
                 params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
@@ -3524,7 +3526,9 @@ class CyHIRAdapterTests(unittest.TestCase):
                 ),
             ],
         )
-        int_box._associated_type_bindings = {"Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)}
+        int_box.associated_type_bindings = {
+            "Item": hir.HirPrimitiveType(hir.PrimitiveKind.INT64)
+        }
         statements = adapter.adapt_module_body(
             [
                 hir.HirVarDecl(

@@ -1,16 +1,17 @@
-"""Protocol inference 的 class_interface 职责分片 3。"""
+"""class interface 方法槽特化。"""
 
 from __future__ import annotations
 
+import copy
+from typing import override
+
+from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.symbol_identity import set_function_owner
-
-__all__: list[str] = []
-
-from cyc.hir.semantic_analysis.protocol import (
+from cyc.hir.nodes import (
     HirAssociatedTypeRef,
-    HirFuncType,
+    HirClass,
     HirFunction,
+    HirFuncType,
     HirGenericClassType,
     HirPrimitiveType,
     HirType,
@@ -18,26 +19,33 @@ from cyc.hir.semantic_analysis.protocol import (
     HirUnresolvedType,
     HirVariantType,
     PrimitiveKind,
-    copy,
-    decorators_mark_staticmethod,
 )
+from cyc.hir.protocol_type_tree import protocol_type_children
+from cyc.hir.semantic_analysis.protocol_host import ProtocolInferenceMixinBase
+from cyc.hir.symbol_identity import set_function_owner
 
-class _ProtocolInferenceClassInterface03:
-    """封装 class_interface 相关的协议推导规则。"""
+__all__: list[str] = ["ProtocolClassSpecializationMixin"]
 
+
+class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
+    """按 interface 方法槽约束特化 class 方法。"""
+
+    @override
     def _instantiate_method_for_interface_slot(
         self,
-        owner_cls,
+        owner_cls: HirClass,
         candidate: HirFunction,
         requirement: HirFunction,
         *,
         force_instance: bool = False,
     ) -> HirFunction | None:
-        candidate_static = decorators_mark_staticmethod(getattr(candidate, "decorator_calls", []))
-        requirement_static = decorators_mark_staticmethod(getattr(requirement, "decorator_calls", []))
+        candidate_static = decorators_mark_staticmethod(candidate.decorator_calls)
+        requirement_static = decorators_mark_staticmethod(requirement.decorator_calls)
         if candidate_static != requirement_static:
             return None
-        if not candidate_static and self._interface_receiver_key(candidate) != self._interface_receiver_key(requirement):
+        if not candidate_static and self._interface_receiver_key(
+            candidate
+        ) != self._interface_receiver_key(requirement):
             return None
 
         cand_params = [param for param in candidate.params if param.name != "self"]
@@ -45,11 +53,14 @@ class _ProtocolInferenceClassInterface03:
         if len(req_params) > len(cand_params):
             return None
 
-        generic_params = list(getattr(candidate, "generic_params", []) or [])
+        generic_params = list(candidate.generic_params)
         generic_names = {param.name for param in generic_params}
         type_args: dict[str, HirType] = {}
         concrete_types: dict[str, HirType] = {}
-        associated_bindings = getattr(owner_cls, "_associated_type_bindings", {}) or self._class_associated_type_defaults(owner_cls)
+        associated_bindings = (
+            owner_cls.associated_type_bindings
+            or self._class_associated_type_defaults(owner_cls)
+        )
         for cand, req in zip(cand_params, req_params):
             if req.type_annotation is None:
                 return None
@@ -58,15 +69,19 @@ class _ProtocolInferenceClassInterface03:
                 concrete_types[cand.name] = copy.deepcopy(expected)
                 continue
             if generic_names:
-                self._bind_generic_arg_types(cand.type_annotation, expected, generic_names, type_args)
+                self._bind_generic_arg_types(
+                    cand.type_annotation, expected, generic_names, type_args
+                )
             concrete_cand_type = self._interface_slot_candidate_type(
                 cand.type_annotation,
                 type_args,
                 associated_bindings=associated_bindings,
             )
-            if self._protocol_signature_key(concrete_cand_type) != self._protocol_signature_key(expected):
+            if self._protocol_signature_key(
+                concrete_cand_type
+            ) != self._protocol_signature_key(expected):
                 return None
-        for cand in cand_params[len(req_params):]:
+        for cand in cand_params[len(req_params) :]:
             if cand.default is None or cand.type_annotation is None:
                 return None
             concrete_cand_type = self._interface_slot_candidate_type(
@@ -74,28 +89,41 @@ class _ProtocolInferenceClassInterface03:
                 type_args,
                 associated_bindings=associated_bindings,
             )
-            reason = self._interface_slot_extra_default_open_type_reason(concrete_cand_type)
+            reason = self._interface_slot_extra_default_open_type_reason(
+                concrete_cand_type
+            )
             if reason is not None:
                 return None
-            if self._interface_type_has_unbound_generics(concrete_cand_type, generic_names, type_args):
+            if self._interface_type_has_unbound_generics(
+                concrete_cand_type, generic_names, type_args
+            ):
                 return None
         uses_default_args = len(cand_params) > len(req_params)
 
-        req_return = requirement.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        req_return_is_variant = isinstance(self._resolve_type(req_return), (HirUnionType, HirVariantType))
+        req_return = requirement.return_type or HirPrimitiveType(
+            kind=PrimitiveKind.NONETYPE
+        )
+        req_return_is_variant = isinstance(
+            self._resolve_type(req_return), (HirUnionType, HirVariantType)
+        )
         if candidate.return_type is not None:
             if generic_names:
-                self._bind_generic_arg_types(candidate.return_type, req_return, generic_names, type_args)
+                self._bind_generic_arg_types(
+                    candidate.return_type, req_return, generic_names, type_args
+                )
             concrete_return = self._interface_slot_candidate_type(
                 candidate.return_type,
                 type_args,
                 associated_bindings=associated_bindings,
             )
-            if self._protocol_signature_key(concrete_return) == self._protocol_signature_key(req_return):
+            if self._protocol_signature_key(
+                concrete_return
+            ) == self._protocol_signature_key(req_return):
                 return_type = None
             elif (
                 self._interface_slot_type_is_closed_for_return_coercion(req_return)
-                and self._closed_interface_value_mismatch(req_return, concrete_return) is None
+                and self._closed_interface_value_mismatch(req_return, concrete_return)
+                is None
             ):
                 return_type = copy.deepcopy(req_return)
             else:
@@ -105,20 +133,38 @@ class _ProtocolInferenceClassInterface03:
 
         if generic_names and len(type_args) != len(generic_params):
             return None
-        if not force_instance and not uses_default_args and not concrete_types and return_type is None and not type_args:
+        if (
+            not force_instance
+            and not uses_default_args
+            and not concrete_types
+            and return_type is None
+            and not type_args
+        ):
             return None
 
-        type_key_parts = [f"slot_params_{tuple(self._protocol_signature_key(param.type_annotation) for param in req_params)}"]
-        type_key_parts.extend(f"{name}_{self._protocol_signature_key(typ)}" for name, typ in sorted(concrete_types.items()))
-        type_key_parts.extend(f"{name}_{self._protocol_signature_key(typ)}" for name, typ in sorted(type_args.items()))
+        slot_param_keys = tuple(
+            self._protocol_signature_key(param.type_annotation) for param in req_params
+        )
+        type_key_parts = [f"slot_params_{slot_param_keys}"]
+        type_key_parts.extend(
+            f"{name}_{self._protocol_signature_key(typ)}"
+            for name, typ in sorted(concrete_types.items())
+        )
+        type_key_parts.extend(
+            f"{name}_{self._protocol_signature_key(typ)}"
+            for name, typ in sorted(type_args.items())
+        )
         type_key_parts.append(f"return_{self._protocol_signature_key(req_return)}")
         safe_key = "_".join(
-            ch if ch.isalnum() or ch == "_" else "_"
-            for ch in "_".join(type_key_parts)
+            ch if ch.isalnum() or ch == "_" else "_" for ch in "_".join(type_key_parts)
         )
         key = f"{candidate.name}__iface_{safe_key}"
         existing = next(
-            (item for item in owner_cls.members if isinstance(item, HirFunction) and item.name == key),
+            (
+                item
+                for item in owner_cls.members
+                if isinstance(item, HirFunction) and item.name == key
+            ),
             None,
         )
         if existing is not None:
@@ -144,8 +190,15 @@ class _ProtocolInferenceClassInterface03:
             )
         set_function_owner(instance, owner_cls.name)
         if type_args:
-            instance.return_type = self._substitute_type_args(instance.return_type, type_args) if instance.return_type else None
-            instance.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in instance.body]
+            instance.return_type = (
+                self._substitute_type_args(instance.return_type, type_args)
+                if instance.return_type
+                else None
+            )
+            instance.body = [
+                self._substitute_type_object_exprs(stmt, type_args)
+                for stmt in instance.body
+            ]
         if associated_bindings and instance.return_type is not None:
             instance.return_type = self._interface_slot_candidate_type(
                 instance.return_type,
@@ -154,7 +207,9 @@ class _ProtocolInferenceClassInterface03:
             )
         for param in instance.params:
             if type_args and param.type_annotation is not None:
-                param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
+                param.type_annotation = self._substitute_type_args(
+                    param.type_annotation, type_args
+                )
                 if param.declaration is not None:
                     param.declaration.type_annotation = param.type_annotation
                     param.declaration.resolved_type = param.type_annotation
@@ -192,6 +247,7 @@ class _ProtocolInferenceClassInterface03:
         )
         return instance
 
+    @override
     def _interface_slot_candidate_type(
         self,
         typ: HirType,
@@ -202,13 +258,20 @@ class _ProtocolInferenceClassInterface03:
         concrete = self._substitute_type_args(typ, type_args) if type_args else typ
         if associated_bindings:
             associated_names = set(associated_bindings)
-            mentioned = self._type_unresolved_associated_names(concrete, associated_names)
+            mentioned = self._type_unresolved_associated_names(
+                concrete, associated_names
+            )
             mentioned.update(self._type_associated_type_ref_names(concrete))
             if mentioned and mentioned <= associated_names:
-                concrete = self._substitute_associated_types(concrete, associated_bindings)
+                concrete = self._substitute_associated_types(
+                    concrete, associated_bindings
+                )
         return self._resolve_type(concrete)
 
-    def _interface_slot_extra_default_open_type_reason(self, typ: HirType | None) -> str | None:
+    @override
+    def _interface_slot_extra_default_open_type_reason(
+        self, typ: HirType | None
+    ) -> str | None:
         if typ is None:
             return None
         typ = self._resolve_type(typ)
@@ -217,12 +280,10 @@ class _ProtocolInferenceClassInterface03:
         if isinstance(typ, HirAssociatedTypeRef):
             return f"associated type {typ.name} is not bound"
         if isinstance(typ, HirUnresolvedType):
-            cls = getattr(self, "_classes", {}).get(typ.name)
-            if cls is not None and getattr(cls, "generic_params", None):
+            cls = self._classes.get(typ.name)
+            if cls is not None and cls.generic_params:
                 missing = [
-                    param.name
-                    for param in cls.generic_params
-                    if getattr(param, "default", None) is None
+                    param.name for param in cls.generic_params if param.default is None
                 ]
                 if missing:
                     return f"generic class {typ.name} requires type arguments for closed ABI"
@@ -239,22 +300,13 @@ class _ProtocolInferenceClassInterface03:
                 if reason is not None:
                     return reason
             return self._interface_slot_extra_default_open_type_reason(typ.return_type)
-        for attr in ("inner", "key", "value"):
-            child = getattr(typ, attr, None)
-            if child is not None:
-                reason = self._interface_slot_extra_default_open_type_reason(child)
-                if reason is not None:
-                    return reason
-        for child in getattr(typ, "elements", []) or []:
-            reason = self._interface_slot_extra_default_open_type_reason(child)
-            if reason is not None:
-                return reason
-        for child in getattr(typ, "members", []) or []:
+        for child in protocol_type_children(typ):
             reason = self._interface_slot_extra_default_open_type_reason(child)
             if reason is not None:
                 return reason
         return None
 
+    @override
     def _interface_type_has_unbound_generics(
         self,
         typ: HirType,
@@ -264,50 +316,35 @@ class _ProtocolInferenceClassInterface03:
         if not generic_names:
             return False
         concrete = self._substitute_type_args(typ, type_args)
-        return self._interface_type_contains_generic(concrete, generic_names - set(type_args))
+        return self._interface_type_contains_generic(
+            concrete, generic_names - set(type_args)
+        )
 
-    def _interface_type_contains_generic(self, typ: HirType | None, names: set[str]) -> bool:
+    @override
+    def _interface_type_contains_generic(
+        self, typ: HirType | None, names: set[str]
+    ) -> bool:
         if typ is None or not names:
             return False
         if isinstance(typ, HirUnresolvedType):
             return typ.name in names
-        for attr in ("inner", "key", "value", "return_type"):
-            child = getattr(typ, attr, None)
-            if self._interface_type_contains_generic(child, names):
-                return True
-        for child in getattr(typ, "elements", []) or []:
-            if self._interface_type_contains_generic(child, names):
-                return True
-        for child in getattr(typ, "members", []) or []:
-            if self._interface_type_contains_generic(child, names):
-                return True
-        for child in getattr(typ, "type_args", []) or []:
+        for child in protocol_type_children(typ):
             if self._interface_type_contains_generic(child, names):
                 return True
         return False
 
-    def _interface_slot_type_is_closed_for_return_coercion(self, typ: HirType | None) -> bool:
+    @override
+    def _interface_slot_type_is_closed_for_return_coercion(
+        self, typ: HirType | None
+    ) -> bool:
         if typ is None:
             return True
         typ = self._resolve_type(typ)
         if isinstance(typ, HirAssociatedTypeRef):
             return False
         if isinstance(typ, HirUnresolvedType):
-            return typ.name in getattr(self, "_classes", {}) or typ.name in getattr(self, "_protocols", {})
-        for attr in ("inner", "key", "value"):
-            child = getattr(typ, attr, None)
-            if child is not None and not self._interface_slot_type_is_closed_for_return_coercion(child):
-                return False
-        for child in getattr(typ, "elements", []) or []:
-            if not self._interface_slot_type_is_closed_for_return_coercion(child):
-                return False
-        for child in getattr(typ, "members", []) or []:
-            if not self._interface_slot_type_is_closed_for_return_coercion(child):
-                return False
-        for child in getattr(typ, "params", []) or []:
-            if not self._interface_slot_type_is_closed_for_return_coercion(child):
-                return False
-        for child in getattr(typ, "type_args", []) or []:
+            return typ.name in self._classes or typ.name in self._protocols
+        for child in protocol_type_children(typ):
             if not self._interface_slot_type_is_closed_for_return_coercion(child):
                 return False
         return True

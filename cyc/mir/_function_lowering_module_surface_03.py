@@ -100,7 +100,7 @@ class _FunctionLoweringModuleSurface03:
         actual_cls: HirClass,
         interface_method: HirFunction,
     ) -> HirFunction | None:
-        impls_by_actual = getattr(interface_method, "_vref_impls_by_actual", {})
+        impls_by_actual = interface_method.interface_implementations_by_actual_class
         resolved = impls_by_actual.get(actual_cls.name)
         if isinstance(resolved, HirFunction):
             return resolved
@@ -144,7 +144,10 @@ class _FunctionLoweringModuleSurface03:
         return None
 
     def _is_class_interface_method(self, method: HirFunction) -> bool:
-        return getattr(method, "_owner_class_name", None) is not None or getattr(method, "_owner_class_base_name", None) is not None
+        return (
+            method.symbol_identity.owner_name is not None
+            or method.owner_class_base_name is not None
+        )
 
     def _is_vref_protocol_method(self, method: HirFunction) -> bool:
         return is_vref_protocol_method_name(method.source_name or method.name)
@@ -282,7 +285,7 @@ class _FunctionLoweringModuleSurface03:
         if cls is not None:
             return cls
         for candidate in classes.values():
-            if target_name in (getattr(candidate, "_vref_interface_methods_by_key", {}) or {}):
+            if target_name in (candidate.vref_interface_methods_by_key):
                 return candidate
         return None
 
@@ -290,7 +293,7 @@ class _FunctionLoweringModuleSurface03:
         cls = self._vref_class_for_target_name(target_name)
         if cls is None:
             return []
-        methods_by_key = getattr(cls, "_vref_interface_methods_by_key", {}) or {}
+        methods_by_key = cls.vref_interface_methods_by_key
         if target_name in methods_by_key:
             return list(methods_by_key[target_name])
         return self._vref_class_interface_methods(cls)
@@ -336,28 +339,28 @@ class _FunctionLoweringModuleSurface03:
 
     def _collect_runtime_vref_methods_for_protocol(self, protocol: HirProtocol, names: set[str]) -> None:
         protocol_type = HirUnresolvedType(name=protocol.name)
-        runtime_class_names = set(getattr(protocol, "_runtime_class_names", []) or [])
-        for keyed_names in (getattr(protocol, "_runtime_class_names_by_key", {}) or {}).values():
+        runtime_class_names = set(protocol.runtime_class_names)
+        for keyed_names in (protocol.runtime_class_names_by_key).values():
             runtime_class_names.update(keyed_names)
         for class_name in runtime_class_names:
             cls = getattr(self, "_classes", {}).get(class_name)
             if cls is None:
                 continue
-            for method in getattr(protocol, "_all_methods", protocol.methods):
+            for method in protocol.all_methods or protocol.methods:
                 resolved = self._runtime_vref_requirement_method(cls, protocol, method, protocol_type)
                 if resolved is not None and self._vref_method_requires_legacy_actual_abi(resolved):
                     names.add(self._lowered_function_name(resolved))
 
     def _collect_runtime_vref_reachable_methods_for_protocol(self, protocol: HirProtocol, names: set[str]) -> None:
         protocol_type = HirUnresolvedType(name=protocol.name)
-        runtime_class_names = set(getattr(protocol, "_runtime_class_names", []) or [])
-        for keyed_names in (getattr(protocol, "_runtime_class_names_by_key", {}) or {}).values():
+        runtime_class_names = set(protocol.runtime_class_names)
+        for keyed_names in (protocol.runtime_class_names_by_key).values():
             runtime_class_names.update(keyed_names)
         for class_name in runtime_class_names:
             cls = getattr(self, "_classes", {}).get(class_name)
             if cls is None:
                 continue
-            for method in getattr(protocol, "_all_methods", protocol.methods):
+            for method in protocol.all_methods or protocol.methods:
                 resolved = self._runtime_vref_requirement_method(cls, protocol, method, protocol_type)
                 if resolved is not None:
                     names.add(self._lowered_function_name(resolved))

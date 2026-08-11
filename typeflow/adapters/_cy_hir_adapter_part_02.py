@@ -174,7 +174,7 @@ class _CyHIRAdapterPart02:
         fields = []
         methods = []
         associated_types: dict[str, str | None] = {}
-        resolved_associated_types = getattr(node, "_associated_type_bindings", None)
+        resolved_associated_types = node.associated_type_bindings
         for member in node.members:
             if isinstance(member, cy.HirVarDecl):
                 annotation = self.adapt_type(member.type_annotation)

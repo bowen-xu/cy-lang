@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import override
 
 from cyc.hir._nodes_expressions import (
     HirExpression,
@@ -18,6 +18,7 @@ from cyc.hir._nodes_types import (
 )
 from cyc.hir.callable_dispatch import CallableUnionDispatch
 from cyc.hir.function_specialization import FunctionSpecializationMetadata
+from cyc.hir.scope_contract import ScopeOverloadView
 from cyc.hir.symbol_identity import (
     FunctionCapability,
     FunctionSymbolIdentity,
@@ -59,6 +60,7 @@ class HirParam(HirNode):
         compare=False,
     )
 
+    @override
     def __repr__(self) -> str:
         prefix = "*" if self.is_args else "**" if self.is_kwargs else ""
         return f"Param({prefix}{self.name})"
@@ -66,13 +68,14 @@ class HirParam(HirNode):
 
 @dataclass
 class HirGenericParam(HirNode):
-    """Generic type parameter."""
+    """泛型类型形参。"""
 
     name: str
     constraint: HirType | None = None
     default: HirType | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Generic({self.name})"
 
 
@@ -91,7 +94,7 @@ class HirFunction(HirNode):
     captured_by_ref: list[HirVarDecl] = field(default_factory=list)
     decorators: list[str] = field(default_factory=list)  # @decorator names
     decorator_calls: list[HirDecorator] = field(default_factory=list)
-    scope: Any = None  # HirScope
+    scope: ScopeOverloadView[HirFunction] | None = None
     is_ellipsis_body: bool = False
     is_interface_abi: bool = False
     is_lambda_function: bool = field(
@@ -157,6 +160,42 @@ class HirFunction(HirNode):
         repr=False,
         compare=False,
     )
+    class_interface_signatures: dict[str, HirFunction] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    interface_implementations_by_actual_class: dict[str, HirFunction] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    owner_class_base_name: str | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    owner_protocol_name: str | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    owner_protocol_base_name: str | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    is_protocol_default_method: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     specialization: FunctionSpecializationMetadata[HirFunction] = field(
         default_factory=lambda: FunctionSpecializationMetadata[HirFunction](),
         repr=False,
@@ -173,13 +212,14 @@ class HirFunction(HirNode):
             capabilities=capabilities,
         )
 
+    @override
     def __repr__(self) -> str:
         return f"Function({self.name})"
 
 
 @dataclass
 class HirDecorator(HirNode):
-    """Parsed decorator call metadata."""
+    """已解析的装饰器调用元数据。"""
 
     name: str
     args: list[HirExpression] = field(default_factory=list)
@@ -187,12 +227,14 @@ class HirDecorator(HirNode):
     called: bool = False
 
     def has_arguments(self) -> bool:
+        """判断装饰器调用是否携带实参。"""
+
         return bool(self.args or self.kwargs)
 
 
 @dataclass
 class HirClass(HirNode):
-    """Class definition."""
+    """类声明及其协议、布局与运行时表面元数据。"""
 
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
@@ -202,26 +244,76 @@ class HirClass(HirNode):
     members: list[HirNode] = field(default_factory=list)  # methods & field decls
     decorators: list[str] = field(default_factory=list)
     decorator_calls: list[HirDecorator] = field(default_factory=list)
-    scope: Any = None
+    scope: ScopeOverloadView[HirFunction] | None = None
     is_hard_protocol: bool = field(
         default=False,
         init=False,
         repr=False,
         compare=False,
     )
+    protocol_impls_normalized: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    associated_type_bindings: dict[str, HirType] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    vref_interface_methods_by_key: dict[str, list[HirFunction]] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    vref_interface_types_by_key: dict[str, HirType] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    hard_requirement_methods_by_key: dict[str, list[HirFunction]] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    runtime_class_names: list[str] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    runtime_class_names_by_key: dict[str, list[str]] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Class({self.name})"
 
 
 @dataclass
 class HirAssociatedTypeDecl(HirNode):
-    """Associated type requirement or class binding."""
+    """associated type 约束或类绑定。"""
 
     name: str
     type_annotation: HirType | None = None
+    default_conflict: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"AssociatedType({self.name})"
 
 
@@ -233,13 +325,14 @@ class HirTypeAlias(HirStatement):
     target_type: HirType
     declared_target_type: HirType | None = None
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"TypeAlias({self.name})"
 
 
 @dataclass
 class HirProtocolMethod(HirNode):
-    """One method signature required by a structural protocol."""
+    """结构协议要求的一条方法签名。"""
 
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
@@ -252,17 +345,78 @@ class HirProtocolMethod(HirNode):
         repr=False,
         compare=False,
     )
+    function_signatures: dict[str, HirFunction] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    default_function: HirFunction | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
 
 @dataclass
 class HirProtocol(HirNode):
-    """Compile-time structural protocol declaration."""
+    """编译期结构协议声明及其归一化运行时表面。"""
 
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
     base_types: list[HirType] = field(default_factory=list)
     associated_types: list[HirAssociatedTypeDecl] = field(default_factory=list)
     methods: list[HirProtocolMethod] = field(default_factory=list)
+    inference_complete: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    all_associated_types: list[HirAssociatedTypeDecl] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    all_methods: list[HirProtocolMethod] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    vref_interface_methods: list[HirFunction] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    vref_interface_methods_by_key: dict[str, list[HirFunction]] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    vref_protocol_types_by_key: dict[str, HirType] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    runtime_class_names: list[str] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    runtime_class_names_by_key: dict[str, list[str]] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
-    def __repr__(self):
+    @override
+    def __repr__(self) -> str:
         return f"Protocol({self.name})"

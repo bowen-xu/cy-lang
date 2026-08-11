@@ -257,7 +257,7 @@ class FunctionInferenceMixin:
         return (
             getattr(func, "is_interface_abi", False)
             or func.specialization.interface_slot is not None
-            or getattr(func, "_protocol_default_method", False)
+            or func.is_protocol_default_method
         )
 
     def _merge_origin_module_type_bindings(self, func: HirFunction) -> None:

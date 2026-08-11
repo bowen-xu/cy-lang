@@ -47,21 +47,21 @@ class _VrefWrapperCodegenDefaultsAndSignatures:
 
     def _protocol_default_for_interface_method(self, interface_method: HirFunction) -> HirFunction | None:
         protocol_name = (
-            getattr(interface_method, "_owner_protocol_base_name", None)
-            or getattr(interface_method, "_owner_protocol_name", None)
+            interface_method.owner_protocol_base_name
+            or interface_method.owner_protocol_name
         )
         protocol = getattr(self, "_hir_protocol_map", {}).get(protocol_name)
         if protocol is None:
             return None
         source = interface_method.source_name or interface_method.name
-        for method in getattr(protocol, "_all_methods", protocol.methods):
+        for method in protocol.all_methods or protocol.methods:
             if method.name == source:
                 return protocol_default_function(protocol, method)
         return None
 
     def _protocol_default_self_value(self, default_method: HirFunction, actual_name: str, obj):
         target_name = (
-            getattr(default_method, "_owner_protocol_base_name", None)
+            default_method.owner_protocol_base_name
             or self._method_owner_name(default_method)
         )
         vtable = self._vtable_pointer(target_name, actual_name)

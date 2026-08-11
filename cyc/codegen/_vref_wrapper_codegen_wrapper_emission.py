@@ -22,7 +22,7 @@ class _VrefWrapperCodegenWrapperEmission:
         return self._vref_wrapper_for_abi(actual_name, interface_method)
 
     def _vref_wrapper_for_abi(self, actual_name: str, interface_method: HirFunction):
-        impls_by_actual = getattr(interface_method, "_vref_impls_by_actual", {})
+        impls_by_actual = interface_method.interface_implementations_by_actual_class
         actual_method = impls_by_actual.get(actual_name)
         if actual_method is None and (
             not self._is_class_interface_method(interface_method)

@@ -12,7 +12,7 @@ class _VrefTableCodegenTargetLookup01:
         if key in protocols:
             return protocols[key]
         for protocol in protocols.values():
-            if key in getattr(protocol, "_vref_interface_methods_by_key", {}):
+            if key in protocol.vref_interface_methods_by_key:
                 return protocol
         return None
 
@@ -21,6 +21,6 @@ class _VrefTableCodegenTargetLookup01:
         if key in classes:
             return classes[key]
         for cls in classes.values():
-            if key in getattr(cls, "_vref_interface_methods_by_key", {}):
+            if key in cls.vref_interface_methods_by_key:
                 return cls
         return None

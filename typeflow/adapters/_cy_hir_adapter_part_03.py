@@ -48,7 +48,7 @@ class _CyHIRAdapterPart03:
             raise UnsupportedHIRNode(node)
         associated_types = {
             associated.name: self.adapt_type(associated.type_annotation) if associated.type_annotation is not None else None
-            for associated in getattr(node, "_all_associated_types", node.associated_types)
+            for associated in node.all_associated_types or node.associated_types
         }
         associated_names = set(associated_types)
         methods = tuple(
@@ -186,7 +186,7 @@ class _CyHIRAdapterPart03:
                 node.name,
                 associated_names,
             )
-            for method in getattr(node, "_all_methods", node.methods)
+            for method in node.all_methods or node.methods
         )
         bases = tuple(self.adapt_type(base) for base in node.base_types)
         return InterfaceDef(node.name, methods=methods, associated_types=associated_types, bases=bases, module=module)

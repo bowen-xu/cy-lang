@@ -281,7 +281,7 @@ class _FunctionLoweringModuleSurface02:
         return tuple(items)
 
     def _lower_protocol_defaults(self, protocol: HirProtocol, mir: MirModule) -> None:
-        for method in getattr(protocol, "_all_methods", protocol.methods):
+        for method in protocol.all_methods or protocol.methods:
             default_func = protocol_default_function(protocol, method)
             if default_func is not None:
                 if default_func.name in self._lowered_protocol_default_names:
@@ -348,13 +348,13 @@ class _FunctionLoweringModuleSurface02:
         for protocol in getattr(self, "_protocols", {}).values():
             protocol_type = HirUnresolvedType(name=protocol.name)
             runtime_class_names = set(
-                getattr(protocol, "_runtime_class_names", []) or []
+                protocol.runtime_class_names
             )
             for keyed_names in (
-                getattr(protocol, "_runtime_class_names_by_key", {}) or {}
+                protocol.runtime_class_names_by_key
             ).values():
                 runtime_class_names.update(keyed_names)
-            for method in getattr(protocol, "_all_methods", protocol.methods):
+            for method in protocol.all_methods or protocol.methods:
                 actuals = []
                 for class_name in runtime_class_names:
                     cls = getattr(self, "_classes", {}).get(class_name)
@@ -374,12 +374,12 @@ class _FunctionLoweringModuleSurface02:
                     if hasattr(method, "_vref_clean_callable_param_indices"):
                         delattr(method, "_vref_clean_callable_param_indices")
                 for methods in (
-                    getattr(decl, "_vref_interface_methods_by_key", {}) or {}
+                    decl.vref_interface_methods_by_key
                 ).values():
                     for method in methods:
                         if hasattr(method, "_vref_clean_callable_param_indices"):
                             delattr(method, "_vref_clean_callable_param_indices")
             elif isinstance(decl, HirProtocol):
-                for method in getattr(decl, "_all_methods", decl.methods):
+                for method in decl.all_methods or decl.methods:
                     if hasattr(method, "_vref_clean_callable_param_indices"):
                         delattr(method, "_vref_clean_callable_param_indices")

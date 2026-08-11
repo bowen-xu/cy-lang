@@ -70,7 +70,7 @@ class _FunctionLoweringCallableStorageAnalysis01:
             if isinstance(decl, HirProtocol):
                 functions.extend(
                     default
-                    for method in getattr(decl, "_all_methods", decl.methods)
+                    for method in decl.all_methods or decl.methods
                     for default in [protocol_default_function(decl, method)]
                     if default is not None
                 )

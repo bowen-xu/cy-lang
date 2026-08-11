@@ -75,7 +75,7 @@ class ClassInferenceMixin:
         associated_types = {}
         base_default_conflicts: set[str] = set()
         for base_cls in base_classes:
-            for name, typ in (getattr(base_cls, "_associated_type_bindings", {}) or {}).items():
+            for name, typ in (base_cls.associated_type_bindings).items():
                 previous = associated_types.get(name)
                 if previous is not None and not semantic_types_equal(
                     self._resolve_type(previous),
@@ -131,7 +131,7 @@ class ClassInferenceMixin:
             associated_types[member.name] = resolved
             member.type_annotation = resolved
 
-        cls._associated_type_bindings = associated_types
+        cls.associated_type_bindings = associated_types
         self._close_concrete_class_method_associated_types(cls, associated_types)
 
         inherited_field_types = self._inherited_field_types(base_classes)
@@ -147,7 +147,7 @@ class ClassInferenceMixin:
         cls._direct_field_types = fields
         cls._field_types = ordered_class_field_types(cls, self._classes)
         cls._method_defs = methods
-        cls._associated_type_bindings = associated_types
+        cls.associated_type_bindings = associated_types
         for member in functions:
             if getattr(member, "is_interface_abi", False) and getattr(member, "is_ellipsis_body", False):
                 self._validate_interface_signature_defaults(cls, member)
@@ -266,7 +266,7 @@ class ClassInferenceMixin:
         mentioned.update(self._type_associated_type_ref_names(typ))
         if not mentioned:
             return typ
-        bindings = getattr(cls, "_associated_type_bindings", {}) or self._class_associated_type_defaults(cls)
+        bindings = cls.associated_type_bindings or self._class_associated_type_defaults(cls)
         if not mentioned <= set(bindings):
             return None
         return self._substitute_associated_types(copy.deepcopy(typ), bindings)

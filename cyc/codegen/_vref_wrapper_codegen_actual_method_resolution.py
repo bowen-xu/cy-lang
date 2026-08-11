@@ -108,7 +108,10 @@ class _VrefWrapperCodegenActualMethodResolution:
         return self._method_accepts_interface_call(candidate, interface_method)
 
     def _is_class_interface_method(self, method: HirFunction) -> bool:
-        return getattr(method, "_owner_class_name", None) is not None or getattr(method, "_owner_class_base_name", None) is not None
+        return (
+            method.symbol_identity.owner_name is not None
+            or method.owner_class_base_name is not None
+        )
 
     def _is_vref_protocol_method(self, method: HirFunction) -> bool:
         return is_vref_protocol_method_name(method.source_name or method.name)
