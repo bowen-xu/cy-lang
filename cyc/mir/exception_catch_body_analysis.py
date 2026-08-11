@@ -2,23 +2,27 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
-from cyc.mir.exceptions import (
+__all__: list[str] = ["ExceptionCatchBodyAnalysisMixin"]
+
+from cyc.hir.nodes import (
     HirFor,
     HirFunction,
     HirIf,
     HirMatch,
+    HirStatement,
     HirWhile,
 )
 from cyc.mir.exception_contract import TryCallableContext
 
-class _ExceptionLoweringTryFastPath05:
+
+class ExceptionCatchBodyAnalysisMixin:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
 
     def _zero_cost_catch_body_supports_fast_path(
-        self,
-        body,
+        self: ExceptionFinallyHost,
+        body: list[HirStatement],
         *,
         caught_name: str | None,
         as_name: str | None,
@@ -85,28 +89,44 @@ class _ExceptionLoweringTryFastPath05:
                     )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_loop(nested, clean_callable_dict_names)
+                    self._clean_callable_targets_from_dict_view_loop(
+                        nested, clean_callable_dict_names
+                    )
                 )
                 clean_callable_list_names.update(
-                    self._clean_callable_list_targets_from_dict_view_loop(nested, clean_callable_dict_names)
+                    self._clean_callable_list_targets_from_dict_view_loop(
+                        nested, clean_callable_dict_names
+                    )
                 )
                 clean_callable_dict_names.update(
-                    self._clean_callable_dict_targets_from_dict_view_loop(nested, clean_callable_dict_names)
+                    self._clean_callable_dict_targets_from_dict_view_loop(
+                        nested, clean_callable_dict_names
+                    )
                 )
                 clean_callable_tuple_names.update(
-                    self._clean_callable_tuple_targets_from_dict_items_loop(nested, clean_callable_dict_names)
+                    self._clean_callable_tuple_targets_from_dict_items_loop(
+                        nested, clean_callable_dict_names
+                    )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_loop(nested, clean_callable_tuple_names)
+                    self._clean_callable_targets_from_tuple_loop(
+                        nested, clean_callable_tuple_names
+                    )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_array_loop(nested, clean_callable_array_names)
+                    self._clean_callable_targets_from_array_loop(
+                        nested, clean_callable_array_names
+                    )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_list_iterator_loop(nested, clean_callable_list_iterator_names)
+                    self._clean_callable_targets_from_list_iterator_loop(
+                        nested, clean_callable_list_iterator_names
+                    )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_set_iterator_loop(nested, clean_callable_set_iterator_names)
+                    self._clean_callable_targets_from_set_iterator_loop(
+                        nested, clean_callable_set_iterator_names
+                    )
                 )
                 clean_callable_list_names.update(
                     self._clean_callable_list_targets_from_list_iterator_loop(
@@ -313,5 +333,7 @@ class _ExceptionLoweringTryFastPath05:
                 clean_callable_array_iterator_names=clean_callable_array_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
-            self._update_legacy_callable_boundary_context_from_stmt(nested, legacy_callable_boundary_names)
+            self._update_legacy_callable_boundary_context_from_stmt(
+                nested, legacy_callable_boundary_names
+            )
         return True

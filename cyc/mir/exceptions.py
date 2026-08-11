@@ -75,8 +75,12 @@ from cyc.mir.exception_abi import (
 )
 from cyc.mir.exception_body_unwind_analysis import ExceptionBodyUnwindAnalysisMixin
 from cyc.mir.exception_catch_binding_analysis import ExceptionCatchBindingAnalysisMixin
+from cyc.mir.exception_catch_body_analysis import ExceptionCatchBodyAnalysisMixin
 from cyc.mir.exception_catch_payload_fields import (
     ExceptionCatchPayloadFieldAnalysisMixin,
+)
+from cyc.mir.exception_catch_statement_analysis import (
+    ExceptionCatchStatementAnalysisMixin,
 )
 from cyc.mir.exception_constructor_cleanup import ExceptionConstructorCleanupMixin
 from cyc.mir.exception_context import ExceptionAbiContextMixin
@@ -101,9 +105,13 @@ from cyc.mir.exception_try_callable_context import ExceptionTryCallableContextMi
 from cyc.mir.exception_try_except_unwind_analysis import (
     ExceptionTryExceptUnwindAnalysisMixin,
 )
+from cyc.mir.exception_try_finally_fast_path import (
+    ExceptionTryFinallyFastPathAnalyzer,
+)
 from cyc.mir.exception_try_finally_unwind_analysis import (
     ExceptionTryFinallyUnwindAnalysisMixin,
 )
+from cyc.mir.exception_try_orchestration import ExceptionTryOrchestrationMixin
 from cyc.mir.exception_unwind_call_analysis import ExceptionUnwindCallAnalysisMixin
 from cyc.mir.exception_unwind_callable_dispatch import (
     ExceptionUnwindCallableDispatchMixin,
@@ -113,33 +121,6 @@ from cyc.mir.exception_unwind_traversal import ExceptionUnwindTraversalMixin
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
 
-from ._exception_lowering_finally_fast_path_01 import (
-    _ExceptionLoweringFinallyFastPath01,
-)
-from ._exception_lowering_finally_fast_path_02 import (
-    _ExceptionLoweringFinallyFastPath02,
-)
-from ._exception_lowering_finally_fast_path_03 import (
-    _ExceptionLoweringFinallyFastPath03,
-)
-from ._exception_lowering_finally_fast_path_04 import (
-    _ExceptionLoweringFinallyFastPath04,
-)
-from ._exception_lowering_finally_fast_path_05 import (
-    _ExceptionLoweringFinallyFastPath05,
-)
-from ._exception_lowering_finally_fast_path_06 import (
-    _ExceptionLoweringFinallyFastPath06,
-)
-from ._exception_lowering_finally_fast_path_07 import (
-    _ExceptionLoweringFinallyFastPath07,
-)
-from ._exception_lowering_finally_fast_path_08 import (
-    _ExceptionLoweringFinallyFastPath08,
-)
-from ._exception_lowering_finally_fast_path_09 import (
-    _ExceptionLoweringFinallyFastPath09,
-)
 from ._exception_lowering_raise_construction_01 import (
     _ExceptionLoweringRaiseConstruction01,
 )
@@ -155,11 +136,6 @@ from ._exception_lowering_raise_construction_04 import (
 from ._exception_lowering_raise_construction_05 import (
     _ExceptionLoweringRaiseConstruction05,
 )
-from ._exception_lowering_try_fast_path_01 import _ExceptionLoweringTryFastPath01
-from ._exception_lowering_try_fast_path_04 import _ExceptionLoweringTryFastPath04
-from ._exception_lowering_try_fast_path_05 import _ExceptionLoweringTryFastPath05
-from ._exception_lowering_try_fast_path_06 import _ExceptionLoweringTryFastPath06
-from ._exception_lowering_try_fast_path_07 import _ExceptionLoweringTryFastPath07
 from ._exception_lowering_zero_cost_lowering_01 import (
     _ExceptionLoweringZeroCostLowering01,
 )
@@ -200,27 +176,17 @@ class ExceptionLoweringMixin(
     ExceptionUnwindCallAnalysisMixin,
     ExceptionUnwindCallableDispatchMixin,
     ExceptionRaiseUnwindAnalysisMixin,
-    _ExceptionLoweringTryFastPath01,
+    ExceptionTryOrchestrationMixin,
     ExceptionTryCallableContextMixin,
-    _ExceptionLoweringTryFastPath04,
-    _ExceptionLoweringTryFastPath05,
-    _ExceptionLoweringTryFastPath06,
-    _ExceptionLoweringTryFastPath07,
+    ExceptionTryFinallyFastPathAnalyzer,
+    ExceptionCatchBodyAnalysisMixin,
+    ExceptionCatchStatementAnalysisMixin,
     ExceptionRecordQueryMixin,
     ExceptionCatchBindingAnalysisMixin,
     ExceptionCatchPayloadFieldAnalysisMixin,
     ExceptionPayloadBorrowAnalysisMixin,
     ExceptionPayloadTypeAnalysisMixin,
     ExceptionPayloadEscapeAnalysisMixin,
-    _ExceptionLoweringFinallyFastPath01,
-    _ExceptionLoweringFinallyFastPath02,
-    _ExceptionLoweringFinallyFastPath03,
-    _ExceptionLoweringFinallyFastPath04,
-    _ExceptionLoweringFinallyFastPath05,
-    _ExceptionLoweringFinallyFastPath06,
-    _ExceptionLoweringFinallyFastPath07,
-    _ExceptionLoweringFinallyFastPath08,
-    _ExceptionLoweringFinallyFastPath09,
     _ExceptionLoweringZeroCostLowering01,
     _ExceptionLoweringZeroCostLowering02,
     _ExceptionLoweringZeroCostLowering03,

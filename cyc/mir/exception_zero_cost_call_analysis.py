@@ -1,21 +1,27 @@
-"""Exception lowering 的 finally_fast_path 职责分片 9。"""
+"""分析语句调用是否满足 zero-cost EH 快路径约束。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
-from cyc.mir.exceptions import (
+from cyc.hir.nodes import (
     HirAttr,
     HirCall,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirRaise,
+    HirStatement,
 )
+from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
-class _ExceptionLoweringFinallyFastPath09:
-    """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+__all__: list[str] = ["ExceptionZeroCostCallAnalysisMixin"]
 
-    def _stmt_calls_only_zero_cost_direct_functions(self, stmt) -> bool:
+
+class ExceptionZeroCostCallAnalysisMixin:
+    """提供 zero-cost EH 调用目标与 unwind 能力分析。"""
+
+    def _stmt_calls_only_zero_cost_direct_functions(
+        self: ExceptionFinallyHost,
+        stmt: HirStatement,
+    ) -> bool:
         saw_call = False
         metadata_targets = self._metadata_stmt_target_functions(stmt)
         if metadata_targets:
@@ -51,8 +57,8 @@ class _ExceptionLoweringFinallyFastPath09:
         return saw_call
 
     def _stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
-        self,
-        stmt,
+        self: ExceptionFinallyHost,
+        stmt: HirStatement,
         *,
         current_func: HirFunction | None,
         clean_callable_names: set[str] | None,
@@ -68,6 +74,9 @@ class _ExceptionLoweringFinallyFastPath09:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
+        _ = clean_callable_array_iterator_names
+        if current_func is None:
+            return False
         saw_call = False
         if self._stmt_calls_explicit_exception_abi_function(
             stmt,
@@ -94,7 +103,9 @@ class _ExceptionLoweringFinallyFastPath09:
                 metadata_targets = self._metadata_expr_target_functions(node)
                 if metadata_targets:
                     saw_call = True
-                    if not self._metadata_targets_are_zero_cost_or_bridgeable(metadata_targets):
+                    if not self._metadata_targets_are_zero_cost_or_bridgeable(
+                        metadata_targets
+                    ):
                         return False
                 if not isinstance(node, HirCall):
                     continue
@@ -107,23 +118,29 @@ class _ExceptionLoweringFinallyFastPath09:
                     continue
                 if self._call_is_known_no_unwind_default_class_construction(node):
                     continue
-                if self._expr_uses_vref_dynamic_method_call(node, allow_clean_dispatch=True):
+                if self._expr_uses_vref_dynamic_method_call(
+                    node, allow_clean_dispatch=True
+                ):
                     return False
-                callee = getattr(node, "callee", None)
-                if isinstance(callee, HirAttr) and self._vref_dynamic_call_can_use_clean_abi(node):
+                callee = node.callee
+                if isinstance(
+                    callee, HirAttr
+                ) and self._vref_dynamic_call_can_use_clean_abi(node):
                     continue
                 targets = self._call_target_functions(node)
                 if targets:
                     all_supported = True
                     for resolved in targets:
-                        if self._call_target_uses_unbridgeable_explicit_exception_abi(node, resolved):
+                        if self._call_target_uses_unbridgeable_explicit_exception_abi(
+                            node, resolved
+                        ):
                             all_supported = False
                             break
                     if all_supported:
                         continue
                     return False
                 else:
-                    callee_type = self._canonical_type(getattr(callee, "resolved_type", None))
+                    callee_type = self._canonical_type(callee.resolved_type)
                     if isinstance(callee_type, HirFuncType):
                         if self._expr_is_clean_callable_value_or_storage_element(
                             callee,
@@ -134,28 +151,39 @@ class _ExceptionLoweringFinallyFastPath09:
                             clean_callable_array_names=clean_callable_array_names,
                         ):
                             continue
-                        if self._expr_is_top_level_legacy_callable_boundary_value(callee, legacy_callable_boundary_names):
+                        if self._expr_is_top_level_legacy_callable_boundary_value(
+                            callee,
+                            legacy_callable_boundary_names,
+                        ):
                             continue
                         if self._expr_is_legacy_callable_storage_element(callee):
                             continue
                     return False
         return saw_call
 
-    def _stmt_calls_only_zero_cost_no_unwind_functions(self, stmt, visiting: set[int] | None = None) -> bool:
+    def _stmt_calls_only_zero_cost_no_unwind_functions(
+        self: ExceptionFinallyHost,
+        stmt: HirStatement,
+        visiting: set[int] | None = None,
+    ) -> bool:
         saw_call = False
         if visiting is None:
             visiting = set()
         metadata_targets = self._metadata_stmt_target_functions(stmt)
         if metadata_targets:
             saw_call = True
-            if not self._metadata_targets_are_zero_cost_no_unwind(metadata_targets, visiting):
+            if not self._metadata_targets_are_zero_cost_no_unwind(
+                metadata_targets, visiting
+            ):
                 return False
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
                 metadata_targets = self._metadata_expr_target_functions(node)
                 if metadata_targets:
                     saw_call = True
-                    if not self._metadata_targets_are_zero_cost_no_unwind(metadata_targets, visiting):
+                    if not self._metadata_targets_are_zero_cost_no_unwind(
+                        metadata_targets, visiting
+                    ):
                         return False
                 if not isinstance(node, HirCall):
                     continue
@@ -183,20 +211,26 @@ class _ExceptionLoweringFinallyFastPath09:
                         return False
         return saw_call
 
-    def _metadata_targets_are_zero_cost(self, targets: list[HirFunction]) -> bool:
+    def _metadata_targets_are_zero_cost(
+        self: ExceptionFinallyHost,
+        targets: list[HirFunction],
+    ) -> bool:
         return all(
             not self._function_is_unsupported_exception_abi_boundary(target)
             for target in targets
         )
 
-    def _metadata_targets_are_zero_cost_or_bridgeable(self, targets: list[HirFunction]) -> bool:
+    def _metadata_targets_are_zero_cost_or_bridgeable(
+        self: ExceptionFinallyHost,
+        targets: list[HirFunction],
+    ) -> bool:
         for target in targets:
             if self._static_function_uses_unbridgeable_explicit_exception_abi(target):
                 return False
         return True
 
     def _metadata_targets_are_zero_cost_no_unwind(
-        self,
+        self: ExceptionFinallyHost,
         targets: list[HirFunction],
         visiting: set[int],
     ) -> bool:
@@ -210,13 +244,16 @@ class _ExceptionLoweringFinallyFastPath09:
                 return False
         return True
 
-    def _finally_body_needs_active_eh_region_after_pending_exception(self, body) -> bool:
+    def _finally_body_needs_active_eh_region_after_pending_exception(
+        self: ExceptionFinallyHost,
+        body: list[HirStatement],
+    ) -> bool:
         if any(isinstance(nested, HirRaise) for nested in self._walk_statements(body)):
             return True
         if self._finally_body_contains_call(body):
             return not self._finally_body_calls_only_zero_cost_no_unwind_functions(body)
-        current_func = getattr(self, "_current_func", None)
-        if not isinstance(current_func, HirFunction):
+        current_func = self._current_hir_func
+        if current_func is None:
             return True
         return self._body_exception_effect_summary(
             body,
@@ -224,11 +261,15 @@ class _ExceptionLoweringFinallyFastPath09:
             set(),
         ).may_unwind
 
-    def _stmt_contains_call_expr(self, stmt) -> bool:
+    def _stmt_contains_call_expr(
+        self: ExceptionFinallyHost,
+        stmt: HirStatement,
+    ) -> bool:
         if self._metadata_stmt_target_functions(stmt):
             return True
         return any(
-            isinstance(node, HirCall) or bool(self._metadata_expr_target_functions(node))
+            isinstance(node, HirCall)
+            or bool(self._metadata_expr_target_functions(node))
             for expr in self._stmt_expressions(stmt)
             for node in self._walk_expressions(expr)
         )

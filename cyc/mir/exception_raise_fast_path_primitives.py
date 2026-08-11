@@ -1,11 +1,9 @@
-"""Exception lowering 的 finally_fast_path 职责分片 1。"""
+"""分析 raise 语句的 zero-cost EH 快路径资格。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
-from cyc.mir.exceptions import (
-    BUILTIN_EXCEPTIONS,
+from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.hir.nodes import (
     HirBreak,
     HirCall,
     HirContinue,
@@ -15,12 +13,16 @@ from cyc.mir.exceptions import (
     HirReturn,
     HirTry,
 )
+from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
-class _ExceptionLoweringFinallyFastPath01:
-    """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+__all__: list[str] = ["ExceptionRaiseFastPathPrimitivesMixin"]
+
+
+class ExceptionRaiseFastPathPrimitivesMixin:
+    """提供 builtin 与用户异常 raise 的快路径判定。"""
 
     def _raise_supports_zero_cost_fast_path(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirRaise,
         visiting: set[int] | None = None,
         current_func: HirFunction | None = None,
@@ -83,33 +85,48 @@ class _ExceptionLoweringFinallyFastPath01:
             )
         expr = stmt.expr
         if isinstance(expr, HirNameRef):
-            return expr.name in BUILTIN_EXCEPTIONS or self._is_zero_cost_user_exception_name_raise(expr, visiting)
+            return (
+                expr.name in BUILTIN_EXCEPTIONS
+                or self._is_zero_cost_user_exception_name_raise(
+                    expr,
+                    visiting,
+                )
+            )
         if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
-            return expr.callee.name in BUILTIN_EXCEPTIONS or self._is_zero_cost_user_exception_constructor_raise(expr, visiting)
+            return (
+                expr.callee.name in BUILTIN_EXCEPTIONS
+                or self._is_zero_cost_user_exception_constructor_raise(expr, visiting)
+            )
         return False
 
-    def _is_zero_cost_user_exception_name_raise(self, expr: HirNameRef, visiting: set[int]) -> bool:
-        if expr.name not in getattr(self, "_class_fields", {}):
+    def _is_zero_cost_user_exception_name_raise(
+        self: ExceptionFinallyHost,
+        expr: HirNameRef,
+        visiting: set[int],
+    ) -> bool:
+        if expr.name not in self._class_fields:
             return False
         ctor = expr.resolved_exception_constructor
         if ctor is not None and not isinstance(ctor, HirFunction):
             raise TypeError("resolved exception constructor must be a function")
         return self._zero_cost_user_exception_ctor_is_trivial(ctor, visiting)
 
-    def _is_zero_cost_user_exception_constructor_raise(self, expr: HirCall, visiting: set[int]) -> bool:
+    def _is_zero_cost_user_exception_constructor_raise(
+        self: ExceptionFinallyHost,
+        expr: HirCall,
+        visiting: set[int],
+    ) -> bool:
         if not isinstance(expr.callee, HirNameRef):
             return False
-        if expr.callee.name not in getattr(self, "_class_fields", {}):
+        if expr.callee.name not in self._class_fields:
             return False
         ctor = expr.resolved_ctor
         if ctor is not None and not isinstance(ctor, HirFunction):
             raise TypeError("resolved exception constructor must be a function")
-        if not self._zero_cost_user_exception_ctor_is_trivial(ctor, visiting):
-            return False
-        return True
+        return self._zero_cost_user_exception_ctor_is_trivial(ctor, visiting)
 
     def _zero_cost_user_exception_ctor_is_trivial(
-        self,
+        self: ExceptionFinallyHost,
         ctor: HirFunction | None,
         visiting: set[int] | None = None,
     ) -> bool:
@@ -142,13 +159,18 @@ class _ExceptionLoweringFinallyFastPath01:
                     return False
                 if isinstance(stmt, (HirReturn, HirBreak, HirContinue)):
                     return False
-                if self._stmt_calls_explicit_exception_abi_function(stmt, ctor, **clean_context):
+                if self._stmt_calls_explicit_exception_abi_function(
+                    stmt, ctor, **clean_context
+                ):
                     return False
             return True
         finally:
             visiting.remove(id(ctor))
 
-    def _zero_cost_builtin_raise_has_cleanup_safe_message(self, stmt: HirRaise) -> bool:
+    def _zero_cost_builtin_raise_has_cleanup_safe_message(
+        self: ExceptionFinallyHost,
+        stmt: HirRaise,
+    ) -> bool:
         expr = stmt.expr
         if isinstance(expr, HirNameRef):
             return expr.name in BUILTIN_EXCEPTIONS
@@ -167,7 +189,7 @@ class _ExceptionLoweringFinallyFastPath01:
         return True
 
     def _zero_cost_builtin_raise_supported_in_user_exception_ctor(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirRaise,
         ctor: HirFunction | None,
         visiting: set[int],
@@ -185,6 +207,7 @@ class _ExceptionLoweringFinallyFastPath01:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
+        dict_view_iterator_names = clean_callable_dict_view_iterator_names
         expr = stmt.expr
         if isinstance(expr, HirNameRef):
             return expr.name in BUILTIN_EXCEPTIONS
@@ -210,7 +233,7 @@ class _ExceptionLoweringFinallyFastPath01:
             clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            clean_callable_dict_view_iterator_names=dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         ):
             return False
@@ -219,23 +242,26 @@ class _ExceptionLoweringFinallyFastPath01:
                 continue
             targets = self._call_target_functions(node)
             if not targets:
-                if self._clean_callable_call_unwind_exception_names(
-                    node,
-                    current_func=ctor,
-                    visiting=visiting,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
-                ) is not None:
+                if (
+                    self._clean_callable_call_unwind_exception_names(
+                        node,
+                        current_func=ctor,
+                        visiting=visiting,
+                        clean_callable_names=clean_callable_names,
+                        clean_callable_list_names=clean_callable_list_names,
+                        clean_callable_dict_names=clean_callable_dict_names,
+                        clean_callable_set_names=clean_callable_set_names,
+                        clean_callable_tuple_names=clean_callable_tuple_names,
+                        clean_callable_array_names=clean_callable_array_names,
+                        clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                        clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                        clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                        clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+                        clean_callable_dict_view_iterator_names=dict_view_iterator_names,
+                        legacy_callable_boundary_names=legacy_callable_boundary_names,
+                    )
+                    is not None
+                ):
                     continue
                 return False
             for target in targets:
@@ -243,7 +269,9 @@ class _ExceptionLoweringFinallyFastPath01:
                     continue
                 if (
                     ctor is not None
-                    and not self._call_target_uses_unbridgeable_explicit_exception_abi(node, target)
+                    and not self._call_target_uses_unbridgeable_explicit_exception_abi(
+                        node, target
+                    )
                 ):
                     continue
                 return False

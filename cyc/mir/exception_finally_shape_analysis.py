@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
-from cyc.mir.exceptions import (
+__all__: list[str] = ["ExceptionFinallyShapeAnalysisMixin"]
+
+from cyc.hir.nodes import (
     HirFunction,
     HirTry,
 )
 
-class _ExceptionLoweringFinallyFastPath04:
+
+class ExceptionFinallyShapeAnalysisMixin:
     """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
 
     def _try_finally_supports_zero_cost_return_cleanup(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirTry,
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
@@ -30,10 +33,12 @@ class _ExceptionLoweringFinallyFastPath04:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
-        if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
+        current_func = current_func or self._current_hir_func
+        if current_func is not None and not self._uses_zero_cost_exceptions(
+            current_func
+        ):
             return False
-        if stmt.except_clauses or not getattr(stmt, "finally_body", None):
+        if stmt.except_clauses or not stmt.finally_body:
             return False
         if not self._finally_body_supports_zero_cost_cleanup(
             stmt.finally_body,
@@ -77,7 +82,7 @@ class _ExceptionLoweringFinallyFastPath04:
         return supported and saw_return
 
     def _try_except_return_control_flow_supports_zero_cost(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirTry,
         current_func: HirFunction | None,
         visiting: set[int] | None,
@@ -95,7 +100,7 @@ class _ExceptionLoweringFinallyFastPath04:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        if not stmt.except_clauses or getattr(stmt, "finally_body", None):
+        if not stmt.except_clauses or stmt.finally_body:
             return False
         supported, saw_return = self._try_finally_return_body_supports_zero_cost(
             stmt.body,
@@ -140,7 +145,7 @@ class _ExceptionLoweringFinallyFastPath04:
         return saw_return
 
     def _try_finally_supports_zero_cost_loop_exit_cleanup(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirTry,
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
@@ -157,10 +162,12 @@ class _ExceptionLoweringFinallyFastPath04:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
-        if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
+        current_func = current_func or self._current_hir_func
+        if current_func is not None and not self._uses_zero_cost_exceptions(
+            current_func
+        ):
             return False
-        if stmt.except_clauses or not getattr(stmt, "finally_body", None):
+        if stmt.except_clauses or not stmt.finally_body:
             return False
         if not self._finally_body_supports_zero_cost_cleanup(
             stmt.finally_body,

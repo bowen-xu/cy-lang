@@ -1,23 +1,25 @@
-"""Exception lowering 的 try_fast_path 职责分片 7。"""
+"""分析 try/except/finally 组合结构与 cleanup 临时值。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
-from cyc.mir.exceptions import (
+from cyc.hir.nodes import (
     HirCall,
     HirExpression,
     HirFunction,
     HirNewExpr,
+    HirStatement,
     HirTry,
 )
+from cyc.mir.exception_finally_host import ExceptionFinallyHost
+
+__all__: list[str] = ["ExceptionTryFinallyShapeAnalysisMixin"]
 
 
-class _ExceptionLoweringTryFastPath07:
-    """封装 try_fast_path 相关的 zero-cost EH 行为。"""
+class ExceptionTryFinallyShapeAnalysisMixin:
+    """提供组合 try/finally 的结构归一化与 cleanup 检查。"""
 
     def _try_except_finally_supports_zero_cost_fast_path(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirTry,
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
@@ -34,13 +36,9 @@ class _ExceptionLoweringTryFastPath07:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        if not stmt.except_clauses or not getattr(stmt, "finally_body", None):
+        if not stmt.except_clauses or not stmt.finally_body:
             return False
-        current_func = (
-            current_func
-            or getattr(self, "_current_hir_func", None)
-            or getattr(self, "_current_func", None)
-        )
+        current_func = current_func or self._current_hir_func
         if current_func is not None and not self._uses_zero_cost_exceptions(
             current_func
         ):
@@ -63,7 +61,7 @@ class _ExceptionLoweringTryFastPath07:
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
 
-    def _desugar_try_except_finally(self, stmt: HirTry) -> HirTry:
+    def _desugar_try_except_finally(self: ExceptionFinallyHost, stmt: HirTry) -> HirTry:
         inner = HirTry(
             body=stmt.body,
             except_clauses=stmt.except_clauses,
@@ -77,8 +75,8 @@ class _ExceptionLoweringTryFastPath07:
         )
 
     def _stmt_has_unwind_call_with_cleanup_temporary(
-        self,
-        stmt,
+        self: ExceptionFinallyHost,
+        stmt: HirStatement,
         current_func: HirFunction | None,
         visiting: set[int],
     ) -> bool:
@@ -97,8 +95,8 @@ class _ExceptionLoweringTryFastPath07:
                         visiting,
                     ).may_unwind:
                         continue
-                    args = list(getattr(node, "args", []) or [])
-                    kwargs = getattr(node, "kwargs", None) or {}
+                    args = list(node.args)
+                    kwargs = node.kwargs or {}
                     args.extend(kwargs.values())
                     if any(
                         self._expr_creates_cleanup_temporary(arg) for arg in args
@@ -109,8 +107,8 @@ class _ExceptionLoweringTryFastPath07:
         return False
 
     def _unwind_call_with_cleanup_temporary_is_supported(
-        self,
-        call: HirCall,
+        self: ExceptionFinallyHost,
+        _call: HirCall,
         resolved: HirFunction,
         current_func: HirFunction | None,
     ) -> bool:
@@ -122,12 +120,15 @@ class _ExceptionLoweringTryFastPath07:
             return False
         return supports_zero_cost(resolved)
 
-    def _expr_creates_cleanup_temporary(self, expr: HirExpression) -> bool:
+    def _expr_creates_cleanup_temporary(
+        self: ExceptionFinallyHost,
+        expr: HirExpression,
+    ) -> bool:
         for node in self._walk_expressions(expr):
             if isinstance(node, HirNewExpr):
                 return True
             if isinstance(node, HirCall) and self._type_needs_cleanup(
-                getattr(node, "resolved_type", None)
+                node.resolved_type
             ):
                 return True
         return False

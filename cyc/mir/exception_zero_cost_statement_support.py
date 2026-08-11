@@ -1,15 +1,14 @@
-"""Exception lowering 的 finally_fast_path 职责分片 2。"""
+"""分析语句与 try/finally 的 zero-cost EH 快路径支持。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
-from cyc.mir.exceptions import (
+from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
     HirDictType,
-    HirFuncType,
+    HirExpression,
     HirFunction,
+    HirFuncType,
     HirListType,
     HirRaise,
     HirSetType,
@@ -17,12 +16,16 @@ from cyc.mir.exceptions import (
     HirTupleType,
     HirVarDecl,
 )
+from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
-class _ExceptionLoweringFinallyFastPath02:
-    """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+__all__: list[str] = ["ExceptionZeroCostStatementSupportMixin"]
+
+
+class ExceptionZeroCostStatementSupportMixin:
+    """提供 raise、声明及 normal-only finally 的快路径判定。"""
 
     def _zero_cost_raise_supported_in_user_exception_ctor(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirRaise,
         ctor: HirFunction | None,
         visiting: set[int],
@@ -40,6 +43,7 @@ class _ExceptionLoweringFinallyFastPath02:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
+        dict_view_iterator_names = clean_callable_dict_view_iterator_names
         if self._zero_cost_builtin_raise_supported_in_user_exception_ctor(
             stmt,
             ctor,
@@ -54,7 +58,7 @@ class _ExceptionLoweringFinallyFastPath02:
             clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            clean_callable_dict_view_iterator_names=dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         ):
             return True
@@ -80,34 +84,42 @@ class _ExceptionLoweringFinallyFastPath02:
                     clean_callable_set_iterator_names=clean_callable_set_iterator_names,
                     clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                     clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    clean_callable_dict_view_iterator_names=dict_view_iterator_names,
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
                 ):
                     return False
-                if ctor is not None and self._expr_calls_explicit_exception_abi_function(
-                    arg,
-                    ctor,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
+                if (
+                    ctor is not None
+                    and self._expr_calls_explicit_exception_abi_function(
+                        arg,
+                        ctor,
+                        clean_callable_names=clean_callable_names,
+                        clean_callable_list_names=clean_callable_list_names,
+                        clean_callable_dict_names=clean_callable_dict_names,
+                        clean_callable_set_names=clean_callable_set_names,
+                        clean_callable_tuple_names=clean_callable_tuple_names,
+                        clean_callable_array_names=clean_callable_array_names,
+                        clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+                        clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+                        clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+                        clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+                        clean_callable_dict_view_iterator_names=dict_view_iterator_names,
+                        legacy_callable_boundary_names=legacy_callable_boundary_names,
+                    )
                 ):
                     return False
         return self._raise_supports_zero_cost_fast_path(stmt, visiting=visiting)
 
-    def _zero_cost_expr_is_call_free(self, expr) -> bool:
-        return not any(isinstance(node, HirCall) for node in self._walk_expressions(expr))
+    def _zero_cost_expr_is_call_free(
+        self: ExceptionFinallyHost,
+        expr: HirExpression,
+    ) -> bool:
+        return not any(
+            isinstance(node, HirCall) for node in self._walk_expressions(expr)
+        )
 
     def _var_decl_supports_zero_cost_fast_path(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirVarDecl,
         current_func: HirFunction | None,
         *,
@@ -124,27 +136,30 @@ class _ExceptionLoweringFinallyFastPath02:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
+        _ = legacy_callable_boundary_names
         typ = stmt.type_annotation or stmt.resolved_type
         if not isinstance(current_func, HirFunction):
             return False
         typ = self._canonical_type(typ)
-        clean_callable_names = clean_callable_names or self._clean_callable_param_names(current_func)
+        clean_callable_names = clean_callable_names or self._clean_callable_param_names(
+            current_func
+        )
         if isinstance(typ, HirFuncType):
             if stmt.initializer is None:
                 return True
-            if (
-                self._callable_decl_has_later_legacy_redefinition(stmt)
-                and (
-                    self._expr_is_legacy_callable_boundary_source(stmt.initializer)
-                    or self._expr_is_clean_callable_value_or_storage_element(
-                        stmt.initializer,
-                        clean_callable_names=clean_callable_names,
-                        clean_callable_list_names=clean_callable_list_names,
-                        clean_callable_dict_names=clean_callable_dict_names,
-                        clean_callable_tuple_names=clean_callable_tuple_names,
-                        clean_callable_array_names=clean_callable_array_names,
-                    )
-                    or self._callable_target_can_use_clean_abi(
+            if self._callable_decl_has_later_legacy_redefinition(stmt) and (
+                self._expr_is_legacy_callable_boundary_source(stmt.initializer)
+                or self._expr_is_clean_callable_value_or_storage_element(
+                    stmt.initializer,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                    clean_callable_array_names=clean_callable_array_names,
+                )
+                or (
+                    isinstance(stmt.function_alias_target, HirFunction)
+                    and self._callable_target_can_use_clean_abi(
                         stmt.function_alias_target
                     )
                 )
@@ -167,13 +182,17 @@ class _ExceptionLoweringFinallyFastPath02:
             return True
         if self._local_exact_class_value_decl_supports_zero_cost_fast_path(stmt, typ):
             return True
-        if isinstance(typ, HirTupleType) and self._tuple_decl_uses_clean_callable_storage(
+        if isinstance(
+            typ, HirTupleType
+        ) and self._tuple_decl_uses_clean_callable_storage(
             stmt,
             clean_callable_names,
             clean_callable_tuple_names,
         ):
             return True
-        if isinstance(typ, HirArrayType) and self._array_decl_uses_clean_callable_storage(
+        if isinstance(
+            typ, HirArrayType
+        ) and self._array_decl_uses_clean_callable_storage(
             stmt,
             clean_callable_names,
             clean_callable_array_names,
@@ -233,22 +252,28 @@ class _ExceptionLoweringFinallyFastPath02:
                 clean_callable_set_names,
             )
         ):
-            return self._function_signature_supports_no_unwind_container_fast_path(current_func)
+            return self._function_signature_supports_no_unwind_container_fast_path(
+                current_func
+            )
         if self._type_contains_explicit_dynamic_exception_abi(typ):
             return False
-        return self._function_signature_supports_no_unwind_container_fast_path(current_func)
+        return self._function_signature_supports_no_unwind_container_fast_path(
+            current_func
+        )
 
     def _try_finally_supports_zero_cost_normal_only(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirTry,
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
-        if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
+        current_func = current_func or self._current_hir_func
+        if current_func is not None and not self._uses_zero_cost_exceptions(
+            current_func
+        ):
             return False
         clean_context = self._clean_callable_context_before_try(stmt, current_func)
-        if stmt.except_clauses or not getattr(stmt, "finally_body", None):
+        if stmt.except_clauses or not stmt.finally_body:
             return False
         # normal-only try 不会从 body 提前退出；finally return 可直接成为当前路径终止符。
         if not self._finally_body_supports_zero_cost_cleanup(
@@ -264,12 +289,24 @@ class _ExceptionLoweringFinallyFastPath02:
             clean_callable_set_names=clean_context["clean_callable_set_names"],
             clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
             clean_callable_array_names=clean_context["clean_callable_array_names"],
-            clean_callable_list_iterator_names=clean_context["clean_callable_list_iterator_names"],
-            clean_callable_set_iterator_names=clean_context["clean_callable_set_iterator_names"],
-            clean_callable_tuple_iterator_names=clean_context["clean_callable_tuple_iterator_names"],
-            clean_callable_array_iterator_names=clean_context["clean_callable_array_iterator_names"],
-            clean_callable_dict_view_iterator_names=clean_context["clean_callable_dict_view_iterator_names"],
-            legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"],
+            clean_callable_list_iterator_names=clean_context[
+                "clean_callable_list_iterator_names"
+            ],
+            clean_callable_set_iterator_names=clean_context[
+                "clean_callable_set_iterator_names"
+            ],
+            clean_callable_tuple_iterator_names=clean_context[
+                "clean_callable_tuple_iterator_names"
+            ],
+            clean_callable_array_iterator_names=clean_context[
+                "clean_callable_array_iterator_names"
+            ],
+            clean_callable_dict_view_iterator_names=clean_context[
+                "clean_callable_dict_view_iterator_names"
+            ],
+            legacy_callable_boundary_names=clean_context[
+                "legacy_callable_boundary_names"
+            ],
         ):
             return False
         return self._try_finally_normal_only_try_body_supports_zero_cost(

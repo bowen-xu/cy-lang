@@ -1,12 +1,10 @@
-"""Exception lowering 的 try_fast_path 职责分片 4。"""
+"""判定 try/except 结构能否进入 zero-cost EH 快路径。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
+from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.exception_effects import CleanupEffect
-from cyc.mir.exceptions import (
-    BUILTIN_EXCEPTIONS,
+from cyc.hir.nodes import (
     HirBreak,
     HirContinue,
     HirDel,
@@ -17,12 +15,16 @@ from cyc.mir.exceptions import (
     HirVarDecl,
 )
 from cyc.mir.exception_contract import TryCallableContext
+from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
-class _ExceptionLoweringTryFastPath04:
-    """封装 try_fast_path 相关的 zero-cost EH 行为。"""
+__all__: list[str] = ["ExceptionTryShapeAnalysisMixin"]
+
+
+class ExceptionTryShapeAnalysisMixin:
+    """编排 try/except 快路径的 shape 与 effect 判定。"""
 
     def _try_supports_zero_cost_fast_path(
-        self,
+        self: ExceptionFinallyHost,
         stmt: HirTry,
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
@@ -39,7 +41,7 @@ class _ExceptionLoweringTryFastPath04:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
+        current_func = current_func or self._current_hir_func
         if visiting is None:
             visiting = set()
         requested_clean_context = {
@@ -68,7 +70,9 @@ class _ExceptionLoweringTryFastPath04:
             **requested_context,
         ):
             return True
-        if self._try_finally_supports_zero_cost_normal_only(stmt, current_func=current_func, visiting=visiting):
+        if self._try_finally_supports_zero_cost_normal_only(
+            stmt, current_func=current_func, visiting=visiting
+        ):
             return True
         if self._try_finally_supports_zero_cost_return_cleanup(
             stmt,
@@ -90,7 +94,9 @@ class _ExceptionLoweringTryFastPath04:
             visiting=visiting,
         ):
             return True
-        if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
+        if current_func is not None and not self._uses_zero_cost_exceptions(
+            current_func
+        ):
             return False
         if self._try_except_return_control_flow_supports_zero_cost(
             stmt,
@@ -101,7 +107,9 @@ class _ExceptionLoweringTryFastPath04:
             return True
         if not stmt.except_clauses:
             return False
-        if getattr(stmt, "finally_body", None):
+        if stmt.finally_body:
+            return False
+        if current_func is None:
             return False
         clean_context = self._normalized_clean_callable_context(
             current_func,
@@ -120,9 +128,15 @@ class _ExceptionLoweringTryFastPath04:
         clean_callable_array_names = context.clean_callable_array_names
         clean_callable_list_iterator_names = context.clean_callable_list_iterator_names
         clean_callable_set_iterator_names = context.clean_callable_set_iterator_names
-        clean_callable_tuple_iterator_names = context.clean_callable_tuple_iterator_names
-        clean_callable_array_iterator_names = context.clean_callable_array_iterator_names
-        clean_callable_dict_view_iterator_names = context.clean_callable_dict_view_iterator_names
+        clean_callable_tuple_iterator_names = (
+            context.clean_callable_tuple_iterator_names
+        )
+        clean_callable_array_iterator_names = (
+            context.clean_callable_array_iterator_names
+        )
+        clean_callable_dict_view_iterator_names = (
+            context.clean_callable_dict_view_iterator_names
+        )
         legacy_callable_boundary_names = context.legacy_callable_boundary_names
         body_effect = self._zero_cost_try_body_effect_summary(
             stmt,
@@ -212,7 +226,9 @@ class _ExceptionLoweringTryFastPath04:
                 continue
             if isinstance(nested, (HirBreak, HirContinue)):
                 continue
-            if isinstance(nested, HirVarDecl) and not self._var_decl_supports_zero_cost_fast_path(
+            if isinstance(
+                nested, HirVarDecl
+            ) and not self._var_decl_supports_zero_cost_fast_path(
                 nested,
                 current_func,
                 clean_callable_names=clean_callable_names,
@@ -229,7 +245,9 @@ class _ExceptionLoweringTryFastPath04:
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
             ):
                 return False
-            if isinstance(nested, HirDel) and not self._del_stmt_supports_zero_cost_fast_path(nested):
+            if isinstance(
+                nested, HirDel
+            ) and not self._del_stmt_supports_zero_cost_fast_path(nested):
                 return False
             nested_effect = self._statement_cleanup_effect_summary(
                 nested,
@@ -265,13 +283,20 @@ class _ExceptionLoweringTryFastPath04:
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
-            self._update_legacy_callable_boundary_context_from_stmt(nested, legacy_callable_boundary_names)
+            self._update_legacy_callable_boundary_context_from_stmt(
+                nested, legacy_callable_boundary_names
+            )
         for caught_name, as_name, body in stmt.except_clauses:
-            if caught_name not in BUILTIN_EXCEPTIONS and caught_name not in getattr(self, "_class_fields", {}):
+            if (
+                caught_name not in BUILTIN_EXCEPTIONS
+                and caught_name not in self._class_fields
+            ):
                 return False
-            if self._zero_cost_catch_binding_needs_dynamic_payload(caught_name, as_name, body, thrown_names):
+            if self._zero_cost_catch_binding_needs_dynamic_payload(
+                caught_name, as_name, body, thrown_names
+            ):
                 return False
-            record_view_aliases = (
+            record_view_aliases: set[str] = (
                 self._except_binding_record_view_alias_info(
                     as_name,
                     body,

@@ -20,8 +20,9 @@ _FACADE: Final[str] = "cyc.mir.exceptions"
 _HOST: Final[str] = "cyc.mir.exception_flow_host"
 _RESPONSIBILITY: Final[str] = "cyc.mir.exception_try_callable_context"
 _PUBLIC_MIXIN: Final[str] = "ExceptionTryCallableContextMixin"
-_RETAINED_FRAGMENT: Final[str] = "cyc.mir._exception_lowering_try_fast_path_01"
+_RETAINED_FRAGMENT: Final[str] = "cyc.mir.exception_try_orchestration"
 _REMOVED_FRAGMENTS: Final[tuple[str, ...]] = (
+    "_exception_lowering_try_fast_path_01.py",
     "_exception_lowering_try_fast_path_02.py",
     "_exception_lowering_try_fast_path_03.py",
 )
@@ -148,7 +149,7 @@ class MirExceptionFlowDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_only_requested_try_fragments_and_methods_are_extracted(self) -> None:
-        """删除 try02/03，同时让 try01 仅保留 lowering 编排职责。"""
+        """删除旧 try01/02/03，同时让公开模块仅保留 lowering 编排职责。"""
 
         mir_root = _ROOT / "cyc" / "mir"
         remaining = tuple(path.name for path in mir_root.iterdir())
