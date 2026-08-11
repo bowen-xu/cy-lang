@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from typing import cast
 
-from cyc.codegen._llvm_type_codegen_contracts import (
-    LLVMTypeCodegenContext,
-    LLVMValueLike,
-    TupleChildCallableMetadata,
-    concrete_array_size,
-)
 from cyc.codegen.callable_storage_meta import (
     array_element_callable_storage_abi,
     ref_inner_callable_storage_abi,
     tuple_child_callable_storage_metadata,
+)
+from cyc.codegen.llvm_type_contracts import (
+    LLVMTypeCodegenContext,
+    LLVMValueLike,
+    TupleChildCallableMetadata,
+    concrete_array_size,
 )
 from cyc.hir.nodes import (
     HirArrayType,
@@ -126,17 +126,13 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
             ),
             default=1,
         )
-        return self._struct_type(
-            [self._int64, self._array_type(self._int8, max_size)]
-        )
+        return self._struct_type([self._int64, self._array_type(self._int8, max_size)])
 
     def _llvm_legacy_callable_type(
         self: LLVMTypeCodegenContext,
         hir_type: HirFuncType,
     ) -> object:
-        code_pointer = self._ptr_to(
-            self._llvm_legacy_callable_function_type(hir_type)
-        )
+        code_pointer = self._ptr_to(self._llvm_legacy_callable_function_type(hir_type))
         return self._struct_type([code_pointer, self._ptr_to(self._int8)])
 
     def _llvm_clean_callable_type(
@@ -152,12 +148,8 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         callable_abi: str | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> bool:
-        return (
-            callable_abi == "clean"
-            or (
-                callable_storage_abi is not None
-                and callable_storage_abi.kind == "callable"
-            )
+        return callable_abi == "clean" or (
+            callable_storage_abi is not None and callable_storage_abi.kind == "callable"
         )
 
     def _callable_value_uses_clean_abi(
@@ -185,7 +177,10 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
             callable_storage_abi = clean_callable_storage_abi_for_type(hir_type)
             if callable_storage_abi is None:
                 return self._llvm_type(hir_type)
-        if isinstance(hir_type, HirFuncType) and callable_storage_abi.kind == "callable":
+        if (
+            isinstance(hir_type, HirFuncType)
+            and callable_storage_abi.kind == "callable"
+        ):
             return self._llvm_clean_callable_type(hir_type)
         if (
             isinstance(hir_type, (HirRefType, HirCrefType))
@@ -213,10 +208,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
             if self._is_void_type(inner_type):
                 inner_type = self._int8
             return self._ptr_to(inner_type)
-        if (
-            isinstance(hir_type, HirArrayType)
-            and callable_storage_abi.kind == "array"
-        ):
+        if isinstance(hir_type, HirArrayType) and callable_storage_abi.kind == "array":
             child_abi = array_element_callable_storage_abi(
                 hir_type,
                 callable_storage_abi,
@@ -325,9 +317,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
                 and element_ref_inner_abi == "clean"
             ):
                 element_types.append(
-                    self._ptr_to(
-                        self._llvm_clean_callable_type(element_type.inner)
-                    )
+                    self._ptr_to(self._llvm_clean_callable_type(element_type.inner))
                 )
             elif isinstance(element_type, HirTupleType) and (
                 element_tuple_abis is not None
@@ -370,7 +360,5 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
                     )
                 )
             else:
-                element_types.append(
-                    self._llvm_legacy_signature_type(element_type)
-                )
+                element_types.append(self._llvm_legacy_signature_type(element_type))
         return self._struct_type(element_types or [self._int64])

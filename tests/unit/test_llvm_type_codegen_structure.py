@@ -8,24 +8,21 @@ from pathlib import Path
 
 from cyc.codegen.types import LLVMTypeCodegenMixin
 
-
 _CODEGEN_ROOT = Path(__file__).resolve().parents[2] / "cyc" / "codegen"
 _FACADE_MODULE = "cyc.codegen.types"
 _FRAGMENT_FILES = (
-    "_llvm_type_codegen_callable_and_aggregate_abi.py",
-    "_llvm_type_codegen_general_type_mapping.py",
-    "_llvm_type_codegen_mir_value_types.py",
-    "_llvm_type_codegen_recursive_callable_metadata.py",
+    "llvm_type_callable_and_aggregate_abi.py",
+    "llvm_type_general_mapping.py",
+    "llvm_type_mir_values.py",
+    "llvm_type_recursive_callable_metadata.py",
 )
 _FRAGMENT_EXPORTS = {
-    "_llvm_type_codegen_callable_and_aggregate_abi.py": (
+    "llvm_type_callable_and_aggregate_abi.py": (
         "LLVMTypeCodegenCallableAndAggregateAbiMixin"
     ),
-    "_llvm_type_codegen_general_type_mapping.py": (
-        "LLVMTypeCodegenGeneralTypeMappingMixin"
-    ),
-    "_llvm_type_codegen_mir_value_types.py": "LLVMTypeCodegenMirValueTypesMixin",
-    "_llvm_type_codegen_recursive_callable_metadata.py": (
+    "llvm_type_general_mapping.py": ("LLVMTypeCodegenGeneralTypeMappingMixin"),
+    "llvm_type_mir_values.py": "LLVMTypeCodegenMirValueTypesMixin",
+    "llvm_type_recursive_callable_metadata.py": (
         "LLVMTypeCodegenRecursiveCallableMetadataMixin"
     ),
 }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from cyc.codegen._llvm_type_codegen_contracts import (
+from cyc.codegen.llvm_type_contracts import (
     LLVMTypeCodegenContext,
     array_iterator_layout,
     tuple_iterator_layout,
@@ -45,7 +45,9 @@ class LLVMTypeCodegenMirValueTypesMixin:
         )
         if isinstance(hir_type, HirFuncType):
             if not self._callable_value_uses_clean_abi(var):
-                self._reject_legacy_callable_value_generation("MIR callable value layout")
+                self._reject_legacy_callable_value_generation(
+                    "MIR callable value layout"
+                )
             return self._llvm_clean_callable_type(hir_type)
         if (
             isinstance(hir_type, (HirRefType, HirCrefType))
