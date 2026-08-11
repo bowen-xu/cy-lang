@@ -1,19 +1,16 @@
-"""HIR call-site traversal for monomorphization.
-
-Traversal state is kept in a short-lived collaborator so ``Monomorphizer`` can
-focus on constructing and caching concrete function instances.
-"""
+"""提供单态化阶段的 HIR 调用点扫描职责。"""
 
 from __future__ import annotations
 
-from typing import Protocol
+from collections.abc import Callable
+from typing import final
 
 from cyc.hir.nodes import (
     HirAssign,
     HirBinOp,
     HirCall,
-    HirExprStmt,
     HirExpression,
+    HirExprStmt,
     HirFor,
     HirFunction,
     HirIf,
@@ -27,28 +24,21 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 
+__all__: list[str] = ["MonomorphizationCallScanner"]
 
-class _InstanceProvider(Protocol):
-    """Narrow instance-construction boundary required by the scanner."""
 
-    def _get_or_create_varargs_instance(
-        self,
-        func: HirFunction,
-        args: list[HirExpression],
-        kwargs: dict[str, HirExpression],
-    ) -> HirFunction | None: ...
-
-    def _infer_type_args(
-        self,
-        func: HirFunction,
-        args: list[HirExpression],
-    ) -> dict[str, HirType] | None: ...
-
-    def _get_or_create_instance(
-        self,
-        func: HirFunction,
-        type_args: dict[str, HirType],
-    ) -> HirFunction: ...
+type _CreateVarargsInstance = Callable[
+    [HirFunction, list[HirExpression], dict[str, HirExpression]],
+    HirFunction | None,
+]
+type _InferTypeArguments = Callable[
+    [HirFunction, list[HirExpression]],
+    dict[str, HirType] | None,
+]
+type _CreateGenericInstance = Callable[
+    [HirFunction, dict[str, HirType]],
+    HirFunction,
+]
 
 
 def _queue_instance(
@@ -81,23 +71,32 @@ def _bind_call_to_instance(
         expression.kwargs = {}
 
 
-class _CallSiteScanner:
-    """Traverse one function while sharing the module's pending-instance state."""
+@final
+class MonomorphizationCallScanner:
+    """按源码顺序扫描函数，并登记需要生成的具体函数实例。"""
 
     def __init__(
         self,
-        provider: _InstanceProvider,
+        create_varargs_instance: _CreateVarargsInstance,
+        infer_type_arguments: _InferTypeArguments,
+        create_generic_instance: _CreateGenericInstance,
         pending: list[HirFunction],
         existing_names: set[str],
         pending_names: set[str],
     ) -> None:
-        self._provider = provider
+        self._create_varargs_instance = create_varargs_instance
+        self._infer_type_arguments = infer_type_arguments
+        self._create_generic_instance = create_generic_instance
         self._pending = pending
         self._existing_names = existing_names
         self._pending_names = pending_names
 
     def scan_function(self, function: HirFunction) -> None:
-        """Scan every statement in a function body in source order."""
+        """按源码顺序扫描函数体中的所有语句。
+
+        Args:
+            function: 待扫描的 HIR 函数。
+        """
 
         for statement in function.body:
             self._scan_statement(statement)
@@ -157,8 +156,10 @@ class _CallSiteScanner:
         if not isinstance(expression.callee, HirNameRef):
             return
         target = expression.resolved_func or expression.callee.resolved_def
-        if isinstance(target, HirFunction) and any(param.is_args for param in target.params):
-            instance = self._provider._get_or_create_varargs_instance(
+        if isinstance(target, HirFunction) and any(
+            param.is_args for param in target.params
+        ):
+            instance = self._create_varargs_instance(
                 target,
                 expression.args,
                 expression.kwargs,
@@ -171,9 +172,9 @@ class _CallSiteScanner:
                     consume_kwargs=True,
                 )
         elif isinstance(target, HirFunction) and target.generic_params:
-            type_args = self._provider._infer_type_args(target, expression.args)
+            type_args = self._infer_type_arguments(target, expression.args)
             if type_args:
-                instance = self._provider._get_or_create_instance(target, type_args)
+                instance = self._create_generic_instance(target, type_args)
                 if instance.name not in self._existing_names:
                     self._register_call_instance(
                         expression,

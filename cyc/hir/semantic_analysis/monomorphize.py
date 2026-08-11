@@ -1,26 +1,26 @@
 """模板函数与静态 varargs 的按需单态化。"""
 
 import copy
+from typing import overload
 
 from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
-from cyc.hir.type_identity import semantic_type_spelling
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
     HirAttr,
     HirBinOp,
     HirCall,
+    HirClass,
     HirConstType,
     HirCrefType,
     HirDictType,
-    HirExprStmt,
     HirExpression,
+    HirExprStmt,
     HirFor,
     HirFunction,
     HirGenericClassType,
-    HirIListType,
     HirIf,
+    HirIListType,
     HirListType,
     HirLiteral,
     HirMatch,
@@ -31,25 +31,28 @@ from cyc.hir.nodes import (
     HirNode,
     HirParam,
     HirPrimitiveType,
+    HirProtocol,
     HirRefType,
     HirReturn,
     HirSetType,
     HirStatement,
     HirTupleType,
     HirType,
+    HirTypeAlias,
     HirTypeObjectType,
+    HirUnaryOp,
     HirUnionType,
     HirUnresolvedType,
-    HirUnaryOp,
+    HirVarDecl,
     HirVariantType,
     HirVrefType,
-    HirVarDecl,
     PrimitiveKind,
 )
+from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
+from cyc.hir.traversal import walk_hir
+from cyc.hir.type_identity import semantic_type_spelling
 
-from ._monomorphize_scanning import _bind_call_to_instance as _bind_call_to_instance
-from ._monomorphize_scanning import _CallSiteScanner
-from ._monomorphize_scanning import _queue_instance as _queue_instance
+from .monomorphize_scanning import MonomorphizationCallScanner
 
 __all__: list[str] = ["Monomorphizer"]
 
@@ -57,10 +60,17 @@ __all__: list[str] = ["Monomorphizer"]
 def _named_declarations(module: HirModule) -> set[str]:
     """返回模块中具有稳定名称的顶层声明集合。"""
 
+    named_types = (
+        HirClass,
+        HirFunction,
+        HirProtocol,
+        HirTypeAlias,
+        HirVarDecl,
+    )
     return {
-        name
+        declaration.name
         for declaration in module.declarations
-        if isinstance(name := getattr(declaration, "name", None), str)
+        if isinstance(declaration, named_types)
     }
 
 
@@ -104,7 +114,14 @@ class Monomorphizer:
     ) -> None:
         # Step 1: traversal owns only source-order discovery and pending queues.
         # Step 2: this object remains the sole owner of instance construction.
-        scanner = _CallSiteScanner(self, pending, existing_names, pending_names)
+        scanner = MonomorphizationCallScanner(
+            self._get_or_create_varargs_instance,
+            self._infer_type_args,
+            self._get_or_create_instance,
+            pending,
+            existing_names,
+            pending_names,
+        )
         scanner.scan_function(func)
 
     def _infer_type_args(
@@ -123,16 +140,21 @@ class Monomorphizer:
                     if k == "int":
                         type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.INT64)
                     elif k == "float":
-                        type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
+                        type_args[gp.name] = HirPrimitiveType(
+                            kind=PrimitiveKind.FLOAT64
+                        )
                     elif k == "bool":
                         type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.BOOL)
                     elif k == "str":
                         type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.STR)
                 elif isinstance(arg, HirNameRef) and arg.resolved_def:
-                    if isinstance(arg.resolved_def, HirVarDecl) and arg.resolved_def.resolved_type:
+                    if (
+                        isinstance(arg.resolved_def, HirVarDecl)
+                        and arg.resolved_def.resolved_type
+                    ):
                         type_args[gp.name] = arg.resolved_def.resolved_type
         return type_args if len(type_args) == len(func.generic_params) else None
-    
+
     def _get_or_create_instance(
         self,
         func: HirFunction,
@@ -161,11 +183,15 @@ class Monomorphizer:
         )
         for param in instance.params:
             if param.type_annotation is not None:
-                param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
+                param.type_annotation = self._substitute_type_args(
+                    param.type_annotation, type_args
+                )
         self._instances[key] = instance
         return instance
 
-    def _substitute_type_args(self, typ: HirType, type_args: dict[str, HirType]) -> HirType:
+    def _substitute_type_args(
+        self, typ: HirType, type_args: dict[str, HirType]
+    ) -> HirType:
         typ = copy.deepcopy(typ)
         if isinstance(typ, HirUnresolvedType) and typ.name in type_args:
             return copy.deepcopy(type_args[typ.name])
@@ -204,7 +230,9 @@ class Monomorphizer:
             typ.inner = self._substitute_type_args(typ.inner, type_args)
             return typ
         if isinstance(typ, (HirVariantType, HirUnionType)):
-            typ.members = [self._substitute_type_args(member, type_args) for member in typ.members]
+            typ.members = [
+                self._substitute_type_args(member, type_args) for member in typ.members
+            ]
             return typ
         return typ
 
@@ -220,13 +248,12 @@ class Monomorphizer:
             return None
         fixed_prefix = func.params[:vararg_index]
         vararg_args = args[vararg_index:]
-        type_key = "_".join(
-            self._type_key(getattr(arg, "resolved_type", None))
-            for arg in vararg_args
-        ) or "empty"
+        type_key = (
+            "_".join(self._type_key(arg.resolved_type) for arg in vararg_args)
+            or "empty"
+        )
         kw_key = "_".join(
-            f"{name}_{self._expr_key(value)}"
-            for name, value in sorted(kwargs.items())
+            f"{name}_{self._expr_key(value)}" for name, value in sorted(kwargs.items())
         )
         key = (
             f"{func.name}__va_{len(vararg_args)}_{type_key}"
@@ -240,7 +267,7 @@ class Monomorphizer:
         generated_params = [
             HirParam(
                 name=f"_{vararg_name}_{i}",
-                type_annotation=getattr(arg, "resolved_type", None),
+                type_annotation=arg.resolved_type,
             )
             for i, arg in enumerate(vararg_args)
         ]
@@ -333,16 +360,32 @@ class Monomorphizer:
             result.append(stmt)
         return result
 
+    @overload
     def _substitute_names(
         self,
-        node: HirNode,
+        node: HirExpression,
         replacements: dict[str, HirExpression],
-    ) -> HirNode:
+    ) -> HirExpression: ...
+
+    @overload
+    def _substitute_names(
+        self,
+        node: HirStatement,
+        replacements: dict[str, HirExpression],
+    ) -> HirStatement: ...
+
+    def _substitute_names(
+        self,
+        node: HirExpression | HirStatement,
+        replacements: dict[str, HirExpression],
+    ) -> HirExpression | HirStatement:
         if isinstance(node, HirNameRef) and node.name in replacements:
             return copy.deepcopy(replacements[node.name])
         if isinstance(node, HirVarDecl):
             if node.initializer:
-                node.initializer = self._substitute_names(node.initializer, replacements)
+                node.initializer = self._substitute_names(
+                    node.initializer, replacements
+                )
             return node
         if isinstance(node, HirAssign):
             node.target = self._substitute_names(node.target, replacements)
@@ -384,7 +427,9 @@ class Monomorphizer:
             return node
         if isinstance(node, HirIf):
             node.cond = self._substitute_names(node.cond, replacements)
-            node.then_body = [self._substitute_names(s, replacements) for s in node.then_body]
+            node.then_body = [
+                self._substitute_names(s, replacements) for s in node.then_body
+            ]
             node.elif_clauses = [
                 (
                     self._substitute_names(condition, replacements),
@@ -405,8 +450,7 @@ class Monomorphizer:
                 if case.guard is not None:
                     case.guard = self._substitute_names(case.guard, replacements)
                 case.body = [
-                    self._substitute_names(stmt, replacements)
-                    for stmt in case.body
+                    self._substitute_names(stmt, replacements) for stmt in case.body
                 ]
             return node
         return node
@@ -418,9 +462,9 @@ class Monomorphizer:
     ) -> None:
         if case.pattern_expr is not None:
             case.pattern_expr = self._substitute_names(case.pattern_expr, replacements)
-        for element in getattr(case, "pattern_elements", []):
+        for element in case.pattern_elements:
             self._substitute_match_pattern_names(element, replacements)
-        for pattern_field in getattr(case, "pattern_fields", []):
+        for pattern_field in case.pattern_fields:
             self._substitute_match_pattern_names(pattern_field, replacements)
 
     def _type_key(self, typ: HirType | None) -> str:
@@ -437,32 +481,15 @@ class Monomorphizer:
     def _expr_key(self, expr: HirExpression) -> str:
         if isinstance(expr, HirLiteral):
             return (
-                f"{expr.kind}_{expr.value!r}"
-                .replace(" ", "")
+                f"{expr.kind}_{expr.value!r}".replace(" ", "")
                 .replace("/", "_")
                 .replace("\\", "bs")
             )
-        return self._type_key(getattr(expr, "resolved_type", None))
+        return self._type_key(expr.resolved_type)
 
     def _clear_inferred(self, node: HirNode) -> None:
-        if isinstance(node, HirExpression):
-            node.resolved_type = None
-        if isinstance(node, HirNameRef):
-            node.resolved_def = None
-        for value in getattr(node, "__dict__", {}).values():
-            if isinstance(value, HirNode):
-                self._clear_inferred(value)
-            elif isinstance(value, list):
-                for item in value:
-                    if isinstance(item, HirNode):
-                        self._clear_inferred(item)
-                    elif isinstance(item, tuple):
-                        for part in item:
-                            if isinstance(part, HirNode):
-                                self._clear_inferred(part)
-                            elif isinstance(part, list):
-                                for nested in part:
-                                    if isinstance(nested, HirNode):
-                                        self._clear_inferred(nested)
-    HirIf,
-    HirUnaryOp,
+        for current in walk_hir([node]):
+            if isinstance(current, HirExpression):
+                current.resolved_type = None
+            if isinstance(current, HirNameRef):
+                current.resolved_def = None
