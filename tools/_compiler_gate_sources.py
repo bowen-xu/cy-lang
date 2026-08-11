@@ -22,7 +22,7 @@ def read_gate_source(root: Path, relative_path: str) -> str:
         "cyc/codegen/container_list.py": "list_container_*.py",
         "cyc/mir/variants.py": "_variant_lowering_*.py",
         "cyc/codegen/container_cleanup.py": "container_cleanup_*.py",
-        "cyc/codegen/variant.py": "_variant_codegen_*.py",
+        "cyc/codegen/variant.py": "variant_codegen_*.py",
         "cyc/codegen/container_utils.py": "container_runtime_*.py",
         "cyc/mir/expressions.py": "_expression_lowering_*.py",
         "cyc/codegen/types.py": "llvm_type_*.py",
@@ -61,6 +61,13 @@ def read_gate_source(root: Path, relative_path: str) -> str:
             for path in fragments
             if path.name
             not in {"list_container_contracts.py", "list_container_host.py"}
+        )
+    if relative_path == "cyc/codegen/variant.py":
+        fragments = tuple(
+            path
+            for path in fragments
+            if path.name
+            not in {"variant_codegen_contracts.py", "variant_codegen_host.py"}
         )
     return "\n".join(
         path.read_text(encoding="utf-8") for path in (source_path, *fragments)
