@@ -232,3 +232,25 @@ conda run --no-capture-output -n cylang python tools/audit_cy_lljit_backend.py
 6. 全部手写 Python 生产代码通过项目 Python 规范、Ruff 与 Pyright 审计。
 7. 完整 unit/integration、ABI、lifecycle、exception、optimization 和 LLJIT gate 通过。
 8. 当前工作区用户修改保持独立，Goal 提交列表可逐项 review。
+
+## 10. 执行记录
+
+### 2026-08-11：M0 与首批纵向切片
+
+| 提交 | 切片 | 稳定边界 |
+| --- | --- | --- |
+| `5521b2f6` | native IR provider | provider fragment 单向依赖显式 core contract |
+| `f706e892` | exception | HIR exception model 与 MIR lowering 解耦 |
+| `3336553e` | dependency gate | 精确冻结阶段反向边与 residual SCC |
+| `567dcac1` | IR factory | factory capability 与 provider 实现解耦 |
+| `5811b2ef` | function specialization | specialization 字符串 marker 改为强类型 metadata |
+| `8fd393a5` | match/pattern MIR | pattern lowering facade 与四个职责 fragment 解环 |
+| `877f45a3` | LLVM type/layout | type emitter 通过强类型 capability 协作 |
+| `7f6eff97` | generic call HIR | generic inference 七个职责单元解环，动态 HIR 字段显式化 |
+| `bc4c299a` | assignment MIR | assignment lowering 解环，class assignment/cleanup state 显式化 |
+| `6e68337a` | Python standard gate | 精确冻结手写编译器 Python 历史债务 |
+
+当前机器基线：424 个审计模块、1,173 条 import 边、阶段反向依赖为 0，
+residual SCC 为 25 个。Python 规范门禁记录 8,163 条历史问题；该基线只允许删除，
+不允许新增或扩大。全部问题归零仍是 M7 完成条件，不会把“未增加历史债务”视为
+“已符合规范”。
