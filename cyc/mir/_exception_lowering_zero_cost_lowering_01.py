@@ -14,6 +14,8 @@ from cyc.mir.exceptions import (
     MirRethrowTerminator,
     Opcode,
 )
+from cyc.mir.lower_contract import FinallyFrame
+
 
 class _ExceptionLoweringZeroCostLowering01:
     """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
@@ -69,7 +71,7 @@ class _ExceptionLoweringZeroCostLowering01:
         initial_cleanup_vars = list(self._cleanup_vars)
         outgoing_cleanup_vars = initial_cleanup_vars
 
-        frame = {"body": stmt.finally_body}
+        frame = FinallyFrame(body=stmt.finally_body)
         self._finally_stack.append(frame)
         with self._zero_cost_eh_region(region):
             self._enter_scope()
@@ -144,7 +146,7 @@ class _ExceptionLoweringZeroCostLowering01:
         self._current_block = after_block
 
     def _lower_zero_cost_finally_control_flow_cleanup(self, stmt: HirTry) -> None:
-        frame = {"body": stmt.finally_body}
+        frame = FinallyFrame(body=stmt.finally_body)
         self._finally_stack.append(frame)
         self._enter_scope()
         try:
