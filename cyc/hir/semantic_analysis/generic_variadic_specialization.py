@@ -3,36 +3,28 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, TypeVar
+from typing import override
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
 from cyc.hir.expression_nodes import (
     HirCall,
     HirExpression,
-    HirLiteral,
     HirNameRef,
-    HirSubscript,
 )
 from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.statement_nodes import HirStatement, HirVarDecl
+from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
+from cyc.hir.statement_nodes import HirVarDecl
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
-from cyc.hir.type_nodes import HirDictType, HirPrimitiveType, PrimitiveKind
-
-if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import (
-        GenericCallInferenceContext,
-    )
+from cyc.hir.type_nodes import HirDictType, HirPrimitiveType, HirType, PrimitiveKind
 
 __all__: list[str] = ["VariadicSpecializationMixin"]
 
-_TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 
-
-class VariadicSpecializationMixin:
+class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
     """封装 variadic_rewrite 阶段的特化与替换规则。"""
 
     def _function_has_varargs(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         *,
         skip_self: bool = False,
@@ -45,7 +37,7 @@ class VariadicSpecializationMixin:
         return any(param.is_args for param in params)
 
     def _function_has_kwargs(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         *,
         skip_self: bool = False,
@@ -58,7 +50,7 @@ class VariadicSpecializationMixin:
         return any(param.is_kwargs for param in params)
 
     def _monomorphize_varargs(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression] | None = None,
@@ -67,12 +59,17 @@ class VariadicSpecializationMixin:
         owner_class: HirClass | None = None,
         call_expr: HirCall | None = None,
     ) -> HirFunction | None:
+        _ = call_expr
         kwargs = kwargs if kwargs is not None else {}
-        param_offset = 1 if skip_self and func.params and func.params[0].name == "self" else 0
+        param_offset = (
+            1 if skip_self and func.params and func.params[0].name == "self" else 0
+        )
         vararg_index = next(
             (
                 i
-                for i, param in enumerate(func.params[param_offset:], start=param_offset)
+                for i, param in enumerate(
+                    func.params[param_offset:], start=param_offset
+                )
                 if param.is_args
             ),
             None,
@@ -86,7 +83,9 @@ class VariadicSpecializationMixin:
         call_vararg_start = max(0, vararg_index - param_offset)
         fixed_prefix = func.params[:vararg_index]
         vararg_template = func.params[vararg_index]
-        post_params = [param for param in func.params[vararg_index + 1 :] if not param.is_kwargs]
+        post_params = [
+            param for param in func.params[vararg_index + 1 :] if not param.is_kwargs
+        ]
         vararg_args = list(args[call_vararg_start:])
         post_defaults = {
             param.name: self._clone_vararg_replacement(param.default)
@@ -98,14 +97,16 @@ class VariadicSpecializationMixin:
         for name, value in kwargs.items():
             if name in post_defaults:
                 post_defaults[name] = self._clone_vararg_replacement(value)
-                remaining_kwargs.pop(name, None)
+                _ = remaining_kwargs.pop(name, None)
                 consumed_post_kwargs.append(name)
             elif any(param.name == name for param in fixed_prefix[param_offset:]):
-                remaining_kwargs.pop(name, None)
+                _ = remaining_kwargs.pop(name, None)
             elif kwarg_template is None:
-                raise self._type_error_cls(f"Unknown keyword argument {name} for {func.name}")
+                raise self._type_error_cls(
+                    f"Unknown keyword argument {name} for {func.name}"
+                )
 
-        arg_types = []
+        arg_types: list[HirType] = []
         for arg in vararg_args:
             arg_type = arg.resolved_type
             if arg_type is None:
@@ -121,7 +122,9 @@ class VariadicSpecializationMixin:
             f"__kw_{kw_key}" if kw_key else ""
         )
 
-        existing = next((item for item in self._mono_instances if item.name == key), None)
+        existing = next(
+            (item for item in self._mono_instances if item.name == key), None
+        )
         if existing is not None:
             return existing
         if owner_class is not None:
@@ -138,7 +141,8 @@ class VariadicSpecializationMixin:
 
         generated_params = [
             HirParam(
-                name=f"_{vararg_template.name}_{index}", type_annotation=copy.deepcopy(arg_type)
+                name=f"_{vararg_template.name}_{index}",
+                type_annotation=copy.deepcopy(arg_type),
             )
             for index, arg_type in enumerate(arg_types)
         ]
@@ -161,18 +165,26 @@ class VariadicSpecializationMixin:
         )
         self._clear_inferred_function(instance)
         instance.body = self._rewrite_varargs_body(
-            instance.body, vararg_template.name, generated_params, post_defaults, func.name
+            instance.body,
+            vararg_template.name,
+            generated_params,
+            post_defaults,
+            func.name,
         )
         for name in consumed_post_kwargs:
-            kwargs.pop(name, None)
+            _ = kwargs.pop(name, None)
         if kwarg_template is not None:
             kw_replacements, kw_params = self._kwargs_replacements(
                 func, kwarg_template, remaining_kwargs
             )
-            self._rewrite_call_kwargs_for_generated_params(kwargs, kwarg_template.name, kw_params)
+            self._rewrite_call_kwargs_for_generated_params(
+                kwargs, kwarg_template.name, kw_params
+            )
             instance.params.extend(kw_params)
             instance.body = [
-                self._substitute_kwargs_access(stmt, kwarg_template.name, kw_replacements)
+                self._substitute_kwargs_access(
+                    stmt, kwarg_template.name, kw_replacements
+                )
                 for stmt in instance.body
             ]
         instance.scope = None
@@ -188,7 +200,7 @@ class VariadicSpecializationMixin:
         return instance
 
     def _monomorphize_kwargs(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression] | None = None,
@@ -197,8 +209,11 @@ class VariadicSpecializationMixin:
         owner_class: HirClass | None = None,
         call_expr: HirCall | None = None,
     ) -> HirFunction | None:
+        _ = args
         kwargs = kwargs if kwargs is not None else {}
-        param_offset = 1 if skip_self and func.params and func.params[0].name == "self" else 0
+        param_offset = (
+            1 if skip_self and func.params and func.params[0].name == "self" else 0
+        )
         kwarg_template = next(
             (param for param in func.params[param_offset:] if param.is_kwargs), None
         )
@@ -208,15 +223,24 @@ class VariadicSpecializationMixin:
             return None
         fixed_params = [param for param in func.params if not param.is_kwargs]
         known_names = {param.name for param in fixed_params[param_offset:]}
-        catchall_kwargs = {name: value for name, value in kwargs.items() if name not in known_names}
-        runtime_sources = [] if call_expr is None else list(call_expr.runtime_kwarg_sources)
+        catchall_kwargs = {
+            name: value for name, value in kwargs.items() if name not in known_names
+        }
+        runtime_sources = (
+            [] if call_expr is None else list(call_expr.runtime_kwarg_sources)
+        )
         kw_key_parts = [
-            f"{name}_{self._expr_key(value)}" for name, value in sorted(catchall_kwargs.items())
+            f"{name}_{self._expr_key(value)}"
+            for name, value in sorted(catchall_kwargs.items())
         ]
-        kw_key_parts.extend(f"rt_{self._expr_key(source)}" for source in runtime_sources)
+        kw_key_parts.extend(
+            f"rt_{self._expr_key(source)}" for source in runtime_sources
+        )
         kw_key = "_".join(kw_key_parts) or "empty"
         key = f"{func.name}__kw_{kw_key}"
-        existing = next((item for item in self._mono_instances if item.name == key), None)
+        existing = next(
+            (item for item in self._mono_instances if item.name == key), None
+        )
         if existing is not None:
             return existing
         if owner_class is not None:
@@ -243,7 +267,9 @@ class VariadicSpecializationMixin:
         kw_replacements, kw_params = self._kwargs_replacements(
             func, kwarg_template, catchall_kwargs
         )
-        self._rewrite_call_kwargs_for_generated_params(kwargs, kwarg_template.name, kw_params)
+        self._rewrite_call_kwargs_for_generated_params(
+            kwargs, kwarg_template.name, kw_params
+        )
         runtime_param = self._runtime_kwargs_param(kwarg_template, runtime_sources)
         if runtime_param is not None:
             kw_params.append(runtime_param)
@@ -255,7 +281,10 @@ class VariadicSpecializationMixin:
         runtime_replacement = self._runtime_kwargs_replacement(runtime_param)
         instance.body = [
             self._substitute_kwargs_access(
-                copy.deepcopy(stmt), kwarg_template.name, kw_replacements, runtime_replacement
+                copy.deepcopy(stmt),
+                kwarg_template.name,
+                kw_replacements,
+                runtime_replacement,
             )
             for stmt in instance.body
         ]
@@ -271,14 +300,17 @@ class VariadicSpecializationMixin:
             self._mono_instances.append(instance)
         return instance
 
+    @override
     def _kwargs_replacements(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         kwarg_template: HirParam,
         kwargs: dict[str, HirExpression],
     ) -> tuple[dict[str, HirExpression], list[HirParam]]:
         if kwarg_template.type_annotation is None:
-            raise self._type_error_cls(f"**{kwarg_template.name} requires a value type annotation")
+            raise self._type_error_cls(
+                f"**{kwarg_template.name} requires a value type annotation"
+            )
         value_type = self._resolve_type(kwarg_template.type_annotation)
         replacements: dict[str, HirExpression] = {}
         generated_params: list[HirParam] = []
@@ -299,8 +331,9 @@ class VariadicSpecializationMixin:
             replacements[name] = replacement
         return replacements, generated_params
 
+    @override
     def _runtime_kwargs_param(
-        self: GenericCallInferenceContext,
+        self,
         kwarg_template: HirParam,
         runtime_sources: list[HirExpression],
     ) -> HirParam | None:
@@ -310,19 +343,27 @@ class VariadicSpecializationMixin:
             raise self._type_error_cls(
                 "runtime **dict unpacking into **kwargs currently supports one runtime dict source"
             )
-        value_type = self._resolve_type(kwarg_template.type_annotation)
+        value_annotation = kwarg_template.type_annotation
+        if value_annotation is None:
+            raise self._type_error_cls(
+                "runtime **kwargs parameter requires a value type"
+            )
+        value_type = self._resolve_type(value_annotation)
         dict_type = HirDictType(
             key=HirPrimitiveType(kind=PrimitiveKind.STR),
             value=copy.deepcopy(value_type),
         )
-        param = HirParam(name=f"_{kwarg_template.name}_runtime_dict", type_annotation=dict_type)
+        param = HirParam(
+            name=f"_{kwarg_template.name}_runtime_dict", type_annotation=dict_type
+        )
         decl = HirVarDecl(name=param.name, type_annotation=param.type_annotation)
         decl.resolved_type = param.type_annotation
         param.declaration = decl
         return param
 
+    @override
     def _runtime_kwargs_replacement(
-        self: GenericCallInferenceContext,
+        self,
         param: HirParam | None,
     ) -> HirNameRef | None:
         if param is None:
@@ -331,8 +372,9 @@ class VariadicSpecializationMixin:
         replacement.resolved_type = param.type_annotation
         return replacement
 
+    @override
     def _rewrite_call_kwargs_for_generated_params(
-        self: GenericCallInferenceContext,
+        self,
         kwargs: dict[str, HirExpression],
         kwargs_name: str,
         generated_params: list[HirParam],
@@ -345,43 +387,11 @@ class VariadicSpecializationMixin:
             if original_name in kwargs:
                 kwargs[param.name] = kwargs.pop(original_name)
 
+    @override
     def _rewrite_call_runtime_kwargs_for_generated_param(
-        self: GenericCallInferenceContext,
+        self,
         kwargs: dict[str, HirExpression],
         runtime_source: HirExpression,
         generated_param: HirParam,
     ) -> None:
         kwargs[generated_param.name] = runtime_source
-
-    def _substitute_kwargs_access(
-        self: GenericCallInferenceContext,
-        node: _TransformNodeT,
-        kwargs_name: str,
-        replacements: dict[str, HirExpression],
-        runtime_replacement: HirExpression | None = None,
-    ) -> _TransformNodeT:
-        if (
-            isinstance(node, HirSubscript)
-            and isinstance(node.obj, HirNameRef)
-            and node.obj.name == kwargs_name
-        ):
-            key = node.index
-            if not isinstance(key, HirLiteral) or key.kind != "str":
-                raise self._type_error_cls(
-                    f"**{kwargs_name} currently supports only string literal key access"
-                )
-            replacement = replacements.get(key.value)
-            if replacement is None and runtime_replacement is not None:
-                replacement = HirSubscript(
-                    obj=copy.deepcopy(runtime_replacement),
-                    index=copy.deepcopy(key),
-                )
-                replacement.scope = node.scope
-            if replacement is None:
-                raise self._type_error_cls(
-                    f"Missing keyword argument {key.value} for **{kwargs_name}"
-                )
-            return copy.deepcopy(replacement)
-        return self._substitute_kwargs_access_children(
-            node, kwargs_name, replacements, runtime_replacement
-        )

@@ -17,8 +17,8 @@ from cyc.hir.semantic_analysis.generic_type_substitution import (
 from cyc.hir.semantic_analysis.generic_union_parameter_specialization import (
     UnionParameterSpecializationMixin,
 )
-from cyc.hir.semantic_analysis.generic_variadic_name_rewrite import (
-    VariadicNameRewriteMixin,
+from cyc.hir.semantic_analysis.generic_variadic_body_rewrite import (
+    VariadicBodyRewriteMixin,
 )
 from cyc.hir.semantic_analysis.generic_variadic_specialization import (
     VariadicSpecializationMixin,
@@ -31,7 +31,7 @@ class GenericCallInferenceMixin(
     ParameterSpecializationMixin,
     VariadicSpecializationMixin,
     KeywordArgumentRewriteMixin,
-    VariadicNameRewriteMixin,
+    VariadicBodyRewriteMixin,
     UnionParameterSpecializationMixin,
     GenericSubstitutionMixin,
     GenericTypeSubstitutionMixin,

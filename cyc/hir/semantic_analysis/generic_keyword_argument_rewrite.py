@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import Iterable
-from typing import TYPE_CHECKING, TypeVar, cast
+from typing import overload, override
 
-from cyc.hir.declaration_nodes import HirParam
 from cyc.hir.expression_nodes import (
     HirAttr,
     HirBinOp,
@@ -15,6 +13,7 @@ from cyc.hir.expression_nodes import (
     HirExpression,
     HirGenericClassConsExpr,
     HirGenericClassTypeObjectExpr,
+    HirKwStarArg,
     HirListLiteral,
     HirLiteral,
     HirNameRef,
@@ -24,6 +23,7 @@ from cyc.hir.expression_nodes import (
     HirTupleLiteral,
     HirUnaryOp,
 )
+from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.statement_nodes import (
     HirAssign,
     HirExprStmt,
@@ -38,29 +38,95 @@ from cyc.hir.statement_nodes import (
     HirVarDecl,
     HirWhile,
 )
-from cyc.hir.traversal import walk_hir
-from cyc.hir.type_nodes import HirNode
-
-if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import (
-        GenericCallInferenceContext,
-    )
 
 __all__: list[str] = ["KeywordArgumentRewriteMixin"]
 
-_TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 
-
-class KeywordArgumentRewriteMixin:
+class KeywordArgumentRewriteMixin(GenericCallInferenceMixinBase):
     """封装 variadic_rewrite 阶段的特化与替换规则。"""
 
-    def _substitute_kwargs_access_children(
-        self: GenericCallInferenceContext,
-        node: _TransformNodeT,
+    @overload
+    def _substitute_kwargs_access(
+        self,
+        node: HirExpression,
         kwargs_name: str,
         replacements: dict[str, HirExpression],
         runtime_replacement: HirExpression | None = None,
-    ) -> _TransformNodeT:
+    ) -> HirExpression: ...
+
+    @overload
+    def _substitute_kwargs_access(
+        self,
+        node: HirStatement,
+        kwargs_name: str,
+        replacements: dict[str, HirExpression],
+        runtime_replacement: HirExpression | None = None,
+    ) -> HirStatement: ...
+
+    @override
+    def _substitute_kwargs_access(
+        self,
+        node: HirExpression | HirStatement,
+        kwargs_name: str,
+        replacements: dict[str, HirExpression],
+        runtime_replacement: HirExpression | None = None,
+    ) -> HirExpression | HirStatement:
+        if (
+            isinstance(node, HirSubscript)
+            and isinstance(node.obj, HirNameRef)
+            and node.obj.name == kwargs_name
+        ):
+            key = node.index
+            if (
+                not isinstance(key, HirLiteral)
+                or key.kind != "str"
+                or not isinstance(key.value, str)
+            ):
+                raise self._type_error_cls(
+                    f"**{kwargs_name} currently supports only string literal key access"
+                )
+            replacement = replacements.get(key.value)
+            if replacement is None and runtime_replacement is not None:
+                replacement = HirSubscript(
+                    obj=copy.deepcopy(runtime_replacement),
+                    index=copy.deepcopy(key),
+                )
+                replacement.scope = node.scope
+            if replacement is None:
+                raise self._type_error_cls(
+                    f"Missing keyword argument {key.value} for **{kwargs_name}"
+                )
+            return copy.deepcopy(replacement)
+        return self._substitute_kwargs_access_children(
+            node, kwargs_name, replacements, runtime_replacement
+        )
+
+    @overload
+    def _substitute_kwargs_access_children(
+        self,
+        node: HirExpression,
+        kwargs_name: str,
+        replacements: dict[str, HirExpression],
+        runtime_replacement: HirExpression | None = None,
+    ) -> HirExpression: ...
+
+    @overload
+    def _substitute_kwargs_access_children(
+        self,
+        node: HirStatement,
+        kwargs_name: str,
+        replacements: dict[str, HirExpression],
+        runtime_replacement: HirExpression | None = None,
+    ) -> HirStatement: ...
+
+    @override
+    def _substitute_kwargs_access_children(
+        self,
+        node: HirExpression | HirStatement,
+        kwargs_name: str,
+        replacements: dict[str, HirExpression],
+        runtime_replacement: HirExpression | None = None,
+    ) -> HirExpression | HirStatement:
         if isinstance(node, HirVarDecl):
             if node.initializer is not None:
                 node.initializer = self._substitute_kwargs_access(
@@ -97,7 +163,9 @@ class KeywordArgumentRewriteMixin:
                 node.callee, kwargs_name, replacements, runtime_replacement
             )
             node.args = [
-                self._substitute_kwargs_access(arg, kwargs_name, replacements, runtime_replacement)
+                self._substitute_kwargs_access(
+                    arg, kwargs_name, replacements, runtime_replacement
+                )
                 for arg in node.args
             ]
             node.kwargs = {
@@ -106,10 +174,18 @@ class KeywordArgumentRewriteMixin:
                 )
                 for name, arg in node.kwargs.items()
             }
-            node.kw_unpack_args = [
-                self._substitute_kwargs_access(arg, kwargs_name, replacements, runtime_replacement)
-                for arg in node.kw_unpack_args
-            ]
+            rewritten_unpack_args: list[HirKwStarArg] = []
+            for arg in node.kw_unpack_args:
+                rewritten_arg = self._substitute_kwargs_access(
+                    arg,
+                    kwargs_name,
+                    replacements,
+                    runtime_replacement,
+                )
+                if not isinstance(rewritten_arg, HirKwStarArg):
+                    raise TypeError("kwargs rewrite must preserve ** argument nodes")
+                rewritten_unpack_args.append(rewritten_arg)
+            node.kw_unpack_args = rewritten_unpack_args
             return node
         if isinstance(node, HirBinOp):
             node.left = self._substitute_kwargs_access(
@@ -173,8 +249,7 @@ class KeywordArgumentRewriteMixin:
             fallback = node.call_metadata.fallback
             if fallback is not None:
                 if (
-                    isinstance(fallback, HirCall)
-                    and isinstance(fallback.callee, HirSubscript)
+                    isinstance(fallback.callee, HirSubscript)
                     and isinstance(fallback.callee.obj, HirNameRef)
                     and fallback.callee.obj.name == kwargs_name
                     and (
@@ -202,10 +277,12 @@ class KeywordArgumentRewriteMixin:
             if node.subscript_fallback is not None:
                 fallback = node.subscript_fallback
                 if (
-                    isinstance(fallback, HirSubscript)
-                    and isinstance(fallback.obj, HirNameRef)
+                    isinstance(fallback.obj, HirNameRef)
                     and fallback.obj.name == kwargs_name
-                    and (not isinstance(fallback.index, HirLiteral) or fallback.index.kind != "str")
+                    and (
+                        not isinstance(fallback.index, HirLiteral)
+                        or fallback.index.kind != "str"
+                    )
                 ):
                     raise self._type_error_cls(
                         f"**{kwargs_name} currently supports only string literal key access"
@@ -224,7 +301,9 @@ class KeywordArgumentRewriteMixin:
                 node.cond, kwargs_name, replacements, runtime_replacement
             )
             node.then_body = [
-                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                self._substitute_kwargs_access(
+                    stmt, kwargs_name, replacements, runtime_replacement
+                )
                 for stmt in node.then_body
             ]
             node.elif_clauses = [
@@ -254,7 +333,9 @@ class KeywordArgumentRewriteMixin:
                 node.cond, kwargs_name, replacements, runtime_replacement
             )
             node.body = [
-                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                self._substitute_kwargs_access(
+                    stmt, kwargs_name, replacements, runtime_replacement
+                )
                 for stmt in node.body
             ]
             return node
@@ -263,7 +344,9 @@ class KeywordArgumentRewriteMixin:
                 node.iterable, kwargs_name, replacements, runtime_replacement
             )
             node.body = [
-                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                self._substitute_kwargs_access(
+                    stmt, kwargs_name, replacements, runtime_replacement
+                )
                 for stmt in node.body
             ]
             return node
@@ -278,7 +361,9 @@ class KeywordArgumentRewriteMixin:
             return node
         if isinstance(node, HirTry):
             node.body = [
-                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                self._substitute_kwargs_access(
+                    stmt, kwargs_name, replacements, runtime_replacement
+                )
                 for stmt in node.body
             ]
             node.except_clauses = [
@@ -295,14 +380,17 @@ class KeywordArgumentRewriteMixin:
                 for exc_type, as_name, body in node.except_clauses
             ]
             node.finally_body = [
-                self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+                self._substitute_kwargs_access(
+                    stmt, kwargs_name, replacements, runtime_replacement
+                )
                 for stmt in node.finally_body
             ]
             return node
         return node
 
+    @override
     def _substitute_kwargs_match_case(
-        self: GenericCallInferenceContext,
+        self,
         case: HirMatchCase,
         kwargs_name: str,
         replacements: dict[str, HirExpression],
@@ -323,7 +411,9 @@ class KeywordArgumentRewriteMixin:
                 runtime_replacement,
             )
         case.body = [
-            self._substitute_kwargs_access(stmt, kwargs_name, replacements, runtime_replacement)
+            self._substitute_kwargs_access(
+                stmt, kwargs_name, replacements, runtime_replacement
+            )
             for stmt in case.body
         ]
         for element in case.pattern_elements:
@@ -334,89 +424,3 @@ class KeywordArgumentRewriteMixin:
             self._substitute_kwargs_match_case(
                 field, kwargs_name, replacements, runtime_replacement
             )
-
-    def _rewrite_varargs_body(
-        self: GenericCallInferenceContext,
-        body: list[HirStatement],
-        vararg_name: str,
-        generated_params: list[HirParam],
-        defaults: dict[str, HirExpression],
-        func_name: str,
-    ) -> list[HirStatement]:
-        rewritten: list[HirStatement] = []
-        for stmt in body:
-            if (
-                isinstance(stmt, HirFor)
-                and isinstance(stmt.iterable, HirNameRef)
-                and stmt.iterable.name == vararg_name
-            ):
-                for index, param in enumerate(generated_params):
-                    loop_body = [self._clone_vararg_template(inner) for inner in stmt.body]
-                    if func_name == "print":
-                        loop_body = self._without_print_sep(loop_body)
-                        if index > 0 and "sep" in defaults:
-                            rewritten.append(
-                                HirExprStmt(
-                                    expr=HirCall(
-                                        callee=HirNameRef(name="_print"),
-                                        args=[self._clone_vararg_replacement(defaults["sep"])],
-                                    )
-                                )
-                            )
-                    replacement = HirNameRef(name=param.name)
-                    replacement.resolved_type = param.type_annotation
-                    replacement.resolved_def = param.declaration
-                    for inner in loop_body:
-                        rewritten.append(
-                            self._substitute_vararg_names(
-                                inner, {stmt.targets[0]: replacement, **defaults}
-                            )
-                        )
-            else:
-                rewritten.append(
-                    self._substitute_vararg_names(self._clone_vararg_template(stmt), defaults)
-                )
-        return rewritten
-
-    def _without_print_sep(
-        self: GenericCallInferenceContext,
-        body: list[HirStatement],
-    ) -> list[HirStatement]:
-        result: list[HirStatement] = []
-        for stmt in body:
-            if isinstance(stmt, HirExprStmt) and isinstance(stmt.expr, HirCall):
-                call = stmt.expr
-                if (
-                    isinstance(call.callee, HirNameRef)
-                    and call.callee.name == "_print"
-                    and len(call.args) == 1
-                ):
-                    arg = call.args[0]
-                    if isinstance(arg, HirNameRef) and arg.name == "sep":
-                        continue
-            result.append(stmt)
-        return result
-
-    def _clone_vararg_replacement(
-        self: GenericCallInferenceContext,
-        expr: HirExpression,
-    ) -> HirExpression:
-        if isinstance(expr, HirNameRef):
-            cloned = HirNameRef(name=expr.name, resolved_def=expr.resolved_def)
-            cloned.resolved_type = copy.deepcopy(expr.resolved_type)
-            return cloned
-        return self._clone_vararg_template(expr)
-
-    def _clone_vararg_template(
-        self: GenericCallInferenceContext,
-        node: _TransformNodeT,
-    ) -> _TransformNodeT:
-        """复制变参模板，并保持名称绑定和作用域对象的身份。"""
-        memo: dict[int, object] = {}
-        nodes = cast(Iterable[HirNode], walk_hir([node]))
-        for item in nodes:
-            if isinstance(item, HirNameRef) and item.resolved_def is not None:
-                memo[id(item.resolved_def)] = item.resolved_def
-            if isinstance(item, HirExpression) and item.scope is not None:
-                memo[id(item.scope)] = item.scope
-        return copy.deepcopy(node, memo)

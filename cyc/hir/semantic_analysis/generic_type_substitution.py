@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING
+from typing import override
 
+from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.type_nodes import (
     HirArrayType,
     HirConstType,
@@ -20,24 +21,19 @@ from cyc.hir.type_nodes import (
     HirTypeObjectType,
     HirUnionType,
     HirUnresolvedType,
-    HirUrefType,
     HirVariantType,
     HirVrefType,
 )
 
-if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import (
-        GenericCallInferenceContext,
-    )
-
 __all__: list[str] = ["GenericTypeSubstitutionMixin"]
 
 
-class GenericTypeSubstitutionMixin:
+class GenericTypeSubstitutionMixin(GenericCallInferenceMixinBase):
     """封装 generic_substitution 阶段的特化与替换规则。"""
 
+    @override
     def _substitute_type_args(
-        self: GenericCallInferenceContext,
+        self,
         typ: HirType,
         type_args: dict[str, HirType],
     ) -> HirType:
@@ -46,7 +42,8 @@ class GenericTypeSubstitutionMixin:
             return copy.deepcopy(type_args[typ.name])
         if isinstance(typ, HirGenericClassType):
             typ.type_args = [
-                self._substitute_type_args(type_arg, type_args) for type_arg in typ.type_args
+                self._substitute_type_args(type_arg, type_args)
+                for type_arg in typ.type_args
             ]
             return typ
         if isinstance(
@@ -54,7 +51,6 @@ class GenericTypeSubstitutionMixin:
             (
                 HirRefType,
                 HirCrefType,
-                HirUrefType,
                 HirVrefType,
                 HirConstType,
                 HirListType,
@@ -70,7 +66,8 @@ class GenericTypeSubstitutionMixin:
             return typ
         if isinstance(typ, HirTupleType):
             typ.elements = [
-                self._substitute_type_args(element, type_args) for element in typ.elements
+                self._substitute_type_args(element, type_args)
+                for element in typ.elements
             ]
             return typ
         if isinstance(typ, HirArrayType):
@@ -80,6 +77,8 @@ class GenericTypeSubstitutionMixin:
             typ.inner = self._substitute_type_args(typ.inner, type_args)
             return typ
         if isinstance(typ, (HirVariantType, HirUnionType)):
-            typ.members = [self._substitute_type_args(member, type_args) for member in typ.members]
+            typ.members = [
+                self._substitute_type_args(member, type_args) for member in typ.members
+            ]
             return typ
         return typ

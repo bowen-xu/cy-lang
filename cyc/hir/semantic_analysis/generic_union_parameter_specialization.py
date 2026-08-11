@@ -3,137 +3,38 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction
-from cyc.hir.expression_nodes import (
-    HirArrayConsExpr,
-    HirAttr,
-    HirBinOp,
-    HirCall,
-    HirCrefExpr,
-    HirCrefLoadExpr,
-    HirDictLiteral,
-    HirExpression,
-    HirKwStarArg,
-    HirListLiteral,
-    HirNameRef,
-    HirNewExpr,
-    HirRefExpr,
-    HirSetLiteral,
-    HirSlice,
-    HirStarArg,
-    HirSubscript,
-    HirTernary,
-    HirTupleLiteral,
-    HirUnaryOp,
-    HirUnsafeCastExpr,
-    HirVariantConsExpr,
-    HirVrefExpr,
-)
+from cyc.hir.expression_nodes import HirExpression
 from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.statement_nodes import HirVarDecl
+from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.type_nodes import HirType, HirUnionType
-
-if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import (
-        GenericCallInferenceContext,
-    )
 
 __all__: list[str] = ["UnionParameterSpecializationMixin"]
 
 
-class UnionParameterSpecializationMixin:
-    """封装 variadic_rewrite 阶段的特化与替换规则。"""
+class UnionParameterSpecializationMixin(GenericCallInferenceMixinBase):
+    """封装 union 参数识别与静态特化规则。"""
 
-    def _rebind_varargs_expr(
-        self: GenericCallInferenceContext,
-        expr: HirExpression,
-        env: dict[str, HirVarDecl],
-    ) -> None:
-        if isinstance(expr, HirNameRef):
-            target = env.get(expr.name)
-            if target is not None:
-                expr.resolved_def = target
-                expr.resolved_type = target.resolved_type
-            return
-        if isinstance(expr, HirCall):
-            self._rebind_varargs_expr(expr.callee, env)
-            for arg in expr.args:
-                self._rebind_varargs_expr(arg, env)
-            for arg in expr.kwargs.values():
-                self._rebind_varargs_expr(arg, env)
-            for arg in expr.kw_unpack_args:
-                self._rebind_varargs_expr(arg, env)
-            return
-        if isinstance(expr, HirStarArg):
-            self._rebind_varargs_expr(expr.value, env)
-            return
-        if isinstance(expr, HirKwStarArg):
-            self._rebind_varargs_expr(expr.value, env)
-            return
-        if isinstance(expr, HirBinOp):
-            self._rebind_varargs_expr(expr.left, env)
-            self._rebind_varargs_expr(expr.right, env)
-            return
-        if isinstance(expr, HirUnaryOp):
-            self._rebind_varargs_expr(expr.operand, env)
-            return
-        if isinstance(expr, HirTernary):
-            self._rebind_varargs_expr(expr.cond, env)
-            self._rebind_varargs_expr(expr.true_val, env)
-            self._rebind_varargs_expr(expr.false_val, env)
-            return
-        if isinstance(expr, HirAttr):
-            self._rebind_varargs_expr(expr.obj, env)
-            return
-        if isinstance(expr, HirSubscript):
-            self._rebind_varargs_expr(expr.obj, env)
-            self._rebind_varargs_expr(expr.index, env)
-            return
-        if isinstance(expr, HirSlice):
-            for part in (expr.start, expr.stop, expr.step):
-                if part is not None:
-                    self._rebind_varargs_expr(part, env)
-            return
-        if isinstance(expr, (HirRefExpr, HirCrefExpr)):
-            self._rebind_varargs_expr(expr.target, env)
-            return
-        if isinstance(expr, HirCrefLoadExpr):
-            self._rebind_varargs_expr(expr.source, env)
-            return
-        if isinstance(expr, HirVrefExpr):
-            self._rebind_varargs_expr(expr.target, env)
-            return
-        if isinstance(expr, HirUnsafeCastExpr):
-            self._rebind_varargs_expr(expr.value, env)
-            return
-        if isinstance(expr, HirNewExpr):
-            if expr.placement is not None:
-                self._rebind_varargs_expr(expr.placement, env)
-            for arg in expr.args:
-                self._rebind_varargs_expr(arg, env)
-            for arg in expr.kwargs.values():
-                self._rebind_varargs_expr(arg, env)
-            return
-        if isinstance(expr, HirArrayConsExpr):
-            for element in expr.elements:
-                self._rebind_varargs_expr(element, env)
-            return
-        if isinstance(expr, (HirListLiteral, HirTupleLiteral, HirSetLiteral)):
-            for element in expr.elements:
-                self._rebind_varargs_expr(element, env)
-            return
-        if isinstance(expr, HirDictLiteral):
-            for key, value in expr.entries:
-                self._rebind_varargs_expr(key, env)
-                self._rebind_varargs_expr(value, env)
-            return
-        if isinstance(expr, HirVariantConsExpr):
-            self._rebind_varargs_expr(expr.value, env)
+    def _function_has_union_params(
+        self,
+        func: HirFunction,
+        *,
+        skip_self: bool = False,
+    ) -> bool:
+        params = (
+            func.params[1:]
+            if skip_self and func.params and func.params[0].name == "self"
+            else func.params
+        )
+        return any(
+            isinstance(self._resolve_type(param.type_annotation), HirUnionType)
+            for param in params
+            if param.type_annotation is not None
+        )
 
     def _monomorphize_union_params(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression] | None = None,
@@ -147,7 +48,9 @@ class UnionParameterSpecializationMixin:
             if skip_self and func.params and func.params[0].name == "self"
             else func.params
         )
-        params = [param for param in params if not param.is_args and not param.is_kwargs]
+        params = [
+            param for param in params if not param.is_args and not param.is_kwargs
+        ]
         param_args: dict[str, HirExpression] = {}
         for index, arg in enumerate(args):
             if index >= len(params):
@@ -174,7 +77,9 @@ class UnionParameterSpecializationMixin:
                 )
             arg_type = arg.resolved_type
             if arg_type is None:
-                raise self._type_error_cls(f"Cannot infer type for union parameter {param.name}")
+                raise self._type_error_cls(
+                    f"Cannot infer type for union parameter {param.name}"
+                )
             concrete = self._resolve_type(arg_type)
             self._check_assignable(param_type, concrete)
             concrete_types[param.name] = concrete
@@ -182,10 +87,13 @@ class UnionParameterSpecializationMixin:
             return None
 
         type_key = "_".join(
-            f"{name}_{self._type_key(typ)}" for name, typ in sorted(concrete_types.items())
+            f"{name}_{self._type_key(typ)}"
+            for name, typ in sorted(concrete_types.items())
         )
         key = f"{func.name}__union_{type_key}"
-        existing = next((item for item in self._mono_instances if item.name == key), None)
+        existing = next(
+            (item for item in self._mono_instances if item.name == key), None
+        )
         if existing is not None:
             return existing
         if owner_class is not None:

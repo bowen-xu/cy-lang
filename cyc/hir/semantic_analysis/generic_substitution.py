@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, TypeVar
+from typing import TypeVar, override
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction, HirTypeAlias
 from cyc.hir.expression_nodes import (
@@ -32,6 +32,7 @@ from cyc.hir.expression_nodes import (
     HirVrefExpr,
 )
 from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.statement_nodes import (
     HirAssign,
     HirExprStmt,
@@ -56,24 +57,23 @@ from cyc.hir.type_nodes import (
     HirType,
     HirTypeObjectType,
     HirUnresolvedType,
+    HirVariantType,
     HirVrefType,
 )
-
-if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.generic_call_contract import (
-        GenericCallInferenceContext,
-    )
 
 __all__: list[str] = ["GenericSubstitutionMixin"]
 
 _TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 
 
-class GenericSubstitutionMixin:
+class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
     """封装 generic_substitution 阶段的特化与替换规则。"""
 
+    _current_class: HirClass | None
+
+    @override
     def _clear_inferred_function(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
     ) -> None:
         for param in func.params:
@@ -82,21 +82,22 @@ class GenericSubstitutionMixin:
         self._clear_inference_state(func.body)
 
     def _infer_function_with_owner_class(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         owner_class: HirClass | None = None,
     ) -> None:
         if owner_class is None:
             self._infer_function(func)
             return
-        prev_class = self._current_class
+        prev_class: HirClass | None = self._current_class
         self._current_class = owner_class
         try:
             self._infer_function(func)
         finally:
             self._current_class = prev_class
 
-    def _type_key(self: GenericCallInferenceContext, typ: HirType | None) -> str:
+    @override
+    def _type_key(self, typ: HirType | None) -> str:
         if typ is None:
             return "unknown"
         text = semantic_type_spelling(self._resolve_type(typ))
@@ -115,7 +116,7 @@ class GenericSubstitutionMixin:
         return text
 
     def _infer_generic_args(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         args: list[HirExpression],
         kwargs: dict[str, HirExpression] | None = None,
@@ -133,14 +134,18 @@ class GenericSubstitutionMixin:
             if skip_self and func.params and func.params[0].name == "self"
             else func.params
         )
-        params = [param for param in raw_params if not param.is_args and not param.is_kwargs]
+        params = [
+            param for param in raw_params if not param.is_args and not param.is_kwargs
+        ]
         for param, arg in zip(params, args):
             if param.type_annotation is None:
                 continue
             arg_type = arg.resolved_type
             if arg_type is None:
                 continue
-            self._bind_generic_arg_types(param.type_annotation, arg_type, generic_names, type_args)
+            self._bind_generic_arg_types(
+                param.type_annotation, arg_type, generic_names, type_args
+            )
         for param in params[len(args) :]:
             arg = kwargs.get(param.name)
             if arg is None:
@@ -150,11 +155,14 @@ class GenericSubstitutionMixin:
             arg_type = arg.resolved_type
             if arg_type is None:
                 continue
-            self._bind_generic_arg_types(param.type_annotation, arg_type, generic_names, type_args)
+            self._bind_generic_arg_types(
+                param.type_annotation, arg_type, generic_names, type_args
+            )
         return type_args if len(type_args) == len(func.generic_params) else None
 
+    @override
     def _bind_generic_arg_types(
-        self: GenericCallInferenceContext,
+        self,
         annotation: HirType,
         actual: HirType,
         generic_names: set[str],
@@ -162,7 +170,10 @@ class GenericSubstitutionMixin:
     ) -> None:
         annotation = self._resolve_type(annotation)
         actual = self._resolve_type(actual)
-        if isinstance(annotation, HirUnresolvedType) and annotation.name in generic_names:
+        if (
+            isinstance(annotation, HirUnresolvedType)
+            and annotation.name in generic_names
+        ):
             existing = type_args.get(annotation.name)
             if existing is not None:
                 self._check_assignable(existing, actual)
@@ -171,36 +182,52 @@ class GenericSubstitutionMixin:
                 type_args[annotation.name] = actual
             return
         if isinstance(annotation, HirListType) and isinstance(actual, HirListType):
-            self._bind_generic_arg_types(annotation.inner, actual.inner, generic_names, type_args)
+            self._bind_generic_arg_types(
+                annotation.inner, actual.inner, generic_names, type_args
+            )
             return
         if isinstance(annotation, HirSetType) and isinstance(actual, HirSetType):
-            self._bind_generic_arg_types(annotation.inner, actual.inner, generic_names, type_args)
+            self._bind_generic_arg_types(
+                annotation.inner, actual.inner, generic_names, type_args
+            )
             return
         if isinstance(annotation, HirDictType) and isinstance(actual, HirDictType):
-            self._bind_generic_arg_types(annotation.key, actual.key, generic_names, type_args)
-            self._bind_generic_arg_types(annotation.value, actual.value, generic_names, type_args)
+            self._bind_generic_arg_types(
+                annotation.key, actual.key, generic_names, type_args
+            )
+            self._bind_generic_arg_types(
+                annotation.value, actual.value, generic_names, type_args
+            )
             return
         if isinstance(annotation, HirTupleType) and isinstance(actual, HirTupleType):
             for ann_elem, actual_elem in zip(annotation.elements, actual.elements):
-                self._bind_generic_arg_types(ann_elem, actual_elem, generic_names, type_args)
+                self._bind_generic_arg_types(
+                    ann_elem, actual_elem, generic_names, type_args
+                )
             return
         if isinstance(annotation, HirArrayType) and isinstance(actual, HirArrayType):
-            self._bind_generic_arg_types(annotation.inner, actual.inner, generic_names, type_args)
+            self._bind_generic_arg_types(
+                annotation.inner, actual.inner, generic_names, type_args
+            )
             return
-        if isinstance(annotation, (HirRefType, HirCrefType, HirVrefType)) and isinstance(
-            actual, type(annotation)
-        ):
-            self._bind_generic_arg_types(annotation.inner, actual.inner, generic_names, type_args)
+        if isinstance(
+            annotation, (HirRefType, HirCrefType, HirVrefType)
+        ) and isinstance(actual, type(annotation)):
+            self._bind_generic_arg_types(
+                annotation.inner, actual.inner, generic_names, type_args
+            )
             return
 
     def _monomorphize(
-        self: GenericCallInferenceContext,
+        self,
         func: HirFunction,
         type_args: dict[str, HirType],
     ) -> HirFunction | None:
         """创建泛型函数的单态化副本。"""
         key = (
-            func.name + "_" + "_".join(str(value).replace(" ", "") for value in type_args.values())
+            func.name
+            + "_"
+            + "_".join(str(value).replace(" ", "") for value in type_args.values())
         )
         instance = copy.deepcopy(func)
         instance.name = key
@@ -213,12 +240,15 @@ class GenericSubstitutionMixin:
         )
         for param in instance.params:
             if param.type_annotation is not None:
-                param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
+                param.type_annotation = self._substitute_type_args(
+                    param.type_annotation, type_args
+                )
                 if param.declaration is not None:
                     param.declaration.type_annotation = param.type_annotation
                     param.declaration.resolved_type = param.type_annotation
         instance.body = [
-            self._substitute_type_object_exprs(stmt, type_args) for stmt in instance.body
+            self._substitute_type_object_exprs(stmt, type_args)
+            for stmt in instance.body
         ]
         instance.specialization.mark_instance(
             FunctionSpecializationKind.GENERIC,
@@ -227,13 +257,16 @@ class GenericSubstitutionMixin:
         self._clear_inferred_function(instance)
         return instance
 
+    @override
     def _substitute_type_object_exprs(
-        self: GenericCallInferenceContext,
+        self,
         node: _TransformNodeT,
         type_args: dict[str, HirType],
     ) -> _TransformNodeT:
-        if isinstance(node, HirExpression):
-            node.resolved_type = self._substitute_type_args(node.resolved_type, type_args)
+        if isinstance(node, HirExpression) and node.resolved_type is not None:
+            node.resolved_type = self._substitute_type_args(
+                node.resolved_type, type_args
+            )
         if isinstance(node, HirExpression) and node.declared_target_type is not None:
             node.declared_target_type = self._substitute_type_args(
                 node.declared_target_type,
@@ -247,14 +280,20 @@ class GenericSubstitutionMixin:
         if isinstance(node, HirNameRef) and node.name in type_args:
             node.generic_type_object_type = copy.deepcopy(type_args[node.name])
             node.resolved_def = None
-            node.resolved_type = HirTypeObjectType(inner=copy.deepcopy(type_args[node.name]))
+            node.resolved_type = HirTypeObjectType(
+                inner=copy.deepcopy(type_args[node.name])
+            )
             return node
         if isinstance(node, HirVarDecl):
             if node.type_annotation is not None:
-                node.type_annotation = self._substitute_type_args(node.type_annotation, type_args)
+                node.type_annotation = self._substitute_type_args(
+                    node.type_annotation, type_args
+                )
                 node.resolved_type = None
             if node.initializer is not None:
-                node.initializer = self._substitute_type_object_exprs(node.initializer, type_args)
+                node.initializer = self._substitute_type_object_exprs(
+                    node.initializer, type_args
+                )
             return node
         if isinstance(node, HirAssign):
             node.target = self._substitute_type_object_exprs(node.target, type_args)
@@ -269,14 +308,22 @@ class GenericSubstitutionMixin:
             return node
         if isinstance(node, HirCall):
             node.callee = self._substitute_type_object_exprs(node.callee, type_args)
-            node.args = [self._substitute_type_object_exprs(arg, type_args) for arg in node.args]
+            node.args = [
+                self._substitute_type_object_exprs(arg, type_args) for arg in node.args
+            ]
             node.kwargs = {
                 name: self._substitute_type_object_exprs(arg, type_args)
                 for name, arg in node.kwargs.items()
             }
-            node.kw_unpack_args = [
-                self._substitute_type_object_exprs(arg, type_args) for arg in node.kw_unpack_args
-            ]
+            rewritten_unpack_args: list[HirKwStarArg] = []
+            for arg in node.kw_unpack_args:
+                rewritten_arg = self._substitute_type_object_exprs(arg, type_args)
+                if not isinstance(rewritten_arg, HirKwStarArg):
+                    raise TypeError(
+                        "generic substitution must preserve ** argument nodes"
+                    )
+                rewritten_unpack_args.append(rewritten_arg)
+            node.kw_unpack_args = rewritten_unpack_args
             return node
         if isinstance(node, HirStarArg):
             node.value = self._substitute_type_object_exprs(node.value, type_args)
@@ -294,7 +341,9 @@ class GenericSubstitutionMixin:
         if isinstance(node, HirTernary):
             node.cond = self._substitute_type_object_exprs(node.cond, type_args)
             node.true_val = self._substitute_type_object_exprs(node.true_val, type_args)
-            node.false_val = self._substitute_type_object_exprs(node.false_val, type_args)
+            node.false_val = self._substitute_type_object_exprs(
+                node.false_val, type_args
+            )
             return node
         if isinstance(node, HirAttr):
             node.obj = self._substitute_type_object_exprs(node.obj, type_args)
@@ -328,39 +377,51 @@ class GenericSubstitutionMixin:
         if isinstance(node, HirNewExpr):
             node.target_type = self._substitute_type_args(node.target_type, type_args)
             if node.placement is not None:
-                node.placement = self._substitute_type_object_exprs(node.placement, type_args)
-            node.args = [self._substitute_type_object_exprs(arg, type_args) for arg in node.args]
+                node.placement = self._substitute_type_object_exprs(
+                    node.placement, type_args
+                )
+            node.args = [
+                self._substitute_type_object_exprs(arg, type_args) for arg in node.args
+            ]
             node.kwargs = {
                 name: self._substitute_type_object_exprs(arg, type_args)
                 for name, arg in node.kwargs.items()
             }
             node.kw_unpack_args = [
-                self._substitute_type_object_exprs(arg, type_args) for arg in node.kw_unpack_args
+                self._substitute_type_object_exprs(arg, type_args)
+                for arg in node.kw_unpack_args
             ]
             return node
         if isinstance(node, HirVariantConsExpr):
-            node.variant_type = self._substitute_type_args(node.variant_type, type_args)
+            variant_type = self._substitute_type_args(node.variant_type, type_args)
+            if not isinstance(variant_type, HirVariantType):
+                raise TypeError("generic substitution must preserve variant type nodes")
+            node.variant_type = variant_type
             node.value = self._substitute_type_object_exprs(node.value, type_args)
             return node
         if isinstance(node, HirArrayConsExpr):
             node.element_type = self._substitute_type_args(node.element_type, type_args)
             node.elements = [
-                self._substitute_type_object_exprs(element, type_args) for element in node.elements
+                self._substitute_type_object_exprs(element, type_args)
+                for element in node.elements
             ]
             return node
         if isinstance(node, HirListLiteral):
             node.elements = [
-                self._substitute_type_object_exprs(element, type_args) for element in node.elements
+                self._substitute_type_object_exprs(element, type_args)
+                for element in node.elements
             ]
             return node
         if isinstance(node, HirTupleLiteral):
             node.elements = [
-                self._substitute_type_object_exprs(element, type_args) for element in node.elements
+                self._substitute_type_object_exprs(element, type_args)
+                for element in node.elements
             ]
             return node
         if isinstance(node, HirSetLiteral):
             node.elements = [
-                self._substitute_type_object_exprs(element, type_args) for element in node.elements
+                self._substitute_type_object_exprs(element, type_args)
+                for element in node.elements
             ]
             return node
         if isinstance(node, HirDictLiteral):
@@ -375,27 +436,38 @@ class GenericSubstitutionMixin:
         if isinstance(node, HirIf):
             node.cond = self._substitute_type_object_exprs(node.cond, type_args)
             node.then_body = [
-                self._substitute_type_object_exprs(stmt, type_args) for stmt in node.then_body
+                self._substitute_type_object_exprs(stmt, type_args)
+                for stmt in node.then_body
             ]
             node.elif_clauses = [
                 (
                     self._substitute_type_object_exprs(cond, type_args),
-                    [self._substitute_type_object_exprs(stmt, type_args) for stmt in body],
+                    [
+                        self._substitute_type_object_exprs(stmt, type_args)
+                        for stmt in body
+                    ],
                 )
                 for cond, body in node.elif_clauses
             ]
             if node.else_body is not None:
                 node.else_body = [
-                    self._substitute_type_object_exprs(stmt, type_args) for stmt in node.else_body
+                    self._substitute_type_object_exprs(stmt, type_args)
+                    for stmt in node.else_body
                 ]
             return node
         if isinstance(node, HirWhile):
             node.cond = self._substitute_type_object_exprs(node.cond, type_args)
-            node.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in node.body]
+            node.body = [
+                self._substitute_type_object_exprs(stmt, type_args)
+                for stmt in node.body
+            ]
             return node
         if isinstance(node, HirFor):
             node.iterable = self._substitute_type_object_exprs(node.iterable, type_args)
-            node.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in node.body]
+            node.body = [
+                self._substitute_type_object_exprs(stmt, type_args)
+                for stmt in node.body
+            ]
             return node
         if isinstance(node, HirMatch):
             node.subject = self._substitute_type_object_exprs(node.subject, type_args)
@@ -404,16 +476,21 @@ class GenericSubstitutionMixin:
             return node
         return node
 
+    @override
     def _substitute_type_object_match_case(
-        self: GenericCallInferenceContext,
+        self,
         case: HirMatchCase,
         type_args: dict[str, HirType],
     ) -> None:
         if case.pattern_expr is not None:
-            case.pattern_expr = self._substitute_type_object_exprs(case.pattern_expr, type_args)
+            case.pattern_expr = self._substitute_type_object_exprs(
+                case.pattern_expr, type_args
+            )
         if case.guard is not None:
             case.guard = self._substitute_type_object_exprs(case.guard, type_args)
-        case.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in case.body]
+        case.body = [
+            self._substitute_type_object_exprs(stmt, type_args) for stmt in case.body
+        ]
         for element in case.pattern_elements:
             self._substitute_type_object_match_case(element, type_args)
         for field in case.pattern_fields:
