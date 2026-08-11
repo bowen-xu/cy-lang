@@ -1,28 +1,32 @@
-"""Exception lowering 的 unwind_analysis 职责分片 7。"""
+"""按语句类型分析 zero-cost 上下文中的异常传播。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
-from cyc.mir.exceptions import (
+from cyc.hir.nodes import (
     HirFor,
     HirFunction,
     HirIf,
     HirMatch,
     HirRaise,
+    HirStatement,
     HirTry,
     HirWhile,
 )
 from cyc.mir.exception_contract import TryCallableContext
+from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
+from cyc.mir.exception_unwind_host import ExceptionUnwindHost
 
-class _ExceptionLoweringUnwindAnalysis07:
-    """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
+__all__: list[str] = ["ExceptionStatementUnwindAnalysisMixin"]
+
+
+class ExceptionStatementUnwindAnalysisMixin:
+    """汇总单条语句及其控制流分支可能传播的异常集合。"""
 
     def _stmt_unwind_exception_names_in_zero_cost_context(
-        self,
-        stmt,
+        self: ExceptionUnwindHost,
+        stmt: HirStatement,
         current_func: HirFunction,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         clean_callable_names: set[str] | None = None,
         clean_callable_list_names: set[str] | None = None,
@@ -60,18 +64,34 @@ class _ExceptionLoweringUnwindAnalysis07:
         clean_callable_set_names = clean_context["clean_callable_set_names"]
         clean_callable_tuple_names = clean_context["clean_callable_tuple_names"]
         clean_callable_array_names = clean_context["clean_callable_array_names"]
-        clean_callable_list_iterator_names = clean_context["clean_callable_list_iterator_names"]
-        clean_callable_set_iterator_names = clean_context["clean_callable_set_iterator_names"]
-        clean_callable_tuple_iterator_names = clean_context["clean_callable_tuple_iterator_names"]
-        clean_callable_array_iterator_names = clean_context["clean_callable_array_iterator_names"]
-        clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
+        clean_callable_list_iterator_names = clean_context[
+            "clean_callable_list_iterator_names"
+        ]
+        clean_callable_set_iterator_names = clean_context[
+            "clean_callable_set_iterator_names"
+        ]
+        clean_callable_tuple_iterator_names = clean_context[
+            "clean_callable_tuple_iterator_names"
+        ]
+        clean_callable_array_iterator_names = clean_context[
+            "clean_callable_array_iterator_names"
+        ]
+        clean_callable_dict_view_iterator_names = clean_context[
+            "clean_callable_dict_view_iterator_names"
+        ]
         legacy_callable_boundary_names = (
             legacy_callable_boundary_names
             if legacy_callable_boundary_names is not None
             else set()
         )
-        record_view_reraise_names = set() if record_view_reraise_names is None else record_view_reraise_names
-        record_view_container_names = set() if record_view_container_names is None else record_view_container_names
+        record_view_reraise_names = (
+            set() if record_view_reraise_names is None else record_view_reraise_names
+        )
+        record_view_container_names = (
+            set()
+            if record_view_container_names is None
+            else record_view_container_names
+        )
         context = TryCallableContext(
             clean_callable_names=clean_callable_names,
             clean_callable_list_names=clean_callable_list_names,
@@ -88,7 +108,11 @@ class _ExceptionLoweringUnwindAnalysis07:
         )
         if isinstance(stmt, HirRaise):
             if stmt.expr is None:
-                return None if bare_raise_exception_names is None else set(bare_raise_exception_names)
+                return (
+                    None
+                    if bare_raise_exception_names is None
+                    else set(bare_raise_exception_names)
+                )
             if (
                 bare_raise_exception_names is not None
                 and self._stmt_is_exception_record_view_reraise(
@@ -157,11 +181,17 @@ class _ExceptionLoweringUnwindAnalysis07:
                 return None
             return {exact_name} | expr_names
         if isinstance(stmt, HirTry):
-            if self._try_finally_supports_zero_cost_normal_only(stmt, current_func=current_func, visiting=visiting):
+            if self._try_finally_supports_zero_cost_normal_only(
+                stmt, current_func=current_func, visiting=visiting
+            ):
                 return set()
-            if self._try_finally_supports_zero_cost_no_unwind_control_flow(stmt, current_func, visiting):
+            if self._try_finally_supports_zero_cost_no_unwind_control_flow(
+                stmt, current_func, visiting
+            ):
                 return set()
-            return self._try_unwind_exception_names_in_zero_cost_context(stmt, current_func, visiting)
+            return self._try_unwind_exception_names_in_zero_cost_context(
+                stmt, current_func, visiting
+            )
         if self._statement_dynamic_call_effect_summary(
             stmt,
             clean_callable_names=clean_callable_names,

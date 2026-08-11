@@ -22,21 +22,30 @@ _CONTRACT: Final[str] = "cyc.mir.exception_flow_contract"
 _HOST: Final[str] = "cyc.mir.exception_unwind_host"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_unwind_target_analysis",
+    "cyc.mir.exception_try_except_unwind_analysis",
+    "cyc.mir.exception_unwind_traversal",
+    "cyc.mir.exception_nested_try_unwind_analysis",
+    "cyc.mir.exception_body_unwind_analysis",
+    "cyc.mir.exception_statement_unwind_analysis",
+    "cyc.mir.exception_try_finally_unwind_analysis",
     "cyc.mir.exception_unwind_call_analysis",
     "cyc.mir.exception_unwind_callable_dispatch",
     "cyc.mir.exception_raise_unwind_analysis",
 )
 _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ExceptionUnwindTargetAnalysisMixin",
+    "ExceptionTryExceptUnwindAnalysisMixin",
+    "ExceptionUnwindTraversalMixin",
+    "ExceptionNestedTryUnwindAnalysisMixin",
+    "ExceptionBodyUnwindAnalysisMixin",
+    "ExceptionStatementUnwindAnalysisMixin",
+    "ExceptionTryFinallyUnwindAnalysisMixin",
     "ExceptionUnwindCallAnalysisMixin",
     "ExceptionUnwindCallableDispatchMixin",
     "ExceptionRaiseUnwindAnalysisMixin",
 )
 _REMOVED_FRAGMENTS: Final[tuple[str, ...]] = tuple(
-    f"_exception_lowering_unwind_analysis_{index:02d}.py" for index in (2, 9, 10, 11)
-)
-_RETAINED_FRAGMENTS: Final[tuple[str, ...]] = tuple(
-    f"_exception_lowering_unwind_analysis_{index:02d}.py" for index in range(3, 9)
+    f"_exception_lowering_unwind_analysis_{index:02d}.py" for index in range(2, 12)
 )
 
 
@@ -82,7 +91,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_public_unwind_responsibilities(self) -> None:
-        """facade 应直接组合四个公开 unwind 分析职责。"""
+        """facade 应直接组合全部公开 unwind 分析职责。"""
 
         imports = {
             (node.module, alias.name)
@@ -146,9 +155,9 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
     def test_concrete_call_always_scopes_callable_target_bindings(self) -> None:
         """无 callable 形参的具体调用也必须屏蔽外层静态绑定。"""
 
-        source = _module_path(
-            "cyc.mir.exception_unwind_callable_dispatch"
-        ).read_text(encoding="utf-8")
+        source = _module_path("cyc.mir.exception_unwind_callable_dispatch").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("with state.bind_clean_static_targets(bindings):", source)
         self.assertNotIn("if call is None or not has_callable_parameter:", source)
 
@@ -201,13 +210,12 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         }
         self.assertEqual({}, findings)
 
-    def test_only_requested_unwind_fragments_are_removed(self) -> None:
-        """仅删除 unwind02/09/10/11，并保留本切片之外的 03-08。"""
+    def test_all_unwind_analysis_fragments_are_removed(self) -> None:
+        """公开职责模块应完整替代 unwind02-11 私有编号 fragment。"""
 
         mir_root = _ROOT / "cyc" / "mir"
         remaining = {path.name for path in mir_root.iterdir()}
         self.assertTrue(set(_REMOVED_FRAGMENTS).isdisjoint(remaining))
-        self.assertTrue(set(_RETAINED_FRAGMENTS).issubset(remaining))
 
 
 if __name__ == "__main__":

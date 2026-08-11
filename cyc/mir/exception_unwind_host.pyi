@@ -1,14 +1,16 @@
 """声明 exception unwind 分析职责消费的 lowerer 能力。"""
 
 from collections.abc import Iterator, Sequence
-from typing import Protocol
+from typing import Protocol, Unpack, override
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirExpression,
+    HirFor,
     HirFunction,
+    HirMatchCase,
     HirRaise,
     HirStatement,
     HirSubscript,
@@ -18,10 +20,17 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
+from cyc.mir.exception_contract import (
+    CleanCallableAnalysisContext,
+    ZeroCostSupportContext,
+)
 from cyc.mir.exception_flow_contract import (
+    BodyUnwindAnalysisOptions,
+    CleanCallableAnalysisOptions,
     ExceptionClause,
     ExceptionUnwindAnalysisState,
 )
+from cyc.mir.ir import MirFunction
 from cyc.mir.variant_contract import (
     ConstructorTableArguments,
     TypeObjectConstructorCase,
@@ -33,6 +42,7 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
     """为静态检查提供 exception unwind 分析所需的宿主能力。"""
 
     _class_fields: dict[str, dict[str, int]]
+    _current_hir_func: HirFunction | None
 
     def _assignment_targets_with_resolved_setitem(
         self,
@@ -109,12 +119,14 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
         statement: HirTry,
         current_func: HirFunction | None = None,
         visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
+        **options: Unpack[CleanCallableAnalysisOptions],
     ) -> bool: ...
     def _try_finally_supports_zero_cost_loop_exit_cleanup(
         self,
         statement: HirTry,
         current_func: HirFunction | None = None,
         visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
+        **options: Unpack[CleanCallableAnalysisOptions],
     ) -> bool: ...
     def _walk_statements_skipping_supported_nested_try(
         self,
@@ -136,11 +148,13 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
         *,
         current_func: HirFunction | None = None,
         allow_clean_vref_dispatch: bool = False,
+        **options: Unpack[CleanCallableAnalysisOptions],
     ) -> ExceptionEffectSummary: ...
     def _stmt_calls_explicit_exception_abi_function(
         self,
         statement: HirStatement,
         current_func: HirFunction,
+        **options: Unpack[CleanCallableAnalysisOptions],
     ) -> bool: ...
     def _call_target_uses_unbridgeable_explicit_exception_abi(
         self,
@@ -414,3 +428,327 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
         self,
         statement: HirRaise,
     ) -> str | None: ...
+    def _normalized_clean_callable_context(
+        self,
+        current_function: HirFunction | None,
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> CleanCallableAnalysisContext: ...
+    def _clean_callable_context_before_try(
+        self,
+        target: HirTry,
+        current_function: HirFunction | None,
+    ) -> CleanCallableAnalysisContext: ...
+    def _clean_callable_targets_from_list_loop(
+        self,
+        statement: HirFor,
+        list_names: set[str] | None,
+        tuple_names: set[str] | None = None,
+        dict_names: set[str] | None = None,
+    ) -> set[str]: ...
+    def _clean_callable_list_targets_from_list_loop(
+        self,
+        statement: HirFor,
+        list_names: set[str] | None,
+        tuple_names: set[str] | None = None,
+        dict_names: set[str] | None = None,
+    ) -> set[str]: ...
+    def _clean_callable_dict_targets_from_list_loop(
+        self,
+        statement: HirFor,
+        list_names: set[str] | None,
+        tuple_names: set[str] | None = None,
+        dict_names: set[str] | None = None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_dict_view_loop(
+        self,
+        statement: HirFor,
+        dict_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_list_targets_from_dict_view_loop(
+        self,
+        statement: HirFor,
+        dict_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_dict_targets_from_dict_view_loop(
+        self,
+        statement: HirFor,
+        dict_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_tuple_targets_from_dict_items_loop(
+        self,
+        statement: HirFor,
+        dict_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_tuple_loop(
+        self,
+        statement: HirFor,
+        tuple_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_list_iterator_loop(
+        self,
+        statement: HirFor,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_set_iterator_loop(
+        self,
+        statement: HirFor,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_list_targets_from_list_iterator_loop(
+        self,
+        statement: HirFor,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_dict_targets_from_list_iterator_loop(
+        self,
+        statement: HirFor,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_tuple_iterator_loop(
+        self,
+        statement: HirFor,
+        tuple_names: set[str] | None,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_dict_view_iterator_loop(
+        self,
+        statement: HirFor,
+        dict_names: set[str] | None,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_list_targets_from_dict_view_iterator_loop(
+        self,
+        statement: HirFor,
+        dict_names: set[str] | None,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_dict_targets_from_dict_view_iterator_loop(
+        self,
+        statement: HirFor,
+        dict_names: set[str] | None,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_tuple_targets_from_dict_items_iterator_loop(
+        self,
+        statement: HirFor,
+        dict_names: set[str] | None,
+        iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _expr_is_legacy_callable_boundary_source(
+        self,
+        expression: HirExpression | None,
+    ) -> bool: ...
+    def _update_legacy_callable_boundary_context_from_stmt(
+        self,
+        statement: HirStatement,
+        legacy_callable_boundary_names: set[str],
+    ) -> None: ...
+    def _try_supports_zero_cost_fast_path(
+        self,
+        statement: HirTry,
+        current_func: HirFunction | None = None,
+        visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> bool: ...
+    def _raise_supports_zero_cost_fast_path(
+        self,
+        statement: HirRaise,
+        visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
+        current_func: HirFunction | None = None,
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> bool: ...
+    def _raise_expr_unwind_exception_names(
+        self,
+        statement: HirRaise,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        *,
+        current_func: HirFunction | None = None,
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> set[str] | None: ...
+    def _raise_is_caught_by_except_clauses(
+        self,
+        statement: HirRaise,
+        except_clauses: list[ExceptionClause],
+    ) -> bool: ...
+    def _local_var_decl_supports_zero_cost_fast_path(
+        self,
+        statement: HirVarDecl,
+        current_function: HirFunction | None,
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> bool: ...
+    def _var_decl_supports_zero_cost_fast_path(
+        self,
+        statement: HirVarDecl,
+        current_function: HirFunction | None,
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> bool: ...
+    def _update_clean_callable_context_from_stmt(
+        self,
+        statement: HirStatement,
+        clean_callable_names: set[str],
+        *,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+    ) -> None: ...
+    def _walk_try_body_statements_skipping_caught_nested_try(
+        self,
+        body: list[HirStatement],
+        except_clauses: list[ExceptionClause],
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+    ) -> Iterator[HirStatement]: ...
+    def _walk_try_body_statements_skipping_zero_cost_nested_try(
+        self,
+        body: list[HirStatement],
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> Iterator[HirStatement]: ...
+    def _nested_try_can_be_lowered_in_zero_cost_try_body(
+        self,
+        statement: HirTry,
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> bool: ...
+    def _nested_try_unwinds_are_caught_by_except_clauses(
+        self,
+        statement: HirTry,
+        except_clauses: list[ExceptionClause],
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+    ) -> bool: ...
+    def _nested_try_does_not_unwind_in_zero_cost_context(
+        self,
+        statement: HirTry,
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+    ) -> bool: ...
+    def _stmt_call_unwinds_are_caught_by_except_clauses(
+        self,
+        statement: HirStatement,
+        except_clauses: list[ExceptionClause],
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        *,
+        current_func: HirFunction | None = None,
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> bool: ...
+    def _stmt_call_unwind_exception_names(
+        self,
+        statement: HirStatement,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        *,
+        current_func: HirFunction | None = None,
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> set[str] | None: ...
+    def _except_clauses_have_catch_all(
+        self,
+        except_clauses: list[ExceptionClause],
+    ) -> bool: ...
+    @override
+    def _body_unwind_exception_names_in_zero_cost_context(
+        self,
+        body: list[HirStatement],
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        **options: Unpack[BodyUnwindAnalysisOptions],
+    ) -> set[str] | None: ...
+    def _stmt_unwind_exception_names_in_zero_cost_context(
+        self,
+        statement: HirStatement,
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        **options: Unpack[BodyUnwindAnalysisOptions],
+    ) -> set[str] | None: ...
+    @override
+    def _try_unwind_exception_names_in_zero_cost_context(
+        self,
+        statement: HirTry,
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> set[str] | None: ...
+    def _try_finally_unwind_exception_names_in_zero_cost_context(
+        self,
+        statement: HirTry,
+        current_function: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+        **options: Unpack[CleanCallableAnalysisOptions],
+    ) -> set[str] | None: ...
+    def _try_finally_supports_zero_cost_unwind_cleanup(
+        self,
+        statement: HirTry,
+        current_func: HirFunction | None = None,
+        visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
+    ) -> bool: ...
+    def _try_finally_supports_zero_cost_no_unwind_control_flow(
+        self,
+        statement: HirTry,
+        current_func: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+    ) -> bool: ...
+    @override
+    def _try_finally_supports_zero_cost_normal_only(
+        self,
+        statement: HirTry,
+        current_func: HirFunction | None = None,
+        visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
+    ) -> bool: ...
+    def _finally_body_always_exits(self, body: list[HirStatement]) -> bool: ...
+    def _zero_cost_payload_field_allowed_for_catch_binding(
+        self,
+        caught_name: str | None,
+        binding_name: str | None,
+        body: list[HirStatement],
+        thrown_names: set[str] | None,
+    ) -> bool: ...
+    def _except_binding_alias_pair(
+        self,
+        statement: HirStatement,
+    ) -> tuple[str | None, str | None]: ...
+    def _stmt_redefines_name(
+        self,
+        statement: HirStatement,
+        name: str,
+    ) -> bool: ...
+    def _expr_is_exception_record_container_aggregate_literal(
+        self,
+        expression: HirExpression,
+        record_names: set[str],
+    ) -> bool: ...
+    def _stmt_is_exception_record_view_reraise(
+        self,
+        statement: HirRaise,
+        record_names: set[str],
+        container_names: set[str],
+    ) -> bool: ...
+    def _is_user_exception_object_raise(self, statement: HirRaise) -> bool: ...
+    def _function_support_stmt_can_fallthrough(
+        self,
+        statement: HirStatement,
+    ) -> bool: ...
+    def _update_zero_cost_support_context_from_match_case(
+        self,
+        case: HirMatchCase,
+        context: ZeroCostSupportContext,
+    ) -> None: ...
+    def _update_zero_cost_support_context_from_for_targets(
+        self,
+        statement: HirFor,
+        context: ZeroCostSupportContext,
+    ) -> None: ...
+    def _zero_cost_try_body_effect_summary(
+        self,
+        statement: HirTry,
+        current_function: HirFunction | MirFunction | None,
+        visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
+        **options: Unpack[BodyUnwindAnalysisOptions],
+    ) -> ExceptionEffectSummary: ...

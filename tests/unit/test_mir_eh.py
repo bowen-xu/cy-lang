@@ -34,6 +34,7 @@ from cyc.hir.nodes import (
     HirReturn,
     HirSetLiteral,
     HirSetType,
+    HirStatement,
     HirSubscript,
     HirTry,
     HirTupleLiteral,
@@ -2592,12 +2593,15 @@ class MirEHModelTests(unittest.TestCase):
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
 
-            def _function_unwind_exception_names_in_zero_cost_context(
-                self, func, visiting
-            ):
-                if func is left_target:
+            def _body_unwind_exception_names_in_zero_cost_context(
+                self,
+                _body: list[HirStatement],
+                function: HirFunction,
+                _visiting: set[int],
+            ) -> set[str]:
+                if function is left_target:
                     return {"ValueError"}
-                if func is right_target:
+                if function is right_target:
                     return {"RuntimeError"}
                 return set()
 
@@ -2699,12 +2703,15 @@ class MirEHModelTests(unittest.TestCase):
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
 
-            def _function_unwind_exception_names_in_zero_cost_context(
-                self, func, visiting
-            ):
-                if func is left_target:
+            def _body_unwind_exception_names_in_zero_cost_context(
+                self,
+                _body: list[HirStatement],
+                function: HirFunction,
+                _visiting: set[int],
+            ) -> set[str]:
+                if function is left_target:
                     return {"ValueError"}
-                if func is right_target:
+                if function is right_target:
                     return {"RuntimeError"}
                 return set()
 

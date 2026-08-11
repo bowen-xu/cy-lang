@@ -1,28 +1,33 @@
-"""Exception lowering 的 unwind_analysis 职责分片 6。"""
+"""沿函数体语句序列累计 zero-cost unwind 异常集合。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
 from cyc.hir.exception_effects import ExceptionEffectSummary
-from cyc.mir.exceptions import (
+from cyc.hir.nodes import (
     HirAssign,
     HirFor,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirNameRef,
+    HirStatement,
     HirTry,
     HirVarDecl,
 )
+from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
+from cyc.mir.exception_unwind_host import ExceptionUnwindHost
+from cyc.mir.ir import MirFunction
 
-class _ExceptionLoweringUnwindAnalysis06:
-    """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
+__all__: list[str] = ["ExceptionBodyUnwindAnalysisMixin"]
+
+
+class ExceptionBodyUnwindAnalysisMixin:
+    """维护 body 内 clean callable 证明并累计可能传播的异常。"""
 
     def _body_unwind_exception_names_in_zero_cost_context(
-        self,
-        body,
+        self: ExceptionUnwindHost,
+        body: list[HirStatement],
         current_func: HirFunction,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         clean_callable_names: set[str] | None = None,
         clean_callable_list_names: set[str] | None = None,
         clean_callable_dict_names: set[str] | None = None,
@@ -60,14 +65,36 @@ class _ExceptionLoweringUnwindAnalysis06:
         clean_callable_set_names = clean_context["clean_callable_set_names"]
         clean_callable_tuple_names = clean_context["clean_callable_tuple_names"]
         clean_callable_array_names = clean_context["clean_callable_array_names"]
-        clean_callable_list_iterator_names = clean_context["clean_callable_list_iterator_names"]
-        clean_callable_set_iterator_names = clean_context["clean_callable_set_iterator_names"]
-        clean_callable_tuple_iterator_names = clean_context["clean_callable_tuple_iterator_names"]
-        clean_callable_array_iterator_names = clean_context["clean_callable_array_iterator_names"]
-        clean_callable_dict_view_iterator_names = clean_context["clean_callable_dict_view_iterator_names"]
-        legacy_callable_boundary_names = set(set() if legacy_callable_boundary_names is None else legacy_callable_boundary_names)
-        record_view_reraise_names = set() if record_view_reraise_names is None else set(record_view_reraise_names)
-        record_view_container_names = set() if record_view_container_names is None else set(record_view_container_names)
+        clean_callable_list_iterator_names = clean_context[
+            "clean_callable_list_iterator_names"
+        ]
+        clean_callable_set_iterator_names = clean_context[
+            "clean_callable_set_iterator_names"
+        ]
+        clean_callable_tuple_iterator_names = clean_context[
+            "clean_callable_tuple_iterator_names"
+        ]
+        clean_callable_array_iterator_names = clean_context[
+            "clean_callable_array_iterator_names"
+        ]
+        clean_callable_dict_view_iterator_names = clean_context[
+            "clean_callable_dict_view_iterator_names"
+        ]
+        legacy_callable_boundary_names = set(
+            set()
+            if legacy_callable_boundary_names is None
+            else legacy_callable_boundary_names
+        )
+        record_view_reraise_names = (
+            set()
+            if record_view_reraise_names is None
+            else set(record_view_reraise_names)
+        )
+        record_view_container_names = (
+            set()
+            if record_view_container_names is None
+            else set(record_view_container_names)
+        )
         for stmt in body:
             for container_name in tuple(record_view_container_names):
                 if self._stmt_redefines_name(stmt, container_name):
@@ -98,25 +125,39 @@ class _ExceptionLoweringUnwindAnalysis06:
                     )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_dict_view_loop(stmt, clean_callable_dict_names)
+                    self._clean_callable_targets_from_dict_view_loop(
+                        stmt, clean_callable_dict_names
+                    )
                 )
                 clean_callable_list_names.update(
-                    self._clean_callable_list_targets_from_dict_view_loop(stmt, clean_callable_dict_names)
+                    self._clean_callable_list_targets_from_dict_view_loop(
+                        stmt, clean_callable_dict_names
+                    )
                 )
                 clean_callable_dict_names.update(
-                    self._clean_callable_dict_targets_from_dict_view_loop(stmt, clean_callable_dict_names)
+                    self._clean_callable_dict_targets_from_dict_view_loop(
+                        stmt, clean_callable_dict_names
+                    )
                 )
                 clean_callable_tuple_names.update(
-                    self._clean_callable_tuple_targets_from_dict_items_loop(stmt, clean_callable_dict_names)
+                    self._clean_callable_tuple_targets_from_dict_items_loop(
+                        stmt, clean_callable_dict_names
+                    )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_tuple_loop(stmt, clean_callable_tuple_names)
+                    self._clean_callable_targets_from_tuple_loop(
+                        stmt, clean_callable_tuple_names
+                    )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_list_iterator_loop(stmt, clean_callable_list_iterator_names)
+                    self._clean_callable_targets_from_list_iterator_loop(
+                        stmt, clean_callable_list_iterator_names
+                    )
                 )
                 clean_callable_names.update(
-                    self._clean_callable_targets_from_set_iterator_loop(stmt, clean_callable_set_iterator_names)
+                    self._clean_callable_targets_from_set_iterator_loop(
+                        stmt, clean_callable_set_iterator_names
+                    )
                 )
                 clean_callable_list_names.update(
                     self._clean_callable_list_targets_from_list_iterator_loop(
@@ -212,21 +253,25 @@ class _ExceptionLoweringUnwindAnalysis06:
                 clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
                 clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
-            self._update_legacy_callable_boundary_context_from_stmt(stmt, legacy_callable_boundary_names)
+            self._update_legacy_callable_boundary_context_from_stmt(
+                stmt, legacy_callable_boundary_names
+            )
             if not self._function_support_stmt_can_fallthrough(stmt):
                 return names
         return names
 
     def _update_legacy_callable_boundary_context_from_stmt(
-        self,
-        stmt,
+        self: ExceptionUnwindHost,
+        stmt: HirStatement,
         legacy_callable_boundary_names: set[str],
     ) -> None:
         if isinstance(stmt, HirVarDecl):
-            decl_type = stmt.type_annotation or getattr(stmt, "resolved_type", None)
+            decl_type = stmt.type_annotation or stmt.resolved_type
             if not isinstance(self._canonical_type(decl_type), HirFuncType):
                 return
-            force_legacy_callable_storage = self._callable_decl_has_later_legacy_redefinition(stmt)
+            force_legacy_callable_storage = (
+                self._callable_decl_has_later_legacy_redefinition(stmt)
+            )
             initializer_is_clean_callable = (
                 self._expr_is_clean_callable_value_or_storage_element(
                     stmt.initializer,
@@ -235,23 +280,27 @@ class _ExceptionLoweringUnwindAnalysis06:
                     clean_callable_dict_names=set(),
                     clean_callable_tuple_names=set(),
                 )
-                or self._callable_target_can_use_clean_abi(
-                    stmt.function_alias_target
+                or (
+                    isinstance(stmt.function_alias_target, HirFunction)
+                    and self._callable_target_can_use_clean_abi(
+                        stmt.function_alias_target
+                    )
                 )
             )
-            if (
-                self._expr_is_legacy_callable_boundary_source(stmt.initializer)
-                or (force_legacy_callable_storage and initializer_is_clean_callable)
+            if self._expr_is_legacy_callable_boundary_source(stmt.initializer) or (
+                force_legacy_callable_storage and initializer_is_clean_callable
             ):
                 legacy_callable_boundary_names.add(stmt.name)
             else:
                 legacy_callable_boundary_names.discard(stmt.name)
             return
         if isinstance(stmt, HirAssign):
-            target_name = stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+            target_name = (
+                stmt.target.name if isinstance(stmt.target, HirNameRef) else None
+            )
             if not target_name:
                 return
-            target_type = self._canonical_type(getattr(stmt.target, "resolved_type", None))
+            target_type = self._canonical_type(stmt.target.resolved_type)
             if not isinstance(target_type, HirFuncType):
                 return
             if self._expr_is_legacy_callable_boundary_source(stmt.value):
@@ -260,10 +309,10 @@ class _ExceptionLoweringUnwindAnalysis06:
                 legacy_callable_boundary_names.discard(target_name)
 
     def _zero_cost_try_body_thrown_names(
-        self,
+        self: ExceptionUnwindHost,
         stmt: HirTry,
-        current_func: HirFunction | None,
-        visiting: set[int] | None = None,
+        current_func: HirFunction | MirFunction | None,
+        visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
         clean_callable_names: set[str] | None = None,
         clean_callable_list_names: set[str] | None = None,
         clean_callable_dict_names: set[str] | None = None,
@@ -303,10 +352,10 @@ class _ExceptionLoweringUnwindAnalysis06:
         return self._legacy_thrown_names_from_summary(summary)
 
     def _zero_cost_try_body_effect_summary(
-        self,
+        self: ExceptionUnwindHost,
         stmt: HirTry,
         current_func: HirFunction | None,
-        visiting: set[int] | None = None,
+        visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
         clean_callable_names: set[str] | None = None,
         clean_callable_list_names: set[str] | None = None,
         clean_callable_dict_names: set[str] | None = None,
@@ -323,9 +372,23 @@ class _ExceptionLoweringUnwindAnalysis06:
         record_view_reraise_names: set[str] | None = None,
         record_view_container_names: set[str] | None = None,
     ) -> ExceptionEffectSummary:
+        # 这三个参数属于既有 effect-summary API；当前 summary 只消费 callable 证明。
+        del bare_raise_exception_names
+        del record_view_reraise_names
+        del record_view_container_names
+        analysis_function = (
+            current_func
+            if isinstance(current_func, HirFunction)
+            else self._current_hir_func
+        )
+        if analysis_function is None:
+            return self._with_control_flow_effects(
+                self._summary_from_thrown_names(None),
+                self._control_flow_exception_effect_summary(stmt.body),
+            )
         thrown_names = self._body_unwind_exception_names_in_zero_cost_context(
             stmt.body,
-            current_func,
+            analysis_function,
             visiting or set(),
             clean_callable_names=clean_callable_names,
             clean_callable_list_names=clean_callable_list_names,

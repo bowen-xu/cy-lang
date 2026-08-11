@@ -4,16 +4,44 @@ from __future__ import annotations
 
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
+from typing import NotRequired, TypedDict
 
 from cyc.hir.nodes import HirFunction, HirStatement
 
 __all__: list[str] = [
+    "BodyUnwindAnalysisOptions",
+    "CleanCallableAnalysisOptions",
     "ExceptionClause",
     "ExceptionUnwindAnalysisState",
 ]
 
 
 type ExceptionClause = tuple[str, str | None, list[HirStatement]]
+
+
+class CleanCallableAnalysisOptions(TypedDict):
+    """定义递归 unwind helper 可选消费的 callable 证明集合。"""
+
+    clean_callable_names: NotRequired[set[str] | None]
+    clean_callable_list_names: NotRequired[set[str] | None]
+    clean_callable_dict_names: NotRequired[set[str] | None]
+    clean_callable_set_names: NotRequired[set[str] | None]
+    clean_callable_tuple_names: NotRequired[set[str] | None]
+    clean_callable_array_names: NotRequired[set[str] | None]
+    clean_callable_list_iterator_names: NotRequired[set[str] | None]
+    clean_callable_set_iterator_names: NotRequired[set[str] | None]
+    clean_callable_tuple_iterator_names: NotRequired[set[str] | None]
+    clean_callable_array_iterator_names: NotRequired[set[str] | None]
+    clean_callable_dict_view_iterator_names: NotRequired[set[str] | None]
+    legacy_callable_boundary_names: NotRequired[set[str] | None]
+
+
+class BodyUnwindAnalysisOptions(CleanCallableAnalysisOptions):
+    """补充 body unwind 对 reraise 与 record-view 路径证明的输入。"""
+
+    bare_raise_exception_names: NotRequired[set[str] | None]
+    record_view_reraise_names: NotRequired[set[str] | None]
+    record_view_container_names: NotRequired[set[str] | None]
 
 
 class ExceptionUnwindAnalysisState(set[int]):

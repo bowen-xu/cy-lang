@@ -72,10 +72,12 @@ class ExceptionUnwindCallableDispatchMixin:
             if visiting is None
             else ExceptionUnwindAnalysisState.for_query(visiting)
         )
-        if call is None or self._call_has_runtime_kwargs_unpack(call):
+        if call is None or call.kw_unpack_args:
             return {}
         raw_arguments = list(call.args)
         parameters = list(target.params)
+        if not parameters:
+            return {}
         skip_self = (
             bool(parameters)
             and parameters[0].name == "self"

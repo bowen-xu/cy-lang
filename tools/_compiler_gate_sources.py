@@ -22,16 +22,22 @@ _CALL_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "call_target_resolution.py",
 )
 _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "exception_body_unwind_analysis.py",
     "exception_catch_payload_fields.py",
     "exception_constructor_cleanup.py",
     "exception_effect_summary.py",
+    "exception_nested_try_unwind_analysis.py",
     "exception_payload_escape_analysis.py",
     "exception_payload_type_analysis.py",
     "exception_raise_unwind_analysis.py",
+    "exception_statement_unwind_analysis.py",
     "exception_try_callable_context.py",
+    "exception_try_except_unwind_analysis.py",
+    "exception_try_finally_unwind_analysis.py",
     "exception_unwind_call_analysis.py",
     "exception_unwind_callable_dispatch.py",
     "exception_unwind_target_analysis.py",
+    "exception_unwind_traversal.py",
 )
 
 

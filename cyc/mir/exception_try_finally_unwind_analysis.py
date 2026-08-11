@@ -1,22 +1,25 @@
-"""Exception lowering 的 unwind_analysis 职责分片 8。"""
+"""汇总 try/except/finally 组合结构可能传播的异常集合。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
-from cyc.mir.exceptions import (
+from cyc.hir.nodes import (
     HirFunction,
     HirTry,
 )
+from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
+from cyc.mir.exception_unwind_host import ExceptionUnwindHost
 
-class _ExceptionLoweringUnwindAnalysis08:
-    """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
+__all__: list[str] = ["ExceptionTryFinallyUnwindAnalysisMixin"]
+
+
+class ExceptionTryFinallyUnwindAnalysisMixin:
+    """处理 try/except 与 try/finally 的 unwind 集合并集语义。"""
 
     def _try_unwind_exception_names_in_zero_cost_context(
-        self,
+        self: ExceptionUnwindHost,
         stmt: HirTry,
         current_func: HirFunction,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         clean_callable_names: set[str] | None = None,
         clean_callable_list_names: set[str] | None = None,
@@ -31,6 +34,10 @@ class _ExceptionLoweringUnwindAnalysis08:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
+        # 当前 try/except 路径尚不消费 array 与 set/array iterator 证明。
+        del clean_callable_array_names
+        del clean_callable_set_iterator_names
+        del clean_callable_array_iterator_names
         base_context = self._clean_callable_context_before_try(stmt, current_func)
         clean_context = {
             "clean_callable_names": (
@@ -75,9 +82,11 @@ class _ExceptionLoweringUnwindAnalysis08:
             ),
         }
         legacy_callable_boundary_names = set(
-            set() if legacy_callable_boundary_names is None else legacy_callable_boundary_names
+            set()
+            if legacy_callable_boundary_names is None
+            else legacy_callable_boundary_names
         )
-        if getattr(stmt, "finally_body", None):
+        if stmt.finally_body:
             return self._try_finally_unwind_exception_names_in_zero_cost_context(
                 stmt,
                 current_func,
@@ -102,9 +111,15 @@ class _ExceptionLoweringUnwindAnalysis08:
             clean_callable_dict_names=clean_context["clean_callable_dict_names"],
             clean_callable_set_names=clean_context["clean_callable_set_names"],
             clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
-            clean_callable_list_iterator_names=clean_context["clean_callable_list_iterator_names"],
-            clean_callable_tuple_iterator_names=clean_context["clean_callable_tuple_iterator_names"],
-            clean_callable_dict_view_iterator_names=clean_context["clean_callable_dict_view_iterator_names"],
+            clean_callable_list_iterator_names=clean_context[
+                "clean_callable_list_iterator_names"
+            ],
+            clean_callable_tuple_iterator_names=clean_context[
+                "clean_callable_tuple_iterator_names"
+            ],
+            clean_callable_dict_view_iterator_names=clean_context[
+                "clean_callable_dict_view_iterator_names"
+            ],
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         if body_names is None:
@@ -113,11 +128,13 @@ class _ExceptionLoweringUnwindAnalysis08:
         uncaught = {
             exact_name
             for exact_name in try_body_names
-            if not self._exception_type_name_matches_any_catch(exact_name, stmt.except_clauses)
+            if not self._exception_type_name_matches_any_catch(
+                exact_name, stmt.except_clauses
+            )
         }
         except_names: set[str] = set()
         for caught_name, as_name, except_body in stmt.except_clauses:
-            if caught_name is None or caught_name == "BaseException":
+            if caught_name == "BaseException":
                 bare_raise_names = set(try_body_names)
             else:
                 bare_raise_names = {
@@ -148,9 +165,15 @@ class _ExceptionLoweringUnwindAnalysis08:
                 clean_callable_dict_names=clean_context["clean_callable_dict_names"],
                 clean_callable_set_names=clean_context["clean_callable_set_names"],
                 clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
-                clean_callable_list_iterator_names=clean_context["clean_callable_list_iterator_names"],
-                clean_callable_tuple_iterator_names=clean_context["clean_callable_tuple_iterator_names"],
-                clean_callable_dict_view_iterator_names=clean_context["clean_callable_dict_view_iterator_names"],
+                clean_callable_list_iterator_names=clean_context[
+                    "clean_callable_list_iterator_names"
+                ],
+                clean_callable_tuple_iterator_names=clean_context[
+                    "clean_callable_tuple_iterator_names"
+                ],
+                clean_callable_dict_view_iterator_names=clean_context[
+                    "clean_callable_dict_view_iterator_names"
+                ],
                 legacy_callable_boundary_names=legacy_callable_boundary_names,
                 bare_raise_exception_names=bare_raise_names,
                 record_view_reraise_names=record_view_reraise_names,
@@ -162,10 +185,10 @@ class _ExceptionLoweringUnwindAnalysis08:
         return uncaught | except_names
 
     def _try_finally_unwind_exception_names_in_zero_cost_context(
-        self,
+        self: ExceptionUnwindHost,
         stmt: HirTry,
         current_func: HirFunction,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         clean_callable_names: set[str] | None = None,
         clean_callable_list_names: set[str] | None = None,
         clean_callable_dict_names: set[str] | None = None,
@@ -179,34 +202,44 @@ class _ExceptionLoweringUnwindAnalysis08:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        supports_zero_cost_finally = self._try_finally_supports_zero_cost_unwind_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
+        # finally support helper 的既有接口不消费这些三类证明。
+        del clean_callable_array_names
+        del clean_callable_set_iterator_names
+        del clean_callable_array_iterator_names
+        supports_zero_cost_finally = (
+            self._try_finally_supports_zero_cost_unwind_cleanup(
+                stmt,
+                current_func=current_func,
+                visiting=visiting,
+            )
         )
         if not supports_zero_cost_finally:
-            supports_zero_cost_finally = self._try_finally_supports_zero_cost_return_cleanup(
-                stmt,
-                current_func=current_func,
-                visiting=visiting,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
+            supports_zero_cost_finally = (
+                self._try_finally_supports_zero_cost_return_cleanup(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_set_names=clean_callable_set_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                    legacy_callable_boundary_names=legacy_callable_boundary_names,
+                )
             )
         if not supports_zero_cost_finally:
-            supports_zero_cost_finally = self._try_finally_supports_zero_cost_loop_exit_cleanup(
-                stmt,
-                current_func=current_func,
-                visiting=visiting,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-                legacy_callable_boundary_names=legacy_callable_boundary_names,
+            supports_zero_cost_finally = (
+                self._try_finally_supports_zero_cost_loop_exit_cleanup(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                    clean_callable_names=clean_callable_names,
+                    clean_callable_list_names=clean_callable_list_names,
+                    clean_callable_dict_names=clean_callable_dict_names,
+                    clean_callable_set_names=clean_callable_set_names,
+                    clean_callable_tuple_names=clean_callable_tuple_names,
+                    legacy_callable_boundary_names=legacy_callable_boundary_names,
+                )
             )
         if not supports_zero_cost_finally:
             return None
