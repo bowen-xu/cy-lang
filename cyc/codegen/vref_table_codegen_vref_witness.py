@@ -1,10 +1,14 @@
-"""VRef table codegen 的 vref_witness 职责分片 1。"""
+"""生成 vref witness vtable、descriptor 与 runtime lookup indexes。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.codegen.vref_tables import (
+from cyc.codegen.vref_table_codegen_contracts import (
+    VrefTableIRValueLike,
+)
+from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
+from cyc.vref_abi import (
     VREF_WITNESS_DESCRIPTOR_ABI_VERSION,
     VREF_WITNESS_DESCRIPTOR_COUNT_SYMBOL,
     VREF_WITNESS_DESCRIPTOR_INDEX_SYMBOL,
@@ -20,10 +24,20 @@ from cyc.codegen.vref_tables import (
     vtable_symbol,
 )
 
-class _VrefTableCodegenVrefWitness01:
-    """封装 vref_witness 相关的表生成与 dispatch。"""
+__all__: list[str] = ["VrefTableCodegenVrefWitnessMixin"]
 
-    def _vtable_pointer(self, target_name: str, actual_name: str):
+
+class VrefTableCodegenVrefWitnessMixin(VrefTableCodegenHost):
+    """生成 vref witness vtable、descriptor 与 lookup globals。"""
+
+    @override
+    def _vtable_pointer(
+        self,
+        target_name: str,
+        actual_name: str,
+    ) -> VrefTableIRValueLike:
+        """返回或生成 concrete type 到 interface 的 vtable global。"""
+
         target = self._hir_class_map.get(target_name)
         if (
             target is not None
@@ -35,28 +49,36 @@ class _VrefTableCodegenVrefWitness01:
             raise TypeError(f"Unknown vref target class or protocol {target_name}")
         global_name = vtable_symbol(actual_name, target_name)
         existing = self._find_global(global_name)
+        descriptor_name = vtable_descriptor_symbol(global_name)
         if existing is None:
             existing = self._global_variable(global_name, self._vtable_type)
             self._set_linkage(existing, "internal")
             self._set_global_constant(existing, True)
-        elif getattr(existing, "initializer", None) is not None:
+        elif self._is_global_variable_value(self._find_global(descriptor_name)):
+            # Descriptor 只会在 vtable initializer 完成后生成；用 provider 的
+            # symbol table 判定，避免依赖 backend handle 的动态 Python 字段。
             return existing
 
         entries = [self._null(self._vfn_ptr_type) for _ in methods]
         clean_entries = [
-            self._vref_clean_wrapper(actual_name, method)
-            for method in methods
+            self._vref_clean_wrapper(actual_name, method) for method in methods
         ]
         array_type = self._array_type(self._vfn_ptr_type, len(entries) or 1)
         slots_name = vtable_slots_symbol(global_name)
-        slots_initializer = self._const(array_type, entries or [self._null(self._vfn_ptr_type)])
+        slots_initializer = self._const(
+            array_type,
+            entries or [self._null(self._vfn_ptr_type)],
+        )
         slots = self._global_variable(slots_name, array_type)
         self._set_linkage(slots, "internal")
         self._set_global_constant(slots, True)
         self._set_initializer(slots, slots_initializer)
 
         clean_slots_name = vtable_clean_slots_symbol(global_name)
-        clean_slots_initializer = self._const(array_type, clean_entries or [self._null(self._vfn_ptr_type)])
+        clean_slots_initializer = self._const(
+            array_type,
+            clean_entries or [self._null(self._vfn_ptr_type)],
+        )
         clean_slots = self._global_variable(clean_slots_name, array_type)
         self._set_linkage(clean_slots, "internal")
         self._set_global_constant(clean_slots, True)
@@ -67,12 +89,15 @@ class _VrefTableCodegenVrefWitness01:
         clean_slots_ptr = self._gep_value(clean_slots, [zero, zero])
         self._set_initializer(
             existing,
-            self._const(self._vtable_type, [
-                slots_ptr,
-                clean_slots_ptr,
-                self._const_i64(len(entries)),
-                self._const_i64(self._static_class_type_id(actual_name)),
-            ]),
+            self._const(
+                self._vtable_type,
+                [
+                    slots_ptr,
+                    clean_slots_ptr,
+                    self._const_i64(len(entries)),
+                    self._const_i64(self._static_class_type_id(actual_name)),
+                ],
+            ),
         )
         target_key_hash = abi_identity_hash(target_name)
         actual_type_id = self._static_class_type_id(actual_name)
@@ -83,7 +108,7 @@ class _VrefTableCodegenVrefWitness01:
             slots_ptr=slots_ptr,
             clean_slots_ptr=clean_slots_ptr,
         )
-        self._emit_vtable_descriptor(
+        _ = self._emit_vtable_descriptor(
             vtable_name=global_name,
             target_name=target_name,
             actual_name=actual_name,
@@ -101,11 +126,13 @@ class _VrefTableCodegenVrefWitness01:
         target_key_hash: int,
         actual_type_id: int,
         slot_count: int,
-        slots_ptr,
-        clean_slots_ptr,
-    ):
+        slots_ptr: VrefTableIRValueLike,
+        clean_slots_ptr: VrefTableIRValueLike,
+    ) -> VrefTableIRValueLike:
+        """生成供 runtime 持有的稳定 vtable handle。"""
+
         handle_name = vtable_handle_symbol(
-            module_name=self._module_name,
+            module_name=self._module_name or "module",
             target_key_hash=target_key_hash,
             actual_type_id=actual_type_id,
         )
@@ -116,12 +143,15 @@ class _VrefTableCodegenVrefWitness01:
         self._set_global_constant(handle, True)
         self._set_initializer(
             handle,
-            self._const(self._vtable_type, [
-                slots_ptr,
-                clean_slots_ptr,
-                self._const_i64(slot_count),
-                self._const_i64(actual_type_id),
-            ]),
+            self._const(
+                self._vtable_type,
+                [
+                    slots_ptr,
+                    clean_slots_ptr,
+                    self._const_i64(slot_count),
+                    self._const_i64(actual_type_id),
+                ],
+            ),
         )
         return handle
 
@@ -132,14 +162,19 @@ class _VrefTableCodegenVrefWitness01:
         target_name: str,
         actual_name: str,
         slot_count: int,
-        slots_ptr,
-        clean_slots_ptr,
-        vtable_handle,
-    ):
+        slots_ptr: VrefTableIRValueLike,
+        clean_slots_ptr: VrefTableIRValueLike,
+        vtable_handle: VrefTableIRValueLike,
+    ) -> VrefTableIRValueLike:
+        """生成带 ABI version 与 identity hash 的 witness descriptor。"""
+
         descriptor_name = vtable_descriptor_symbol(vtable_name)
         existing = self._find_global(descriptor_name)
         if self._is_global_variable_value(existing):
-            self._vref_witness_descriptors.setdefault(descriptor_name, existing)
+            _ = self._vref_witness_descriptors.setdefault(
+                descriptor_name,
+                existing,
+            )
             return existing
         descriptor_type = self._vref_witness_descriptor_type
         descriptor = self._global_variable(descriptor_name, descriptor_type)
@@ -147,23 +182,29 @@ class _VrefTableCodegenVrefWitness01:
         self._set_global_constant(descriptor, True)
         self._set_initializer(
             descriptor,
-            self._const(descriptor_type, [
-                self._const_i64(VREF_WITNESS_DESCRIPTOR_ABI_VERSION),
-                self._const_i64(abi_identity_hash(target_name)),
-                self._const_i64(slot_count),
-                self._const_i64(self._static_class_type_id(actual_name)),
-                slots_ptr,
-                clean_slots_ptr,
-                vtable_handle,
-            ]),
+            self._const(
+                descriptor_type,
+                [
+                    self._const_i64(VREF_WITNESS_DESCRIPTOR_ABI_VERSION),
+                    self._const_i64(abi_identity_hash(target_name)),
+                    self._const_i64(slot_count),
+                    self._const_i64(self._static_class_type_id(actual_name)),
+                    slots_ptr,
+                    clean_slots_ptr,
+                    vtable_handle,
+                ],
+            ),
         )
         self._vref_witness_descriptors[descriptor_name] = descriptor
         return descriptor
 
     def _emit_vref_witness_descriptor_index(self) -> None:
+        """生成当前 module 的 vref witness descriptor indexes。"""
+
+        module_name = self._module_name or "module"
         descriptors = [
             self._vref_witness_descriptors[name]
-            for name in sorted(getattr(self, "_vref_witness_descriptors", {}))
+            for name in sorted(self._vref_witness_descriptors)
         ]
         if not descriptors:
             return
@@ -178,20 +219,31 @@ class _VrefTableCodegenVrefWitness01:
         self._emit_descriptor_index_globals(
             descriptors=descriptors,
             descriptor_ptr_type=descriptor_ptr_type,
-            index_symbol=module_vref_witness_descriptor_index_symbol(self._module_name),
-            count_symbol=module_vref_witness_descriptor_count_symbol(self._module_name),
+            index_symbol=module_vref_witness_descriptor_index_symbol(module_name),
+            count_symbol=module_vref_witness_descriptor_count_symbol(module_name),
             linkage="external",
         )
 
     def _emit_vref_witness_lookup_index(self) -> None:
-        entries = []
-        for target_key_hash, actual_type_id in sorted(getattr(self, "_vref_witness_lookup_entries", {})):
-            vtable = self._vref_witness_lookup_entries[(target_key_hash, actual_type_id)]
-            entries.append(self._const(self._vref_witness_lookup_entry_type, [
-                self._const_i64(target_key_hash),
-                self._const_i64(actual_type_id),
-                vtable,
-            ]))
+        """生成 runtime 按 interface/type id 查询 vtable 的索引。"""
+
+        entries: list[VrefTableIRValueLike] = []
+        for target_key_hash, actual_type_id in sorted(
+            self._vref_witness_lookup_entries
+        ):
+            vtable = self._vref_witness_lookup_entries[
+                (target_key_hash, actual_type_id)
+            ]
+            entries.append(
+                self._const(
+                    self._vref_witness_lookup_entry_type,
+                    [
+                        self._const_i64(target_key_hash),
+                        self._const_i64(actual_type_id),
+                        vtable,
+                    ],
+                )
+            )
 
         pointer_global, count_global = self._ensure_vref_witness_lookup_globals()
         if not entries:
@@ -208,7 +260,9 @@ class _VrefTableCodegenVrefWitness01:
 
         data_symbol = f"{VREF_WITNESS_LOOKUP_INDEX_SYMBOL}_data"
         data = self._find_global(data_symbol)
-        array_type = self._array_type(self._vref_witness_lookup_entry_type, len(entries))
+        array_type = self._array_type(
+            self._vref_witness_lookup_entry_type, len(entries)
+        )
         if data is None:
             data = self._global_variable(data_symbol, array_type)
             self._set_linkage(data, "internal")
@@ -222,12 +276,20 @@ class _VrefTableCodegenVrefWitness01:
         self._set_global_constant(count_global, True)
         self._set_initializer(count_global, self._const_i64(len(entries)))
 
-    def _ensure_vref_witness_lookup_globals(self):
+    def _ensure_vref_witness_lookup_globals(
+        self,
+    ) -> tuple[VrefTableIRValueLike, VrefTableIRValueLike]:
+        """返回或创建 runtime vref witness lookup pointer/count globals。"""
+
         pointer_type = self._ptr_to(self._vref_witness_lookup_entry_type)
         pointer_global = self._find_global(VREF_WITNESS_LOOKUP_INDEX_SYMBOL)
         if pointer_global is None:
-            pointer_global = self._global_variable(VREF_WITNESS_LOOKUP_INDEX_SYMBOL, pointer_type)
+            pointer_global = self._global_variable(
+                VREF_WITNESS_LOOKUP_INDEX_SYMBOL, pointer_type
+            )
         count_global = self._find_global(VREF_WITNESS_LOOKUP_COUNT_SYMBOL)
         if count_global is None:
-            count_global = self._global_variable(VREF_WITNESS_LOOKUP_COUNT_SYMBOL, self._int64)
+            count_global = self._global_variable(
+                VREF_WITNESS_LOOKUP_COUNT_SYMBOL, self._int64
+            )
         return pointer_global, count_global

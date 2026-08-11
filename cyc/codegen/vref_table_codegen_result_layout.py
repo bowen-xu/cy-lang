@@ -1,23 +1,47 @@
-"""VRef table codegen 的 result_layout 职责分片 1。"""
+"""生成 type-object owned result layout 的查询与销毁 IR。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.codegen.vref_tables import (
+from cyc.codegen.vref_table_codegen_contracts import (
+    VrefTableIRValueLike,
+    mir_instruction_dest,
+    mir_instruction_lhs,
+    mir_operand_string,
+)
+from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
+from cyc.mir.ir import MirInstr
+from cyc.vref_abi import (
     TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL,
     TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL,
     TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL,
 )
 
-class _VrefTableCodegenResultLayout01:
-    """封装 result_layout 相关的表生成与 dispatch。"""
+__all__: list[str] = ["VrefTableCodegenResultLayoutMixin"]
 
-    def _emit_type_object_result_layout_lookup_value(self, type_id, *, name: str):
+
+class VrefTableCodegenResultLayoutMixin(VrefTableCodegenHost):
+    """生成 owned result layout 查找、字段投影与销毁。"""
+
+    @override
+    def _emit_type_object_result_layout_lookup_value(
+        self,
+        type_id: VrefTableIRValueLike,
+        *,
+        name: str,
+    ) -> VrefTableIRValueLike:
+        """按 runtime type id 查询 owned result layout descriptor。"""
+
         index_global = self._find_global(TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL)
         count_global = self._find_global(TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL)
-        if not self._is_global_variable_value(index_global) or not self._is_global_variable_value(count_global):
-            raise TypeError("TYPE_OBJECT_RESULT_LAYOUT_LOOKUP requires emitted result layout index globals")
+        if not self._is_global_variable_value(
+            index_global
+        ) or not self._is_global_variable_value(count_global):
+            raise TypeError(
+                "TYPE_OBJECT_RESULT_LAYOUT_LOOKUP requires emitted result layout "
+                + "index globals"
+            )
 
         current_func = self._current_function()
         result_name = name.strip("%") or "type_object_result_layout"
@@ -71,7 +95,10 @@ class _VrefTableCodegenResultLayout01:
             [self._const_i32(0), self._const_i32(1)],
             name="type_object_result_layout_actual_type_id_ptr",
         )
-        actual_type_id = self._load(actual_type_id_ptr, name="type_object_result_layout_actual_type_id")
+        actual_type_id = self._load(
+            actual_type_id_ptr,
+            name="type_object_result_layout_actual_type_id",
+        )
         is_match = self._icmp_unsigned(
             "==",
             type_id,
@@ -81,7 +108,11 @@ class _VrefTableCodegenResultLayout01:
         self._cbranch(is_match, found_block, next_block)
 
         self._position_at_end(next_block)
-        next_index = self._add(index, self._const_i64(1), name="type_object_result_layout_next_index")
+        next_index = self._add(
+            index,
+            self._const_i64(1),
+            name="type_object_result_layout_next_index",
+        )
         self._store(next_index, index_slot)
         self._branch(cond_block)
 
@@ -91,31 +122,45 @@ class _VrefTableCodegenResultLayout01:
 
         self._position_at_end(trap_block)
         panic = self._get_global("cy_panic_null_ref")
-        self._call(panic, [])
+        _ = self._call(panic, [])
         self._unreachable()
 
         self._position_at_end(done_block)
         return self._load(result_slot, name=result_name)
 
-    def _emit_type_object_result_layout_lookup(self, instr) -> None:
-        type_id = self._get_operand(instr.lhs)
+    def _emit_type_object_result_layout_lookup(self, instr: MirInstr) -> None:
+        """生成 MIR result-layout lookup 指令。"""
+
+        destination = mir_instruction_dest(instr)
+        type_id = self._get_operand(mir_instruction_lhs(instr))
         result = self._emit_type_object_result_layout_lookup_value(
             type_id,
-            name=instr.dest.name.strip("%"),
+            name=destination.name.strip("%"),
         )
-        self._bind_mir_var(instr.dest, result)
+        self._bind_mir_var(destination, result)
 
-    def _emit_type_object_owned_result_field(self, instr) -> None:
-        value = self._get_operand(instr.lhs)
-        field = instr.rhs.value if instr.rhs is not None else None
+    def _emit_type_object_owned_result_field(self, instr: MirInstr) -> None:
+        """生成 MIR owned-result 字段投影指令。"""
+
+        destination = mir_instruction_dest(instr)
+        value = self._get_operand(mir_instruction_lhs(instr))
+        field = mir_operand_string(instr.rhs, field="owned-result field")
         result = self._type_object_owned_result_field_value(
             value,
             field,
-            name=instr.dest.name.strip("%"),
+            name=destination.name.strip("%"),
         )
-        self._bind_mir_var(instr.dest, result)
+        self._bind_mir_var(destination, result)
 
-    def _type_object_owned_result_field_value(self, value, field: str, *, name: str):
+    def _type_object_owned_result_field_value(
+        self,
+        value: VrefTableIRValueLike,
+        field: str,
+        *,
+        name: str,
+    ) -> VrefTableIRValueLike:
+        """从 owned-result value 或 storage 地址读取指定字段。"""
+
         field_indexes = {
             "actual_type_id": 0,
             "data": 1,
@@ -124,7 +169,7 @@ class _VrefTableCodegenResultLayout01:
         if field not in field_indexes:
             raise TypeError(f"unknown type-object owned result field: {field!r}")
         result_name = name or f"type_object_owned_result_{field}"
-        if hasattr(value.type, "pointee"):
+        if self._is_pointer_type(value.type):
             field_ptr = self._gep(
                 value,
                 [self._const_i32(0), self._const_i32(field_indexes[field])],
@@ -138,15 +183,19 @@ class _VrefTableCodegenResultLayout01:
             name=result_name,
         )
 
-    def _emit_type_object_owned_result_destroy(self, instr) -> None:
-        value = self._get_operand(instr.lhs)
-        if not hasattr(value.type, "pointee"):
+    def _emit_type_object_owned_result_destroy(self, instr: MirInstr) -> None:
+        """生成 MIR owned-result 销毁指令。"""
+
+        value = self._get_operand(mir_instruction_lhs(instr))
+        if not self._is_pointer_type(value.type):
             slot = self._alloca(
                 self._type_object_owned_result_type,
                 name="type_object_owned_result_destroy_slot",
             )
-            value = self._coerce_value_to_type(value, self._type_object_owned_result_type)
+            value = self._coerce_value_to_type(
+                value, self._type_object_owned_result_type
+            )
             self._store(value, slot)
             value = slot
         destroy_fn = self._get_global(TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL)
-        self._call(destroy_fn, [value])
+        _ = self._call(destroy_fn, [value])

@@ -1,0 +1,253 @@
+"""声明 vref table codegen 职责模块消费的静态宿主能力。"""
+
+from collections.abc import Iterable, Sequence
+from typing import TypeGuard
+
+from cyc.codegen.vref_table_codegen_contracts import (
+    VrefTableIRFunctionLike,
+    VrefTableIRValueLike,
+)
+from cyc.hir.nodes import HirClass, HirFunction, HirProtocol, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.ir import (
+    MirOperand,
+    MirTypeObjectConstructorEntry,
+    MirTypeObjectConstructorTable,
+    MirTypeObjectStaticWitnessTable,
+    MirVar,
+)
+from cyc.mir.module_abi import MirCallableAbiMetadata
+
+__all__: list[str] = ["VrefTableCodegenHost"]
+
+class VrefTableCodegenHost:
+    """声明 vref table fragments 从 composite codegen 消费的能力。"""
+
+    _block_cache: dict[str, object]
+    _builder: object
+    _callable_abi_metadata: MirCallableAbiMetadata
+    _class_types: dict[str, object]
+    _func_cache: dict[str, VrefTableIRFunctionLike]
+    _hir_class_map: dict[str, HirClass]
+    _hir_protocol_map: dict[str, HirProtocol]
+    _int8: object
+    _int64: object
+    _module_name: str | None
+    _type_object_constructor_entry_type: object
+    _type_object_constructor_table_descriptors: dict[str, VrefTableIRValueLike]
+    _type_object_dispatch_table_descriptor_type: object
+    _type_object_owned_result_type: object
+    _type_object_result_layout_descriptor_type: object
+    _type_object_result_layout_descriptors: dict[str, VrefTableIRValueLike]
+    _type_object_static_witness_entry_type: object
+    _type_object_static_witness_table_descriptors: dict[
+        str, VrefTableIRValueLike
+    ]
+    _interface_abi_module_manifest_type: object
+    _vfn_ptr_type: object
+    _void: object
+    _vref_witness_descriptor_type: object
+    _vref_witness_descriptors: dict[str, VrefTableIRValueLike]
+    _vref_witness_lookup_entries: dict[
+        tuple[int, int], VrefTableIRValueLike
+    ]
+    _vref_witness_lookup_entry_type: object
+    _vtable_type: object
+
+    def _add(
+        self, left: object, right: object, *, name: str = ...
+    ) -> VrefTableIRValueLike: ...
+    def _abi_sizeof(self, typ: object) -> int: ...
+    def _alloca(
+        self, typ: object, *, name: str = ...
+    ) -> VrefTableIRValueLike: ...
+    def _append_basic_block(self, function: object, name: str) -> object: ...
+    def _array_type(self, element_type: object, count: int) -> object: ...
+    def _bind_mir_var(self, variable: MirVar, value: object) -> None: ...
+    def _bitcast(
+        self, value: object, target_type: object, *, name: str = ...
+    ) -> VrefTableIRValueLike: ...
+    def _bitcast_value(
+        self, value: object, target_type: object, *, name: str = ...
+    ) -> VrefTableIRValueLike: ...
+    def _block_name(self, block: object) -> str: ...
+    def _branch(self, block: object) -> None: ...
+    def _call(
+        self,
+        function: object,
+        args: Iterable[object],
+        *,
+        name: str = ...,
+    ) -> VrefTableIRValueLike: ...
+    def _cbranch(
+        self, condition: object, true_block: object, false_block: object
+    ) -> None: ...
+    def _class_destructor_function(
+        self, class_name: str
+    ) -> VrefTableIRFunctionLike | None: ...
+    def _coerce_value_to_type(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        target_unsigned: bool = ...,
+    ) -> VrefTableIRValueLike: ...
+    def _const(self, typ: object, value: object) -> VrefTableIRValueLike: ...
+    def _const_i32(self, value: int) -> VrefTableIRValueLike: ...
+    def _const_i64(self, value: int) -> VrefTableIRValueLike: ...
+    def _create_function_from_type(
+        self, name: str, function_type: object
+    ) -> VrefTableIRFunctionLike: ...
+    def _current_block(self) -> object: ...
+    def _current_function(self) -> VrefTableIRFunctionLike: ...
+    def _erased_function_global(
+        self, function_name: str
+    ) -> VrefTableIRValueLike: ...
+    def _extract_value(
+        self, aggregate: object, index: int, *, name: str = ...
+    ) -> VrefTableIRValueLike: ...
+    def _find_global(self, name: str) -> VrefTableIRValueLike | None: ...
+    def _fn_type(self, return_type: object, args: Iterable[object]) -> object: ...
+    def _function_args(
+        self, function: object
+    ) -> tuple[VrefTableIRValueLike, ...]: ...
+    def _function_arg_types(self, function: object) -> tuple[object, ...]: ...
+    def _function_type_arg_types(
+        self, function_type: object
+    ) -> tuple[object, ...]: ...
+    def _function_type_return_type(self, function_type: object) -> object: ...
+    def _gep(
+        self,
+        pointer: object,
+        indices: Sequence[object],
+        *,
+        name: str = ...,
+    ) -> VrefTableIRValueLike: ...
+    def _gep_value(
+        self, pointer: object, indices: Sequence[object]
+    ) -> VrefTableIRValueLike: ...
+    def _get_global(self, name: str) -> VrefTableIRFunctionLike: ...
+    def _get_operand(self, operand: MirOperand | MirVar) -> VrefTableIRValueLike: ...
+    def _global_variable(
+        self, name: str, typ: object
+    ) -> VrefTableIRValueLike: ...
+    def _icmp_unsigned(
+        self,
+        operator: str,
+        left: object,
+        right: object,
+        *,
+        name: str = ...,
+    ) -> VrefTableIRValueLike: ...
+    def _invoke(
+        self,
+        function: object,
+        args: Iterable[object],
+        normal_block: object,
+        unwind_block: object,
+        *,
+        name: str = ...,
+    ) -> VrefTableIRValueLike: ...
+    def _ir_builder_at(self, block: object) -> object: ...
+    def _is_function_value(
+        self, value: object
+    ) -> TypeGuard[VrefTableIRFunctionLike]: ...
+    def _is_global_variable_value(
+        self, value: object
+    ) -> TypeGuard[VrefTableIRValueLike]: ...
+    def _is_pointer_type(self, typ: object) -> bool: ...
+    def _is_void_type(self, typ: object) -> bool: ...
+    def _llvm_param_type(self, hir_type: HirType | None) -> object: ...
+    def _llvm_type_for_callable_storage_abi(
+        self,
+        hir_type: HirType | None,
+        callable_storage_abi: CallableStorageAbi | None,
+    ) -> object: ...
+    def _load(
+        self, pointer: object, *, name: str = ...
+    ) -> VrefTableIRValueLike: ...
+    def _null(self, typ: object) -> VrefTableIRValueLike: ...
+    def _position_at_end(self, block: object) -> None: ...
+    def _ptr_to(self, typ: object) -> object: ...
+    def _ret_void(self) -> None: ...
+    def _set_global_constant(self, value: object, constant: bool) -> None: ...
+    def _set_initializer(self, value: object, initializer: object) -> None: ...
+    def _set_linkage(self, value: object, linkage: str) -> None: ...
+    def _static_class_type_id(self, class_name: str) -> int: ...
+    def _store(self, value: object, pointer: object) -> None: ...
+    def _unreachable(self) -> None: ...
+
+    def _emit_descriptor_index_globals(
+        self,
+        *,
+        descriptors: Sequence[VrefTableIRValueLike],
+        descriptor_ptr_type: object,
+        index_symbol: str,
+        count_symbol: str,
+        linkage: str,
+    ) -> None: ...
+    def _emit_type_object_constructor_helper(
+        self, entry: MirTypeObjectConstructorEntry
+    ) -> VrefTableIRFunctionLike | None: ...
+    def _emit_type_object_constructor_table(
+        self, table: MirTypeObjectConstructorTable
+    ) -> None: ...
+    def _emit_type_object_result_layout(
+        self, class_name: str
+    ) -> VrefTableIRValueLike | None: ...
+    def _emit_type_object_result_layout_index(
+        self,
+        *,
+        descriptors: dict[str, VrefTableIRValueLike],
+        index_symbol: str,
+        count_symbol: str,
+        linkage: str,
+    ) -> None: ...
+    def _emit_type_object_result_layout_lookup_value(
+        self, type_id: VrefTableIRValueLike, *, name: str
+    ) -> VrefTableIRValueLike: ...
+    def _emit_type_object_static_witness_table(
+        self, table: MirTypeObjectStaticWitnessTable
+    ) -> None: ...
+    def _llvm_type_object_constructor_result_type(
+        self, hir_type: HirType | None
+    ) -> object: ...
+    def _llvm_type_object_static_param_type(
+        self,
+        hir_type: HirType | None,
+        callable_abi: str | None,
+        callable_storage_abi: CallableStorageAbi | None = ...,
+    ) -> object: ...
+    def _llvm_type_object_static_return_type(
+        self,
+        hir_type: HirType | None,
+        callable_storage_abi: CallableStorageAbi | None,
+    ) -> object: ...
+    def _protocol_for_vref_key(self, key: str) -> HirProtocol | None: ...
+    def _class_for_vref_key(self, key: str) -> HirClass | None: ...
+    def _retain_value_for_container_boundary(
+        self,
+        value: VrefTableIRValueLike,
+        hir_type: HirType | None,
+        source_var: MirVar,
+        *,
+        callable_storage_abi: CallableStorageAbi | None,
+        clean_callable: bool,
+    ) -> VrefTableIRValueLike: ...
+    def _type_object_dispatch_arg_value(
+        self,
+        argument: MirOperand | MirVar,
+        *,
+        expected_param_type: HirType | None,
+        callable_storage_abi: CallableStorageAbi | None,
+        clean_callable: bool,
+    ) -> VrefTableIRValueLike: ...
+    def _vref_clean_wrapper(
+        self, actual_name: str, interface_method: HirFunction
+    ) -> VrefTableIRValueLike: ...
+    def _vref_protocol_interface_methods(
+        self, protocol_name: str
+    ) -> list[HirFunction]: ...
+    def _vtable_pointer(
+        self, target_name: str, actual_name: str
+    ) -> VrefTableIRValueLike: ...
