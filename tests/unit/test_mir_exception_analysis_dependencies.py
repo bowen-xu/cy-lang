@@ -8,6 +8,10 @@ from pathlib import Path
 from typing import Final, cast
 
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
+from cyc.mir.exception_catch_binding_contract import (
+    ExceptionRecordAliasState,
+    ExceptionRecordIdentityState,
+)
 from cyc.mir.exception_payload_borrow_analysis import PayloadAliasState
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from tools.compiler_dependency_audit import audit_compiler_dependencies
@@ -19,11 +23,16 @@ __all__: list[str] = ["MirExceptionAnalysisDependencyTests"]
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _FACADE: Final[str] = "cyc.mir.exceptions"
 _CONTRACT: Final[str] = "cyc.mir.exception_contract"
+_CATCH_BINDING_CONTRACT: Final[str] = "cyc.mir.exception_catch_binding_contract"
 _HOST: Final[str] = "cyc.mir.exception_analysis_host"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_constructor_cleanup",
     "cyc.mir.exception_effect_summary",
     "cyc.mir.exception_record_queries",
+    "cyc.mir.exception_catch_binding_policy",
+    "cyc.mir.exception_record_alias_analysis",
+    "cyc.mir.exception_record_identity_analysis",
+    "cyc.mir.exception_record_container_analysis",
     "cyc.mir.exception_catch_payload_fields",
     "cyc.mir.exception_payload_borrow_analysis",
     "cyc.mir.exception_payload_type_analysis",
@@ -33,6 +42,10 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ExceptionConstructorCleanupMixin",
     "ExceptionEffectSummaryMixin",
     "ExceptionRecordQueryMixin",
+    "ExceptionCatchBindingPolicyMixin",
+    "ExceptionRecordAliasAnalysisMixin",
+    "ExceptionRecordIdentityAnalysisMixin",
+    "ExceptionRecordContainerAnalysisMixin",
     "ExceptionCatchPayloadFieldAnalysisMixin",
     "ExceptionPayloadBorrowAnalysisMixin",
     "ExceptionPayloadTypeAnalysisMixin",
@@ -54,6 +67,14 @@ _LEGACY_PATHS: Final[tuple[str, ...]] = (
     "_exception_lowering_payload_borrow_safety_02.py",
     "_exception_lowering_payload_borrow_safety_03.py",
     "_exception_lowering_payload_borrow_safety_04.py",
+    "_exception_lowering_catch_binding_analysis_01.py",
+    "_exception_lowering_catch_binding_analysis_02.py",
+    "_exception_lowering_catch_binding_analysis_03.py",
+    "_exception_lowering_catch_binding_analysis_04.py",
+    "_exception_lowering_catch_binding_analysis_05.py",
+    "_exception_lowering_catch_binding_analysis_06.py",
+    "_exception_lowering_catch_binding_analysis_07.py",
+    "_exception_lowering_catch_binding_analysis_08.py",
 )
 
 
@@ -92,7 +113,12 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         """迁出的 contract、host 与职责模块不得属于非平凡 SCC。"""
 
         result = audit_compiler_dependencies(_ROOT)
-        extracted = {_CONTRACT, _HOST, *_RESPONSIBILITIES}
+        extracted = {
+            _CONTRACT,
+            _CATCH_BINDING_CONTRACT,
+            _HOST,
+            *_RESPONSIBILITIES,
+        }
         offenders = [
             scc.members for scc in result.sccs if extracted.intersection(scc.members)
         ]
@@ -140,6 +166,18 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                 self.assertNotIn(_FACADE, imports)
                 self.assertEqual(set(), private_names)
 
+    def test_catch_binding_contract_exports_typed_states(self) -> None:
+        """catch binding contract 应公开导出递归状态和访问键。"""
+
+        self.assertEqual(
+            (
+                "ExceptionRecordAliasState",
+                "ExceptionRecordIdentityState",
+                "RecordIdentityVisitKey",
+            ),
+            _exported_names(_tree(_CATCH_BINDING_CONTRACT)),
+        )
+
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
         """运行时 host 不提供能力，也不得进入 facade MRO。"""
 
@@ -168,11 +206,31 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual({"values"}, state.container_names)
         self.assertEqual({(1, "caught", "SampleError")}, state.visiting)
 
+    def test_catch_binding_states_are_explicit_and_slotted(self) -> None:
+        """record alias 与 identity 递归状态必须显式且不可动态扩展。"""
+
+        alias_state = ExceptionRecordAliasState(record_names={"caught"})
+        alias_state.container_names.add("records")
+        identity_state = ExceptionRecordIdentityState(record_names={"caught"})
+        identity_state.visiting.add((1, "caught"))
+
+        with self.assertRaises(TypeError):
+            _ = vars(alias_state)
+        with self.assertRaises(TypeError):
+            _ = vars(identity_state)
+        self.assertEqual({"records"}, alias_state.container_names)
+        self.assertEqual({(1, "caught")}, identity_state.visiting)
+
     def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
         """目标模块不得使用动态探测、Any 或文件级类型抑制。"""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
-        for module in (_CONTRACT, _HOST, *_RESPONSIBILITIES):
+        for module in (
+            _CONTRACT,
+            _CATCH_BINDING_CONTRACT,
+            _HOST,
+            *_RESPONSIBILITIES,
+        ):
             with self.subTest(module=module):
                 source = _module_path(module).read_text(encoding="utf-8")
                 names = {
@@ -187,7 +245,12 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         """目标模块必须满足当前 Python 编码规范扫描。"""
 
         result = audit_python_coding_standard(_ROOT)
-        target = {_CONTRACT, _HOST, *_RESPONSIBILITIES}
+        target = {
+            _CONTRACT,
+            _CATCH_BINDING_CONTRACT,
+            _HOST,
+            *_RESPONSIBILITIES,
+        }
         findings = {
             finding: count
             for finding, count in result.findings.items()

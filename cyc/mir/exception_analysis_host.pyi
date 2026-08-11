@@ -10,12 +10,16 @@ from cyc.hir.nodes import (
     HirFunction,
     HirIf,
     HirMatch,
+    HirNode,
+    HirParam,
+    HirRaise,
     HirReturn,
     HirStatement,
     HirTry,
     HirType,
 )
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
+from cyc.mir.exception_contract import ExceptBindingUseKind
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = ["ExceptionAnalysisHost"]
@@ -35,6 +39,12 @@ class ExceptionAnalysisHost(Protocol):
     @overload
     def _canonical_type(self, typ: HirType) -> HirType: ...
     def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
+    def _exception_class_matches(
+        self,
+        raised_class: str,
+        caught_name: str | None,
+    ) -> bool: ...
+    def _is_except_binding_reraise(self, statement: HirRaise) -> bool: ...
     def _expr_is_exception_record_view_expr(
         self,
         expr: HirExpression | None,
@@ -351,4 +361,389 @@ class ExceptionAnalysisHost(Protocol):
         statement: HirTry,
         current_func: HirFunction | None = None,
         visiting: set[int] | None = None,
+    ) -> bool: ...
+    def _zero_cost_payload_field_has_unique_user_exception(
+        self, caught_name: str | None, thrown_names: set[str] | None
+    ) -> bool: ...
+    def _except_binding_payload_field_uses_are_type_guarded(
+        self, name: str, body: list[HirStatement], thrown_names: set[str] | None
+    ) -> bool: ...
+    def _except_binding_alias_closure(
+        self, name: str, body: list[HirStatement]
+    ) -> set[str]: ...
+    def _statements_payload_field_uses_are_type_guarded(
+        self,
+        statements: list[HirStatement],
+        name: str,
+        aliases: set[str],
+        record_names: set[str],
+        container_names: set[str],
+        guarded_classes: set[str],
+    ) -> tuple[bool, bool, bool]: ...
+    def _stmt_payload_field_uses_are_type_guarded(
+        self,
+        stmt: HirStatement,
+        name: str,
+        aliases: set[str],
+        record_names: set[str],
+        container_names: set[str],
+        guarded_classes: set[str],
+    ) -> tuple[bool, bool, bool]: ...
+    def _stmt_is_exception_record_view_reraise(
+        self,
+        stmt: HirStatement,
+        record_names: set[str],
+        container_names: set[str] | None = None,
+    ) -> bool: ...
+    def _if_payload_field_uses_are_type_guarded(
+        self,
+        stmt: HirIf,
+        name: str,
+        aliases: set[str],
+        record_names: set[str],
+        container_names: set[str],
+        guarded_classes: set[str],
+    ) -> tuple[bool, bool, bool]: ...
+    def _match_payload_field_uses_are_type_guarded(
+        self,
+        stmt: HirMatch,
+        name: str,
+        aliases: set[str],
+        record_names: set[str],
+        container_names: set[str],
+        guarded_classes: set[str],
+    ) -> tuple[bool, bool, bool]: ...
+    def _expr_exception_record_type_guard_classes(
+        self,
+        expr: HirExpression | None,
+        record_names: set[str],
+        *,
+        container_names: set[str] | None = None,
+    ) -> set[str]: ...
+    def _type_expr_equality_record_guard_class(
+        self,
+        lhs: HirExpression | None,
+        rhs: HirExpression | None,
+        record_names: set[str],
+        container_names: set[str] | None = None,
+    ) -> str | None: ...
+    def _expr_payload_field_uses_match_type_guard(
+        self,
+        expr: HirExpression | None,
+        record_names: set[str],
+        guarded_classes: set[str],
+        container_names: set[str] | None = None,
+        visiting: set[tuple[int, str, tuple[str, ...]]] | None = None,
+    ) -> bool: ...
+    def _exception_record_call_payload_uses_match_type_guard(
+        self,
+        expr: HirCall,
+        record_names: set[str],
+        guarded_classes: set[str],
+        container_names: set[str] | None,
+        visiting: set[tuple[int, str, tuple[str, ...]]],
+    ) -> bool: ...
+    def _exception_record_call_target_payload_uses_match_type_guard(
+        self,
+        expr: HirCall,
+        resolved: HirFunction,
+        record_names: set[str],
+        guarded_classes: set[str],
+        container_names: set[str] | None,
+        visiting: set[tuple[int, str, tuple[str, ...]]],
+    ) -> bool: ...
+    def _zero_cost_payload_field_allowed_for_catch_binding(
+        self,
+        caught_name: str | None,
+        as_name: str | None,
+        body: list[HirStatement],
+        thrown_names: set[str] | None,
+    ) -> bool: ...
+    def _caught_name_can_match_user_exception(
+        self, caught_name: str | None
+    ) -> bool: ...
+    def _thrown_names_have_unknown_user_payload(
+        self, caught_name: str | None, thrown_names: set[str] | None
+    ) -> bool: ...
+    def _exception_record_param_payload_uses_match_type_guard(
+        self,
+        func: HirFunction,
+        param: HirParam,
+        guarded_classes: set[str],
+        visiting: set[tuple[int, str, tuple[str, ...]]],
+    ) -> bool: ...
+    def _expr_is_exception_record_name(
+        self, expr: HirExpression | None, record_names: set[str]
+    ) -> bool: ...
+    def _hir_type_user_exception_class_name(
+        self, typ: HirType | None
+    ) -> str | None: ...
+    def _except_binding_use_kind(
+        self,
+        name: str,
+        body: list[HirStatement],
+        caught_name: str | None = None,
+        thrown_names: set[str] | None = None,
+    ) -> ExceptBindingUseKind: ...
+    def _except_binding_record_view_alias_sources(
+        self, name: str, body: list[HirStatement]
+    ) -> tuple[dict[str, str], set[str]]: ...
+    def _except_binding_container_literal_alias_name(
+        self, stmt: HirStatement, container_names: set[str]
+    ) -> str | None: ...
+    def _except_binding_aliases_are_record_view_only(
+        self,
+        name: str,
+        aliases: set[str],
+        invalid_aliases: set[str],
+        body: list[HirStatement],
+        *,
+        payload_field_allowed: bool = False,
+        direct_alias_payload_field_allowed: bool = False,
+    ) -> bool: ...
+    def _stmt_is_record_view_alias_safe_control_flow(
+        self,
+        stmt: HirStatement,
+        name: str,
+        aliases: set[str],
+        invalid_aliases: set[str],
+        *,
+        payload_field_allowed: bool = False,
+        direct_alias_payload_field_allowed: bool = False,
+    ) -> bool: ...
+    def _match_is_record_view_alias_safe_control_flow(
+        self,
+        stmt: HirMatch,
+        name: str,
+        aliases: set[str],
+        invalid_aliases: set[str],
+        *,
+        payload_field_allowed: bool = False,
+        direct_alias_payload_field_allowed: bool = False,
+    ) -> bool: ...
+    def _expr_is_direct_exception_record_alias_payload_field(
+        self, expr: HirExpression | None, aliases: set[str]
+    ) -> bool: ...
+    def _stmt_is_except_binding_record_view_alias_binding(
+        self, stmt: HirStatement, name: str, aliases: set[str]
+    ) -> bool: ...
+    def _except_binding_alias_name_from(
+        self, stmt: HirStatement, names: set[str]
+    ) -> str | None: ...
+    def _stmt_is_record_view_alias_binding(
+        self, stmt: HirStatement, names: set[str]
+    ) -> bool: ...
+    def _stmt_is_record_view_container_alias_binding(
+        self, stmt: HirStatement, aliases: set[str], container_names: set[str]
+    ) -> bool: ...
+    def _stmt_is_ignored_invalid_record_view_alias_binding(
+        self, stmt: HirStatement, record_view_names: set[str], invalid_aliases: set[str]
+    ) -> bool: ...
+    def _except_binding_alias_pair(
+        self, stmt: HirStatement
+    ) -> tuple[str | None, str | None]: ...
+    def _exception_record_identity_call_source_name(
+        self, expr: HirExpression | None, visiting: set[tuple[int, str]] | None = None
+    ) -> str | None: ...
+    def _exception_record_identity_call_target_source_name(
+        self, expr: HirCall, resolved: HirFunction, visiting: set[tuple[int, str]]
+    ) -> str | None: ...
+    def _exception_record_identity_arg_source_name(
+        self, expr: HirExpression | None, visiting: set[tuple[int, str]]
+    ) -> str | None: ...
+    def _function_is_exception_record_identity_return(
+        self,
+        func: HirFunction,
+        param_name: str,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> bool: ...
+    def _statements_return_exception_record_identity(
+        self,
+        body: list[HirStatement],
+        record_names: set[str],
+        visiting: set[tuple[int, str]],
+    ) -> bool: ...
+    def _statements_exception_record_identity_flow(
+        self,
+        body: list[HirStatement],
+        record_names: set[str],
+        visiting: set[tuple[int, str]],
+    ) -> tuple[bool, set[str] | None]: ...
+    def _stmt_exception_record_identity_flow(
+        self, stmt: HirStatement, record_names: set[str], visiting: set[tuple[int, str]]
+    ) -> tuple[bool, set[str] | None]: ...
+    def _statements_update_exception_record_identity_aliases(
+        self,
+        body: list[HirStatement],
+        record_names: set[str],
+        visiting: set[tuple[int, str]],
+    ) -> set[str] | None: ...
+    def _stmt_is_exception_record_identity_view_only(
+        self, stmt: HirStatement, record_names: set[str], visiting: set[tuple[int, str]]
+    ) -> bool: ...
+    def _return_value_is_exception_record_identity(
+        self,
+        value: HirExpression | None,
+        record_names: set[str],
+        visiting: set[tuple[int, str]],
+    ) -> bool: ...
+    def _if_returns_exception_record_identity(
+        self, stmt: HirIf, record_names: set[str], visiting: set[tuple[int, str]]
+    ) -> bool: ...
+    def _if_exception_record_identity_flow(
+        self, stmt: HirIf, record_names: set[str], visiting: set[tuple[int, str]]
+    ) -> tuple[bool, set[str] | None]: ...
+    def _if_updates_exception_record_identity_aliases(
+        self, stmt: HirIf, record_names: set[str], visiting: set[tuple[int, str]]
+    ) -> set[str] | None: ...
+    def _match_returns_exception_record_identity(
+        self, stmt: HirMatch, record_names: set[str], visiting: set[tuple[int, str]]
+    ) -> bool: ...
+    def _match_exception_record_identity_flow(
+        self, stmt: HirMatch, record_names: set[str], visiting: set[tuple[int, str]]
+    ) -> tuple[bool, set[str] | None]: ...
+    def _match_updates_exception_record_identity_aliases(
+        self, stmt: HirMatch, record_names: set[str], visiting: set[tuple[int, str]]
+    ) -> set[str] | None: ...
+    def _merge_exception_record_identity_branch_flows(
+        self, branch_flows: list[tuple[bool, set[str] | None]]
+    ) -> tuple[bool, set[str] | None]: ...
+    def _expr_is_exception_record_identity_view_condition(
+        self,
+        expr: HirExpression | None,
+        record_names: set[str],
+        visiting: set[tuple[int, str]],
+    ) -> bool: ...
+    def _stmt_redefines_name(self, stmt: HirStatement, name: str) -> bool: ...
+    def _merge_except_binding_use_kinds(
+        self, lhs: ExceptBindingUseKind, rhs: ExceptBindingUseKind
+    ) -> ExceptBindingUseKind: ...
+    def _stmt_is_except_binding_current_reraise(
+        self, stmt: HirStatement, name: str, aliases: set[str] | None = None
+    ) -> bool: ...
+    def _expr_except_binding_use_kind(
+        self,
+        name: str,
+        expr: HirNode | None,
+        record_view_aliases: set[str] | None = None,
+    ) -> ExceptBindingUseKind: ...
+    def _expr_exception_record_view_call_use_kind(
+        self,
+        record_view_names: set[str],
+        expr: HirExpression | None,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> ExceptBindingUseKind: ...
+    def _expr_exception_record_view_call_target_use_kind(
+        self,
+        record_view_names: set[str],
+        expr: HirCall,
+        resolved: HirFunction,
+        visiting: set[tuple[int, str]],
+    ) -> ExceptBindingUseKind: ...
+    def _expr_exception_record_container_view_call_use_kind(
+        self,
+        container_names: set[str],
+        expr: HirExpression | None,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> ExceptBindingUseKind: ...
+    def _expr_exception_record_container_view_call_target_use_kind(
+        self,
+        container_names: set[str],
+        expr: HirCall,
+        resolved: HirFunction,
+        visiting: set[tuple[int, str]],
+    ) -> ExceptBindingUseKind: ...
+    def _exception_record_param_use_kind(
+        self,
+        func: HirFunction,
+        param: HirParam,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> ExceptBindingUseKind: ...
+    def _stmt_is_safe_exception_record_container_view_literal(
+        self,
+        stmt: HirStatement,
+        record_names: set[str],
+        remaining_statements: list[HirStatement],
+        *,
+        payload_field_allowed: bool = False,
+        direct_container_payload_field_allowed: bool = False,
+    ) -> bool: ...
+    def _expr_references_exception_record_container_only_as_safe_view(
+        self,
+        expr: HirExpression | None,
+        local_name: str,
+        *,
+        payload_field_allowed: bool = False,
+        direct_container_payload_field_allowed: bool = False,
+    ) -> bool: ...
+    def _expr_is_safe_exception_record_container_view(
+        self,
+        expr: HirExpression | None,
+        local_name: str,
+        *,
+        payload_field_allowed: bool = False,
+        direct_container_payload_field_allowed: bool = False,
+    ) -> bool: ...
+    def _expr_is_direct_exception_record_container_payload_field(
+        self, expr: HirExpression | None, local_name: str
+    ) -> bool: ...
+    def _expr_is_safe_exception_record_container_view_call(
+        self, expr: HirCall, local_name: str, *, payload_field_allowed: bool = False
+    ) -> bool: ...
+    def _exception_record_container_view_call_target_is_safe(
+        self,
+        expr: HirCall,
+        resolved: HirFunction,
+        local_name: str,
+        *,
+        payload_field_allowed: bool = False,
+    ) -> bool: ...
+    def _exception_record_container_view_param_is_safe(
+        self, func: HirFunction, param: HirParam, *, payload_field_allowed: bool = False
+    ) -> bool: ...
+    def _exception_record_container_param_is_safe(
+        self,
+        func: HirFunction,
+        param: HirParam,
+        *,
+        payload_field_allowed: bool = False,
+        visiting: set[tuple[int, str, str]] | None = None,
+    ) -> bool: ...
+    def _expr_is_safe_exception_record_container_message_view(
+        self, expr: HirExpression | None, local_name: str
+    ) -> bool: ...
+    def _expr_is_safe_exception_record_container_field_view(
+        self, expr: HirExpression | None, local_name: str
+    ) -> bool: ...
+    def _expr_is_exception_record_container_payload_view(
+        self, expr: HirExpression | None, local_name: str
+    ) -> bool: ...
+    def _expr_is_exception_record_container_type_guard_view(
+        self, expr: HirExpression | None, local_name: str
+    ) -> bool: ...
+    def _expr_is_exception_record_container_literal_index_path(
+        self, expr: HirExpression | None, local_name: str
+    ) -> bool: ...
+    def _expr_is_exception_record_container_literal(
+        self, expr: HirExpression | None, record_names: set[str]
+    ) -> bool: ...
+    def _expr_is_exception_record_container_aggregate_literal(
+        self, expr: HirExpression | None, record_names: set[str]
+    ) -> bool: ...
+    def _expr_exception_record_param_use_kind(
+        self,
+        record_names: set[str],
+        expr: HirNode | None,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> ExceptBindingUseKind: ...
+    def _is_exception_record_type(self, typ: HirType | None) -> bool: ...
+    def _type_contains_exception_record_view(
+        self, typ: HirType | None, visiting: set[int] | None = None
+    ) -> bool: ...
+    def _expr_is_record_payload_none_check(
+        self,
+        names: set[str],
+        expr: HirExpression | None,
+        *,
+        container_names: set[str] | None = None,
     ) -> bool: ...

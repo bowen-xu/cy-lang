@@ -5,15 +5,13 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from cyc.mir.exceptions import (
-    BUILTIN_EXCEPTIONS,
     HirCall,
     HirExpression,
     HirFunction,
     HirNewExpr,
     HirTry,
-    exception_matches,
 )
-from cyc.mir.exception_contract import ExceptBindingUseKind
+
 
 class _ExceptionLoweringTryFastPath07:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
@@ -38,8 +36,14 @@ class _ExceptionLoweringTryFastPath07:
     ) -> bool:
         if not stmt.except_clauses or not getattr(stmt, "finally_body", None):
             return False
-        current_func = current_func or getattr(self, "_current_hir_func", None) or getattr(self, "_current_func", None)
-        if current_func is not None and not self._uses_zero_cost_exceptions(current_func):
+        current_func = (
+            current_func
+            or getattr(self, "_current_hir_func", None)
+            or getattr(self, "_current_func", None)
+        )
+        if current_func is not None and not self._uses_zero_cost_exceptions(
+            current_func
+        ):
             return False
         return self._try_supports_zero_cost_fast_path(
             self._desugar_try_except_finally(stmt),
@@ -96,9 +100,10 @@ class _ExceptionLoweringTryFastPath07:
                     args = list(getattr(node, "args", []) or [])
                     kwargs = getattr(node, "kwargs", None) or {}
                     args.extend(kwargs.values())
-                    if (
-                        any(self._expr_creates_cleanup_temporary(arg) for arg in args)
-                        and not self._unwind_call_with_cleanup_temporary_is_supported(node, resolved, current_func)
+                    if any(
+                        self._expr_creates_cleanup_temporary(arg) for arg in args
+                    ) and not self._unwind_call_with_cleanup_temporary_is_supported(
+                        node, resolved, current_func
                     ):
                         return True
         return False
@@ -121,75 +126,8 @@ class _ExceptionLoweringTryFastPath07:
         for node in self._walk_expressions(expr):
             if isinstance(node, HirNewExpr):
                 return True
-            if isinstance(node, HirCall) and self._type_needs_cleanup(getattr(node, "resolved_type", None)):
+            if isinstance(node, HirCall) and self._type_needs_cleanup(
+                getattr(node, "resolved_type", None)
+            ):
                 return True
         return False
-
-    def _zero_cost_catch_binding_needs_dynamic_payload(
-        self,
-        caught_name: str | None,
-        as_name: str | None,
-        body,
-        thrown_names: set[str] | None = None,
-    ) -> bool:
-        if not as_name:
-            return False
-        use_kind = self._except_binding_use_kind(as_name, body, caught_name, thrown_names)
-        if use_kind is ExceptBindingUseKind.UNUSED:
-            return False
-        if self._zero_cost_catch_payload_class_name(caught_name) is not None:
-            return False
-        if not self._thrown_names_may_include_user_payload(caught_name, thrown_names):
-            return False
-        if use_kind is ExceptBindingUseKind.ZERO_COST_RECORD_VIEW:
-            return False
-        if use_kind is ExceptBindingUseKind.PAYLOAD_FIELD:
-            return False
-        return self._thrown_names_may_include_user_payload(caught_name, thrown_names)
-
-    def _zero_cost_payload_field_allowed_for_catch_binding(
-        self,
-        caught_name: str | None,
-        as_name: str | None,
-        body,
-        thrown_names: set[str] | None,
-    ) -> bool:
-        if self._zero_cost_payload_field_has_unique_user_exception(caught_name, thrown_names):
-            return True
-        if not as_name:
-            return False
-        return self._except_binding_payload_field_uses_are_type_guarded(
-            as_name,
-            body,
-            thrown_names,
-        )
-
-    def _caught_name_can_match_user_exception(self, caught_name: str | None) -> bool:
-        if caught_name is None:
-            return True
-        if caught_name in getattr(self, "_class_fields", {}):
-            return True
-        return caught_name in BUILTIN_EXCEPTIONS and exception_matches("Exception", caught_name)
-
-    def _thrown_names_have_unknown_user_payload(
-        self,
-        caught_name: str | None,
-        thrown_names: set[str] | None,
-    ) -> bool:
-        return (
-            thrown_names is None
-            or "BaseException" in thrown_names
-        ) and self._caught_name_can_match_user_exception(caught_name)
-
-    def _thrown_names_may_include_user_payload(
-        self,
-        caught_name: str | None,
-        thrown_names: set[str] | None,
-    ) -> bool:
-        if self._thrown_names_have_unknown_user_payload(caught_name, thrown_names):
-            return True
-        return any(
-            self._exception_class_matches(exact_name, caught_name)
-            for exact_name in (thrown_names or set())
-            if exact_name in getattr(self, "_class_fields", {})
-        )

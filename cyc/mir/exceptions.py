@@ -6,7 +6,11 @@ from contextlib import contextmanager
 
 from collections.abc import Iterator
 
-from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches, exception_matches
+from cyc.exceptions import (
+    BUILTIN_EXCEPTIONS,
+    exception_class_matches,
+    exception_matches,
+)
 
 from cyc.hir.class_layout import direct_nominal_base_names
 
@@ -117,6 +121,7 @@ from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 from cyc.mir.exception_catch_payload_fields import (
     ExceptionCatchPayloadFieldAnalysisMixin,
 )
+from cyc.mir.exception_catch_binding_policy import ExceptionCatchBindingPolicyMixin
 from cyc.mir.exception_constructor_cleanup import ExceptionConstructorCleanupMixin
 from cyc.mir.exception_body_unwind_analysis import ExceptionBodyUnwindAnalysisMixin
 from cyc.mir.exception_effect_summary import ExceptionEffectSummaryMixin
@@ -131,6 +136,13 @@ from cyc.mir.exception_payload_borrow_analysis import (
 )
 from cyc.mir.exception_payload_type_analysis import ExceptionPayloadTypeAnalysisMixin
 from cyc.mir.exception_record_queries import ExceptionRecordQueryMixin
+from cyc.mir.exception_record_alias_analysis import ExceptionRecordAliasAnalysisMixin
+from cyc.mir.exception_record_container_analysis import (
+    ExceptionRecordContainerAnalysisMixin,
+)
+from cyc.mir.exception_record_identity_analysis import (
+    ExceptionRecordIdentityAnalysisMixin,
+)
 from cyc.mir.exception_raise_unwind_analysis import ExceptionRaiseUnwindAnalysisMixin
 from cyc.mir.exception_statement_unwind_analysis import (
     ExceptionStatementUnwindAnalysisMixin,
@@ -149,39 +161,71 @@ from cyc.mir.exception_unwind_callable_dispatch import (
 from cyc.mir.exception_unwind_target_analysis import ExceptionUnwindTargetAnalysisMixin
 from cyc.mir.exception_unwind_traversal import ExceptionUnwindTraversalMixin
 
-from ._exception_lowering_raise_construction_01 import _ExceptionLoweringRaiseConstruction01
-from ._exception_lowering_raise_construction_02 import _ExceptionLoweringRaiseConstruction02
-from ._exception_lowering_raise_construction_03 import _ExceptionLoweringRaiseConstruction03
-from ._exception_lowering_raise_construction_04 import _ExceptionLoweringRaiseConstruction04
-from ._exception_lowering_raise_construction_05 import _ExceptionLoweringRaiseConstruction05
+from ._exception_lowering_raise_construction_01 import (
+    _ExceptionLoweringRaiseConstruction01,
+)
+from ._exception_lowering_raise_construction_02 import (
+    _ExceptionLoweringRaiseConstruction02,
+)
+from ._exception_lowering_raise_construction_03 import (
+    _ExceptionLoweringRaiseConstruction03,
+)
+from ._exception_lowering_raise_construction_04 import (
+    _ExceptionLoweringRaiseConstruction04,
+)
+from ._exception_lowering_raise_construction_05 import (
+    _ExceptionLoweringRaiseConstruction05,
+)
 from ._exception_lowering_try_fast_path_01 import _ExceptionLoweringTryFastPath01
 from ._exception_lowering_try_fast_path_04 import _ExceptionLoweringTryFastPath04
 from ._exception_lowering_try_fast_path_05 import _ExceptionLoweringTryFastPath05
 from ._exception_lowering_try_fast_path_06 import _ExceptionLoweringTryFastPath06
 from ._exception_lowering_try_fast_path_07 import _ExceptionLoweringTryFastPath07
-from ._exception_lowering_catch_binding_analysis_01 import _ExceptionLoweringCatchBindingAnalysis01
-from ._exception_lowering_catch_binding_analysis_02 import _ExceptionLoweringCatchBindingAnalysis02
-from ._exception_lowering_catch_binding_analysis_03 import _ExceptionLoweringCatchBindingAnalysis03
-from ._exception_lowering_catch_binding_analysis_04 import _ExceptionLoweringCatchBindingAnalysis04
-from ._exception_lowering_catch_binding_analysis_05 import _ExceptionLoweringCatchBindingAnalysis05
-from ._exception_lowering_catch_binding_analysis_06 import _ExceptionLoweringCatchBindingAnalysis06
-from ._exception_lowering_catch_binding_analysis_07 import _ExceptionLoweringCatchBindingAnalysis07
-from ._exception_lowering_catch_binding_analysis_08 import _ExceptionLoweringCatchBindingAnalysis08
-from ._exception_lowering_finally_fast_path_01 import _ExceptionLoweringFinallyFastPath01
-from ._exception_lowering_finally_fast_path_02 import _ExceptionLoweringFinallyFastPath02
-from ._exception_lowering_finally_fast_path_03 import _ExceptionLoweringFinallyFastPath03
-from ._exception_lowering_finally_fast_path_04 import _ExceptionLoweringFinallyFastPath04
-from ._exception_lowering_finally_fast_path_05 import _ExceptionLoweringFinallyFastPath05
-from ._exception_lowering_finally_fast_path_06 import _ExceptionLoweringFinallyFastPath06
-from ._exception_lowering_finally_fast_path_07 import _ExceptionLoweringFinallyFastPath07
-from ._exception_lowering_finally_fast_path_08 import _ExceptionLoweringFinallyFastPath08
-from ._exception_lowering_finally_fast_path_09 import _ExceptionLoweringFinallyFastPath09
-from ._exception_lowering_zero_cost_lowering_01 import _ExceptionLoweringZeroCostLowering01
-from ._exception_lowering_zero_cost_lowering_02 import _ExceptionLoweringZeroCostLowering02
-from ._exception_lowering_zero_cost_lowering_03 import _ExceptionLoweringZeroCostLowering03
-from ._exception_lowering_zero_cost_lowering_04 import _ExceptionLoweringZeroCostLowering04
-from ._exception_lowering_zero_cost_lowering_05 import _ExceptionLoweringZeroCostLowering05
-from ._exception_lowering_zero_cost_lowering_06 import _ExceptionLoweringZeroCostLowering06
+from ._exception_lowering_finally_fast_path_01 import (
+    _ExceptionLoweringFinallyFastPath01,
+)
+from ._exception_lowering_finally_fast_path_02 import (
+    _ExceptionLoweringFinallyFastPath02,
+)
+from ._exception_lowering_finally_fast_path_03 import (
+    _ExceptionLoweringFinallyFastPath03,
+)
+from ._exception_lowering_finally_fast_path_04 import (
+    _ExceptionLoweringFinallyFastPath04,
+)
+from ._exception_lowering_finally_fast_path_05 import (
+    _ExceptionLoweringFinallyFastPath05,
+)
+from ._exception_lowering_finally_fast_path_06 import (
+    _ExceptionLoweringFinallyFastPath06,
+)
+from ._exception_lowering_finally_fast_path_07 import (
+    _ExceptionLoweringFinallyFastPath07,
+)
+from ._exception_lowering_finally_fast_path_08 import (
+    _ExceptionLoweringFinallyFastPath08,
+)
+from ._exception_lowering_finally_fast_path_09 import (
+    _ExceptionLoweringFinallyFastPath09,
+)
+from ._exception_lowering_zero_cost_lowering_01 import (
+    _ExceptionLoweringZeroCostLowering01,
+)
+from ._exception_lowering_zero_cost_lowering_02 import (
+    _ExceptionLoweringZeroCostLowering02,
+)
+from ._exception_lowering_zero_cost_lowering_03 import (
+    _ExceptionLoweringZeroCostLowering03,
+)
+from ._exception_lowering_zero_cost_lowering_04 import (
+    _ExceptionLoweringZeroCostLowering04,
+)
+from ._exception_lowering_zero_cost_lowering_05 import (
+    _ExceptionLoweringZeroCostLowering05,
+)
+from ._exception_lowering_zero_cost_lowering_06 import (
+    _ExceptionLoweringZeroCostLowering06,
+)
 
 __all__: list[str] = ["ExceptionLoweringMixin"]
 
@@ -211,14 +255,10 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringTryFastPath06,
     _ExceptionLoweringTryFastPath07,
     ExceptionRecordQueryMixin,
-    _ExceptionLoweringCatchBindingAnalysis01,
-    _ExceptionLoweringCatchBindingAnalysis02,
-    _ExceptionLoweringCatchBindingAnalysis03,
-    _ExceptionLoweringCatchBindingAnalysis04,
-    _ExceptionLoweringCatchBindingAnalysis05,
-    _ExceptionLoweringCatchBindingAnalysis06,
-    _ExceptionLoweringCatchBindingAnalysis07,
-    _ExceptionLoweringCatchBindingAnalysis08,
+    ExceptionCatchBindingPolicyMixin,
+    ExceptionRecordAliasAnalysisMixin,
+    ExceptionRecordIdentityAnalysisMixin,
+    ExceptionRecordContainerAnalysisMixin,
     ExceptionCatchPayloadFieldAnalysisMixin,
     ExceptionPayloadBorrowAnalysisMixin,
     ExceptionPayloadTypeAnalysisMixin,
