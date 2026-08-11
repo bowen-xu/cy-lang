@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
-    from cyc.hir._nodes_declarations import HirFunction
+    from cyc.hir._nodes_declarations import HirClass, HirFunction
     from cyc.hir._nodes_expressions import HirCall, HirExpression
     from cyc.hir._nodes_module import HirModule, HirResolvedImport
-    from cyc.hir._nodes_types import HirType
+    from cyc.hir._nodes_types import HirType, HirVariantType
     from typeflow.cy_bridge import CyTypeFlowReturnBootstrapResult
 
 __all__: list[str] = [
@@ -18,6 +18,7 @@ __all__: list[str] = [
     "HirProvenance",
     "HirResolvedCallMetadata",
     "HirRuntimeDispatchMetadata",
+    "HirTypeObjectConstructorCase",
     "HirVariantMethodCase",
 ]
 
@@ -69,6 +70,20 @@ class HirVariantMethodCase:
     method: HirFunction
 
 
+@dataclass(frozen=True, slots=True)
+class HirTypeObjectConstructorCase:
+    """运行时 type-object constructor 的一个已解析分支。"""
+
+    class_definition: HirClass
+    constructor: HirFunction | None
+    arguments: tuple[HirExpression, ...]
+    keyword_arguments: dict[str, HirExpression]
+    result_index: int
+    result_variant_type: HirVariantType
+    actual_type: HirType | None = None
+    type_object_index: int | None = None
+
+
 @dataclass(slots=True)
 class HirRuntimeDispatchMetadata:
     """调用表达式供 MIR 消费的运行时 dispatch 结果。"""
@@ -77,3 +92,10 @@ class HirRuntimeDispatchMetadata:
     class_static_method_call: bool = False
     type_object_static_method_cases: tuple[tuple[HirType, HirFunction], ...] = ()
     cref_method_receiver: HirExpression | None = None
+    interface_type_object_constructor_cases: tuple[
+        HirTypeObjectConstructorCase, ...
+    ] = ()
+    variant_type_object_constructor_cases: tuple[HirTypeObjectConstructorCase, ...] = ()
+    type_object_constructor_target_name: str | None = None
+    type_object_constructor_table_symbol: str | None = None
+    type_object_constructor_result_kind: Literal["owned"] | None = None

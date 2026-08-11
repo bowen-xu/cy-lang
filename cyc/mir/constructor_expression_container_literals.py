@@ -1,12 +1,10 @@
-"""Constructor expression lowering 的 list_dict 职责分片 1。"""
+"""list/dict 与 constructor-like 表达式的 MIR lowering。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.hir.type_identity import semantic_types_equal
-
-from cyc.mir.expression_constructors import (
+from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirCrefExpr,
     HirCrefLoadExpr,
@@ -24,15 +22,17 @@ from cyc.mir.expression_constructors import (
     HirUnsafeCastExpr,
     HirVariantConsExpr,
     HirVrefExpr,
-    MirInstr,
-    MirOperand,
-    MirVar,
-    Opcode,
-    _DictLiteralMetadata,
 )
+from cyc.hir.type_identity import semantic_types_equal
+from cyc.mir.constructor_expression_contract import DictLiteralMetadata
+from cyc.mir.constructor_expression_host import ConstructorExpressionHost
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-class _ConstructorExpressionLoweringListDict01:
-    """封装 list_dict value 的构造与 metadata 传播。"""
+__all__: list[str] = ["ConstructorContainerLiteralMixin"]
+
+
+class ConstructorContainerLiteralMixin(ConstructorExpressionHost):
+    """分派 constructor-like 表达式并降低 list/dict literal。"""
 
     def _lower_constructor_expr(
         self,
@@ -66,6 +66,7 @@ class _ConstructorExpressionLoweringListDict01:
             return self._lower_new_expr(expr)
         return None
 
+    @override
     def _lower_list_literal(
         self,
         expr: HirListLiteral,
@@ -73,8 +74,10 @@ class _ConstructorExpressionLoweringListDict01:
         """降低 list literal，并在发出 LIST_NEW 前固定递归 callable metadata。"""
 
         list_type = self._canonical_type(expr.resolved_type)
-        expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
-        expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+        expected_stack = self._expected_clean_container_type_stack
+        expected_type = (
+            self._canonical_type(expected_stack[-1]) if expected_stack else None
+        )
         if isinstance(expected_type, HirListType) and semantic_types_equal(
             expected_type,
             list_type,
@@ -106,7 +109,9 @@ class _ConstructorExpressionLoweringListDict01:
             element_var, _ = self._lower_expr_with_callable_abi_context(
                 element,
                 expected_type=list_type.inner,
-                allow_clean_callable=metadata.allows_clean_lowering(element_storage_abi),
+                allow_clean_callable=metadata.allows_clean_lowering(
+                    element_storage_abi
+                ),
             )
             values.append(element_var)
 
@@ -143,9 +148,10 @@ class _ConstructorExpressionLoweringListDict01:
                 ),
             )
         )
-        list_var._list_owned = True
+        list_var.mark_cleanup_resource_owned("list")
         return list_var, expr.resolved_type
 
+    @override
     def _lower_dict_literal(
         self,
         expr: HirDictLiteral,
@@ -153,8 +159,10 @@ class _ConstructorExpressionLoweringListDict01:
         """降低 dict literal，并在发出 DICT_NEW 前固定 value callable metadata。"""
 
         dict_type = self._canonical_type(expr.resolved_type)
-        expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
-        expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+        expected_stack = self._expected_clean_container_type_stack
+        expected_type = (
+            self._canonical_type(expected_stack[-1]) if expected_stack else None
+        )
         if isinstance(expected_type, HirDictType) and semantic_types_equal(
             expected_type,
             dict_type,
@@ -236,19 +244,20 @@ class _ConstructorExpressionLoweringListDict01:
                 ),
             )
         )
-        dict_var._dict_owned = True
+        dict_var.mark_cleanup_resource_owned("dict")
         return dict_var, expr.resolved_type
 
+    @override
     def _build_dict_literal_metadata(
         self,
         expr: HirDictLiteral,
         dict_type: HirDictType,
         *,
         force_legacy_callable: bool,
-    ) -> _DictLiteralMetadata:
+    ) -> DictLiteralMetadata:
         """从静态 value type 建立候选，并按 literal 实际形态裁剪。"""
 
-        metadata = _DictLiteralMetadata(
+        metadata = DictLiteralMetadata(
             allows_direct_callable=(
                 not force_legacy_callable
                 and isinstance(self._canonical_type(dict_type.value), HirFuncType)
@@ -256,7 +265,9 @@ class _ConstructorExpressionLoweringListDict01:
             value_list_element_callable_abi=(
                 None
                 if force_legacy_callable
-                else self._dict_value_list_elem_callable_abi_for_clean_signature(dict_type)
+                else self._dict_value_list_elem_callable_abi_for_clean_signature(
+                    dict_type
+                )
             ),
             value_tuple_element_callable_abis=(
                 None

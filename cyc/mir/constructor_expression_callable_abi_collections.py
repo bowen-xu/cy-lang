@@ -1,25 +1,31 @@
-"""Constructor expression lowering 的 callable_metadata 职责分片 2。"""
+"""构造表达式的 list/dict 递归 callable ABI 判定。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.mir.expression_constructors import (
+from cyc.hir.nodes import (
     HirDictLiteral,
     HirDictType,
     HirListLiteral,
     HirListType,
     HirTupleLiteral,
     HirTupleType,
+    HirType,
 )
+from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 
-class _ConstructorExpressionLoweringCallableMetadata02:
-    """封装 callable_metadata value 的构造与 metadata 传播。"""
+__all__: list[str] = ["ConstructorCallableAbiCollectionMixin"]
 
+
+class ConstructorCallableAbiCollectionMixin(ConstructorExpressionHost):
+    """判定 list/dict literal 的递归 tuple callable ABI。"""
+
+    @override
     def _list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
         self,
         expr: HirListLiteral,
-        list_type,
+        list_type: HirType | None,
     ) -> bool:
         list_type = self._canonical_type(list_type)
         if not isinstance(list_type, HirListType):
@@ -31,7 +37,9 @@ class _ConstructorExpressionLoweringCallableMetadata02:
                 and self._tuple_literal_supports_clean_tuple_elem_callable_abis(
                     element,
                     inner_type,
-                    self._tuple_type_tuple_elem_callable_abis_for_clean_signature(inner_type),
+                    self._tuple_type_tuple_elem_callable_abis_for_clean_signature(
+                        inner_type
+                    ),
                 )
                 for element in expr.elements
             )
@@ -46,10 +54,11 @@ class _ConstructorExpressionLoweringCallableMetadata02:
             )
         return False
 
+    @override
     def _list_literal_elements_support_clean_tuple_dict_value_callable_abis(
         self,
         expr: HirListLiteral,
-        list_type,
+        list_type: HirType | None,
     ) -> bool:
         list_type = self._canonical_type(list_type)
         if not isinstance(list_type, HirListType):
@@ -61,7 +70,9 @@ class _ConstructorExpressionLoweringCallableMetadata02:
                 and self._tuple_literal_supports_clean_dict_value_callable_abis(
                     element,
                     inner_type,
-                    self._tuple_type_dict_value_callable_abis_for_clean_signature(inner_type),
+                    self._tuple_type_dict_value_callable_abis_for_clean_signature(
+                        inner_type
+                    ),
                 )
                 for element in expr.elements
             )
@@ -76,10 +87,11 @@ class _ConstructorExpressionLoweringCallableMetadata02:
             )
         return False
 
+    @override
     def _dict_literal_values_support_clean_tuple_callable_abis(
         self,
         expr: HirDictLiteral,
-        dict_type,
+        dict_type: HirType | None,
     ) -> bool:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
@@ -106,10 +118,11 @@ class _ConstructorExpressionLoweringCallableMetadata02:
             )
         return False
 
+    @override
     def _dict_literal_values_support_clean_tuple_list_elem_callable_abis(
         self,
         expr: HirDictLiteral,
-        dict_type,
+        dict_type: HirType | None,
     ) -> bool:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
@@ -121,7 +134,9 @@ class _ConstructorExpressionLoweringCallableMetadata02:
                 and self._tuple_literal_supports_clean_list_elem_callable_abis(
                     value,
                     value_type,
-                    self._tuple_type_list_elem_callable_abis_for_clean_signature(value_type),
+                    self._tuple_type_list_elem_callable_abis_for_clean_signature(
+                        value_type
+                    ),
                 )
                 for _, value in expr.entries
             )
@@ -136,10 +151,11 @@ class _ConstructorExpressionLoweringCallableMetadata02:
             )
         return False
 
+    @override
     def _dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
         self,
         expr: HirDictLiteral,
-        dict_type,
+        dict_type: HirType | None,
     ) -> bool:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
@@ -151,7 +167,9 @@ class _ConstructorExpressionLoweringCallableMetadata02:
                 and self._tuple_literal_supports_clean_tuple_elem_callable_abis(
                     value,
                     value_type,
-                    self._tuple_type_tuple_elem_callable_abis_for_clean_signature(value_type),
+                    self._tuple_type_tuple_elem_callable_abis_for_clean_signature(
+                        value_type
+                    ),
                 )
                 for _, value in expr.entries
             )
@@ -166,10 +184,11 @@ class _ConstructorExpressionLoweringCallableMetadata02:
             )
         return False
 
+    @override
     def _dict_literal_values_support_clean_tuple_dict_value_callable_abis(
         self,
         expr: HirDictLiteral,
-        dict_type,
+        dict_type: HirType | None,
     ) -> bool:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
@@ -181,7 +200,9 @@ class _ConstructorExpressionLoweringCallableMetadata02:
                 and self._tuple_literal_supports_clean_dict_value_callable_abis(
                     value,
                     value_type,
-                    self._tuple_type_dict_value_callable_abis_for_clean_signature(value_type),
+                    self._tuple_type_dict_value_callable_abis_for_clean_signature(
+                        value_type
+                    ),
                 )
                 for _, value in expr.entries
             )

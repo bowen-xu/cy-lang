@@ -2,6 +2,7 @@ import unittest
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
     HirAssign,
     HirBinOp,
@@ -84,6 +85,31 @@ from cyc.mir.variants import VariantLoweringMixin
 from cyc.mir.ir import MirFunction, MirOperand, MirVar, Opcode
 
 
+def _type_object_constructor_case(
+    constructor: HirFunction | None,
+    *,
+    class_name: str = "RuntimeCase",
+    class_definition: HirClass | None = None,
+    type_object_index: int | None = None,
+) -> HirTypeObjectConstructorCase:
+    """建立供 MIR exception/call-target 测试使用的强类型 constructor case。"""
+
+    if class_definition is None:
+        class_definition = HirClass(name=class_name)
+    result_type = HirUnresolvedType(name=class_name)
+    result_variant_type = HirVariantType(members=[result_type])
+    return HirTypeObjectConstructorCase(
+        class_definition=class_definition,
+        constructor=constructor,
+        arguments=(),
+        keyword_arguments={},
+        result_index=0,
+        result_variant_type=result_variant_type,
+        actual_type=result_type,
+        type_object_index=type_object_index,
+    )
+
+
 class MirEHModelTests(unittest.TestCase):
     def _external_varargs_helper(self, name: str, return_type=None) -> HirFunction:
         helper = HirFunction(
@@ -101,7 +127,9 @@ class MirEHModelTests(unittest.TestCase):
         helper.provenance.origin_module_name = "dep"
         return helper
 
-    def _zero_cost_throwing_helper(self, name: str, exception_name: str = "ValueError") -> HirFunction:
+    def _zero_cost_throwing_helper(
+        self, name: str, exception_name: str = "ValueError"
+    ) -> HirFunction:
         return HirFunction(
             name=name,
             params=[],
@@ -120,14 +148,26 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._module_global_decls = []
         lowerer._module_lifecycle_zero_cost_enabled = True
 
-        self.assertTrue(lowerer._internal_module_function_supports_zero_cost_lifecycle("__cy_module_init"))
-        self.assertTrue(lowerer._internal_module_function_supports_zero_cost_lifecycle("__cy_module_fini"))
+        self.assertTrue(
+            lowerer._internal_module_function_supports_zero_cost_lifecycle(
+                "__cy_module_init"
+            )
+        )
+        self.assertTrue(
+            lowerer._internal_module_function_supports_zero_cost_lifecycle(
+                "__cy_module_fini"
+            )
+        )
         self.assertEqual(
-            lowerer._internal_module_function_exception_lowering_mode("__cy_module_init"),
+            lowerer._internal_module_function_exception_lowering_mode(
+                "__cy_module_init"
+            ),
             ExceptionLoweringMode.ZERO_COST,
         )
         self.assertEqual(
-            lowerer._internal_module_function_exception_lowering_mode("__cy_module_fini"),
+            lowerer._internal_module_function_exception_lowering_mode(
+                "__cy_module_fini"
+            ),
             ExceptionLoweringMode.ZERO_COST,
         )
 
@@ -136,21 +176,41 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._module_global_decls = []
         lowerer._module_lifecycle_zero_cost_enabled = True
 
-        self.assertFalse(lowerer._internal_module_function_supports_zero_cost_lifecycle("__cy_helper"))
-        with self.assertRaisesRegex(ValueError, "Unsupported internal module lifecycle function"):
+        self.assertFalse(
+            lowerer._internal_module_function_supports_zero_cost_lifecycle(
+                "__cy_helper"
+            )
+        )
+        with self.assertRaisesRegex(
+            ValueError, "Unsupported internal module lifecycle function"
+        ):
             lowerer._internal_module_function_exception_lowering_mode("__cy_helper")
-        with self.assertRaisesRegex(ValueError, "Unsupported internal module lifecycle function"):
+        with self.assertRaisesRegex(
+            ValueError, "Unsupported internal module lifecycle function"
+        ):
             lowerer._begin_internal_module_function("__cy_helper")
 
-    def test_internal_module_lifecycle_rejects_legacy_fallback_when_gate_is_disabled(self):
+    def test_internal_module_lifecycle_rejects_legacy_fallback_when_gate_is_disabled(
+        self,
+    ):
         lowerer = MirLowerer()
         lowerer._module_global_decls = []
         lowerer._module_lifecycle_zero_cost_enabled = False
 
-        self.assertFalse(lowerer._internal_module_function_supports_zero_cost_lifecycle("__cy_module_init"))
-        with self.assertRaisesRegex(TypeError, "unsupported zero-cost module lifecycle boundary"):
-            lowerer._internal_module_function_exception_lowering_mode("__cy_module_init")
-        with self.assertRaisesRegex(TypeError, "unsupported zero-cost module lifecycle boundary"):
+        self.assertFalse(
+            lowerer._internal_module_function_supports_zero_cost_lifecycle(
+                "__cy_module_init"
+            )
+        )
+        with self.assertRaisesRegex(
+            TypeError, "unsupported zero-cost module lifecycle boundary"
+        ):
+            lowerer._internal_module_function_exception_lowering_mode(
+                "__cy_module_init"
+            )
+        with self.assertRaisesRegex(
+            TypeError, "unsupported zero-cost module lifecycle boundary"
+        ):
             lowerer._begin_internal_module_function("__cy_module_init")
 
     def test_function_exception_state_rejects_unknown_lowering_mode(self):
@@ -168,7 +228,9 @@ class MirEHModelTests(unittest.TestCase):
             exception_lowering_mode=ExceptionLoweringMode.LEGACY_STATE,
         )
 
-        with self.assertRaisesRegex(TypeError, "legacy exception state shim has been removed"):
+        with self.assertRaisesRegex(
+            TypeError, "legacy exception state shim has been removed"
+        ):
             lowerer._setup_function_exception_state(mf)
 
     def test_assignment_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
@@ -192,9 +254,15 @@ class MirEHModelTests(unittest.TestCase):
         assign_func.provenance.origin_module_name = "dep"
         stmt.class_assign_function = assign_func
 
-        self.assertTrue(lowerer._assign_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
+        self.assertTrue(
+            lowerer._assign_stmt_calls_unbridgeable_explicit_exception_abi_function(
+                stmt
+            )
+        )
 
-    def test_static_unbridgeable_explicit_abi_predicate_ignores_non_exception_abi_helper(self):
+    def test_static_unbridgeable_explicit_abi_predicate_ignores_non_exception_abi_helper(
+        self,
+    ):
         lowerer = MirLowerer()
         main_func = HirFunction(
             name="main",
@@ -209,9 +277,13 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         self.assertFalse(lowerer._is_legacy_callable_storage_target(main_func))
-        self.assertFalse(lowerer._static_function_uses_unbridgeable_explicit_exception_abi(main_func))
+        self.assertFalse(
+            lowerer._static_function_uses_unbridgeable_explicit_exception_abi(main_func)
+        )
 
-    def test_unsupported_exception_boundary_is_separate_from_legacy_callable_inventory(self):
+    def test_unsupported_exception_boundary_is_separate_from_legacy_callable_inventory(
+        self,
+    ):
         lowerer = MirLowerer()
         lowerer._function_supports_zero_cost_fast_path = lambda _: False
         lowerer._legacy_callable_storage_target_names = {"helper"}
@@ -226,8 +298,12 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertTrue(lowerer._function_is_unsupported_exception_abi_boundary(helper))
         self.assertTrue(lowerer._function_is_unsupported_exception_abi_boundary(method))
-        self.assertTrue(lowerer._function_is_unsupported_exception_abi_boundary(destructor))
-        self.assertFalse(lowerer._function_is_unsupported_exception_abi_boundary(main_func))
+        self.assertTrue(
+            lowerer._function_is_unsupported_exception_abi_boundary(destructor)
+        )
+        self.assertFalse(
+            lowerer._function_is_unsupported_exception_abi_boundary(main_func)
+        )
         self.assertTrue(lowerer._is_legacy_callable_storage_target(helper))
         self.assertFalse(lowerer._is_legacy_callable_storage_target(method))
         self.assertFalse(lowerer._is_legacy_callable_storage_target(destructor))
@@ -264,7 +340,10 @@ class MirEHModelTests(unittest.TestCase):
             else ExceptionEffectSummary.no_effect()
         )
 
-        mf = MirFunction(name="cleanup_owner", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
+        mf = MirFunction(
+            name="cleanup_owner",
+            exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
+        )
         entry = mf.new_block("entry")
         mf.entry_block = entry
         lowerer._current_func = mf
@@ -301,7 +380,10 @@ class MirEHModelTests(unittest.TestCase):
             else ExceptionEffectSummary.no_effect()
         )
 
-        mf = MirFunction(name="cleanup_owner", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
+        mf = MirFunction(
+            name="cleanup_owner",
+            exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
+        )
         entry = mf.new_block("entry")
         mf.entry_block = entry
         lowerer._current_func = mf
@@ -315,7 +397,9 @@ class MirEHModelTests(unittest.TestCase):
 
         cleanup_label = lowerer._zero_cost_function_cleanup_unwind_label()
 
-        cleanup_blocks = [label for label in mf.blocks if label.startswith("function_cleanup_landing")]
+        cleanup_blocks = [
+            label for label in mf.blocks if label.startswith("function_cleanup_landing")
+        ]
         self.assertEqual(cleanup_blocks, [cleanup_label])
         cleanup_block = mf.blocks[cleanup_label]
         self.assertIsInstance(cleanup_block.terminator, MirResumeTerminator)
@@ -330,10 +414,14 @@ class MirEHModelTests(unittest.TestCase):
 
     def test_may_unwind_destructor_cleanup_landing_cleans_only_remaining_entries(self):
         lowerer = MirLowerer()
-        first_destructor = HirFunction(name="__del__", params=[], return_type=None, body=[])
+        first_destructor = HirFunction(
+            name="__del__", params=[], return_type=None, body=[]
+        )
         first_destructor.source_name = "__del__"
         first_destructor._owner_class_name = "First"
-        second_destructor = HirFunction(name="__del__", params=[], return_type=None, body=[])
+        second_destructor = HirFunction(
+            name="__del__", params=[], return_type=None, body=[]
+        )
         second_destructor.source_name = "__del__"
         second_destructor._owner_class_name = "Second"
         lowerer._classes = {
@@ -346,7 +434,10 @@ class MirEHModelTests(unittest.TestCase):
             else ExceptionEffectSummary.no_effect()
         )
 
-        mf = MirFunction(name="cleanup_owner", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
+        mf = MirFunction(
+            name="cleanup_owner",
+            exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
+        )
         entry = mf.new_block("entry")
         mf.entry_block = entry
         lowerer._current_func = mf
@@ -354,7 +445,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._scope_stack = []
         lowerer._zero_cost_eh_region_stack = []
         first_alloc = MirVar(name="%first_addr", type=HirUnresolvedType(name="First"))
-        second_alloc = MirVar(name="%second_addr", type=HirUnresolvedType(name="Second"))
+        second_alloc = MirVar(
+            name="%second_addr", type=HirUnresolvedType(name="Second")
+        )
         mf.locals.extend([first_alloc, second_alloc])
         lowerer._var_map = {"first": first_alloc, "second": second_alloc}
         lowerer._cleanup_vars = [
@@ -366,7 +459,9 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertIsInstance(entry.terminator, MirInvokeTerminator)
         self.assertEqual(entry.terminator.callee.value, "Second____del__")
-        self.assertTrue(entry.terminator.unwind_label.startswith("remaining_cleanup_landing"))
+        self.assertTrue(
+            entry.terminator.unwind_label.startswith("remaining_cleanup_landing")
+        )
         cleanup_block = mf.blocks[entry.terminator.unwind_label]
         cleanup_calls = [
             instr.lhs.value
@@ -400,7 +495,9 @@ class MirEHModelTests(unittest.TestCase):
         expr = HirBinOp(left=left, op="+", right=right)
         expr.resolved_type = int_type
         lowerer._primitive_binop_target = lambda _expr, *_args: None
-        mf = MirFunction(name="caller", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
+        mf = MirFunction(
+            name="caller", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST
+        )
         entry = mf.new_block("entry")
         mf.entry_block = entry
         lowerer._current_func = mf
@@ -419,7 +516,9 @@ class MirEHModelTests(unittest.TestCase):
         expr = HirBinOp(left=left, op="+", right=right)
         expr.resolved_type = str_type
         lowerer._primitive_binop_target = lambda _expr, *_args: None
-        mf = MirFunction(name="caller", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST)
+        mf = MirFunction(
+            name="caller", exception_lowering_mode=ExceptionLoweringMode.ZERO_COST
+        )
         entry = mf.new_block("entry")
         mf.entry_block = entry
         lowerer._current_func = mf
@@ -434,10 +533,14 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = MirLowerer()
         func = self._external_varargs_helper("legacy")
 
-        with self.assertRaisesRegex(TypeError, "unsupported zero-cost exception boundary"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported zero-cost exception boundary"
+        ):
             lowerer._function_signature(func)
 
-    def test_plain_unsupported_function_signature_rejects_zero_cost_exception_boundary(self):
+    def test_plain_unsupported_function_signature_rejects_zero_cost_exception_boundary(
+        self,
+    ):
         lowerer = MirLowerer()
         func = HirFunction(
             name="unsupported",
@@ -447,7 +550,9 @@ class MirEHModelTests(unittest.TestCase):
         )
         lowerer._function_supports_zero_cost_fast_path = lambda candidate: False
 
-        with self.assertRaisesRegex(TypeError, "unsupported zero-cost exception boundary"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported zero-cost exception boundary"
+        ):
             lowerer._function_signature(func)
 
     def test_plain_unsupported_method_rejects_zero_cost_exception_boundary(self):
@@ -463,7 +568,9 @@ class MirEHModelTests(unittest.TestCase):
         method.source_name = "unsupported"
         lowerer._function_supports_zero_cost_fast_path = lambda candidate: False
 
-        with self.assertRaisesRegex(TypeError, "unsupported zero-cost exception boundary"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported zero-cost exception boundary"
+        ):
             lowerer._lower_method(method, cls)
 
     def test_fixed_varargs_instance_uses_zero_cost_signature(self):
@@ -490,9 +597,13 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertEqual(mf.exception_lowering_mode, ExceptionLoweringMode.ZERO_COST)
         self.assertNotIn("%__cy_legacy_exc_state", [param.name for param in mf.params])
-        self.assertTrue(lowerer._function_signature_supports_no_unwind_container_fast_path(instance))
+        self.assertTrue(
+            lowerer._function_signature_supports_no_unwind_container_fast_path(instance)
+        )
 
-    def test_module_global_class_initializer_ignores_non_exception_abi_assign_helper(self):
+    def test_module_global_class_initializer_ignores_non_exception_abi_assign_helper(
+        self,
+    ):
         lowerer = MirLowerer()
         lowerer._classes = {"Box": HirClass(name="Box")}
         decl = HirVarDecl(name="box", initializer=HirNameRef(name="value"))
@@ -508,7 +619,9 @@ class MirEHModelTests(unittest.TestCase):
             body=[],
         )
 
-        self.assertTrue(lowerer._module_global_class_initializer_is_zero_cost_safe(decl, "Box"))
+        self.assertTrue(
+            lowerer._module_global_class_initializer_is_zero_cost_safe(decl, "Box")
+        )
 
     def test_list_value_matcher_accepts_dict_tuple_container_callable_metadata(self):
         lowerer = MirLowerer()
@@ -518,7 +631,9 @@ class MirEHModelTests(unittest.TestCase):
         tuple_list_type = HirTupleType([HirListType(callable_type)])
         list_dict_tuple_list_type = HirListType(HirDictType(i64, tuple_list_type))
         tuple_list_value = MirVar("%tuple_list_value", type=list_dict_tuple_list_type)
-        tuple_list_value.list_elem_dict_value_tuple_elem_list_elem_callable_abis = ("clean",)
+        tuple_list_value.list_elem_dict_value_tuple_elem_list_elem_callable_abis = (
+            "clean",
+        )
 
         self.assertTrue(
             lowerer._list_value_matches_elem_list_callable_abi(
@@ -530,7 +645,9 @@ class MirEHModelTests(unittest.TestCase):
         tuple_dict_type = HirTupleType([HirDictType(i64, callable_type)])
         list_dict_tuple_dict_type = HirListType(HirDictType(i64, tuple_dict_type))
         tuple_dict_value = MirVar("%tuple_dict_value", type=list_dict_tuple_dict_type)
-        tuple_dict_value.list_elem_dict_value_tuple_elem_dict_value_callable_abis = ("clean",)
+        tuple_dict_value.list_elem_dict_value_tuple_elem_dict_value_callable_abis = (
+            "clean",
+        )
 
         self.assertTrue(
             lowerer._list_value_matches_elem_list_callable_abi(
@@ -552,7 +669,9 @@ class MirEHModelTests(unittest.TestCase):
 
     def test_clean_callable_context_does_not_leak_from_single_if_branch(self):
         lowerer = MirLowerer()
-        callable_type = HirFuncType(params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        callable_type = HirFuncType(
+            params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
         clean_target = HirFunction(
             name="clean",
             params=[],
@@ -586,7 +705,9 @@ class MirEHModelTests(unittest.TestCase):
 
     def test_clean_callable_context_is_visible_inside_if_branch(self):
         lowerer = MirLowerer()
-        callable_type = HirFuncType(params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        callable_type = HirFuncType(
+            params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
         clean_target = HirFunction(
             name="clean",
             params=[],
@@ -762,7 +883,9 @@ class MirEHModelTests(unittest.TestCase):
         source.resolved_type = set_type
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[source])
         iter_call.resolved_type = iterator_type
-        iterator_decl = HirVarDecl(name="it", type_annotation=iterator_type, initializer=iter_call)
+        iterator_decl = HirVarDecl(
+            name="it", type_annotation=iterator_type, initializer=iter_call
+        )
         iterator_decl.resolved_type = iterator_type
         iterable = HirNameRef(name="it")
         iterable.resolved_type = iterator_type
@@ -774,7 +897,9 @@ class MirEHModelTests(unittest.TestCase):
         call.resolved_type = i64
         loop = HirFor(target="f", iterable=iterable, body=[HirReturn(value=call)])
         loop.target_declarations = [target_decl]
-        func = HirFunction(name="subject", params=[], return_type=i64, body=[iterator_decl, loop])
+        func = HirFunction(
+            name="subject", params=[], return_type=i64, body=[iterator_decl, loop]
+        )
 
         thrown_names = lowerer._body_unwind_exception_names_in_zero_cost_context(
             func.body,
@@ -804,9 +929,13 @@ class MirEHModelTests(unittest.TestCase):
         self.assertTrue(supported)
         self.assertTrue(saw_return)
 
-    def test_owned_container_fast_path_does_not_leak_clean_callable_context_from_if_branch(self):
+    def test_owned_container_fast_path_does_not_leak_clean_callable_context_from_if_branch(
+        self,
+    ):
         lowerer = MirLowerer()
-        callable_type = HirFuncType(params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        callable_type = HirFuncType(
+            params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
         list_type = HirListType(inner=callable_type)
         clean_target = HirFunction(
             name="clean",
@@ -842,7 +971,9 @@ class MirEHModelTests(unittest.TestCase):
             ],
         )
 
-        self.assertFalse(lowerer._function_allows_owned_runtime_container_fast_path(func))
+        self.assertFalse(
+            lowerer._function_allows_owned_runtime_container_fast_path(func)
+        )
 
     def test_setitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
         lowerer = MirLowerer()
@@ -868,9 +999,15 @@ class MirEHModelTests(unittest.TestCase):
         setitem_func.provenance.origin_module_name = "dep"
         target.resolved_setitem = setitem_func
 
-        self.assertTrue(lowerer._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
+        self.assertTrue(
+            lowerer._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(
+                stmt
+            )
+        )
 
-    def test_destructure_setitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+    def test_destructure_setitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(
+        self,
+    ):
         lowerer = MirLowerer()
         lowerer._module_name = "case"
         lowerer._externalize_imported_dependencies = True
@@ -879,7 +1016,9 @@ class MirEHModelTests(unittest.TestCase):
             index=HirLiteral(value=0, kind="int"),
         )
         stmt = HirAssign(
-            target=HirTupleLiteral(elements=[HirNameRef(name="head"), subscript_target]),
+            target=HirTupleLiteral(
+                elements=[HirNameRef(name="head"), subscript_target]
+            ),
             value=HirNameRef(name="pair"),
         )
         setitem_func = HirFunction(
@@ -896,7 +1035,11 @@ class MirEHModelTests(unittest.TestCase):
         setitem_func.provenance.origin_module_name = "dep"
         subscript_target.resolved_setitem = setitem_func
 
-        self.assertTrue(lowerer._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
+        self.assertTrue(
+            lowerer._setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(
+                stmt
+            )
+        )
 
     def test_sequence_for_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
         lowerer = MirLowerer()
@@ -915,9 +1058,13 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         self.assertTrue(lowerer._stmt_uses_sequence_protocol_lowering(stmt))
-        self.assertFalse(lowerer._sequence_protocol_stmt_supports_zero_cost_fast_path(stmt))
+        self.assertFalse(
+            lowerer._sequence_protocol_stmt_supports_zero_cost_fast_path(stmt)
+        )
 
-    def test_sequence_membership_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+    def test_sequence_membership_helper_gate_rejects_unbridgeable_explicit_abi_helper(
+        self,
+    ):
         lowerer = MirLowerer()
         lowerer._module_name = "case"
         lowerer._externalize_imported_dependencies = True
@@ -934,7 +1081,11 @@ class MirEHModelTests(unittest.TestCase):
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
-        self.assertTrue(lowerer._sequence_protocol_expr_calls_unbridgeable_explicit_exception_abi_function(expr))
+        self.assertTrue(
+            lowerer._sequence_protocol_expr_calls_unbridgeable_explicit_exception_abi_function(
+                expr
+            )
+        )
 
     def test_vref_sequence_helper_gate_rejects_explicit_abi_helper_without_bridge(self):
         lowerer = MirLowerer()
@@ -966,7 +1117,9 @@ class MirEHModelTests(unittest.TestCase):
             body=[],
         )
 
-        self.assertFalse(lowerer._sequence_protocol_stmt_supports_zero_cost_fast_path(stmt))
+        self.assertFalse(
+            lowerer._sequence_protocol_stmt_supports_zero_cost_fast_path(stmt)
+        )
 
     def test_iterator_iter_helper_rejects_static_legacy_bridge_for_class_receiver(self):
         lowerer = MirLowerer()
@@ -993,7 +1146,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         self.assertTrue(lowerer._stmt_uses_iterator_protocol_lowering(stmt))
-        self.assertFalse(lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt))
+        self.assertFalse(
+            lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt)
+        )
 
     def test_iterator_next_helper_rejects_static_legacy_bridge_for_class_receiver(self):
         lowerer = MirLowerer()
@@ -1020,7 +1175,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         self.assertTrue(lowerer._stmt_uses_iterator_protocol_lowering(stmt))
-        self.assertFalse(lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt))
+        self.assertFalse(
+            lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt)
+        )
 
     def test_iterator_lowering_rejects_unsupported_iter_helper_boundary(self):
         lowerer = MirLowerer()
@@ -1031,7 +1188,9 @@ class MirEHModelTests(unittest.TestCase):
             body=[],
         )
         helper.source_name = "Items.__iter__"
-        lowerer._function_is_unsupported_exception_abi_boundary = lambda func: func is helper
+        lowerer._function_is_unsupported_exception_abi_boundary = lambda func: (
+            func is helper
+        )
 
         with self.assertRaisesRegex(
             TypeError,
@@ -1048,7 +1207,9 @@ class MirEHModelTests(unittest.TestCase):
             body=[],
         )
         helper.source_name = "ItemsIterator.__next__"
-        lowerer._function_is_unsupported_exception_abi_boundary = lambda func: func is helper
+        lowerer._function_is_unsupported_exception_abi_boundary = lambda func: (
+            func is helper
+        )
 
         with self.assertRaisesRegex(
             TypeError,
@@ -1081,7 +1242,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         self.assertTrue(lowerer._stmt_uses_iterator_protocol_lowering(stmt))
-        self.assertFalse(lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt))
+        self.assertFalse(
+            lowerer._iterator_protocol_stmt_supports_zero_cost_fast_path(stmt)
+        )
 
     def test_zero_cost_vref_sequence_legacy_slot_requires_explicit_state(self):
         lowerer = MirLowerer()
@@ -1092,7 +1255,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._current_block = lowerer._current_func.new_block("entry")
         lowerer._exc_state = None
         lowerer._sequence_vref_call_uses_clean_abi = lambda _method: False
-        obj_var = MirVar(name="%seq", type=HirVrefType(inner=HirUnresolvedType(name="Seq")))
+        obj_var = MirVar(
+            name="%seq", type=HirVrefType(inner=HirUnresolvedType(name="Seq"))
+        )
         result = MirVar(name="%item", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
         method = HirFunction(
             name="Seq____getitem__",
@@ -1100,7 +1265,9 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
-        with self.assertRaisesRegex(TypeError, "unsupported legacy vref sequence protocol call"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported legacy vref sequence protocol call"
+        ):
             lowerer._emit_sequence_protocol_method_call(obj_var, method, [], result)
 
     def test_legacy_state_vref_sequence_legacy_slot_is_unsupported(self):
@@ -1112,7 +1279,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._current_block = lowerer._current_func.new_block("entry")
         lowerer._exc_state = object()
         lowerer._sequence_vref_call_uses_clean_abi = lambda _method: False
-        obj_var = MirVar(name="%seq", type=HirVrefType(inner=HirUnresolvedType(name="Seq")))
+        obj_var = MirVar(
+            name="%seq", type=HirVrefType(inner=HirUnresolvedType(name="Seq"))
+        )
         result = MirVar(name="%item", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
         method = HirFunction(
             name="Seq____getitem__",
@@ -1120,7 +1289,9 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
-        with self.assertRaisesRegex(TypeError, "unsupported legacy vref sequence protocol call"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported legacy vref sequence protocol call"
+        ):
             lowerer._emit_sequence_protocol_method_call(obj_var, method, [], result)
 
     def test_zero_cost_vref_iterator_legacy_slot_requires_explicit_state(self):
@@ -1132,7 +1303,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._current_block = lowerer._current_func.new_block("entry")
         lowerer._exc_state = None
         lowerer._iterator_vref_call_uses_clean_abi = lambda _method: False
-        obj_var = MirVar(name="%iter", type=HirVrefType(inner=HirUnresolvedType(name="Iter")))
+        obj_var = MirVar(
+            name="%iter", type=HirVrefType(inner=HirUnresolvedType(name="Iter"))
+        )
         result = MirVar(name="%item", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
         method = HirFunction(
             name="Iter____next__",
@@ -1140,7 +1313,9 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
-        with self.assertRaisesRegex(TypeError, "unsupported legacy vref iterator protocol call"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported legacy vref iterator protocol call"
+        ):
             lowerer._emit_iterator_method_call(
                 obj_var,
                 method,
@@ -1158,7 +1333,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._current_block = lowerer._current_func.new_block("entry")
         lowerer._exc_state = object()
         lowerer._iterator_vref_call_uses_clean_abi = lambda _method: False
-        obj_var = MirVar(name="%iter", type=HirVrefType(inner=HirUnresolvedType(name="Iter")))
+        obj_var = MirVar(
+            name="%iter", type=HirVrefType(inner=HirUnresolvedType(name="Iter"))
+        )
         result = MirVar(name="%item", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
         method = HirFunction(
             name="Iter____next__",
@@ -1166,7 +1343,9 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
-        with self.assertRaisesRegex(TypeError, "unsupported legacy vref iterator protocol call"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported legacy vref iterator protocol call"
+        ):
             lowerer._emit_iterator_method_call(
                 obj_var,
                 method,
@@ -1184,7 +1363,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._current_block = lowerer._current_func.new_block("entry")
         lowerer._exc_state = object()
         lowerer._iterator_vref_call_uses_clean_abi = lambda _method: False
-        obj_var = MirVar(name="%iter", type=HirVrefType(inner=HirUnresolvedType(name="Iter")))
+        obj_var = MirVar(
+            name="%iter", type=HirVrefType(inner=HirUnresolvedType(name="Iter"))
+        )
         result = MirVar(name="%item", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
         method = HirFunction(
             name="Iter____iter__",
@@ -1192,7 +1373,9 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirVrefType(inner=HirUnresolvedType(name="Iter")),
         )
 
-        with self.assertRaisesRegex(TypeError, "unsupported legacy vref iterator protocol call"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported legacy vref iterator protocol call"
+        ):
             lowerer._emit_iterator_method_call(
                 obj_var,
                 method,
@@ -1209,10 +1392,8 @@ class MirEHModelTests(unittest.TestCase):
         )
         lowerer._current_block = lowerer._current_func.new_block("entry")
         lowerer._exc_state = object()
-        lowerer._function_exception_effect_summary = (
-            lambda _method, _visiting: ExceptionEffectSummary.throwing(
-                "TestError"
-            )
+        lowerer._function_exception_effect_summary = lambda _method, _visiting: (
+            ExceptionEffectSummary.throwing("TestError")
         )
         calls = []
         lowerer._emit_call_or_invoke = lambda **kwargs: calls.append(kwargs)
@@ -1282,7 +1463,9 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
-        with self.assertRaisesRegex(TypeError, "unsupported legacy iterator protocol __next__"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported legacy iterator protocol __next__"
+        ):
             lowerer._lower_iterator_loop(stmt, iter_obj, method, [])
 
     def test_zero_cost_vref_method_legacy_slot_rejects_catch_state(self):
@@ -1343,7 +1526,9 @@ class MirEHModelTests(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "unsupported legacy vref dynamic call"):
             lowerer._lower_attr_call_expr(expr)
 
-    def test_subscript_getitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
+    def test_subscript_getitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(
+        self,
+    ):
         lowerer = MirLowerer()
         lowerer._module_name = "case"
         lowerer._externalize_imported_dependencies = True
@@ -1355,7 +1540,11 @@ class MirEHModelTests(unittest.TestCase):
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
-        self.assertTrue(lowerer._protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(expr))
+        self.assertTrue(
+            lowerer._protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(
+                expr
+            )
+        )
 
     def test_vref_len_helper_gate_rejects_explicit_abi_helper_without_bridge(self):
         lowerer = MirLowerer()
@@ -1375,42 +1564,60 @@ class MirEHModelTests(unittest.TestCase):
             body=[],
         )
 
-        self.assertTrue(lowerer._protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(expr))
+        self.assertTrue(
+            lowerer._protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(
+                expr
+            )
+        )
 
     def test_operator_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
         lowerer = MirLowerer()
         lowerer._module_name = "case"
         lowerer._externalize_imported_dependencies = True
-        expr = HirBinOp(op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right"))
+        expr = HirBinOp(
+            op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right")
+        )
         expr.resolved_operator_function = self._external_varargs_helper(
             "Box____add__",
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
-        self.assertTrue(lowerer._operator_expr_calls_unbridgeable_explicit_exception_abi_function(expr))
+        self.assertTrue(
+            lowerer._operator_expr_calls_unbridgeable_explicit_exception_abi_function(
+                expr
+            )
+        )
 
     def test_metadata_expr_unwind_analysis_includes_operator_helper(self):
         lowerer = MirLowerer()
         current = HirFunction(name="current", params=[], body=[])
-        expr = HirBinOp(op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right"))
-        expr.resolved_operator_function = self._zero_cost_throwing_helper("Box____add__")
+        expr = HirBinOp(
+            op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right")
+        )
+        expr.resolved_operator_function = self._zero_cost_throwing_helper(
+            "Box____add__"
+        )
         stmt = HirAssign(target=HirNameRef(name="out"), value=expr)
 
-        self.assertTrue(lowerer._expr_may_unwind_before_assignment_completes(expr, set()))
+        self.assertTrue(
+            lowerer._expr_may_unwind_before_assignment_completes(expr, set())
+        )
         self.assertEqual(
-            lowerer._metadata_expr_unwind_exception_names(expr, set(), current_func=current),
+            lowerer._metadata_expr_unwind_exception_names(
+                expr, set(), current_func=current
+            ),
             {"ValueError"},
         )
         self.assertTrue(lowerer._stmt_contains_call_expr(stmt))
-        self.assertFalse(lowerer._stmt_calls_only_zero_cost_no_unwind_functions(stmt, set()))
+        self.assertFalse(
+            lowerer._stmt_calls_only_zero_cost_no_unwind_functions(stmt, set())
+        )
 
     def test_metadata_stmt_unwind_analysis_includes_assignment_helper(self):
         lowerer = MirLowerer()
         current = HirFunction(name="current", params=[], body=[])
         stmt = HirAssign(target=HirNameRef(name="right"), value=HirNameRef(name="left"))
-        stmt.class_assign_function = self._zero_cost_throwing_helper(
-            "Box____assign__"
-        )
+        stmt.class_assign_function = self._zero_cost_throwing_helper("Box____assign__")
 
         self.assertTrue(
             lowerer._metadata_stmt_exception_effect_summary(
@@ -1419,7 +1626,9 @@ class MirEHModelTests(unittest.TestCase):
             ).may_unwind
         )
         self.assertEqual(
-            lowerer._metadata_stmt_unwind_exception_names(stmt, set(), current_func=current),
+            lowerer._metadata_stmt_unwind_exception_names(
+                stmt, set(), current_func=current
+            ),
             {"ValueError"},
         )
 
@@ -1429,10 +1638,16 @@ class MirEHModelTests(unittest.TestCase):
         iterable = HirNameRef(name="items")
         iterable.resolved_type = HirUnresolvedType(name="Items")
         stmt = HirFor(target="item", iterable=iterable, body=[])
-        stmt._iterator_iter_func = self._zero_cost_throwing_helper("Items____iter__", "ValueError")
-        stmt._iterator_next_func = self._zero_cost_throwing_helper("Items____next__", "StopIteration")
+        stmt._iterator_iter_func = self._zero_cost_throwing_helper(
+            "Items____iter__", "ValueError"
+        )
+        stmt._iterator_next_func = self._zero_cost_throwing_helper(
+            "Items____next__", "StopIteration"
+        )
 
-        self.assertEqual(lowerer._metadata_stmt_target_functions(stmt), [stmt._iterator_iter_func])
+        self.assertEqual(
+            lowerer._metadata_stmt_target_functions(stmt), [stmt._iterator_iter_func]
+        )
         self.assertTrue(
             lowerer._metadata_stmt_exception_effect_summary(
                 stmt,
@@ -1440,7 +1655,9 @@ class MirEHModelTests(unittest.TestCase):
             ).may_unwind
         )
         self.assertEqual(
-            lowerer._metadata_stmt_unwind_exception_names(stmt, set(), current_func=current),
+            lowerer._metadata_stmt_unwind_exception_names(
+                stmt, set(), current_func=current
+            ),
             {"ValueError"},
         )
         self.assertTrue(lowerer._stmt_contains_call_expr(stmt))
@@ -1450,7 +1667,9 @@ class MirEHModelTests(unittest.TestCase):
             label="landing",
             cleanup=True,
             catches=[
-                MirCatchClause(type_name="ValueError", type_id=10, target_label="catch_value"),
+                MirCatchClause(
+                    type_name="ValueError", type_id=10, target_label="catch_value"
+                ),
                 MirCatchClause(type_name=None, type_id=None, target_label="catch_all"),
             ],
         )
@@ -1462,9 +1681,13 @@ class MirEHModelTests(unittest.TestCase):
 
     def test_eh_region_groups_landing_pad_and_cleanup_actions(self):
         local = MirVar(name="%box", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
-        cleanup = MirCleanupAction(kind=MirCleanupKind.DESTROY_LOCAL, target=local, label="cleanup_box")
+        cleanup = MirCleanupAction(
+            kind=MirCleanupKind.DESTROY_LOCAL, target=local, label="cleanup_box"
+        )
         pad = MirLandingPad(label="landing", resume_label="resume")
-        region = MirEHRegion(name="try0", landing_pad=pad, cleanup_actions=[cleanup], parent="outer")
+        region = MirEHRegion(
+            name="try0", landing_pad=pad, cleanup_actions=[cleanup], parent="outer"
+        )
 
         self.assertEqual(region.landing_label, "landing")
         self.assertEqual(region.cleanup_actions[0].target, local)
@@ -1508,7 +1731,9 @@ class MirEHModelTests(unittest.TestCase):
 
     def test_caught_exception_field_instr_records_field_and_destination(self):
         caught = MirVar(name="%caught")
-        type_id = MirVar(name="%caught_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        type_id = MirVar(
+            name="%caught_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
 
         instr = MirCaughtExceptionFieldInstr(
             caught_exception=caught,
@@ -1521,11 +1746,15 @@ class MirEHModelTests(unittest.TestCase):
         self.assertEqual(instr.dest, type_id)
 
     def test_catch_dispatch_terminator_uses_catch_all_as_default(self):
-        type_id = MirVar(name="%caught_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        type_id = MirVar(
+            name="%caught_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
         dispatch = MirCatchDispatchTerminator(
             type_id=type_id,
             catches=(
-                MirCatchClause(type_name="ValueError", type_id=10, target_label="catch_value"),
+                MirCatchClause(
+                    type_name="ValueError", type_id=10, target_label="catch_value"
+                ),
                 MirCatchClause(type_name=None, type_id=None, target_label="catch_all"),
             ),
             unmatched_label="resume",
@@ -1536,10 +1765,16 @@ class MirEHModelTests(unittest.TestCase):
         self.assertEqual(dispatch.exact_type_cases(), ((10, "catch_value"),))
 
     def test_catch_dispatch_terminator_uses_unmatched_when_no_catch_all(self):
-        type_id = MirVar(name="%caught_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        type_id = MirVar(
+            name="%caught_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
         dispatch = MirCatchDispatchTerminator(
             type_id=type_id,
-            catches=(MirCatchClause(type_name="ValueError", type_id=10, target_label="catch_value"),),
+            catches=(
+                MirCatchClause(
+                    type_name="ValueError", type_id=10, target_label="catch_value"
+                ),
+            ),
             unmatched_label="resume",
         )
 
@@ -1549,7 +1784,9 @@ class MirEHModelTests(unittest.TestCase):
         func = MirFunction(name="caller")
         landing = func.new_block("landing")
         catches = (
-            MirCatchClause(type_name="ValueError", type_id=10, target_label="catch_value"),
+            MirCatchClause(
+                type_name="ValueError", type_id=10, target_label="catch_value"
+            ),
             MirCatchClause(type_name=None, type_id=None, target_label="catch_all"),
         )
         pad = MirLandingPad(label=landing.label)
@@ -1598,9 +1835,15 @@ class MirEHModelTests(unittest.TestCase):
     def test_build_try_catch_layout_creates_region_blocks_and_landing_dispatch(self):
         func = MirFunction(name="caller")
         catches = (
-            MirCatchClause(type_name="Exception", type_id=1, target_label="try0_catch_exception"),
-            MirCatchClause(type_name="ValueError", type_id=2, target_label="try0_catch_exception"),
-            MirCatchClause(type_name="StopIteration", type_id=3, target_label="try0_catch_stop"),
+            MirCatchClause(
+                type_name="Exception", type_id=1, target_label="try0_catch_exception"
+            ),
+            MirCatchClause(
+                type_name="ValueError", type_id=2, target_label="try0_catch_exception"
+            ),
+            MirCatchClause(
+                type_name="StopIteration", type_id=3, target_label="try0_catch_stop"
+            ),
         )
 
         layout = build_try_catch_layout(
@@ -1612,20 +1855,38 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertEqual(layout.region.name, "try0")
         self.assertIs(func.eh_regions[0], layout.region)
-        self.assertIs(func.landing_blocks[layout.landing_block.label], layout.region.landing_pad)
+        self.assertIs(
+            func.landing_blocks[layout.landing_block.label], layout.region.landing_pad
+        )
         self.assertEqual(layout.region.landing_label, layout.landing_block.label)
-        self.assertEqual(layout.region.landing_pad.resume_label, layout.unmatched_block.label)
-        self.assertEqual([block.label for block in layout.catch_blocks], ["try0_catch_exception", "try0_catch_stop"])
+        self.assertEqual(
+            layout.region.landing_pad.resume_label, layout.unmatched_block.label
+        )
+        self.assertEqual(
+            [block.label for block in layout.catch_blocks],
+            ["try0_catch_exception", "try0_catch_stop"],
+        )
         self.assertEqual(layout.after_block.label, "try0_after")
-        self.assertIsInstance(layout.landing_block.terminator, MirCatchDispatchTerminator)
-        self.assertEqual(layout.landing_block.terminator.unmatched_label, layout.unmatched_block.label)
-        self.assertEqual(layout.landing_block.terminator.exact_type_cases(), (
-            (1, "try0_catch_exception"),
-            (2, "try0_catch_exception"),
-            (3, "try0_catch_stop"),
-        ))
+        self.assertIsInstance(
+            layout.landing_block.terminator, MirCatchDispatchTerminator
+        )
+        self.assertEqual(
+            layout.landing_block.terminator.unmatched_label,
+            layout.unmatched_block.label,
+        )
+        self.assertEqual(
+            layout.landing_block.terminator.exact_type_cases(),
+            (
+                (1, "try0_catch_exception"),
+                (2, "try0_catch_exception"),
+                (3, "try0_catch_stop"),
+            ),
+        )
         self.assertIsInstance(layout.unmatched_block.terminator, MirRethrowTerminator)
-        self.assertIs(layout.unmatched_block.terminator.caught_exception, layout.landing_sequence.caught_exception)
+        self.assertIs(
+            layout.unmatched_block.terminator.caught_exception,
+            layout.landing_sequence.caught_exception,
+        )
         self.assertEqual(layout.landing_sequence.type_id.name, "%try0_type")
         self.assertEqual(func.personality, DEFAULT_EH_PERSONALITY)
 
@@ -1637,7 +1898,11 @@ class MirEHModelTests(unittest.TestCase):
                 func,
                 name_prefix="try0",
                 catch_names=("value",),
-                catches=(MirCatchClause(type_name="ValueError", type_id=2, target_label="missing"),),
+                catches=(
+                    MirCatchClause(
+                        type_name="ValueError", type_id=2, target_label="missing"
+                    ),
+                ),
             )
 
     def test_zero_cost_mode_configures_default_personality(self):
@@ -1691,7 +1956,9 @@ class MirEHModelTests(unittest.TestCase):
             )
         )
 
-    def test_legacy_callable_storage_target_is_support_boundary_not_lowering_mode_policy(self):
+    def test_legacy_callable_storage_target_is_support_boundary_not_lowering_mode_policy(
+        self,
+    ):
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
             def _lowered_function_name(self, func):
                 return func.name
@@ -1743,14 +2010,14 @@ class MirEHModelTests(unittest.TestCase):
         interface_ctor = HirFunction(name="Dog__init__")
         variant_ctor = HirFunction(name="Cat__init__")
         call = HirCall(callee=HirNameRef("construct"), args=[])
-        call._interface_type_object_constructor_cases = [
-            {"ctor": interface_ctor},
-            {"ctor": interface_ctor},
-            {"ctor": None},
-        ]
-        call._variant_type_object_constructor_cases = [
-            {"ctor": variant_ctor},
-        ]
+        call.runtime_dispatch.interface_type_object_constructor_cases = (
+            _type_object_constructor_case(interface_ctor),
+            _type_object_constructor_case(interface_ctor),
+            _type_object_constructor_case(None),
+        )
+        call.runtime_dispatch.variant_type_object_constructor_cases = (
+            _type_object_constructor_case(variant_ctor),
+        )
 
         lowerer = FunctionLoweringMixin()
 
@@ -1759,11 +2026,15 @@ class MirEHModelTests(unittest.TestCase):
             [interface_ctor, variant_ctor],
         )
 
-    def test_explicit_abi_scanner_rejects_type_object_constructor_legacy_bridge_case(self):
+    def test_explicit_abi_scanner_rejects_type_object_constructor_legacy_bridge_case(
+        self,
+    ):
         legacy_ctor = HirFunction(name="Box__init__")
         current = HirFunction(name="caller")
         call = HirCall(callee=HirNameRef("construct"), args=[])
-        call._interface_type_object_constructor_cases = [{"ctor": legacy_ctor}]
+        call.runtime_dispatch.interface_type_object_constructor_cases = (
+            _type_object_constructor_case(legacy_ctor),
+        )
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
             def _walk_expressions(self, expr):
@@ -1784,12 +2055,16 @@ class MirEHModelTests(unittest.TestCase):
             lowerer._expr_calls_explicit_exception_abi_function(call, current)
         )
 
-    def test_explicit_abi_scanner_rejects_unbridgeable_type_object_constructor_case(self):
+    def test_explicit_abi_scanner_rejects_unbridgeable_type_object_constructor_case(
+        self,
+    ):
         legacy_ctor = HirFunction(name="Box__init__")
         current = HirFunction(name="caller")
         call = HirCall(callee=HirNameRef("construct"), args=[])
         call.kw_unpack_args = [HirNameRef("kwargs")]
-        call._interface_type_object_constructor_cases = [{"ctor": legacy_ctor}]
+        call.runtime_dispatch.interface_type_object_constructor_cases = (
+            _type_object_constructor_case(legacy_ctor),
+        )
 
         class Lowerer(FunctionLoweringMixin):
             def _walk_expressions(self, expr):
@@ -1810,12 +2085,16 @@ class MirEHModelTests(unittest.TestCase):
             lowerer._expr_calls_explicit_exception_abi_function(call, current)
         )
 
-    def test_explicit_abi_scanner_rejects_runtime_kwargs_type_object_constructor_case(self):
+    def test_explicit_abi_scanner_rejects_runtime_kwargs_type_object_constructor_case(
+        self,
+    ):
         legacy_ctor = HirFunction(name="Box__init__")
         current = HirFunction(name="caller")
         call = HirCall(callee=HirNameRef("construct"), args=[])
         call.runtime_kwarg_sources = [HirNameRef("kwargs")]
-        call._interface_type_object_constructor_cases = [{"ctor": legacy_ctor}]
+        call.runtime_dispatch.interface_type_object_constructor_cases = (
+            _type_object_constructor_case(legacy_ctor),
+        )
 
         class Lowerer(FunctionLoweringMixin):
             def _walk_expressions(self, expr):
@@ -1961,7 +2240,9 @@ class MirEHModelTests(unittest.TestCase):
             def _call_may_unwind_for_function_cleanup(self, resolved_func):
                 return False
 
-            def _clean_callable_call_may_unwind_for_function_cleanup(self, clean_callable_call):
+            def _clean_callable_call_may_unwind_for_function_cleanup(
+                self, clean_callable_call
+            ):
                 return False
 
             def _function_returns_clean_callable_value(self, func):
@@ -1991,34 +2272,50 @@ class MirEHModelTests(unittest.TestCase):
             def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(self, typ):
                 return None
 
-            def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
-            def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
             def _dict_value_tuple_callable_abis_for_clean_signature(self, typ):
                 return ("clean",)
 
-            def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(self, typ):
+            def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
-            def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(self, typ):
+            def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
-            def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(self, typ):
+            def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
             def _list_elem_dict_tuple_callable_abis_for_clean_signature(self, typ):
                 return None
 
-            def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
-            def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
-            def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
             def _tuple_type_callable_abis_for_clean_signature(self, typ):
@@ -2060,9 +2357,13 @@ class MirEHModelTests(unittest.TestCase):
         lowerer.targets = [clean_target]
         result, _ = lowerer._lower_call_expr(list_call)
 
-        self.assertEqual(getattr(result, "list_elem_tuple_elem_callable_abis", None), ("clean",))
+        self.assertEqual(
+            getattr(result, "list_elem_tuple_elem_callable_abis", None), ("clean",)
+        )
 
-    def test_explicit_state_runtime_callable_value_without_clean_abi_is_unsupported(self):
+    def test_explicit_state_runtime_callable_value_without_clean_abi_is_unsupported(
+        self,
+    ):
         callable_type = HirFuncType(
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
@@ -2126,7 +2427,9 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        with self.assertRaisesRegex(TypeError, "unsupported runtime callable value without clean callable ABI"):
+        with self.assertRaisesRegex(
+            TypeError, "unsupported runtime callable value without clean callable ABI"
+        ):
             lowerer._lower_call_expr(call)
         self.assertFalse(hasattr(lowerer._exc_state, "used"))
         self.assertEqual(lowerer._current_block.instructions, [])
@@ -2191,7 +2494,9 @@ class MirEHModelTests(unittest.TestCase):
             def _call_may_unwind_for_function_cleanup(self, resolved_func):
                 return False
 
-            def _clean_callable_call_may_unwind_for_function_cleanup(self, clean_callable_call):
+            def _clean_callable_call_may_unwind_for_function_cleanup(
+                self, clean_callable_call
+            ):
                 return False
 
             def _function_returns_clean_callable_value(self, func):
@@ -2259,7 +2564,9 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertFalse(lowerer._function_allows_owned_runtime_container_fast_path(subject))
+        self.assertFalse(
+            lowerer._function_allows_owned_runtime_container_fast_path(subject)
+        )
 
     def test_unwind_name_analysis_unions_all_static_call_targets(self):
         left_target = HirFunction(name="left")
@@ -2279,7 +2586,9 @@ class MirEHModelTests(unittest.TestCase):
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
 
-            def _function_unwind_exception_names_in_zero_cost_context(self, func, visiting):
+            def _function_unwind_exception_names_in_zero_cost_context(
+                self, func, visiting
+            ):
                 if func is left_target:
                     return {"ValueError"}
                 if func is right_target:
@@ -2293,7 +2602,9 @@ class MirEHModelTests(unittest.TestCase):
             {"ValueError", "RuntimeError"},
         )
 
-    def test_call_target_clean_callable_static_arg_targets_use_resolved_param_type(self):
+    def test_call_target_clean_callable_static_arg_targets_use_resolved_param_type(
+        self,
+    ):
         callable_type = HirFuncType(
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
@@ -2323,7 +2634,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = Lowerer()
 
         self.assertEqual(
-            lowerer._call_target_clean_callable_static_arg_targets(call, target, current_func=target),
+            lowerer._call_target_clean_callable_static_arg_targets(
+                call, target, current_func=target
+            ),
             {"callback": clean_callback},
         )
 
@@ -2380,7 +2693,9 @@ class MirEHModelTests(unittest.TestCase):
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
 
-            def _function_unwind_exception_names_in_zero_cost_context(self, func, visiting):
+            def _function_unwind_exception_names_in_zero_cost_context(
+                self, func, visiting
+            ):
                 if func is left_target:
                     return {"ValueError"}
                 if func is right_target:
@@ -2412,7 +2727,9 @@ class MirEHModelTests(unittest.TestCase):
             def _try_finally_supports_zero_cost_return_cleanup(self, *args, **kwargs):
                 return True
 
-            def _try_finally_supports_zero_cost_loop_exit_cleanup(self, *args, **kwargs):
+            def _try_finally_supports_zero_cost_loop_exit_cleanup(
+                self, *args, **kwargs
+            ):
                 return False
 
             def _walk_statements_skipping_supported_nested_try(self, body, **kwargs):
@@ -2448,7 +2765,9 @@ class MirEHModelTests(unittest.TestCase):
             )
         )
 
-    def test_user_exception_ctor_builtin_raise_message_checks_all_static_call_targets(self):
+    def test_user_exception_ctor_builtin_raise_message_checks_all_static_call_targets(
+        self,
+    ):
         clean_target = HirFunction(name="clean")
         legacy_target = HirFunction(name="legacy")
         message_call = HirCall(callee=HirNameRef("message"), args=[])
@@ -2464,7 +2783,9 @@ class MirEHModelTests(unittest.TestCase):
             def _expr_uses_dynamic_exception_abi_call(self, expr, **kwargs):
                 return False
 
-            def _expr_calls_explicit_exception_abi_function(self, expr, current_func, **kwargs):
+            def _expr_calls_explicit_exception_abi_function(
+                self, expr, current_func, **kwargs
+            ):
                 return False
 
             def _walk_expressions(self, expr):
@@ -2564,7 +2885,11 @@ class MirEHModelTests(unittest.TestCase):
         callable_target = HirFunction(name="legacy_callable")
         int_target = HirFunction(
             name="takes_int",
-            params=[HirParam("x", type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64))],
+            params=[
+                HirParam(
+                    "x", type_annotation=HirPrimitiveType(kind=PrimitiveKind.INT64)
+                )
+            ],
         )
         callable_type = HirFuncType(
             params=[],
@@ -2578,7 +2903,9 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[arg])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
-            def _collect_legacy_callable_storage_target_names_from_vref_call(self, expr, names):
+            def _collect_legacy_callable_storage_target_names_from_vref_call(
+                self, expr, names
+            ):
                 return False
 
             def _call_target_functions(self, expr):
@@ -2605,7 +2932,9 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertEqual(names, {"legacy_callable"})
 
-    def test_runtime_callable_collection_uses_resolved_param_type_for_positional_call_args(self):
+    def test_runtime_callable_collection_uses_resolved_param_type_for_positional_call_args(
+        self,
+    ):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
         clean_target = HirFunction(name="clean_target")
@@ -2615,7 +2944,9 @@ class MirEHModelTests(unittest.TestCase):
         call_target = HirFunction(name="takes_callback", params=[callback_param])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
-            def _collect_legacy_callable_storage_target_names_from_vref_call(self, expr, names):
+            def _collect_legacy_callable_storage_target_names_from_vref_call(
+                self, expr, names
+            ):
                 return False
 
             def _call_target_functions(self, expr):
@@ -2636,20 +2967,28 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = Lowerer()
         clean_names: set[str] = set()
         lowerer._collect_legacy_callable_storage_target_names_from_call(
-            HirCall(callee=HirNameRef("takes_callback"), args=[HirNameRef("clean_target", resolved_def=clean_target)]),
+            HirCall(
+                callee=HirNameRef("takes_callback"),
+                args=[HirNameRef("clean_target", resolved_def=clean_target)],
+            ),
             clean_names,
         )
 
         legacy_names: set[str] = set()
         lowerer._collect_legacy_callable_storage_target_names_from_call(
-            HirCall(callee=HirNameRef("takes_callback"), args=[HirNameRef("legacy_target", resolved_def=legacy_target)]),
+            HirCall(
+                callee=HirNameRef("takes_callback"),
+                args=[HirNameRef("legacy_target", resolved_def=legacy_target)],
+            ),
             legacy_names,
         )
 
         self.assertEqual(clean_names, set())
         self.assertEqual(legacy_names, {"legacy_target"})
 
-    def test_runtime_callable_collection_uses_resolved_param_type_for_constructor_args(self):
+    def test_runtime_callable_collection_uses_resolved_param_type_for_constructor_args(
+        self,
+    ):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
         clean_target = HirFunction(name="clean_target")
@@ -2705,11 +3044,15 @@ class MirEHModelTests(unittest.TestCase):
         iface_self = HirParam("self", type_annotation=HirUnresolvedType(name="Runner"))
         iface_callback = HirParam("f")
         iface_callback.resolved_type = callable_type
-        actual_self = HirParam("self", type_annotation=HirUnresolvedType(name="RunnerImpl"))
+        actual_self = HirParam(
+            "self", type_annotation=HirUnresolvedType(name="RunnerImpl")
+        )
         actual_callback = HirParam("f")
         actual_callback.resolved_type = callable_type
         interface_method = HirFunction(name="run", params=[iface_self, iface_callback])
-        actual_method = HirFunction(name="RunnerImpl_run", params=[actual_self, actual_callback])
+        actual_method = HirFunction(
+            name="RunnerImpl_run", params=[actual_self, actual_callback]
+        )
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
             def _canonical_type(self, typ):
@@ -2719,9 +3062,13 @@ class MirEHModelTests(unittest.TestCase):
                 return True
 
         lowerer = Lowerer()
-        lowerer._update_vref_callable_param_abi_metadata(interface_method, [actual_method])
+        lowerer._update_vref_callable_param_abi_metadata(
+            interface_method, [actual_method]
+        )
 
-        self.assertEqual(getattr(interface_method, "_vref_clean_callable_param_indices", set()), {1})
+        self.assertEqual(
+            getattr(interface_method, "_vref_clean_callable_param_indices", set()), {1}
+        )
 
     def test_call_param_type_helper_uses_resolved_param_type(self):
         callable_type = HirFuncType(
@@ -2754,7 +3101,9 @@ class MirEHModelTests(unittest.TestCase):
                 self._var_map = {}
                 self._by_ref_capture_names = set()
                 self._cleanup_vars = []
-                self._current_hir_func = HirFunction(name="caller", params=[callback_param])
+                self._current_hir_func = HirFunction(
+                    name="caller", params=[callback_param]
+                )
                 self._class_fields = {}
                 self.marked_storage_types = []
 
@@ -2806,24 +3155,32 @@ class MirEHModelTests(unittest.TestCase):
         self.assertEqual(lowerer._cleanup_vars, [("callable", "f", callable_type)])
 
     def test_vref_method_matching_uses_resolved_param_type(self):
-        value_type = HirTupleType(elements=[
-            HirFuncType(
-                params=[],
-                return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
-            )
-        ])
+        value_type = HirTupleType(
+            elements=[
+                HirFuncType(
+                    params=[],
+                    return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+                )
+            ]
+        )
         interface_param = HirParam("values")
         interface_param.resolved_type = value_type
         actual_param = HirParam("values")
         actual_param.resolved_type = value_type
         interface_method = HirFunction(
             name="run",
-            params=[HirParam("self", type_annotation=HirUnresolvedType(name="Runner")), interface_param],
+            params=[
+                HirParam("self", type_annotation=HirUnresolvedType(name="Runner")),
+                interface_param,
+            ],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         actual_method = HirFunction(
             name="run",
-            params=[HirParam("self", type_annotation=HirUnresolvedType(name="RunnerImpl")), actual_param],
+            params=[
+                HirParam("self", type_annotation=HirUnresolvedType(name="RunnerImpl")),
+                actual_param,
+            ],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
 
@@ -2832,7 +3189,9 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertTrue(lowerer._vref_method_accepts_interface_call(actual_method, interface_method))
+        self.assertTrue(
+            lowerer._vref_method_accepts_interface_call(actual_method, interface_method)
+        )
         self.assertEqual(
             lowerer._class_vref_surface_key(actual_method),
             (
@@ -2852,7 +3211,9 @@ class MirEHModelTests(unittest.TestCase):
         clean_target = HirFunction(name="clean_target")
         callable_ref = HirNameRef("clean_target", resolved_def=clean_target)
         tuple_literal = HirTupleLiteral(elements=[callable_ref])
-        dict_literal = HirDictLiteral(entries=[(HirLiteral(value=1, kind="int"), tuple_literal)])
+        dict_literal = HirDictLiteral(
+            entries=[(HirLiteral(value=1, kind="int"), tuple_literal)]
+        )
         list_literal = HirListLiteral(elements=[dict_literal])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
@@ -2953,7 +3314,9 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
         clean_names: set[str] = set()
-        clean_set = HirSetLiteral(elements=[HirNameRef("clean_target", resolved_def=clean_target)])
+        clean_set = HirSetLiteral(
+            elements=[HirNameRef("clean_target", resolved_def=clean_target)]
+        )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             clean_set,
             clean_names,
@@ -2962,7 +3325,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         legacy_names: set[str] = set()
-        legacy_set = HirSetLiteral(elements=[HirNameRef("legacy_target", resolved_def=legacy_target)])
+        legacy_set = HirSetLiteral(
+            elements=[HirNameRef("legacy_target", resolved_def=legacy_target)]
+        )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             legacy_set,
             legacy_names,
@@ -3008,7 +3373,9 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
         clean_ref_names: set[str] = set()
-        clean_ref = HirRefExpr(target=HirNameRef("clean_target", resolved_def=clean_target))
+        clean_ref = HirRefExpr(
+            target=HirNameRef("clean_target", resolved_def=clean_target)
+        )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             clean_ref,
             clean_ref_names,
@@ -3017,7 +3384,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         legacy_ref_names: set[str] = set()
-        legacy_ref = HirRefExpr(target=HirNameRef("legacy_target", resolved_def=legacy_target))
+        legacy_ref = HirRefExpr(
+            target=HirNameRef("legacy_target", resolved_def=legacy_target)
+        )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             legacy_ref,
             legacy_ref_names,
@@ -3026,7 +3395,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         clean_cref_load_names: set[str] = set()
-        clean_cref = HirCrefExpr(target=HirNameRef("clean_target", resolved_def=clean_target))
+        clean_cref = HirCrefExpr(
+            target=HirNameRef("clean_target", resolved_def=clean_target)
+        )
         clean_cref_load = HirCrefLoadExpr(source=clean_cref)
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             clean_cref_load,
@@ -3036,7 +3407,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         legacy_cref_load_names: set[str] = set()
-        legacy_cref = HirCrefExpr(target=HirNameRef("legacy_target", resolved_def=legacy_target))
+        legacy_cref = HirCrefExpr(
+            target=HirNameRef("legacy_target", resolved_def=legacy_target)
+        )
         legacy_cref_load = HirCrefLoadExpr(source=legacy_cref)
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             legacy_cref_load,
@@ -3074,15 +3447,21 @@ class MirEHModelTests(unittest.TestCase):
                 return [expr]
 
         lowerer = Lowerer()
-        clean_ref = HirRefExpr(target=HirNameRef("clean_target", resolved_def=clean_target))
-        legacy_ref = HirRefExpr(target=HirNameRef("legacy_target", resolved_def=legacy_target))
+        clean_ref = HirRefExpr(
+            target=HirNameRef("clean_target", resolved_def=clean_target)
+        )
+        legacy_ref = HirRefExpr(
+            target=HirNameRef("legacy_target", resolved_def=legacy_target)
+        )
 
         clean_list = HirListLiteral(elements=[clean_ref])
         clean_list.resolved_type = list_type
         legacy_list = HirListLiteral(elements=[legacy_ref])
         legacy_list.resolved_type = list_type
 
-        clean_dict = HirDictLiteral(entries=[(HirLiteral(value=1, kind="int"), clean_ref)])
+        clean_dict = HirDictLiteral(
+            entries=[(HirLiteral(value=1, kind="int"), clean_ref)]
+        )
         clean_dict.resolved_type = dict_type
         clean_tuple = HirTupleLiteral(elements=[clean_ref])
         clean_tuple.resolved_type = tuple_type
@@ -3095,34 +3474,47 @@ class MirEHModelTests(unittest.TestCase):
     def test_ref_callable_storage_projection_includes_inner_tuple_metadata(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
-        tuple_type = HirTupleType(elements=[
-            callable_type,
-            HirListType(inner=callable_type),
-            HirTupleType(elements=[callable_type]),
-            HirDictType(key=int_type, value=callable_type),
-        ])
+        tuple_type = HirTupleType(
+            elements=[
+                callable_type,
+                HirListType(inner=callable_type),
+                HirTupleType(elements=[callable_type]),
+                HirDictType(key=int_type, value=callable_type),
+            ]
+        )
         ref_type = HirRefType(inner=tuple_type)
 
         storage_abi = clean_callable_storage_abi_for_type(ref_type)
         projected = project_callable_storage_fields_for_abi(storage_abi)
 
-        self.assertEqual(projected.get("ref_inner_tuple_elem_callable_abis"), ("clean", None, None, None))
-        self.assertEqual(projected.get("ref_inner_tuple_elem_list_elem_callable_abis"), (None, "clean", None, None))
+        self.assertEqual(
+            projected.get("ref_inner_tuple_elem_callable_abis"),
+            ("clean", None, None, None),
+        )
+        self.assertEqual(
+            projected.get("ref_inner_tuple_elem_list_elem_callable_abis"),
+            (None, "clean", None, None),
+        )
         self.assertEqual(
             projected.get("ref_inner_tuple_elem_tuple_elem_callable_abis"),
             (None, None, ("clean",), None),
         )
-        self.assertEqual(projected.get("ref_inner_tuple_elem_dict_value_callable_abis"), (None, None, None, "clean"))
+        self.assertEqual(
+            projected.get("ref_inner_tuple_elem_dict_value_callable_abis"),
+            (None, None, None, "clean"),
+        )
 
     def test_ref_callable_storage_projection_applies_to_mir_var(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
-        tuple_type = HirTupleType(elements=[
-            callable_type,
-            HirListType(inner=callable_type),
-            HirTupleType(elements=[callable_type]),
-            HirDictType(key=int_type, value=callable_type),
-        ])
+        tuple_type = HirTupleType(
+            elements=[
+                callable_type,
+                HirListType(inner=callable_type),
+                HirTupleType(elements=[callable_type]),
+                HirDictType(key=int_type, value=callable_type),
+            ]
+        )
         ref_type = HirRefType(inner=tuple_type)
 
         class Lowerer(ExpressionHelperMixin):
@@ -3141,10 +3533,21 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         self.assertIs(target.ref_inner_callable_storage_abi, storage_abi.children[0])
-        self.assertEqual(target.ref_inner_tuple_elem_callable_abis, ("clean", None, None, None))
-        self.assertEqual(target.ref_inner_tuple_elem_list_elem_callable_abis, (None, "clean", None, None))
-        self.assertEqual(target.ref_inner_tuple_elem_tuple_elem_callable_abis, (None, None, ("clean",), None))
-        self.assertEqual(target.ref_inner_tuple_elem_dict_value_callable_abis, (None, None, None, "clean"))
+        self.assertEqual(
+            target.ref_inner_tuple_elem_callable_abis, ("clean", None, None, None)
+        )
+        self.assertEqual(
+            target.ref_inner_tuple_elem_list_elem_callable_abis,
+            (None, "clean", None, None),
+        )
+        self.assertEqual(
+            target.ref_inner_tuple_elem_tuple_elem_callable_abis,
+            (None, None, ("clean",), None),
+        )
+        self.assertEqual(
+            target.ref_inner_tuple_elem_dict_value_callable_abis,
+            (None, None, None, "clean"),
+        )
 
     def test_cref_load_expression_preserves_clean_callable_storage_context(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -3194,12 +3597,17 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._legacy_callable_storage_target_names = {"legacy_callable"}
 
         self.assertFalse(lowerer._call_site_uses_clean_value_param_abi(legacy_callable))
-        self.assertTrue(lowerer._call_site_uses_clean_value_param_abi(unsupported_helper))
+        self.assertTrue(
+            lowerer._call_site_uses_clean_value_param_abi(unsupported_helper)
+        )
         self.assertTrue(lowerer._call_site_uses_clean_value_param_abi(clean_callee))
 
     def test_runtime_callable_legacy_bridge_policy_helper_is_removed(self):
         self.assertFalse(
-            hasattr(CallExpressionLoweringMixin, "_runtime_callable_value_uses_legacy_bridge")
+            hasattr(
+                CallExpressionLoweringMixin,
+                "_runtime_callable_value_uses_legacy_bridge",
+            )
         )
 
     def test_legacy_callable_storage_target_collection_skips_clean_targets(self):
@@ -3218,7 +3626,9 @@ class MirEHModelTests(unittest.TestCase):
             initializer=HirNameRef("legacy_target", resolved_def=legacy_target),
         )
         holder = HirFunction(name="holder", body=[clean_decl, legacy_decl])
-        module = HirModule(name="case", declarations=[holder, clean_target, legacy_target])
+        module = HirModule(
+            name="case", declarations=[holder, clean_target, legacy_target]
+        )
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
             def _canonical_type(self, typ):
@@ -3273,7 +3683,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = Lowerer()
 
         self.assertTrue(lowerer._function_returns_clean_callable_value(always_raise))
-        self.assertFalse(lowerer._function_returns_clean_callable_value(reachable_unknown))
+        self.assertFalse(
+            lowerer._function_returns_clean_callable_value(reachable_unknown)
+        )
         self.assertFalse(lowerer._function_returns_clean_callable_value(fallthrough))
 
     def test_clean_callable_container_return_ignores_unreachable_unknown_return(self):
@@ -3311,16 +3723,56 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertTrue(lowerer._function_returns_clean_callable_list_value(always_raise_with_return_type(list_type)))
-        self.assertFalse(lowerer._function_returns_clean_callable_list_value(reachable_unknown_with_return_type(list_type)))
-        self.assertTrue(lowerer._function_returns_clean_callable_dict_value(always_raise_with_return_type(dict_type)))
-        self.assertFalse(lowerer._function_returns_clean_callable_dict_value(reachable_unknown_with_return_type(dict_type)))
-        self.assertTrue(lowerer._function_returns_clean_callable_set_value(always_raise_with_return_type(set_type)))
-        self.assertFalse(lowerer._function_returns_clean_callable_set_value(reachable_unknown_with_return_type(set_type)))
-        self.assertTrue(lowerer._function_returns_clean_callable_tuple_value(always_raise_with_return_type(tuple_type)))
-        self.assertFalse(lowerer._function_returns_clean_callable_tuple_value(reachable_unknown_with_return_type(tuple_type)))
-        self.assertTrue(lowerer._function_returns_clean_ref_callable_storage_value(always_raise_with_return_type(ref_type)))
-        self.assertFalse(lowerer._function_returns_clean_ref_callable_storage_value(reachable_unknown_with_return_type(ref_type)))
+        self.assertTrue(
+            lowerer._function_returns_clean_callable_list_value(
+                always_raise_with_return_type(list_type)
+            )
+        )
+        self.assertFalse(
+            lowerer._function_returns_clean_callable_list_value(
+                reachable_unknown_with_return_type(list_type)
+            )
+        )
+        self.assertTrue(
+            lowerer._function_returns_clean_callable_dict_value(
+                always_raise_with_return_type(dict_type)
+            )
+        )
+        self.assertFalse(
+            lowerer._function_returns_clean_callable_dict_value(
+                reachable_unknown_with_return_type(dict_type)
+            )
+        )
+        self.assertTrue(
+            lowerer._function_returns_clean_callable_set_value(
+                always_raise_with_return_type(set_type)
+            )
+        )
+        self.assertFalse(
+            lowerer._function_returns_clean_callable_set_value(
+                reachable_unknown_with_return_type(set_type)
+            )
+        )
+        self.assertTrue(
+            lowerer._function_returns_clean_callable_tuple_value(
+                always_raise_with_return_type(tuple_type)
+            )
+        )
+        self.assertFalse(
+            lowerer._function_returns_clean_callable_tuple_value(
+                reachable_unknown_with_return_type(tuple_type)
+            )
+        )
+        self.assertTrue(
+            lowerer._function_returns_clean_ref_callable_storage_value(
+                always_raise_with_return_type(ref_type)
+            )
+        )
+        self.assertFalse(
+            lowerer._function_returns_clean_ref_callable_storage_value(
+                reachable_unknown_with_return_type(ref_type)
+            )
+        )
 
     def test_clean_vref_receiver_function_call_result_checks_all_static_targets(self):
         clean_target = HirFunction(name="clean_receiver")
@@ -3422,7 +3874,9 @@ class MirEHModelTests(unittest.TestCase):
             def _complete_call_args(self, resolved, args, kwargs, skip_self=False):
                 return args
 
-            def _lower_attr_call_args_with_callable_abi(self, args, resolved_func, *, param_offset=0, **kwargs):
+            def _lower_attr_call_args_with_callable_abi(
+                self, args, resolved_func, *, param_offset=0, **kwargs
+            ):
                 self.calls.append((list(args), resolved_func, param_offset))
                 return [MirVar("%callback")]
 
@@ -3436,7 +3890,9 @@ class MirEHModelTests(unittest.TestCase):
                 return False
 
         lowerer = Lowerer()
-        lowerer._emit_variant_member_method_call(call, receiver, method, HirPrimitiveType(kind=PrimitiveKind.INT64))
+        lowerer._emit_variant_member_method_call(
+            call, receiver, method, HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
 
         self.assertEqual(lowerer.calls, [([callback], method, 1)])
 
@@ -3461,7 +3917,9 @@ class MirEHModelTests(unittest.TestCase):
             def _complete_call_args(self, resolved, args, kwargs):
                 return args
 
-            def _lower_attr_call_args_with_callable_abi(self, args, resolved_func, *, param_offset=0, **kwargs):
+            def _lower_attr_call_args_with_callable_abi(
+                self, args, resolved_func, *, param_offset=0, **kwargs
+            ):
                 self.calls.append((list(args), resolved_func, param_offset))
                 return [MirVar("%callback")]
 
@@ -3475,7 +3933,9 @@ class MirEHModelTests(unittest.TestCase):
                 return False
 
         lowerer = Lowerer()
-        lowerer._emit_variant_member_staticmethod_call(call, method, HirPrimitiveType(kind=PrimitiveKind.INT64))
+        lowerer._emit_variant_member_staticmethod_call(
+            call, method, HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
 
         self.assertEqual(lowerer.calls, [([callback], method, 0)])
 
@@ -3498,8 +3958,12 @@ class MirEHModelTests(unittest.TestCase):
         clean_result = MirVar("%clean_result", type=callable_type)
         mixed_result = MirVar("%mixed_result", type=callable_type)
 
-        lowerer._mark_dispatch_call_result_abi(clean_result, callable_type, [clean_target])
-        lowerer._mark_dispatch_call_result_abi(mixed_result, callable_type, [clean_target, legacy_target])
+        lowerer._mark_dispatch_call_result_abi(
+            clean_result, callable_type, [clean_target]
+        )
+        lowerer._mark_dispatch_call_result_abi(
+            mixed_result, callable_type, [clean_target, legacy_target]
+        )
 
         self.assertEqual(getattr(clean_result, "callable_abi", None), "clean")
         self.assertTrue(getattr(clean_result, "_callable_env_owned", False))
@@ -3534,22 +3998,32 @@ class MirEHModelTests(unittest.TestCase):
             def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(self, typ):
                 return None
 
-            def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
-            def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
             def _list_elem_dict_tuple_callable_abis_for_clean_signature(self, typ):
                 return None
 
-            def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
-            def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
-            def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(self, typ):
+            def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
+                self, typ
+            ):
                 return None
 
         lowerer = Lowerer()
@@ -3557,7 +4031,9 @@ class MirEHModelTests(unittest.TestCase):
         mixed_result = MirVar("%mixed_result", type=list_type)
 
         lowerer._mark_dispatch_call_result_abi(clean_result, list_type, [clean_target])
-        lowerer._mark_dispatch_call_result_abi(mixed_result, list_type, [clean_target, legacy_target])
+        lowerer._mark_dispatch_call_result_abi(
+            mixed_result, list_type, [clean_target, legacy_target]
+        )
 
         self.assertEqual(getattr(clean_result, "list_elem_callable_abi", None), "clean")
         self.assertTrue(getattr(clean_result, "_list_owned", False))
@@ -3611,11 +4087,13 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertTrue(lowerer._can_emit_type_object_static_table_call(
-            call,
-            [("Impl", method)],
-            "__cy_table",
-        ))
+        self.assertTrue(
+            lowerer._can_emit_type_object_static_table_call(
+                call,
+                [("Impl", method)],
+                "__cy_table",
+            )
+        )
 
     def test_type_object_static_table_call_allows_clean_tuple_callable_params(self):
         callable_type = HirFuncType(
@@ -3650,14 +4128,20 @@ class MirEHModelTests(unittest.TestCase):
 
             def _tuple_type_callable_abis_for_clean_signature(self, typ):
                 if isinstance(typ, HirTupleType):
-                    return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
+                    return tuple(
+                        "clean" if isinstance(element, HirFuncType) else None
+                        for element in typ.elements
+                    )
                 return None
 
             def _type_contains_runtime_callable_storage(self, typ):
                 if isinstance(typ, HirFuncType):
                     return True
                 if isinstance(typ, HirTupleType):
-                    return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+                    return any(
+                        self._type_contains_runtime_callable_storage(element)
+                        for element in typ.elements
+                    )
                 return False
 
             def _function_supports_zero_cost_fast_path(self, func):
@@ -3674,13 +4158,17 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertTrue(lowerer._can_emit_type_object_static_table_call(
-            call,
-            [("Impl", method)],
-            "__cy_table",
-        ))
+        self.assertTrue(
+            lowerer._can_emit_type_object_static_table_call(
+                call,
+                [("Impl", method)],
+                "__cy_table",
+            )
+        )
 
-    def test_type_object_static_table_call_uses_resolved_param_type_for_clean_callable_params(self):
+    def test_type_object_static_table_call_uses_resolved_param_type_for_clean_callable_params(
+        self,
+    ):
         callable_type = HirFuncType(
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
@@ -3717,14 +4205,20 @@ class MirEHModelTests(unittest.TestCase):
 
             def _tuple_type_callable_abis_for_clean_signature(self, typ):
                 if isinstance(typ, HirTupleType):
-                    return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
+                    return tuple(
+                        "clean" if isinstance(element, HirFuncType) else None
+                        for element in typ.elements
+                    )
                 return None
 
             def _type_contains_runtime_callable_storage(self, typ):
                 if isinstance(typ, HirFuncType):
                     return True
                 if isinstance(typ, HirTupleType):
-                    return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+                    return any(
+                        self._type_contains_runtime_callable_storage(element)
+                        for element in typ.elements
+                    )
                 return False
 
             def _function_supports_zero_cost_fast_path(self, func):
@@ -3742,14 +4236,18 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = Lowerer()
 
         self.assertEqual(
-            lowerer._type_object_static_clean_callable_param_indices(requirement, [("Impl", method)]),
+            lowerer._type_object_static_clean_callable_param_indices(
+                requirement, [("Impl", method)]
+            ),
             {0},
         )
-        self.assertTrue(lowerer._can_emit_type_object_static_table_call(
-            call,
-            [("Impl", method)],
-            "__cy_table",
-        ))
+        self.assertTrue(
+            lowerer._can_emit_type_object_static_table_call(
+                call,
+                [("Impl", method)],
+                "__cy_table",
+            )
+        )
 
     def test_type_object_static_exact_slot_abi_uses_resolved_param_type(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -3775,9 +4273,13 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertFalse(lowerer._type_object_static_method_has_exact_slot_abi(method, requirement))
+        self.assertFalse(
+            lowerer._type_object_static_method_has_exact_slot_abi(method, requirement)
+        )
 
-    def test_type_object_static_table_call_allows_zero_cost_cleanup_invoke_boundary(self):
+    def test_type_object_static_table_call_allows_zero_cost_cleanup_invoke_boundary(
+        self,
+    ):
         list_type = HirListType(inner=HirPrimitiveType(kind=PrimitiveKind.INT64))
         requirement = HirFunction(
             name="run",
@@ -3830,11 +4332,13 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertTrue(lowerer._can_emit_type_object_static_table_call(
-            call,
-            [("Impl", method)],
-            "__cy_table",
-        ))
+        self.assertTrue(
+            lowerer._can_emit_type_object_static_table_call(
+                call,
+                [("Impl", method)],
+                "__cy_table",
+            )
+        )
 
     def test_type_object_static_table_call_rejects_legacy_callable_params(self):
         callable_type = HirFuncType(
@@ -3871,13 +4375,17 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertFalse(lowerer._can_emit_type_object_static_table_call(
-            call,
-            [("Impl", method)],
-            "__cy_table",
-        ))
+        self.assertFalse(
+            lowerer._can_emit_type_object_static_table_call(
+                call,
+                [("Impl", method)],
+                "__cy_table",
+            )
+        )
 
-    def test_type_object_static_table_call_rejects_may_unwind_case_in_explicit_caller(self):
+    def test_type_object_static_table_call_rejects_may_unwind_case_in_explicit_caller(
+        self,
+    ):
         requirement = HirFunction(
             name="run",
             params=[],
@@ -3907,7 +4415,9 @@ class MirEHModelTests(unittest.TestCase):
             def _type_contains_runtime_callable_storage(self, typ):
                 return False
 
-            def _type_object_static_clean_callable_param_indices(self, requirement, cases):
+            def _type_object_static_clean_callable_param_indices(
+                self, requirement, cases
+            ):
                 return set()
 
             def _active_zero_cost_unwind_label(self):
@@ -3916,16 +4426,20 @@ class MirEHModelTests(unittest.TestCase):
             def _type_object_static_cases_may_unwind(self, cases):
                 return True
 
-            def _type_object_static_method_has_exact_slot_abi(self, method, requirement):
+            def _type_object_static_method_has_exact_slot_abi(
+                self, method, requirement
+            ):
                 return True
 
         lowerer = Lowerer()
 
-        self.assertFalse(lowerer._can_emit_type_object_static_table_call(
-            call,
-            [("Impl", method)],
-            "__cy_table",
-        ))
+        self.assertFalse(
+            lowerer._can_emit_type_object_static_table_call(
+                call,
+                [("Impl", method)],
+                "__cy_table",
+            )
+        )
 
     def test_type_object_constructor_table_call_allows_clean_callable_args(self):
         callable_type = HirFuncType(
@@ -3958,7 +4472,9 @@ class MirEHModelTests(unittest.TestCase):
             def _interface_type_object_constructor_cases_may_unwind(self, cases):
                 return False
 
-            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+            def _interface_type_object_constructor_uses_owned_result(
+                self, expr, result_type
+            ):
                 return False
 
             def _type_contains_runtime_callable_storage(self, typ):
@@ -3969,11 +4485,13 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
-            call,
-            [{"class": class_obj, "ctor": ctor}],
-            "__cy_ctor_table",
-        ))
+        self.assertTrue(
+            lowerer._can_emit_interface_type_object_constructor_table_call(
+                call,
+                (_type_object_constructor_case(ctor, class_definition=class_obj),),
+                "__cy_ctor_table",
+            )
+        )
 
     def test_type_object_constructor_table_call_allows_clean_tuple_callable_args(self):
         callable_type = HirFuncType(
@@ -4004,19 +4522,27 @@ class MirEHModelTests(unittest.TestCase):
             def _interface_type_object_constructor_cases_may_unwind(self, cases):
                 return False
 
-            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+            def _interface_type_object_constructor_uses_owned_result(
+                self, expr, result_type
+            ):
                 return False
 
             def _tuple_type_callable_abis_for_clean_signature(self, typ):
                 if isinstance(typ, HirTupleType):
-                    return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
+                    return tuple(
+                        "clean" if isinstance(element, HirFuncType) else None
+                        for element in typ.elements
+                    )
                 return None
 
             def _type_contains_runtime_callable_storage(self, typ):
                 if isinstance(typ, HirFuncType):
                     return True
                 if isinstance(typ, HirTupleType):
-                    return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+                    return any(
+                        self._type_contains_runtime_callable_storage(element)
+                        for element in typ.elements
+                    )
                 return False
 
             def _function_supports_zero_cost_fast_path(self, func):
@@ -4024,13 +4550,17 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
-            call,
-            [{"class": class_obj, "ctor": ctor}],
-            "__cy_ctor_table",
-        ))
+        self.assertTrue(
+            lowerer._can_emit_interface_type_object_constructor_table_call(
+                call,
+                (_type_object_constructor_case(ctor, class_definition=class_obj),),
+                "__cy_ctor_table",
+            )
+        )
 
-    def test_type_object_constructor_table_call_uses_resolved_param_type_for_clean_callable_args(self):
+    def test_type_object_constructor_table_call_uses_resolved_param_type_for_clean_callable_args(
+        self,
+    ):
         callable_type = HirFuncType(
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
@@ -4059,19 +4589,27 @@ class MirEHModelTests(unittest.TestCase):
             def _interface_type_object_constructor_cases_may_unwind(self, cases):
                 return False
 
-            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+            def _interface_type_object_constructor_uses_owned_result(
+                self, expr, result_type
+            ):
                 return False
 
             def _tuple_type_callable_abis_for_clean_signature(self, typ):
                 if isinstance(typ, HirTupleType):
-                    return tuple("clean" if isinstance(element, HirFuncType) else None for element in typ.elements)
+                    return tuple(
+                        "clean" if isinstance(element, HirFuncType) else None
+                        for element in typ.elements
+                    )
                 return None
 
             def _type_contains_runtime_callable_storage(self, typ):
                 if isinstance(typ, HirFuncType):
                     return True
                 if isinstance(typ, HirTupleType):
-                    return any(self._type_contains_runtime_callable_storage(element) for element in typ.elements)
+                    return any(
+                        self._type_contains_runtime_callable_storage(element)
+                        for element in typ.elements
+                    )
                 return False
 
             def _function_supports_zero_cost_fast_path(self, func):
@@ -4081,18 +4619,22 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertEqual(
             lowerer._interface_type_object_constructor_clean_callable_arg_indices(
-                [{"class": class_obj, "ctor": ctor}],
+                (_type_object_constructor_case(ctor, class_definition=class_obj),),
                 (tuple_type,),
             ),
             {0},
         )
-        self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
-            call,
-            [{"class": class_obj, "ctor": ctor}],
-            "__cy_ctor_table",
-        ))
+        self.assertTrue(
+            lowerer._can_emit_interface_type_object_constructor_table_call(
+                call,
+                (_type_object_constructor_case(ctor, class_definition=class_obj),),
+                "__cy_ctor_table",
+            )
+        )
 
-    def test_type_object_constructor_table_call_allows_zero_cost_cleanup_invoke_boundary(self):
+    def test_type_object_constructor_table_call_allows_zero_cost_cleanup_invoke_boundary(
+        self,
+    ):
         list_type = HirListType(inner=HirPrimitiveType(kind=PrimitiveKind.INT64))
         ctor = HirFunction(
             name="Box__init__",
@@ -4122,7 +4664,9 @@ class MirEHModelTests(unittest.TestCase):
             def _interface_type_object_constructor_cases_may_unwind(self, cases):
                 return True
 
-            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+            def _interface_type_object_constructor_uses_owned_result(
+                self, expr, result_type
+            ):
                 return False
 
             def _type_contains_runtime_callable_storage(self, typ):
@@ -4142,11 +4686,13 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertTrue(lowerer._can_emit_interface_type_object_constructor_table_call(
-            call,
-            [{"class": class_obj, "ctor": ctor}],
-            "__cy_ctor_table",
-        ))
+        self.assertTrue(
+            lowerer._can_emit_interface_type_object_constructor_table_call(
+                call,
+                (_type_object_constructor_case(ctor, class_definition=class_obj),),
+                "__cy_ctor_table",
+            )
+        )
 
     def test_type_object_constructor_table_call_rejects_legacy_callable_args(self):
         callable_type = HirFuncType(
@@ -4176,7 +4722,9 @@ class MirEHModelTests(unittest.TestCase):
             def _interface_type_object_constructor_cases_may_unwind(self, cases):
                 return False
 
-            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+            def _interface_type_object_constructor_uses_owned_result(
+                self, expr, result_type
+            ):
                 return False
 
             def _type_contains_runtime_callable_storage(self, typ):
@@ -4187,13 +4735,17 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertFalse(lowerer._can_emit_interface_type_object_constructor_table_call(
-            call,
-            [{"class": class_obj, "ctor": ctor}],
-            "__cy_ctor_table",
-        ))
+        self.assertFalse(
+            lowerer._can_emit_interface_type_object_constructor_table_call(
+                call,
+                (_type_object_constructor_case(ctor, class_definition=class_obj),),
+                "__cy_ctor_table",
+            )
+        )
 
-    def test_type_object_constructor_table_call_rejects_may_unwind_case_in_explicit_caller(self):
+    def test_type_object_constructor_table_call_rejects_may_unwind_case_in_explicit_caller(
+        self,
+    ):
         ctor = HirFunction(
             name="Box__init__",
             params=[HirParam("self", type_annotation=HirUnresolvedType(name="Box"))],
@@ -4218,10 +4770,14 @@ class MirEHModelTests(unittest.TestCase):
             def _interface_type_object_constructor_cases_may_unwind(self, cases):
                 return True
 
-            def _interface_type_object_constructor_uses_owned_result(self, expr, result_type):
+            def _interface_type_object_constructor_uses_owned_result(
+                self, expr, result_type
+            ):
                 return True
 
-            def _interface_type_object_constructor_clean_callable_arg_indices(self, cases, expected_arg_types):
+            def _interface_type_object_constructor_clean_callable_arg_indices(
+                self, cases, expected_arg_types
+            ):
                 return set()
 
             def _type_contains_runtime_callable_storage(self, typ):
@@ -4235,13 +4791,17 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
 
-        self.assertFalse(lowerer._can_emit_interface_type_object_constructor_table_call(
-            call,
-            [{"class": class_obj, "ctor": ctor}],
-            "__cy_ctor_table",
-        ))
+        self.assertFalse(
+            lowerer._can_emit_interface_type_object_constructor_table_call(
+                call,
+                (_type_object_constructor_case(ctor, class_definition=class_obj),),
+                "__cy_ctor_table",
+            )
+        )
 
-    def test_zero_cost_invoke_call_helper_terminates_current_block_and_continues_normal_path(self):
+    def test_zero_cost_invoke_call_helper_terminates_current_block_and_continues_normal_path(
+        self,
+    ):
         class Lowerer(CallExpressionLoweringMixin):
             def _uses_zero_cost_exceptions(self):
                 return True
@@ -4324,7 +4884,9 @@ class MirEHModelTests(unittest.TestCase):
         self.assertTrue(emitted_invoke)
         self.assertIsInstance(entry.terminator, MirInvokeTerminator)
         self.assertEqual(entry.terminator.unwind_label, "landing")
-        self.assertIs(lowerer._current_block, func.blocks[entry.terminator.normal_label])
+        self.assertIs(
+            lowerer._current_block, func.blocks[entry.terminator.normal_label]
+        )
 
     def test_call_or_invoke_uses_active_zero_cost_region_object(self):
         class Lowerer(ExceptionLoweringMixin, CallExpressionLoweringMixin):
@@ -4361,8 +4923,12 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer = Lowerer()
         lowerer._init_exception_lowering_state()
-        outer = MirEHRegion(name="outer", landing_pad=MirLandingPad(label="outer_landing"))
-        inner = MirEHRegion(name="inner", landing_pad=MirLandingPad(label="inner_landing"))
+        outer = MirEHRegion(
+            name="outer", landing_pad=MirLandingPad(label="outer_landing")
+        )
+        inner = MirEHRegion(
+            name="inner", landing_pad=MirLandingPad(label="inner_landing")
+        )
 
         self.assertEqual(lowerer._zero_cost_eh_region_stack, [])
         with lowerer._zero_cost_eh_region(outer):
@@ -4406,7 +4972,9 @@ class MirEHModelTests(unittest.TestCase):
         self.assertEqual(by_type["ValueError"].target_label, "catch_exception")
         self.assertEqual(by_type["ValueError"].binding_name, "err")
 
-    def test_zero_cost_catch_clauses_preserve_source_order_for_overlapping_handlers(self):
+    def test_zero_cost_catch_clauses_preserve_source_order_for_overlapping_handlers(
+        self,
+    ):
         class Lowerer(ExceptionLoweringMixin, MirTypeHelperMixin):
             pass
 
@@ -4449,8 +5017,12 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = Lowerer()
         lowerer._class_fields = {"MyError": {}, "ChildError": {}}
         lowerer._classes = {
-            "MyError": HirClass(name="MyError", base_types=[HirUnresolvedType("Exception")]),
-            "ChildError": HirClass(name="ChildError", base_types=[HirUnresolvedType("MyError")]),
+            "MyError": HirClass(
+                name="MyError", base_types=[HirUnresolvedType("Exception")]
+            ),
+            "ChildError": HirClass(
+                name="ChildError", base_types=[HirUnresolvedType("MyError")]
+            ),
         }
 
         catches = lowerer._zero_cost_catch_clauses(

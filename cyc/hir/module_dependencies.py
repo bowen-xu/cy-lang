@@ -49,16 +49,16 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
     modules_by_name = _dependency_modules_by_name(hir_module)
     existing = {id(decl) for decl in hir_module.declarations}
     existing_class_names = {
-        decl.name for decl in hir_module.declarations
-        if isinstance(decl, HirClass)
+        decl.name for decl in hir_module.declarations if isinstance(decl, HirClass)
     }
     existing_names = {
-        decl.name for decl in hir_module.declarations
-        if isinstance(decl, HirFunction)
+        decl.name for decl in hir_module.declarations if isinstance(decl, HirFunction)
     }
     while True:
         class_deps: list[HirClass] = []
-        for resolved in walk_resolved_classes(_dependency_roots(hir_module, modules_by_name), modules_by_name):
+        for resolved in walk_resolved_classes(
+            _dependency_roots(hir_module, modules_by_name), modules_by_name
+        ):
             if id(resolved) in existing:
                 continue
             if resolved.name in existing_class_names:
@@ -72,7 +72,9 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
         hir_module.declarations.extend(class_deps)
 
         deps: list[HirFunction] = []
-        for resolved in walk_resolved_calls(_dependency_roots(hir_module, modules_by_name)):
+        for resolved in walk_resolved_calls(
+            _dependency_roots(hir_module, modules_by_name)
+        ):
             if not isinstance(resolved, HirFunction):
                 continue
             if resolved.is_local_function:
@@ -117,10 +119,14 @@ def _dependency_roots(hir_module: HirModule, modules_by_name: dict[str, HirModul
             for member in decl.members:
                 if isinstance(member, HirFunction):
                     roots.extend(member.body)
-                    roots.extend(_referenced_global_initializers(member.body, modules_by_name))
+                    roots.extend(
+                        _referenced_global_initializers(member.body, modules_by_name)
+                    )
         elif isinstance(decl, HirVarDecl) and decl.initializer is not None:
             roots.append(decl.initializer)
-            roots.extend(_referenced_global_initializers([decl.initializer], modules_by_name))
+            roots.extend(
+                _referenced_global_initializers([decl.initializer], modules_by_name)
+            )
     return roots
 
 
@@ -137,14 +143,18 @@ def _referenced_global_initializers(nodes, modules_by_name: dict[str, HirModule]
     return roots
 
 
-def _global_decl_type_class_refs(global_decl: HirVarDecl, modules_by_name: dict[str, HirModule]):
+def _global_decl_type_class_refs(
+    global_decl: HirVarDecl, modules_by_name: dict[str, HirModule]
+):
     refs = []
     for typ in (global_decl.resolved_type, global_decl.type_annotation):
         refs.extend(_type_class_refs(typ, global_decl, modules_by_name))
     return refs
 
 
-def _type_class_refs(typ, origin_decl: HirVarDecl | None, modules_by_name: dict[str, HirModule]):
+def _type_class_refs(
+    typ, origin_decl: HirVarDecl | None, modules_by_name: dict[str, HirModule]
+):
     if typ is None:
         return []
     if isinstance(typ, HirUnresolvedType):
@@ -157,22 +167,38 @@ def _type_class_refs(typ, origin_decl: HirVarDecl | None, modules_by_name: dict[
             return []
         return [HirNameRef(name=typ.name, resolved_def=resolved)]
     if isinstance(typ, HirConstrainedProtocolType):
-        refs = _type_class_refs(HirUnresolvedType(name=typ.name), origin_decl, modules_by_name)
+        refs = _type_class_refs(
+            HirUnresolvedType(name=typ.name), origin_decl, modules_by_name
+        )
         for associated_type in typ.associated_types.values():
             refs.extend(_type_class_refs(associated_type, origin_decl, modules_by_name))
         return refs
     if isinstance(typ, HirGenericClassType):
-        refs = _type_class_refs(HirUnresolvedType(name=typ.name), origin_decl, modules_by_name)
+        refs = _type_class_refs(
+            HirUnresolvedType(name=typ.name), origin_decl, modules_by_name
+        )
         for arg in typ.type_args:
             refs.extend(_type_class_refs(arg, origin_decl, modules_by_name))
         return refs
-    if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType, HirListType, HirIListType, HirSetType, HirArrayType)):
+    if isinstance(
+        typ,
+        (
+            HirRefType,
+            HirCrefType,
+            HirVrefType,
+            HirConstType,
+            HirTypeObjectType,
+            HirListType,
+            HirIListType,
+            HirSetType,
+            HirArrayType,
+        ),
+    ):
         return _type_class_refs(typ.inner, origin_decl, modules_by_name)
     if isinstance(typ, HirDictType):
-        return (
-            _type_class_refs(typ.key, origin_decl, modules_by_name)
-            + _type_class_refs(typ.value, origin_decl, modules_by_name)
-        )
+        return _type_class_refs(
+            typ.key, origin_decl, modules_by_name
+        ) + _type_class_refs(typ.value, origin_decl, modules_by_name)
     if isinstance(typ, HirTupleType):
         refs = []
         for element in typ.elements:
@@ -206,7 +232,9 @@ def _class_from_origin_module(
     return _class_from_module(name, module)
 
 
-def _class_from_any_module(name: str, modules_by_name: dict[str, HirModule]) -> HirClass | None:
+def _class_from_any_module(
+    name: str, modules_by_name: dict[str, HirModule]
+) -> HirClass | None:
     for module in modules_by_name.values():
         found = _class_from_module(name, module)
         if found is not None:
@@ -247,24 +275,31 @@ def walk_resolved_calls(nodes):
             yield node.resolved_func
         for case in node.runtime_dispatch.variant_method_cases:
             yield case.method
-        for _actual_type, method in node.runtime_dispatch.type_object_static_method_cases:
+        for (
+            _actual_type,
+            method,
+        ) in node.runtime_dispatch.type_object_static_method_cases:
             yield method
-        for case in getattr(node, "_interface_type_object_constructor_cases", []) or []:
-            ctor = case.get("ctor") if isinstance(case, dict) else None
-            if isinstance(ctor, HirFunction):
-                yield ctor
+        for case in node.runtime_dispatch.interface_type_object_constructor_cases:
+            if case.constructor is not None:
+                yield case.constructor
 
 
 def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
     for node in walk_hir(nodes):
-        if isinstance(node, HirNameRef) and isinstance(getattr(node, "resolved_def", None), HirClass):
+        if isinstance(node, HirNameRef) and isinstance(
+            getattr(node, "resolved_def", None), HirClass
+        ):
             yield node.resolved_def
         if isinstance(node, HirVrefExpr):
             for ref in _type_class_refs(node.target_type, None, modules_by_name):
                 if isinstance(getattr(ref, "resolved_def", None), HirClass):
                     yield ref.resolved_def
         if isinstance(node, HirCall):
-            for actual_type, method in node.runtime_dispatch.type_object_static_method_cases:
+            for (
+                actual_type,
+                method,
+            ) in node.runtime_dispatch.type_object_static_method_cases:
                 class_name = None
                 if isinstance(actual_type, HirUnresolvedType):
                     resolved = getattr(actual_type, "resolved_def", None)
@@ -277,7 +312,11 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
                 if class_name:
                     module_name = method.provenance.origin_module_name
                     module = modules_by_name.get(module_name)
-                    found = _class_from_module(class_name, module) if module is not None else None
+                    found = (
+                        _class_from_module(class_name, module)
+                        if module is not None
+                        else None
+                    )
                     if found is None:
                         found = _class_from_any_module(class_name, modules_by_name)
                     if isinstance(found, HirClass):
@@ -289,11 +328,7 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
                 target = getattr(node, attr_name, None)
                 if isinstance(target, HirClass):
                     yield target
-            for case in getattr(node, "_variant_type_object_constructor_cases", []) or []:
-                target = case.get("class") if isinstance(case, dict) else None
-                if isinstance(target, HirClass):
-                    yield target
-            for case in getattr(node, "_interface_type_object_constructor_cases", []) or []:
-                target = case.get("class") if isinstance(case, dict) else None
-                if isinstance(target, HirClass):
-                    yield target
+            for case in node.runtime_dispatch.variant_type_object_constructor_cases:
+                yield case.class_definition
+            for case in node.runtime_dispatch.interface_type_object_constructor_cases:
+                yield case.class_definition

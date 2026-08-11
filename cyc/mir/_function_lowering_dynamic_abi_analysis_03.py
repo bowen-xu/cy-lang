@@ -14,10 +14,13 @@ from cyc.mir.functions import (
     HirVarDecl,
 )
 
+
 class _FunctionLoweringDynamicAbiAnalysis03:
     """封装 dynamic_abi_analysis 相关的 MIR lowering 行为。"""
 
-    def _module_global_initializer_is_zero_cost_safe(self, initializer: HirExpression) -> bool:
+    def _module_global_initializer_is_zero_cost_safe(
+        self, initializer: HirExpression
+    ) -> bool:
         for node in self._walk_expressions(initializer):
             if self._expr_uses_dynamic_exception_abi_call(node):
                 return False
@@ -29,7 +32,9 @@ class _FunctionLoweringDynamicAbiAnalysis03:
                     continue
                 return False
             for resolved in targets:
-                if self._call_target_uses_unbridgeable_explicit_exception_abi(node, resolved):
+                if self._call_target_uses_unbridgeable_explicit_exception_abi(
+                    node, resolved
+                ):
                     return False
         return True
 
@@ -59,21 +64,20 @@ class _FunctionLoweringDynamicAbiAnalysis03:
             targets.append(resolved)
         for case in expr.runtime_dispatch.variant_method_cases:
             targets.append(case.method)
-        for _actual_type, method in expr.runtime_dispatch.type_object_static_method_cases:
+        for (
+            _actual_type,
+            method,
+        ) in expr.runtime_dispatch.type_object_static_method_cases:
             targets.append(method)
         resolved = getattr(expr, "resolved_ctor", None)
         if isinstance(resolved, HirFunction):
             targets.append(resolved)
-        for case in getattr(expr, "_interface_type_object_constructor_cases", []) or []:
-            if isinstance(case, dict):
-                ctor = case.get("ctor")
-                if isinstance(ctor, HirFunction):
-                    targets.append(ctor)
-        for case in getattr(expr, "_variant_type_object_constructor_cases", []) or []:
-            if isinstance(case, dict):
-                ctor = case.get("ctor")
-                if isinstance(ctor, HirFunction):
-                    targets.append(ctor)
+        for case in expr.runtime_dispatch.interface_type_object_constructor_cases:
+            if case.constructor is not None:
+                targets.append(case.constructor)
+        for case in expr.runtime_dispatch.variant_type_object_constructor_cases:
+            if case.constructor is not None:
+                targets.append(case.constructor)
         if not targets and isinstance(getattr(expr, "callee", None), HirNameRef):
             resolved = getattr(expr.callee, "resolved_def", None)
             if isinstance(resolved, HirFunction):
@@ -88,19 +92,27 @@ class _FunctionLoweringDynamicAbiAnalysis03:
             unique.append(target)
         return unique
 
-    def _module_global_class_initializer_is_zero_cost_safe(self, decl: HirVarDecl, class_name: str) -> bool:
+    def _module_global_class_initializer_is_zero_cost_safe(
+        self, decl: HirVarDecl, class_name: str
+    ) -> bool:
         cls = self._classes.get(class_name)
-        if cls is None or not self._module_global_class_supports_zero_cost_lifecycle(cls):
+        if cls is None or not self._module_global_class_supports_zero_cost_lifecycle(
+            cls
+        ):
             return False
         initializer = getattr(decl, "initializer", None)
         if initializer is None:
             return True
         assign_func = resolved_class_assign_function(decl)
         if isinstance(assign_func, HirFunction):
-            if self._static_function_uses_unbridgeable_explicit_exception_abi(assign_func):
+            if self._static_function_uses_unbridgeable_explicit_exception_abi(
+                assign_func
+            ):
                 return False
             return self._module_global_initializer_is_zero_cost_safe(initializer)
-        if not isinstance(initializer, HirCall) or not isinstance(initializer.callee, HirNameRef):
+        if not isinstance(initializer, HirCall) or not isinstance(
+            initializer.callee, HirNameRef
+        ):
             return False
         target = initializer.callee.resolved_def
         if isinstance(target, HirVarDecl):

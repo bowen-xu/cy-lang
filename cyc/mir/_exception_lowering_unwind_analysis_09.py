@@ -11,6 +11,7 @@ from cyc.mir.exceptions import (
     HirFunction,
 )
 
+
 class _ExceptionLoweringUnwindAnalysis09:
     """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
 
@@ -151,11 +152,13 @@ class _ExceptionLoweringUnwindAnalysis09:
     ) -> set[str] | None:
         names: set[str] = set()
         for target in targets:
-            thrown_names = self._call_target_unwind_exception_names_in_zero_cost_context(
-                target,
-                visiting,
-                call=None,
-                current_func=current_func,
+            thrown_names = (
+                self._call_target_unwind_exception_names_in_zero_cost_context(
+                    target,
+                    visiting,
+                    call=None,
+                    current_func=current_func,
+                )
             )
             if thrown_names is None:
                 return None
@@ -181,10 +184,12 @@ class _ExceptionLoweringUnwindAnalysis09:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        type_object_ctor_names = self._type_object_constructor_call_unwind_exception_names(
-            call,
-            visiting,
-            current_func=current_func,
+        type_object_ctor_names = (
+            self._type_object_constructor_call_unwind_exception_names(
+                call,
+                visiting,
+                current_func=current_func,
+            )
         )
         if type_object_ctor_names is not None:
             return type_object_ctor_names
@@ -199,11 +204,13 @@ class _ExceptionLoweringUnwindAnalysis09:
         if targets:
             names: set[str] = set()
             for target in targets:
-                thrown_names = self._call_target_unwind_exception_names_in_zero_cost_context(
-                    target,
-                    visiting,
-                    call=call,
-                    current_func=current_func,
+                thrown_names = (
+                    self._call_target_unwind_exception_names_in_zero_cost_context(
+                        target,
+                        visiting,
+                        call=call,
+                        current_func=current_func,
+                    )
                 )
                 if thrown_names is None:
                     return None
@@ -247,7 +254,11 @@ class _ExceptionLoweringUnwindAnalysis09:
                 call=call,
                 current_func=current_func,
             )
-        if getattr(call, "args", None) or getattr(call, "kwargs", None) or getattr(call, "kw_unpack_args", None):
+        if (
+            getattr(call, "args", None)
+            or getattr(call, "kwargs", None)
+            or getattr(call, "kw_unpack_args", None)
+        ):
             return None
         return set()
 
@@ -258,7 +269,7 @@ class _ExceptionLoweringUnwindAnalysis09:
         *,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        cases = getattr(call, "_interface_type_object_constructor_cases", None)
+        cases = call.runtime_dispatch.interface_type_object_constructor_cases
         if not cases:
             return None
         names: set[str] = set()
@@ -276,18 +287,18 @@ class _ExceptionLoweringUnwindAnalysis09:
                 return None
             names.update(arg_names)
         for case in cases:
-            ctor = case.get("ctor") if isinstance(case, dict) else None
+            ctor = case.constructor
             if ctor is None:
                 continue
-            if not isinstance(ctor, HirFunction):
-                return None
             if not self._function_supports_zero_cost_fast_path(ctor):
                 return None
-            ctor_names = self._call_target_body_unwind_exception_names_in_zero_cost_context(
-                ctor,
-                visiting,
-                call=call,
-                current_func=current_func,
+            ctor_names = (
+                self._call_target_body_unwind_exception_names_in_zero_cost_context(
+                    ctor,
+                    visiting,
+                    call=call,
+                    current_func=current_func,
+                )
             )
             if ctor_names is None:
                 return None

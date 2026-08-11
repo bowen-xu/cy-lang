@@ -1,11 +1,10 @@
-"""Constructor expression lowering 的 callable_metadata 职责分片 1。"""
+"""构造表达式的 tuple 与递归 callable ABI 判定。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.mir.expression_constructors import (
-    CallableStorageAbi,
+from cyc.hir.nodes import (
     HirCrefExpr,
     HirCrefType,
     HirDictLiteral,
@@ -23,10 +22,17 @@ from cyc.mir.expression_constructors import (
     HirTupleType,
     HirType,
 )
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.constructor_expression_host import ConstructorExpressionHost
+from cyc.mir.expression_helper_contract import NestedCallableAbis, OptionalCallableAbis
 
-class _ConstructorExpressionLoweringCallableMetadata01:
-    """封装 callable_metadata value 的构造与 metadata 传播。"""
+__all__: list[str] = ["ConstructorCallableAbiTupleMixin"]
 
+
+class ConstructorCallableAbiTupleMixin(ConstructorExpressionHost):
+    """判定 tuple literal 及其递归元素能否使用 clean callable ABI。"""
+
+    @override
     def _literal_callable_storage_abi(
         self,
         expr: HirExpression,
@@ -41,7 +47,7 @@ class _ConstructorExpressionLoweringCallableMetadata01:
             )
         if isinstance(expr, HirNameRef):
             source = self._var_map.get(expr.name)
-            source_abi = getattr(source, "callable_storage_abi", None)
+            source_abi = source.callable_storage_abi if source is not None else None
             expected = self._callable_storage_abi_for_clean_signature(typ)
             if (
                 source_abi is not None
@@ -52,7 +58,9 @@ class _ConstructorExpressionLoweringCallableMetadata01:
             return None
         if isinstance(typ, (HirRefType, HirCrefType)):
             expected_child = self._callable_storage_abi_for_clean_signature(typ.inner)
-            if expected_child is None or not isinstance(expr, (HirRefExpr, HirCrefExpr)):
+            if expected_child is None or not isinstance(
+                expr, (HirRefExpr, HirCrefExpr)
+            ):
                 return None
             child = self._literal_callable_storage_abi(expr.target, typ.inner)
             if child is None or child.describe() != expected_child.describe():
@@ -63,13 +71,17 @@ class _ConstructorExpressionLoweringCallableMetadata01:
                 return None
             children: list[CallableStorageAbi | None] = []
             for index, elem_type in enumerate(typ.elements):
-                expected_child = self._callable_storage_abi_for_clean_signature(elem_type)
+                expected_child = self._callable_storage_abi_for_clean_signature(
+                    elem_type
+                )
                 if expected_child is None:
                     children.append(None)
                     continue
                 if index >= len(expr.elements):
                     return None
-                child = self._literal_callable_storage_abi(expr.elements[index], elem_type)
+                child = self._literal_callable_storage_abi(
+                    expr.elements[index], elem_type
+                )
                 if child is None:
                     return None
                 children.append(child)
@@ -113,11 +125,12 @@ class _ConstructorExpressionLoweringCallableMetadata01:
             return CallableStorageAbi.set(expected_child)
         return None
 
+    @override
     def _tuple_literal_supports_clean_callable_abis(
         self,
         expr: HirTupleLiteral,
-        tuple_type,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None,
+        tuple_type: HirType | None,
+        tuple_elem_callable_abis: OptionalCallableAbis | None,
     ) -> bool:
         tuple_type = self._canonical_type(tuple_type)
         if tuple_elem_callable_abis is None or not isinstance(tuple_type, HirTupleType):
@@ -127,28 +140,35 @@ class _ConstructorExpressionLoweringCallableMetadata01:
                 continue
             if index >= len(expr.elements):
                 return False
-            elem_type = tuple_type.elements[index] if index < len(tuple_type.elements) else None
+            elem_type = (
+                tuple_type.elements[index] if index < len(tuple_type.elements) else None
+            )
             if not isinstance(self._canonical_type(elem_type), HirFuncType):
                 return False
             if not self._expr_lowers_to_clean_callable(expr.elements[index]):
                 return False
         return True
 
+    @override
     def _tuple_literal_supports_clean_list_elem_callable_abis(
         self,
         expr: HirTupleLiteral,
-        tuple_type,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None,
+        tuple_type: HirType | None,
+        tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None,
     ) -> bool:
         tuple_type = self._canonical_type(tuple_type)
-        if tuple_elem_list_elem_callable_abis is None or not isinstance(tuple_type, HirTupleType):
+        if tuple_elem_list_elem_callable_abis is None or not isinstance(
+            tuple_type, HirTupleType
+        ):
             return False
         for index, abi in enumerate(tuple_elem_list_elem_callable_abis):
             if abi != "clean":
                 continue
             if index >= len(expr.elements):
                 return False
-            elem_type = self._canonical_type(tuple_type.elements[index] if index < len(tuple_type.elements) else None)
+            elem_type = self._canonical_type(
+                tuple_type.elements[index] if index < len(tuple_type.elements) else None
+            )
             if not (
                 isinstance(elem_type, HirListType)
                 and isinstance(self._canonical_type(elem_type.inner), HirFuncType)
@@ -156,76 +176,113 @@ class _ConstructorExpressionLoweringCallableMetadata01:
                 return False
             element = expr.elements[index]
             if isinstance(element, HirListLiteral):
-                if not all(self._expr_lowers_to_clean_callable(item) for item in element.elements):
+                if not all(
+                    self._expr_lowers_to_clean_callable(item)
+                    for item in element.elements
+                ):
                     return False
                 continue
             if isinstance(element, HirNameRef):
                 source = self._var_map.get(element.name)
-                if getattr(source, "list_elem_callable_abi", None) == "clean":
+                if source is not None and source.list_elem_callable_abi == "clean":
                     continue
             return False
         return True
 
+    @override
     def _tuple_literal_supports_clean_tuple_elem_callable_abis(
         self,
         expr: HirTupleLiteral,
-        tuple_type,
-        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None,
+        tuple_type: HirType | None,
+        tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None,
     ) -> bool:
         tuple_type = self._canonical_type(tuple_type)
-        if tuple_elem_tuple_elem_callable_abis is None or not isinstance(tuple_type, HirTupleType):
+        if tuple_elem_tuple_elem_callable_abis is None or not isinstance(
+            tuple_type, HirTupleType
+        ):
             return False
         for index, inner_abis in enumerate(tuple_elem_tuple_elem_callable_abis):
             if inner_abis is None:
                 continue
             if index >= len(expr.elements):
                 return False
-            elem_type = self._canonical_type(tuple_type.elements[index] if index < len(tuple_type.elements) else None)
+            elem_type = self._canonical_type(
+                tuple_type.elements[index] if index < len(tuple_type.elements) else None
+            )
             if not isinstance(elem_type, HirTupleType):
                 return False
             element = expr.elements[index]
             if isinstance(element, HirTupleLiteral):
-                if self._tuple_literal_supports_clean_callable_abis(element, elem_type, inner_abis):
+                if self._tuple_literal_supports_clean_callable_abis(
+                    element, elem_type, inner_abis
+                ):
                     continue
                 return False
             if isinstance(element, HirNameRef):
                 source = self._var_map.get(element.name)
-                if getattr(source, "tuple_elem_callable_abis", None) == inner_abis:
+                if source is not None and source.tuple_elem_callable_abis == inner_abis:
                     continue
             return False
         return True
 
+    @override
     def _tuple_literal_supports_clean_dict_value_callable_abis(
         self,
         expr: HirTupleLiteral,
-        tuple_type,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None,
+        tuple_type: HirType | None,
+        tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None,
     ) -> bool:
         tuple_type = self._canonical_type(tuple_type)
-        if tuple_elem_dict_value_callable_abis is None or not isinstance(tuple_type, HirTupleType):
+        if tuple_elem_dict_value_callable_abis is None or not isinstance(
+            tuple_type, HirTupleType
+        ):
             return False
         for index, abi in enumerate(tuple_elem_dict_value_callable_abis):
             if abi != "clean":
                 continue
             if index >= len(expr.elements):
                 return False
-            elem_type = self._canonical_type(tuple_type.elements[index] if index < len(tuple_type.elements) else None)
+            elem_type = self._canonical_type(
+                tuple_type.elements[index] if index < len(tuple_type.elements) else None
+            )
             if not (
                 isinstance(elem_type, HirDictType)
                 and (
-                    self._dict_value_callable_abi_for_clean_signature(elem_type) == "clean"
-                    or self._dict_value_list_elem_callable_abi_for_clean_signature(elem_type) is not None
-                    or self._dict_value_tuple_callable_abis_for_clean_signature(elem_type) is not None
-                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(elem_type) is not None
-                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(elem_type) is not None
-                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(elem_type) is not None
+                    self._dict_value_callable_abi_for_clean_signature(elem_type)
+                    == "clean"
+                    or self._dict_value_list_elem_callable_abi_for_clean_signature(
+                        elem_type
+                    )
+                    is not None
+                    or self._dict_value_tuple_callable_abis_for_clean_signature(
+                        elem_type
+                    )
+                    is not None
+                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+                        elem_type
+                    )
+                    is not None
+                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+                        elem_type
+                    )
+                    is not None
+                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+                        elem_type
+                    )
+                    is not None
                 )
             ):
                 return False
             element = expr.elements[index]
             if isinstance(element, HirDictLiteral):
-                if self._dict_value_callable_abi_for_clean_signature(elem_type) == "clean":
-                    clean_values = all(self._expr_lowers_to_clean_callable(value) for _, value in element.entries)
+                if (
+                    self._dict_value_callable_abi_for_clean_signature(elem_type)
+                    == "clean"
+                ):
+                    clean_values = all(
+                        self._expr_lowers_to_clean_callable(value)
+                        for _, value in element.entries
+                    )
                 else:
                     clean_values = self._expr_is_clean_callable_dict_value(element)
                 if not clean_values:
@@ -233,22 +290,23 @@ class _ConstructorExpressionLoweringCallableMetadata01:
                 continue
             if isinstance(element, HirNameRef):
                 source = self._var_map.get(element.name)
-                if (
-                    getattr(source, "dict_value_callable_abi", None) == "clean"
-                    or getattr(source, "dict_value_list_elem_callable_abi", None) == "clean"
-                    or getattr(source, "dict_value_tuple_elem_callable_abis", None) is not None
-                    or getattr(source, "dict_value_tuple_elem_list_elem_callable_abis", None) is not None
-                    or getattr(source, "dict_value_tuple_elem_tuple_elem_callable_abis", None) is not None
-                    or getattr(source, "dict_value_tuple_elem_dict_value_callable_abis", None) is not None
+                if source is not None and (
+                    source.dict_value_callable_abi == "clean"
+                    or source.dict_value_list_elem_callable_abi == "clean"
+                    or source.dict_value_tuple_elem_callable_abis is not None
+                    or source.dict_value_tuple_elem_list_elem_callable_abis is not None
+                    or source.dict_value_tuple_elem_tuple_elem_callable_abis is not None
+                    or source.dict_value_tuple_elem_dict_value_callable_abis is not None
                 ):
                     continue
             return False
         return True
 
+    @override
     def _list_literal_elements_support_clean_tuple_callable_abis(
         self,
         expr: HirListLiteral,
-        list_type,
+        list_type: HirType | None,
     ) -> bool:
         list_type = self._canonical_type(list_type)
         if not isinstance(list_type, HirListType):
@@ -275,10 +333,11 @@ class _ConstructorExpressionLoweringCallableMetadata01:
             )
         return False
 
+    @override
     def _list_literal_elements_support_clean_tuple_list_elem_callable_abis(
         self,
         expr: HirListLiteral,
-        list_type,
+        list_type: HirType | None,
     ) -> bool:
         list_type = self._canonical_type(list_type)
         if not isinstance(list_type, HirListType):
@@ -290,7 +349,9 @@ class _ConstructorExpressionLoweringCallableMetadata01:
                 and self._tuple_literal_supports_clean_list_elem_callable_abis(
                     element,
                     inner_type,
-                    self._tuple_type_list_elem_callable_abis_for_clean_signature(inner_type),
+                    self._tuple_type_list_elem_callable_abis_for_clean_signature(
+                        inner_type
+                    ),
                 )
                 for element in expr.elements
             )

@@ -46,18 +46,24 @@ class CrefTypeSupportMixin:
             return self._resolve_type(typ.inner)
         return typ
 
-    def _coerce_cref_rvalue(self, expr: HirExpression, expected_type: HirType | None = None) -> HirExpression:
+    def _coerce_cref_rvalue(
+        self, expr: HirExpression, expected_type: HirType | None = None
+    ) -> HirExpression:
         expr_type = self._resolve_type(expr.resolved_type)
         if not isinstance(expr_type, HirCrefType):
             return expr
-        if expected_type is not None and isinstance(self._resolve_type(expected_type), HirCrefType):
+        if expected_type is not None and isinstance(
+            self._resolve_type(expected_type), HirCrefType
+        ):
             return expr
         loaded = HirCrefLoadExpr(source=expr)
         loaded.resolved_type = self._resolve_type(expr_type.inner)
         loaded._readonly = True
         return loaded
 
-    def _bind_cref_argument(self, expr: HirExpression, expected_type: HirCrefType) -> HirExpression:
+    def _bind_cref_argument(
+        self, expr: HirExpression, expected_type: HirCrefType
+    ) -> HirExpression:
         expr = self._normalize_lvalue_candidate(expr)
         expr_type = self._resolve_type(expr.resolved_type)
         if isinstance(expr_type, HirCrefType):
@@ -69,7 +75,7 @@ class CrefTypeSupportMixin:
 
         bound = HirCrefExpr(target=expr)
         bound.resolved_type = HirCrefType(inner=self._resolve_type(expected_type.inner))
-        bound._expected_cref_type = bound.resolved_type
+        bound.expected_reference_type = bound.resolved_type
         return bound
 
     def _check_writable_target(self, target: HirExpression) -> None:
@@ -84,13 +90,21 @@ class CrefTypeSupportMixin:
             if isinstance(callee_type, HirCrefType):
                 raise self._type_error_cls("Cannot assign through cref")
             if not isinstance(callee_type, HirRefType):
-                raise self._type_error_cls("Assignment target must be an addressable lvalue")
+                raise self._type_error_cls(
+                    "Assignment target must be an addressable lvalue"
+                )
             return
         if not self._is_lvalue_expr(target):
-            raise self._type_error_cls("Assignment target must be an addressable lvalue")
+            raise self._type_error_cls(
+                "Assignment target must be an addressable lvalue"
+            )
         if isinstance(target, HirAttr):
-            if self._is_except_binding_state_view_attr(target) or self._is_exception_record_field_attr(target):
-                raise self._type_error_cls("except binding exception state fields are read-only")
+            if self._is_except_binding_state_view_attr(
+                target
+            ) or self._is_exception_record_field_attr(target):
+                raise self._type_error_cls(
+                    "except binding exception state fields are read-only"
+                )
             if self._is_readonly_expr(target.obj):
                 raise self._type_error_cls("Cannot assign through cref")
         if isinstance(target, HirSubscript):
@@ -156,7 +170,10 @@ class CrefTypeSupportMixin:
         if not isinstance(expr.obj, HirNameRef):
             return False
         except_decl = expr.obj.resolved_def
-        if not isinstance(except_decl, HirVarDecl) or not except_decl.is_exception_binding:
+        if (
+            not isinstance(except_decl, HirVarDecl)
+            or not except_decl.is_exception_binding
+        ):
             return False
         return not self._except_binding_has_object_field(except_decl, expr.name)
 
@@ -166,7 +183,9 @@ class CrefTypeSupportMixin:
             typ = self._resolve_type(getattr(except_decl, "type_annotation", None))
         if isinstance(typ, (HirRefType, HirCrefType)):
             typ = self._resolve_type(typ.inner)
-        if isinstance(typ, HirUnresolvedType) and typ.name in getattr(self, "_classes", {}):
+        if isinstance(typ, HirUnresolvedType) and typ.name in getattr(
+            self, "_classes", {}
+        ):
             field_types = getattr(self._classes[typ.name], "_field_types", {})
             return field_name in field_types
         return False

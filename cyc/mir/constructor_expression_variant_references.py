@@ -1,10 +1,10 @@
-"""Constructor expression lowering 的 variant_reference_vref 职责分片 1。"""
+"""variant/ref/cref/vref 构造表达式的 MIR lowering。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.mir.expression_constructors import (
+from cyc.hir.nodes import (
     HirCall,
     HirCrefExpr,
     HirCrefLoadExpr,
@@ -16,15 +16,17 @@ from cyc.mir.expression_constructors import (
     HirVariantConsExpr,
     HirVrefExpr,
     HirVrefType,
-    MirInstr,
-    MirOperand,
-    MirVar,
-    Opcode,
 )
+from cyc.mir.constructor_expression_host import ConstructorExpressionHost
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-class _ConstructorExpressionLoweringVariantReferenceVref01:
-    """封装 variant_reference_vref value 的构造与 metadata 传播。"""
+__all__: list[str] = ["ConstructorVariantReferenceMixin"]
 
+
+class ConstructorVariantReferenceMixin(ConstructorExpressionHost):
+    """降低 variant/ref/cref/vref 构造与 unsafe cast。"""
+
+    @override
     def _lower_variant_constructor(
         self,
         expr: HirVariantConsExpr,
@@ -47,21 +49,11 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
                         "variant_type": expr.variant_type,
                         "selected_index": expr.selected_index,
                         "value_type": expr.value.resolved_type,
-                        "callable_storage_abi": getattr(
-                            value_var,
-                            "callable_storage_abi",
-                            None,
-                        ),
-                        "callable_abi": getattr(value_var, "callable_abi", None),
-                        "tuple_elem_callable_abis": getattr(
-                            value_var,
-                            "tuple_elem_callable_abis",
-                            None,
-                        ),
-                        "tuple_elem_tuple_elem_callable_abis": getattr(
-                            value_var,
-                            "tuple_elem_tuple_elem_callable_abis",
-                            None,
+                        "callable_storage_abi": value_var.callable_storage_abi,
+                        "callable_abi": value_var.callable_abi,
+                        "tuple_elem_callable_abis": value_var.tuple_elem_callable_abis,
+                        "tuple_elem_tuple_elem_callable_abis": (
+                            value_var.tuple_elem_tuple_elem_callable_abis
                         ),
                     },
                 ),
@@ -70,6 +62,7 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
         self._mark_clean_callable_storage_abi(variant_var, expr.resolved_type)
         return variant_var, expr.resolved_type
 
+    @override
     def _lower_ref_constructor(
         self,
         expr: HirRefExpr,
@@ -79,11 +72,14 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
         address = self._lower_lvalue_addr(expr.target)
         address = self._adjust_reference_base_addr(
             address,
-            getattr(expr.target, "resolved_type", None),
-            getattr(expr, "_expected_ref_type", None),
+            expr.target.resolved_type,
+            expr.expected_reference_type,
         )
-        return self._ref_like_address_value(address, expr.resolved_type), expr.resolved_type
+        return self._ref_like_address_value(
+            address, expr.resolved_type
+        ), expr.resolved_type
 
+    @override
     def _lower_cref_constructor(
         self,
         expr: HirCrefExpr,
@@ -93,11 +89,14 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
         address = self._lower_lvalue_addr(expr.target)
         address = self._adjust_reference_base_addr(
             address,
-            getattr(expr.target, "resolved_type", None),
-            getattr(expr, "_expected_cref_type", None) or expr.resolved_type,
+            expr.target.resolved_type,
+            expr.expected_reference_type or expr.resolved_type,
         )
-        return self._ref_like_address_value(address, expr.resolved_type), expr.resolved_type
+        return self._ref_like_address_value(
+            address, expr.resolved_type
+        ), expr.resolved_type
 
+    @override
     def _lower_cref_load(
         self,
         expr: HirCrefLoadExpr,
@@ -121,6 +120,7 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
         )
         return value_var, expr.resolved_type
 
+    @override
     def _lower_vref_constructor(
         self,
         expr: HirVrefExpr,
@@ -130,7 +130,7 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
         target_expr = expr.target
 
         # 1. type-object constructor 的 owned result 必须先走闭合 ABI table。
-        if getattr(expr, "_type_object_owned_result_vref", False) and isinstance(
+        if expr.uses_owned_type_object_constructor_result and isinstance(
             target_expr,
             HirCall,
         ):
@@ -160,20 +160,17 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
     ) -> tuple[MirVar, HirType | None]:
         """通过闭合 constructor table 构造由 vref 持有的动态对象。"""
 
-        cases = getattr(target_call, "_interface_type_object_constructor_cases", None) or []
-        target_name = getattr(
-            target_call,
-            "_interface_type_object_constructor_target_name",
-            None,
-        )
+        dispatch = target_call.runtime_dispatch
+        cases = dispatch.interface_type_object_constructor_cases
+        target_name = dispatch.type_object_constructor_target_name
         type_object_value, _ = self._lower_expr(target_call.callee)
-        table_symbol = None
+        table_symbol: str | None = None
         if target_name is not None:
             table_symbol = self._register_type_object_constructor_table(
                 target_name=target_name,
                 cases=cases,
             )
-            target_call._interface_type_object_constructor_table_symbol = table_symbol
+            dispatch.type_object_constructor_table_symbol = table_symbol
         if not self._can_emit_interface_type_object_constructor_table_call(
             target_call,
             cases,
@@ -183,11 +180,12 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
             target_label = target_name or "interface"
             raise TypeError(
                 f"vref[{target_label}](type-object constructor call) cannot be lowered to "
-                "the required closed ABI constructor table: all possible actual constructors "
-                "must share the same normalized closed argument list; multi-actual default "
-                "arguments are supported only when every default is the same literal at the "
-                "same ABI position; constructors that require the legacy explicit "
-                "exception-state ABI are not supported on this owned-result vref path"
+                + "the required closed ABI constructor table: all possible actual "
+                + "constructors must share the same normalized closed argument list; "
+                + "multi-actual default arguments are supported only when every default "
+                + "is the same literal at the same ABI position; constructors that require "
+                + "the legacy explicit exception-state ABI are not supported on this "
+                + "owned-result vref path"
             )
         owned_slot, _ = self._emit_interface_type_object_owned_constructor_local(
             target_call,
@@ -238,6 +236,7 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
         )
         return vref_var, expr.resolved_type
 
+    @override
     def _lower_unsafe_cast(
         self,
         expr: HirUnsafeCastExpr,
@@ -245,7 +244,10 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
         """降低已由 HIR 验证的 unsafe cast；vref 需要显式提取对象地址。"""
 
         source_var, _ = self._lower_expr(expr.value)
-        if isinstance(getattr(expr.value, "resolved_type", None), HirVrefType):
+        if isinstance(expr.value.resolved_type, HirVrefType):
+            target_type = self._canonical_type(expr.target_type)
+            if not isinstance(target_type, HirRefType):
+                raise TypeError("vref unsafe_cast 的目标类型必须是 ref[T]")
             result_var = self._current_func.new_var("vref_obj")
             result_var.type = expr.resolved_type
             self._current_block.instructions.append(
@@ -259,7 +261,7 @@ class _ConstructorExpressionLoweringVariantReferenceVref01:
                             "extract_object": True,
                             "target_type": expr.target_type,
                             "target_type_ids": self._vref_unsafe_cast_type_ids(
-                                expr.target_type.inner
+                                target_type.inner
                             ),
                         },
                     ),

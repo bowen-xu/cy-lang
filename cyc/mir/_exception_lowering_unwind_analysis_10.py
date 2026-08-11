@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.nodes import HirVrefExpr
 from cyc.mir.exceptions import (
     HirAssign,
     HirAttr,
@@ -17,6 +18,7 @@ from cyc.mir.exceptions import (
     HirVrefType,
 )
 
+
 class _ExceptionLoweringUnwindAnalysis10:
     """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
 
@@ -29,7 +31,9 @@ class _ExceptionLoweringUnwindAnalysis10:
         current_func: HirFunction | None,
     ) -> set[str] | None:
         if not hasattr(self, "_clean_callable_param_names"):
-            return self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+            return self._function_unwind_exception_names_in_zero_cost_context(
+                target, visiting
+            )
         if id(target) in visiting:
             return set()
         bindings = self._call_target_clean_callable_static_arg_targets(
@@ -62,20 +66,32 @@ class _ExceptionLoweringUnwindAnalysis10:
         raw_args = list(getattr(call, "args", []) or [])
         kwargs = getattr(call, "kwargs", None) or {}
         params = list(getattr(target, "params", []) or [])
-        skip_self = bool(params) and params[0].name == "self" and len(params) == len(raw_args) + 1
+        skip_self = (
+            bool(params)
+            and params[0].name == "self"
+            and len(params) == len(raw_args) + 1
+        )
         args = self._complete_call_args(target, raw_args, kwargs, skip_self=skip_self)
-        param_offset = 1 if params and params[0].name == "self" and len(params) == len(args) + 1 else 0
+        param_offset = (
+            1
+            if params and params[0].name == "self" and len(params) == len(args) + 1
+            else 0
+        )
         bindings: dict[str, HirFunction] = {}
         for index, arg in enumerate(args):
             param_index = index + param_offset
             if param_index >= len(params):
                 break
             param = params[param_index]
-            param_type = getattr(param, "type_annotation", None) or getattr(param, "resolved_type", None)
+            param_type = getattr(param, "type_annotation", None) or getattr(
+                param, "resolved_type", None
+            )
             if not isinstance(self._canonical_type(param_type), HirFuncType):
                 continue
             arg_target = self._clean_callable_static_target(arg)
-            if arg_target is not None and self._callable_target_can_use_clean_abi(arg_target):
+            if arg_target is not None and self._callable_target_can_use_clean_abi(
+                arg_target
+            ):
                 bindings[param.name] = arg_target
         return bindings
 
@@ -106,23 +122,36 @@ class _ExceptionLoweringUnwindAnalysis10:
             return None
         if not self._expr_is_clean_callable_value_or_storage_element(
             callee,
-            clean_callable_names=clean_callable_names or self._clean_callable_param_names(current_func),
-            clean_callable_list_names=clean_callable_list_names or self._clean_callable_list_param_names(current_func),
-            clean_callable_dict_names=clean_callable_dict_names or self._clean_callable_dict_param_names(current_func),
-            clean_callable_tuple_names=clean_callable_tuple_names or self._clean_callable_tuple_param_names(current_func),
-            clean_callable_array_names=clean_callable_array_names or self._clean_callable_array_param_names(current_func),
+            clean_callable_names=clean_callable_names
+            or self._clean_callable_param_names(current_func),
+            clean_callable_list_names=clean_callable_list_names
+            or self._clean_callable_list_param_names(current_func),
+            clean_callable_dict_names=clean_callable_dict_names
+            or self._clean_callable_dict_param_names(current_func),
+            clean_callable_tuple_names=clean_callable_tuple_names
+            or self._clean_callable_tuple_param_names(current_func),
+            clean_callable_array_names=clean_callable_array_names
+            or self._clean_callable_array_param_names(current_func),
         ):
             if not (
-                self._expr_is_top_level_legacy_callable_boundary_value(callee, legacy_callable_boundary_names)
+                self._expr_is_top_level_legacy_callable_boundary_value(
+                    callee, legacy_callable_boundary_names
+                )
                 or self._expr_is_legacy_callable_storage_element(callee)
             ):
                 return None
             return {"BaseException"}
         target = self._clean_callable_static_target(callee)
         if isinstance(target, HirFunction):
-            thrown_names = self._function_unwind_exception_names_in_zero_cost_context(target, visiting)
+            thrown_names = self._function_unwind_exception_names_in_zero_cost_context(
+                target, visiting
+            )
             if thrown_names is None:
-                thrown_names = self._legacy_clean_callable_target_unwind_exception_names(target, visiting)
+                thrown_names = (
+                    self._legacy_clean_callable_target_unwind_exception_names(
+                        target, visiting
+                    )
+                )
             return thrown_names
         # Callable values do not carry a throws set today. Treat a clean
         # callable dynamic call as potentially throwing any Cy exception; this
@@ -149,7 +178,9 @@ class _ExceptionLoweringUnwindAnalysis10:
         finally:
             visiting.remove(id(target))
 
-    def _clean_callable_static_target(self, expr: HirExpression | None) -> HirFunction | None:
+    def _clean_callable_static_target(
+        self, expr: HirExpression | None
+    ) -> HirFunction | None:
         if expr is None:
             return None
         target = expr.function_value_target
@@ -201,7 +232,9 @@ class _ExceptionLoweringUnwindAnalysis10:
         if not isinstance(self._canonical_type(target_type), HirFuncType):
             clean_callable_names.discard(target_name)
             return
-        if isinstance(stmt, HirVarDecl) and self._callable_decl_has_later_legacy_redefinition(stmt):
+        if isinstance(
+            stmt, HirVarDecl
+        ) and self._callable_decl_has_later_legacy_redefinition(stmt):
             clean_callable_names.discard(target_name)
             return
         if self._expr_is_clean_callable_value_or_storage_element(
@@ -216,7 +249,9 @@ class _ExceptionLoweringUnwindAnalysis10:
         else:
             clean_callable_names.discard(target_name)
 
-    def _vref_call_unwind_exception_names(self, call: HirCall, visiting: set[int]) -> set[str] | None:
+    def _vref_call_unwind_exception_names(
+        self, call: HirCall, visiting: set[int]
+    ) -> set[str] | None:
         if not self._vref_dynamic_call_can_use_clean_abi(call):
             return None
         callee = getattr(call, "callee", None)
@@ -226,16 +261,22 @@ class _ExceptionLoweringUnwindAnalysis10:
         if not isinstance(interface_method, HirFunction):
             return None
         receiver_expr = self._effective_vref_receiver_expr(callee.obj)
-        receiver_type = self._canonical_type(getattr(receiver_expr, "resolved_type", None))
+        receiver_type = self._canonical_type(
+            getattr(receiver_expr, "resolved_type", None)
+        )
         if not isinstance(receiver_type, HirVrefType):
             return None
-        actual_classes = self._vref_call_actual_classes_for_receiver(receiver_expr, receiver_type)
+        actual_classes = self._vref_call_actual_classes_for_receiver(
+            receiver_expr, receiver_type
+        )
         if not actual_classes:
             return None
         names: set[str] = set()
         saw_actual = False
         for actual_cls in actual_classes:
-            actual_method = self._find_vref_clean_actual_method(actual_cls, interface_method)
+            actual_method = self._find_vref_clean_actual_method(
+                actual_cls, interface_method
+            )
             if not isinstance(actual_method, HirFunction):
                 return None
             saw_actual = True
@@ -244,22 +285,28 @@ class _ExceptionLoweringUnwindAnalysis10:
                 visiting,
             )
             if thrown_names is None:
-                thrown_names = self._legacy_vref_actual_unwind_exception_names(actual_method, visiting)
+                thrown_names = self._legacy_vref_actual_unwind_exception_names(
+                    actual_method, visiting
+                )
             if thrown_names is None:
                 return None
             names.update(thrown_names)
         return names if saw_actual else None
 
-    def _vref_call_actual_classes_for_receiver(self, receiver_expr: HirExpression, receiver_type: HirVrefType) -> list[HirClass]:
+    def _vref_call_actual_classes_for_receiver(
+        self, receiver_expr: HirExpression, receiver_type: HirVrefType
+    ) -> list[HirClass]:
         if self._vref_receiver_is_type_object_owned_result_view(receiver_expr):
-            target = getattr(receiver_expr, "target", None)
+            if not isinstance(receiver_expr, HirVrefExpr):
+                return []
+            target = receiver_expr.target
+            if not isinstance(target, HirCall):
+                return []
             classes: list[HirClass] = []
             seen: set[str] = set()
-            for case in getattr(target, "_interface_type_object_constructor_cases", []) or []:
-                if not isinstance(case, dict):
-                    continue
-                cls = case.get("class")
-                if not isinstance(cls, HirClass) or cls.name in seen:
+            for case in target.runtime_dispatch.interface_type_object_constructor_cases:
+                cls = case.class_definition
+                if cls.name in seen:
                     continue
                 seen.add(cls.name)
                 classes.append(cls)

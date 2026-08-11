@@ -1,25 +1,21 @@
-"""Constructor expression lowering 的 tuple_set_array 职责分片 2。"""
+"""set literal 与 array constructor 的 MIR lowering。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
+from cyc.hir.nodes import HirArrayConsExpr, HirSetLiteral, HirSetType, HirType
 from cyc.hir.type_identity import semantic_types_equal
+from cyc.mir.constructor_expression_host import ConstructorExpressionHost
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-from cyc.mir.expression_constructors import (
-    HirArrayConsExpr,
-    HirSetLiteral,
-    HirSetType,
-    HirType,
-    MirInstr,
-    MirOperand,
-    MirVar,
-    Opcode,
-)
+__all__: list[str] = ["ConstructorSetArrayLiteralMixin"]
 
-class _ConstructorExpressionLoweringTupleSetArray02:
-    """封装 tuple_set_array value 的构造与 metadata 传播。"""
 
+class ConstructorSetArrayLiteralMixin(ConstructorExpressionHost):
+    """降低 set literal 与固定长度 array constructor。"""
+
+    @override
     def _lower_set_literal(
         self,
         expr: HirSetLiteral,
@@ -27,8 +23,10 @@ class _ConstructorExpressionLoweringTupleSetArray02:
         """降低 set literal，并把元素 callable ABI 固化到容器 metadata。"""
 
         set_type = self._canonical_type(expr.resolved_type)
-        expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
-        expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+        expected_stack = self._expected_clean_container_type_stack
+        expected_type = (
+            self._canonical_type(expected_stack[-1]) if expected_stack else None
+        )
         if isinstance(expected_type, HirSetType) and semantic_types_equal(
             expected_type,
             set_type,
@@ -61,7 +59,9 @@ class _ConstructorExpressionLoweringTupleSetArray02:
         set_var = self._current_func.new_var("set")
         set_var.type = expr.resolved_type
         set_var.callable_storage_abi = set_storage_abi
-        set_metadata = self._project_set_element_callable_metadata(None, set_storage_abi)
+        set_metadata = self._project_set_element_callable_metadata(
+            None, set_storage_abi
+        )
         set_metadata = self._merge_callable_storage_metadata(
             set_metadata,
             {
@@ -95,9 +95,10 @@ class _ConstructorExpressionLoweringTupleSetArray02:
                 ),
             )
         )
-        set_var._set_owned = True
+        set_var.mark_cleanup_resource_owned("set")
         return set_var, expr.resolved_type
 
+    @override
     def _lower_array_constructor(
         self,
         expr: HirArrayConsExpr,
@@ -148,6 +149,7 @@ class _ConstructorExpressionLoweringTupleSetArray02:
                 )
         return array_var, expr.resolved_type
 
+    @override
     def _emit_array_element_store(
         self,
         array_var: MirVar,
@@ -159,7 +161,7 @@ class _ConstructorExpressionLoweringTupleSetArray02:
 
         element_address = self._current_func.new_var("arr_gep")
         element_address.type = element_type
-        self._apply_array_element_callable_storage_metadata(
+        _ = self._apply_array_element_callable_storage_metadata(
             element_address,
             element_type,
             array_var,

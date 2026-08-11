@@ -1,27 +1,34 @@
-"""Constructor expression lowering 的 list_dict 职责分片 2。"""
+"""list/dict literal callable metadata 候选建模。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.mir.expression_constructors import (
+from cyc.hir.nodes import (
     HirDictLiteral,
     HirDictType,
     HirFuncType,
     HirListLiteral,
     HirListType,
-    MirVar,
-    _DictLiteralMetadata,
-    _ListLiteralMetadata,
-    _shared_non_none_attribute,
 )
+from cyc.mir.constructor_expression_contract import (
+    DictLiteralMetadata,
+    ListLiteralMetadata,
+    shared_non_none_value,
+)
+from cyc.mir.constructor_expression_host import ConstructorExpressionHost
+from cyc.mir.ir import MirVar
 
-class _ConstructorExpressionLoweringListDict02:
-    """封装 list_dict value 的构造与 metadata 传播。"""
+__all__: list[str] = ["ConstructorContainerMetadataCandidateMixin"]
 
+
+class ConstructorContainerMetadataCandidateMixin(ConstructorExpressionHost):
+    """建立 list/dict literal callable metadata 候选。"""
+
+    @override
     def _reconcile_dict_literal_metadata(
         self,
-        metadata: _DictLiteralMetadata,
+        metadata: DictLiteralMetadata,
         entries: list[tuple[MirVar, MirVar]],
         dict_type: HirDictType,
     ) -> None:
@@ -29,34 +36,33 @@ class _ConstructorExpressionLoweringListDict02:
 
         values = [value for _, value in entries]
         if metadata.allows_direct_callable and (
-            not values
-            or all(getattr(value, "callable_abi", None) == "clean" for value in values)
+            not values or all(value.callable_abi == "clean" for value in values)
         ):
             metadata.value_callable_abi = "clean"
         if metadata.value_tuple_element_callable_abis is None and values:
-            metadata.value_tuple_element_callable_abis = _shared_non_none_attribute(
+            metadata.value_tuple_element_callable_abis = shared_non_none_value(
                 values,
-                "tuple_elem_callable_abis",
+                lambda value: value.tuple_elem_callable_abis,
             )
         if metadata.value_tuple_element_list_element_callable_abis is None and values:
             metadata.value_tuple_element_list_element_callable_abis = (
-                _shared_non_none_attribute(
+                shared_non_none_value(
                     values,
-                    "tuple_elem_list_elem_callable_abis",
+                    lambda value: value.tuple_elem_list_elem_callable_abis,
                 )
             )
         if metadata.value_tuple_element_tuple_element_callable_abis is None and values:
             metadata.value_tuple_element_tuple_element_callable_abis = (
-                _shared_non_none_attribute(
+                shared_non_none_value(
                     values,
-                    "tuple_elem_tuple_elem_callable_abis",
+                    lambda value: value.tuple_elem_tuple_elem_callable_abis,
                 )
             )
         if metadata.value_tuple_element_dict_value_callable_abis is None and values:
             metadata.value_tuple_element_dict_value_callable_abis = (
-                _shared_non_none_attribute(
+                shared_non_none_value(
                     values,
-                    "tuple_elem_dict_value_callable_abis",
+                    lambda value: value.tuple_elem_dict_value_callable_abis,
                 )
             )
         if (
@@ -72,16 +78,17 @@ class _ConstructorExpressionLoweringListDict02:
         ):
             metadata.value_list_element_callable_abi = None
 
+    @override
     def _build_list_literal_metadata(
         self,
         expr: HirListLiteral,
         list_type: HirListType,
         *,
         force_legacy_callable: bool,
-    ) -> _ListLiteralMetadata:
+    ) -> ListLiteralMetadata:
         """从静态 element type 建立候选，并按 literal 实际形态裁剪。"""
 
-        metadata = _ListLiteralMetadata(
+        metadata = ListLiteralMetadata(
             allows_direct_callable=(
                 not force_legacy_callable
                 and isinstance(self._canonical_type(list_type.inner), HirFuncType)
@@ -89,7 +96,9 @@ class _ConstructorExpressionLoweringListDict02:
             element_list_element_callable_abi=(
                 None
                 if force_legacy_callable
-                else self._list_elem_list_elem_callable_abi_for_clean_signature(list_type)
+                else self._list_elem_list_elem_callable_abi_for_clean_signature(
+                    list_type
+                )
             ),
             element_tuple_element_callable_abis=(
                 None
@@ -129,12 +138,16 @@ class _ConstructorExpressionLoweringListDict02:
             element_dict_value_list_element_callable_abi=(
                 None
                 if force_legacy_callable
-                else self._list_elem_dict_value_callable_abi_for_clean_signature(list_type)
+                else self._list_elem_dict_value_callable_abi_for_clean_signature(
+                    list_type
+                )
             ),
             element_dict_value_tuple_element_callable_abis=(
                 None
                 if force_legacy_callable
-                else self._list_elem_dict_tuple_callable_abis_for_clean_signature(list_type)
+                else self._list_elem_dict_tuple_callable_abis_for_clean_signature(
+                    list_type
+                )
             ),
             element_dict_value_tuple_element_list_element_callable_abis=(
                 None
@@ -191,7 +204,8 @@ class _ConstructorExpressionLoweringListDict02:
         ):
             metadata.element_dict_value_tuple_element_tuple_element_callable_abis = None
         if (
-            metadata.element_dict_value_tuple_element_dict_value_callable_abis is not None
+            metadata.element_dict_value_tuple_element_dict_value_callable_abis
+            is not None
             and isinstance(inner_dict_type, HirDictType)
             and not all(
                 isinstance(element, HirDictLiteral)

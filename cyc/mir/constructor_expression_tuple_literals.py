@@ -1,25 +1,22 @@
-"""Constructor expression lowering 的 tuple_set_array 职责分片 1。"""
+"""tuple literal 的 MIR lowering 与 callable metadata 传播。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
+from cyc.hir.nodes import HirTupleLiteral, HirTupleType, HirType
 from cyc.hir.type_identity import semantic_types_equal
+from cyc.mir.constructor_expression_host import ConstructorExpressionHost
+from cyc.mir.expression_helper_contract import callable_storage_metadata_for_abi
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-from cyc.mir.expression_constructors import (
-    HirTupleLiteral,
-    HirTupleType,
-    HirType,
-    MirInstr,
-    MirOperand,
-    MirVar,
-    Opcode,
-    project_callable_storage_fields_for_abi,
-)
+__all__: list[str] = ["ConstructorTupleLiteralMixin"]
 
-class _ConstructorExpressionLoweringTupleSetArray01:
-    """封装 tuple_set_array value 的构造与 metadata 传播。"""
 
+class ConstructorTupleLiteralMixin(ConstructorExpressionHost):
+    """降低 tuple literal 并按元素位置传播递归 callable metadata。"""
+
+    @override
     def _lower_tuple_literal(
         self,
         expr: HirTupleLiteral,
@@ -28,8 +25,10 @@ class _ConstructorExpressionLoweringTupleSetArray01:
 
         mir_function = self._current_func
         tuple_type = self._canonical_type(expr.resolved_type)
-        expected_stack = getattr(self, "_expected_clean_container_type_stack", [])
-        expected_type = self._canonical_type(expected_stack[-1]) if expected_stack else None
+        expected_stack = self._expected_clean_container_type_stack
+        expected_type = (
+            self._canonical_type(expected_stack[-1]) if expected_stack else None
+        )
         if isinstance(expected_type, HirTupleType) and semantic_types_equal(
             expected_type,
             tuple_type,
@@ -63,7 +62,7 @@ class _ConstructorExpressionLoweringTupleSetArray01:
             if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
             else None
         )
-        expected_tuple_stack = getattr(self, "_expected_tuple_elem_callable_abis_stack", [])
+        expected_tuple_stack = self._expected_tuple_elem_callable_abis_stack
         if expected_tuple_stack and not force_legacy_callable:
             expected_tuple_abis = expected_tuple_stack[-1]
             if self._tuple_literal_supports_clean_callable_abis(
@@ -108,7 +107,7 @@ class _ConstructorExpressionLoweringTupleSetArray01:
             else None
         )
         tuple_metadata = self._merge_callable_storage_metadata(
-            project_callable_storage_fields_for_abi(tuple_storage_abi),
+            callable_storage_metadata_for_abi(tuple_storage_abi),
             {
                 "tuple_elem_callable_abis": tuple_element_callable_abis,
                 "tuple_elem_list_elem_callable_abis": (
@@ -165,7 +164,7 @@ class _ConstructorExpressionLoweringTupleSetArray01:
             element_type = (
                 element_types[index]
                 if index < len(element_types)
-                else getattr(element, "resolved_type", None)
+                else element.resolved_type
             )
             element_storage_abi = self._tuple_child_callable_storage_abi(
                 tuple_storage_abi,

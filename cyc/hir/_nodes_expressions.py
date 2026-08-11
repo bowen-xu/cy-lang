@@ -328,6 +328,12 @@ class HirRefExpr(HirExpression):
     """ref(x) expression."""
 
     target: HirExpression
+    expected_reference_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"ref({self.target})"
@@ -338,6 +344,12 @@ class HirCrefExpr(HirExpression):
     """cref(x) expression."""
 
     target: HirExpression
+    expected_reference_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"cref({self.target})"
@@ -359,6 +371,12 @@ class HirVrefExpr(HirExpression):
 
     target_type: HirType
     target: HirExpression
+    uses_owned_type_object_constructor_result: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"vref[{self.target_type}]({self.target})"

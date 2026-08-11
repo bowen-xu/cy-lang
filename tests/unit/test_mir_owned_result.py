@@ -1,9 +1,34 @@
 import unittest
 
-from cyc.hir.nodes import HirCall, HirNameRef, HirPrimitiveType, HirUnresolvedType, PrimitiveKind
+from cyc.hir.metadata import HirTypeObjectConstructorCase
+from cyc.hir.nodes import (
+    HirCall,
+    HirClass,
+    HirNameRef,
+    HirPrimitiveType,
+    HirUnresolvedType,
+    HirVariantType,
+    PrimitiveKind,
+)
 from cyc.mir.cleanup import CleanupLoweringMixin
 from cyc.mir.ir import MirFunction, MirVar, Opcode
 from cyc.mir.variants import VariantLoweringMixin
+
+
+def _owned_constructor_case() -> HirTypeObjectConstructorCase:
+    """建立 owned-result 测试使用的强类型 constructor case。"""
+
+    class_definition = HirClass(name="OwnedCase")
+    result_type = HirUnresolvedType(name=class_definition.name)
+    return HirTypeObjectConstructorCase(
+        class_definition=class_definition,
+        constructor=None,
+        arguments=(),
+        keyword_arguments={},
+        result_index=0,
+        result_variant_type=HirVariantType(members=[result_type]),
+        actual_type=result_type,
+    )
 
 
 class OwnedResultCleanupLowerer(CleanupLoweringMixin):
@@ -77,24 +102,28 @@ class MirOwnedResultTests(unittest.TestCase):
             [instr.opcode for instr in lowerer._current_block.instructions],
             [Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY],
         )
-        self.assertIs(lowerer._current_block.instructions[0].lhs.value, lowerer.owned_addr)
+        self.assertIs(
+            lowerer._current_block.instructions[0].lhs.value, lowerer.owned_addr
+        )
 
     def test_interface_constructor_table_call_can_lower_owned_result_metadata(self):
         lowerer = OwnedResultVariantLowerer()
         expr = HirCall(callee=HirNameRef(name="maker"), args=[], kwargs={})
-        expr._interface_type_object_constructor_result_kind = "owned"
+        expr.runtime_dispatch.type_object_constructor_result_kind = "owned"
         type_object_value = MirVar(
             name="%runtime_type",
             type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        cases = [{"ctor": None, "args": [], "kwargs": {}}]
+        cases = (_owned_constructor_case(),)
 
-        result, result_type = lowerer._emit_interface_type_object_constructor_table_call(
-            expr,
-            type_object_value,
-            cases,
-            "owned_ctor_table",
-            HirUnresolvedType("visible_variant_placeholder"),
+        result, result_type = (
+            lowerer._emit_interface_type_object_constructor_table_call(
+                expr,
+                type_object_value,
+                cases,
+                "owned_ctor_table",
+                HirUnresolvedType("visible_variant_placeholder"),
+            )
         )
 
         self.assertEqual(result_type.name, "__cy_type_object_owned_result")
@@ -102,7 +131,9 @@ class MirOwnedResultTests(unittest.TestCase):
         instr = lowerer._current_block.instructions[0]
         self.assertEqual(instr.opcode, Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL)
         self.assertEqual(instr.rhs.value["result_kind"], "owned")
-        self.assertEqual(instr.rhs.value["variant_type"].name, "__cy_type_object_owned_result")
+        self.assertEqual(
+            instr.rhs.value["variant_type"].name, "__cy_type_object_owned_result"
+        )
         self.assertEqual(
             lowerer.enabled_helper_requests,
             [("owned_ctor_table", tuple(cases), (), (), ())],
@@ -115,7 +146,7 @@ class MirOwnedResultTests(unittest.TestCase):
             name="%runtime_type",
             type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        cases = [{"ctor": None, "args": [], "kwargs": {}}]
+        cases = (_owned_constructor_case(),)
 
         slot, result_type = lowerer._emit_interface_type_object_owned_constructor_local(
             expr,
@@ -134,10 +165,14 @@ class MirOwnedResultTests(unittest.TestCase):
         )
         call_instr = lowerer._current_block.instructions[1]
         self.assertEqual(call_instr.rhs.value["result_kind"], "owned")
-        self.assertEqual(call_instr.rhs.value["variant_type"].name, "__cy_type_object_owned_result")
+        self.assertEqual(
+            call_instr.rhs.value["variant_type"].name, "__cy_type_object_owned_result"
+        )
         self.assertIs(call_instr.rhs.value["result_address"], slot)
-        self.assertEqual(lowerer._cleanup_vars, [("type_object_owned_result", slot.name, None)])
-        self.assertFalse(hasattr(expr, "_interface_type_object_constructor_result_kind"))
+        self.assertEqual(
+            lowerer._cleanup_vars, [("type_object_owned_result", slot.name, None)]
+        )
+        self.assertIsNone(expr.runtime_dispatch.type_object_constructor_result_kind)
 
 
 if __name__ == "__main__":

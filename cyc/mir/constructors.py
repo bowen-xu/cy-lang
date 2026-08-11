@@ -49,8 +49,8 @@ class ConstructorCallLoweringMixin:
 
     def _constructor_class_for_call(self, call: HirCall) -> HirClass | None:
         if (
-            getattr(call, "_interface_type_object_constructor_cases", None)
-            or getattr(call, "_variant_type_object_constructor_cases", None)
+            call.runtime_dispatch.interface_type_object_constructor_cases
+            or call.runtime_dispatch.variant_type_object_constructor_cases
         ):
             return None
         target_class = getattr(call, "_type_object_constructor_class", None)
@@ -84,21 +84,23 @@ class ConstructorCallLoweringMixin:
             )
         return f"{class_name}____init__"
 
-    def _lower_constructor_arg_exprs(self, ctor: HirFunction | None, call: HirCall) -> list[MirVar]:
+    def _lower_constructor_arg_exprs(
+        self, ctor: HirFunction | None, call: HirCall
+    ) -> list[MirVar]:
         args = list(call.args)
         if ctor is not None:
             args = self._complete_call_args(ctor, args, call.kwargs, skip_self=True)
         params = list(getattr(ctor, "params", [])) if ctor is not None else []
         param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
         allow_clean_callable = (
-            ctor is None
-            or self._function_supports_zero_cost_fast_path(ctor)
+            ctor is None or self._function_supports_zero_cost_fast_path(ctor)
         )
         lowered = []
         for index, arg in enumerate(args):
             param_index = index + param_offset
             expected_type = (
-                params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)
+                params[param_index].type_annotation
+                or getattr(params[param_index], "resolved_type", None)
                 if param_index < len(params)
                 else getattr(arg, "resolved_type", None)
             )
@@ -125,7 +127,9 @@ class ConstructorCallLoweringMixin:
             return
         if self._constructor_call_needs_owned_arg_cleanup():
             params = list(getattr(ctor, "params", [])) if ctor is not None else []
-            param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+            param_offset = (
+                1 if params and getattr(params[0], "name", None) == "self" else 0
+            )
             args = self._materialize_owned_call_args(
                 args,
                 args,

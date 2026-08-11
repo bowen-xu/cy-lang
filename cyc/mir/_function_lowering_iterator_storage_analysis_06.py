@@ -20,6 +20,7 @@ from cyc.mir.functions import (
     HirVrefType,
 )
 
+
 class _FunctionLoweringIteratorStorageAnalysis06:
     """封装 iterator_storage_analysis 相关的 MIR lowering 行为。"""
 
@@ -69,15 +70,18 @@ class _FunctionLoweringIteratorStorageAnalysis06:
         if isinstance(typ, HirListType):
             return self._type_contains_clean_vref_receiver_storage(typ.inner)
         if isinstance(typ, HirDictType):
-            return (
-                not self._type_contains_explicit_dynamic_exception_abi(typ.key)
-                and self._type_contains_clean_vref_receiver_storage(typ.value)
-            )
+            return not self._type_contains_explicit_dynamic_exception_abi(
+                typ.key
+            ) and self._type_contains_clean_vref_receiver_storage(typ.value)
         return False
 
-    def _vref_receiver_storage_expr_can_use_clean_abi(self, expr: HirExpression) -> bool:
+    def _vref_receiver_storage_expr_can_use_clean_abi(
+        self, expr: HirExpression
+    ) -> bool:
         expr = self._effective_vref_receiver_expr(expr)
-        if not self._type_contains_clean_vref_receiver_storage(getattr(expr, "resolved_type", None)):
+        if not self._type_contains_clean_vref_receiver_storage(
+            getattr(expr, "resolved_type", None)
+        ):
             return False
         if isinstance(expr, HirNameRef):
             return True
@@ -91,17 +95,17 @@ class _FunctionLoweringIteratorStorageAnalysis06:
                 if not self._type_contains_clean_vref_receiver_storage(obj_type.inner):
                     return False
             elif isinstance(obj_type, HirDictType):
-                if (
-                    self._type_contains_explicit_dynamic_exception_abi(obj_type.key)
-                    or not self._type_contains_clean_vref_receiver_storage(obj_type.value)
+                if self._type_contains_explicit_dynamic_exception_abi(
+                    obj_type.key
+                ) or not self._type_contains_clean_vref_receiver_storage(
+                    obj_type.value
                 ):
                     return False
             else:
                 return False
-            if (
-                self._expr_creates_cleanup_temporary(expr.obj)
-                and not self._vref_receiver_storage_expr_can_use_clean_abi(expr.obj)
-            ):
+            if self._expr_creates_cleanup_temporary(
+                expr.obj
+            ) and not self._vref_receiver_storage_expr_can_use_clean_abi(expr.obj):
                 return False
             if not self._vref_receiver_index_expr_can_use_clean_abi(expr.index):
                 return False
@@ -118,8 +122,13 @@ class _FunctionLoweringIteratorStorageAnalysis06:
             return self._vref_receiver_storage_expr_can_use_clean_abi(expr.obj)
         return False
 
-    def _vref_receiver_is_type_object_owned_result_view(self, expr: HirExpression) -> bool:
-        return isinstance(expr, HirVrefExpr) and bool(getattr(expr, "_type_object_owned_result_vref", False))
+    def _vref_receiver_is_type_object_owned_result_view(
+        self, expr: HirExpression
+    ) -> bool:
+        return (
+            isinstance(expr, HirVrefExpr)
+            and expr.uses_owned_type_object_constructor_result
+        )
 
     def _vref_receiver_is_static_tuple_element(self, expr: HirExpression) -> bool:
         if not isinstance(expr, HirSubscript):
@@ -159,11 +168,15 @@ class _FunctionLoweringIteratorStorageAnalysis06:
         if not self._type_is_vref_like(getattr(expr, "resolved_type", None)):
             return False
         list_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
-        if not isinstance(list_type, HirListType) or not self._type_is_vref_like(list_type.inner):
+        if not isinstance(list_type, HirListType) or not self._type_is_vref_like(
+            list_type.inner
+        ):
             return False
         if (
             self._expr_creates_cleanup_temporary(expr.obj)
-            and not self._vref_receiver_owned_container_call_result_is_supported(expr.obj)
+            and not self._vref_receiver_owned_container_call_result_is_supported(
+                expr.obj
+            )
             and not self._vref_receiver_storage_expr_can_use_clean_abi(expr.obj)
         ):
             return False
@@ -186,11 +199,15 @@ class _FunctionLoweringIteratorStorageAnalysis06:
         if not self._type_is_vref_tuple(getattr(expr, "resolved_type", None)):
             return False
         list_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
-        if not isinstance(list_type, HirListType) or not self._type_is_vref_tuple(list_type.inner):
+        if not isinstance(list_type, HirListType) or not self._type_is_vref_tuple(
+            list_type.inner
+        ):
             return False
         if (
             self._expr_creates_cleanup_temporary(expr.obj)
-            and not self._vref_receiver_owned_container_call_result_is_supported(expr.obj)
+            and not self._vref_receiver_owned_container_call_result_is_supported(
+                expr.obj
+            )
             and not self._vref_receiver_storage_expr_can_use_clean_abi(expr.obj)
         ):
             return False
@@ -214,13 +231,17 @@ class _FunctionLoweringIteratorStorageAnalysis06:
         if not self._type_is_vref_tuple(getattr(expr, "resolved_type", None)):
             return False
         dict_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
-        if not isinstance(dict_type, HirDictType) or not self._type_is_vref_tuple(dict_type.value):
+        if not isinstance(dict_type, HirDictType) or not self._type_is_vref_tuple(
+            dict_type.value
+        ):
             return False
         if self._type_contains_explicit_dynamic_exception_abi(dict_type.key):
             return False
         if (
             self._expr_creates_cleanup_temporary(expr.obj)
-            and not self._vref_receiver_owned_container_call_result_is_supported(expr.obj)
+            and not self._vref_receiver_owned_container_call_result_is_supported(
+                expr.obj
+            )
             and not self._vref_receiver_storage_expr_can_use_clean_abi(expr.obj)
         ):
             return False
@@ -241,13 +262,17 @@ class _FunctionLoweringIteratorStorageAnalysis06:
         if not self._type_is_vref_like(getattr(expr, "resolved_type", None)):
             return False
         dict_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
-        if not isinstance(dict_type, HirDictType) or not self._type_is_vref_like(dict_type.value):
+        if not isinstance(dict_type, HirDictType) or not self._type_is_vref_like(
+            dict_type.value
+        ):
             return False
         if self._type_contains_explicit_dynamic_exception_abi(dict_type.key):
             return False
         if (
             self._expr_creates_cleanup_temporary(expr.obj)
-            and not self._vref_receiver_owned_container_call_result_is_supported(expr.obj)
+            and not self._vref_receiver_owned_container_call_result_is_supported(
+                expr.obj
+            )
             and not self._vref_receiver_storage_expr_can_use_clean_abi(expr.obj)
         ):
             return False
@@ -271,7 +296,9 @@ class _FunctionLoweringIteratorStorageAnalysis06:
         tuple_type = self._canonical_type(getattr(expr.obj, "resolved_type", None))
         if not isinstance(tuple_type, HirTupleType):
             return False
-        if not tuple_type.elements or not all(self._type_is_vref_like(element) for element in tuple_type.elements):
+        if not tuple_type.elements or not all(
+            self._type_is_vref_like(element) for element in tuple_type.elements
+        ):
             return False
         if (
             self._expr_creates_cleanup_temporary(expr.obj)
@@ -293,19 +320,24 @@ class _FunctionLoweringIteratorStorageAnalysis06:
         )
 
     def _type_is_vref_like(self, typ: HirType | None) -> bool:
-        return isinstance(typ, HirVrefType) or isinstance(self._canonical_type(typ), HirVrefType)
+        return isinstance(typ, HirVrefType) or isinstance(
+            self._canonical_type(typ), HirVrefType
+        )
 
-    def _vref_receiver_owned_container_call_result_is_supported(self, expr: HirExpression) -> bool:
+    def _vref_receiver_owned_container_call_result_is_supported(
+        self, expr: HirExpression
+    ) -> bool:
         if not isinstance(expr, HirCall):
             return False
         result_type = self._canonical_type(getattr(expr, "resolved_type", None))
         if isinstance(result_type, HirListType):
-            supported_type = self._type_contains_clean_vref_receiver_storage(result_type.inner)
-        elif isinstance(result_type, HirDictType):
-            supported_type = (
-                not self._type_contains_explicit_dynamic_exception_abi(result_type.key)
-                and self._type_contains_clean_vref_receiver_storage(result_type.value)
+            supported_type = self._type_contains_clean_vref_receiver_storage(
+                result_type.inner
             )
+        elif isinstance(result_type, HirDictType):
+            supported_type = not self._type_contains_explicit_dynamic_exception_abi(
+                result_type.key
+            ) and self._type_contains_clean_vref_receiver_storage(result_type.value)
         else:
             supported_type = False
         if not supported_type:
@@ -323,4 +355,7 @@ class _FunctionLoweringIteratorStorageAnalysis06:
             if self._expr_may_unwind_before_assignment_completes(arg, set()):
                 return False
         targets = self._call_target_functions(expr)
-        return bool(targets) and all(self._function_supports_zero_cost_fast_path(resolved) for resolved in targets)
+        return bool(targets) and all(
+            self._function_supports_zero_cost_fast_path(resolved)
+            for resolved in targets
+        )
