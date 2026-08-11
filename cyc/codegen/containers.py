@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+from typing import cast
+
+from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.codegen.container_dict import DictContainerCodegenMixin
 from cyc.codegen.container_list import ListContainerCodegenMixin
 from cyc.codegen.container_set import SetContainerCodegenMixin
 from cyc.codegen.container_utils import ContainerRuntimeUtilsMixin
-from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
-from cyc.mir.ir import Opcode
+from cyc.codegen.list_container_contracts import ListContainerMetadata
+from cyc.codegen.set_container_contracts import SetContainerMetadata
+from cyc.mir.ir import MirInstr, Opcode
+
+__all__: list[str] = ["ContainerCodegenMixin"]
 
 
 class ContainerCodegenMixin(
@@ -25,17 +31,29 @@ class ContainerCodegenMixin(
         | {Opcode.CONTAINER_FREE}
     )
 
-    def _emit_container_instr(self, instr) -> bool:
+    def _emit_container_instr(self, instr: MirInstr) -> bool:
+        """派发一个 container MIR instruction。"""
+
         if instr.opcode not in self._CONTAINER_OPS:
             return False
 
-        meta = instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+        meta = (
+            instr.rhs.value
+            if instr.rhs is not None and isinstance(instr.rhs.value, dict)
+            else {}
+        )
         meta = with_projected_callable_storage_fields(meta)
         if instr.opcode == Opcode.CONTAINER_FREE:
             self._emit_container_free(instr.lhs, meta)
             return True
         return (
-            self._emit_list_container_instr(instr, meta)
+            self._emit_list_container_instr(
+                instr,
+                cast(ListContainerMetadata, cast(object, meta)),
+            )
             or self._emit_dict_container_instr(instr, meta)
-            or self._emit_set_container_instr(instr, meta)
+            or self._emit_set_container_instr(
+                instr,
+                cast(SetContainerMetadata, cast(object, meta)),
+            )
         )
