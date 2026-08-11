@@ -1,0 +1,172 @@
+"""生成 direct、grounded 与 support function 调用的 LLVM IR。"""
+
+from __future__ import annotations
+
+from typing import override
+
+from cyc.codegen.call_codegen_contracts import (
+    CallArgument,
+    GroundedFunction,
+    HirArrayType,
+    HirDictType,
+    HirFuncType,
+    HirListType,
+    HirSetType,
+    HirTupleType,
+    MirInstr,
+    MirOperand,
+    MirVar,
+    is_supported_inline_primitive,
+    is_variant_family_type,
+    mir_var_hir_type,
+    required_destination,
+)
+from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
+
+__all__: list[str] = ["CallCodegenDirectInvocationMixin"]
+
+
+class CallCodegenDirectInvocationMixin(CallCodegenHost):
+    """实现 grounded primitive 与普通 LLVM function 的直接调用。"""
+
+    @override
+    def _emit_grounded_call(
+        self,
+        instr: MirInstr,
+        grounded: GroundedFunction,
+        arguments: list[CallArgument],
+    ) -> None:
+        """调用 inline primitive 或已注册的 grounded support symbol。"""
+
+        destination = required_destination(instr)
+        llvm_arguments: list[ContainerIRValueLike] = []
+        for argument in arguments:
+            if isinstance(argument, MirOperand):
+                llvm_arguments.append(self._get_operand(argument))
+            elif isinstance(argument, MirVar):
+                llvm_arguments.append(
+                    self._get_operand(MirOperand(kind="var", value=argument))
+                )
+        function = (
+            self._define_inline_builtin(grounded)
+            if is_supported_inline_primitive(grounded)
+            else self._get_global(grounded.c_symbol or grounded.name)
+        )
+        result = self._call(
+            function,
+            llvm_arguments,
+            name=destination.name.strip("%"),
+        )
+        self._bind_mir_var(destination, result)
+        self._mark_unsigned(result, mir_var_hir_type(destination))
+
+    @override
+    def _emit_llvm_function_call(
+        self,
+        instr: MirInstr,
+        function: ContainerIRFunctionLike,
+        arguments: list[CallArgument],
+    ) -> None:
+        """调用 LLVM function，并在参数/结果边界维护 ownership。"""
+
+        llvm_arguments: list[ContainerIRValueLike] = []
+        mir_function = self._mir_function_cache.get(function.name)
+        function_arg_types = self._function_arg_types(function)
+        for index, argument in enumerate(arguments):
+            target_type = (
+                function_arg_types[index] if index < len(function_arg_types) else None
+            )
+            target_hir_type = (
+                mir_var_hir_type(mir_function.params[index])
+                if mir_function is not None and index < len(mir_function.params)
+                else None
+            )
+            value = self._call_argument_value(argument, target_type)
+            if target_type is not None:
+                value = self._coerce_value_to_type(
+                    value,
+                    target_type,
+                    target_unsigned=self._is_unsigned_type(target_hir_type),
+                )
+            llvm_arguments.append(value)
+        if self._is_void_type(self._function_return_type(function)):
+            _ = self._call(function, llvm_arguments)
+            return
+        destination = instr.dest
+        result = self._call(
+            function,
+            llvm_arguments,
+            name=destination.name.strip("%") if destination is not None else "",
+        )
+        if destination is None:
+            return
+        self._bind_mir_var(destination, result)
+        self._mark_return_value_owned(destination)
+
+    def _call_argument_value(
+        self,
+        argument: CallArgument,
+        target_type: object | None,
+    ) -> ContainerIRValueLike:
+        """加载一个调用参数，并执行所需的 value-boundary retain。"""
+
+        if not isinstance(argument, MirVar):
+            if not isinstance(argument, MirOperand):
+                raise TypeError("LLVM function argument must be a MIR value")
+            return self._get_operand(argument)
+        value = self._get_operand(MirOperand(kind="var", value=argument))
+        if self._call_arg_mixes_legacy_callable_value_with_clean_param(
+            argument,
+            target_type,
+        ):
+            message = (
+                "legacy callable value cannot be passed to a clean callable parameter; "
+                + "migrate the callable storage to clean ABI or reject this boundary "
+                + "during lowering"
+            )
+            raise TypeError(message)
+        hir_type = mir_var_hir_type(argument)
+        if isinstance(hir_type, HirFuncType):
+            if not self._callable_value_uses_clean_abi(argument):
+                self._reject_legacy_callable_value_generation(
+                    "direct callable argument"
+                )
+            if not argument.consume_callable_environment_ownership():
+                value = self._emit_callable_copy_value(value, hir_type, clean=True)
+        elif isinstance(hir_type, HirListType):
+            value = self._retain_list_for_value_boundary(value, hir_type, argument)
+        elif isinstance(hir_type, HirDictType):
+            value = self._retain_dict_for_value_boundary(value, hir_type, argument)
+        elif isinstance(hir_type, HirSetType):
+            value = self._retain_set_for_value_boundary(value, hir_type, argument)
+        elif isinstance(hir_type, HirArrayType):
+            value = self._retain_array_for_value_boundary(
+                value,
+                hir_type,
+                argument,
+                callable_storage_abi=argument.callable_storage_abi,
+            )
+        elif isinstance(hir_type, HirTupleType):
+            value = self._retain_tuple_for_value_boundary(value, hir_type, argument)
+        elif hir_type is not None and is_variant_family_type(hir_type):
+            value = self._retain_variant_for_value_boundary(value, hir_type, argument)
+        return value
+
+    def _mark_return_value_owned(self, destination: MirVar) -> None:
+        """记录 direct call 返回值在目标 MIR variable 上的 ownership。"""
+
+        hir_type = mir_var_hir_type(destination)
+        if isinstance(hir_type, HirFuncType):
+            destination.mark_callable_environment_owned()
+        elif isinstance(hir_type, HirListType):
+            destination.mark_cleanup_resource_owned("list")
+        elif isinstance(hir_type, HirDictType):
+            destination.mark_cleanup_resource_owned("dict")
+        elif isinstance(hir_type, HirSetType):
+            destination.mark_cleanup_resource_owned("set")
+        elif isinstance(hir_type, HirTupleType):
+            destination.mark_tuple_environment_owned()

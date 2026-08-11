@@ -5300,10 +5300,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("closure_recursive_capture")
         self._declare_cleanup_externs(codegen)
 
-        codegen._record_closure_capture_abi_metadata(func, [source])
-        capture_types = codegen._closure_capture_types(func)
-        codegen._closure_capture_copy_fn(func, capture_types)
-        codegen._closure_capture_release_fn(func, capture_types)
+        metadata = codegen._closure_capture_metadata(func, [source])
+        capture_types = codegen._closure_capture_types(func, metadata)
+        codegen._closure_capture_copy_fn(func, capture_types, metadata)
+        codegen._closure_capture_release_fn(func, capture_types, metadata)
         ir = str(codegen._llvm_module)
 
         self.assertIn("i64 (i8*, i64)*", ir)
@@ -5323,10 +5323,10 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("closure_set_recursive_capture")
         self._declare_cleanup_externs(codegen)
 
-        codegen._record_closure_capture_abi_metadata(func, [source])
-        capture_types = codegen._closure_capture_types(func)
-        codegen._closure_capture_copy_fn(func, capture_types)
-        codegen._closure_capture_release_fn(func, capture_types)
+        metadata = codegen._closure_capture_metadata(func, [source])
+        capture_types = codegen._closure_capture_types(func, metadata)
+        codegen._closure_capture_copy_fn(func, capture_types, metadata)
+        codegen._closure_capture_release_fn(func, capture_types, metadata)
         ir = str(codegen._llvm_module)
 
         self.assertIn("cy_set_create", ir)
@@ -5347,13 +5347,13 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("closure_tuple_list_recursive_capture")
         self._declare_cleanup_externs(codegen)
 
-        codegen._record_closure_capture_abi_metadata(func, [source])
-        capture_types = codegen._closure_capture_types(func)
-        codegen._closure_capture_copy_fn(func, capture_types)
-        codegen._closure_capture_release_fn(func, capture_types)
+        metadata = codegen._closure_capture_metadata(func, [source])
+        capture_types = codegen._closure_capture_types(func, metadata)
+        codegen._closure_capture_copy_fn(func, capture_types, metadata)
+        codegen._closure_capture_release_fn(func, capture_types, metadata)
         ir = str(codegen._llvm_module)
 
-        self.assertEqual(func._capture_tuple_elem_list_elem_callable_abis, (("clean",),))
+        self.assertEqual(metadata.tuple_elem_list_elem_callable_abis, (("clean",),))
         self.assertIn("cy_list_free", ir)
         self.assertIn("i64 (i8*, i64)*", ir)
         self.assertNotIn("{i64, {i64, {i8*, i64}, i8*}}*", ir)
@@ -5372,15 +5372,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         codegen = LLVMCodeGen("closure_variant_recursive_capture")
         self._declare_cleanup_externs(codegen)
 
-        codegen._record_closure_capture_abi_metadata(func, [source])
-        capture_types = codegen._closure_capture_types(func)
+        metadata = codegen._closure_capture_metadata(func, [source])
+        capture_types = codegen._closure_capture_types(func, metadata)
         self.assertEqual(
             str(capture_types[0]),
             str(codegen._llvm_variant_type(variant_type, callable_storage_abi=abi)),
         )
 
-        codegen._closure_capture_copy_fn(func, capture_types)
-        codegen._closure_capture_release_fn(func, capture_types)
+        codegen._closure_capture_copy_fn(func, capture_types, metadata)
+        codegen._closure_capture_release_fn(func, capture_types, metadata)
         ir = str(codegen._llvm_module)
 
         self.assertIn("variant_copy_member_0", ir)
@@ -5405,11 +5405,11 @@ class CallableStorageAbiTests(unittest.TestCase):
             func = HirFunction(name="capture_same_name", params=[], return_type=INT64, body=[])
             func.captured_vars = [captured]
             func.captured_by_ref = []
-            codegen._record_closure_capture_abi_metadata(func, [source])
-            capture_types = codegen._closure_capture_types(func)
+            metadata = codegen._closure_capture_metadata(func, [source])
+            capture_types = codegen._closure_capture_types(func, metadata)
             return (
-                codegen._closure_capture_copy_fn(func, capture_types),
-                codegen._closure_capture_release_fn(func, capture_types),
+                codegen._closure_capture_copy_fn(func, capture_types, metadata),
+                codegen._closure_capture_release_fn(func, capture_types, metadata),
             )
 
         clean_copy, clean_release = lifecycle_helpers(clean_abi)
@@ -5446,8 +5446,13 @@ class CallableStorageAbiTests(unittest.TestCase):
             func = HirFunction(name="capture_same_name_target", params=[], return_type=INT64, body=[])
             func.captured_vars = [captured]
             func.captured_by_ref = [captured]
-            codegen._record_closure_capture_abi_metadata(func, [source])
-            return codegen._callable_clean_thunk("capture_same_name_target", func, callable_type)
+            metadata = codegen._closure_capture_metadata(func, [source])
+            return codegen._callable_clean_thunk(
+                "capture_same_name_target",
+                func,
+                callable_type,
+                metadata,
+            )
 
         recursive_thunk = clean_thunk(variant_abi)
         legacy_layout_thunk = clean_thunk(None)
@@ -5476,11 +5481,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         func.captured_by_ref = [captured]
         codegen = LLVMCodeGen("closure_by_ref_variant_recursive_capture")
 
-        codegen._record_closure_capture_abi_metadata(func, [source])
-        capture_types = codegen._closure_capture_types(func)
+        metadata = codegen._closure_capture_metadata(func, [source])
+        capture_types = codegen._closure_capture_types(func, metadata)
 
         self.assertEqual(
-            func._capture_callable_storage_abis[0].describe(),
+            metadata.callable_storage_abis[0].describe(),
             ref_abi.describe(),
         )
         self.assertEqual(

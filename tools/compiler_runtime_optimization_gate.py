@@ -101,7 +101,11 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
             sorted(source_path.parent.glob("_constructor_expression_lowering_*.py"))
         )
     elif relative_path == "cyc/codegen/calls.py":
-        fragments = tuple(sorted(source_path.parent.glob("_call_codegen_*.py")))
+        fragments = tuple(
+            path
+            for path in sorted(source_path.parent.glob("call_codegen_*.py"))
+            if path.name not in {"call_codegen_contracts.py", "call_codegen_host.py"}
+        )
     elif relative_path == "cyc/mir/expr_utils.py":
         fragments = tuple(sorted(source_path.parent.glob("_expression_helper_*.py")))
     elif relative_path == "cyc/codegen/vref_tables.py":

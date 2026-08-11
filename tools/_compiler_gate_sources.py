@@ -31,7 +31,7 @@ def read_gate_source(root: Path, relative_path: str) -> str:
         "cyc/mir/functions.py": "_function_lowering_*.py",
         "cyc/mir/exceptions.py": "_exception_lowering_*.py",
         "cyc/mir/expression_constructors.py": "_constructor_expression_lowering_*.py",
-        "cyc/codegen/calls.py": "_call_codegen_*.py",
+        "cyc/codegen/calls.py": "call_codegen_*.py",
         "cyc/mir/expr_utils.py": "_expression_helper_*.py",
         "cyc/codegen/vref_tables.py": "_vref_table_codegen_*.py",
         "cyc/codegen/container_list.py": "list_container_*.py",
@@ -56,6 +56,12 @@ def read_gate_source(root: Path, relative_path: str) -> str:
     if relative_path == "cyc/codegen/types.py":
         fragments = tuple(
             path for path in fragments if path.name != "llvm_type_contracts.py"
+        )
+    if relative_path == "cyc/codegen/calls.py":
+        fragments = tuple(
+            path
+            for path in fragments
+            if path.name not in {"call_codegen_contracts.py", "call_codegen_host.py"}
         )
     if relative_path == "cyc/mir/cleanup.py":
         fragments = tuple(
