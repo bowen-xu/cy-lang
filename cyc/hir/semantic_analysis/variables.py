@@ -265,7 +265,7 @@ class VariableInferenceMixin:
         if alias_target.declared_target_type is None:
             alias_target.declared_target_type = copy.deepcopy(alias_target.target_type)
         self._attach_type_alias_constructor_metadata(alias_target)
-        decl._type_alias = alias_target
+        decl.type_alias_target = alias_target
         decl.resolved_type = self._resolve_type(alias_target.target_type)
         if getattr(decl, "is_global", False):
             getattr(self, "_type_aliases", {})[decl.name] = alias_target.target_type
@@ -292,10 +292,13 @@ class VariableInferenceMixin:
             alias_decl = target
             alias_type = target.target_type
             declared_alias_type = target.declared_target_type or alias_type
-        elif isinstance(target, HirVarDecl) and isinstance(getattr(target, "_type_alias", None), HirTypeAlias):
-            alias_decl = target._type_alias
-            alias_type = target._type_alias.target_type
-            declared_alias_type = target._type_alias.declared_target_type or alias_type
+        elif isinstance(target, HirVarDecl) and isinstance(
+            target.type_alias_target,
+            HirTypeAlias,
+        ):
+            alias_decl = target.type_alias_target
+            alias_type = alias_decl.target_type
+            declared_alias_type = alias_decl.declared_target_type or alias_type
         else:
             return init
         resolved_alias_type = self._storage_type_context(alias_type)
@@ -341,7 +344,7 @@ class VariableInferenceMixin:
         if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirTypeAlias):
             return expr.resolved_def
         if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirVarDecl):
-            target = getattr(expr.resolved_def, "_type_alias", None)
+            target = expr.resolved_def.type_alias_target
             if isinstance(target, HirTypeAlias):
                 return target
         if isinstance(expr, HirGenericClassTypeObjectExpr) and isinstance(getattr(expr, "resolved_def", None), HirClass):

@@ -18,7 +18,11 @@ class TupleIndexLoopLoweringMixin:
             return
 
         tuple_var = self._lower_lvalue_addr(stmt.iterable)
-        value_type = getattr(stmt, "_target_decls", [None])[0].resolved_type if getattr(stmt, "_target_decls", None) else tuple_type.elements[0]
+        value_type = (
+            stmt.target_declarations[0].resolved_type
+            if stmt.target_declarations
+            else tuple_type.elements[0]
+        )
         self._lower_tuple_static_loop(
             stmt,
             tuple_type,
@@ -31,7 +35,7 @@ class TupleIndexLoopLoweringMixin:
             raise TypeError("enumerate(tuple) expects two targets")
         tuple_var = self._lower_lvalue_addr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        target_decls = getattr(stmt, "_target_decls", None) or []
+        target_decls = stmt.target_declarations
         value_type = target_decls[1].resolved_type if len(target_decls) >= 2 else (
             tuple_type.elements[0] if tuple_type.elements else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )

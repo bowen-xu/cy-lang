@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirUnresolvedType,
+    HirVarDecl,
     PrimitiveKind,
 )
 
@@ -99,12 +100,11 @@ class LoopInferenceMixin:
             self._destructor_local_constructor_receivers = prev_destructor_local_receivers
             self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers
 
-    def _loop_target_decls(self, stmt: HirFor) -> list:
-        target_decls = getattr(stmt, '_target_decls', None)
-        if target_decls:
-            return target_decls
-        target_decl = getattr(stmt, '_target_decl', None)
-        return [target_decl] if target_decl is not None else []
+    def _loop_target_decls(self, stmt: HirFor) -> list[HirVarDecl]:
+        if stmt.target_declarations:
+            return stmt.target_declarations
+        target = stmt.primary_target_declaration
+        return [target] if target is not None else []
 
     def _infer_range_for(self, stmt: HirFor, target_decls: list) -> None:
         if len(stmt.targets) != 1:

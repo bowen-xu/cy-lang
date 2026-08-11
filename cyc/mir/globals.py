@@ -153,7 +153,7 @@ class GlobalVariableLoweringMixin:
             return False
         if decl.class_alias_target is not None:
             return False
-        if getattr(decl, "_type_alias", None) is not None:
+        if decl.type_alias_target is not None:
             return False
         return True
 

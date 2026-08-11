@@ -91,7 +91,7 @@ class _ExceptionLoweringZeroCostLowering03:
             )
         self._cleanup_vars = list(outer_cleanup_vars)
 
-        except_decls = getattr(stmt, "_except_decls", [])
+        except_decls = stmt.except_decls
         old_bindings: list[tuple[str, MirVar | None]] = []
         for index, (catch_block, (caught_name, as_name, body)) in enumerate(zip(layout.catch_blocks, stmt.except_clauses)):
             self._current_block = catch_block
@@ -182,10 +182,10 @@ class _ExceptionLoweringZeroCostLowering03:
         return candidate
 
     def _bind_zero_cost_exception_record_as_name(self, as_name: str, except_decl, landing_sequence) -> None:
-        caught_name = getattr(
-            except_decl,
-            "_except_caught_name",
-            getattr(except_decl, "_except_exception_type_name", None),
+        caught_name = (
+            except_decl.exception_type_name
+            if isinstance(except_decl, HirVarDecl)
+            else None
         )
         if caught_name in getattr(self, "_class_fields", {}):
             self._bind_zero_cost_user_exception_as_name(

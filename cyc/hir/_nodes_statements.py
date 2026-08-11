@@ -45,17 +45,6 @@ class HirStatement(HirNode):
         compare=False,
     )
 
-    @property
-    def _predeclare_explicit_variant_union_decls(self) -> list[HirVarDecl]:
-        return self.predeclared_variant_union_decls
-
-    @_predeclare_explicit_variant_union_decls.setter
-    def _predeclare_explicit_variant_union_decls(
-        self,
-        declarations: list[HirVarDecl],
-    ) -> None:
-        self.predeclared_variant_union_decls = declarations
-
 @dataclass
 class HirVarDecl(HirStatement, HirExpression):
     """Variable declaration: name : type = init.
@@ -107,6 +96,24 @@ class HirVarDecl(HirStatement, HirExpression):
         compare=False,
     )
     is_exception_binding: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    exception_type_name: str | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    type_alias_target: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    is_variant_union_initial_write: bool = field(
         default=False,
         init=False,
         repr=False,
@@ -188,6 +195,18 @@ class HirFor(HirStatement):
     iterable: HirExpression
     body: list[HirStatement]
     targets: list[str] = field(default_factory=list)
+    target_declarations: list[HirVarDecl] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    primary_target_declaration: HirVarDecl | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __post_init__(self):
         if not self.targets:
@@ -249,20 +268,12 @@ class HirTry(HirStatement):
     body: list[HirStatement]
     except_clauses: list[tuple[str, str | None, list[HirStatement]]]  # (exc_type, as_name, body)
     finally_body: list[HirStatement] = field(default_factory=list)
-    except_decls: list[HirVarDecl] = field(
+    except_decls: list[HirVarDecl | None] = field(
         default_factory=list,
         init=False,
         repr=False,
         compare=False,
     )
-
-    @property
-    def _except_decls(self) -> list[HirVarDecl]:
-        return self.except_decls
-
-    @_except_decls.setter
-    def _except_decls(self, declarations: list[HirVarDecl]) -> None:
-        self.except_decls = declarations
 
     def __repr__(self):
         suffix = ", finally" if self.finally_body else ""

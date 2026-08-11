@@ -1,10 +1,11 @@
-"""Statement name resolution 的 variant_union 职责分片 1。"""
+"""解析分支中的显式 variant/union 合流。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+import copy
+from typing import cast, override
 
-from cyc.hir.semantic_analysis.name_resolution_statements import (
+from cyc.hir.nodes import (
     HirBinOp,
     HirCall,
     HirDictLiteral,
@@ -15,6 +16,7 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
+    HirScope,
     HirSetLiteral,
     HirStatement,
     HirTernary,
@@ -28,20 +30,26 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirVarDecl,
     HirVariantType,
     PrimitiveKind,
-    copy,
+)
+from cyc.hir.semantic_analysis.name_resolution_statement_host import (
+    StatementNameResolutionMixinBase,
 )
 from cyc.hir.type_identity import semantic_type_key, semantic_types_equal
 
+__all__: list[str] = ["VariantJoinNameResolutionMixin"]
 
-class _StatementNameResolutionVariantUnion01:
+
+class VariantJoinNameResolutionMixin(StatementNameResolutionMixinBase):
     """封装 variant_union 相关的名称绑定规则。"""
 
+    @override
     def _prepare_if_variant_union_bindings(self, stmt: HirIf) -> None:
         branches = self._if_explicit_variant_union_branches(stmt)
         if not branches:
             return
         self._prepare_explicit_variant_union_binding(stmt, branches)
 
+    @override
     def _prepare_explicit_variant_union_binding(
         self,
         stmt: HirStatement,
@@ -68,22 +76,24 @@ class _StatementNameResolutionVariantUnion01:
             name=name,
             type_annotation=annotation,
         )
-        union_decl._explicit_variant_union_decl = True
         self._current_scope.define(name, union_decl)
         stmt.predeclared_variant_union_decls = [union_decl]
         for writes in branches:
             for decl in writes[name]:
                 decl.is_redefinition = True
                 decl.redefined_target = union_decl
-                decl._variant_union_initial_write = True
+                decl.is_variant_union_initial_write = True
 
+    @override
     def _explicit_variant_union_branches_from_bodies(
         self,
         branch_bodies: list[list[HirStatement]],
     ) -> list[dict[str, list[HirVarDecl]]] | None:
         if len(branch_bodies) < 2:
             return None
-        per_branch = [self._explicit_variant_union_decls_in_branch(body) for body in branch_bodies]
+        per_branch = [
+            self._explicit_variant_union_decls_in_branch(body) for body in branch_bodies
+        ]
         common_names = set(per_branch[0])
         for writes in per_branch[1:]:
             common_names &= set(writes)
@@ -107,6 +117,7 @@ class _StatementNameResolutionVariantUnion01:
                 return None
         return [{name: writes[name]} for writes in per_branch]
 
+    @override
     def _if_explicit_variant_union_branches(
         self,
         stmt: HirIf,
@@ -116,6 +127,7 @@ class _StatementNameResolutionVariantUnion01:
         branch_bodies = self._reachable_if_branch_bodies(stmt)
         return self._explicit_variant_union_branches_from_bodies(branch_bodies)
 
+    @override
     def _if_variant_union_has_implicit_fallthrough(self, stmt: HirIf) -> bool:
         fallthrough_possible = True
         cond_value = self._const_bool(stmt.cond)
@@ -129,7 +141,9 @@ class _StatementNameResolutionVariantUnion01:
                 fallthrough_possible = False
         return fallthrough_possible and not stmt.else_body
 
-    def _explicit_variant_union_decls_in_branch(self, body: list[HirStatement]) -> dict[str, list[HirVarDecl]]:
+    def _explicit_variant_union_decls_in_branch(
+        self, body: list[HirStatement]
+    ) -> dict[str, list[HirVarDecl]]:
         writes: dict[str, list[HirVarDecl]] = {}
         repeated_names: set[str] = set()
         for stmt in body:
@@ -138,7 +152,7 @@ class _StatementNameResolutionVariantUnion01:
                 continue
             for name, candidates in stmt_writes.items():
                 if name in writes or name in repeated_names:
-                    writes.pop(name, None)
+                    _ = writes.pop(name, None)
                     repeated_names.add(name)
                     continue
                 writes[name] = candidates
@@ -151,7 +165,10 @@ class _StatementNameResolutionVariantUnion01:
         if isinstance(stmt, HirVarDecl):
             if stmt.initializer is None:
                 return None
-            if stmt.type_annotation is not None and not self._explicit_variant_union_annotation(stmt.type_annotation):
+            if (
+                stmt.type_annotation is not None
+                and not self._explicit_variant_union_annotation(stmt.type_annotation)
+            ):
                 return None
             return {stmt.name: [stmt]}
         if isinstance(stmt, HirIf):
@@ -172,33 +189,50 @@ class _StatementNameResolutionVariantUnion01:
         return {name: candidates}
 
     def _explicit_variant_union_annotation(self, typ: HirType) -> bool:
-        return isinstance(self._explicit_variant_union_annotation_type(typ), (HirVariantType, HirUnionType))
+        return isinstance(
+            self._explicit_variant_union_annotation_type(typ),
+            (HirVariantType, HirUnionType),
+        )
 
-    def _explicit_variant_union_annotation_type(self, typ: HirType, seen: set[str] | None = None) -> HirType:
+    def _explicit_variant_union_annotation_type(
+        self, typ: HirType, seen: set[str] | None = None
+    ) -> HirType:
         if isinstance(typ, HirUnresolvedType):
             alias_type = self._explicit_variant_union_alias_target(typ, seen or set())
             if alias_type is not None:
                 return alias_type
         return typ
 
-    def _explicit_variant_union_alias_target(self, typ: HirUnresolvedType, seen: set[str]) -> HirType | None:
+    def _explicit_variant_union_alias_target(
+        self, typ: HirUnresolvedType, seen: set[str]
+    ) -> HirType | None:
         if typ.name in seen:
             return None
         seen.add(typ.name)
-        scope = getattr(typ, "scope", None) or getattr(self, "_current_scope", None)
-        target = scope.lookup(typ.name) if scope is not None else None
+        scope = (
+            cast(HirScope, typ.scope) if typ.scope is not None else self._current_scope
+        )
+        target = scope.lookup(typ.name)
         if isinstance(target, HirTypeAlias):
-            return self._explicit_variant_union_normalize_alias_target(target.target_type, seen)
+            return self._explicit_variant_union_normalize_alias_target(
+                target.target_type, seen
+            )
         if isinstance(target, HirVarDecl):
-            alias = getattr(target, "_type_alias", None)
+            alias = target.type_alias_target
             if isinstance(alias, HirTypeAlias):
-                return self._explicit_variant_union_normalize_alias_target(alias.target_type, seen)
+                return self._explicit_variant_union_normalize_alias_target(
+                    alias.target_type, seen
+                )
             alias_target = self._explicit_variant_union_alias_var_target(target)
             if alias_target is not None:
-                return self._explicit_variant_union_normalize_alias_target(alias_target.target_type, seen)
+                return self._explicit_variant_union_normalize_alias_target(
+                    alias_target.target_type, seen
+                )
         return None
 
-    def _explicit_variant_union_normalize_alias_target(self, typ: HirType, seen: set[str]) -> HirType:
+    def _explicit_variant_union_normalize_alias_target(
+        self, typ: HirType, seen: set[str]
+    ) -> HirType:
         typ = copy.deepcopy(typ)
         self._resolve_type_exprs(typ)
         typ = self._explicit_variant_union_annotation_type(typ, seen)
@@ -206,20 +240,23 @@ class _StatementNameResolutionVariantUnion01:
             return HirVariantType(members=typ.members)
         return typ
 
-    def _explicit_variant_union_alias_var_target(self, decl: HirVarDecl) -> HirTypeAlias | None:
-        initializer = getattr(decl, "initializer", None)
+    def _explicit_variant_union_alias_var_target(
+        self, decl: HirVarDecl
+    ) -> HirTypeAlias | None:
+        initializer = decl.initializer
         if not isinstance(initializer, HirNameRef):
             return None
-        target = getattr(initializer, "resolved_def", None)
+        target = initializer.resolved_def
         if isinstance(target, HirTypeAlias):
             return target
         if isinstance(target, HirVarDecl):
-            alias = getattr(target, "_type_alias", None)
+            alias = target.type_alias_target
             if isinstance(alias, HirTypeAlias):
                 return alias
             return self._explicit_variant_union_alias_var_target(target)
         return None
 
+    @override
     def _variant_union_member_type(self, expr: HirExpression) -> HirType | None:
         constructor_class = self._constructor_class_for_name_ref_call(expr)
         if constructor_class is not None:
@@ -251,9 +288,17 @@ class _StatementNameResolutionVariantUnion01:
             return self._static_set_literal_variant_member_type(expr)
         if isinstance(expr, HirUnaryOp):
             operand_type = self._static_variant_union_member_type(expr.operand)
-            if expr.op in ("+", "-", "~") and isinstance(operand_type, HirPrimitiveType) and operand_type.kind == PrimitiveKind.INT64:
+            if (
+                expr.op in ("+", "-", "~")
+                and isinstance(operand_type, HirPrimitiveType)
+                and operand_type.kind == PrimitiveKind.INT64
+            ):
                 return operand_type
-            if expr.op in ("+", "-") and isinstance(operand_type, HirPrimitiveType) and operand_type.kind == PrimitiveKind.FLOAT64:
+            if (
+                expr.op in ("+", "-")
+                and isinstance(operand_type, HirPrimitiveType)
+                and operand_type.kind == PrimitiveKind.FLOAT64
+            ):
                 return operand_type
             if expr.op == "not":
                 return HirPrimitiveType(kind=PrimitiveKind.BOOL)
@@ -266,17 +311,34 @@ class _StatementNameResolutionVariantUnion01:
             if expr.op in ("==", "!=", "<", ">", "<=", ">="):
                 return HirPrimitiveType(kind=PrimitiveKind.BOOL)
             if expr.op in ("+", "-", "*", "/", "%"):
-                left_kind = left_type.kind if isinstance(left_type, HirPrimitiveType) else None
-                right_kind = right_type.kind if isinstance(right_type, HirPrimitiveType) else None
+                left_kind = (
+                    left_type.kind if isinstance(left_type, HirPrimitiveType) else None
+                )
+                right_kind = (
+                    right_type.kind
+                    if isinstance(right_type, HirPrimitiveType)
+                    else None
+                )
                 number_kinds = (PrimitiveKind.INT64, PrimitiveKind.FLOAT64)
                 if (
-                    left_kind == PrimitiveKind.FLOAT64
-                    or right_kind == PrimitiveKind.FLOAT64
-                ) and left_kind in number_kinds and right_kind in number_kinds:
+                    (
+                        left_kind == PrimitiveKind.FLOAT64
+                        or right_kind == PrimitiveKind.FLOAT64
+                    )
+                    and left_kind in number_kinds
+                    and right_kind in number_kinds
+                ):
                     return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
-                if left_kind == PrimitiveKind.INT64 and right_kind == PrimitiveKind.INT64:
+                if (
+                    left_kind == PrimitiveKind.INT64
+                    and right_kind == PrimitiveKind.INT64
+                ):
                     return HirPrimitiveType(kind=PrimitiveKind.INT64)
-                if expr.op == "+" and left_kind == PrimitiveKind.STR and right_kind == PrimitiveKind.STR:
+                if (
+                    expr.op == "+"
+                    and left_kind == PrimitiveKind.STR
+                    and right_kind == PrimitiveKind.STR
+                ):
                     return HirPrimitiveType(kind=PrimitiveKind.STR)
             return None
         if isinstance(expr, HirTernary):
@@ -295,8 +357,10 @@ class _StatementNameResolutionVariantUnion01:
             return self._static_name_ref_variant_member_type(expr)
         return None
 
-    def _static_tuple_literal_variant_member_type(self, expr: HirTupleLiteral) -> HirType | None:
-        element_types = []
+    def _static_tuple_literal_variant_member_type(
+        self, expr: HirTupleLiteral
+    ) -> HirType | None:
+        element_types: list[HirType] = []
         for element in expr.elements:
             current = self._static_variant_union_member_type(element)
             if current is None or not self._static_trivial_variant_member_type(current):
@@ -304,7 +368,9 @@ class _StatementNameResolutionVariantUnion01:
             element_types.append(copy.deepcopy(current))
         return HirTupleType(elements=element_types)
 
-    def _static_list_literal_variant_member_type(self, expr: HirListLiteral) -> HirType | None:
+    def _static_list_literal_variant_member_type(
+        self, expr: HirListLiteral
+    ) -> HirType | None:
         if not expr.elements:
             return None
         elem_type = None
@@ -317,4 +383,5 @@ class _StatementNameResolutionVariantUnion01:
                 continue
             if not self._static_variant_member_types_match(elem_type, current):
                 return None
+        assert elem_type is not None
         return HirListType(inner=copy.deepcopy(elem_type))

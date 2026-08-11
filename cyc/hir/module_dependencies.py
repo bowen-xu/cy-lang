@@ -75,7 +75,7 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
         for resolved in walk_resolved_calls(_dependency_roots(hir_module, modules_by_name)):
             if not isinstance(resolved, HirFunction):
                 continue
-            if getattr(resolved, "_local_function", False):
+            if resolved.is_local_function:
                 continue
             if id(resolved) in existing:
                 continue

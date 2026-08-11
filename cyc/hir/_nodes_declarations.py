@@ -141,6 +141,12 @@ class HirFunction(HirNode):
         repr=False,
         compare=False,
     )
+    is_local_function: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     specialization: FunctionSpecializationMetadata[HirFunction] = field(
         default_factory=lambda: FunctionSpecializationMetadata[HirFunction](),
         repr=False,

@@ -1248,7 +1248,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
         try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
-        except_decl = try_stmt._except_decls[0]
+        except_decl = try_stmt.except_decls[0]
         self.assertEqual(repr(except_decl.resolved_type), "Unresolved(ExceptionRecord)")
 
     def test_except_as_exposes_message_field(self):
@@ -1629,7 +1629,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         main = next(decl for decl in module.declarations if getattr(decl, "name", None) == "main")
         try_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirTry))
-        except_decl = try_stmt._except_decls[0]
+        except_decl = try_stmt.except_decls[0]
         self.assertEqual(repr(except_decl.resolved_type), "ref[Unresolved(MyError)]")
 
         self.assertEqual(execute_linked_main_value(ir), 44)

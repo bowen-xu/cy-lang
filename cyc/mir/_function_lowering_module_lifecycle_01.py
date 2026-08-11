@@ -245,7 +245,7 @@ class _FunctionLoweringModuleLifecycle01:
         yield from body
 
     def _lowered_function_name(self, func: HirFunction) -> str:
-        if getattr(func, "_local_function", False):
+        if func.is_local_function:
             return self._nested_function_names.get(id(func), func.name)
         return self._function_abi_symbol_name(func)
 

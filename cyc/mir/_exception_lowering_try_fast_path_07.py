@@ -65,8 +65,7 @@ class _ExceptionLoweringTryFastPath07:
             except_clauses=stmt.except_clauses,
             finally_body=[],
         )
-        if hasattr(stmt, "_except_decls"):
-            inner._except_decls = getattr(stmt, "_except_decls")
+        inner.except_decls = stmt.except_decls
         return HirTry(
             body=[inner],
             except_clauses=[],

@@ -1,10 +1,11 @@
-"""Statement name resolution 的 variant_union 职责分片 2。"""
+"""推导 variant 合流所需的静态成员类型。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+import copy
+from typing import cast, override
 
-from cyc.hir.semantic_analysis.name_resolution_statements import (
+from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirDictLiteral,
@@ -14,6 +15,7 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirListType,
     HirNameRef,
     HirPrimitiveType,
+    HirScope,
     HirSetLiteral,
     HirSetType,
     HirTupleType,
@@ -22,13 +24,21 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirUnresolvedType,
     HirVarDecl,
     PrimitiveKind,
-    copy,
+)
+from cyc.hir.semantic_analysis.name_resolution_statement_host import (
+    StatementNameResolutionMixinBase,
 )
 
-class _StatementNameResolutionVariantUnion02:
+__all__: list[str] = ["VariantTypeNameResolutionMixin"]
+
+
+class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
     """封装 variant_union 相关的名称绑定规则。"""
 
-    def _static_dict_literal_variant_member_type(self, expr: HirDictLiteral) -> HirType | None:
+    @override
+    def _static_dict_literal_variant_member_type(
+        self, expr: HirDictLiteral
+    ) -> HirType | None:
         if not expr.entries:
             return None
         key_type = None
@@ -48,11 +58,18 @@ class _StatementNameResolutionVariantUnion02:
             if value_type is None:
                 value_type = current_value
             else:
-                if not self._static_variant_member_types_match(value_type, current_value):
+                if not self._static_variant_member_types_match(
+                    value_type, current_value
+                ):
                     return None
+        assert key_type is not None
+        assert value_type is not None
         return HirDictType(key=copy.deepcopy(key_type), value=copy.deepcopy(value_type))
 
-    def _static_set_literal_variant_member_type(self, expr: HirSetLiteral) -> HirType | None:
+    @override
+    def _static_set_literal_variant_member_type(
+        self, expr: HirSetLiteral
+    ) -> HirType | None:
         if not expr.elements:
             return None
         elem_type = None
@@ -67,18 +84,24 @@ class _StatementNameResolutionVariantUnion02:
                 continue
             if not self._static_variant_member_types_match(elem_type, current):
                 return None
+        assert elem_type is not None
         return HirSetType(inner=copy.deepcopy(elem_type))
 
+    @override
     def _static_variant_member_types_match(self, left: HirType, right: HirType) -> bool:
         return repr(left) == repr(right)
 
+    @override
     def _static_trivial_variant_member_type(self, typ: HirType) -> bool:
         if isinstance(typ, HirPrimitiveType):
             return True
         if isinstance(typ, HirTypeObjectType):
             return True
         if isinstance(typ, HirTupleType):
-            return all(self._static_trivial_variant_member_type(element) for element in typ.elements)
+            return all(
+                self._static_trivial_variant_member_type(element)
+                for element in typ.elements
+            )
         return False
 
     def _static_hashable_variant_member_type(self, typ: HirType) -> bool:
@@ -99,10 +122,13 @@ class _StatementNameResolutionVariantUnion02:
             PrimitiveKind.STR,
         }
 
+    @override
     def _static_call_return_variant_member_type(self, expr: HirCall) -> HirType | None:
         if not isinstance(expr.callee, HirNameRef):
             return None
-        target = expr.callee.resolved_def or self._current_scope.lookup(expr.callee.name)
+        target = expr.callee.resolved_def or self._current_scope.lookup(
+            expr.callee.name
+        )
         if isinstance(target, HirVarDecl) and isinstance(
             target.function_alias_target,
             HirFunction,
@@ -117,6 +143,7 @@ class _StatementNameResolutionVariantUnion02:
             return member_type
         return None
 
+    @override
     def _static_name_ref_variant_member_type(self, expr: HirNameRef) -> HirType | None:
         target = expr.resolved_def or self._current_scope.lookup(expr.name)
         if not isinstance(target, HirVarDecl):
@@ -127,31 +154,43 @@ class _StatementNameResolutionVariantUnion02:
         annotation = copy.deepcopy(annotation)
         self._resolve_type_exprs(annotation)
         member_type = self._static_type_annotation_variant_member_type(annotation)
-        if member_type is None or not self._static_trivial_variant_member_type(member_type):
+        if member_type is None or not self._static_trivial_variant_member_type(
+            member_type
+        ):
             return None
         return member_type
 
-    def _static_type_annotation_variant_member_type(self, typ: HirType) -> HirType | None:
+    def _static_type_annotation_variant_member_type(
+        self, typ: HirType
+    ) -> HirType | None:
         if isinstance(typ, HirUnresolvedType):
             primitive = self._primitive_variant_union_member_type(typ.name)
             if primitive is not None:
                 return primitive
-            type_scope = getattr(typ, "scope", None) or self._current_scope
-            if isinstance(type_scope.lookup(typ.name) if type_scope is not None else None, HirClass):
+            type_scope = (
+                cast(HirScope, typ.scope)
+                if typ.scope is not None
+                else self._current_scope
+            )
+            if isinstance(type_scope.lookup(typ.name), HirClass):
                 return typ
             return None
         if isinstance(typ, (HirListType, HirDictType, HirSetType)):
             return typ
-        if isinstance(typ, HirTupleType) and self._static_trivial_variant_member_type(typ):
+        if isinstance(typ, HirTupleType) and self._static_trivial_variant_member_type(
+            typ
+        ):
             return typ
         if self._is_trivial_variant_union_member_type(typ):
             return typ
         return None
 
-    def _primitive_variant_union_member_type(self, name: str) -> HirPrimitiveType | None:
+    def _primitive_variant_union_member_type(
+        self, name: str
+    ) -> HirPrimitiveType | None:
         if name == "NoneType":
             return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        primitive_kind = getattr(PrimitiveKind, name.upper(), None)
+        primitive_kind = PrimitiveKind.__members__.get(name.upper())
         if isinstance(primitive_kind, PrimitiveKind):
             return HirPrimitiveType(kind=primitive_kind)
         return None
@@ -159,11 +198,12 @@ class _StatementNameResolutionVariantUnion02:
     def _is_trivial_variant_union_member_type(self, typ: HirType) -> bool:
         if isinstance(typ, HirPrimitiveType):
             return True
-        if isinstance(typ, HirTypeObjectType):
-            return True
-        return False
+        return isinstance(typ, HirTypeObjectType)
 
-    def _constructor_class_for_name_ref_call(self, expr: HirExpression) -> HirClass | None:
+    @override
+    def _constructor_class_for_name_ref_call(
+        self, expr: HirExpression
+    ) -> HirClass | None:
         if not isinstance(expr, HirCall) or not isinstance(expr.callee, HirNameRef):
             return None
         target = self._current_scope.lookup(expr.callee.name)
@@ -176,6 +216,7 @@ class _StatementNameResolutionVariantUnion02:
             return target.class_alias_target
         return None
 
+    @override
     def _class_target_name_ref(self, expr: HirExpression) -> HirClass | None:
         if not isinstance(expr, HirNameRef):
             return None

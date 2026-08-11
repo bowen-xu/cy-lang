@@ -56,7 +56,13 @@ class PrimitiveKind(Enum):
 @dataclass
 class HirType(HirNode):
     """Base for all type nodes."""
-    pass
+
+    scope: object | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
 @dataclass
 class HirUnresolvedType(HirType):

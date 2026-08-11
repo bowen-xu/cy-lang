@@ -320,7 +320,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         alias = next(decl for decl in module.declarations if isinstance(decl, HirVarDecl) and decl.name == "OtherInt")
-        self.assertIsInstance(getattr(alias, "_type_alias", None), HirTypeAlias)
+        self.assertIsInstance(alias.type_alias_target, HirTypeAlias)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_alias_name_chain"), 42)
 
@@ -580,7 +580,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "OtherInt")
-        self.assertIsInstance(getattr(alias, "_type_alias", None), HirTypeAlias)
+        self.assertIsInstance(alias.type_alias_target, HirTypeAlias)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_type_alias_name_chain"), 42)
 
@@ -810,7 +810,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
@@ -1023,7 +1023,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[Unresolved(A), int64], tuple[Unresolved(B), int64]]")
 
         linked = link_support_into_module(ir)
@@ -1063,7 +1063,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[Unresolved(A), int64], tuple[Unresolved(B), int64]]")
 
         linked = link_support_into_module(ir)
@@ -1104,7 +1104,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[Unresolved(A), int64], tuple[Unresolved(B), int64]]")
 
         linked = link_support_into_module(ir)
@@ -1128,7 +1128,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(decl.name, "value")
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
@@ -1153,7 +1153,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, nonetype]")
 
         linked = link_support_into_module(ir)
@@ -1582,7 +1582,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
@@ -1643,7 +1643,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(decl.name, "value")
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
@@ -1691,7 +1691,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
@@ -1752,7 +1752,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
@@ -1782,7 +1782,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
@@ -1815,7 +1815,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
@@ -1847,7 +1847,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
@@ -1878,7 +1878,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
@@ -1912,7 +1912,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
@@ -1951,7 +1951,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
@@ -2033,7 +2033,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[Unresolved(A), Unresolved(B)]")
 
         linked = link_support_into_module(ir)
@@ -2063,7 +2063,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[list[int64], dict[str, int64]]")
 
         linked = link_support_into_module(ir)
@@ -2094,7 +2094,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[list[int64], set[int64]]")
 
         linked = link_support_into_module(ir)
@@ -2118,7 +2118,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[list[int64], dict[str, int64]]")
 
         linked = link_support_into_module(ir)
@@ -2143,7 +2143,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[list[int64], set[int64]]")
 
         linked = link_support_into_module(ir)
@@ -2167,7 +2167,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, int64], tuple[float64, float64]]")
 
         linked = link_support_into_module(ir)
@@ -2192,7 +2192,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, bool], tuple[float64, bool]]")
 
         linked = link_support_into_module(ir)
@@ -2222,7 +2222,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, int64], tuple[float64, float64]]")
 
         linked = link_support_into_module(ir)
@@ -2255,7 +2255,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, int64], tuple[float64, float64]]")
 
         linked = link_support_into_module(ir)
@@ -2286,7 +2286,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, bool], tuple[float64, bool]]")
 
         linked = link_support_into_module(ir)
@@ -2312,7 +2312,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
-        decl = getattr(if_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = if_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[int64, float64]")
 
         linked = link_support_into_module(ir)
@@ -2339,7 +2339,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
-        decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        decl = match_stmt.predeclared_variant_union_decls[0]
         self.assertEqual(repr(decl.resolved_type), "variant[tuple[int64, bool], tuple[float64, bool]]")
 
         linked = link_support_into_module(ir)

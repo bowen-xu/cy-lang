@@ -4030,7 +4030,7 @@ class CallableStorageAbiTests(unittest.TestCase):
         loop = HirFor(target="item", iterable=values_ref, body=[])
         target_decl = HirVarDecl(name="item", type_annotation=variant_type, initializer=None)
         target_decl.resolved_type = variant_type
-        loop._target_decls = [target_decl]
+        loop.target_declarations = [target_decl]
 
         literal = HirLiteral(value=0, kind="int")
         literal.resolved_type = INT64

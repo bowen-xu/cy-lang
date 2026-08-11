@@ -202,7 +202,7 @@ class _CyHIRAdapterPart09:
             return None
         if node.class_alias_target is not None:
             return "class"
-        if getattr(node, "_type_alias", None) is not None:
+        if node.type_alias_target is not None:
             return "type"
         return None
 
@@ -238,7 +238,7 @@ class _CyHIRAdapterPart09:
     def _type_alias_target(self, node: object) -> str | None:
         if not isinstance(node, cy.HirVarDecl):
             return None
-        alias = getattr(node, "_type_alias", None)
+        alias = node.type_alias_target
         if not isinstance(alias, cy.HirTypeAlias):
             return None
         return self.adapt_type(alias.target_type) or "unknown"

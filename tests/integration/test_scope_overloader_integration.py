@@ -190,7 +190,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         nested = function(module, "nested_scope")
         nested_func = next(stmt for stmt in nested.body if isinstance(stmt, HirFunction))
         self.assertEqual(nested_func.source_name, "scoped")
-        self.assertTrue(getattr(nested_func, "_local_function", False))
+        self.assertTrue(nested_func.is_local_function)
         self.assertNotIn("scoped", nested.scope.overloads)
         return_stmt = next(stmt for stmt in nested.body if isinstance(stmt, HirReturn))
         nested_call = return_stmt.value
@@ -1429,7 +1429,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
         local_func = next(stmt for stmt in main.body if isinstance(stmt, HirFunction))
         call = next(stmt.value for stmt in main.body if isinstance(stmt, HirReturn))
         self.assertIs(call.resolved_func, local_func)
-        self.assertTrue(getattr(local_func, "_local_function", False))
+        self.assertTrue(local_func.is_local_function)
         self.assertNotIn("foo", main.scope.overloads)
 
     def test_local_overload_function_is_rejected(self):

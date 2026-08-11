@@ -1,10 +1,11 @@
-"""Statement name resolution 的 loop_try_and_scope 职责分片 1。"""
+"""解析 loop、try、nonlocal、global 与局部函数作用域。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import cast, override
 
-from cyc.hir.semantic_analysis.name_resolution_statements import (
+from cyc.features.exceptions import exception_record_value_type
+from cyc.hir.nodes import (
     HirClass,
     HirFor,
     HirFunction,
@@ -21,53 +22,63 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirUnresolvedType,
     HirVarDecl,
     HirWhile,
-    exception_record_value_type,
+)
+from cyc.hir.semantic_analysis.name_resolution_statement_host import (
+    StatementNameResolutionMixinBase,
 )
 
+__all__: list[str] = ["StatementScopeNameResolutionMixin"]
 
-class _StatementNameResolutionLoopTryAndScope01:
+
+class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
     """封装 loop_try_and_scope 相关的名称绑定规则。"""
 
+    @override
     def _resolve_for_stmt(self, stmt: HirFor) -> None:
         self._resolve_expr(stmt.iterable)
-        prev = self._current_scope
-        self._current_scope = HirScope(parent=prev)
-        target_decls = []
+        previous_scope = self._current_scope
+        loop_scope = HirScope(parent=previous_scope)
+        self._current_scope: HirScope = loop_scope
+        target_declarations: list[HirVarDecl] = []
         for target in stmt.targets:
-            target_decl = HirVarDecl(name=target)
-            target_decls.append(target_decl)
-            self._current_scope.define(target, target_decl)
-        stmt._target_decls = target_decls
-        stmt._target_decl = target_decls[0] if target_decls else None
+            target_declaration = HirVarDecl(name=target)
+            target_declarations.append(target_declaration)
+            loop_scope.define(target, target_declaration)
+        stmt.target_declarations = target_declarations
+        stmt.primary_target_declaration = (
+            target_declarations[0] if target_declarations else None
+        )
         for index, child in enumerate(stmt.body):
             stmt.body[index] = self._resolve_stmt(child)
-        self._current_scope = prev
+        self._current_scope = previous_scope
 
+    @override
     def _resolve_try_stmt(self, stmt: HirTry) -> None:
         self._check_try_outer_read_local_write_ambiguity(stmt)
         self._prepare_try_joined_local_bindings(stmt)
         for index, child in enumerate(stmt.body):
             stmt.body[index] = self._resolve_stmt(child)
-        except_decls = []
+        except_declarations: list[HirVarDecl | None] = []
         for exc_type, as_name, body in stmt.except_clauses:
-            prev = self._current_scope
-            self._current_scope = HirScope(parent=prev)
-            except_decl = None
+            previous_scope = self._current_scope
+            except_scope = HirScope(parent=previous_scope)
+            self._current_scope = except_scope
+            except_declaration: HirVarDecl | None = None
             if as_name:
-                except_decl = HirVarDecl(
+                except_declaration = HirVarDecl(
                     name=as_name,
                     type_annotation=self._except_binding_type_annotation(exc_type),
                 )
-                except_decl.is_exception_binding = True
-                except_decl._except_exception_type_name = exc_type
-                self._current_scope.define(as_name, except_decl)
-            except_decls.append(except_decl)
+                except_declaration.is_exception_binding = True
+                except_declaration.exception_type_name = exc_type
+                except_scope.define(as_name, except_declaration)
+            except_declarations.append(except_declaration)
             for index, child in enumerate(body):
                 body[index] = self._resolve_stmt(child)
-            self._current_scope = prev
+            self._current_scope = previous_scope
         for index, child in enumerate(stmt.finally_body):
             stmt.finally_body[index] = self._resolve_stmt(child)
-        stmt.except_decls = except_decls
+        stmt.except_decls = except_declarations
 
     def _prepare_try_joined_local_bindings(self, stmt: HirTry) -> None:
         if stmt.predeclared_variant_union_decls:
@@ -82,7 +93,9 @@ class _StatementNameResolutionLoopTryAndScope01:
             return
         self._prepare_unannotated_joined_local_binding(stmt, branches)
 
-    def _try_body_may_raise_before_joined_local(self, body: list[HirStatement], name: str) -> bool:
+    def _try_body_may_raise_before_joined_local(
+        self, body: list[HirStatement], name: str
+    ) -> bool:
         for stmt in body:
             if isinstance(stmt, HirVarDecl) and stmt.name == name:
                 return False
@@ -94,12 +107,18 @@ class _StatementNameResolutionLoopTryAndScope01:
         if isinstance(stmt, HirRaise):
             return True
         if isinstance(stmt, HirIf):
-            if any(self._statement_contains_visible_raise(child) for child in stmt.then_body):
+            if any(
+                self._statement_contains_visible_raise(child)
+                for child in stmt.then_body
+            ):
                 return True
             for _cond, body in stmt.elif_clauses:
                 if any(self._statement_contains_visible_raise(child) for child in body):
                     return True
-            return any(self._statement_contains_visible_raise(child) for child in stmt.else_body or [])
+            return any(
+                self._statement_contains_visible_raise(child)
+                for child in stmt.else_body or []
+            )
         if isinstance(stmt, HirMatch):
             return any(
                 self._statement_contains_visible_raise(child)
@@ -107,11 +126,17 @@ class _StatementNameResolutionLoopTryAndScope01:
                 for child in case.body
             )
         if isinstance(stmt, HirWhile):
-            return any(self._statement_contains_visible_raise(child) for child in stmt.body)
+            return any(
+                self._statement_contains_visible_raise(child) for child in stmt.body
+            )
         if isinstance(stmt, HirFor):
-            return any(self._statement_contains_visible_raise(child) for child in stmt.body)
+            return any(
+                self._statement_contains_visible_raise(child) for child in stmt.body
+            )
         if isinstance(stmt, HirTry):
-            if any(self._statement_contains_visible_raise(child) for child in stmt.body):
+            if any(
+                self._statement_contains_visible_raise(child) for child in stmt.body
+            ):
                 return True
             if any(
                 self._statement_contains_visible_raise(child)
@@ -119,27 +144,38 @@ class _StatementNameResolutionLoopTryAndScope01:
                 for child in body
             ):
                 return True
-            return any(self._statement_contains_visible_raise(child) for child in stmt.finally_body)
+            return any(
+                self._statement_contains_visible_raise(child)
+                for child in stmt.finally_body
+            )
         return False
 
     def _except_binding_type_annotation(self, exc_type: str) -> HirType:
-        target = self._current_scope.lookup(exc_type) if self._current_scope is not None else None
+        target = self._current_scope.lookup(exc_type)
         if isinstance(target, HirClass):
             return HirRefType(inner=HirUnresolvedType(name=exc_type))
         return exception_record_value_type()
 
+    @override
     def _resolve_nonlocal_stmt(self, stmt: HirNonlocal) -> None:
         for name in stmt.names:
-            target = self._current_scope.parent.lookup(name) if self._current_scope.parent else None
+            parent = cast(HirScope | None, self._current_scope.parent)
+            target = parent.lookup(name) if parent is not None else None
             if target:
                 is_current_function_local = (
                     isinstance(target, HirVarDecl)
                     and isinstance(self._current_function, HirFunction)
                     and self._current_function.scope is not None
-                    and self._current_function.scope.lookup_local(target.name) is target
+                    and cast(HirScope, self._current_function.scope).lookup_local(
+                        target.name
+                    )
+                    is target
                 )
                 self._current_scope.define(name, target)
-                if isinstance(target, HirVarDecl) and isinstance(self._current_function, HirFunction):
+                if isinstance(target, HirVarDecl) and isinstance(
+                    self._current_function,
+                    HirFunction,
+                ):
                     if is_current_function_local:
                         continue
                     if target not in self._current_function.captured_vars:
@@ -147,18 +183,22 @@ class _StatementNameResolutionLoopTryAndScope01:
                     if target not in self._current_function.captured_by_ref:
                         self._current_function.captured_by_ref.append(target)
 
+    @override
     def _resolve_global_stmt(self, stmt: HirGlobal) -> None:
         for name in stmt.names:
             target = self._module_scope.lookup_local(name)
             if target is None:
-                raise self._name_error(f"global variable {name} is not defined at module level")
+                raise self._name_error(
+                    f"global variable {name} is not defined at module level"
+                )
             if not isinstance(target, HirVarDecl):
                 raise self._name_error(f"global {name} does not name a module variable")
             self._current_scope.define(name, target)
 
+    @override
     def _resolve_local_function_stmt(self, stmt: HirFunction) -> None:
         self._validate_non_module_function(stmt, context="local function")
         source_name = stmt.source_name or stmt.name
-        stmt._local_function = True
+        stmt.is_local_function = True
         self._current_scope.define(source_name, stmt)
         self._resolve_function_body(stmt)

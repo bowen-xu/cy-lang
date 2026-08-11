@@ -1,10 +1,10 @@
-"""Statement name resolution 的 dispatch_and_flow 职责分片 1。"""
+"""分派 statement 名称解析并维护分支可达性。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.hir.semantic_analysis.name_resolution_statements import (
+from cyc.hir.nodes import (
     HirAssign,
     HirBreak,
     HirContinue,
@@ -24,17 +24,24 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.hir.semantic_analysis.name_resolution_statement_host import (
+    StatementNameResolutionMixinBase,
+)
 
-class _StatementNameResolutionDispatchAndFlow01:
+__all__: list[str] = ["StatementDispatchNameResolutionMixin"]
+
+
+class StatementDispatchNameResolutionMixin(StatementNameResolutionMixinBase):
     """封装 dispatch_and_flow 相关的名称绑定规则。"""
 
+    @override
     def _resolve_stmt(self, stmt: HirStatement) -> HirStatement:
-        stmt.scope = self._current_scope
         if isinstance(stmt, HirVarDecl):
             self._resolve_var_decl(stmt)
         elif isinstance(stmt, HirTypeAlias):
             replacement = self._type_alias_stmt_subscript_fallback(stmt)
             if replacement is not stmt:
+                assert isinstance(replacement, HirVarDecl)
                 self._resolve_var_decl(replacement)
                 return replacement
             self._resolve_type_alias_stmt(stmt)
@@ -55,7 +62,7 @@ class _StatementNameResolutionDispatchAndFlow01:
         elif isinstance(stmt, HirWhile):
             self._resolve_expr(stmt.cond)
             for child in stmt.body:
-                self._resolve_stmt(child)
+                _ = self._resolve_stmt(child)
         elif isinstance(stmt, HirFor):
             self._resolve_for_stmt(stmt)
         elif isinstance(stmt, HirTry):
@@ -111,8 +118,14 @@ class _StatementNameResolutionDispatchAndFlow01:
                 fallthrough_markers.append(final_marker)
         if fallthrough_possible and not stmt.else_body:
             fallthrough_markers.append(current_marker)
-        self._set_outer_read_marker(set().union(*fallthrough_markers) if fallthrough_markers else current_marker)
+        merged_marker: set[str] = (
+            set[str]().union(*fallthrough_markers)
+            if fallthrough_markers
+            else current_marker
+        )
+        self._set_outer_read_marker(merged_marker)
 
+    @override
     def _resolve_body_with_outer_read_marker(
         self,
         body: list[HirStatement],
@@ -126,6 +139,7 @@ class _StatementNameResolutionDispatchAndFlow01:
                 return self._outer_read_marker(), False
         return self._outer_read_marker(), True
 
+    @override
     def _name_resolution_stmt_stops_current_flow(self, stmt: HirStatement) -> bool:
         if isinstance(stmt, (HirBreak, HirContinue, HirRaise, HirReturn)):
             return True
@@ -144,18 +158,23 @@ class _StatementNameResolutionDispatchAndFlow01:
             )
         return False
 
+    @override
     def _name_resolution_block_can_fallthrough(self, body: list[HirStatement]) -> bool:
         for child in body:
             if self._name_resolution_stmt_stops_current_flow(child):
                 return False
         return True
 
+    @override
     def _name_resolution_if_can_fallthrough(self, stmt: HirIf) -> bool:
         branch_bodies = self._reachable_if_branch_bodies(stmt)
         if self._if_variant_union_has_implicit_fallthrough(stmt):
             return True
-        return any(self._name_resolution_block_can_fallthrough(body) for body in branch_bodies)
+        return any(
+            self._name_resolution_block_can_fallthrough(body) for body in branch_bodies
+        )
 
+    @override
     def _name_resolution_match_can_fallthrough(self, stmt: HirMatch) -> bool:
         has_wildcard = False
         for case in stmt.cases:
@@ -166,8 +185,11 @@ class _StatementNameResolutionDispatchAndFlow01:
                 break
         return not has_wildcard
 
+    @override
     def _name_resolution_try_can_fallthrough(self, stmt: HirTry) -> bool:
-        if stmt.finally_body and not self._name_resolution_block_can_fallthrough(stmt.finally_body):
+        if stmt.finally_body and not self._name_resolution_block_can_fallthrough(
+            stmt.finally_body
+        ):
             return False
         if self._name_resolution_block_can_fallthrough(stmt.body):
             return True

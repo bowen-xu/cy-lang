@@ -139,7 +139,7 @@ class _TypeCheckSupportTypeResolution:
         return t
 
     def _scoped_class_alias_target(self, t: HirUnresolvedType) -> HirClass | None:
-        scope = getattr(t, "scope", None)
+        scope = t.scope
         target = scope.lookup(t.name) if scope is not None else None
         if isinstance(target, HirVarDecl):
             alias = target.class_alias_target
@@ -148,12 +148,12 @@ class _TypeCheckSupportTypeResolution:
         return None
 
     def _scoped_type_alias_target(self, t: HirUnresolvedType) -> HirType | None:
-        scope = getattr(t, "scope", None)
+        scope = t.scope
         target = scope.lookup(t.name) if scope is not None else None
         if isinstance(target, HirTypeAlias):
             return target.target_type
         if isinstance(target, HirVarDecl):
-            alias = getattr(target, "_type_alias", None)
+            alias = target.type_alias_target
             if isinstance(alias, HirTypeAlias):
                 return alias.target_type
         return None

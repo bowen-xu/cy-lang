@@ -261,10 +261,14 @@ class _CallExpressionInferenceConstructorResolution01:
         expr.resolved_type = self._resolve_type(func_type.return_type) if func_type.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
     def _infer_function_call_expr(self, expr: HirCall, target: HirFunction) -> None:
-        if not getattr(target, "_local_function", False):
+        if not target.is_local_function:
             target = self._runtime_kw_unpack_name_call_target(expr, target)
             self._expand_runtime_kw_star_call_args_for_function(expr, target)
-        selected = target if getattr(target, "_local_function", False) else self._resolve_function_call(expr) or target
+        selected = (
+            target
+            if target.is_local_function
+            else self._resolve_function_call(expr) or target
+        )
         self._expand_runtime_kw_star_call_args_for_function(expr, selected)
         if self._function_has_varargs(selected):
             selected = self._monomorphize_varargs(selected, expr.args, expr.kwargs) or selected

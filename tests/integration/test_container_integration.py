@@ -815,8 +815,11 @@ class ContainerIntegrationTests(unittest.TestCase):
         main = function(module, "main")
         value_loop = next(stmt for stmt in main.body if getattr(stmt, "targets", None) == ["value"])
         item_loop = next(stmt for stmt in main.body if getattr(stmt, "targets", None) == ["item"])
-        self.assertEqual(repr(value_loop._target_decls[0].resolved_type), "float64")
-        self.assertEqual(repr(item_loop._target_decls[0].resolved_type), "tuple[int64, float64]")
+        self.assertEqual(repr(value_loop.target_declarations[0].resolved_type), "float64")
+        self.assertEqual(
+            repr(item_loop.target_declarations[0].resolved_type),
+            "tuple[int64, float64]",
+        )
 
     def test_for_loop_can_iterate_dict_items(self):
         module, ir = compile_source("""
@@ -845,8 +848,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         item_loop = next(stmt for stmt in main.body if getattr(stmt, "targets", None) == ["key", "value"])
-        self.assertEqual(repr(item_loop._target_decls[0].resolved_type), "int64")
-        self.assertEqual(repr(item_loop._target_decls[1].resolved_type), "int64")
+        self.assertEqual(repr(item_loop.target_declarations[0].resolved_type), "int64")
+        self.assertEqual(repr(item_loop.target_declarations[1].resolved_type), "int64")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_for_items_unpack_targets"), 66)
 
@@ -862,8 +865,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         loop = next(stmt for stmt in main.body if getattr(stmt, "targets", None) == ["left", "right"])
-        self.assertEqual(repr(loop._target_decls[0].resolved_type), "int64")
-        self.assertEqual(repr(loop._target_decls[1].resolved_type), "int64")
+        self.assertEqual(repr(loop.target_declarations[0].resolved_type), "int64")
+        self.assertEqual(repr(loop.target_declarations[1].resolved_type), "int64")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_tuple_loop_unpack_targets"), 66)
 

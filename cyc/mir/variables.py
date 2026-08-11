@@ -54,7 +54,7 @@ class VariableLoweringMixin:
                         force_legacy_slot=self._has_registered_cleanup_owner(decl.name),
                     )
                     target_initialized_flag = None
-                    if not getattr(decl, "_variant_union_initial_write", False):
+                    if not decl.is_variant_union_initial_write:
                         target_initialized_flag = self._emit_registered_cleanup_before_store(decl.name)
                     self._sync_assignment_callable_storage_metadata(alloc, val)
                     self._current_block.instructions.append(MirInstr(
@@ -86,7 +86,7 @@ class VariableLoweringMixin:
             return
         if decl.class_alias_target is not None:
             return
-        if getattr(decl, "_type_alias", None) is not None:
+        if decl.type_alias_target is not None:
             return
 
         storage_type = self._dict_view_storage_type(decl_type)

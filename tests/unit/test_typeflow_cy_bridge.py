@@ -622,7 +622,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
 
         choose = next(decl for decl in module.declarations if getattr(decl, "name", None) == "choose")
         match_stmt = next(stmt for stmt in choose.body if isinstance(stmt, hir.HirMatch))
-        joined_decl = getattr(match_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        joined_decl = match_stmt.predeclared_variant_union_decls[0]
         local_annotations = [
             getattr(stmt, "type_annotation", None)
             for stmt in _collect_hir_var_decls(choose.body, "x")
@@ -674,7 +674,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
 
         choose = next(decl for decl in module.declarations if getattr(decl, "name", None) == "choose")
         try_stmt = next(stmt for stmt in choose.body if isinstance(stmt, hir.HirTry))
-        self.assertFalse(getattr(try_stmt, "_predeclare_explicit_variant_union_decls", []))
+        self.assertFalse(try_stmt.predeclared_variant_union_decls)
         local_annotations = [
             getattr(stmt, "type_annotation", None)
             for stmt in _collect_hir_var_decls(choose.body, "x")
@@ -725,7 +725,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
 
         choose = next(decl for decl in module.declarations if getattr(decl, "name", None) == "choose")
         try_stmt = next(stmt for stmt in choose.body if isinstance(stmt, hir.HirTry))
-        joined_decl = getattr(try_stmt, "_predeclare_explicit_variant_union_decls")[0]
+        joined_decl = try_stmt.predeclared_variant_union_decls[0]
         local_annotations = [
             getattr(stmt, "type_annotation", None)
             for stmt in _collect_hir_var_decls(choose.body, "x")
@@ -782,7 +782,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
 
         choose = next(decl for decl in module.declarations if getattr(decl, "name", None) == "choose")
         try_stmt = next(stmt for stmt in choose.body if isinstance(stmt, hir.HirTry))
-        self.assertFalse(getattr(try_stmt, "_predeclare_explicit_variant_union_decls", []))
+        self.assertFalse(try_stmt.predeclared_variant_union_decls)
         self.assertEqual(choose.return_type, hir.HirPrimitiveType(hir.PrimitiveKind.INT64))
         local_annotations = [
             getattr(stmt, "type_annotation", None)

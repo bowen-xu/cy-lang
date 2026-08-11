@@ -174,11 +174,15 @@ class _CyHIRAdapterPart07:
         raise UnsupportedHIRNode(case)
 
     def _adapt_except_binding_annotation(self, node: object, index: int) -> str | None:
-        decls = tuple(getattr(node, "_except_decls", ()) or ())
+        if not isinstance(node, cy.HirTry):
+            return None
+        decls = node.except_decls
         if index >= len(decls):
             return None
         decl = decls[index]
-        annotation = getattr(decl, "type_annotation", None) or getattr(decl, "resolved_type", None)
+        if decl is None:
+            return None
+        annotation = decl.type_annotation or decl.resolved_type
         return self.adapt_type(annotation)
 
     def _adapt_match_pattern(self, case: object) -> MatchPattern:

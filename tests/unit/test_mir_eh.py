@@ -729,7 +729,7 @@ class MirEHModelTests(unittest.TestCase):
         target_decl = HirVarDecl(name="f", type_annotation=callable_type)
         target_decl.resolved_type = callable_type
         stmt = HirFor(target="f", iterable=iterable, body=[])
-        stmt._target_decls = [target_decl]
+        stmt.target_declarations = [target_decl]
         clean_context = {
             "callable": set(),
             "callable_list": set(),
@@ -773,7 +773,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=callee, args=[HirLiteral(value=1, kind="int")])
         call.resolved_type = i64
         loop = HirFor(target="f", iterable=iterable, body=[HirReturn(value=call)])
-        loop._target_decls = [target_decl]
+        loop.target_declarations = [target_decl]
         func = HirFunction(name="subject", params=[], return_type=i64, body=[iterator_decl, loop])
 
         thrown_names = lowerer._body_unwind_exception_names_in_zero_cost_context(

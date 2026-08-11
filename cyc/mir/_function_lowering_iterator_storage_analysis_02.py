@@ -86,7 +86,7 @@ class _FunctionLoweringIteratorStorageAnalysis02:
             target_index = 1
         if target_index is None:
             return set()
-        target_decls = getattr(stmt, "_target_decls", None) or []
+        target_decls = stmt.target_declarations
         if target_index >= len(target_decls):
             return set()
         target_type = getattr(target_decls[target_index], "resolved_type", None)
@@ -119,7 +119,7 @@ class _FunctionLoweringIteratorStorageAnalysis02:
             target_index = 1
         if target_index is None:
             return set()
-        target_decls = getattr(stmt, "_target_decls", None) or []
+        target_decls = stmt.target_declarations
         if target_index >= len(target_decls):
             return set()
         target_type = getattr(target_decls[target_index], "resolved_type", None)
@@ -183,7 +183,7 @@ class _FunctionLoweringIteratorStorageAnalysis02:
             target_index = 1
         if target_index is None:
             return set()
-        target_decls = getattr(stmt, "_target_decls", None) or []
+        target_decls = stmt.target_declarations
         if target_index >= len(target_decls):
             return set()
         target_type = getattr(target_decls[target_index], "resolved_type", None)
@@ -216,7 +216,7 @@ class _FunctionLoweringIteratorStorageAnalysis02:
             target_index = 1
         if target_index is None:
             return set()
-        target_decls = getattr(stmt, "_target_decls", None) or []
+        target_decls = stmt.target_declarations
         if target_index >= len(target_decls):
             return set()
         target_type = getattr(target_decls[target_index], "resolved_type", None)
@@ -249,7 +249,7 @@ class _FunctionLoweringIteratorStorageAnalysis02:
             target_index = 1
         if target_index is None:
             return set()
-        target_decls = getattr(stmt, "_target_decls", None) or []
+        target_decls = stmt.target_declarations
         if target_index >= len(target_decls):
             return set()
         target_type = getattr(target_decls[target_index], "resolved_type", None)

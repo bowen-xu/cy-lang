@@ -172,7 +172,7 @@ class _CallExpressionInferenceDispatch01:
         if isinstance(target, HirTypeAlias):
             alias_decl = target
         elif isinstance(target, HirVarDecl):
-            alias = getattr(target, "_type_alias", None)
+            alias = target.type_alias_target
             if isinstance(alias, HirTypeAlias):
                 alias_decl = alias
         if alias_decl is None:

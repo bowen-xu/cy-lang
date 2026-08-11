@@ -364,7 +364,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _predeclared_variant_union_decls(self, stmt) -> list[HirVarDecl]:
         decls: list[HirVarDecl] = []
         seen: set[int] = set()
-        for decl in getattr(stmt, "_predeclare_explicit_variant_union_decls", []) or []:
+        for decl in stmt.predeclared_variant_union_decls:
             if id(decl) in seen:
                 continue
             seen.add(id(decl))
