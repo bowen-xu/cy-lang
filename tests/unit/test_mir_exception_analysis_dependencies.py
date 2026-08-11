@@ -12,7 +12,11 @@ from cyc.mir.exception_catch_binding_contract import (
     ExceptionRecordAliasState,
     ExceptionRecordIdentityState,
 )
-from cyc.mir.exception_payload_borrow_analysis import PayloadAliasState
+from cyc.mir.exception_payload_borrow_contract import PayloadAliasState
+from cyc.mir.exception_payload_borrow_host import (
+    PayloadAliasQueryHost,
+    PayloadBorrowHost,
+)
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 from tools.python_coding_standard_audit import audit_python_coding_standard
@@ -25,6 +29,12 @@ _FACADE: Final[str] = "cyc.mir.exceptions"
 _CONTRACT: Final[str] = "cyc.mir.exception_contract"
 _CATCH_BINDING_CONTRACT: Final[str] = "cyc.mir.exception_catch_binding_contract"
 _HOST: Final[str] = "cyc.mir.exception_analysis_host"
+_PAYLOAD_CONTRACT: Final[str] = "cyc.mir.exception_payload_borrow_contract"
+_PAYLOAD_HOST: Final[str] = "cyc.mir.exception_payload_borrow_host"
+_PAYLOAD_IMPLEMENTATIONS: Final[tuple[str, ...]] = (
+    "cyc.mir.exception_payload_alias_queries",
+    "cyc.mir.exception_payload_borrow_solver",
+)
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_constructor_cleanup",
     "cyc.mir.exception_effect_summary",
@@ -53,10 +63,7 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
 )
 _ADDITIONAL_PUBLIC_EXPORTS: Final[dict[str, tuple[str, ...]]] = {
     "cyc.mir.exception_record_queries": ("expression_references_names",),
-    "cyc.mir.exception_payload_borrow_analysis": (
-        "PayloadAliasState",
-        "PayloadBorrowAnalyzer",
-    ),
+    "cyc.mir.exception_payload_borrow_analysis": ("PayloadBorrowAnalyzer",),
 }
 _LEGACY_PATHS: Final[tuple[str, ...]] = (
     "_exception_lowering_constructor_cleanup_01.py",
@@ -117,6 +124,9 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             _CONTRACT,
             _CATCH_BINDING_CONTRACT,
             _HOST,
+            _PAYLOAD_CONTRACT,
+            _PAYLOAD_HOST,
+            *_PAYLOAD_IMPLEMENTATIONS,
             *_RESPONSIBILITIES,
         }
         offenders = [
@@ -178,11 +188,57 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             _exported_names(_tree(_CATCH_BINDING_CONTRACT)),
         )
 
+    def test_payload_borrow_modules_have_public_one_way_boundaries(self) -> None:
+        """payload coordinator 单向组合公开 query、solver 与 typed contract。"""
+
+        analysis_tree = _tree("cyc.mir.exception_payload_borrow_analysis")
+        analysis_imports = {
+            node.module
+            for node in ast.walk(analysis_tree)
+            if isinstance(node, ast.ImportFrom) and node.module is not None
+        }
+        expected_imports = {
+            _PAYLOAD_CONTRACT,
+            _PAYLOAD_HOST,
+            *_PAYLOAD_IMPLEMENTATIONS,
+        }
+        self.assertTrue(expected_imports.issubset(analysis_imports))
+        self.assertEqual(
+            ("PayloadAliasState", "PayloadVisitKey"),
+            _exported_names(_tree(_PAYLOAD_CONTRACT)),
+        )
+        self.assertEqual(
+            ("PayloadAliasQueryHost", "PayloadBorrowHost"),
+            _exported_names(_tree(_PAYLOAD_HOST)),
+        )
+        self.assertEqual(
+            ("PayloadAliasQueries",),
+            _exported_names(_tree(_PAYLOAD_IMPLEMENTATIONS[0])),
+        )
+        self.assertEqual(
+            ("PayloadBorrowSolver",),
+            _exported_names(_tree(_PAYLOAD_IMPLEMENTATIONS[1])),
+        )
+        for module in _PAYLOAD_IMPLEMENTATIONS:
+            with self.subTest(module=module):
+                imports = {
+                    node.module
+                    for node in ast.walk(_tree(module))
+                    if isinstance(node, ast.ImportFrom) and node.module is not None
+                }
+                self.assertTrue(set(_PAYLOAD_IMPLEMENTATIONS).isdisjoint(imports))
+
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
         """运行时 host 不提供能力，也不得进入 facade MRO。"""
 
         capabilities = {
             name for name in ExceptionAnalysisHost.__dict__ if not name.startswith("__")
+        }
+        payload_capabilities = {
+            name
+            for host_type in (PayloadAliasQueryHost, PayloadBorrowHost)
+            for name in host_type.__dict__
+            if not name.startswith("__")
         }
         responsibility_modules = tuple(
             base.__module__
@@ -190,7 +246,10 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             if base.__module__ in _RESPONSIBILITIES
         )
         self.assertEqual(set(), capabilities)
+        self.assertEqual(set(), payload_capabilities)
         self.assertNotIn(ExceptionAnalysisHost, ExceptionLoweringMixin.__mro__)
+        self.assertNotIn(PayloadAliasQueryHost, ExceptionLoweringMixin.__mro__)
+        self.assertNotIn(PayloadBorrowHost, ExceptionLoweringMixin.__mro__)
         self.assertEqual(_RESPONSIBILITIES, responsibility_modules)
 
     def test_payload_alias_state_is_explicit_and_slotted(self) -> None:
@@ -229,6 +288,9 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             _CONTRACT,
             _CATCH_BINDING_CONTRACT,
             _HOST,
+            _PAYLOAD_CONTRACT,
+            _PAYLOAD_HOST,
+            *_PAYLOAD_IMPLEMENTATIONS,
             *_RESPONSIBILITIES,
         ):
             with self.subTest(module=module):
@@ -249,6 +311,9 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             _CONTRACT,
             _CATCH_BINDING_CONTRACT,
             _HOST,
+            _PAYLOAD_CONTRACT,
+            _PAYLOAD_HOST,
+            *_PAYLOAD_IMPLEMENTATIONS,
             *_RESPONSIBILITIES,
         }
         findings = {

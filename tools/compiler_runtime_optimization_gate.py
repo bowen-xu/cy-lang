@@ -50,6 +50,8 @@ _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "exception_effect_summary.py",
     "exception_nested_try_unwind_analysis.py",
     "exception_payload_borrow_analysis.py",
+    "exception_payload_alias_queries.py",
+    "exception_payload_borrow_solver.py",
     "exception_payload_escape_analysis.py",
     "exception_payload_type_analysis.py",
     "exception_raise_unwind_analysis.py",
