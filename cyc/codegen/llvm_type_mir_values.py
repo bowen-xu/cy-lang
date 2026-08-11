@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import cast, override
 
 from cyc.codegen.llvm_type_contracts import (
-    LLVMTypeCodegenContext,
     array_iterator_layout,
     tuple_iterator_layout,
 )
+from cyc.codegen.llvm_type_host import LLVMTypeCodegenHost
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
@@ -16,7 +16,9 @@ from cyc.hir.nodes import (
     HirRefType,
     HirTupleType,
     HirType,
+    HirUnionType,
     HirUnresolvedType,
+    HirVariantType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -25,16 +27,16 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["LLVMTypeCodegenMirValueTypesMixin"]
 
 
-class LLVMTypeCodegenMirValueTypesMixin:
+class LLVMTypeCodegenMirValueTypesMixin(LLVMTypeCodegenHost):
     """消费 MIR 已解析 metadata，选择 callable/container/iterator storage layout。"""
 
     def _llvm_type_for_mir_var(
-        self: LLVMTypeCodegenContext,
+        self: LLVMTypeCodegenHost,
         var: MirVar,
     ) -> object:
         """返回 MIR variable 在当前 callable ABI 下的 LLVM storage 类型。"""
 
-        hir_type = var.type
+        hir_type = cast(HirType | None, var.type)
         callable_storage_abi = cast(
             CallableStorageAbi | None,
             var.callable_storage_abi,
@@ -83,8 +85,9 @@ class LLVMTypeCodegenMirValueTypesMixin:
                 elem_ref_inner_callable_abis=var.tuple_elem_ref_inner_callable_abis,
             )
         if is_variant_family_type(hir_type) and callable_storage_abi is not None:
+            variant_type = cast(HirVariantType | HirUnionType, hir_type)
             return self._llvm_variant_type(
-                hir_type,
+                variant_type,
                 callable_storage_abi=callable_storage_abi,
             )
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
@@ -132,7 +135,8 @@ class LLVMTypeCodegenMirValueTypesMixin:
             return storage_type
         return self._llvm_type(hir_type)
 
-    def _llvm_slice_type(self: LLVMTypeCodegenContext) -> object:
+    @override
+    def _llvm_slice_type(self: LLVMTypeCodegenHost) -> object:
         return self._struct_type(
             [
                 self._int64,
@@ -145,13 +149,13 @@ class LLVMTypeCodegenMirValueTypesMixin:
         )
 
     def _llvm_param_type(
-        self: LLVMTypeCodegenContext,
+        self: LLVMTypeCodegenHost,
         hir_type: HirType | None,
     ) -> object:
         if isinstance(hir_type, HirFuncType):
             raise TypeError(
                 "callable parameter type requires an explicit named callable ABI helper; "
-                "use _llvm_clean_callable_type(...) or _llvm_legacy_callable_type(...)"
+                + "use _llvm_clean_callable_type(...) or _llvm_legacy_callable_type(...)"
             )
         llvm_type = self._llvm_type(hir_type)
         if self._is_void_type(llvm_type):
@@ -159,7 +163,7 @@ class LLVMTypeCodegenMirValueTypesMixin:
         return llvm_type
 
     def _exception_state_zero_value(
-        self: LLVMTypeCodegenContext,
+        self: LLVMTypeCodegenHost,
         field_type: HirType | None,
     ) -> object:
         return self._zero_constant_for_type(field_type)

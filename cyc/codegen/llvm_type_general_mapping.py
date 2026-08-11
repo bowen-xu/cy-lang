@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import cast, override
 
 from cyc.codegen.llvm_type_contracts import (
     LLVMArrayTypeLike,
     LLVMIntegerTypeLike,
     LLVMLiteralStructTypeLike,
-    LLVMTypeCodegenContext,
     array_iterator_layout,
     concrete_array_size,
     tuple_iterator_layout,
 )
+from cyc.codegen.llvm_type_host import LLVMTypeCodegenHost
 from cyc.hir.nodes import (
     HirArrayType,
     HirConstType,
@@ -26,8 +26,10 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirTypeObjectType,
+    HirUnionType,
     HirUnresolvedType,
     HirUrefType,
+    HirVariantType,
     HirVrefType,
     PrimitiveKind,
 )
@@ -42,11 +44,12 @@ from cyc.mir.exception_abi import (
 __all__: list[str] = ["LLVMTypeCodegenGeneralTypeMappingMixin"]
 
 
-class LLVMTypeCodegenGeneralTypeMappingMixin:
+class LLVMTypeCodegenGeneralTypeMappingMixin(LLVMTypeCodegenHost):
     """维护 HIR 类型到 LLVM provider 类型的 ABI 映射。"""
 
+    @override
     def _llvm_type(
-        self: LLVMTypeCodegenContext,
+        self: LLVMTypeCodegenHost,
         hir_type: HirType | None,
     ) -> object:
         """按照 Cy ABI 将 HIR 类型映射为当前 provider 的 LLVM 类型。"""
@@ -98,12 +101,13 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
         if isinstance(hir_type, HirFuncType):
             raise TypeError(
                 "callable type requires explicit callable ABI; "
-                "use _llvm_clean_callable_type(...) or _llvm_legacy_callable_type(...)"
+                + "use _llvm_clean_callable_type(...) or _llvm_legacy_callable_type(...)"
             )
         if isinstance(hir_type, HirTupleType):
             return self._llvm_tuple_type_for_abi(hir_type)
         if is_variant_family_type(hir_type):
-            return self._llvm_variant_type(hir_type)
+            variant_type = cast(HirVariantType | HirUnionType, hir_type)
+            return self._llvm_variant_type(variant_type)
         if isinstance(hir_type, HirArrayType):
             return self._array_type(
                 self._llvm_type(hir_type.inner),
@@ -219,7 +223,8 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
             return self._class_types[hir_type.name]
         return self._int64
 
-    def _abi_sizeof(self: LLVMTypeCodegenContext, typ: object) -> int:
+    @override
+    def _abi_sizeof(self: LLVMTypeCodegenHost, typ: object) -> int:
         """计算当前 Cy ABI 下 LLVM type 的存储字节数。"""
 
         if self._is_int_type(typ):

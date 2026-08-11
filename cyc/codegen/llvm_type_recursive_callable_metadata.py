@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.codegen.llvm_type_host import LLVMTypeCodegenHost
 from cyc.hir.nodes import (
     HirDictType,
     HirFuncType,
@@ -13,7 +14,7 @@ from cyc.hir.nodes import (
 __all__: list[str] = ["LLVMTypeCodegenRecursiveCallableMetadataMixin"]
 
 
-class LLVMTypeCodegenRecursiveCallableMetadataMixin:
+class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
     """推导 legacy metadata 字段仍需表达的 nested callable 位置。"""
 
     def _dict_value_callable_abi_for_clean_signature(
