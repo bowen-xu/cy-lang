@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.exceptions import (
     DEFAULT_EH_PERSONALITY,
     HirPrimitiveType,
@@ -152,8 +153,8 @@ class _ExceptionLoweringRaiseConstruction05:
             ))
             self._emit_destructor_for_address(field_addr, field_type)
 
-    def _constructor_cleanup_context(self) -> dict | None:
-        stack = getattr(self, "_constructor_cleanup_context_stack", None)
+    def _constructor_cleanup_context(self) -> ConstructorCleanupContext | None:
+        stack = self._constructor_cleanup_context_stack
         if not stack:
             return None
         return stack[-1]

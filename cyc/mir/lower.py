@@ -56,6 +56,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar,
 from cyc.mir.array_membership import ArrayMembershipLoweringMixin
 from cyc.mir.assignments import AssignmentLoweringMixin
 from cyc.mir.class_assign import ClassAssignLoweringMixin
+from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expressions import ExpressionLoweringMixin
 from cyc.mir.variables import VariableLoweringMixin
@@ -160,7 +161,7 @@ class MirLowerer(
         self._match_narrowing_stack: list[dict[str, MirVar]] = []
         self._finally_stack: list[dict] = []
         self._constructor_initialized_fields_stack: list[set[str]] = []
-        self._constructor_cleanup_context_stack: list[dict] = []
+        self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
         self._exception_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}

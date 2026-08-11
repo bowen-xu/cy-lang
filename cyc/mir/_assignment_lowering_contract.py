@@ -1,0 +1,423 @@
+"""Assignment lowering fragments 共享的类型契约与 MIR payload 模型。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import (
+    TYPE_CHECKING,
+    Literal,
+    TypedDict,
+    cast,
+    overload,
+)
+
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssign,
+    HirAttr,
+    HirCall,
+    HirClass,
+    HirExpression,
+    HirFunction,
+    HirNameRef,
+    HirSubscript,
+    HirTupleType,
+    HirType,
+    HirUnionType,
+    HirVarDecl,
+    HirVariantType,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.constructor_cleanup_state import (
+    ConstructorCleanupContext as _ConstructorCleanupContext,
+)
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
+
+__all__: list[str] = [
+    "ArrayCleanupMetadata",
+    "AssignmentLoweringContext",
+    "CallableFreeMetadata",
+    "ContainerFreePayload",
+    "DictSetPayload",
+    "TupleDestroyMetadata",
+    "callable_storage_abi",
+    "resolved_sequence_setitem",
+]
+
+
+class TupleDestroyMetadata(TypedDict):
+    """描述 tuple 覆盖赋值前的递归析构 metadata。"""
+
+    tuple_type: HirTupleType
+    callable_storage_abi: CallableStorageAbi | None
+    tuple_elem_callable_abis: tuple[str | None, ...] | None
+    tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None
+    tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    )
+    tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None
+
+
+class ArrayCleanupMetadata(TypedDict):
+    """描述 array 覆盖赋值前的元素清理范围。"""
+
+    array_type: HirArrayType
+    callable_storage_abi: CallableStorageAbi | None
+    constructed_count: int
+    owns_storage: bool
+
+
+class CallableFreeMetadata(TypedDict):
+    """描述 callable value 释放时的静态 HIR 类型。"""
+
+    type: HirType
+
+
+@dataclass(frozen=True, slots=True)
+class DictSetPayload:
+    """封装 dict assignment 的固定字段与 callable metadata 扩展。"""
+
+    key_type: HirType
+    value_type: HirType
+    key: MirVar
+    value: MirVar
+    callable_storage_abi: CallableStorageAbi | None
+    callable_metadata: dict[str, object]
+
+    def as_metadata(self) -> dict[str, object]:
+        """返回 MIR DICT_SET 消费的稳定 metadata 字典。"""
+
+        return {
+            "key_type": self.key_type,
+            "value_type": self.value_type,
+            "key": self.key,
+            "value": self.value,
+            **self.callable_metadata,
+            "callable_storage_abi": self.callable_storage_abi,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ContainerFreePayload:
+    """封装 container free 的固定种类、类型与 callable metadata。"""
+
+    kind: Literal["list", "dict", "set"]
+    container_type: HirType
+    callable_metadata: dict[str, object]
+
+    def as_metadata(self) -> dict[str, object]:
+        """返回 MIR CONTAINER_FREE 消费的稳定 metadata 字典。"""
+
+        return {
+            "kind": self.kind,
+            "type": self.container_type,
+            **self.callable_metadata,
+        }
+
+
+def callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
+    """把 MIR 兼容字段收窄为递归 callable storage ABI。
+
+    Args:
+        variable: 携带存储 ABI metadata 的 MIR 变量。
+
+    Returns:
+        经过运行时收窄的 ABI metadata；无 metadata 时返回 ``None``。
+
+    Raises:
+        TypeError: 兼容字段不是约定的 metadata 类型。
+    """
+
+    value = cast(object, variable.callable_storage_abi)
+    if value is None or isinstance(value, CallableStorageAbi):
+        return value
+    raise TypeError("MIR variable has invalid callable storage ABI metadata")
+
+
+def resolved_sequence_setitem(target: HirSubscript) -> HirFunction | None:
+    """把 HIR subscript 的兼容字段收窄为已解析 setitem 函数。
+
+    Args:
+        target: 已经语义分析的下标赋值目标。
+
+    Returns:
+        HIR 阶段解析出的 ``__setitem__`` 函数；不适用时返回 ``None``。
+    """
+
+    resolved = cast(object, target.resolved_setitem)
+    return resolved if isinstance(resolved, HirFunction) else None
+
+
+if TYPE_CHECKING:
+
+    class AssignmentLoweringContext:
+        """声明 assignment fragments 从宿主 lowerer 消费的强类型能力。"""
+
+        _current_func: MirFunction = cast(MirFunction, object())
+        _current_block: MirBasicBlock = cast(MirBasicBlock, object())
+        _var_map: dict[str, MirVar] = cast(dict[str, MirVar], object())
+        _match_narrowing_stack: list[dict[str, MirVar | None]] = cast(
+            list[dict[str, MirVar | None]],
+            object(),
+        )
+        _constructor_initialized_fields_stack: list[set[str]] = cast(
+            list[set[str]],
+            object(),
+        )
+        _constructor_cleanup_context_stack: list[_ConstructorCleanupContext] = cast(
+            list[_ConstructorCleanupContext],
+            object(),
+        )
+
+        @overload
+        def _canonical_type(self, _typ: None) -> None: ...
+
+        @overload
+        def _canonical_type(self, _typ: HirType) -> HirType: ...
+
+        def _canonical_type(self, _typ: HirType | None) -> HirType | None: ...
+
+        def _lower_expr(
+            self,
+            _expr: HirExpression,
+        ) -> tuple[MirVar, HirType | None]: ...
+
+        def _lower_expr_with_callable_abi_context(
+            self,
+            _expr: HirExpression,
+            *,
+            expected_type: HirType | None,
+            allow_clean_callable: bool,
+        ) -> tuple[MirVar, HirType | None]: ...
+
+        def _expr_storage_type_hint(self, _expr: HirExpression) -> HirType | None: ...
+
+        def _type_can_use_clean_callable_storage_context(
+            self,
+            _typ: HirType | None,
+        ) -> bool: ...
+
+        def _emit_class_assign(
+            self,
+            _owner: HirAssign,
+            _target: MirVar,
+        ) -> bool: ...
+
+        def _reject_clean_callable_to_legacy_slot_if_needed(
+            self,
+            _target: MirVar,
+            _value: MirVar,
+            _value_expr: HirExpression,
+            *,
+            force_legacy_slot: bool,
+        ) -> MirVar: ...
+
+        def _has_registered_cleanup_owner(self, _name: str) -> bool: ...
+
+        def _emit_registered_cleanup_before_store(
+            self,
+            _name: str,
+        ) -> MirVar | None: ...
+
+        def _mark_cleanup_owner_reinitialized(self, _name: str) -> None: ...
+
+        def _store_class_cleanup_initialized_flag(
+            self,
+            _flag: MirVar | None,
+            _value: bool,
+        ) -> None: ...
+
+        def _emit_class_fields_cleanup_for_addr(
+            self,
+            _address: MirVar,
+            _class_name: str,
+            _field_names: list[str],
+        ) -> None: ...
+
+        def _project_dict_value_callable_metadata(
+            self,
+            _dict_var: MirVar | None,
+            _dict_callable_storage_abi: CallableStorageAbi | None = None,
+        ) -> dict[str, object]: ...
+
+        def _lower_subscript_addr(self, _target: HirSubscript) -> MirVar | None: ...
+
+        def _lower_slice_assign(self, _target: HirSubscript, _value: MirVar) -> bool: ...
+
+        def _assignment_target_addr(
+            self,
+            _target: HirExpression,
+        ) -> MirVar | None: ...
+
+        def _store_to_existing_target(
+            self,
+            _target: HirExpression,
+            _value: MirVar,
+            *,
+            cleanup_existing: bool = True,
+        ) -> None: ...
+
+        def _store_to_addr(
+            self,
+            _address: MirVar,
+            _value: MirVar,
+            _target_type: HirType,
+            *,
+            cleanup_existing: bool = True,
+        ) -> None: ...
+
+        def _assign_target_alloc(self, _target: HirNameRef) -> MirVar | None: ...
+
+        def _sync_assignment_callable_storage_metadata(
+            self,
+            _target: MirVar,
+            _value: MirVar,
+        ) -> None: ...
+
+        def _is_slice_assignment_target(self, _target: HirSubscript) -> bool: ...
+
+        def _emit_sequence_protocol_setitem(
+            self,
+            _target: HirSubscript,
+            _value: MirVar,
+        ) -> None: ...
+
+        def _invalidate_match_narrowing_for_name_assignment(
+            self,
+            _target: HirNameRef,
+            _address: MirVar,
+        ) -> None: ...
+
+        def _invalidate_match_narrowing_for_assignment_target(
+            self,
+            _target: HirExpression,
+            _address: MirVar,
+        ) -> None: ...
+
+        def _lower_tuple_destructure(
+            self,
+            _statement: HirAssign,
+            _value: MirVar,
+            _value_type: HirType | None,
+        ) -> None: ...
+
+        def _lower_ref_ptr_arith(
+            self,
+            _statement: HirAssign,
+            _target: MirVar,
+            _value: MirVar,
+        ) -> None: ...
+
+        def _emit_constructor_assignment_to_target(
+            self,
+            _statement: HirAssign,
+            *,
+            is_constructor_field_initializer: bool,
+        ) -> bool: ...
+
+        def _emit_constructor_self_field_overwrite_cleanup_if_needed(
+            self,
+            _statement: HirAssign,
+        ) -> None: ...
+
+        def _mark_constructor_self_field_runtime_initialized(
+            self,
+            _statement: HirAssign,
+        ) -> None: ...
+
+        def _is_constructor_self_field_assign(
+            self,
+            _statement: HirAssign,
+        ) -> bool: ...
+
+        def _emit_destructor_for_address(
+            self,
+            _address: MirVar,
+            _target_type: HirType,
+        ) -> None: ...
+
+        def _class_name_from_type(self, _typ: HirType | None) -> str | None: ...
+
+        def _class_field_type_for_attr(self, _target: HirAttr) -> HirType | None: ...
+
+        def _constructor_class_for_call(self, _call: HirCall) -> HirClass | None: ...
+
+        def _resolved_constructor_for_call(
+            self,
+            _call: HirCall,
+        ) -> HirFunction | None: ...
+
+        def _lower_constructor_arg_exprs(
+            self,
+            _constructor: HirFunction | None,
+            _call: HirCall,
+        ) -> list[MirVar]: ...
+
+        def _guard_class_cleanup_for_name(self, _name: str) -> MirVar | None: ...
+
+        def _emit_constructor_call(
+            self,
+            *,
+            class_name: str,
+            self_var: MirVar,
+            ctor: HirFunction | None,
+            args: list[MirVar],
+            unwind_label: str | None = None,
+        ) -> None: ...
+
+        def _lower_lvalue_addr(
+            self,
+            _target: HirExpression,
+            *,
+            use_narrowing: bool = True,
+        ) -> MirVar: ...
+
+        def _copy_callable_storage_abi(
+            self,
+            _target: MirVar,
+            _source: MirVar | None,
+        ) -> None: ...
+
+        def _module_global_for_decl(self, _declaration: HirVarDecl) -> MirVar | None: ...
+
+        def _emit_sequence_protocol_method_call(
+            self,
+            _object_var: MirVar,
+            _method: HirFunction,
+            _arguments: list[MirVar],
+            _result: MirVar,
+        ) -> None: ...
+
+        def _variant_needs_cleanup(self, _typ: HirType) -> bool: ...
+
+        def _tuple_needs_cleanup(self, _typ: HirType) -> bool: ...
+
+        def _emit_variant_destructor_for_addr(
+            self,
+            _address: MirVar,
+            _variant_type: HirVariantType | HirUnionType,
+        ) -> None: ...
+
+        def _callable_storage_abi_for_clean_signature(
+            self,
+            _typ: HirType | None,
+        ) -> CallableStorageAbi | None: ...
+
+        def _array_static_size_value(self, _array_type: HirArrayType) -> int: ...
+
+        def _container_free_callable_metadata(
+            self,
+            _container: MirVar,
+            _kind: str,
+        ) -> dict[str, object]: ...
+
+        def _emit_class_destructor_for_addr(
+            self,
+            _address: MirVar,
+            _class_name: str,
+        ) -> None: ...
+
+else:
+
+    class AssignmentLoweringContext:
+        """提供不影响 lowerer MRO 的运行时空基类。"""

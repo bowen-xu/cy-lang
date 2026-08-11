@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.mir.functions import (
     HirCall,
     HirClass,
@@ -95,7 +96,7 @@ class _FunctionLoweringDynamicAbiAnalysis03:
         initializer = getattr(decl, "initializer", None)
         if initializer is None:
             return True
-        assign_func = getattr(decl, "_assign_func", None)
+        assign_func = resolved_class_assign_function(decl)
         if isinstance(assign_func, HirFunction):
             if self._static_function_uses_unbridgeable_explicit_exception_abi(assign_func):
                 return False

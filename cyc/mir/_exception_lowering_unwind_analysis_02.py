@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.mir.exceptions import (
     HirAssign,
     HirAttr,
@@ -47,7 +48,7 @@ class _ExceptionLoweringUnwindAnalysis02:
     def _metadata_stmt_target_functions(self, stmt) -> list[HirFunction]:
         targets: list[HirFunction] = []
         if isinstance(stmt, HirAssign):
-            assign_func = getattr(stmt, "_assign_func", None)
+            assign_func = resolved_class_assign_function(stmt)
             if isinstance(assign_func, HirFunction):
                 targets.append(assign_func)
             for target in self._assignment_targets_with_resolved_setitem(

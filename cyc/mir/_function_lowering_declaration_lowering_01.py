@@ -6,6 +6,7 @@ __all__: list[str] = []
 
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.symbol_identity import FunctionCapability
+from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.functions import (
     DEFAULT_EH_PERSONALITY,
     ExceptionLoweringMode,
@@ -234,12 +235,13 @@ class _FunctionLoweringDeclarationLowering01:
                 lhs=MirOperand(kind="const", value=False, type=bool_type),
                 rhs=MirOperand(kind="var", value=flag),
             ))
-        self._constructor_cleanup_context_stack.append({
-            "class_name": class_name,
-            "self_var": self_var,
-            "field_flags": field_flags,
-            "initialized_fields": set(),
-        })
+        context = ConstructorCleanupContext(
+            class_name=class_name,
+            self_var=self_var,
+            field_flags=field_flags,
+            initialized_fields=set(),
+        )
+        self._constructor_cleanup_context_stack.append(context)
 
     def _lower_function(self, func: HirFunction) -> MirFunction:
         prev_grounding = self._grounding

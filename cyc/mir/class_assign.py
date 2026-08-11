@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+from cyc.hir.class_assignment import (
+    ClassAssignmentOwner,
+    resolved_class_assign_function,
+)
 from cyc.hir.nodes import HirFunction, HirVarDecl
 from cyc.mir.ir import MirOperand, MirVar
+
+__all__: list[str] = ["ClassAssignLoweringMixin"]
 
 
 class ClassAssignLoweringMixin:
@@ -12,28 +18,37 @@ class ClassAssignLoweringMixin:
     def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:
         if (
             self._uses_zero_cost_exceptions()
-            and getattr(decl, "is_global", False)
-            and getattr(self, "_global_init_stack", None)
-            and isinstance(getattr(decl, "_assign_func", None), HirFunction)
+            and decl.is_global
+            and self._global_init_stack
+            and resolved_class_assign_function(decl) is not None
         ):
             with self._module_global_cleanup_eh_region("module_global_assign_cleanup"):
                 return self._emit_class_assign(decl, target)
         return self._emit_class_assign(decl, target)
 
-    def _emit_class_assign(self, owner, target: MirVar) -> bool:
-        assign_func = getattr(owner, "_assign_func", None)
-        if not isinstance(assign_func, HirFunction):
+    def _emit_class_assign(
+        self,
+        owner: ClassAssignmentOwner,
+        target: MirVar,
+    ) -> bool:
+        assign_func = resolved_class_assign_function(owner)
+        if assign_func is None:
             return False
 
-        args = [target]
-        for arg in getattr(owner, "_assign_args", []):
+        args: list[MirVar] = [target]
+        for arg in owner.class_assign_arguments:
             args.append(self._lower_expr(arg)[0])
 
         return self._emit_class_assign_call(assign_func, args)
 
-    def _emit_class_assign_from_vars(self, owner, target: MirVar, sources: list[MirVar]) -> bool:
-        assign_func = getattr(owner, "_assign_func", None)
-        if not isinstance(assign_func, HirFunction):
+    def _emit_class_assign_from_vars(
+        self,
+        owner: ClassAssignmentOwner,
+        target: MirVar,
+        sources: list[MirVar],
+    ) -> bool:
+        assign_func = resolved_class_assign_function(owner)
+        if assign_func is None:
             return False
         return self._emit_class_assign_call(assign_func, [target, *sources])
 

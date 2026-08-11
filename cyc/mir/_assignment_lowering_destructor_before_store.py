@@ -1,129 +1,181 @@
-"""Assignment lowering 的 destructor_before_store 职责分片。"""
+"""Assignment lowering 的覆盖写入前析构职责分片。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import Literal, override
 
-from cyc.mir.assignments import (
+from cyc.hir.nodes import (
     HirArrayType,
     HirDictType,
     HirFuncType,
     HirListType,
     HirSetType,
-    MirInstr,
-    MirOperand,
-    MirVar,
-    Opcode,
+    HirTupleType,
+    HirType,
+    HirUnionType,
+    HirVariantType,
 )
+from cyc.mir._assignment_lowering_contract import (
+    ArrayCleanupMetadata,
+    AssignmentLoweringContext,
+    CallableFreeMetadata,
+    ContainerFreePayload,
+    TupleDestroyMetadata,
+    callable_storage_abi,
+)
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["AssignmentDestructorBeforeStoreLoweringMixin"]
 
 
-class _AssignmentLoweringDestructorBeforeStore:
-    """封装 assignment lowering 的 destructor_before_store 阶段。"""
+class AssignmentDestructorBeforeStoreLoweringMixin(AssignmentLoweringContext):
+    """按目标 HIR 类型生成覆盖写入前的递归析构。"""
 
-    def _emit_destructor_for_address(self, addr: MirVar, typ) -> None:
-        if self._variant_needs_cleanup(typ):
-            self._emit_variant_destructor_for_addr(addr, self._canonical_type(typ))
+    @override
+    def _emit_destructor_for_address(self, addr: MirVar, typ: HirType) -> None:
+        canonical_type = self._canonical_type(typ)
+        if self._variant_needs_cleanup(canonical_type):
+            if not isinstance(canonical_type, (HirVariantType, HirUnionType)):
+                raise TypeError("variant cleanup requires resolved variant HIR type")
+            self._emit_variant_destructor_for_addr(addr, canonical_type)
             return
-        if self._tuple_needs_cleanup(typ):
-            self._current_block.instructions.append(MirInstr(
+        if self._tuple_needs_cleanup(canonical_type):
+            if not isinstance(canonical_type, HirTupleType):
+                raise TypeError("tuple cleanup requires resolved tuple HIR type")
+            self._emit_assignment_tuple_destructor(addr, canonical_type)
+            return
+        if isinstance(canonical_type, HirArrayType):
+            self._emit_assignment_array_destructor(addr, canonical_type)
+            return
+        if isinstance(canonical_type, HirListType):
+            self._emit_assignment_container_destructor(
+                addr,
+                typ,
+                canonical_type,
+                "list",
+            )
+            return
+        if isinstance(canonical_type, HirDictType):
+            self._emit_assignment_container_destructor(
+                addr,
+                typ,
+                canonical_type,
+                "dict",
+            )
+            return
+        if isinstance(canonical_type, HirSetType):
+            self._emit_assignment_container_destructor(
+                addr,
+                typ,
+                canonical_type,
+                "set",
+            )
+            return
+        if isinstance(canonical_type, HirFuncType):
+            self._emit_assignment_callable_destructor(addr, typ, canonical_type)
+            return
+
+        class_name = self._class_name_from_type(canonical_type)
+        if class_name is not None:
+            self._emit_class_destructor_for_addr(addr, class_name)
+
+    def _emit_assignment_tuple_destructor(
+        self,
+        addr: MirVar,
+        tuple_type: HirTupleType,
+    ) -> None:
+        metadata = TupleDestroyMetadata(
+            tuple_type=tuple_type,
+            callable_storage_abi=callable_storage_abi(addr),
+            tuple_elem_callable_abis=addr.tuple_elem_callable_abis,
+            tuple_elem_list_elem_callable_abis=addr.tuple_elem_list_elem_callable_abis,
+            tuple_elem_tuple_elem_callable_abis=(
+                addr.tuple_elem_tuple_elem_callable_abis
+            ),
+            tuple_elem_dict_value_callable_abis=(
+                addr.tuple_elem_dict_value_callable_abis
+            ),
+        )
+        self._current_block.instructions.append(
+            MirInstr(
                 opcode=Opcode.TUPLE_DESTROY,
                 lhs=MirOperand(kind="var", value=addr),
-                rhs=MirOperand(kind="const", value={
-                    "tuple_type": self._canonical_type(typ),
-                    "callable_storage_abi": getattr(addr, "callable_storage_abi", None),
-                    "tuple_elem_callable_abis": getattr(addr, "tuple_elem_callable_abis", None),
-                    "tuple_elem_list_elem_callable_abis": getattr(addr, "tuple_elem_list_elem_callable_abis", None),
-                    "tuple_elem_tuple_elem_callable_abis": getattr(addr, "tuple_elem_tuple_elem_callable_abis", None),
-                    "tuple_elem_dict_value_callable_abis": getattr(addr, "tuple_elem_dict_value_callable_abis", None),
-                }),
-            ))
-            return
-        if isinstance(self._canonical_type(typ), HirArrayType):
-            array_type = self._canonical_type(typ)
-            self._current_block.instructions.append(MirInstr(
+                rhs=MirOperand(kind="const", value=metadata),
+            )
+        )
+
+    def _emit_assignment_array_destructor(
+        self,
+        addr: MirVar,
+        array_type: HirArrayType,
+    ) -> None:
+        metadata = ArrayCleanupMetadata(
+            array_type=array_type,
+            callable_storage_abi=(
+                callable_storage_abi(addr)
+                or self._callable_storage_abi_for_clean_signature(array_type)
+            ),
+            constructed_count=self._array_static_size_value(array_type),
+            owns_storage=False,
+        )
+        self._current_block.instructions.append(
+            MirInstr(
                 opcode=Opcode.ARRAY_CTOR_CLEANUP,
                 lhs=MirOperand(kind="var", value=addr),
-                rhs=MirOperand(kind="const", value={
-                    "array_type": array_type,
-                    "callable_storage_abi": (
-                        getattr(addr, "callable_storage_abi", None)
-                        or self._callable_storage_abi_for_clean_signature(array_type)
-                    ),
-                    "constructed_count": self._array_static_size_value(array_type),
-                    "owns_storage": False,
-                }),
-            ))
-            return
-        if isinstance(self._canonical_type(typ), HirListType):
-            value_var = self._current_func.new_var("list_cleanup")
-            value_var.type = typ
-            self._current_block.instructions.append(MirInstr(
+                rhs=MirOperand(kind="const", value=metadata),
+            )
+        )
+
+    def _emit_assignment_container_destructor(
+        self,
+        addr: MirVar,
+        storage_type: HirType,
+        container_type: HirListType | HirDictType | HirSetType,
+        kind: Literal["list", "dict", "set"],
+    ) -> None:
+        value_var = self._current_func.new_var(f"{kind}_cleanup")
+        value_var.type = storage_type
+        self._current_block.instructions.append(
+            MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value_var,
                 lhs=MirOperand(kind="var", value=addr),
-            ))
-            self._current_block.instructions.append(MirInstr(
+            )
+        )
+        payload = ContainerFreePayload(
+            kind=kind,
+            container_type=container_type,
+            callable_metadata=self._container_free_callable_metadata(addr, kind),
+        )
+        self._current_block.instructions.append(
+            MirInstr(
                 opcode=Opcode.CONTAINER_FREE,
                 lhs=MirOperand(kind="var", value=value_var),
-                rhs=MirOperand(kind="const", value={
-                    "kind": "list",
-                    "type": self._canonical_type(typ),
-                    **self._container_free_callable_metadata(addr, "list"),
-                }),
-            ))
-            return
-        if isinstance(self._canonical_type(typ), HirDictType):
-            value_var = self._current_func.new_var("dict_cleanup")
-            value_var.type = typ
-            self._current_block.instructions.append(MirInstr(
+                rhs=MirOperand(kind="const", value=payload.as_metadata()),
+            )
+        )
+
+    def _emit_assignment_callable_destructor(
+        self,
+        addr: MirVar,
+        storage_type: HirType,
+        callable_type: HirFuncType,
+    ) -> None:
+        value_var = self._current_func.new_var("callable_cleanup")
+        value_var.type = storage_type
+        value_var.callable_abi = addr.callable_abi
+        self._current_block.instructions.append(
+            MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value_var,
                 lhs=MirOperand(kind="var", value=addr),
-            ))
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CONTAINER_FREE,
-                lhs=MirOperand(kind="var", value=value_var),
-                rhs=MirOperand(kind="const", value={
-                    "kind": "dict",
-                    "type": self._canonical_type(typ),
-                    **self._container_free_callable_metadata(addr, "dict"),
-                }),
-            ))
-            return
-        if isinstance(self._canonical_type(typ), HirSetType):
-            value_var = self._current_func.new_var("set_cleanup")
-            value_var.type = typ
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD,
-                dest=value_var,
-                lhs=MirOperand(kind="var", value=addr),
-            ))
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CONTAINER_FREE,
-                lhs=MirOperand(kind="var", value=value_var),
-                rhs=MirOperand(kind="const", value={
-                    "kind": "set",
-                    "type": self._canonical_type(typ),
-                    **self._container_free_callable_metadata(addr, "set"),
-                }),
-            ))
-            return
-        if isinstance(self._canonical_type(typ), HirFuncType):
-            value_var = self._current_func.new_var("callable_cleanup")
-            value_var.type = typ
-            value_var.callable_abi = getattr(addr, "callable_abi", None)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD,
-                dest=value_var,
-                lhs=MirOperand(kind="var", value=addr),
-            ))
-            self._current_block.instructions.append(MirInstr(
+            )
+        )
+        metadata = CallableFreeMetadata(type=callable_type)
+        self._current_block.instructions.append(
+            MirInstr(
                 opcode=Opcode.CALLABLE_FREE,
                 lhs=MirOperand(kind="var", value=value_var),
-                rhs=MirOperand(kind="const", value={"type": typ}),
-            ))
-            return
-        cls_name = self._class_name_from_type(typ)
-        if cls_name is None:
-            return
-        self._emit_class_destructor_for_addr(addr, cls_name)
+                rhs=MirOperand(kind="const", value=metadata),
+            )
+        )

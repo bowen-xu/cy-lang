@@ -44,6 +44,18 @@ class HirParam(HirNode):
     is_args: bool = False   # *args
     is_kwargs: bool = False # **kwargs
     declaration: HirVarDecl | None = field(default=None, repr=False)
+    class_assign_function: HirFunction | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    class_assign_arguments: list[HirExpression] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self) -> str:
         prefix = '*' if self.is_args else '**' if self.is_kwargs else ''

@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
+from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.mir.functions import (
     HirAssign,
     HirFunction,
@@ -109,7 +110,7 @@ class _FunctionLoweringZeroCostSupport07:
     def _assign_stmt_calls_unbridgeable_explicit_exception_abi_function(self, stmt) -> bool:
         if not isinstance(stmt, HirAssign):
             return False
-        assign_func = getattr(stmt, "_assign_func", None)
+        assign_func = resolved_class_assign_function(stmt)
         return self._static_function_uses_unbridgeable_explicit_exception_abi(assign_func)
 
     def _setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(self, stmt) -> bool:

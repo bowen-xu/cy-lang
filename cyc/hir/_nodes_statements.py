@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-
 from cyc.hir._nodes_expressions import (
     HirExpression,
 )
@@ -53,6 +52,18 @@ class HirVarDecl(HirStatement, HirExpression):
     is_global: bool = False
     is_redefinition: bool = False
     redefined_target: HirVarDecl | None = field(default=None, repr=False)
+    class_assign_function: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    class_assign_arguments: list[HirExpression] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"VarDecl({self.name})"
@@ -62,6 +73,18 @@ class HirAssign(HirStatement):
     """Assignment: target = expr (when target already defined)."""
     target: HirExpression
     value: HirExpression
+    class_assign_function: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    class_assign_arguments: list[HirExpression] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return "Assign"

@@ -189,7 +189,7 @@ class MirEHModelTests(unittest.TestCase):
             body=[],
         )
         assign_func.provenance.origin_module_name = "dep"
-        stmt._assign_func = assign_func
+        stmt.class_assign_function = assign_func
 
         self.assertTrue(lowerer._assign_stmt_calls_unbridgeable_explicit_exception_abi_function(stmt))
 
@@ -495,7 +495,7 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = MirLowerer()
         lowerer._classes = {"Box": HirClass(name="Box")}
         decl = HirVarDecl(name="box", initializer=HirNameRef(name="value"))
-        decl._assign_func = HirFunction(
+        decl.class_assign_function = HirFunction(
             name="main",
             params=[
                 HirParam(
@@ -1407,7 +1407,9 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = MirLowerer()
         current = HirFunction(name="current", params=[], body=[])
         stmt = HirAssign(target=HirNameRef(name="right"), value=HirNameRef(name="left"))
-        stmt._assign_func = self._zero_cost_throwing_helper("Box____assign__")
+        stmt.class_assign_function = self._zero_cost_throwing_helper(
+            "Box____assign__"
+        )
 
         self.assertTrue(
             lowerer._metadata_stmt_exception_effect_summary(
@@ -1811,7 +1813,7 @@ class MirEHModelTests(unittest.TestCase):
         legacy_ctor = HirFunction(name="Box__init__")
         current = HirFunction(name="caller")
         call = HirCall(callee=HirNameRef("construct"), args=[])
-        call._runtime_kwarg_sources = [HirNameRef("kwargs")]
+        call.runtime_kwarg_sources = [HirNameRef("kwargs")]
         call._interface_type_object_constructor_cases = [{"ctor": legacy_ctor}]
 
         class Lowerer(FunctionLoweringMixin):

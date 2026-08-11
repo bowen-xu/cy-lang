@@ -35,7 +35,11 @@ class ClassAssignInferenceMixin:
         if overloads is None:
             return
 
-        fake_call = HirCall(callee=HirNameRef(name="__assign__"), args=[decl.initializer], kwargs={})
+        fake_call = HirCall(
+            callee=HirNameRef(name="__assign__"),
+            args=[decl.initializer],
+            kwargs={},
+        )
         fake_call.args[0].resolved_type = decl.initializer.resolved_type
         assign_func = resolve_call_overload(
             overloads,
@@ -47,8 +51,8 @@ class ClassAssignInferenceMixin:
             error_type=self._type_error_cls,
         )
         self._complete_and_coerce_call_args(fake_call, assign_func, skip_self=True)
-        decl._assign_func = assign_func
-        decl._assign_args = fake_call.args
+        decl.class_assign_function = assign_func
+        decl.class_assign_arguments = fake_call.args
 
     def _resolve_class_assignment(self, stmt: HirAssign) -> None:
         if getattr(stmt.target, "resolved_setitem", None) is not None:
@@ -80,8 +84,8 @@ class ClassAssignInferenceMixin:
             error_type=self._type_error_cls,
         )
         self._complete_and_coerce_call_args(fake_call, assign_func, skip_self=True)
-        stmt._assign_func = assign_func
-        stmt._assign_args = fake_call.args
+        stmt.class_assign_function = assign_func
+        stmt.class_assign_arguments = fake_call.args
 
     def _assignment_target_type(self, target: HirExpression) -> HirType | None:
         if isinstance(target, HirNameRef):
@@ -108,7 +112,7 @@ class ClassAssignInferenceMixin:
             )
             if assign_func is None:
                 continue
-            param._assign_func = assign_func
+            param.class_assign_function = assign_func
 
     def _is_constructor_initializer(self, expr: HirExpression) -> bool:
         return (
