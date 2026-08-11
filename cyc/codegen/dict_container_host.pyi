@@ -1,0 +1,144 @@
+"""声明 dict container fragments 消费的静态宿主能力。"""
+
+from typing import ClassVar
+
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
+from cyc.codegen.container_runtime_host import ContainerRuntimeHost
+from cyc.codegen.dict_container_contracts import (
+    DictContainerMetadata,
+    DictValueTypeMetadata,
+)
+from cyc.hir.nodes import HirDictType, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["DictContainerHost"]
+
+type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
+
+class DictContainerHost(ContainerRuntimeHost):
+    """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle 能力。"""
+
+    _DICT_CONTAINER_OPS: ClassVar[set[Opcode]]
+    _int64: object
+
+    def _get_operand(self, operand: MirOperand) -> ContainerIRValueLike: ...
+    def _get_global(self, name: str) -> ContainerIRFunctionLike: ...
+    def _bind_mir_var(self, var: MirVar, value: object) -> None: ...
+    def _bind_dict_metadata_from_meta(
+        self,
+        var: MirVar,
+        metadata: DictContainerMetadata,
+    ) -> None: ...
+    def _bind_dict_value_metadata_from_meta(
+        self,
+        var: MirVar,
+        metadata: DictContainerMetadata,
+    ) -> None: ...
+    def _llvm_dict_value_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        ref_inner_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+    ) -> object: ...
+    def _dict_value_type_metadata(
+        self,
+        metadata: DictContainerMetadata,
+    ) -> DictValueTypeMetadata: ...
+    def _llvm_dict_value_type_from_meta(
+        self,
+        metadata: DictContainerMetadata,
+    ) -> object: ...
+    def _emit_dict_set(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        key: ContainerIRValueLike,
+        value: ContainerIRValueLike,
+        key_type: object,
+        value_type: object,
+    ) -> None: ...
+    def _emit_dict_set_with_key_ptr(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        key_pointer: ContainerIRValueLike,
+        value: ContainerIRValueLike,
+        value_type: object,
+    ) -> None: ...
+    def _emit_dict_container_instr(
+        self,
+        instr: MirInstr,
+        metadata: DictContainerMetadata,
+    ) -> bool: ...
+    def _retain_dict_for_value_boundary(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        dict_type: HirDictType,
+        source_var: MirVar | None = None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _emit_dict_copy_value(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        dict_type: HirDictType,
+        name: str,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _retain_value_for_container_boundary(
+        self,
+        value: ContainerIRValueLike,
+        hir_type: HirType,
+        source_var: MirVar | None = None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        list_elem_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_callable_abi: str | None = None,
+        dict_value_list_elem_callable_abi: str | None = None,
+        dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        dict_value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
+        | None = None,
+        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _emit_dict_value_dtor_if_present(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        key_pointer: ContainerIRValueLike,
+        value_type: HirType,
+        name: str,
+        *,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> None: ...

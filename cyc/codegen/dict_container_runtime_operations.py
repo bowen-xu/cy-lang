@@ -1,0 +1,47 @@
+"""封装 dict runtime set 调用所需的临时 storage。"""
+
+from __future__ import annotations
+
+from typing import override
+
+from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.codegen.dict_container_host import DictContainerHost
+
+__all__: list[str] = ["DictContainerRuntimeOperationsMixin"]
+
+
+class DictContainerRuntimeOperationsMixin(DictContainerHost):
+    """把 retained key/value 写入 dict runtime storage。"""
+
+    @override
+    def _emit_dict_set(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        key: ContainerIRValueLike,
+        value: ContainerIRValueLike,
+        key_type: object,
+        value_type: object,
+    ) -> None:
+        """为 key 建立临时地址并写入一个 dict entry。"""
+
+        key_pointer = self._emit_temp_ptr(key, key_type, "dict_set_key")
+        self._emit_dict_set_with_key_ptr(
+            dict_pointer,
+            key_pointer,
+            value,
+            value_type,
+        )
+
+    @override
+    def _emit_dict_set_with_key_ptr(
+        self,
+        dict_pointer: ContainerIRValueLike,
+        key_pointer: ContainerIRValueLike,
+        value: ContainerIRValueLike,
+        value_type: object,
+    ) -> None:
+        """复用现有 key 地址并写入一个 dict entry。"""
+
+        value_pointer = self._emit_temp_ptr(value, value_type, "dict_set_value")
+        function = self._get_global("cy_dict_set")
+        _ = self._call(function, [dict_pointer, key_pointer, value_pointer])

@@ -9,6 +9,7 @@ from cyc.codegen.container_dict import DictContainerCodegenMixin
 from cyc.codegen.container_list import ListContainerCodegenMixin
 from cyc.codegen.container_set import SetContainerCodegenMixin
 from cyc.codegen.container_utils import ContainerRuntimeUtilsMixin
+from cyc.codegen.dict_container_contracts import DictContainerMetadata
 from cyc.codegen.list_container_contracts import ListContainerMetadata
 from cyc.codegen.set_container_contracts import SetContainerMetadata
 from cyc.mir.ir import MirInstr, Opcode
@@ -51,7 +52,10 @@ class ContainerCodegenMixin(
                 instr,
                 cast(ListContainerMetadata, cast(object, meta)),
             )
-            or self._emit_dict_container_instr(instr, meta)
+            or self._emit_dict_container_instr(
+                instr,
+                cast(DictContainerMetadata, cast(object, meta)),
+            )
             or self._emit_set_container_instr(
                 instr,
                 cast(SetContainerMetadata, cast(object, meta)),
