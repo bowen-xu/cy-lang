@@ -88,9 +88,11 @@ PRODUCER_IR_MIGRATION_GROUP_ORDER: tuple[str, ...] = (
 )
 PRODUCER_IR_FACTORY_CLASS_NAMES: frozenset[str] = frozenset(
     {
+        "IRFactoryProviderMixin",
         "LLVMIRTypeFactoryMixin",
         "LLVMIRModuleFactoryMixin",
         "LLVMIRBuilderFactoryMixin",
+        "LLVMIRNumericBuilderFactoryMixin",
         "LLVMIRConstantFactoryMixin",
         "LLVMIREHFactoryMixin",
         "LLVMIRFactoryMixin",

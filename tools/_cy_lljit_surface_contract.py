@@ -4,23 +4,16 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import asdict
-import json
 from pathlib import Path
-import subprocess
-import sys
-from typing import Any, Iterable
 
 from tools._cy_lljit_audit_models import (
-    BackendMigrationHit,
-    CURRENT_ALLOWED_HITS,
     CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_IMPORTS,
     CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_SYMBOLS,
     CURRENT_ALLOWED_PRODUCER_IR_GROUPS,
     CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS,
     PRODUCER_IR_FACTORY_CLASS_NAMES,
-    PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES,
-    PRODUCER_IR_IMPORT_TIME_TARGETS,
     PRODUCER_IR_PROVIDER_PROTOCOL_CLASS_NAME,
     ProducerIRShimImport,
     ProducerIRSurfaceUse,
@@ -28,9 +21,9 @@ from tools._cy_lljit_audit_models import (
     SupportIRFileReferenceHit,
     SupportIRHotPathHit,
 )
-from tools._cy_lljit_audit_scanning import _call_name
 
-def support_ir_hot_path_summary_dict(hits: Iterable[SupportIRHotPathHit]) -> dict[str, Any]:
+
+def support_ir_hot_path_summary_dict(hits: Iterable[SupportIRHotPathHit]) -> dict[str, object]:
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     return {
@@ -40,7 +33,9 @@ def support_ir_hot_path_summary_dict(hits: Iterable[SupportIRHotPathHit]) -> dic
     }
 
 
-def support_ir_file_reference_summary_dict(hits: Iterable[SupportIRFileReferenceHit]) -> dict[str, Any]:
+def support_ir_file_reference_summary_dict(
+    hits: Iterable[SupportIRFileReferenceHit],
+) -> dict[str, object]:
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     return {
@@ -50,7 +45,7 @@ def support_ir_file_reference_summary_dict(hits: Iterable[SupportIRFileReference
     }
 
 
-def support_ir_cache_api_summary_dict(hits: Iterable[SupportIRCacheAPIHit]) -> dict[str, Any]:
+def support_ir_cache_api_summary_dict(hits: Iterable[SupportIRCacheAPIHit]) -> dict[str, object]:
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     by_name = Counter(hit.name for hit in hit_tuple)
@@ -215,11 +210,10 @@ def _module_string_mapping(root: Path, relative_path: str, assignment_name: str)
     except SyntaxError:
         return {}
     for node in tree.body:
-        if not isinstance(node, ast.Assign):
+        value = _named_assignment_value(node, assignment_name)
+        if value is None:
             continue
-        if not any(isinstance(target, ast.Name) and target.id == assignment_name for target in node.targets):
-            continue
-        dict_node = _mapping_proxy_dict_arg(node.value)
+        dict_node = _mapping_proxy_dict_arg(value)
         if dict_node is None:
             return {}
         values: dict[str, str] = {}
@@ -243,14 +237,13 @@ def _module_string_sequence(root: Path, relative_path: str, assignment_name: str
     except SyntaxError:
         return ()
     for node in tree.body:
-        if not isinstance(node, ast.Assign):
+        value = _named_assignment_value(node, assignment_name)
+        if value is None:
             continue
-        if not any(isinstance(target, ast.Name) and target.id == assignment_name for target in node.targets):
-            continue
-        if not isinstance(node.value, (ast.List, ast.Tuple)):
+        if not isinstance(value, (ast.List, ast.Tuple)):
             return ()
         values: list[str] = []
-        for element in node.value.elts:
+        for element in value.elts:
             if not isinstance(element, ast.Constant) or not isinstance(element.value, str):
                 return ()
             values.append(element.value)
@@ -258,16 +251,39 @@ def _module_string_sequence(root: Path, relative_path: str, assignment_name: str
     return ()
 
 
+def _named_assignment_value(node: ast.stmt, assignment_name: str) -> ast.expr | None:
+    if isinstance(node, ast.Assign):
+        if any(isinstance(target, ast.Name) and target.id == assignment_name for target in node.targets):
+            return node.value
+        return None
+    if (
+        isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == assignment_name
+    ):
+        return node.value
+    return None
+
+
 def _mapping_proxy_dict_arg(node: ast.AST) -> ast.Dict | None:
     if isinstance(node, ast.Dict):
         return node
     if isinstance(node, ast.Call):
-        if _call_name(node.func) not in {"MappingProxyType", "types.MappingProxyType"}:
+        if _qualified_name(node.func) not in {"MappingProxyType", "types.MappingProxyType"}:
             return None
         if len(node.args) != 1 or not isinstance(node.args[0], ast.Dict):
             return None
         return node.args[0]
     return None
+
+
+def _qualified_name(node: ast.AST) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        prefix = _qualified_name(node.value)
+        return f"{prefix}.{node.attr}" if prefix else node.attr
+    return ""
 
 
 def producer_ir_shim_migration_targets_allowed(exports: Iterable[str], targets: dict[str, str]) -> bool:
