@@ -1,23 +1,40 @@
-"""Container runtime utils 的 class_callbacks 职责分片。"""
+"""生成容器 class key 的 hash、equality 与 destructor 回调。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from collections.abc import Iterable
+from typing import override
 
-from cyc.codegen.container_utils import (
-    HirCrefType,
-    HirUnresolvedType,
-    lookup_method_overloads,
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+    resolve_class_callback_overload,
 )
+from cyc.codegen.container_runtime_host import ContainerRuntimeHost
 from cyc.hir.candidate_outcomes import CandidateMismatch
+from cyc.hir.nodes import HirCrefType, HirFunction, HirType, HirUnresolvedType
+from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.symbol_identity import function_abi_symbol_name, function_owner_symbol_name
 from cyc.hir.type_identity import semantic_types_equal
 
+__all__: list[str] = ["ContainerRuntimeClassCallbacksMixin"]
 
-class _ContainerRuntimeClassCallbacks:
-    """封装 container runtime 的 class_callbacks 协作能力。"""
 
-    def _emit_bytes_equal(self, left, right, length, name: str):
+class ContainerRuntimeClassCallbacksMixin(ContainerRuntimeHost):
+    """生成 class key 的 hash、equality 与 destructor callback。"""
+
+    _builder: object
+
+    @override
+    def _emit_bytes_equal(
+        self,
+        left: object,
+        right: object,
+        length: object,
+        name: str,
+    ) -> ContainerIRValueLike:
+        """按字节比较两个固定长度的 ABI storage 区域。"""
+
         func = self._current_function()
         start_block = self._current_block()
         loop_block = self._append_basic_block(func, f"{name}_eq_loop")
@@ -25,13 +42,13 @@ class _ContainerRuntimeClassCallbacks:
         mismatch_block = self._append_basic_block(func, f"{name}_eq_mismatch")
         equal_block = self._append_basic_block(func, f"{name}_eq_equal")
         done_block = self._append_basic_block(func, f"{name}_eq_done")
-        self._branch(loop_block)
+        _ = self._branch(loop_block)
 
         self._position_at_end(loop_block)
         idx = self._phi(self._int64, name=f"{name}_idx")
         idx.add_incoming(self._const_i64(0), start_block)
         done = self._icmp_signed(">=", idx, length, name=f"{name}_eq_done_cmp")
-        self._cbranch(done, equal_block, body_block)
+        _ = self._cbranch(done, equal_block, body_block)
 
         self._position_at_end(body_block)
         left_byte_ptr = self._gep(left, [idx], name=f"{name}_left_byte_ptr")
@@ -41,14 +58,14 @@ class _ContainerRuntimeClassCallbacks:
         same = self._icmp_unsigned("==", left_byte, right_byte, name=f"{name}_byte_eq")
         next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
         idx.add_incoming(next_idx, body_block)
-        self._cbranch(same, loop_block, mismatch_block)
+        _ = self._cbranch(same, loop_block, mismatch_block)
 
         self._position_at_end(mismatch_block)
-        self._branch(done_block)
+        _ = self._branch(done_block)
         mismatch_incoming = self._current_block()
 
         self._position_at_end(equal_block)
-        self._branch(done_block)
+        _ = self._branch(done_block)
         equal_incoming = self._current_block()
 
         self._position_at_end(done_block)
@@ -57,7 +74,10 @@ class _ContainerRuntimeClassCallbacks:
         result.add_incoming(self._const_i64(1), equal_incoming)
         return result
 
-    def _hash_wrapper_for_class(self, cls_name: str):
+    @override
+    def _hash_wrapper_for_class(self, cls_name: str) -> ContainerIRFunctionLike:
+        """返回调用 class ``__hash__`` 的 runtime callback wrapper。"""
+
         wrapper_name = f"__cy_hash_{cls_name}"
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
@@ -76,14 +96,19 @@ class _ContainerRuntimeClassCallbacks:
         self._builder = self._ir_builder_at(block)
         obj = self._function_args(wrapper)[0]
         obj.name = "obj"
-        typed_obj = self._bitcast(obj, self._function_arg_types(real_fn)[0], name="typed_obj")
+        typed_obj = self._bitcast(
+            obj, self._function_arg_types(real_fn)[0], name="typed_obj"
+        )
         args = self._hash_callback_args(real_fn, [typed_obj])
         result = self._call(real_fn, args)
-        self._ret(self._coerce_value_to_type(result, self._int64))
+        _ = self._ret(self._coerce_value_to_type(result, self._int64))
         self._builder = saved_builder
         return wrapper
 
-    def _eq_wrapper_for_class(self, cls_name: str):
+    @override
+    def _eq_wrapper_for_class(self, cls_name: str) -> ContainerIRFunctionLike:
+        """返回调用 class ``__eq__`` 的 runtime callback wrapper。"""
+
         wrapper_name = f"__cy_eq_{cls_name}"
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
@@ -104,15 +129,26 @@ class _ContainerRuntimeClassCallbacks:
         right = self._function_args(wrapper)[1]
         left.name = "left"
         right.name = "right"
-        typed_left = self._bitcast(left, self._function_arg_types(real_fn)[0], name="left_typed")
-        typed_right = self._bitcast(right, self._function_arg_types(real_fn)[1], name="right_typed")
+        typed_left = self._bitcast(
+            left, self._function_arg_types(real_fn)[0], name="left_typed"
+        )
+        typed_right = self._bitcast(
+            right, self._function_arg_types(real_fn)[1], name="right_typed"
+        )
         args = self._hash_callback_args(real_fn, [typed_left, typed_right])
         result = self._call(real_fn, args)
-        self._ret(self._coerce_value_to_type(result, self._int64))
+        _ = self._ret(self._coerce_value_to_type(result, self._int64))
         self._builder = saved_builder
         return wrapper
 
-    def _dtor_wrapper_for_class(self, cls_name: str, dtor):
+    @override
+    def _dtor_wrapper_for_class(
+        self,
+        cls_name: str,
+        dtor: ContainerIRFunctionLike,
+    ) -> ContainerIRFunctionLike:
+        """返回调用 class destructor 的 runtime callback wrapper。"""
+
         wrapper_name = f"__cy_dtor_{cls_name}"
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
@@ -129,54 +165,87 @@ class _ContainerRuntimeClassCallbacks:
         self._builder = self._ir_builder_at(block)
         obj = self._function_args(wrapper)[0]
         obj.name = "obj"
-        typed_obj = self._bitcast(obj, self._function_arg_types(dtor)[0], name="typed_obj")
-        self._call(dtor, [typed_obj])
-        self._ret_void()
+        typed_obj = self._bitcast(
+            obj, self._function_arg_types(dtor)[0], name="typed_obj"
+        )
+        _ = self._call(dtor, [typed_obj])
+        _ = self._ret_void()
         self._builder = saved_builder
         return wrapper
 
-    def _hash_callback_args(self, real_fn, value_args: list):
+    @override
+    def _hash_callback_args(
+        self,
+        real_fn: ContainerIRFunctionLike,
+        value_args: Iterable[ContainerIRValueLike],
+    ) -> list[ContainerIRValueLike]:
+        """验证 callback target 已使用无 hidden-state 的 zero-cost ABI。"""
+
         args = list(value_args)
         remaining = len(self._function_arg_types(real_fn)) - len(args)
         if remaining == 0:
             return args
         raise TypeError(
-            f"Hash callback target {real_fn.name} uses legacy explicit exception-state ABI; "
-            "hash/equality callbacks must be lowered with clean zero-cost ABI"
+            f"Hash callback target {real_fn.name} uses legacy explicit "
+            + "exception-state ABI; hash/equality callbacks must be lowered with "
+            + "clean zero-cost ABI"
         )
 
-    def _hash_method_for_class(self, cls_name: str):
+    @override
+    def _hash_method_for_class(self, cls_name: str) -> HirFunction:
+        """解析 class key 所需的 ``__hash__`` overload。"""
+
         cls = self._hir_class_map.get(cls_name)
         overloads = lookup_method_overloads(cls, "__hash__", self._hir_class_map)
         if overloads is None:
-            raise TypeError(f"Class {cls_name} cannot be used as a hash key without __hash__")
-        method = overloads.resolve([], {}, resolve_type=lambda t: t, check_assignable=self._codegen_types_equal, skip_self=True)
+            raise TypeError(
+                f"Class {cls_name} cannot be used as a hash key without __hash__"
+            )
+        method = resolve_class_callback_overload(
+            overloads,
+            [],
+            self._codegen_types_equal,
+        )
         if method is None:
-            raise TypeError(f"Class {cls_name} cannot be used as a hash key without __hash__(self)")
+            raise TypeError(
+                f"Class {cls_name} cannot be used as a hash key without __hash__(self)"
+            )
         return method
 
-    def _eq_method_for_class(self, cls_name: str):
+    @override
+    def _eq_method_for_class(self, cls_name: str) -> HirFunction:
+        """解析 class key 所需的 ``__eq__`` overload。"""
+
         cls = self._hir_class_map.get(cls_name)
         overloads = lookup_method_overloads(cls, "__eq__", self._hir_class_map)
         if overloads is None:
-            raise TypeError(f"Class {cls_name} cannot be used as a hash key without __eq__")
+            raise TypeError(
+                f"Class {cls_name} cannot be used as a hash key without __eq__"
+            )
         key_type = HirUnresolvedType(cls_name)
-        method = overloads.resolve(
+        method = resolve_class_callback_overload(
+            overloads,
             [HirCrefType(inner=key_type)],
-            {},
-            resolve_type=lambda t: t,
-            check_assignable=self._codegen_types_equal,
-            skip_self=True,
+            self._codegen_types_equal,
         )
         if method is None:
-            raise TypeError(f"Class {cls_name} cannot be used as a hash key without __eq__(self, other: cref[{cls_name}])")
+            raise TypeError(
+                f"Class {cls_name} cannot be used as a hash key without "
+                + f"__eq__(self, other: cref[{cls_name}])"
+            )
         return method
 
-    def _codegen_types_equal(self, declared, inferred) -> None:
+    @override
+    def _codegen_types_equal(self, declared: HirType, inferred: HirType) -> None:
+        """验证 callback overload 参数采用语义等价类型。"""
+
         if not semantic_types_equal(declared, inferred):
             raise CandidateMismatch(f"Cannot assign {inferred} to {declared}")
 
-    def _class_method_symbol(self, cls_name: str, method) -> str:
+    @override
+    def _class_method_symbol(self, cls_name: str, method: HirFunction) -> str:
+        """返回当前 module 可链接的 class method ABI symbol。"""
+
         origin_module = method.provenance.origin_module_name
         base_name = function_owner_symbol_name(
             method,
@@ -186,7 +255,7 @@ class _ContainerRuntimeClassCallbacks:
             method,
             fallback_owner_name=cls_name,
             origin_module=origin_module,
-            current_module=getattr(self, "_module_name", None),
+            current_module=self._module_name,
             externalize_imported=True,
         )
         if external_name != base_name:
@@ -197,17 +266,30 @@ class _ContainerRuntimeClassCallbacks:
             return external_name
         return base_name
 
+    @override
     def _class_destructor_symbol(self, cls_name: str) -> str | None:
-        cls = getattr(self, "_hir_class_map", {}).get(cls_name)
+        """返回 class destructor 的当前 module ABI symbol。"""
+
+        cls = self._hir_class_map.get(cls_name)
         if cls is None:
             legacy_name = f"{cls_name}____del__"
-            return legacy_name if self._func_cache.get(legacy_name) is not None else None
-        for member in getattr(cls, "members", ()):
-            if getattr(member, "name", None) == "__del__" or getattr(member, "source_name", None) == "__del__":
+            return (
+                legacy_name if self._func_cache.get(legacy_name) is not None else None
+            )
+        for member in cls.members:
+            if isinstance(member, HirFunction) and (
+                member.name == "__del__" or member.source_name == "__del__"
+            ):
                 return self._class_method_symbol(cls_name, member)
         return None
 
-    def _class_destructor_function(self, cls_name: str):
+    @override
+    def _class_destructor_function(
+        self,
+        cls_name: str,
+    ) -> ContainerIRFunctionLike | None:
+        """返回 class destructor function；无 destructor 时返回 ``None``。"""
+
         symbol = self._class_destructor_symbol(cls_name)
         if symbol is None:
             return None

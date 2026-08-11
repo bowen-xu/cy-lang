@@ -1,37 +1,52 @@
-"""Container runtime utils 的 variant_equality 职责分片。"""
+"""生成 variant-family 容器 key 的 equality callback。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.codegen.container_utils import (
-    CallableStorageAbi,
-    HirUnionType,
-    HirVariantType,
-    normalize_variant_family_type,
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
     variant_member_callable_storage_abi,
     variant_member_callable_storage_abis,
 )
+from cyc.codegen.container_runtime_host import ContainerRuntimeHost
+from cyc.hir.nodes import HirUnionType, HirVariantType
+from cyc.hir.type_normalization import normalize_variant_family_type
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+
+__all__: list[str] = ["ContainerRuntimeVariantEqualityMixin"]
 
 
-class _ContainerRuntimeVariantEquality:
-    """封装 container runtime 的 variant_equality 协作能力。"""
+class ContainerRuntimeVariantEqualityMixin(ContainerRuntimeHost):
+    """生成 variant-family 容器 key 的 equality callback。"""
 
+    _builder: object
+
+    @override
     def _eq_wrapper_for_variant(
         self,
         variant_type: HirVariantType | HirUnionType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-    ):
-        original_members = tuple(getattr(variant_type, "members", ()) or ())
+    ) -> ContainerIRFunctionLike:
+        """返回先比较 tag、再分派成员 equality 的 runtime callback。"""
+
+        original_members = tuple(variant_type.members)
         variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
-        member_callable_storage_abis = variant_member_callable_storage_abis(callable_storage_abi)
-        member_callable_storage_abis = self._normalize_variant_member_callable_storage_abis(
-            original_members,
-            member_callable_storage_abis,
+        member_callable_storage_abis = variant_member_callable_storage_abis(
+            callable_storage_abi
+        )
+        member_callable_storage_abis = (
+            self._normalize_variant_member_callable_storage_abis(
+                original_members,
+                member_callable_storage_abis,
+            )
         )
         abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)
-        wrapper_name = f"__cy_eq_variant{abi_suffix}_{self._hash_type_key(variant_type)}"
+        wrapper_name = (
+            f"__cy_eq_variant{abi_suffix}_{self._hash_type_key(variant_type)}"
+        )
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
             return existing
@@ -52,19 +67,27 @@ class _ContainerRuntimeVariantEquality:
             variant_type,
             member_callable_storage_abis=member_callable_storage_abis,
         )
-        left = self._bitcast(left_raw, self._ptr_to(llvm_variant_type), name="left_variant")
-        right = self._bitcast(right_raw, self._ptr_to(llvm_variant_type), name="right_variant")
+        left = self._bitcast(
+            left_raw, self._ptr_to(llvm_variant_type), name="left_variant"
+        )
+        right = self._bitcast(
+            right_raw, self._ptr_to(llvm_variant_type), name="right_variant"
+        )
         left_tag = self._load_variant_tag(left, "variant_eq_left_tag")
         right_tag = self._load_variant_tag(right, "variant_eq_right_tag")
-        same_tag = self._icmp_signed("==", left_tag, right_tag, name="variant_eq_same_tag")
+        same_tag = self._icmp_signed(
+            "==", left_tag, right_tag, name="variant_eq_same_tag"
+        )
         dispatch_block = self._append_basic_block(wrapper, "variant_eq_dispatch")
         false_block = self._append_basic_block(wrapper, "variant_eq_false")
         end_block = self._append_basic_block(wrapper, "variant_eq_done")
-        self._cbranch(same_tag, dispatch_block, false_block)
+        _ = self._cbranch(same_tag, dispatch_block, false_block)
 
         self._position_at_end(false_block)
-        self._branch(end_block)
-        incoming = [(self._const_i64(0), self._current_block())]
+        _ = self._branch(end_block)
+        incoming: list[tuple[ContainerIRValueLike, object]] = [
+            (self._const_i64(0), self._current_block())
+        ]
 
         current_block = dispatch_block
         for index, member_type in enumerate(variant_type.members):
@@ -75,11 +98,19 @@ class _ContainerRuntimeVariantEquality:
                 else None
             )
             self._position_at_end(current_block)
-            is_member = self._icmp_signed("==", left_tag, self._const_i64(index), name=f"variant_eq_is_{index}")
-            self._cbranch(is_member, case_block, next_block or case_block)
+            is_member = self._icmp_signed(
+                "==",
+                left_tag,
+                self._const_i64(index),
+                name=f"variant_eq_is_{index}",
+            )
+            _ = self._cbranch(is_member, case_block, next_block or case_block)
 
             self._position_at_end(case_block)
-            member_storage_abi = variant_member_callable_storage_abi(member_callable_storage_abis, index)
+            member_storage_abi = variant_member_callable_storage_abi(
+                member_callable_storage_abis,
+                index,
+            )
             left_member = self._variant_member_i8_ptr(
                 left,
                 member_type,
@@ -99,7 +130,7 @@ class _ContainerRuntimeVariantEquality:
                 f"variant_eq_{index}",
                 callable_storage_abi=member_storage_abi,
             )
-            self._branch(end_block)
+            _ = self._branch(end_block)
             incoming.append((member_eq, self._current_block()))
             if next_block is not None:
                 current_block = next_block
@@ -108,6 +139,6 @@ class _ContainerRuntimeVariantEquality:
         result = self._phi(self._int64, name="variant_eq")
         for value, source_block in incoming:
             result.add_incoming(value, source_block)
-        self._ret(result)
+        _ = self._ret(result)
         self._builder = saved_builder
         return wrapper
