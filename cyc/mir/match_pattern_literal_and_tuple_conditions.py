@@ -17,7 +17,8 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.mir._match_pattern_contract import (
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.match_pattern_contract import (
     MatchPatternLoweringContext,
     VariantTagMetadata,
     match_pattern_matches_arity,
@@ -26,7 +27,6 @@ from cyc.mir._match_pattern_contract import (
     required_pattern_type,
     typed_tuple_pattern_fixed_element_indexes,
 )
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
 
 class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
@@ -61,20 +61,24 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
 
         value = self._current_func.new_var("match_literal_value")
         value.type = value_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=value,
-            lhs=MirOperand(kind="var", value=value_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value,
+                lhs=MirOperand(kind="var", value=value_addr),
+            )
+        )
         literal_value, _ = self._lower_expr(literal_expr)
         result = self._current_func.new_var("match_literal")
         result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=result,
-            lhs=MirOperand(kind="var", value=value),
-            rhs=MirOperand(kind="var", value=literal_value),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=result,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(kind="var", value=literal_value),
+            )
+        )
         return result
 
     def _lower_variant_literal_pattern_condition(
@@ -84,20 +88,26 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         literal_expr: HirExpression,
         literal_type: HirType,
     ) -> MirVar:
-        member_indexes = self._literal_match_variant_member_indexes(variant_type, literal_type)
+        member_indexes = self._literal_match_variant_member_indexes(
+            variant_type, literal_type
+        )
         if not member_indexes:
             return self._const_bool_var(False, "match_literal_variant_no_member")
         if len(member_indexes) != 1:
-            raise TypeError("literal match on variant subject must match exactly one member type")
+            raise TypeError(
+                "literal match on variant subject must match exactly one member type"
+            )
         member_index = member_indexes[0]
         member_type = self._canonical_type(variant_type.members[member_index])
         value = self._current_func.new_var("match_literal_variant_subject")
         value.type = variant_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=value,
-            lhs=MirOperand(kind="var", value=value_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value,
+                lhs=MirOperand(kind="var", value=value_addr),
+            )
+        )
         tag_var = self._current_func.new_var("match_literal_variant_tag")
         tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         tag_metadata = VariantTagMetadata(variant_type=variant_type)
@@ -119,13 +129,17 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
 
         result_slot = self._current_func.new_var("match_literal_variant_result_addr")
         result_slot.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=result_slot)
+        )
         false_value = self._const_bool_var(False, "match_literal_variant_false")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=false_value),
-            rhs=MirOperand(kind="var", value=result_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=false_value),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
         compare_block = self._current_func.new_block("match_literal_variant_compare")
         done_block = self._current_func.new_block("match_literal_variant_done")
         self._current_block.terminator = MirInstr(
@@ -143,17 +157,21 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         literal_value, _ = self._lower_expr(literal_expr)
         literal_match = self._current_func.new_var("match_literal_variant_value")
         literal_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=literal_match,
-            lhs=MirOperand(kind="var", value=member_value),
-            rhs=MirOperand(kind="var", value=literal_value),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=literal_match),
-            rhs=MirOperand(kind="var", value=result_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=literal_match,
+                lhs=MirOperand(kind="var", value=member_value),
+                rhs=MirOperand(kind="var", value=literal_value),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=literal_match),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=done_block.label),
@@ -162,11 +180,13 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         self._current_block = done_block
         result = self._current_func.new_var("match_literal_variant_cond")
         result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=result,
-            lhs=MirOperand(kind="var", value=result_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=result,
+                lhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
         return result
 
     def _literal_match_variant_member_indexes(
@@ -176,7 +196,9 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
     ) -> list[int]:
         indexes: list[int] = []
         for index, member in enumerate(subject_type.members):
-            if self._type_matches(member, literal_type) or self._type_matches(literal_type, member):
+            if self._type_matches(member, literal_type) or self._type_matches(
+                literal_type, member
+            ):
                 indexes.append(index)
         return indexes
 
@@ -193,7 +215,9 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
             len(tuple_type.elements),
         ):
             return self._const_bool_var(False, "match_tuple_shape")
-        subject_addr = self._tuple_match_subject_addr(subject_slot, subject_type, tuple_type)
+        subject_addr = self._tuple_match_subject_addr(
+            subject_slot, subject_type, tuple_type
+        )
         condition = self._lower_tuple_pattern_condition(subject_addr, tuple_type, case)
         tag_condition = self._lower_tuple_match_variant_tag_condition(
             subject_slot,
@@ -201,7 +225,9 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
             tuple_type,
         )
         if tag_condition is not None:
-            condition = self._and_bool_vars(condition, tag_condition, "match_tuple_tag_cond")
+            condition = self._and_bool_vars(
+                condition, tag_condition, "match_tuple_tag_cond"
+            )
         return condition
 
     def _lower_tuple_pattern_condition(
@@ -223,7 +249,9 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
                 index,
                 element_case,
             )
-            condition = self._and_bool_vars(condition, elem_condition, "match_tuple_cond")
+            condition = self._and_bool_vars(
+                condition, elem_condition, "match_tuple_cond"
+            )
         return condition
 
     @override
@@ -246,10 +274,9 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
                 and match_pattern_matches_arity(case, len(member_type.elements))
             ]
             if match_pattern_rest_index(case) is not None and len(matches) > 1:
-                raise TypeError(
-                    "tuple rest match pattern on variant subject must match exactly "
-                    "one tuple member"
-                )
+                message = "tuple rest match pattern on variant subject"
+                message += " must match exactly one tuple member"
+                raise TypeError(message)
             if matches:
                 return matches[0]
         return None
@@ -268,11 +295,13 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
             return self._const_bool_var(False, "match_tuple_tag")
         subject_value = self._current_func.new_var("match_tuple_tag_subject")
         subject_value.type = subject_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=subject_value,
-            lhs=MirOperand(kind="var", value=subject_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=subject_value,
+                lhs=MirOperand(kind="var", value=subject_slot),
+            )
+        )
         tag_var = self._current_func.new_var("match_tuple_tag")
         tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         tag_metadata = VariantTagMetadata(variant_type=subject_type)
@@ -303,11 +332,13 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         if isinstance(subject_type, HirVariantType):
             subject_value = self._current_func.new_var("match_tuple_subject")
             subject_value.type = subject_type
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD,
-                dest=subject_value,
-                lhs=MirOperand(kind="var", value=subject_slot),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=subject_value,
+                    lhs=MirOperand(kind="var", value=subject_slot),
+                )
+            )
             tuple_value = self._lower_match_binding_value_for_subject_type(
                 subject_type,
                 subject_value,
@@ -315,12 +346,16 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
             )
             tuple_addr = self._current_func.new_var("match_tuple_addr")
             tuple_addr.type = tuple_type
-            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=tuple_addr))
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=tuple_value),
-                rhs=MirOperand(kind="var", value=tuple_addr),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(opcode=Opcode.ALLOCA, dest=tuple_addr)
+            )
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=tuple_value),
+                    rhs=MirOperand(kind="var", value=tuple_addr),
+                )
+            )
             return tuple_addr
         return subject_slot
 
@@ -334,7 +369,9 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
         if element_case.kind == "wildcard":
             return self._const_bool_var(True, "match_tuple_elem")
         if element_case.kind == "type":
-            elem_addr = self._tuple_elem_addr(tuple_addr, elem_type, index, "match_tuple_type_addr")
+            elem_addr = self._tuple_elem_addr(
+                tuple_addr, elem_type, index, "match_tuple_type_addr"
+            )
             return self._lower_type_subpattern_condition(
                 elem_addr,
                 elem_type,
@@ -347,7 +384,9 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
                 index,
                 "match_tuple_nested_addr",
             )
-            return self._lower_tuple_match_case_condition(elem_addr, elem_type, element_case)
+            return self._lower_tuple_match_case_condition(
+                elem_addr, elem_type, element_case
+            )
         if element_case.kind == "class":
             elem_addr = self._tuple_elem_addr(
                 tuple_addr,
@@ -355,7 +394,9 @@ class MatchPatternLiteralAndTupleConditionsMixin(MatchPatternLoweringContext):
                 index,
                 "match_tuple_class_addr",
             )
-            return self._lower_class_match_case_condition(elem_addr, elem_type, element_case)
+            return self._lower_class_match_case_condition(
+                elem_addr, elem_type, element_case
+            )
         if element_case.kind == "literal":
             elem_addr = self._tuple_elem_addr(
                 tuple_addr,

@@ -14,7 +14,8 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.mir._match_pattern_contract import (
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.match_pattern_contract import (
     MatchPatternLoweringContext,
     VariantTagMetadata,
     match_pattern_elements,
@@ -25,7 +26,6 @@ from cyc.mir._match_pattern_contract import (
     required_pattern_type,
     resolved_class_field_types,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
 class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
@@ -47,9 +47,13 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
                 required_pattern_type(subcase),
             )
         if subcase.kind == "tuple":
-            return self._lower_tuple_match_case_condition(value_addr, value_type, subcase)
+            return self._lower_tuple_match_case_condition(
+                value_addr, value_type, subcase
+            )
         if subcase.kind == "class":
-            return self._lower_class_match_case_condition(value_addr, value_type, subcase)
+            return self._lower_class_match_case_condition(
+                value_addr, value_type, subcase
+            )
         if subcase.kind == "literal":
             return self._lower_literal_pattern_condition(
                 value_addr,
@@ -74,11 +78,13 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
             return self._const_bool_var(False, "match_type_variant_no_member")
         value = self._current_func.new_var("match_type_variant_subject")
         value.type = value_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=value,
-            lhs=MirOperand(kind="var", value=value_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value,
+                lhs=MirOperand(kind="var", value=value_addr),
+            )
+        )
         tag_var = self._current_func.new_var("match_type_variant_tag")
         tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         tag_metadata = VariantTagMetadata(variant_type=value_type)
@@ -142,12 +148,14 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
         field_addr = self._current_func.new_var(prefix)
         field_addr.type = field_type
         field_addr.type_hint = self._class_name_from_type(field_type)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=field_addr,
-            lhs=MirOperand(kind="var", value=class_addr),
-            rhs=MirOperand(kind="const", value=field_idx),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=field_addr,
+                lhs=MirOperand(kind="var", value=class_addr),
+                rhs=MirOperand(kind="const", value=field_idx),
+            )
+        )
         return field_addr
 
     @override
@@ -157,14 +165,18 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
         elem_type: HirType,
         index: int,
     ) -> MirVar:
-        elem_addr = self._tuple_elem_addr(tuple_addr, elem_type, index, "match_tuple_elem_addr")
+        elem_addr = self._tuple_elem_addr(
+            tuple_addr, elem_type, index, "match_tuple_elem_addr"
+        )
         elem_value = self._current_func.new_var("match_tuple_elem")
         elem_value.type = elem_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=elem_value,
-            lhs=MirOperand(kind="var", value=elem_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=elem_value,
+                lhs=MirOperand(kind="var", value=elem_addr),
+            )
+        )
         return elem_value
 
     def _bind_tuple_match_case_values(
@@ -181,7 +193,9 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
             len(tuple_type.elements),
         ):
             return
-        tuple_addr = self._tuple_match_subject_addr(subject_slot, subject_type, tuple_type)
+        tuple_addr = self._tuple_match_subject_addr(
+            subject_slot, subject_type, tuple_type
+        )
         self._bind_tuple_pattern_values(tuple_addr, tuple_type, case)
 
     def _bind_class_match_case_values(
@@ -195,5 +209,7 @@ class MatchPatternSubpatternConditionsMixin(MatchPatternLoweringContext):
         class_type = self._class_match_case_type(subject_type, case)
         if class_type is None:
             return
-        class_addr = self._class_match_subject_addr(subject_slot, subject_type, class_type)
+        class_addr = self._class_match_subject_addr(
+            subject_slot, subject_type, class_type
+        )
         self._bind_class_pattern_values(class_addr, class_type, case)

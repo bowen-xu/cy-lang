@@ -14,7 +14,8 @@ from cyc.hir.nodes import (
     HirVariantType,
 )
 from cyc.hir.type_identity import semantic_types_equal
-from cyc.mir._match_pattern_contract import (
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.match_pattern_contract import (
     MatchPatternLoweringContext,
     VariantMemberMetadata,
     match_pattern_elements,
@@ -25,7 +26,6 @@ from cyc.mir._match_pattern_contract import (
     required_pattern_type,
     typed_tuple_pattern_fixed_element_indexes,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
 class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
@@ -53,7 +53,9 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
                     index,
                     "match_tuple_nested_bind_addr",
                 )
-                self._bind_tuple_subpattern_values(nested_addr, element_type, element_case)
+                self._bind_tuple_subpattern_values(
+                    nested_addr, element_type, element_case
+                )
                 continue
             if element_case.kind == "class":
                 nested_addr = self._tuple_elem_addr(
@@ -62,7 +64,9 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
                     index,
                     "match_tuple_class_bind_addr",
                 )
-                self._bind_match_subpattern_value(nested_addr, element_type, element_case)
+                self._bind_match_subpattern_value(
+                    nested_addr, element_type, element_case
+                )
                 continue
             if not element_case.bind_name:
                 continue
@@ -77,7 +81,9 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
                 index,
                 "match_tuple_bind_addr",
             )
-            self._bind_scalar_match_pattern_value(elem_addr, bind_type, element_case.bind_name)
+            self._bind_scalar_match_pattern_value(
+                elem_addr, bind_type, element_case.bind_name
+            )
 
     def _bind_tuple_rest_pattern_value(
         self,
@@ -96,21 +102,27 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
             raise TypeError("tuple rest pattern requires a derived rest tuple type")
         alloc = MirVar(name=f"%{rest_case.bind_name}_addr", type=rest_type)
         self._current_func.locals.append(alloc)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        )
         for offset, elem_type in enumerate(rest_type.elements):
             source_index = rest_index + offset
-            source_value = self._load_tuple_match_element(tuple_addr, elem_type, source_index)
+            source_value = self._load_tuple_match_element(
+                tuple_addr, elem_type, source_index
+            )
             dest_addr = self._tuple_elem_addr(
                 alloc,
                 elem_type,
                 offset,
                 "match_tuple_rest_elem_addr",
             )
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=source_value),
-                rhs=MirOperand(kind="var", value=dest_addr),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=source_value),
+                    rhs=MirOperand(kind="var", value=dest_addr),
+                )
+            )
         self._var_map[rest_case.bind_name] = alloc
 
     def _bind_tuple_pattern_value(
@@ -123,19 +135,25 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
             return
         alloc = MirVar(name=f"%{case.bind_name}_addr", type=tuple_type)
         self._current_func.locals.append(alloc)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        )
         tuple_value = self._current_func.new_var("match_tuple_pattern_bind")
         tuple_value.type = tuple_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=tuple_value,
-            lhs=MirOperand(kind="var", value=tuple_addr),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=tuple_value),
-            rhs=MirOperand(kind="var", value=alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=tuple_value,
+                lhs=MirOperand(kind="var", value=tuple_addr),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=tuple_value),
+                rhs=MirOperand(kind="var", value=alloc),
+            )
+        )
         self._var_map[case.bind_name] = alloc
 
     @override
@@ -178,7 +196,9 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
                 if subcase.kind in ("wildcard", "literal")
                 else required_pattern_type(subcase)
             )
-            self._bind_scalar_match_pattern_value(value_addr, bind_type, subcase.bind_name)
+            self._bind_scalar_match_pattern_value(
+                value_addr, bind_type, subcase.bind_name
+            )
 
     @override
     def _bind_tuple_subpattern_values(
@@ -238,19 +258,25 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
             return
         alloc = MirVar(name=f"%{bind_name}_addr", type=bind_type)
         self._current_func.locals.append(alloc)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        )
         value = self._current_func.new_var("match_bind_value")
         value.type = bind_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=value,
-            lhs=MirOperand(kind="var", value=value_addr),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=value),
-            rhs=MirOperand(kind="var", value=alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value,
+                lhs=MirOperand(kind="var", value=value_addr),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(kind="var", value=alloc),
+            )
+        )
         self._var_map[bind_name] = alloc
 
     def _bind_variant_scalar_match_pattern_value(
@@ -285,11 +311,13 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
             return
         variant_value = self._current_func.new_var("match_variant_bind_subject")
         variant_value.type = value_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=variant_value,
-            lhs=MirOperand(kind="var", value=value_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=variant_value,
+                lhs=MirOperand(kind="var", value=value_addr),
+            )
+        )
         bind_value = self._lower_match_binding_value_for_subject_type(
             value_type,
             variant_value,
@@ -297,10 +325,14 @@ class MatchPatternPatternBindingsMixin(MatchPatternLoweringContext):
         )
         alloc = MirVar(name=f"%{bind_name}_addr", type=bind_type)
         self._current_func.locals.append(alloc)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=bind_value),
-            rhs=MirOperand(kind="var", value=alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=bind_value),
+                rhs=MirOperand(kind="var", value=alloc),
+            )
+        )
         self._var_map[bind_name] = alloc

@@ -9,7 +9,6 @@ from typing import Final
 
 from tools._compiler_dependency_audit import audit_compiler_dependencies
 
-
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _MATCH_PATTERN_FACADE: Final[str] = "cyc.mir.match_pattern_lowering"
 _MATCH_PATTERN_FACADE_PATH: Final[Path] = (
@@ -21,6 +20,14 @@ _FRAGMENT_CONTRACTS: Final[frozenset[str]] = frozenset(
         "MatchPatternLiteralAndTupleConditionsMixin",
         "MatchPatternPatternBindingsMixin",
         "MatchPatternSubpatternConditionsMixin",
+    }
+)
+_FRAGMENT_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "cyc.mir.match_pattern_class_conditions",
+        "cyc.mir.match_pattern_literal_and_tuple_conditions",
+        "cyc.mir.match_pattern_pattern_bindings",
+        "cyc.mir.match_pattern_subpattern_conditions",
     }
 )
 
@@ -44,18 +51,16 @@ class MirMatchPatternDependencyTests(unittest.TestCase):
         )
 
         fragment_imports = tuple(
-            imported.name
+            (node.module, imported.name)
             for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom)
-            and node.module is not None
-            and node.module.startswith("_match_pattern_")
+            if isinstance(node, ast.ImportFrom) and node.module in _FRAGMENT_MODULES
             for imported in node.names
         )
 
-        self.assertEqual(_FRAGMENT_CONTRACTS, frozenset(fragment_imports))
-        self.assertFalse(
-            tuple(name for name in fragment_imports if name.startswith("_"))
-        )
+        self.assertEqual(_FRAGMENT_MODULES, {module for module, _ in fragment_imports})
+        imported_names = frozenset(name for _, name in fragment_imports)
+        self.assertEqual(_FRAGMENT_CONTRACTS, imported_names)
+        self.assertFalse(tuple(name for name in imported_names if name.startswith("_")))
 
 
 if __name__ == "__main__":

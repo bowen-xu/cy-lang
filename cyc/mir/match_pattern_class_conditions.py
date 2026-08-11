@@ -18,7 +18,8 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.mir._match_pattern_contract import (
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.match_pattern_contract import (
     ClassBaseAddressMetadata,
     MatchPatternLoweringContext,
     VariantMemberMetadata,
@@ -29,7 +30,6 @@ from cyc.mir._match_pattern_contract import (
     required_pattern_field_name,
     required_pattern_type,
 )
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
 
 class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
@@ -52,7 +52,9 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
                 class_type,
                 case,
             )
-        subject_addr = self._class_match_subject_addr(subject_slot, subject_type, class_type)
+        subject_addr = self._class_match_subject_addr(
+            subject_slot, subject_type, class_type
+        )
         condition = self._lower_class_pattern_condition(subject_addr, class_type, case)
         tag_condition = self._lower_class_match_variant_tag_condition(
             subject_slot,
@@ -60,7 +62,9 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
             class_type,
         )
         if tag_condition is not None:
-            condition = self._and_bool_vars(condition, tag_condition, "match_class_tag_cond")
+            condition = self._and_bool_vars(
+                condition, tag_condition, "match_class_tag_cond"
+            )
         return condition
 
     @override
@@ -93,8 +97,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
             matches = self._class_variant_member_indexes(subject_type, pattern_type)
             if len(matches) > 1:
                 raise TypeError(
-                    "class match pattern on variant subject must match exactly one "
-                    "class member"
+                    "class match pattern on variant subject must match exactly one class member"
                 )
             if matches:
                 return pattern_type
@@ -130,28 +133,34 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         class_type: HirUnresolvedType,
     ) -> MirVar:
         subject_type = self._canonical_type(subject_type)
-        if isinstance(subject_type, HirUnresolvedType) and self._class_pattern_type_matches(
+        if isinstance(
+            subject_type, HirUnresolvedType
+        ) and self._class_pattern_type_matches(
             subject_type,
             class_type,
         ):
             subject_slot.type = subject_type
             subject_slot.type_hint = subject_slot.type_hint or subject_type.name
-            return self._adjust_class_pattern_addr(subject_slot, subject_type, class_type)
+            return self._adjust_class_pattern_addr(
+                subject_slot, subject_type, class_type
+            )
         if isinstance(subject_type, (HirRefType, HirCrefType)):
             inner_type = self._canonical_type(subject_type.inner)
             if not self._class_pattern_type_matches(inner_type, class_type):
-                raise TypeError(
-                    f"class match pattern type {class_type} is not compatible with "
-                    f"{subject_type}"
+                message = (
+                    f"class match pattern type {class_type} is not compatible with"
                 )
+                raise TypeError(f"{message} {subject_type}")
             subject_addr = self._current_func.new_var("match_ref_class_subject")
             subject_addr.type = class_type
             subject_addr.type_hint = class_type.name
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD,
-                dest=subject_addr,
-                lhs=MirOperand(kind="var", value=subject_slot),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=subject_addr,
+                    lhs=MirOperand(kind="var", value=subject_slot),
+                )
+            )
             return self._adjust_class_pattern_addr(subject_addr, inner_type, class_type)
         if isinstance(subject_type, HirVrefType):
             inner_type = self._canonical_type(subject_type.inner)
@@ -159,17 +168,19 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
                 self._class_pattern_type_matches(inner_type, class_type)
                 or self._class_pattern_type_matches(class_type, inner_type)
             ):
-                raise TypeError(
-                    f"class match pattern type {class_type} is not compatible with "
-                    f"{subject_type}"
+                message = (
+                    f"class match pattern type {class_type} is not compatible with"
                 )
+                raise TypeError(f"{message} {subject_type}")
             subject_value = self._current_func.new_var("match_vref_class_value")
             subject_value.type = subject_type
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD,
-                dest=subject_value,
-                lhs=MirOperand(kind="var", value=subject_slot),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=subject_value,
+                    lhs=MirOperand(kind="var", value=subject_slot),
+                )
+            )
             subject_addr = self._current_func.new_var("match_vref_class_subject")
             subject_addr.type = HirRefType(inner=class_type)
             subject_addr.type_hint = class_type.name
@@ -188,13 +199,16 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
             )
             return subject_addr
         if isinstance(subject_type, HirVariantType):
-            member_indexes = self._class_variant_member_indexes(subject_type, class_type)
+            member_indexes = self._class_variant_member_indexes(
+                subject_type, class_type
+            )
             if not member_indexes:
-                raise TypeError(f"class match pattern type {class_type} is not a variant member")
+                raise TypeError(
+                    f"class match pattern type {class_type} is not a variant member"
+                )
             if len(member_indexes) > 1:
                 raise TypeError(
-                    "class match pattern on variant subject must match exactly one "
-                    "class member"
+                    "class match pattern on variant subject must match exactly one class member"
                 )
             member_index = member_indexes[0]
             member_type = self._canonical_type(subject_type.members[member_index])
@@ -285,11 +299,13 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         subject_type = self._canonical_type(subject_type)
         subject_value = self._current_func.new_var("match_vref_type_subject")
         subject_value.type = subject_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=subject_value,
-            lhs=MirOperand(kind="var", value=subject_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=subject_value,
+                lhs=MirOperand(kind="var", value=subject_slot),
+            )
+        )
         type_match = self._current_func.new_var("match_vref_type")
         type_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         check_metadata = VrefTypeCheckMetadata(
@@ -314,13 +330,17 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
     ) -> MirVar:
         result_slot = self._current_func.new_var("match_vref_class_result")
         result_slot.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=result_slot)
+        )
         false_value = self._const_bool_var(False, "match_vref_class_false")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=false_value),
-            rhs=MirOperand(kind="var", value=result_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=false_value),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
 
         type_condition = self._lower_class_match_vref_runtime_type_condition(
             subject_slot,
@@ -337,13 +357,19 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         )
 
         self._current_block: MirBasicBlock = type_block
-        subject_addr = self._class_match_subject_addr(subject_slot, subject_type, class_type)
-        field_condition = self._lower_class_pattern_condition(subject_addr, class_type, case)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=field_condition),
-            rhs=MirOperand(kind="var", value=result_slot),
-        ))
+        subject_addr = self._class_match_subject_addr(
+            subject_slot, subject_type, class_type
+        )
+        field_condition = self._lower_class_pattern_condition(
+            subject_addr, class_type, case
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=field_condition),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=done_block.label),
@@ -352,11 +378,13 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
         self._current_block = done_block
         result = self._current_func.new_var("match_vref_class_cond")
         result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=result,
-            lhs=MirOperand(kind="var", value=result_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=result,
+                lhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
         return result
 
     def _lower_class_match_variant_tag_condition(
@@ -373,11 +401,13 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
             return self._const_bool_var(False, "match_class_tag")
         subject_value = self._current_func.new_var("match_class_tag_subject")
         subject_value.type = subject_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=subject_value,
-            lhs=MirOperand(kind="var", value=subject_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=subject_value,
+                lhs=MirOperand(kind="var", value=subject_slot),
+            )
+        )
         tag_var = self._current_func.new_var("match_class_tag")
         tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         tag_metadata = VariantTagMetadata(variant_type=subject_type)
@@ -416,5 +446,7 @@ class MatchPatternClassConditionsMixin(MatchPatternLoweringContext):
                 field_type,
                 field_case,
             )
-            condition = self._and_bool_vars(condition, field_condition, "match_class_cond")
+            condition = self._and_bool_vars(
+                condition, field_condition, "match_class_cond"
+            )
         return condition

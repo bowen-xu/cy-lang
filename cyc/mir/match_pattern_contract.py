@@ -83,13 +83,13 @@ class VrefTypeCheckMetadata(TypedDict):
 def match_pattern_elements(case: HirMatchCase) -> tuple[HirMatchCase, ...]:
     """返回已由 builder 约束为 match case 的 tuple pattern 元素。"""
 
-    return tuple(cast(list[HirMatchCase], case.pattern_elements))
+    return tuple(case.pattern_elements)
 
 
 def match_pattern_fields(case: HirMatchCase) -> tuple[HirMatchCase, ...]:
     """返回已由 builder 约束为 match case 的 class pattern 字段。"""
 
-    return tuple(cast(list[HirMatchCase], case.pattern_fields))
+    return tuple(case.pattern_fields)
 
 
 def match_pattern_rest_index(case: HirMatchCase) -> int | None:
