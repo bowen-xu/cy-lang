@@ -1,6 +1,7 @@
 # Cy 语法设计实现审计
 
 > 审计日期：2026-08-11
+> 重构后更新：2026-08-12
 > 设计基线：`.codex/design/grammar.md`
 > 审计范围：语法定义、HIR/语义分析、MIR、LLVM/LLJIT、运行时、例子与测试。
 > 本报告判断的是“设计文档中的语义是否有稳定实现”，不以 ANTLR 能否接受某个写法作为唯一标准。
@@ -10,9 +11,9 @@
 Cy 的语法表面已经相当完整：基础类型、容器、引用、类、泛型、闭包、模式匹配、异常和模块都能进入完整编译流水线，其中大量主路径已有集成测试。当前实现不能简单归类为“尚未实现”，更准确的结论是：
 
 - 基础表达式、控制流、数值/布尔/字符串、元组、直接联合、入口语义等主路径已经稳定实现。
-- 引用、容器、类生命周期、反射、异常、接口和模块具备可工作的纵向切片，但各自仍有受控限制。
-- 泛型/约束特化、闭包特化和部分 ABI 适配仍含明显的 ad-hoc 元数据与按形状分派；它们可以工作，但还没有完全收敛到稳定、声明式的阶段契约。
-- `.codex/design/grammar.md` 同时混合了目标设计、当前行为和迁移历史。异常一节尤其已经过时：代码已采用 zero-cost EH，旧的显式异常状态协议已被清除。
+- 引用、容器、类生命周期、反射、异常、接口和模块具备可工作的纵向切片；其中异常 lowering 已在本轮重构后从旧 fragment/facade SCC 收敛为公开职责模块。
+- 泛型/约束特化、闭包特化和部分 ABI 适配仍有需要持续收敛的阶段契约，但本轮已清理大量跨阶段动态 metadata 与 MIR/codegen 反向依赖。
+- `.codex/design/grammar.md` 同时混合了目标设计、当前行为和迁移历史。异常一节尤其已经过时：代码已采用 zero-cost EH，旧的显式异常状态协议与 `_exception_lowering_*` 编号 fragment 均已清除。
 - 真正未完成的主要边界不是 ANTLR 语法，而是跨对象接口/类型对象 ABI、完整包命名空间、TypeFlow 高阶关系和若干组合形状。
 
 ### 1.1 状态口径
@@ -40,7 +41,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 | 1.2 容器类型 | 基本完整 | 特化实现 | `list`、`ilist`、`dict`、`set`、`tuple`、`array`、`slice` 均有实现；容器 ABI/生命周期主要按具体类型分别实现，`ilist` 不是完全独立的底层容器。 |
 | 1.3 引用类型 | 基本完整 | 结构化为主 | `ref`、`cref`、`uref`、`vref` 及转换、赋值、生命周期测试覆盖广；`vref` 与跨对象未知布局仍受 ABI 限制。 |
 | 1.4 复合类型 | 部分实现 | 混合 | `const`、数组、直接联合、variant、函数类型均存在；按值 class callable、类型对象和跨对象布局没有完全闭合。 |
-| 1.5 类型即约束 | 部分实现 | ad-hoc/迁移态 | 泛型、duck/class/union 参数和单态化可用，但特化实例通过未声明的动态属性、模板深拷贝和多个分派 mixin 协作；TypeFlow 高阶关系仍在未实现清单。 |
+| 1.5 类型即约束 | 基本完整 | 结构化+特化 | 泛型、duck/class/union 参数和单态化可用，特化身份已迁为显式 HIR metadata；TypeFlow 高阶关系仍在未实现清单。 |
 | 1.6 联合与存储 | 基本完整 | 结构化+特化 | 直接联合、variant/tagged storage、赋值与分支收窄有测试；callable-union 和若干 ABI 路径仍为专项实现。 |
 | 1.7 `None` | 完整 | 结构化 | 字面量、类型、联合和分支收窄均进入正式语义链路。 |
 | 1.8 反射 | 部分实现 | 闭世界特化 | 反射集成测试覆盖广；运行时类型对象与动态构造依赖已知类型枚举，跨对象未知具体布局结果尚未实现。 |
@@ -48,9 +49,9 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 #### 关键证据
 
-- HIR 类型节点集中在 `cyc/hir/_nodes_types.py`，覆盖 primitive、引用、函数、容器、variant/union、约束协议和类型对象。
+- HIR 类型节点集中在 `cyc/hir/type_nodes.py`，覆盖 primitive、引用、函数、容器、variant/union、约束协议和类型对象。
 - `HirArrayType.size` 仍以 `Any` 表示，说明数组长度常量尚未形成严格的类型阶段契约。
-- `cyc/hir/_nodes_declarations.py` 的 `HirFunction` 未声明 `_varargs_instance`、`_duck_param_instance`、`_class_constraint_param_instance`、`_union_param_instance` 等标记；这些属性由 `function_context.py`、`monomorphize.py` 和参数特化 mixin 通过 `setattr/getattr` 传播。这是本次审计最明确的 ad-hoc 实现。
+- `cyc/hir/function_specialization.py` 已承载 varargs、kwargs、duck、class-constraint、union 等函数特化 metadata；旧的函数特化动态 marker 已迁为显式模型。
 - `.codex/plans/unimplemented-requirements.md` 明确记录：跨对象 interface/type-object ABI 和 TypeFlow 高阶/生命周期关系仍是部分实现。
 
 ### 2.2 内置数据类型（设计文档第 2 章）
@@ -83,20 +84,20 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 | 设计节 | 状态 | 实现性质 | 结论与主要限制 |
 |---|---|---|---|
-| 4.1 函数语法、参数与泛型 | 部分实现 | ad-hoc/迁移态 | 普通参数、默认值、`*args`、`**kwargs`、重载和泛型调用均有主路径；泛型/varargs 实例身份由动态函数属性和多套 specialization 分派维护，部分重载场景仍显式不支持运行时 `**dict`。 |
+| 4.1 函数语法、参数与泛型 | 基本完整 | 结构化+特化 | 普通参数、默认值、`*args`、`**kwargs`、重载和泛型调用均有主路径；泛型/varargs/constraint/union 实例身份已迁入显式 `FunctionSpecializationMetadata`，部分重载场景仍显式不支持运行时 `**dict`。 |
 | 4.2 返回语义 | 基本完整 | 结构化 | 标量、聚合、引用、联合和异常 cleanup 的返回路径均有实现；复杂按值 ABI 仍受 class/type-object 边界限制。 |
-| 4.3 闭包与 lambda | 部分实现 | 混合 | capture、lambda、运行时 callable 和调用 lowering 可用；闭包特化与捕获 metadata 尚未完全声明化，按值 class/ref callable 的跨边界组合仍有限制。 |
+| 4.3 闭包与 lambda | 基本完整 | 结构化+特化 | capture、lambda、运行时 callable 和调用 lowering 可用；clean callable ABI、capture metadata、vref clean 参数与 class callable 字段已迁为显式 MIR/codegen metadata，复杂跨对象 ABI 仍需持续回归覆盖。 |
 
 #### ad-hoc 判定依据
 
-这部分不是因为“代码分散”而被判为 ad-hoc，而是因为同一个语义事实没有稳定的数据模型：
+此前这部分被判为 ad-hoc，不是因为“代码分散”，而是因为同一个语义事实没有稳定的数据模型。2026-08-12 重构后主要动态 marker 已迁为显式模型：
 
-1. `HirFunction` 数据类不拥有对应字段。
-2. 语义分析用 `setattr(func, marker, True)` 标记模板/实例。
-3. 后续名称解析、MIR 声明 lowering 和 codegen 再以 `getattr(..., False)` 判断。
-4. 当前 `tools/audit_cyc_adhoc_contracts.py` 未覆盖这一组动态标记，因此“ad-hoc 审计通过”不能证明该边界已经清理。
+1. 函数特化归入 `cyc/hir/function_specialization.py`。
+2. callable capture、vref clean 参数与 class callable 字段归入 MIR/codegen 明确 ABI metadata。
+3. iterator、dict-view、loop/membership dispatch 等原动态字段已归入 HIR 显式 metadata。
+4. 当前仍应继续用 coding/dependency gate 防止重新引入未声明节点属性。
 
-建议将模板种类、实例来源、特化实参和 capture ABI 合并为显式的 HIR metadata 数据类，并让 MIR 只消费 resolved metadata。
+后续建议不是再建立这些模型，而是扩大审计规则覆盖面，确保新语义事实必须先进入显式节点字段或阶段 metadata，再由 MIR/codegen 消费。
 
 ### 2.5 类与面向对象（设计文档第 5 章）
 
@@ -127,7 +128,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 | 设计节 | 状态 | 实现性质 | 结论与主要限制 |
 |---|---|---|---|
-| 7.1 异常语法与执行模型 | 部分实现 | zero-cost EH + 形状分类 | `raise`、`try/except/else/finally` 主路径走 LLVM zero-cost EH；旧显式状态协议已清除。但 `_exception_lowering_try_fast_path_01.py` 对未支持组合直接抛 `NotImplementedError`，说明尚非所有语法组合均能 lowering。 |
+| 7.1 异常语法与执行模型 | 基本完整 | zero-cost EH + 公开职责模块 | `raise`、`try/except/else/finally` 主路径走 LLVM zero-cost EH；旧显式状态协议和 `_exception_lowering_*` 编号 fragment 已清除，MIR exception lowering 已拆为公开职责模块、显式 host/state 与 source-reader 覆盖。仍建议继续用组合矩阵扩展覆盖，而不是把当前测试视为语法穷举证明。 |
 | 7.2 异常层次 | 基本完整 | 结构化 | 内建层次、用户异常继承、匹配和传播有实现与大量集成测试。 |
 | 7.3 `StopIteration` | 基本完整 | 结构化+特化 | `for` 与 iterator protocol 的终止路径已接入；内置序列和用户迭代器仍分别 lowering。 |
 
@@ -137,9 +138,9 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 - `tools/audit_exception_abi_residuals.py` 报告 exception ABI residual 为 0。
 - 82 个 Cy 源文件中显式异常状态函数、marker 与 legacy callable target 均为 0。
-- 当前 unsupported shape 的错误信息明确写明 legacy explicit-state try lowering 已退役。
+- MIR exception lowering 已迁到 `cyc/mir/exception_*` 公开职责模块、`exception_lowering_state.py`、`exception_finally_*`、`exception_try_*`、`exception_raise_*`、`exception_payload_*` 和 `exception_record_*` 等显式边界；旧 `_exception_lowering_*.py` reader/glob 已移除。
 
-因此该段不能继续作为“当前语法语义”保留。应改为 zero-cost EH 契约，并单列当前不支持的 `try/except/else/finally` 组合。
+因此该段不能继续作为“当前语法语义”保留。应改为 zero-cost EH 契约，并单列仍需持续证明的 `try/except/else/finally` 组合测试矩阵。
 
 ### 2.8 模块系统（设计文档第 8 章）
 
@@ -175,7 +176,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 | 多继承歧义必须拒绝 | 已落实 | 布局阶段显式拒绝重复基类、菱形结构和字段冲突。 |
 | 逃逸引用捕获的安全由用户承担 | 已落实 | 编译器不声称提供完整 borrow checker；引用/临时值生命周期仍有 cleanup 保护。 |
 | 分支不会自动合成为 variant | 已落实 | union/variant 转换是显式类型语义，分支合流不静默创造 tagged storage。 |
-| 前端解析成功不等于后端支持 | 仍需文档化 | 数组构造、异常组合、接口调度等路径存在明确的 `NotImplementedError`/语义拒绝。 |
+| 前端解析成功不等于后端支持 | 仍需文档化 | 数组构造、复杂异常组合、接口调度等路径仍需通过组合矩阵持续证明；不支持路径应保持明确语义拒绝。 |
 
 ## 4. 横向架构发现
 
@@ -184,17 +185,17 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 - 编译主线基本遵守“ANTLR CST → HIR → 语义分析 → MIR → LLVM IR → LLJIT”。
 - overload、名称绑定和主要类型推导在 HIR 语义阶段完成，MIR 大多消费 resolved metadata。
 - 异常 ABI 已从 legacy explicit-state 迁移到 zero-cost EH，残留审计为零。
+- 2026-08-12 重构后，compiler dependency audit 报告 import SCC 为 0；原 HIR/MIR/codegen facade-fragment SCC 与 exception 旧 fragment SCC 已清除。
 - 旧的字符串化 ABI/语义探测、静默 capability fallback 等已被 ad-hoc baseline 标记为清除。
 - 大量 unsupported 路径采取显式快速失败，而不是静默生成错误代码。
 
 ### 4.2 尚未收敛的边界
 
-1. **函数特化 metadata 没有数据模型。** 动态属性跨越名称解析、单态化、MIR 和 codegen，是当前最需要优先清理的 ad-hoc 契约。
-2. **常量值仍动态挂载。** `_const_value` 应成为声明节点或专用 semantic-result 表中的显式字段。
-3. **异常支持按组合形状枚举。** zero-cost ABI 已稳定，但语言层的全部 `try` 组合尚未完成。
-4. **容器实现高度专项化。** 这不是临时 fallback，但会造成复制/销毁/异常 cleanup 逻辑分散；任何 ABI 修改必须成组验证。
-5. **模块与跨对象 ABI 仍是第一阶段。** package namespace、artifact identity、interface/type-object 跨对象布局是明确缺口。
-6. **语法文档缺少“实现范围”标签。** 目标设计、已实现子集和迁移历史混写，使读者无法仅凭文档判断可用性。
+1. **常量值仍动态挂载。** `_const_value` 应成为声明节点或专用 semantic-result 表中的显式字段。
+2. **异常 zero-cost EH 已模块化，但仍需要组合矩阵持续覆盖。** 当前主路径和回归测试通过；下一步应扩展 `try/except/else/finally`、payload ownership、cleanup override 与 rethrow 的组合 fixture。
+3. **容器实现高度专项化。** 这不是临时 fallback，但会造成复制/销毁/异常 cleanup 逻辑分散；任何 ABI 修改必须成组验证。
+4. **模块与跨对象 ABI 仍是第一阶段。** package namespace、artifact identity、interface/type-object 跨对象布局是明确缺口。
+5. **语法文档缺少“实现范围”标签。** 目标设计、已实现子集和迁移历史混写，使读者无法仅凭文档判断可用性。
 
 ### 4.3 ad-hoc 审计工具的盲区
 
@@ -204,7 +205,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 - `repr(type)` 诊断/键用途：2
 - reserved source-name policy：1
 
-但该工具没有识别 `HirFunction` 上的动态 specialization markers。因此后续应新增一条规则：禁止对 HIR/MIR 节点写入数据类未声明的语义属性，或提供一个明确的 allowlist 并逐步清零。
+但该工具不能替代 compiler dependency gate 与 Python coding-standard gate。后续应继续保持规则：禁止对 HIR/MIR 节点写入数据类未声明的语义属性；确需例外时必须进入显式 allowlist 并附带清理计划。
 
 ## 5. 验证记录
 
@@ -218,8 +219,15 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 | `conda run --no-capture-output -n cylang python -m unittest discover -s tests/integration -q` | 通过；1,736 个测试。 |
 | 第 9 章完整示例提取后调用 `compile_file` | 成功生成 LLVM IR。 |
 | `conda run --no-capture-output -n cylang ./cy run examples/hello.cy` | 通过；输出 `Hello, Cy!`。 |
+| `conda run --no-capture-output -n cylang python -m compileall -q cyc typeflow tools` | 通过；2026-08-12 重构后复核。 |
+| `conda run --no-capture-output -n cylang python tools/audit_compiler_dependencies.py` | 通过；481 modules / 1768 edges / SCC 0。 |
+| `conda run --no-capture-output -n cylang python tools/audit_python_coding_standard.py` | 通过；0 violations，baseline findings 维持。 |
+| `conda run --no-capture-output -n cylang python -m unittest -q tests.unit.test_callable_storage_abi tests.unit.test_codegen_eh tests.unit.test_native_ir_provider tests.unit.test_native_ir_provider_structure tests.unit.test_compiler_ir_backend_provider tests.unit.test_jit_backend tests.unit.test_lljit_loader tests.unit.test_build_backend` | 通过；1,171 个测试，覆盖 callable/EH/native provider/JIT/LLJIT loader/build backend。 |
+| `conda run --no-capture-output -n cylang python -m unittest -q tests.integration.test_container_integration tests.integration.test_vref_integration tests.integration.test_lljit_backend_integration` | 通过；349 个测试。 |
+| `PYTHONPATH=lljit/src conda run --no-capture-output -n cylang python -m unittest discover -s lljit/tests -q` | 通过；242 个 LLJIT 子模块测试。 |
+| `tests.integration.test_exception_integration` | 通过；282 个测试，35 个 subtests；用于重构后 exception 主路径回归。 |
 
-合计 5,878 个 unit/integration 测试通过。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
+初始审计合计 5,878 个 unit/integration 测试通过；2026-08-12 重构后又补充了 dependency/coding gate、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
 
 ### 5.2 验证限制
 
@@ -229,20 +237,20 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 ## 6. 建议的后续顺序
 
-1. 修订 `.codex/design/grammar.md` 第 7 章，删除 legacy explicit-state 当前态描述，改写为 zero-cost EH 与已支持组合矩阵。
-2. 将泛型、约束、varargs 和 closure 特化标记收敛为显式 HIR metadata，并扩大 ad-hoc 审计规则。
-3. 为第 9 章完整示例建立持久 integration fixture，断言编译、执行、输出和清理行为。
-4. 在每个设计小节增加“当前实现范围/已知限制/对应测试”链接；目标设计和实现状态分栏维护。
-5. 继续完成 UR-003、UR-004、UR-005，即模块产物拆分、跨对象 interface/type-object ABI 和 TypeFlow 高阶关系。
+1. 修订 `.codex/design/grammar.md` 第 7 章，删除 legacy explicit-state 当前态描述，改写为 zero-cost EH、公开职责模块和已支持组合矩阵。
+2. 为第 9 章完整示例建立持久 integration fixture，断言编译、执行、输出和清理行为。
+3. 在每个设计小节增加“当前实现范围/已知限制/对应测试”链接；目标设计和实现状态分栏维护。
+4. 继续完成 UR-003、UR-004、UR-005，即模块产物拆分、跨对象 interface/type-object ABI 和 TypeFlow 高阶关系。
+5. 持续扩大 coding/dependency gate 对新增阶段 metadata 的覆盖，防止回退到动态节点属性或 facade-fragment SCC。
 6. 在上述边界稳定后，再统一容器/类值的 copy、destroy、assignment、return 和 exception-cleanup 复用，减少按类型重复 lowering。
 
 ## 7. 最终判定
 
 当前 Cy 不是“只有语法壳、后端靠临时拼接”的状态。多数常用语言能力已经有真实的 HIR—MIR—LLVM/LLJIT 纵向实现和大规模测试。与此同时，也不能把 `.codex/design/grammar.md` 全文视作已经兑现的语言规范：
 
-- **完整或基本完整**：基础类型、数值/布尔/字符串主路径、列表/元组/字典/集合主路径、直接联合、条件与循环、返回、基础类生命周期、运算符重载、入口语义。
-- **部分实现且需明确标注**：泛型/约束、闭包复杂 ABI、多继承、接口/`vref`、一等类型、通用切片、异常组合、模块/package。
-- **明确 ad-hoc/迁移态**：函数特化的动态 HIR 属性、常量值动态属性、若干按形状枚举的 lowering。
+- **完整或基本完整**：基础类型、数值/布尔/字符串主路径、列表/元组/字典/集合主路径、直接联合、条件与循环、返回、基础类生命周期、运算符重载、入口语义、异常 zero-cost EH 主路径。
+- **部分实现且需明确标注**：多继承、接口/`vref` 跨对象 ABI、一等类型跨产物身份、通用切片、模块/package、TypeFlow 高阶关系。
+- **仍需持续审计的迁移风险**：常量值动态属性、容器/类值按类型重复 lowering、异常和 ABI 组合形状的测试矩阵覆盖。
 - **未实现或尚未形成纵向能力**：语言级并发/异步、完整 package namespace、跨对象未知布局的 interface/type-object ABI、完整 TypeFlow 高阶与生命周期关系。
 
 因此，下一阶段工作的重点不应继续扩张 ANTLR 表面，而应把已经能工作的特化路径收敛成显式阶段契约，并让设计文档准确地区分“目标语义”“当前支持子集”和“迁移历史”。
