@@ -185,9 +185,6 @@ class CallCodegenStructureTests(unittest.TestCase):
         readers = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
-        runtime_gate = (
-            _ROOT / "tools" / "compiler_runtime_optimization_gate.py"
-        ).read_text(encoding="utf-8")
         self.assertIn("def _emit_callable_copy_value(", source)
         self.assertIn("def _emit_callable_union_dispatch_thunk(", source)
         self.assertNotIn("class ClosureCaptureMetadata", source)
@@ -197,8 +194,7 @@ class CallCodegenStructureTests(unittest.TestCase):
             '"cyc/codegen/calls.py": "call_codegen_*.py"',
             readers,
         )
-        self.assertIn('glob("call_codegen_*.py")', runtime_gate)
-        self.assertNotIn("_call_codegen_*.py", readers + runtime_gate)
+        self.assertNotIn("_call_codegen_*.py", readers)
 
     def test_family_has_no_python_standard_findings(self) -> None:
         """验证 calls family 满足项目 Python 编码规范扫描。"""

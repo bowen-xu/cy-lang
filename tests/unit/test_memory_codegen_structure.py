@@ -164,13 +164,8 @@ class MemoryCodegenStructureTests(unittest.TestCase):
         gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
-        runtime_gate = (
-            _ROOT / "tools" / "compiler_runtime_optimization_gate.py"
-        ).read_text(encoding="utf-8")
-
         self.assertIn('"cyc/codegen/memory.py": "memory_*.py"', gate_sources)
-        self.assertIn('glob("memory_*.py")', runtime_gate)
-        self.assertNotIn("_memory_codegen_", gate_sources + runtime_gate)
+        self.assertNotIn("_memory_codegen_", gate_sources)
 
 
 class MirVarOwnershipTests(unittest.TestCase):

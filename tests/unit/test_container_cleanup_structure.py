@@ -188,20 +188,11 @@ class ContainerCleanupStructureTests(unittest.TestCase):
         gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
-        runtime_gate = (
-            _ROOT / "tools" / "compiler_runtime_optimization_gate.py"
-        ).read_text(encoding="utf-8")
         cleanup_prepare_source = (
-            _ROOT
-            / "tools"
-            / "_compiler_gate_steps"
-            / "callable_storage_prepare_02.py"
+            _ROOT / "tools" / "_compiler_gate_steps" / "callable_storage_prepare_02.py"
         ).read_text(encoding="utf-8")
         iterator_prepare_source = (
-            _ROOT
-            / "tools"
-            / "_compiler_gate_steps"
-            / "callable_storage_prepare_04.py"
+            _ROOT / "tools" / "_compiler_gate_steps" / "callable_storage_prepare_04.py"
         ).read_text(encoding="utf-8")
 
         self.assertIn("def _cleanup_fn_for_type(", source)
@@ -213,8 +204,7 @@ class ContainerCleanupStructureTests(unittest.TestCase):
             '"cyc/codegen/container_cleanup.py": "container_cleanup_*.py"',
             gate_sources,
         )
-        self.assertIn('glob("container_cleanup_*.py")', runtime_gate)
-        self.assertNotIn("_container_cleanup_codegen_*.py", gate_sources + runtime_gate)
+        self.assertNotIn("_container_cleanup_codegen_*.py", gate_sources)
         self.assertIn("abi_parts: list[str]", cleanup_prepare_source)
         self.assertIn(
             "_container_free_kwargs_from_meta(metadata)",

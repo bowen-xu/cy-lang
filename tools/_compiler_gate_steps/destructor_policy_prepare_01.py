@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any
 
 
@@ -278,24 +279,14 @@ def run(state: Any) -> Any:
             "for_target_names = self._destructor_assigned_names_in_for_target(stmt)"
             in state.for_stmt_source
         )
-        and (
-            'prev_flow_local_receivers = set(getattr(self, "_destructor_local_constructor_receivers", set()))'
-            in state.for_stmt_source
-        )
-        and (
-            'prev_flow_self_ref_receivers = set(getattr(self, "_destructor_self_ref_receivers", set()))'
-            in state.for_stmt_source
-        )
+        and "prev_flow_local_receivers = set(" in state.for_stmt_source
+        and "prev_flow_self_ref_receivers = set(" in state.for_stmt_source
+        and "self._destructor_local_constructor_receivers" in state.for_stmt_source
+        and "self._destructor_self_ref_receivers" in state.for_stmt_source
         and ("prev_flow_local_receivers - for_target_names" in state.for_stmt_source)
         and ("prev_flow_self_ref_receivers - for_target_names" in state.for_stmt_source)
-        and (
-            'prev_destructor_local_receivers = set(getattr(self, "_destructor_local_constructor_receivers", set()))'
-            in state.infer_for_source
-        )
-        and (
-            'prev_destructor_self_ref_receivers = set(getattr(self, "_destructor_self_ref_receivers", set()))'
-            in state.infer_for_source
-        )
+        and "prev_destructor_local_receivers = set(" in state.infer_for_source
+        and "prev_destructor_self_ref_receivers = set(" in state.infer_for_source
         and (
             "self._destructor_local_constructor_receivers = prev_destructor_local_receivers - target_names"
             in state.infer_for_source
@@ -310,7 +301,7 @@ def run(state: Any) -> Any:
             "_destructor_assigned_names_in_for_target(stmt)"
             in state.assigned_stmt_source
         )
-        and ('getattr(stmt, "targets", [])' in state.for_target_source)
-        and ('getattr(stmt, "target", None)' in state.for_target_source)
+        and ("names = set(stmt.targets)" in state.for_target_source)
+        and ("stmt.target" in state.for_target_source)
         and ("isinstance(target, str)" in state.assigned_target_source)
     )

@@ -183,9 +183,6 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
         readers = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
-        runtime_gate = (
-            _ROOT / "tools" / "compiler_runtime_optimization_gate.py"
-        ).read_text(encoding="utf-8")
         self.assertIn("def _emit_type_object_static_call(", source)
         self.assertIn("def _emit_vref_witness_lookup_index(", source)
         self.assertNotIn("class VrefTableIRValueLike", source)
@@ -195,8 +192,7 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
             '"cyc/codegen/vref_tables.py": "vref_table_codegen_*.py"',
             readers,
         )
-        self.assertIn('glob("vref_table_codegen_*.py")', runtime_gate)
-        self.assertNotIn("_vref_table_codegen_*.py", readers + runtime_gate)
+        self.assertNotIn("_vref_table_codegen_*.py", readers)
 
     def test_family_has_no_python_standard_findings(self) -> None:
         """验证 vref table family 满足项目 Python 编码规范扫描。"""

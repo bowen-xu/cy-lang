@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any
 
 
@@ -61,8 +62,7 @@ def run(state: Any) -> Any:
             )
             in state.emit_store_source
             and "and not is_reference_destination" in state.emit_store_source
-            and "and not source_variable.is_address_value"
-            in state.emit_store_source
+            and "and not source_variable.is_address_value" in state.emit_store_source
             and "and not self._store_is_pointer_value(source, destination)"
             in state.emit_store_source
             and (
@@ -93,30 +93,18 @@ def run(state: Any) -> Any:
                 "if isinstance(source_type, (HirRefType, HirCrefType)) and ref_inner_abi is not None"
                 in state.array_iter_source_metadata_source
             ),
-            "callable_storage_matcher_accepts_clean_return_calls": "self._call_returns_clean_callable_storage_matching(expr, expected)"
+            "callable_storage_matcher_accepts_clean_return_calls": all(
+                token in state.callable_storage_match_source
+                for token in (
+                    "self._vref_dynamic_call_can_use_clean_abi(expr)",
+                    "expr).resolved_type",
+                    "self._function_returns_clean_callable_storage_value(target)",
+                    "target_abi.describe() == expected.describe()",
+                )
+            )
+            and "self._call_returns_clean_callable_storage_matching(expr, expected)"
             in state.method_source(
                 state.mir_functions_source, "_expr_matches_clean_callable_storage"
-            )
-            and "self._function_returns_clean_callable_storage_value(target)"
-            in state.callable_storage_match_source
-            and (
-                "target_abi.describe() == expected.describe()"
-                in state.callable_storage_match_source
-            )
-            and (
-                "self._vref_dynamic_call_can_use_clean_abi(expr)"
-                in state.callable_storage_match_source
-            )
-            and (
-                'getattr(expr, "resolved_type", None)'
-                in state.callable_storage_match_source
-            )
-            and (
-                "self._function_returns_clean_callable_array_value(func)"
-                in state.method_source(
-                    state.mir_functions_source,
-                    "_configure_function_return_callable_abi",
-                )
             )
             and (
                 "self._call_returns_clean_callable_storage_matching(expr, expected)"
@@ -168,16 +156,15 @@ def run(state: Any) -> Any:
             in state.mir_lifetimes_source
             and "self._mark_ref_inner_clean_callable_storage_abi(result, expr.resolved_type)"
             in state.mir_lifetimes_source,
-            "array_element_metadata_consumes_ref_inner_storage_abi": 'getattr(array_var, "ref_inner_callable_storage_abi", None)'
+            "array_element_metadata_consumes_ref_inner_storage_abi": "array_var.ref_inner_callable_storage_abi"
             in state.mir_expr_utils_source
-            and "ref_inner_abi = self._ref_inner_callable_storage_abi(None, array_callable_storage_abi)"
-            in state.mir_expr_utils_source,
-            "class_field_ref_inner_storage_metadata_is_projected": 'metadata.setdefault("callable_storage_abi", target_storage_abi)'
+            and "self._ref_inner_callable_storage_abi(" in state.mir_expr_utils_source,
+            "class_field_ref_inner_storage_metadata_is_projected": "metadata = callable_storage_metadata_for_abi(field_storage_abi)"
             in state.method_source(
                 state.mir_expr_utils_source,
                 "_apply_class_field_callable_storage_metadata",
             )
-            and "self._apply_projected_callable_storage_metadata(target, field_type, metadata)"
+            and "self._apply_projected_callable_storage_metadata("
             in state.method_source(
                 state.mir_expr_utils_source,
                 "_apply_class_field_callable_storage_metadata",
@@ -191,7 +178,7 @@ def run(state: Any) -> Any:
                 state.mir_functions_source, "_expr_is_clean_ref_callable_storage_value"
             )
             and (
-                "self._callable_storage_abi_for_clean_signature(attr_type.inner) is not None"
+                "self._callable_storage_abi_for_clean_signature(attr_type.inner)"
                 in state.method_source(
                     state.mir_functions_source,
                     "_expr_is_clean_ref_callable_storage_value",

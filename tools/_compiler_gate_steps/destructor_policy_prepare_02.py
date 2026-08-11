@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any
 
 
@@ -15,9 +16,9 @@ def run(state: Any) -> Any:
             "names.update(self._destructor_bound_names_in_match_case(case))"
             in state.assigned_stmt_source
         )
-        and ('getattr(case, "bind_name", None)' in state.match_bind_source)
-        and ('getattr(case, "pattern_elements", [])' in state.match_bind_source)
-        and ('getattr(case, "pattern_fields", [])' in state.match_bind_source)
+        and ("bind_name = case.bind_name" in state.match_bind_source)
+        and ("for element in case.pattern_elements" in state.match_bind_source)
+        and ("for field in case.pattern_fields" in state.match_bind_source)
     )
     state.checks["match_pattern_bindings_clear_flow_receiver_proofs"] = (
         "case_bind_names = self._destructor_bound_names_in_match_case(case)"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -89,8 +90,11 @@ def scan_exception_abi_residuals(root: Path) -> list[ResidualHit]:
             lines = path.read_text().splitlines()
         for line_no, line in enumerate(lines, 1):
             for token in TOKENS:
-                start = line.find(token)
-                while start != -1:
+                # 标识符残留必须按完整名称匹配，避免 ExceptionState 误报
+                # ExceptionStatementUnwindAnalysisMixin 等已公开职责名称。
+                pattern = re.compile(rf"\b{re.escape(token)}\b")
+                for match in pattern.finditer(line):
+                    start = match.start()
                     hits.append(
                         ResidualHit(
                             path=rel_path,
@@ -101,7 +105,6 @@ def scan_exception_abi_residuals(root: Path) -> list[ResidualHit]:
                             category=_category_for_residual_hit(rel_path, token, line),
                         )
                     )
-                    start = line.find(token, start + len(token))
     return hits
 
 
@@ -118,7 +121,10 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
             tree = ast.parse(path.read_text())
 
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module == "cyc.mir.exception_abi":
+            if (
+                isinstance(node, ast.ImportFrom)
+                and node.module == "cyc.mir.exception_abi"
+            ):
                 for alias in node.names:
                     if alias.name in REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS:
                         hits.append(
@@ -142,7 +148,9 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                                 column=node.col_offset + 1,
                                 api=alias.name,
                                 usage="centralized_import",
-                                allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
+                                allowed_paths=tuple(
+                                    sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)
+                                ),
                             )
                         )
             if isinstance(node, ast.FunctionDef):
@@ -171,10 +179,15 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                             column=node.col_offset + 1,
                             api=node.name,
                             usage="centralized_function_def",
-                            allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
+                            allowed_paths=tuple(
+                                sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)
+                            ),
                         )
                     )
-            if isinstance(node, ast.ClassDef) and node.name in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+            if (
+                isinstance(node, ast.ClassDef)
+                and node.name in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+            ):
                 hits.append(
                     LegacyApiUsageHit(
                         path=rel_path,
@@ -185,7 +198,10 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                         allowed_paths=(),
                     )
                 )
-            if isinstance(node, ast.Attribute) and node.attr in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+            ):
                 hits.append(
                     LegacyApiUsageHit(
                         path=rel_path,
@@ -199,7 +215,8 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
             if (
                 isinstance(node, ast.Attribute)
                 and node.attr in CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
-                and node.attr not in CENTRALIZED_LEGACY_EXCEPTION_ABI_CONTEXT_METHOD_APIS
+                and node.attr
+                not in CENTRALIZED_LEGACY_EXCEPTION_ABI_CONTEXT_METHOD_APIS
                 and rel_path not in LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS
             ):
                 hits.append(
@@ -209,10 +226,15 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                         column=node.col_offset + 1,
                         api=node.attr,
                         usage="centralized_attribute",
-                        allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
+                        allowed_paths=tuple(
+                            sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)
+                        ),
                     )
                 )
-            if isinstance(node, ast.Name) and node.id in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+            if (
+                isinstance(node, ast.Name)
+                and node.id in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+            ):
                 hits.append(
                     LegacyApiUsageHit(
                         path=rel_path,
@@ -235,10 +257,15 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                         column=node.col_offset + 1,
                         api=node.id,
                         usage="centralized_name",
-                        allowed_paths=tuple(sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)),
+                        allowed_paths=tuple(
+                            sorted(LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS)
+                        ),
                     )
                 )
-            if isinstance(node, ast.arg) and node.arg in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+            if (
+                isinstance(node, ast.arg)
+                and node.arg in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+            ):
                 hits.append(
                     LegacyApiUsageHit(
                         path=rel_path,
@@ -249,7 +276,10 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                         allowed_paths=(),
                     )
                 )
-            if isinstance(node, ast.keyword) and node.arg in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
+            if (
+                isinstance(node, ast.keyword)
+                and node.arg in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+            ):
                 hits.append(
                     LegacyApiUsageHit(
                         path=rel_path,
@@ -278,7 +308,9 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
     return hits
 
 
-def scan_remaining_legacy_callable_adapter_inventory(root: Path) -> list[LegacyCallableAdapterInventoryHit]:
+def scan_remaining_legacy_callable_adapter_inventory(
+    root: Path,
+) -> list[LegacyCallableAdapterInventoryHit]:
     """Return the explicitly tracked remaining legacy-callable-to-clean adapter boundary."""
 
     root = root.resolve()

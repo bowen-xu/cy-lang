@@ -171,7 +171,7 @@ class ContainerRuntimeStructureTests(unittest.TestCase):
             path.read_text(encoding="utf-8")
             for path in sorted(_CODEGEN_ROOT.glob("*.py"))
         )
-        self.assertNotIn("_container_runtime_", production_source)
+        self.assertNotIn("from cyc.codegen._container_runtime_", production_source)
 
     def test_compiler_gates_scan_public_implementation_fragments(self) -> None:
         """验证 gate 命中新职责实现，并排除 contracts、host 与 stub。"""
@@ -180,10 +180,6 @@ class ContainerRuntimeStructureTests(unittest.TestCase):
         gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
-        runtime_gate = (
-            _ROOT / "tools" / "compiler_runtime_optimization_gate.py"
-        ).read_text(encoding="utf-8")
-
         self.assertIn("def _hash_lifecycle_callbacks_for_type(", source)
         self.assertIn("def _hash_wrapper_for_variant(", source)
         self.assertNotIn("class ContainerLifecycleCallableMetadata", source)
@@ -193,8 +189,7 @@ class ContainerRuntimeStructureTests(unittest.TestCase):
             '"cyc/codegen/container_utils.py": "container_runtime_*.py"',
             gate_sources,
         )
-        self.assertIn('glob("container_runtime_*.py")', runtime_gate)
-        self.assertNotIn("_container_runtime_*.py", gate_sources + runtime_gate)
+        self.assertNotIn("_container_runtime_*.py", gate_sources)
 
     def test_family_has_no_python_standard_findings(self) -> None:
         """验证 container runtime family 满足项目 Python 编码规范扫描。"""

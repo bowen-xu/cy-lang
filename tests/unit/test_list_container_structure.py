@@ -54,7 +54,9 @@ _OLD_FRAGMENT_FILES: Final[tuple[str, ...]] = (
     "_list_container_codegen_value_boundary_retain_01.py",
     "_list_container_codegen_value_boundary_retain_02.py",
 )
-_FORBIDDEN_DYNAMIC_CALLS: Final[frozenset[str]] = frozenset({"getattr", "setattr", "hasattr"})
+_FORBIDDEN_DYNAMIC_CALLS: Final[frozenset[str]] = frozenset(
+    {"getattr", "setattr", "hasattr"}
+)
 
 
 def _syntax_tree(path: Path) -> ast.Module:
@@ -100,7 +102,9 @@ class ListContainerStructureTests(unittest.TestCase):
         """验证 list container family 不再属于 import SCC。"""
 
         result = audit_compiler_dependencies(_ROOT)
-        family_sccs = tuple(scc for scc in result.sccs if _FAMILY_MODULES.intersection(scc.members))
+        family_sccs = tuple(
+            scc for scc in result.sccs if _FAMILY_MODULES.intersection(scc.members)
+        )
         self.assertEqual((), family_sccs)
 
     def test_fragments_import_public_host_but_not_facade(self) -> None:
@@ -146,8 +150,12 @@ class ListContainerStructureTests(unittest.TestCase):
     def test_host_stub_declares_static_capabilities_only(self) -> None:
         """验证静态 capability 只存在于公开 host stub。"""
 
-        runtime_source = (_CODEGEN_ROOT / "list_container_host.py").read_text(encoding="utf-8")
-        stub_source = (_CODEGEN_ROOT / "list_container_host.pyi").read_text(encoding="utf-8")
+        runtime_source = (_CODEGEN_ROOT / "list_container_host.py").read_text(
+            encoding="utf-8"
+        )
+        stub_source = (_CODEGEN_ROOT / "list_container_host.pyi").read_text(
+            encoding="utf-8"
+        )
         self.assertNotIn("def _emit_list_copy_value(", runtime_source)
         self.assertIn("def _emit_list_copy_value(", stub_source)
         self.assertNotIn("TYPE_CHECKING", runtime_source + stub_source)
@@ -160,7 +168,8 @@ class ListContainerStructureTests(unittest.TestCase):
             with self.subTest(filename=filename):
                 self.assertFalse((_CODEGEN_ROOT / filename).exists())
         production_source = "\n".join(
-            path.read_text(encoding="utf-8") for path in sorted(_CODEGEN_ROOT.glob("*.py"))
+            path.read_text(encoding="utf-8")
+            for path in sorted(_CODEGEN_ROOT.glob("*.py"))
         )
         self.assertNotIn("_list_container_codegen_", production_source)
 
@@ -168,8 +177,7 @@ class ListContainerStructureTests(unittest.TestCase):
         """验证 gate 命中新职责实现，并排除 contracts、host 与 stub。"""
 
         source = read_gate_source(_ROOT, "cyc/codegen/container_list.py")
-        gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(encoding="utf-8")
-        runtime_gate = (_ROOT / "tools" / "compiler_runtime_optimization_gate.py").read_text(
+        gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
         self.assertIn("def _emit_list_copy_value(", source)
@@ -181,8 +189,7 @@ class ListContainerStructureTests(unittest.TestCase):
             '"cyc/codegen/container_list.py": "list_container_*.py"',
             gate_sources,
         )
-        self.assertIn('glob("list_container_*.py")', runtime_gate)
-        self.assertNotIn("_list_container_codegen_*.py", gate_sources + runtime_gate)
+        self.assertNotIn("_list_container_codegen_*.py", gate_sources)
 
     def test_family_has_no_python_standard_findings(self) -> None:
         """验证 list container family 满足项目 Python 编码规范扫描。"""

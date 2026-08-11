@@ -45,9 +45,9 @@ def generated_primitive_registry_summary(*, root: Path) -> dict[str, Any]:
 
 def primitive_support_guard_summary() -> dict[str, Any]:
     from cyc.grounding.grounding_space import support_sources
+    from cyc.lljit_loader import load_lljit
     from cyc.optimization import inline_primitive_symbols
     from cyc.support_runtime_policy import inline_primitive_functions
-    from cyc.lljit_loader import load_lljit
 
     errors: list[str] = []
     inline_primitives = inline_primitive_functions()
@@ -249,6 +249,9 @@ def primitive_numeric_opcode_fallback_guard_summary(
 ) -> dict[str, Any]:
     expressions_source = read_gate_source(root, "cyc/mir/expressions.py")
     expr_utils_source = read_gate_source(root, "cyc/mir/expr_utils.py")
+    expression_contract_source = (root / "cyc/mir/expression_contract.py").read_text(
+        encoding="utf-8"
+    )
     helper_source = ""
     marker = "def _requires_inline_primitive_binop"
     if marker in expressions_source:
@@ -266,17 +269,17 @@ def primitive_numeric_opcode_fallback_guard_summary(
             "\n    def ", 1
         )[0]
     primitive_kind_constant_source = ""
-    constant_marker = "INLINE_PRIMITIVE_OPERATOR_KINDS = frozenset({"
-    if constant_marker in expressions_source:
-        primitive_kind_constant_source = expressions_source.split(constant_marker, 1)[
-            1
-        ].split("})", 1)[0]
+    constant_marker = "INLINE_PRIMITIVE_OPERATOR_KINDS:"
+    if constant_marker in expression_contract_source:
+        primitive_kind_constant_source = expression_contract_source.split(
+            constant_marker, 1
+        )[1].split("\n\n", 1)[0]
     guard_call_index = expressions_source.find(
         "if self._requires_inline_primitive_binop(expr):"
     )
     map_call_index = expressions_source.find(
         "opcode=self._map_binop(expr.op)",
-        guard_call_index if guard_call_index >= 0 else 0,
+        max(guard_call_index, 0),
     )
     unary_guard_call_index = expressions_source.find(
         "if self._requires_inline_primitive_unary(expr):"
@@ -324,8 +327,8 @@ def primitive_numeric_opcode_fallback_guard_summary(
             op in helper_source for op in required_ops
         ),
         "numeric_guard_comparison_uses_operand_types": (
-            "operand_types if expr.op in comparison_ops else (*operand_types, expr.resolved_type)"
-            in helper_source
+            "if expr.op in comparison_ops" in helper_source
+            and "else (*operand_types, expr.resolved_type)" in helper_source
         ),
         "numeric_guard_binop_has_no_inline_primitive_kind_set": "PrimitiveKind."
         not in helper_source,

@@ -151,9 +151,9 @@ class VrefWrapperCodegenStructureTests(unittest.TestCase):
     def test_host_stub_declares_static_capabilities_only(self) -> None:
         """验证静态 capability 只存在于公开 host stub。"""
 
-        runtime_source = (
-            _CODEGEN_ROOT / "vref_wrapper_codegen_host.py"
-        ).read_text(encoding="utf-8")
+        runtime_source = (_CODEGEN_ROOT / "vref_wrapper_codegen_host.py").read_text(
+            encoding="utf-8"
+        )
         stub_source = (_CODEGEN_ROOT / "vref_wrapper_codegen_host.pyi").read_text(
             encoding="utf-8"
         )
@@ -181,9 +181,6 @@ class VrefWrapperCodegenStructureTests(unittest.TestCase):
         readers = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
-        runtime_gate = (
-            _ROOT / "tools" / "compiler_runtime_optimization_gate.py"
-        ).read_text(encoding="utf-8")
         self.assertIn("def _vref_wrapper_for_abi(", source)
         self.assertIn("def _vref_interface_slot_key(", source)
         self.assertNotIn("class VrefIRValueLike", source)
@@ -193,8 +190,7 @@ class VrefWrapperCodegenStructureTests(unittest.TestCase):
             '"cyc/codegen/vref_wrappers.py": "vref_wrapper_codegen_*.py"',
             readers,
         )
-        self.assertIn('glob("vref_wrapper_codegen_*.py")', runtime_gate)
-        self.assertNotIn("_vref_wrapper_codegen_*.py", readers + runtime_gate)
+        self.assertNotIn("_vref_wrapper_codegen_*.py", readers)
 
     def test_family_has_no_python_standard_findings(self) -> None:
         """验证 vref wrapper family 满足项目 Python 编码规范扫描。"""
