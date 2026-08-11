@@ -1,8 +1,9 @@
-"""判断 exception catch binding 是否满足 zero-cost payload 策略。"""
+"""求解 catch payload field 的递归 type-guard 闭包。"""
 
 from __future__ import annotations
 
-from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
+from dataclasses import dataclass
+
 from cyc.hir.nodes import (
     HirBinOp,
     HirBreak,
@@ -14,6 +15,7 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirMatch,
     HirNameRef,
+    HirParam,
     HirRaise,
     HirReturn,
     HirStatement,
@@ -24,71 +26,24 @@ from cyc.hir.nodes import (
 from cyc.hir.traversal import direct_hir_children
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
 from cyc.mir.exception_contract import ExceptBindingUseKind
+from cyc.mir.exception_record_alias_queries import ExceptionRecordAliasQueries
+from cyc.mir.exception_record_base_queries import ExceptionRecordBaseQueries
+from cyc.mir.exception_record_flow_analyzer import ExceptionRecordFlowAnalyzer
 
-__all__: list[str] = ["ExceptionCatchBindingPolicyMixin"]
+__all__: list[str] = ["ExceptionPayloadGuardAnalyzer"]
 
 
-class ExceptionCatchBindingPolicyMixin:
-    """组合 catch binding 的类型保护与 payload 使用策略。"""
+@dataclass(slots=True)
+class ExceptionPayloadGuardAnalyzer:
+    """封装跨调用、分支与 match 的 payload guard 递归分析。"""
 
-    def _zero_cost_payload_field_has_unique_user_exception(
-        self: ExceptionAnalysisHost,
-        caught_name: str | None,
-        thrown_names: set[str] | None,
-    ) -> bool:
-        if self._thrown_names_have_unknown_user_payload(caught_name, thrown_names):
-            return False
-        matching_user_exceptions = [
-            exact_name
-            for exact_name in thrown_names or set()
-            if exact_name in self._class_fields
-            and self._exception_class_matches(exact_name, caught_name)
-        ]
-        return len(matching_user_exceptions) <= 1
+    host: ExceptionAnalysisHost
+    queries: ExceptionRecordBaseQueries
+    flow: ExceptionRecordFlowAnalyzer
+    aliases: ExceptionRecordAliasQueries
 
-    def _except_binding_payload_field_uses_are_type_guarded(
-        self: ExceptionAnalysisHost,
-        name: str,
-        body: list[HirStatement],
-        thrown_names: set[str] | None,
-    ) -> bool:
-        if self._thrown_names_have_unknown_user_payload(None, thrown_names):
-            return False
-        aliases = self._except_binding_alias_closure(name, body)
-        record_names = {name, *aliases}
-        ok, _has_payload, _terminates = (
-            self._statements_payload_field_uses_are_type_guarded(
-                body,
-                name,
-                aliases,
-                record_names,
-                container_names=set(),
-                guarded_classes=set(),
-            )
-        )
-        return ok
-
-    def _except_binding_alias_closure(
-        self: ExceptionAnalysisHost, name: str, body: list[HirStatement]
-    ) -> set[str]:
-        alias_sources, _invalid_aliases = (
-            self._except_binding_record_view_alias_sources(name, body)
-        )
-        aliases: set[str] = set()
-        while True:
-            changed = False
-            for alias, source in alias_sources.items():
-                if alias == name or alias in aliases:
-                    continue
-                if source != name and source not in aliases:
-                    continue
-                aliases.add(alias)
-                changed = True
-            if not changed:
-                return aliases
-
-    def _statements_payload_field_uses_are_type_guarded(
-        self: ExceptionAnalysisHost,
+    def statements_payload_field_uses_are_type_guarded(
+        self,
         statements: list[HirStatement],
         name: str,
         aliases: set[str],
@@ -96,10 +51,11 @@ class ExceptionCatchBindingPolicyMixin:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
+        """执行 exception payload guard 分析“statements_payload_field_uses_are_type_guarded”。"""
         has_payload = False
         for stmt in statements:
             ok, stmt_has_payload, stmt_terminates = (
-                self._stmt_payload_field_uses_are_type_guarded(
+                self.stmt_payload_field_uses_are_type_guarded(
                     stmt, name, aliases, record_names, container_names, guarded_classes
                 )
             )
@@ -110,8 +66,8 @@ class ExceptionCatchBindingPolicyMixin:
                 return (True, has_payload, True)
         return (True, has_payload, False)
 
-    def _stmt_payload_field_uses_are_type_guarded(
-        self: ExceptionAnalysisHost,
+    def stmt_payload_field_uses_are_type_guarded(
+        self,
         stmt: HirStatement,
         name: str,
         aliases: set[str],
@@ -119,9 +75,10 @@ class ExceptionCatchBindingPolicyMixin:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
-        if self._stmt_is_record_view_alias_binding(stmt, record_names):
+        """执行 exception payload guard 分析“stmt_payload_field_uses_are_type_guarded”。"""
+        if self.aliases.stmt_is_record_view_alias_binding(stmt, record_names):
             return (True, False, False)
-        if self._stmt_is_record_view_container_alias_binding(
+        if self.aliases.stmt_is_record_view_container_alias_binding(
             stmt, record_names, container_names
         ):
             return (True, False, False)
@@ -130,32 +87,32 @@ class ExceptionCatchBindingPolicyMixin:
             and (not stmt.is_global)
             and (not stmt.is_nonlocal)
             and (stmt.initializer is not None)
-            and self._expr_is_exception_record_container_aggregate_literal(
+            and self.queries.expr_is_exception_record_container_aggregate_literal(
                 stmt.initializer, record_names
             )
         ):
             container_names.add(stmt.name)
             return (True, False, False)
         for container_name in tuple(container_names):
-            if self._stmt_redefines_name(stmt, container_name):
+            if self.flow.stmt_redefines_name(stmt, container_name):
                 return (False, False, False)
         if isinstance(stmt, HirIf):
-            return self._if_payload_field_uses_are_type_guarded(
+            return self.if_payload_field_uses_are_type_guarded(
                 stmt, name, aliases, record_names, container_names, guarded_classes
             )
         if isinstance(stmt, HirMatch):
-            return self._match_payload_field_uses_are_type_guarded(
+            return self.match_payload_field_uses_are_type_guarded(
                 stmt, name, aliases, record_names, container_names, guarded_classes
             )
-        if self._stmt_is_exception_record_view_reraise(
+        if self.flow.stmt_is_exception_record_view_reraise(
             stmt, record_names, container_names
         ):
             return (True, False, True)
         has_payload = False
-        for expr in self._stmt_expressions(stmt):
-            use_kind = self._expr_except_binding_use_kind(name, expr, aliases)
+        for expr in self.host._stmt_expressions(stmt):
+            use_kind = self.flow.expr_except_binding_use_kind(name, expr, aliases)
             container_call_use_kind = (
-                self._expr_exception_record_container_view_call_use_kind(
+                self.flow.expr_exception_record_container_view_call_use_kind(
                     container_names, expr
                 )
             )
@@ -163,21 +120,21 @@ class ExceptionCatchBindingPolicyMixin:
                 return (False, True, False)
             if container_call_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
                 return (False, True, False)
-            if self._expr_is_record_payload_none_check(
+            if self.queries.expr_is_record_payload_none_check(
                 record_names, expr, container_names=container_names
             ):
                 continue
             has_payload_field = (
                 use_kind is ExceptBindingUseKind.PAYLOAD_FIELD
                 or container_call_use_kind is ExceptBindingUseKind.PAYLOAD_FIELD
-                or self._expr_contains_record_payload_field(
+                or self.host._expr_contains_record_payload_field(
                     expr, record_names, container_names=container_names
                 )
             )
             if has_payload_field:
                 if not guarded_classes:
                     return (False, True, False)
-                if not self._expr_payload_field_uses_match_type_guard(
+                if not self.expr_payload_field_uses_match_type_guard(
                     expr, record_names, guarded_classes, container_names=container_names
                 ):
                     return (False, True, False)
@@ -185,18 +142,8 @@ class ExceptionCatchBindingPolicyMixin:
         terminates = isinstance(stmt, (HirReturn, HirRaise, HirBreak, HirContinue))
         return (True, has_payload, terminates)
 
-    def _stmt_is_exception_record_view_reraise(
-        self: ExceptionAnalysisHost,
-        stmt: HirStatement,
-        record_names: set[str],
-        container_names: set[str] | None = None,
-    ) -> bool:
-        return isinstance(stmt, HirRaise) and self._expr_is_exception_record_view_expr(
-            stmt.expr, record_names, container_names
-        )
-
-    def _if_payload_field_uses_are_type_guarded(
-        self: ExceptionAnalysisHost,
+    def if_payload_field_uses_are_type_guarded(
+        self,
         stmt: HirIf,
         name: str,
         aliases: set[str],
@@ -204,17 +151,18 @@ class ExceptionCatchBindingPolicyMixin:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
+        """执行 exception payload guard 分析“if_payload_field_uses_are_type_guarded”。"""
         branch_results: list[tuple[bool, bool, bool]] = []
-        then_guards = guarded_classes | self._expr_exception_record_type_guard_classes(
+        then_guards = guarded_classes | self.expr_exception_record_type_guard_classes(
             stmt.cond, record_names, container_names=container_names
         )
         if (
-            self._expr_except_binding_use_kind(name, stmt.cond, aliases)
+            self.flow.expr_except_binding_use_kind(name, stmt.cond, aliases)
             is ExceptBindingUseKind.DYNAMIC_PAYLOAD
         ):
             return (False, False, False)
         branch_results.append(
-            self._statements_payload_field_uses_are_type_guarded(
+            self.statements_payload_field_uses_are_type_guarded(
                 stmt.then_body,
                 name,
                 aliases,
@@ -226,22 +174,22 @@ class ExceptionCatchBindingPolicyMixin:
         for cond, body in stmt.elif_clauses:
             elif_guards = (
                 guarded_classes
-                | self._expr_exception_record_type_guard_classes(
+                | self.expr_exception_record_type_guard_classes(
                     cond, record_names, container_names=container_names
                 )
             )
             if (
-                self._expr_except_binding_use_kind(name, cond, aliases)
+                self.flow.expr_except_binding_use_kind(name, cond, aliases)
                 is ExceptBindingUseKind.DYNAMIC_PAYLOAD
             ):
                 return (False, False, False)
             branch_results.append(
-                self._statements_payload_field_uses_are_type_guarded(
+                self.statements_payload_field_uses_are_type_guarded(
                     body, name, aliases, record_names, set(container_names), elif_guards
                 )
             )
         branch_results.append(
-            self._statements_payload_field_uses_are_type_guarded(
+            self.statements_payload_field_uses_are_type_guarded(
                 stmt.else_body or [],
                 name,
                 aliases,
@@ -261,8 +209,8 @@ class ExceptionCatchBindingPolicyMixin:
         )
         return (True, has_payload, all_terminate)
 
-    def _match_payload_field_uses_are_type_guarded(
-        self: ExceptionAnalysisHost,
+    def match_payload_field_uses_are_type_guarded(
+        self,
         stmt: HirMatch,
         name: str,
         aliases: set[str],
@@ -270,8 +218,9 @@ class ExceptionCatchBindingPolicyMixin:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
+        """执行 exception payload guard 分析“match_payload_field_uses_are_type_guarded”。"""
         if (
-            self._expr_except_binding_use_kind(name, stmt.subject, aliases)
+            self.flow.expr_except_binding_use_kind(name, stmt.subject, aliases)
             is ExceptBindingUseKind.DYNAMIC_PAYLOAD
         ):
             return (False, False, False)
@@ -283,7 +232,9 @@ class ExceptionCatchBindingPolicyMixin:
                 return (False, False, False)
             if (
                 case.pattern_expr is not None
-                and self._expr_except_binding_use_kind(name, case.pattern_expr, aliases)
+                and self.flow.expr_except_binding_use_kind(
+                    name, case.pattern_expr, aliases
+                )
                 is ExceptBindingUseKind.DYNAMIC_PAYLOAD
             ):
                 return (False, False, False)
@@ -291,17 +242,17 @@ class ExceptionCatchBindingPolicyMixin:
             if case.guard is not None:
                 has_guard = True
                 if (
-                    self._expr_except_binding_use_kind(name, case.guard, aliases)
+                    self.flow.expr_except_binding_use_kind(name, case.guard, aliases)
                     is ExceptBindingUseKind.DYNAMIC_PAYLOAD
                 ):
                     return (False, False, False)
-                case_guards |= self._expr_exception_record_type_guard_classes(
+                case_guards |= self.expr_exception_record_type_guard_classes(
                     case.guard, record_names, container_names=container_names
                 )
             elif case.kind == "wildcard":
                 has_unguarded_wildcard = True
             branch_results.append(
-                self._statements_payload_field_uses_are_type_guarded(
+                self.statements_payload_field_uses_are_type_guarded(
                     case.body,
                     name,
                     aliases,
@@ -321,51 +272,55 @@ class ExceptionCatchBindingPolicyMixin:
         all_terminate = (
             has_unguarded_wildcard
             and (not has_guard)
-            or self._zero_cost_match_has_exhaustive_bool_literal_cases(stmt)
+            or self.host._zero_cost_match_has_exhaustive_bool_literal_cases(stmt)
         ) and all(result[2] for result in branch_results)
         return (True, has_payload, all_terminate)
 
-    def _expr_exception_record_type_guard_classes(
-        self: ExceptionAnalysisHost,
+    def expr_exception_record_type_guard_classes(
+        self,
         expr: HirExpression | None,
         record_names: set[str],
         *,
         container_names: set[str] | None = None,
     ) -> set[str]:
+        """执行 exception payload guard 分析“expr_exception_record_type_guard_classes”。"""
         if not isinstance(expr, HirExpression):
             return set()
-        if isinstance(expr, HirIsinstance) and self._expr_is_exception_record_view_expr(
+        if isinstance(
+            expr, HirIsinstance
+        ) and self.flow.expr_is_exception_record_view_expr(
             expr.expr, record_names, container_names
         ):
-            class_name = self._hir_type_user_exception_class_name(expr.type)
+            class_name = self.queries.hir_type_user_exception_class_name(expr.type)
             return {class_name} if class_name is not None else set()
         if isinstance(expr, HirBinOp) and expr.op == "==":
-            class_name = self._type_expr_equality_record_guard_class(
+            class_name = self.type_expr_equality_record_guard_class(
                 expr.left, expr.right, record_names, container_names
             )
             if class_name is None:
-                class_name = self._type_expr_equality_record_guard_class(
+                class_name = self.type_expr_equality_record_guard_class(
                     expr.right, expr.left, record_names, container_names
                 )
             return {class_name} if class_name is not None else set()
         if isinstance(expr, HirBinOp) and expr.op == "and":
-            return self._expr_exception_record_type_guard_classes(
+            return self.expr_exception_record_type_guard_classes(
                 expr.left, record_names, container_names=container_names
-            ) | self._expr_exception_record_type_guard_classes(
+            ) | self.expr_exception_record_type_guard_classes(
                 expr.right, record_names, container_names=container_names
             )
         return set()
 
-    def _type_expr_equality_record_guard_class(
-        self: ExceptionAnalysisHost,
+    def type_expr_equality_record_guard_class(
+        self,
         lhs: HirExpression | None,
         rhs: HirExpression | None,
         record_names: set[str],
         container_names: set[str] | None = None,
     ) -> str | None:
+        """执行 exception payload guard 分析“type_expr_equality_record_guard_class”。"""
         if not (
             isinstance(lhs, HirTypeExpr)
-            and self._expr_is_exception_record_view_expr(
+            and self.flow.expr_is_exception_record_view_expr(
                 lhs.expr, record_names, container_names
             )
             and isinstance(rhs, HirTypeExpr)
@@ -373,47 +328,52 @@ class ExceptionCatchBindingPolicyMixin:
         ):
             return None
         class_name = rhs.expr.name
-        if class_name in self._class_fields:
+        if class_name in self.host._class_fields:
             return class_name
         return None
 
-    def _expr_payload_field_uses_match_type_guard(
-        self: ExceptionAnalysisHost,
+    def expr_payload_field_uses_match_type_guard(
+        self,
         expr: HirExpression | None,
         record_names: set[str],
         guarded_classes: set[str],
         container_names: set[str] | None = None,
         visiting: set[tuple[int, str, tuple[str, ...]]] | None = None,
     ) -> bool:
+        """执行 exception payload guard 分析“expr_payload_field_uses_match_type_guard”。"""
         if not isinstance(expr, HirExpression):
             return True
         if visiting is None:
             visiting = set()
         if isinstance(expr, HirCall) and (
-            self._expr_references_names(expr, record_names)
+            self.host._expr_references_names(expr, record_names)
             or (
                 container_names is not None
-                and self._expr_references_names(expr, container_names)
+                and self.host._expr_references_names(expr, container_names)
             )
         ):
-            return self._exception_record_call_payload_uses_match_type_guard(
+            return self.exception_record_call_payload_uses_match_type_guard(
                 expr,
                 record_names,
                 guarded_classes,
                 container_names=container_names,
                 visiting=visiting,
             )
-        if isinstance(expr, HirUnsafeCastExpr) and self._expr_is_record_payload_attr(
+        if isinstance(
+            expr, HirUnsafeCastExpr
+        ) and self.host._expr_is_record_payload_attr(
             record_names, expr.value, container_names=container_names
         ):
-            class_name = self._hir_type_user_exception_class_name(expr.target_type)
+            class_name = self.queries.hir_type_user_exception_class_name(
+                expr.target_type
+            )
             return class_name in guarded_classes
-        if self._expr_is_record_payload_attr(
+        if self.host._expr_is_record_payload_attr(
             record_names, expr, container_names=container_names
         ):
             return False
         return all(
-            self._expr_payload_field_uses_match_type_guard(
+            self.expr_payload_field_uses_match_type_guard(
                 child,
                 record_names,
                 guarded_classes,
@@ -424,21 +384,22 @@ class ExceptionCatchBindingPolicyMixin:
             if isinstance(child, HirExpression)
         )
 
-    def _exception_record_call_payload_uses_match_type_guard(
-        self: ExceptionAnalysisHost,
+    def exception_record_call_payload_uses_match_type_guard(
+        self,
         expr: HirCall,
         record_names: set[str],
         guarded_classes: set[str],
         container_names: set[str] | None,
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
+        """执行 exception payload guard 分析“exception_record_call_payload_uses_match_type_guard”。"""
         if expr.kw_unpack_args or expr.runtime_kwarg_sources:
             return False
-        targets = self._call_target_functions(expr)
+        targets = self.host._call_target_functions(expr)
         if not targets:
             return False
         for resolved in targets:
-            if not self._exception_record_call_target_payload_uses_match_type_guard(
+            if not self.exception_record_call_target_payload_uses_match_type_guard(
                 expr,
                 resolved,
                 record_names,
@@ -449,8 +410,8 @@ class ExceptionCatchBindingPolicyMixin:
                 return False
         return True
 
-    def _exception_record_call_target_payload_uses_match_type_guard(
-        self: ExceptionAnalysisHost,
+    def exception_record_call_target_payload_uses_match_type_guard(
+        self,
         expr: HirCall,
         resolved: HirFunction,
         record_names: set[str],
@@ -458,6 +419,7 @@ class ExceptionCatchBindingPolicyMixin:
         container_names: set[str] | None,
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
+        """执行 exception payload guard 递归子步骤。"""
         params = [
             param
             for param in resolved.params
@@ -473,118 +435,77 @@ class ExceptionCatchBindingPolicyMixin:
         saw_record_arg = False
         for index, arg in enumerate(expr.args):
             if not (
-                self._expr_references_names(arg, record_names)
+                self.host._expr_references_names(arg, record_names)
                 or (
                     container_names is not None
-                    and self._expr_references_names(arg, container_names)
+                    and self.host._expr_references_names(arg, container_names)
                 )
             ):
                 continue
-            if not self._expr_is_exception_record_view_expr(
+            if not self.flow.expr_is_exception_record_view_expr(
                 arg, record_names, container_names
             ):
                 return False
             param_index = index + receiver_offset
             if param_index >= len(params):
                 return False
-            if not self._exception_record_param_payload_uses_match_type_guard(
+            if not self.exception_record_param_payload_uses_match_type_guard(
                 resolved, params[param_index], guarded_classes, visiting=visiting
             ):
                 return False
             saw_record_arg = True
         for name, arg in (expr.kwargs or {}).items():
             if not (
-                self._expr_references_names(arg, record_names)
+                self.host._expr_references_names(arg, record_names)
                 or (
                     container_names is not None
-                    and self._expr_references_names(arg, container_names)
+                    and self.host._expr_references_names(arg, container_names)
                 )
             ):
                 continue
-            if not self._expr_is_exception_record_view_expr(
+            if not self.flow.expr_is_exception_record_view_expr(
                 arg, record_names, container_names
             ):
                 return False
             param = next((param for param in params if param.name == name), None)
             if param is None:
                 return False
-            if not self._exception_record_param_payload_uses_match_type_guard(
+            if not self.exception_record_param_payload_uses_match_type_guard(
                 resolved, param, guarded_classes, visiting=visiting
             ):
                 return False
             saw_record_arg = True
         return saw_record_arg
 
-    def _zero_cost_catch_binding_needs_dynamic_payload(
-        self: ExceptionAnalysisHost,
-        caught_name: str | None,
-        as_name: str | None,
-        body: list[HirStatement],
-        thrown_names: set[str] | None = None,
+    def exception_record_param_payload_uses_match_type_guard(
+        self,
+        func: HirFunction,
+        param: HirParam,
+        guarded_classes: set[str],
+        visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        if not as_name:
-            return False
-        use_kind = self._except_binding_use_kind(
-            as_name, body, caught_name, thrown_names
-        )
-        if use_kind is ExceptBindingUseKind.UNUSED:
-            return False
-        if self._zero_cost_catch_payload_class_name(caught_name) is not None:
-            return False
-        if not self._thrown_names_may_include_user_payload(caught_name, thrown_names):
-            return False
-        if use_kind is ExceptBindingUseKind.ZERO_COST_RECORD_VIEW:
-            return False
-        if use_kind is ExceptBindingUseKind.PAYLOAD_FIELD:
-            return False
-        return self._thrown_names_may_include_user_payload(caught_name, thrown_names)
-
-    def _zero_cost_payload_field_allowed_for_catch_binding(
-        self: ExceptionAnalysisHost,
-        caught_name: str | None,
-        as_name: str | None,
-        body: list[HirStatement],
-        thrown_names: set[str] | None,
-    ) -> bool:
-        if self._zero_cost_payload_field_has_unique_user_exception(
-            caught_name, thrown_names
+        """执行 exception payload guard 分析“exception_record_param_payload_uses_match_type_guard”。"""
+        if not self.queries.is_exception_record_type(
+            param.type_annotation or param.resolved_type
         ):
-            return True
-        if not as_name:
             return False
-        return self._except_binding_payload_field_uses_are_type_guarded(
-            as_name, body, thrown_names
-        )
-
-    def _caught_name_can_match_user_exception(
-        self: ExceptionAnalysisHost, caught_name: str | None
-    ) -> bool:
-        if caught_name is None:
+        key = (id(func), param.name, tuple(sorted(guarded_classes)))
+        if key in visiting:
             return True
-        if caught_name in self._class_fields:
-            return True
-        return caught_name in BUILTIN_EXCEPTIONS and exception_matches(
-            "Exception", caught_name
-        )
-
-    def _thrown_names_have_unknown_user_payload(
-        self: ExceptionAnalysisHost,
-        caught_name: str | None,
-        thrown_names: set[str] | None,
-    ) -> bool:
-        return (
-            thrown_names is None or "BaseException" in thrown_names
-        ) and self._caught_name_can_match_user_exception(caught_name)
-
-    def _thrown_names_may_include_user_payload(
-        self: ExceptionAnalysisHost,
-        caught_name: str | None,
-        thrown_names: set[str] | None,
-    ) -> bool:
-        if self._thrown_names_have_unknown_user_payload(caught_name, thrown_names):
-            return True
-        return any(
-            self._exception_class_matches(exact_name, caught_name)
-            for exact_name in thrown_names or set()
-            if exact_name in self._class_fields
-        )
+        visiting.add(key)
+        try:
+            aliases = self.aliases.except_binding_alias_closure(param.name, func.body)
+            record_names = {param.name, *aliases}
+            ok, _has_payload, _terminates = (
+                self.statements_payload_field_uses_are_type_guarded(
+                    func.body,
+                    param.name,
+                    aliases,
+                    record_names,
+                    container_names=set(),
+                    guarded_classes=guarded_classes,
+                )
+            )
+            return ok
+        finally:
+            visiting.remove(key)

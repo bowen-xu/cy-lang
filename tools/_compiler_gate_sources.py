@@ -23,7 +23,7 @@ _CALL_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
 )
 _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "exception_body_unwind_analysis.py",
-    "exception_catch_binding_policy.py",
+    "exception_catch_binding_analysis.py",
     "exception_catch_payload_fields.py",
     "exception_constructor_cleanup.py",
     "exception_effect_summary.py",
@@ -35,9 +35,10 @@ _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "exception_payload_type_analysis.py",
     "exception_raise_unwind_analysis.py",
     "exception_record_queries.py",
-    "exception_record_alias_analysis.py",
-    "exception_record_container_analysis.py",
-    "exception_record_identity_analysis.py",
+    "exception_payload_guard_analyzer.py",
+    "exception_record_alias_queries.py",
+    "exception_record_base_queries.py",
+    "exception_record_flow_analyzer.py",
     "exception_statement_unwind_analysis.py",
     "exception_try_callable_context.py",
     "exception_try_except_unwind_analysis.py",

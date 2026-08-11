@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirDictLiteral,
     HirDictType,
+    HirExprStmt,
     HirFor,
     HirFunction,
     HirFuncType,
@@ -2866,10 +2867,12 @@ class MirEHModelTests(unittest.TestCase):
         view_target = HirFunction(
             name="view",
             params=[HirParam("e", type_annotation=record_type)],
+            body=[HirExprStmt(HirAttr(HirNameRef("e"), "message"))],
         )
         payload_target = HirFunction(
             name="payload",
             params=[HirParam("e", type_annotation=record_type)],
+            body=[HirExprStmt(HirNameRef("e"))],
         )
         call = HirCall(callee=HirNameRef("dispatch"), args=[HirNameRef("err")])
 
@@ -2880,12 +2883,16 @@ class MirEHModelTests(unittest.TestCase):
             def _call_target_functions(self, expr):
                 return [view_target, payload_target]
 
-            def _exception_record_param_use_kind(self, func, param, visiting=None):
-                if func is view_target:
-                    return ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
-                if func is payload_target:
-                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
-                return ExceptBindingUseKind.UNUSED
+            def _canonical_type(self, typ):
+                return typ
+
+            def _walk_statements(self, statements):
+                return statements
+
+            def _stmt_expressions(self, statement):
+                if isinstance(statement, HirExprStmt):
+                    return [statement.expr]
+                return []
 
         lowerer = Lowerer()
 

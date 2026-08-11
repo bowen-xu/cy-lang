@@ -35,14 +35,18 @@ _PAYLOAD_IMPLEMENTATIONS: Final[tuple[str, ...]] = (
     "cyc.mir.exception_payload_alias_queries",
     "cyc.mir.exception_payload_borrow_solver",
 )
+_CATCH_SERVICES: Final[tuple[str, ...]] = (
+    "cyc.mir.exception_record_base_queries",
+    "cyc.mir.exception_record_flow_analyzer",
+    "cyc.mir.exception_record_alias_queries",
+    "cyc.mir.exception_payload_guard_analyzer",
+)
+_CATCH_COORDINATOR: Final[str] = "cyc.mir.exception_catch_binding_analysis"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_constructor_cleanup",
     "cyc.mir.exception_effect_summary",
     "cyc.mir.exception_record_queries",
-    "cyc.mir.exception_catch_binding_policy",
-    "cyc.mir.exception_record_alias_analysis",
-    "cyc.mir.exception_record_identity_analysis",
-    "cyc.mir.exception_record_container_analysis",
+    _CATCH_COORDINATOR,
     "cyc.mir.exception_catch_payload_fields",
     "cyc.mir.exception_payload_borrow_analysis",
     "cyc.mir.exception_payload_type_analysis",
@@ -52,16 +56,14 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ExceptionConstructorCleanupMixin",
     "ExceptionEffectSummaryMixin",
     "ExceptionRecordQueryMixin",
-    "ExceptionCatchBindingPolicyMixin",
-    "ExceptionRecordAliasAnalysisMixin",
-    "ExceptionRecordIdentityAnalysisMixin",
-    "ExceptionRecordContainerAnalysisMixin",
+    "ExceptionCatchBindingAnalysisMixin",
     "ExceptionCatchPayloadFieldAnalysisMixin",
     "ExceptionPayloadBorrowAnalysisMixin",
     "ExceptionPayloadTypeAnalysisMixin",
     "ExceptionPayloadEscapeAnalysisMixin",
 )
 _ADDITIONAL_PUBLIC_EXPORTS: Final[dict[str, tuple[str, ...]]] = {
+    _CATCH_COORDINATOR: ("ExceptionCatchBindingAnalyzer",),
     "cyc.mir.exception_record_queries": ("expression_references_names",),
     "cyc.mir.exception_payload_borrow_analysis": ("PayloadBorrowAnalyzer",),
 }
@@ -82,6 +84,55 @@ _LEGACY_PATHS: Final[tuple[str, ...]] = (
     "_exception_lowering_catch_binding_analysis_06.py",
     "_exception_lowering_catch_binding_analysis_07.py",
     "_exception_lowering_catch_binding_analysis_08.py",
+    "exception_catch_binding_policy.py",
+    "exception_record_alias_analysis.py",
+    "exception_record_identity_analysis.py",
+    "exception_record_container_analysis.py",
+)
+
+_FLOW_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
+    {
+        "except_binding_alias_pair",
+        "exception_record_container_param_is_safe",
+        "exception_record_container_view_call_target_is_safe",
+        "exception_record_container_view_param_is_safe",
+        "exception_record_identity_arg_source_name",
+        "exception_record_identity_call_source_name",
+        "exception_record_identity_call_target_source_name",
+        "exception_record_param_use_kind",
+        "expr_except_binding_use_kind",
+        "expr_exception_record_param_use_kind",
+        "expr_exception_record_view_call_target_use_kind",
+        "expr_exception_record_view_call_use_kind",
+        "expr_is_exception_record_identity_view_condition",
+        "expr_is_exception_record_view_expr",
+        "expr_is_safe_exception_record_container_view",
+        "expr_is_safe_exception_record_container_view_call",
+        "expr_references_exception_record_container_only_as_safe_view",
+        "function_is_exception_record_identity_return",
+        "if_exception_record_identity_flow",
+        "match_exception_record_identity_flow",
+        "return_value_is_exception_record_identity",
+        "statements_exception_record_identity_flow",
+        "statements_return_exception_record_identity",
+        "stmt_exception_record_identity_flow",
+        "stmt_is_exception_record_identity_view_only",
+        "stmt_is_exception_record_view_reraise",
+        "stmt_is_safe_exception_record_container_view_literal",
+        "stmt_redefines_name",
+    }
+)
+_GUARD_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
+    {
+        "exception_record_call_payload_uses_match_type_guard",
+        "exception_record_call_target_payload_uses_match_type_guard",
+        "exception_record_param_payload_uses_match_type_guard",
+        "expr_payload_field_uses_match_type_guard",
+        "if_payload_field_uses_are_type_guarded",
+        "match_payload_field_uses_are_type_guarded",
+        "statements_payload_field_uses_are_type_guarded",
+        "stmt_payload_field_uses_are_type_guarded",
+    }
 )
 
 
@@ -113,6 +164,19 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
     return ()
 
 
+def _class_method_names(tree: ast.Module, class_name: str) -> set[str]:
+    """读取指定类直接定义的方法名称。"""
+
+    class_node = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name == class_name
+    )
+    return {
+        node.name for node in class_node.body if isinstance(node, ast.FunctionDef)
+    }
+
+
 class MirExceptionAnalysisDependencyTests(unittest.TestCase):
     """验证首批 exception analysis 职责与残余 facade 保持单向边界。"""
 
@@ -127,6 +191,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             _PAYLOAD_CONTRACT,
             _PAYLOAD_HOST,
             *_PAYLOAD_IMPLEMENTATIONS,
+            *_CATCH_SERVICES,
             *_RESPONSIBILITIES,
         }
         offenders = [
@@ -187,6 +252,59 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             ),
             _exported_names(_tree(_CATCH_BINDING_CONTRACT)),
         )
+
+    def test_catch_binding_services_have_one_way_dependencies(self) -> None:
+        """catch coordinator 应按 base、flow、alias、guard 的方向组合服务。"""
+
+        expected_dependencies: dict[str, set[str]] = {
+            _CATCH_SERVICES[0]: set(),
+            _CATCH_SERVICES[1]: {_CATCH_SERVICES[0]},
+            _CATCH_SERVICES[2]: {_CATCH_SERVICES[0], _CATCH_SERVICES[1]},
+            _CATCH_SERVICES[3]: set(_CATCH_SERVICES[:3]),
+            _CATCH_COORDINATOR: set(_CATCH_SERVICES),
+        }
+        catch_modules = {*_CATCH_SERVICES, _CATCH_COORDINATOR}
+        for module, expected in expected_dependencies.items():
+            with self.subTest(module=module):
+                imports = {
+                    node.module
+                    for node in ast.walk(_tree(module))
+                    if isinstance(node, ast.ImportFrom)
+                    and node.module in catch_modules
+                }
+                self.assertEqual(expected, imports)
+
+    def test_recursive_method_closures_live_in_explicit_analyzers(self) -> None:
+        """真实递归闭包不得再通过 stage host 在职责 mixin 间反向互调。"""
+
+        flow_tree = _tree(_CATCH_SERVICES[1])
+        guard_tree = _tree(_CATCH_SERVICES[3])
+        self.assertTrue(
+            _FLOW_CLOSURE_METHODS.issubset(
+                _class_method_names(flow_tree, "ExceptionRecordFlowAnalyzer")
+            )
+        )
+        self.assertTrue(
+            _GUARD_CLOSURE_METHODS.issubset(
+                _class_method_names(guard_tree, "ExceptionPayloadGuardAnalyzer")
+            )
+        )
+        owned_methods = _FLOW_CLOSURE_METHODS | _GUARD_CLOSURE_METHODS
+        for module, tree in (
+            (_CATCH_SERVICES[1], flow_tree),
+            (_CATCH_SERVICES[3], guard_tree),
+        ):
+            with self.subTest(module=module):
+                host_calls = {
+                    node.attr
+                    for node in ast.walk(tree)
+                    if isinstance(node, ast.Attribute)
+                    and isinstance(node.value, ast.Attribute)
+                    and isinstance(node.value.value, ast.Name)
+                    and node.value.value.id == "self"
+                    and node.value.attr == "host"
+                }
+                self.assertTrue(owned_methods.isdisjoint(host_calls))
 
     def test_payload_borrow_modules_have_public_one_way_boundaries(self) -> None:
         """payload coordinator 单向组合公开 query、solver 与 typed contract。"""
@@ -300,6 +418,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             _PAYLOAD_CONTRACT,
             _PAYLOAD_HOST,
             *_PAYLOAD_IMPLEMENTATIONS,
+            *_CATCH_SERVICES,
             *_RESPONSIBILITIES,
         ):
             with self.subTest(module=module):
@@ -323,6 +442,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
             _PAYLOAD_CONTRACT,
             _PAYLOAD_HOST,
             *_PAYLOAD_IMPLEMENTATIONS,
+            *_CATCH_SERVICES,
             *_RESPONSIBILITIES,
         }
         findings = {

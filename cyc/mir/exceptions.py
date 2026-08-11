@@ -2,96 +2,48 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 from cyc.exceptions import (
     BUILTIN_EXCEPTIONS,
     exception_class_matches,
     exception_matches,
 )
-
 from cyc.hir.class_layout import direct_nominal_base_names
-
-from cyc.hir.decorators import decorators_mark_const_method
-
 from cyc.hir.nodes import (
-    HirAssign,
-    HirAttr,
-    HirArrayConsExpr,
     HirArrayType,
-    HirBinOp,
+    HirAttr,
     HirBreak,
     HirCall,
     HirClass,
     HirContinue,
-    HirCrefExpr,
-    HirCrefLoadExpr,
-    HirCrefType,
     HirDel,
-    HirExpression,
-    HirExprStmt,
-    HirFor,
-    HirFuncType,
-    HirFunction,
-    HirIf,
-    HirIListType,
-    HirIsinstance,
-    HirLiteral,
-    HirDictLiteral,
     HirDictType,
-    HirListLiteral,
+    HirExpression,
+    HirFor,
+    HirFunction,
+    HirFuncType,
+    HirIf,
     HirListType,
+    HirLiteral,
     HirMatch,
     HirNameRef,
     HirNewExpr,
-    HirNonlocal,
-    HirPass,
-    HirGlobal,
     HirPrimitiveType,
     HirRaise,
-    HirRefExpr,
-    HirReturn,
     HirRefType,
-    HirSetLiteral,
+    HirReturn,
     HirSetType,
-    HirStatement,
-    HirSubscript,
     HirTry,
-    HirType,
-    HirTypeExpr,
-    HirTypeAlias,
-    HirTupleLiteral,
     HirTupleType,
-    HirUnsafeCastExpr,
-    HirVarDecl,
-    HirVrefType,
-    HirWhile,
     HirUnresolvedType,
     HirUrefType,
+    HirVarDecl,
+    HirWhile,
     PrimitiveKind,
 )
-
-from cyc.hir.type_normalization import is_variant_family_type
-
-from cyc.hir.traversal import direct_hir_children
-
 from cyc.mir.callable_tracking import CallableTrackingMixin
-
-from cyc.mir.exception_abi import (
-    ExceptionBindingSlotsRegistry,
-    ExceptionObjectSlots,
-    ExceptionLoweringMode,
-    builtin_exception_type_id,
-    exception_record_field,
-    exception_record_value_type,
-    exception_object_slots,
-    exception_object_value_type,
-    exception_object_value_field,
-    exception_object_values,
-)
-
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
@@ -109,41 +61,39 @@ from cyc.mir.eh import (
     MirThrowTerminator,
     build_try_catch_layout,
 )
-
-from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
-
-from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
-
-from cyc.mir.exception_context import ExceptionAbiContextMixin
-
-from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
-
+from cyc.mir.exception_abi import (
+    ExceptionBindingSlotsRegistry,
+    ExceptionLoweringMode,
+    ExceptionObjectSlots,
+    builtin_exception_type_id,
+    exception_object_slots,
+    exception_object_value_field,
+    exception_object_value_type,
+    exception_object_values,
+    exception_record_field,
+    exception_record_value_type,
+)
+from cyc.mir.exception_body_unwind_analysis import ExceptionBodyUnwindAnalysisMixin
+from cyc.mir.exception_catch_binding_analysis import ExceptionCatchBindingAnalysisMixin
 from cyc.mir.exception_catch_payload_fields import (
     ExceptionCatchPayloadFieldAnalysisMixin,
 )
-from cyc.mir.exception_catch_binding_policy import ExceptionCatchBindingPolicyMixin
 from cyc.mir.exception_constructor_cleanup import ExceptionConstructorCleanupMixin
-from cyc.mir.exception_body_unwind_analysis import ExceptionBodyUnwindAnalysisMixin
+from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.exception_effect_summary import ExceptionEffectSummaryMixin
 from cyc.mir.exception_nested_try_unwind_analysis import (
     ExceptionNestedTryUnwindAnalysisMixin,
 )
-from cyc.mir.exception_payload_escape_analysis import (
-    ExceptionPayloadEscapeAnalysisMixin,
-)
 from cyc.mir.exception_payload_borrow_analysis import (
     ExceptionPayloadBorrowAnalysisMixin,
 )
+from cyc.mir.exception_payload_escape_analysis import (
+    ExceptionPayloadEscapeAnalysisMixin,
+)
 from cyc.mir.exception_payload_type_analysis import ExceptionPayloadTypeAnalysisMixin
-from cyc.mir.exception_record_queries import ExceptionRecordQueryMixin
-from cyc.mir.exception_record_alias_analysis import ExceptionRecordAliasAnalysisMixin
-from cyc.mir.exception_record_container_analysis import (
-    ExceptionRecordContainerAnalysisMixin,
-)
-from cyc.mir.exception_record_identity_analysis import (
-    ExceptionRecordIdentityAnalysisMixin,
-)
 from cyc.mir.exception_raise_unwind_analysis import ExceptionRaiseUnwindAnalysisMixin
+from cyc.mir.exception_record_queries import ExceptionRecordQueryMixin
+from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 from cyc.mir.exception_statement_unwind_analysis import (
     ExceptionStatementUnwindAnalysisMixin,
 )
@@ -160,27 +110,9 @@ from cyc.mir.exception_unwind_callable_dispatch import (
 )
 from cyc.mir.exception_unwind_target_analysis import ExceptionUnwindTargetAnalysisMixin
 from cyc.mir.exception_unwind_traversal import ExceptionUnwindTraversalMixin
+from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
 
-from ._exception_lowering_raise_construction_01 import (
-    _ExceptionLoweringRaiseConstruction01,
-)
-from ._exception_lowering_raise_construction_02 import (
-    _ExceptionLoweringRaiseConstruction02,
-)
-from ._exception_lowering_raise_construction_03 import (
-    _ExceptionLoweringRaiseConstruction03,
-)
-from ._exception_lowering_raise_construction_04 import (
-    _ExceptionLoweringRaiseConstruction04,
-)
-from ._exception_lowering_raise_construction_05 import (
-    _ExceptionLoweringRaiseConstruction05,
-)
-from ._exception_lowering_try_fast_path_01 import _ExceptionLoweringTryFastPath01
-from ._exception_lowering_try_fast_path_04 import _ExceptionLoweringTryFastPath04
-from ._exception_lowering_try_fast_path_05 import _ExceptionLoweringTryFastPath05
-from ._exception_lowering_try_fast_path_06 import _ExceptionLoweringTryFastPath06
-from ._exception_lowering_try_fast_path_07 import _ExceptionLoweringTryFastPath07
 from ._exception_lowering_finally_fast_path_01 import (
     _ExceptionLoweringFinallyFastPath01,
 )
@@ -208,6 +140,26 @@ from ._exception_lowering_finally_fast_path_08 import (
 from ._exception_lowering_finally_fast_path_09 import (
     _ExceptionLoweringFinallyFastPath09,
 )
+from ._exception_lowering_raise_construction_01 import (
+    _ExceptionLoweringRaiseConstruction01,
+)
+from ._exception_lowering_raise_construction_02 import (
+    _ExceptionLoweringRaiseConstruction02,
+)
+from ._exception_lowering_raise_construction_03 import (
+    _ExceptionLoweringRaiseConstruction03,
+)
+from ._exception_lowering_raise_construction_04 import (
+    _ExceptionLoweringRaiseConstruction04,
+)
+from ._exception_lowering_raise_construction_05 import (
+    _ExceptionLoweringRaiseConstruction05,
+)
+from ._exception_lowering_try_fast_path_01 import _ExceptionLoweringTryFastPath01
+from ._exception_lowering_try_fast_path_04 import _ExceptionLoweringTryFastPath04
+from ._exception_lowering_try_fast_path_05 import _ExceptionLoweringTryFastPath05
+from ._exception_lowering_try_fast_path_06 import _ExceptionLoweringTryFastPath06
+from ._exception_lowering_try_fast_path_07 import _ExceptionLoweringTryFastPath07
 from ._exception_lowering_zero_cost_lowering_01 import (
     _ExceptionLoweringZeroCostLowering01,
 )
@@ -255,10 +207,7 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringTryFastPath06,
     _ExceptionLoweringTryFastPath07,
     ExceptionRecordQueryMixin,
-    ExceptionCatchBindingPolicyMixin,
-    ExceptionRecordAliasAnalysisMixin,
-    ExceptionRecordIdentityAnalysisMixin,
-    ExceptionRecordContainerAnalysisMixin,
+    ExceptionCatchBindingAnalysisMixin,
     ExceptionCatchPayloadFieldAnalysisMixin,
     ExceptionPayloadBorrowAnalysisMixin,
     ExceptionPayloadTypeAnalysisMixin,
