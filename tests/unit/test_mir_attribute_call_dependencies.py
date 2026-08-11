@@ -189,7 +189,7 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
 
         self.assertEqual({}, findings)
 
-    def test_captured_lvalue_marker_is_isolated_to_direct_call_lowering(self) -> None:
+    def test_captured_lvalue_lowering_uses_no_dynamic_marker(self) -> None:
         marker_modules: set[str] = set()
         for path in (_ROOT / "cyc").rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -201,7 +201,7 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
                     ".".join(path.relative_to(_ROOT).with_suffix("").parts)
                 )
 
-        self.assertEqual({"cyc.mir.expression_calls"}, marker_modules)
+        self.assertEqual(set(), marker_modules)
 
     def test_runtime_and_exception_gates_scan_public_fragments(self) -> None:
         gate_sources = (_ROOT / "tools" / "_compiler_gate_sources.py").read_text(

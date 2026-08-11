@@ -2,37 +2,45 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirClass,
     HirCrefType,
     HirDictType,
-    HirFuncType,
+    HirExpression,
     HirFunction,
+    HirFuncType,
     HirListType,
     HirNameRef,
+    HirParam,
     HirRefType,
     HirSetType,
     HirTupleType,
+    HirType,
     HirUnresolvedType,
     HirVarDecl,
 )
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.call_attr import AttributeCallLoweringMixin
+from cyc.mir.call_builtins import BuiltinCallLoweringMixin
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
     MirInvokeTerminator,
 )
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
-from cyc.mir.call_attr import AttributeCallLoweringMixin
-from cyc.mir.call_builtins import BuiltinCallLoweringMixin
+from cyc.mir.expression_contract import ExpressionLoweringResult, mir_hir_type
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["CallExpressionLoweringMixin"]
 
 
 class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLoweringMixin):
     """Lower direct calls, method calls, constructors, and call-like deref."""
 
-    def _lower_call_expr(self, expr: HirCall):
+    def _lower_call_expr(self, expr: HirCall) -> ExpressionLoweringResult:
         self._lower_call_unpack_temps(expr)
 
         deref_call = self._lower_explicit_deref_call(expr)
@@ -41,8 +49,11 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
 
         attr_callable_value_call = (
             isinstance(expr.callee, HirAttr)
-            and getattr(expr, "resolved_func", None) is None
-            and isinstance(self._canonical_type(getattr(expr.callee, "resolved_type", None)), HirFuncType)
+            and expr.resolved_func is None
+            and isinstance(
+                self._canonical_type(expr.callee.resolved_type),
+                HirFuncType,
+            )
         )
         if isinstance(expr.callee, HirAttr) and not attr_callable_value_call:
             return self._lower_attr_call_expr(expr)
@@ -109,41 +120,43 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                         resolved_func = var_decl.initializer.resolved_def
             elif expr.callee.resolved_def and isinstance(expr.callee.resolved_def, HirFunction):
                 resolved_func = expr.callee.resolved_def
-        if getattr(expr, 'resolved_func', None) is not None:
+        if isinstance(expr.resolved_func, HirFunction):
             resolved_func = expr.resolved_func
             callee_name = self._lowered_function_name(resolved_func)
 
         callee_value = None
-        callee_func_type = self._canonical_type(getattr(expr.callee, "resolved_type", None))
+        callee_func_type = self._canonical_type(expr.callee.resolved_type)
         if resolved_func is None and isinstance(callee_func_type, HirFuncType):
             callee_value, _ = self._lower_expr(expr.callee)
     
         # Build args with captured variables
         args = list(expr.args)
+        lvalue_argument_ids: set[int] = set()
         if resolved_func and expr.kwargs:
             args = self._complete_call_args(resolved_func, args, expr.kwargs)
-        if resolved_func and hasattr(resolved_func, 'captured_vars'):
-            by_ref_ids = {id(captured) for captured in getattr(resolved_func, "captured_by_ref", [])}
+        if resolved_func is not None:
+            by_ref_ids = {id(captured) for captured in resolved_func.captured_by_ref}
             for captured in resolved_func.captured_vars:
                 captured_expr = HirNameRef(name=captured.name, resolved_def=captured)
                 if id(captured) in by_ref_ids:
-                    captured_expr._pass_lvalue_addr = True
+                    lvalue_argument_ids.add(id(captured_expr))
                 args.append(captured_expr)
     
         if resolved_func and len(args) < len(resolved_func.params):
             args = self._complete_call_args(resolved_func, args, {})
     
         lowered_args = []
-        callee_params = list(getattr(resolved_func, "params", [])) if resolved_func is not None else []
+        callee_params = list(resolved_func.params) if resolved_func is not None else []
         allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(resolved_func)
         for index, arg in enumerate(args):
-            if getattr(arg, "_pass_lvalue_addr", False):
+            if id(arg) in lvalue_argument_ids:
                 av = self._lower_lvalue_addr(arg)
             else:
                 expected_type = (
-                    callee_params[index].type_annotation or getattr(callee_params[index], "resolved_type", None)
+                    callee_params[index].type_annotation
+                    or callee_params[index].resolved_type
                     if index < len(callee_params)
-                    else getattr(arg, "resolved_type", None)
+                    else arg.resolved_type
                 )
                 av, _ = self._lower_expr_with_callable_abi_context(
                     arg,
@@ -153,7 +166,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             lowered_args.append(av)
         clean_callable_call = False
         if callee_value is not None:
-            clean_callable_call = getattr(callee_value, "callable_abi", None) == "clean"
+            clean_callable_call = callee_value.callable_abi == "clean"
             if clean_callable_call:
                 lowered_args = self._materialize_owned_call_args(
                     lowered_args,
@@ -188,7 +201,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             if callee_value is not None
             else MirOperand(kind='const', value=callee_name)
         )
-        emitted_invoke = self._emit_call_or_invoke(
+        _ = self._emit_call_or_invoke(
             callee=call_callee,
             args=lowered_args,
             dest=v,
@@ -200,20 +213,23 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         )
         return v, expr.resolved_type
 
-    def _runtime_callable_expr_is_legacy_boundary_source(self, expr) -> bool:
+    def _runtime_callable_expr_is_legacy_boundary_source(
+        self,
+        expr: HirExpression,
+    ) -> bool:
         return self._expr_is_legacy_callable_boundary_source(expr)
 
     def _materialize_owned_call_args(
         self,
-        lowered_args: list,
-        arg_exprs: list,
-        params: list,
+        lowered_args: list[MirVar],
+        arg_exprs: Sequence[HirExpression | MirVar],
+        params: Sequence[HirParam | HirType],
         *,
         param_offset: int = 0,
         clean_callable_params: bool = True,
         clean_callable_param_indices: set[int] | None = None,
-    ) -> list:
-        materialized_args = []
+    ) -> list[MirVar]:
+        materialized_args: list[MirVar] = []
         for index, (arg_var, arg_expr) in enumerate(zip(lowered_args, arg_exprs)):
             param_index = index + param_offset
             param_type = self._call_param_type_at(params, param_index)
@@ -222,7 +238,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             else:
                 param_uses_clean_callable = clean_callable_params
             transfer_callable_ownership = isinstance(param_type, HirFuncType) and (
-                not param_uses_clean_callable or getattr(arg_var, "callable_abi", None) == "clean"
+                not param_uses_clean_callable or arg_var.callable_abi == "clean"
             )
             if (
                 isinstance(param_type, HirTupleType)
@@ -232,7 +248,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 copy_v = self._current_func.new_var("tuple_arg")
                 copy_v.type = param_type
                 self._copy_callable_storage_abi_preserving_existing(copy_v, arg_var)
-                tuple_storage_abi = getattr(arg_var, "callable_storage_abi", None)
+                tuple_storage_abi = arg_var.callable_storage_abi
                 tuple_metadata = project_callable_storage_fields_for_abi(tuple_storage_abi)
                 self._current_block.instructions.append(MirInstr(
                     opcode=Opcode.TUPLE_COPY,
@@ -248,7 +264,11 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             materialized_args.append(
                 self._materialize_owned_subscript_source(
                     arg_var,
-                    getattr(arg_expr, "resolved_type", None) or getattr(arg_expr, "type", None),
+                    (
+                        arg_expr.resolved_type
+                        if isinstance(arg_expr, HirExpression)
+                        else mir_hir_type(arg_expr)
+                    ),
                     transfer_callable_ownership=transfer_callable_ownership,
                     transfer_container_ownership=isinstance(param_type, (HirListType, HirDictType, HirSetType)),
                     transfer_tuple_ownership=isinstance(param_type, HirTupleType),
@@ -257,12 +277,16 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             )
         return materialized_args
 
-    def _call_param_type_at(self, params: list, param_index: int):
+    def _call_param_type_at(
+        self,
+        params: Sequence[HirParam | HirType],
+        param_index: int,
+    ) -> HirType | None:
         if param_index < 0 or param_index >= len(params):
             return None
         param = params[param_index]
-        if hasattr(param, "type_annotation"):
-            return self._canonical_type(param.type_annotation or getattr(param, "resolved_type", None))
+        if isinstance(param, HirParam):
+            return self._canonical_type(param.type_annotation or param.resolved_type)
         return self._canonical_type(param)
 
     def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool:
@@ -282,23 +306,26 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         for temp in expr.unpack_temporaries:
             self._lower_var_decl(temp)
 
-    def _lower_explicit_deref_call(self, expr: HirCall):
+    def _lower_explicit_deref_call(
+        self,
+        expr: HirCall,
+    ) -> ExpressionLoweringResult | None:
         if expr.args or expr.kwargs:
             return None
         if isinstance(expr.callee, HirNameRef) and isinstance(expr.callee.resolved_def, (HirFunction, HirClass)):
             return None
-        if not isinstance(self._canonical_type(expr.callee.resolved_type), (HirRefType, HirCrefType)):
+        ref_type = self._canonical_type(expr.callee.resolved_type)
+        if not isinstance(ref_type, (HirRefType, HirCrefType)):
             return None
         ref_var, _ = self._lower_expr(expr.callee)
-        ref_type = self._canonical_type(expr.callee.resolved_type)
         inner_type = self._canonical_type(ref_type.inner)
-        if isinstance(inner_type, HirUnresolvedType) and inner_type.name in getattr(self, "_class_fields", {}):
+        if isinstance(inner_type, HirUnresolvedType) and inner_type.name in self._class_fields:
             ref_var.type = inner_type
             ref_var.type_hint = inner_type.name
             return ref_var, expr.resolved_type
         v = self._current_func.new_var("deref")
         v.type = expr.resolved_type
-        if isinstance(inner_type, HirFuncType) and getattr(ref_var, "ref_inner_callable_abi", None) == "clean":
+        if isinstance(inner_type, HirFuncType) and ref_var.ref_inner_callable_abi == "clean":
             v.callable_abi = "clean"
         self._apply_ref_inner_callable_storage_abi(v, expr.resolved_type, ref_var)
         self._current_block.instructions.append(MirInstr(
@@ -312,12 +339,12 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         self,
         *,
         callee: MirOperand,
-        args: list,
-        dest,
-        return_type,
+        args: list[MirVar],
+        dest: MirVar | None,
+        return_type: HirType | None,
         unwind_label: str,
         normal_label_prefix: str = "invoke_normal",
-    ):
+    ) -> MirBasicBlock:
         """Emit a zero-cost EH invoke and continue lowering in its normal block."""
 
         if self._current_func is None or self._current_block is None:
@@ -341,9 +368,9 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         self,
         *,
         callee: MirOperand,
-        args: list,
-        dest,
-        return_type,
+        args: list[MirVar],
+        dest: MirVar | None,
+        return_type: HirType | None,
         unwind_label: str | None = None,
         may_unwind_for_cleanup: bool = False,
     ) -> bool:
@@ -359,7 +386,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
                 rhs=MirOperand(kind="const", value=args),
             ))
             return False
-        self._emit_zero_cost_invoke_call(
+        _ = self._emit_zero_cost_invoke_call(
             callee=callee,
             args=args,
             dest=dest,
