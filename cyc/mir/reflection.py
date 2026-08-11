@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import (
     HirClass,
+    HirExpression,
     HirHasattr,
     HirIsinstance,
     HirNameRef,
     HirPrimitiveType,
+    HirType,
     HirTypeExpr,
     HirUnresolvedType,
     HirVarDecl,
@@ -18,16 +18,19 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["ReflectionLoweringMixin"]
 
 
 class ReflectionLoweringMixin:
     """Lower ``isinstance``, ``type(...)``, and ``hasattr`` expressions."""
 
-    def _lower_isinstance_expr(self, expr: HirIsinstance) -> tuple[MirVar, Any]:
-        if getattr(expr, "_except_exception_runtime_check", False):
+    def _lower_isinstance_expr(self, expr: HirIsinstance) -> ExpressionLoweringResult:
+        if expr.exception_reflection_kind == "except_exception":
             return self._lower_except_exception_isinstance_expr(expr)
-        if getattr(expr, "_exception_record_runtime_check", False):
+        if expr.exception_reflection_kind == "exception_record":
             return self._lower_exception_record_isinstance_expr(expr)
 
         expr_type = self._canonical_type(expr.expr.resolved_type)
@@ -57,17 +60,16 @@ class ReflectionLoweringMixin:
 
         if isinstance(expr_type, HirVrefType):
             target_type = self._canonical_type(expr.type)
-            target_name = getattr(target_type, "name", None)
             protocol_name = self._protocol_type_name(target_type)
             if (
                 self._is_runtime_class_type(target_type)
             ) or (
-                protocol_name in getattr(self, "_protocols", {})
+                protocol_name in self._protocols
             ):
                 obj_var, _ = self._lower_expr(expr.expr)
                 v = self._current_func.new_var("is_inst")
                 v.type = expr.resolved_type
-                if protocol_name in getattr(self, "_protocols", {}):
+                if protocol_name in self._protocols:
                     check_type_ids = self._protocol_runtime_type_ids(target_type)
                 else:
                     check_type_ids = self._class_runtime_type_ids(target_type)
@@ -92,7 +94,12 @@ class ReflectionLoweringMixin:
         ))
         return v, None
 
-    def _combine_variant_tag_matches(self, tag_var: MirVar, target_indexes: list[int], result_type) -> MirVar:
+    def _combine_variant_tag_matches(
+        self,
+        tag_var: MirVar,
+        target_indexes: list[int],
+        result_type: HirType | None,
+    ) -> MirVar:
         result_var = None
         for target_index in target_indexes:
             tag_match = self._current_func.new_var("is_inst_tag")
@@ -117,18 +124,18 @@ class ReflectionLoweringMixin:
             result_var = combined
         return result_var
 
-    def _lower_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:
-        if getattr(expr, "_except_exception_runtime_type", False):
+    def _lower_type_expr(self, expr: HirTypeExpr) -> ExpressionLoweringResult:
+        if expr.exception_reflection_kind == "except_exception":
             return self._lower_except_exception_type_expr(expr)
-        if getattr(expr, "_exception_record_runtime_type", False):
+        if expr.exception_reflection_kind == "exception_record":
             return self._lower_exception_record_type_expr(expr)
 
         if isinstance(expr.expr, HirNameRef):
             target_name = self._type_expr_target_name(expr.expr)
             if (
                 target_name in BUILTIN_EXCEPTIONS
-                or target_name in getattr(self, "_class_fields", {})
-                or target_name in getattr(self, "_protocols", {})
+                or target_name in self._class_fields
+                or target_name in self._protocols
             ):
                 type_id = self._type_id(HirUnresolvedType(name=target_name))
                 v = self._current_func.new_var("type_id")
@@ -180,28 +187,41 @@ class ReflectionLoweringMixin:
         ))
         return v, None
 
-    def _lower_except_exception_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:
-        resolved_def = getattr(expr.expr, "resolved_def", None)
+    def _lower_except_exception_type_expr(
+        self,
+        expr: HirTypeExpr,
+    ) -> ExpressionLoweringResult:
+        if not isinstance(expr.expr, HirNameRef):
+            raise TypeError("except exception type reflection requires a name binding")
+        resolved_def = expr.expr.resolved_def
         except_decl = resolved_def if isinstance(resolved_def, HirVarDecl) else None
         slots = self._exception_slots_for_binding(except_decl)
         if slots is None:
             raise TypeError("except binding is missing exception type slot")
         return self._load_int64(slots.type_id, f"{expr.expr.name}_runtime_type"), expr.resolved_type
 
-    def _lower_except_exception_isinstance_expr(self, expr: HirIsinstance) -> tuple[MirVar, Any]:
-        resolved_def = getattr(expr.expr, "resolved_def", None)
+    def _lower_except_exception_isinstance_expr(
+        self,
+        expr: HirIsinstance,
+    ) -> ExpressionLoweringResult:
+        if not isinstance(expr.expr, HirNameRef):
+            raise TypeError("except exception isinstance requires a name binding")
+        resolved_def = expr.expr.resolved_def
         except_decl = resolved_def if isinstance(resolved_def, HirVarDecl) else None
         slots = self._exception_slots_for_binding(except_decl)
         if slots is None:
             raise TypeError("except binding is missing exception type slot")
         exc_type_value = self._load_int64(slots.type_id, f"{expr.expr.name}_isinstance_type")
-        target_name = getattr(self._canonical_type(expr.type), "name", None)
-        if target_name is None or (target_name not in BUILTIN_EXCEPTIONS and target_name not in getattr(self, "_class_fields", {})):
+        target_name = self._protocol_type_name(expr.type)
+        if target_name is None or (
+            target_name not in BUILTIN_EXCEPTIONS
+            and target_name not in self._class_fields
+        ):
             return self._const_bool_reflection_var("is_inst", 0, expr.resolved_type), None
         return self._except_match_var(exc_type_value, target_name), None
 
     def _type_expr_target_name(self, expr: HirNameRef) -> str:
-        target = getattr(expr, "resolved_def", None)
+        target = expr.resolved_def
         if isinstance(target, HirVarDecl) and isinstance(
             target.class_alias_target,
             HirClass,
@@ -209,7 +229,10 @@ class ReflectionLoweringMixin:
             return target.class_alias_target.name
         return expr.name
 
-    def _lower_exception_record_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:
+    def _lower_exception_record_type_expr(
+        self,
+        expr: HirTypeExpr,
+    ) -> ExpressionLoweringResult:
         record_addr = self._exception_record_addr(expr.expr)
         return self._load_exception_record_field(
             record_addr,
@@ -217,24 +240,35 @@ class ReflectionLoweringMixin:
             "record_runtime_type",
         ), expr.resolved_type
 
-    def _lower_exception_record_isinstance_expr(self, expr: HirIsinstance) -> tuple[MirVar, Any]:
+    def _lower_exception_record_isinstance_expr(
+        self,
+        expr: HirIsinstance,
+    ) -> ExpressionLoweringResult:
         record_addr = self._exception_record_addr(expr.expr)
         exc_type_value = self._load_exception_record_field(
             record_addr,
             "type_id",
             "record_isinstance_type",
         )
-        target_name = getattr(self._canonical_type(expr.type), "name", None)
-        if target_name is None or (target_name not in BUILTIN_EXCEPTIONS and target_name not in getattr(self, "_class_fields", {})):
+        target_name = self._protocol_type_name(expr.type)
+        if target_name is None or (
+            target_name not in BUILTIN_EXCEPTIONS
+            and target_name not in self._class_fields
+        ):
             return self._const_bool_reflection_var("is_inst", 0, expr.resolved_type), None
         return self._except_match_var(exc_type_value, target_name), None
 
-    def _exception_record_addr(self, expr) -> MirVar:
+    def _exception_record_addr(self, expr: HirExpression) -> MirVar:
         if self._is_lowerable_lvalue_expr(expr):
             return self._lower_lvalue_addr(expr)
         return self._lower_record_temp_addr(expr)
 
-    def _const_bool_reflection_var(self, name: str, value: int, result_type) -> MirVar:
+    def _const_bool_reflection_var(
+        self,
+        name: str,
+        value: int,
+        result_type: HirType | None,
+    ) -> MirVar:
         result = self._current_func.new_var(name)
         result.type = result_type
         self._current_block.instructions.append(MirInstr(
@@ -245,7 +279,7 @@ class ReflectionLoweringMixin:
         ))
         return result
 
-    def _lower_hasattr_expr(self, expr: HirHasattr) -> tuple[MirVar, Any]:
+    def _lower_hasattr_expr(self, expr: HirHasattr) -> ExpressionLoweringResult:
         expr_type = self._canonical_type(expr.obj.resolved_type)
         if isinstance(expr_type, HirVariantType):
             obj_var, _ = self._lower_expr(expr.obj)
@@ -277,8 +311,10 @@ class ReflectionLoweringMixin:
         ))
         return v, None
 
-    def _class_runtime_type_ids(self, target_type) -> list[int]:
-        target_name = target_type.name
+    def _class_runtime_type_ids(self, target_type: HirType) -> list[int]:
+        target_name = self._protocol_type_name(target_type)
+        if target_name is None:
+            raise TypeError("runtime class reflection requires a named type")
         names = {target_name}
         runtime_names = (
             self._runtime_class_interface_class_names(target_type)
@@ -287,13 +323,13 @@ class ReflectionLoweringMixin:
         )
         if runtime_names:
             names.update(runtime_names)
-        for class_name in sorted(getattr(self, "_classes", {})):
+        for class_name in sorted(self._classes):
             if self._is_subclass_name(class_name, target_name):
                 names.add(class_name)
         ids = [self._type_id(HirUnresolvedType(name=class_name)) for class_name in sorted(names)]
         return ids
 
-    def _protocol_runtime_type_ids(self, target_type) -> list[int]:
+    def _protocol_runtime_type_ids(self, target_type: HirType) -> list[int]:
         return [
             self._type_id(HirUnresolvedType(name=class_name))
             for class_name in self._runtime_protocol_class_names(target_type)

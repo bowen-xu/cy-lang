@@ -146,16 +146,16 @@ class ExpressionInferenceMixin:
             if self._is_class_interface_type(expr.type):
                 self._record_class_interface_runtime_target(expr.type)
             if self._is_except_exception_binding_expr(expr.expr):
-                expr._except_exception_runtime_check = True
+                expr.exception_reflection_kind = "except_exception"
             elif self._is_exception_record_type(self._resolve_type(expr.expr.resolved_type)):
-                expr._exception_record_runtime_check = True
+                expr.exception_reflection_kind = "exception_record"
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         elif isinstance(expr, HirTypeExpr):
             self._infer_expr(expr.expr)
             if self._is_except_exception_binding_expr(expr.expr):
-                expr._except_exception_runtime_type = True
+                expr.exception_reflection_kind = "except_exception"
             elif self._is_exception_record_type(self._resolve_type(expr.expr.resolved_type)):
-                expr._exception_record_runtime_type = True
+                expr.exception_reflection_kind = "exception_record"
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         elif isinstance(expr, HirHasattr):
             self._infer_expr(expr.obj)

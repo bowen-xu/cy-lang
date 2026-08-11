@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import override
+from typing import Literal, override
 
 from cyc.hir.metadata import (
     HirMembershipDispatchMetadata,
@@ -25,6 +25,7 @@ __all__: list[str] = [
     "HirCrefExpr",
     "HirCrefLoadExpr",
     "HirDictLiteral",
+    "HirExceptionReflectionKind",
     "HirExpression",
     "HirGenericClassConsExpr",
     "HirGenericClassTypeObjectExpr",
@@ -48,6 +49,8 @@ __all__: list[str] = [
     "HirVariantConsExpr",
     "HirVrefExpr",
 ]
+
+type HirExceptionReflectionKind = Literal["except_exception", "exception_record"]
 
 
 @dataclass
@@ -515,6 +518,12 @@ class HirIsinstance(HirExpression):
 
     expr: HirExpression
     type: HirType
+    exception_reflection_kind: HirExceptionReflectionKind | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:
@@ -538,6 +547,12 @@ class HirTypeExpr(HirExpression):
     """type(expr) expression."""
 
     expr: HirExpression
+    exception_reflection_kind: HirExceptionReflectionKind | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:
