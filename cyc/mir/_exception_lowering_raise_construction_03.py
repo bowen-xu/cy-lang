@@ -233,7 +233,9 @@ class _ExceptionLoweringRaiseConstruction03:
         if isinstance(expr, HirNameRef):
             if expr.name not in getattr(self, "_class_fields", {}) or expr.name in BUILTIN_EXCEPTIONS:
                 return False
-            ctor = getattr(expr, "_resolved_exception_ctor", None)
+            ctor = expr.resolved_exception_constructor
+            if ctor is not None and not isinstance(ctor, HirFunction):
+                raise TypeError("resolved exception constructor must be a function")
         elif isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
             if expr.callee.name not in getattr(self, "_class_fields", {}) or expr.callee.name in BUILTIN_EXCEPTIONS:
                 return False

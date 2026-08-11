@@ -15,6 +15,7 @@ __all__: list[str] = [
     "HirMembershipDispatchMetadata",
     "HirModuleMetadata",
     "HirProvenance",
+    "HirRaiseMetadata",
     "HirResolvedCallMetadata",
     "HirRuntimeDispatchMetadata",
     "HirTypeObjectConstructorCase",
@@ -80,6 +81,15 @@ class HirResolvedCallMetadata[CallT: HirNode]:
     """表达式在语义阶段解析出的替代调用。"""
 
     fallback: CallT | None = None
+
+
+@dataclass(slots=True)
+class HirRaiseMetadata:
+    """raise 语句在语义阶段解析出的异常值形态。"""
+
+    is_exception_record: bool = False
+    object_class_name: str | None = None
+    object_mode: Literal["ref", "cref", "value"] | None = None
 
 
 @dataclass(slots=True)

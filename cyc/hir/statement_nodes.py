@@ -8,7 +8,7 @@ from typing import override
 from cyc.hir.expression_nodes import (
     HirExpression,
 )
-from cyc.hir.metadata import HirLoopDispatchMetadata
+from cyc.hir.metadata import HirLoopDispatchMetadata, HirRaiseMetadata
 from cyc.hir.type_nodes import (
     HirNode,
     HirType,
@@ -348,3 +348,9 @@ class HirRaise(HirStatement):
     """抛出异常或重新抛出当前异常。"""
 
     expr: HirExpression | None = None
+    raise_metadata: HirRaiseMetadata = field(
+        default_factory=HirRaiseMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )

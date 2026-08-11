@@ -82,7 +82,7 @@ class _ExceptionLoweringRaiseConstruction02:
                 return True
             if expr.name not in getattr(self, "_class_fields", {}):
                 return False
-            return getattr(expr, "_resolved_exception_ctor", None) is None
+            return expr.resolved_exception_constructor is None
         if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
             if expr.callee.name not in BUILTIN_EXCEPTIONS:
                 return False
@@ -177,10 +177,10 @@ class _ExceptionLoweringRaiseConstruction02:
                 return True
             if expr.name not in getattr(self, "_class_fields", {}):
                 return False
-            return self._zero_cost_user_exception_ctor_is_trivial(
-                getattr(expr, "_resolved_exception_ctor", None),
-                visiting,
-            )
+            ctor = expr.resolved_exception_constructor
+            if ctor is not None and not isinstance(ctor, HirFunction):
+                raise TypeError("resolved exception constructor must be a function")
+            return self._zero_cost_user_exception_ctor_is_trivial(ctor, visiting)
         if not isinstance(expr, HirCall) or not isinstance(expr.callee, HirNameRef):
             return False
         if expr.callee.name not in BUILTIN_EXCEPTIONS:

@@ -195,9 +195,9 @@ class _ExceptionLoweringRaiseConstruction04:
         )
 
     def _lower_zero_cost_user_exception_object_payload(self, stmt: HirRaise) -> tuple[str, MirVar]:
-        class_name = getattr(stmt, "_raise_object_class_name", None)
-        mode = getattr(stmt, "_raise_object_mode", None)
-        if class_name is None or mode not in {"ref", "value", "cref"}:
+        class_name = stmt.raise_metadata.object_class_name
+        mode = stmt.raise_metadata.object_mode
+        if class_name is None or mode is None:
             raise TypeError("user exception object raise is missing lowering metadata")
         if mode == "ref":
             obj, _ = self._lower_expr(stmt.expr)

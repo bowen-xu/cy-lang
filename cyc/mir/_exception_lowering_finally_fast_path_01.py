@@ -91,7 +91,9 @@ class _ExceptionLoweringFinallyFastPath01:
     def _is_zero_cost_user_exception_name_raise(self, expr: HirNameRef, visiting: set[int]) -> bool:
         if expr.name not in getattr(self, "_class_fields", {}):
             return False
-        ctor = getattr(expr, "_resolved_exception_ctor", None)
+        ctor = expr.resolved_exception_constructor
+        if ctor is not None and not isinstance(ctor, HirFunction):
+            raise TypeError("resolved exception constructor must be a function")
         return self._zero_cost_user_exception_ctor_is_trivial(ctor, visiting)
 
     def _is_zero_cost_user_exception_constructor_raise(self, expr: HirCall, visiting: set[int]) -> bool:
@@ -99,11 +101,18 @@ class _ExceptionLoweringFinallyFastPath01:
             return False
         if expr.callee.name not in getattr(self, "_class_fields", {}):
             return False
-        if not self._zero_cost_user_exception_ctor_is_trivial(getattr(expr, "resolved_ctor", None), visiting):
+        ctor = expr.resolved_ctor
+        if ctor is not None and not isinstance(ctor, HirFunction):
+            raise TypeError("resolved exception constructor must be a function")
+        if not self._zero_cost_user_exception_ctor_is_trivial(ctor, visiting):
             return False
         return True
 
-    def _zero_cost_user_exception_ctor_is_trivial(self, ctor, visiting: set[int] | None = None) -> bool:
+    def _zero_cost_user_exception_ctor_is_trivial(
+        self,
+        ctor: HirFunction | None,
+        visiting: set[int] | None = None,
+    ) -> bool:
         if ctor is None:
             return True
         if visiting is None:
@@ -113,7 +122,7 @@ class _ExceptionLoweringFinallyFastPath01:
         visiting.add(id(ctor))
         clean_context = self._clean_callable_context_for_function(ctor)
         try:
-            for stmt in self._walk_statements(getattr(ctor, "body", [])):
+            for stmt in self._walk_statements(ctor.body):
                 if isinstance(stmt, HirTry):
                     if self._try_finally_supports_zero_cost_normal_only(
                         stmt,

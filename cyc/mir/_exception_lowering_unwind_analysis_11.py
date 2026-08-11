@@ -199,14 +199,21 @@ class _ExceptionLoweringUnwindAnalysis11:
                     return False
         return True
 
-    def _zero_cost_user_exception_raise_parts(self, stmt: HirRaise):
+    def _zero_cost_user_exception_raise_parts(
+        self,
+        stmt: HirRaise,
+    ) -> tuple[str, HirFunction | None, HirCall]:
         expr = stmt.expr
         if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
             class_name = expr.callee.name
-            ctor = getattr(expr, "resolved_ctor", None)
+            ctor = expr.resolved_ctor
+            if ctor is not None and not isinstance(ctor, HirFunction):
+                raise TypeError("resolved exception constructor must be a function")
             return class_name, ctor, expr
         if isinstance(expr, HirNameRef):
             class_name = expr.name
-            ctor = getattr(expr, "_resolved_exception_ctor", None)
+            ctor = expr.resolved_exception_constructor
+            if ctor is not None and not isinstance(ctor, HirFunction):
+                raise TypeError("resolved exception constructor must be a function")
             return class_name, ctor, HirCall(callee=HirNameRef(name=class_name), args=[], kwargs={})
         raise NotImplementedError("zero-cost user exception raise requires class constructor call or class name")

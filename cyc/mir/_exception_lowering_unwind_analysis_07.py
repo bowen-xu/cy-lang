@@ -99,7 +99,7 @@ class _ExceptionLoweringUnwindAnalysis07:
             ):
                 return set(bare_raise_exception_names)
             if self._is_user_exception_object_raise(stmt):
-                class_name = getattr(stmt, "_raise_object_class_name", None)
+                class_name = stmt.raise_metadata.object_class_name
                 expr_names = self._raise_expr_unwind_exception_names(
                     stmt,
                     visiting,

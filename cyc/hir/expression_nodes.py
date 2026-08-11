@@ -165,6 +165,12 @@ class HirNameRef(HirExpression):
 
     name: str
     generic_type_object_type: HirType | None = None
+    resolved_exception_constructor: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:

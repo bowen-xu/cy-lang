@@ -7,6 +7,7 @@ __all__: list[str] = []
 from cyc.mir.exceptions import (
     BUILTIN_EXCEPTIONS,
     HirCall,
+    HirFunction,
     HirNameRef,
     HirPrimitiveType,
     HirRaise,
@@ -172,12 +173,12 @@ class _ExceptionLoweringZeroCostLowering06:
         )
 
     def _is_user_exception_object_raise(self, stmt: HirRaise) -> bool:
-        return getattr(stmt, "_raise_object_class_name", None) is not None
+        return stmt.raise_metadata.object_class_name is not None
 
     def _lower_user_exception_object_raise(self, stmt: HirRaise) -> None:
-        class_name = getattr(stmt, "_raise_object_class_name", None)
-        mode = getattr(stmt, "_raise_object_mode", None)
-        if class_name is None or mode not in {"ref", "value", "cref"}:
+        class_name = stmt.raise_metadata.object_class_name
+        mode = stmt.raise_metadata.object_mode
+        if class_name is None or mode is None:
             raise TypeError("user exception object raise is missing lowering metadata")
         if mode == "ref":
             obj, _ = self._lower_expr(stmt.expr)
@@ -225,11 +226,15 @@ class _ExceptionLoweringZeroCostLowering06:
         expr = stmt.expr
         if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
             class_name = expr.callee.name
-            ctor = getattr(expr, "resolved_ctor", None)
+            ctor = expr.resolved_ctor
+            if ctor is not None and not isinstance(ctor, HirFunction):
+                raise TypeError("resolved exception constructor must be a function")
             ctor_call = expr
         elif isinstance(expr, HirNameRef):
             class_name = expr.name
-            ctor = getattr(expr, "_resolved_exception_ctor", None)
+            ctor = expr.resolved_exception_constructor
+            if ctor is not None and not isinstance(ctor, HirFunction):
+                raise TypeError("resolved exception constructor must be a function")
             ctor_call = HirCall(callee=HirNameRef(name=class_name), args=[], kwargs={})
         else:
             raise NotImplementedError("user exception raise requires class constructor call or class name")

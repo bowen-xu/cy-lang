@@ -1,6 +1,8 @@
-"""Exception statement inference helpers."""
+"""异常语句类型推断辅助能力。"""
 
 from __future__ import annotations
+
+from typing import Literal, TypeIs
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches
 from cyc.features.exceptions import is_exception_record_type
@@ -9,6 +11,7 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
+    HirExpression,
     HirNameRef,
     HirPrimitiveType,
     HirRaise,
@@ -22,26 +25,39 @@ __all__: list[str] = ["ExceptionInferenceMixin"]
 
 
 class ExceptionInferenceMixin:
-    """Validate currently supported built-in exception raise forms."""
+    """校验当前异常 ABI 支持的 raise 表达式形态。"""
 
     def _infer_raise_stmt(self, stmt: HirRaise) -> None:
-        if self._current_function_is_destructor() and not self._destructor_allows_direct_raise():
-            raise self._type_error_cls("__del__ cannot raise exceptions in the current exception ABI")
+        if (
+            self._current_function_is_destructor()
+            and not self._destructor_allows_direct_raise()
+        ):
+            raise self._type_error_cls(
+                "__del__ cannot raise exceptions in the current exception ABI"
+            )
         if stmt.expr is None:
             if not getattr(self, "_except_depth", 0):
                 raise self._type_error_cls("bare raise is only valid inside except")
             return
-        prev_allow_builtin_exception_ctor = self._allow_builtin_exception_constructor_call
+        prev_allow_builtin_exception_ctor = (
+            self._allow_builtin_exception_constructor_call
+        )
         prev_allow_destructor_exception_ctor = (
             self._allow_destructor_exception_constructor_call
         )
         self._allow_builtin_exception_constructor_call = True
-        self._allow_destructor_exception_constructor_call = self._current_function_is_destructor()
+        self._allow_destructor_exception_constructor_call = (
+            self._current_function_is_destructor()
+        )
         try:
             self._infer_expr(stmt.expr)
         finally:
-            self._allow_builtin_exception_constructor_call = prev_allow_builtin_exception_ctor
-            self._allow_destructor_exception_constructor_call = prev_allow_destructor_exception_ctor
+            self._allow_builtin_exception_constructor_call = (
+                prev_allow_builtin_exception_ctor
+            )
+            self._allow_destructor_exception_constructor_call = (
+                prev_allow_destructor_exception_ctor
+            )
         if isinstance(stmt.expr, HirNameRef) and stmt.expr.name in BUILTIN_EXCEPTIONS:
             return
         if self._is_user_exception_name(stmt.expr):
@@ -61,54 +77,69 @@ class ExceptionInferenceMixin:
             "raise currently supports built-in exceptions, exception classes/constructors, exception object refs/values, ExceptionRecord values, or except bindings"
         )
 
-    def _is_builtin_exception_constructor(self, expr) -> bool:
+    def _is_builtin_exception_constructor(
+        self,
+        expr: HirExpression,
+    ) -> TypeIs[HirCall]:
         return (
             isinstance(expr, HirCall)
             and isinstance(expr.callee, HirNameRef)
             and expr.callee.name in BUILTIN_EXCEPTIONS
         )
 
-    def _is_user_exception_constructor(self, expr) -> bool:
+    def _is_user_exception_constructor(self, expr: HirExpression) -> bool:
         if not (
             isinstance(expr, HirCall)
             and isinstance(expr.callee, HirNameRef)
-            and isinstance(getattr(expr.callee, "resolved_def", None), HirClass)
+            and isinstance(expr.callee.resolved_def, HirClass)
         ):
             return False
         if not self._is_exception_class(expr.callee.resolved_def):
-            raise self._type_error_cls(f"cannot raise {expr.callee.name}: exception classes must inherit BaseException")
+            raise self._type_error_cls(
+                f"cannot raise {expr.callee.name}: exception classes must inherit BaseException"
+            )
         return expr.resolved_ctor is not None or (not expr.args and not expr.kwargs)
 
-    def _is_user_exception_name(self, expr) -> bool:
-        if not isinstance(expr, HirNameRef) or not isinstance(getattr(expr, "resolved_def", None), HirClass):
+    def _is_user_exception_name(self, expr: HirExpression) -> bool:
+        if not isinstance(expr, HirNameRef) or not isinstance(
+            expr.resolved_def, HirClass
+        ):
             return False
         if not self._is_exception_class(expr.resolved_def):
-            raise self._type_error_cls(f"cannot raise {expr.name}: exception classes must inherit BaseException")
+            raise self._type_error_cls(
+                f"cannot raise {expr.name}: exception classes must inherit BaseException"
+            )
         cls = expr.resolved_def
-        fake_call = HirCall(callee=HirNameRef(name=expr.name, resolved_def=cls), args=[], kwargs={})
+        fake_call = HirCall(
+            callee=HirNameRef(name=expr.name, resolved_def=cls), args=[], kwargs={}
+        )
         ctor = self._resolve_constructor(cls, expr.name, fake_call)
         if ctor is not None:
-            expr._resolved_exception_ctor = ctor
+            expr.resolved_exception_constructor = ctor
         return True
 
-    def _is_except_exception_binding_raise(self, expr) -> bool:
+    def _is_except_exception_binding_raise(self, expr: HirExpression) -> bool:
         return (
             isinstance(expr, HirNameRef)
-            and isinstance(getattr(expr, "resolved_def", None), HirVarDecl)
+            and isinstance(expr.resolved_def, HirVarDecl)
             and expr.resolved_def.is_exception_binding
         )
 
     def _is_exception_record_raise(self, stmt: HirRaise) -> bool:
-        expr_type = self._resolve_type(getattr(stmt.expr, "resolved_type", None))
+        if stmt.expr is None:
+            return False
+        expr_type = self._resolve_type(stmt.expr.resolved_type)
         if is_exception_record_type(expr_type):
-            stmt._raise_exception_record = True
+            stmt.raise_metadata.is_exception_record = True
             return True
         return False
 
     def _is_user_exception_object_raise(self, stmt: HirRaise) -> bool:
-        expr_type = self._resolve_type(getattr(stmt.expr, "resolved_type", None))
-        mode = None
-        class_name = None
+        if stmt.expr is None:
+            return False
+        expr_type = self._resolve_type(stmt.expr.resolved_type)
+        mode: Literal["ref", "cref", "value"] | None = None
+        class_name: str | None = None
         if isinstance(expr_type, HirRefType):
             inner = self._resolve_type(expr_type.inner)
             if isinstance(inner, HirUnresolvedType) and inner.name in self._classes:
@@ -119,17 +150,19 @@ class ExceptionInferenceMixin:
             if isinstance(inner, HirUnresolvedType) and inner.name in self._classes:
                 mode = "cref"
                 class_name = inner.name
-        elif isinstance(expr_type, HirUnresolvedType) and expr_type.name in self._classes:
+        elif (
+            isinstance(expr_type, HirUnresolvedType) and expr_type.name in self._classes
+        ):
             mode = "value"
             class_name = expr_type.name
         if class_name is None:
             return False
         if not self._is_exception_class_name(class_name):
-            raise self._type_error_cls(f"cannot raise {class_name}: exception classes must inherit BaseException")
-        stmt._raise_object_class_name = class_name
-        stmt._raise_object_mode = mode
-        if mode == "value":
-            stmt._raise_object_ownership = "move"
+            raise self._type_error_cls(
+                f"cannot raise {class_name}: exception classes must inherit BaseException"
+            )
+        stmt.raise_metadata.object_class_name = class_name
+        stmt.raise_metadata.object_mode = mode
         if mode == "ref":
             self._mark_deleted_ref_name(stmt.expr)
         return True
@@ -149,7 +182,9 @@ class ExceptionInferenceMixin:
         if expr.kwargs:
             raise self._type_error_cls("built-in exception messages must be positional")
         if len(expr.args) > 1:
-            raise self._type_error_cls("built-in exception constructor accepts at most one message")
+            raise self._type_error_cls(
+                "built-in exception constructor accepts at most one message"
+            )
         if expr.args:
             self._check_assignable(
                 HirPrimitiveType(kind=PrimitiveKind.STR),
@@ -160,7 +195,9 @@ class ExceptionInferenceMixin:
         func = getattr(self, "_current_function", None)
         if func is None:
             return False
-        return (getattr(func, "source_name", None) or getattr(func, "name", None)) == "__del__"
+        return (
+            getattr(func, "source_name", None) or getattr(func, "name", None)
+        ) == "__del__"
 
     def _destructor_allows_direct_raise(self) -> bool:
         return True

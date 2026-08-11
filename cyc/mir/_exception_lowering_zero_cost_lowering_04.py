@@ -155,7 +155,7 @@ class _ExceptionLoweringZeroCostLowering04:
         )
 
     def _is_exception_record_raise(self, stmt: HirRaise) -> bool:
-        return bool(getattr(stmt, "_raise_exception_record", False))
+        return stmt.raise_metadata.is_exception_record
 
     def _lower_exception_record_raise(self, stmt: HirRaise) -> None:
         if self._uses_zero_cost_exceptions():
