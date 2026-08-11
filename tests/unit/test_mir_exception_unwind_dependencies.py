@@ -143,6 +143,37 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
             self.assertEqual([{}], state.clean_static_target_stack)
         self.assertEqual([], state.clean_static_target_stack)
 
+    def test_concrete_call_always_scopes_callable_target_bindings(self) -> None:
+        """无 callable 形参的具体调用也必须屏蔽外层静态绑定。"""
+
+        source = _module_path(
+            "cyc.mir.exception_unwind_callable_dispatch"
+        ).read_text(encoding="utf-8")
+        self.assertIn("with state.bind_clean_static_targets(bindings):", source)
+        self.assertNotIn("if call is None or not has_callable_parameter:", source)
+
+    def test_raise_analysis_keeps_legacy_array_context_boundary(self) -> None:
+        """raise 参数分析不得顺带传播旧实现未传递的 array 上下文。"""
+
+        tree = _tree("cyc.mir.exception_raise_unwind_analysis")
+        forbidden_keywords = {
+            "clean_callable_array_names",
+            "clean_callable_array_iterator_names",
+        }
+        forwarded_keywords = {
+            keyword.arg
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr
+            in {
+                "_expr_call_unwind_exception_names",
+                "_call_unwind_exception_names_in_zero_cost_context",
+            }
+            for keyword in node.keywords
+        }
+        self.assertTrue(forbidden_keywords.isdisjoint(forwarded_keywords))
+
     def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
         """目标模块不得使用动态探测、Any 或文件级类型抑制。"""
 

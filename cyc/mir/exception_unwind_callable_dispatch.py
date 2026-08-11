@@ -37,18 +37,6 @@ class ExceptionUnwindCallableDispatchMixin:
         """在一次查询状态中递归分析 resolved 函数体。"""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
-        has_callable_parameter = any(
-            isinstance(
-                self._canonical_type(param.type_annotation or param.resolved_type),
-                HirFuncType,
-            )
-            for param in target.params
-        )
-        if call is None or not has_callable_parameter:
-            return self._function_unwind_exception_names_in_zero_cost_context(
-                target,
-                state,
-            )
         if id(target) in state:
             return set()
         bindings = self._call_target_clean_callable_static_arg_targets(

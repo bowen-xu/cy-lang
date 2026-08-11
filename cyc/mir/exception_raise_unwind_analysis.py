@@ -43,6 +43,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
     ) -> set[str] | None:
         """返回 raise 表达式求值阶段可能先行传播的异常。"""
 
+        del clean_callable_array_names, clean_callable_array_iterator_names
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         expression = statement.expr
         if not isinstance(expression, HirCall):
@@ -60,14 +61,10 @@ class ExceptionRaiseUnwindAnalysisMixin:
                 clean_callable_dict_names=clean_callable_dict_names,
                 clean_callable_set_names=clean_callable_set_names,
                 clean_callable_tuple_names=clean_callable_tuple_names,
-                clean_callable_array_names=clean_callable_array_names,
                 clean_callable_list_iterator_names=(clean_callable_list_iterator_names),
                 clean_callable_set_iterator_names=(clean_callable_set_iterator_names),
                 clean_callable_tuple_iterator_names=(
                     clean_callable_tuple_iterator_names
-                ),
-                clean_callable_array_iterator_names=(
-                    clean_callable_array_iterator_names
                 ),
                 clean_callable_dict_view_iterator_names=(
                     clean_callable_dict_view_iterator_names
@@ -114,6 +111,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
     ) -> set[str] | None:
         """返回表达式树中调用可能传播的异常名称。"""
 
+        del clean_callable_array_names, clean_callable_array_iterator_names
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         names: set[str] = set()
         for node in self._walk_expressions(expression):
@@ -162,7 +160,6 @@ class ExceptionRaiseUnwindAnalysisMixin:
                     clean_callable_dict_names=clean_callable_dict_names,
                     clean_callable_set_names=clean_callable_set_names,
                     clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
                     clean_callable_list_iterator_names=(
                         clean_callable_list_iterator_names
                     ),
@@ -171,9 +168,6 @@ class ExceptionRaiseUnwindAnalysisMixin:
                     ),
                     clean_callable_tuple_iterator_names=(
                         clean_callable_tuple_iterator_names
-                    ),
-                    clean_callable_array_iterator_names=(
-                        clean_callable_array_iterator_names
                     ),
                     clean_callable_dict_view_iterator_names=(
                         clean_callable_dict_view_iterator_names
