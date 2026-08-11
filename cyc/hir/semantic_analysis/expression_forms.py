@@ -360,7 +360,9 @@ class ExpressionFormInferenceMixin:
             expr.index = self._coerce_storage_value(idx, obj_type.key)
             self._check_assignable(obj_type.key, expr.index.resolved_type)
             expr.resolved_type = obj_type.value
-            resolved_definition = expr.obj.resolved_def
+            resolved_definition = (
+                expr.obj.resolved_def if isinstance(expr.obj, HirNameRef) else None
+            )
             param_decl = (
                 resolved_definition.parameter_declaration
                 if isinstance(resolved_definition, HirVarDecl)
