@@ -1,6 +1,6 @@
 # Refactor Spec
 
-Last updated: 2026-07-12
+Last updated: 2026-08-11
 
 ## Scope
 
@@ -34,6 +34,23 @@ Last updated: 2026-07-12
 - Keep the native C ABI narrow and split implementation by feature area.
 - Prefer metadata propagation at the `lljit` native/provider boundary over repeated feature-emitter workarounds.
 - Add focused tests for native producer compatibility and keep integration failures classified.
+- Decompose compiler implementation by Cy grammar feature units, such as declarations,
+  expressions, functions, classes, containers, references, control flow, matching,
+  exceptions, and modules. A feature unit owns its parsing/HIR semantics, resolved
+  metadata, lowering, and backend behavior within each compiler stage.
+- Feature-unit modules must not import another feature unit's concrete implementation.
+  Cross-feature composition must go through stage-owned data models, typed protocols,
+  resolved metadata, or an explicit orchestration/registry boundary whose ownership is
+  independent of every participating feature.
+- Shared compiler foundations may be imported by feature units only when they contain
+  feature-neutral nodes, types, diagnostics, ownership/lifetime contracts, or stage
+  protocols. Shared foundations must not become a bucket for feature-specific branching.
+- Every refactored Python production module must comply with
+  `.codex/python-coding-standard.md`, including explicit `__all__`, complete function
+  signatures, Chinese public API docstrings, declared object fields, and the prohibition
+  on dynamic semantic-field injection or `getattr(..., default)` field fallbacks.
+- Enforce the dependency direction with an automated import-boundary check and focused
+  behavior tests before considering a syntax unit migrated.
 
 ## Non-Goals
 
@@ -43,6 +60,10 @@ Last updated: 2026-07-12
   behavior evidence.
 - Do not build a general-purpose Python clone of LLVM IRBuilder.
 - Do not reintroduce `llvmlite.binding`, MCJIT, external compiler/linker fallbacks, or broad `llvmlite.ir` production usage.
+- Do not duplicate shared type, ownership, cleanup, or ABI semantics inside feature units
+  merely to remove an import; extract the smallest feature-neutral contract instead.
+- Do not split files mechanically by line count or grammar rule name when the resulting
+  modules retain hidden shared state or bidirectional concrete dependencies.
 
 ## Notes
 
