@@ -102,11 +102,15 @@ class MirTypeHelperMixin:
             return typ
         if self._is_tuple_iterator_type(typ):
             metadata = self._iterator_type_metadata(typ)
+            if metadata.elements is None:
+                raise TypeError("tuple.iterator is missing its element types")
             canonical_elements: list[HirType] = []
             for item in metadata.elements:
                 element = self._canonical_type(item)
                 if element is None:
-                    raise TypeError("tuple.iterator contains an unresolved empty element")
+                    raise TypeError(
+                        "tuple.iterator contains an unresolved empty element"
+                    )
                 canonical_elements.append(element)
             metadata.elements = tuple(canonical_elements)
             metadata.value_type = self._canonical_type(metadata.value_type)
@@ -448,7 +452,7 @@ class MirTypeHelperMixin:
 
     def _tuple_iterator_tuple_type(self, typ: HirType) -> HirTupleType:
         elements = self._iterator_type_metadata(typ).elements
-        if not elements:
+        if elements is None:
             raise TypeError("tuple.iterator is missing its element types")
         return HirTupleType(elements=list(elements))
 

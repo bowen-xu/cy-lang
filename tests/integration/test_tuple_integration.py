@@ -557,6 +557,19 @@ class TupleIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "tuple_iterator_saved"), 12)
         self.assertIn("for_tuple_iter_cond", ir)
 
+    def test_empty_tuple_iterator_compiles_and_runs_zero_iterations(self):
+        _, ir = compile_source("""
+            def main() -> int64:
+                total = 0
+                for item in iter(()):
+                    nonlocal total
+                    total = 1
+                return total
+        """)
+
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "empty_tuple_iterator"), 0)
+
     def test_saved_tuple_iterator_can_be_enumerated(self):
         module, ir = compile_source("""
             def main() -> int64:

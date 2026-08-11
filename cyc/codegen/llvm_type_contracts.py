@@ -108,7 +108,10 @@ def array_iterator_layout(hir_type: HirUnresolvedType) -> ArrayIteratorLayout:
 def tuple_iterator_layout(hir_type: HirUnresolvedType) -> TupleIteratorLayout:
     """读取语义/MIR 阶段写入 tuple iterator 类型的显式布局 metadata。"""
 
-    return TupleIteratorLayout(hir_type.iterator_metadata.elements)
+    elements = hir_type.iterator_metadata.elements
+    if elements is None:
+        raise TypeError(f"{hir_type.name} is missing its tuple iterator layout")
+    return TupleIteratorLayout(elements)
 
 
 def concrete_array_size(hir_type: HirArrayType) -> int:

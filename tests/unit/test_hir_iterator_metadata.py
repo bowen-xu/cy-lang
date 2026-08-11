@@ -75,6 +75,16 @@ class HirIteratorMetadataTests(unittest.TestCase):
 
         self.assertEqual((int_type, bool_type), layout.element_types)
 
+    def test_tuple_layout_distinguishes_empty_tuple_from_missing_metadata(self) -> None:
+        iterator_type = HirUnresolvedType(name="tuple.iterator")
+
+        with self.assertRaisesRegex(TypeError, "missing its tuple iterator layout"):
+            _ = tuple_iterator_layout(iterator_type)
+
+        iterator_type.iterator_metadata.elements = ()
+
+        self.assertEqual((), tuple_iterator_layout(iterator_type).element_types)
+
 
 if __name__ == "__main__":
     _ = unittest.main()

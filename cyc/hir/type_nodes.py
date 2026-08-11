@@ -103,7 +103,7 @@ class HirIteratorTypeMetadata:
     array_size: int | None = None
     key: HirType | None = None
     value: HirType | None = None
-    elements: tuple[HirType, ...] = ()
+    elements: tuple[HirType, ...] | None = None
     value_type: HirType | None = None
 
 
