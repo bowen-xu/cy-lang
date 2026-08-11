@@ -1,0 +1,2505 @@
+{
+  "description": "迁移期编译器反向阶段依赖、SCC 成员和 SCC 内 import 边的精确库存；删除 residual 可直接通过，新增或扩大 residual 必须先失败并接受审核。",
+  "scc_edges": [
+    {
+      "source": "cyc.codegen._call_codegen_callable_lifecycle_01",
+      "target": "cyc.codegen.calls"
+    },
+    {
+      "source": "cyc.codegen._call_codegen_callable_lifecycle_02",
+      "target": "cyc.codegen.calls"
+    },
+    {
+      "source": "cyc.codegen._call_codegen_callable_thunks_01",
+      "target": "cyc.codegen.calls"
+    },
+    {
+      "source": "cyc.codegen._call_codegen_callable_thunks_02",
+      "target": "cyc.codegen.calls"
+    },
+    {
+      "source": "cyc.codegen._call_codegen_closure_metadata_01",
+      "target": "cyc.codegen.calls"
+    },
+    {
+      "source": "cyc.codegen._call_codegen_direct_and_grounded_01",
+      "target": "cyc.codegen.calls"
+    },
+    {
+      "source": "cyc.codegen._call_codegen_dispatch_and_strings_01",
+      "target": "cyc.codegen.calls"
+    },
+    {
+      "source": "cyc.codegen._call_codegen_dispatch_and_strings_02",
+      "target": "cyc.codegen.calls"
+    },
+    {
+      "source": "cyc.codegen._container_cleanup_codegen_container_free_01",
+      "target": "cyc.codegen.container_cleanup"
+    },
+    {
+      "source": "cyc.codegen._container_cleanup_codegen_dtor_factory_01",
+      "target": "cyc.codegen.container_cleanup"
+    },
+    {
+      "source": "cyc.codegen._container_cleanup_codegen_dtor_factory_02",
+      "target": "cyc.codegen.container_cleanup"
+    },
+    {
+      "source": "cyc.codegen._container_cleanup_codegen_element_cleanup_01",
+      "target": "cyc.codegen.container_cleanup"
+    },
+    {
+      "source": "cyc.codegen._container_cleanup_codegen_iterator_and_view_01",
+      "target": "cyc.codegen.container_cleanup"
+    },
+    {
+      "source": "cyc.codegen._container_cleanup_codegen_owned_value_dtors_01",
+      "target": "cyc.codegen.container_cleanup"
+    },
+    {
+      "source": "cyc.codegen._container_runtime_class_callbacks",
+      "target": "cyc.codegen.container_utils"
+    },
+    {
+      "source": "cyc.codegen._container_runtime_storage_and_callback_metadata",
+      "target": "cyc.codegen.container_utils"
+    },
+    {
+      "source": "cyc.codegen._container_runtime_variant_equality",
+      "target": "cyc.codegen.container_utils"
+    },
+    {
+      "source": "cyc.codegen._container_runtime_variant_hash",
+      "target": "cyc.codegen.container_utils"
+    },
+    {
+      "source": "cyc.codegen._container_runtime_variant_lifecycle",
+      "target": "cyc.codegen.container_utils"
+    },
+    {
+      "source": "cyc.codegen._ir_factory_types",
+      "target": "cyc.codegen.ir_factory"
+    },
+    {
+      "source": "cyc.codegen._list_container_codegen_copy_and_loops_01",
+      "target": "cyc.codegen.container_list"
+    },
+    {
+      "source": "cyc.codegen._list_container_codegen_copy_and_loops_02",
+      "target": "cyc.codegen.container_list"
+    },
+    {
+      "source": "cyc.codegen._list_container_codegen_instruction_dispatch_01",
+      "target": "cyc.codegen.container_list"
+    },
+    {
+      "source": "cyc.codegen._list_container_codegen_metadata_and_types_01",
+      "target": "cyc.codegen.container_list"
+    },
+    {
+      "source": "cyc.codegen._list_container_codegen_value_boundary_retain_01",
+      "target": "cyc.codegen.container_list"
+    },
+    {
+      "source": "cyc.codegen._list_container_codegen_value_boundary_retain_02",
+      "target": "cyc.codegen.container_list"
+    },
+    {
+      "source": "cyc.codegen._llvm_type_codegen_callable_and_aggregate_abi",
+      "target": "cyc.codegen.types"
+    },
+    {
+      "source": "cyc.codegen._llvm_type_codegen_general_type_mapping",
+      "target": "cyc.codegen.types"
+    },
+    {
+      "source": "cyc.codegen._llvm_type_codegen_mir_value_types",
+      "target": "cyc.codegen.types"
+    },
+    {
+      "source": "cyc.codegen._llvm_type_codegen_recursive_callable_metadata",
+      "target": "cyc.codegen.types"
+    },
+    {
+      "source": "cyc.codegen._memory_codegen_dispatch_and_alloca",
+      "target": "cyc.codegen.memory"
+    },
+    {
+      "source": "cyc.codegen._memory_codegen_load_and_pointers",
+      "target": "cyc.codegen.memory"
+    },
+    {
+      "source": "cyc.codegen._memory_codegen_store_and_retain",
+      "target": "cyc.codegen.memory"
+    },
+    {
+      "source": "cyc.codegen._memory_codegen_tuple_copy",
+      "target": "cyc.codegen.memory"
+    },
+    {
+      "source": "cyc.codegen._variant_codegen_address_and_copy",
+      "target": "cyc.codegen.variant"
+    },
+    {
+      "source": "cyc.codegen._variant_codegen_construction_and_access",
+      "target": "cyc.codegen.variant"
+    },
+    {
+      "source": "cyc.codegen._variant_codegen_owned_value_cleanup",
+      "target": "cyc.codegen.variant"
+    },
+    {
+      "source": "cyc.codegen._variant_codegen_tuple_lifecycle",
+      "target": "cyc.codegen.variant"
+    },
+    {
+      "source": "cyc.codegen._variant_codegen_variant_destruction",
+      "target": "cyc.codegen.variant"
+    },
+    {
+      "source": "cyc.codegen._vref_table_codegen_constructor_dispatch_01",
+      "target": "cyc.codegen.vref_tables"
+    },
+    {
+      "source": "cyc.codegen._vref_table_codegen_result_layout_01",
+      "target": "cyc.codegen.vref_tables"
+    },
+    {
+      "source": "cyc.codegen._vref_table_codegen_static_dispatch_01",
+      "target": "cyc.codegen.vref_tables"
+    },
+    {
+      "source": "cyc.codegen._vref_table_codegen_type_object_tables_01",
+      "target": "cyc.codegen.vref_tables"
+    },
+    {
+      "source": "cyc.codegen._vref_table_codegen_type_object_tables_02",
+      "target": "cyc.codegen.vref_tables"
+    },
+    {
+      "source": "cyc.codegen._vref_table_codegen_vref_witness_01",
+      "target": "cyc.codegen.vref_tables"
+    },
+    {
+      "source": "cyc.codegen._vref_wrapper_codegen_actual_method_resolution",
+      "target": "cyc.codegen.vref_wrappers"
+    },
+    {
+      "source": "cyc.codegen._vref_wrapper_codegen_defaults_and_signatures",
+      "target": "cyc.codegen.vref_wrappers"
+    },
+    {
+      "source": "cyc.codegen._vref_wrapper_codegen_interface_identity",
+      "target": "cyc.codegen.vref_wrappers"
+    },
+    {
+      "source": "cyc.codegen._vref_wrapper_codegen_type_keys_and_constants",
+      "target": "cyc.codegen.vref_wrappers"
+    },
+    {
+      "source": "cyc.codegen._vref_wrapper_codegen_wrapper_emission",
+      "target": "cyc.codegen.vref_wrappers"
+    },
+    {
+      "source": "cyc.codegen.calls",
+      "target": "cyc.codegen._call_codegen_callable_lifecycle_01"
+    },
+    {
+      "source": "cyc.codegen.calls",
+      "target": "cyc.codegen._call_codegen_callable_lifecycle_02"
+    },
+    {
+      "source": "cyc.codegen.calls",
+      "target": "cyc.codegen._call_codegen_callable_thunks_01"
+    },
+    {
+      "source": "cyc.codegen.calls",
+      "target": "cyc.codegen._call_codegen_callable_thunks_02"
+    },
+    {
+      "source": "cyc.codegen.calls",
+      "target": "cyc.codegen._call_codegen_closure_metadata_01"
+    },
+    {
+      "source": "cyc.codegen.calls",
+      "target": "cyc.codegen._call_codegen_direct_and_grounded_01"
+    },
+    {
+      "source": "cyc.codegen.calls",
+      "target": "cyc.codegen._call_codegen_dispatch_and_strings_01"
+    },
+    {
+      "source": "cyc.codegen.calls",
+      "target": "cyc.codegen._call_codegen_dispatch_and_strings_02"
+    },
+    {
+      "source": "cyc.codegen.container_cleanup",
+      "target": "cyc.codegen._container_cleanup_codegen_container_free_01"
+    },
+    {
+      "source": "cyc.codegen.container_cleanup",
+      "target": "cyc.codegen._container_cleanup_codegen_dtor_factory_01"
+    },
+    {
+      "source": "cyc.codegen.container_cleanup",
+      "target": "cyc.codegen._container_cleanup_codegen_dtor_factory_02"
+    },
+    {
+      "source": "cyc.codegen.container_cleanup",
+      "target": "cyc.codegen._container_cleanup_codegen_element_cleanup_01"
+    },
+    {
+      "source": "cyc.codegen.container_cleanup",
+      "target": "cyc.codegen._container_cleanup_codegen_iterator_and_view_01"
+    },
+    {
+      "source": "cyc.codegen.container_cleanup",
+      "target": "cyc.codegen._container_cleanup_codegen_owned_value_dtors_01"
+    },
+    {
+      "source": "cyc.codegen.container_list",
+      "target": "cyc.codegen._list_container_codegen_copy_and_loops_01"
+    },
+    {
+      "source": "cyc.codegen.container_list",
+      "target": "cyc.codegen._list_container_codegen_copy_and_loops_02"
+    },
+    {
+      "source": "cyc.codegen.container_list",
+      "target": "cyc.codegen._list_container_codegen_instruction_dispatch_01"
+    },
+    {
+      "source": "cyc.codegen.container_list",
+      "target": "cyc.codegen._list_container_codegen_metadata_and_types_01"
+    },
+    {
+      "source": "cyc.codegen.container_list",
+      "target": "cyc.codegen._list_container_codegen_value_boundary_retain_01"
+    },
+    {
+      "source": "cyc.codegen.container_list",
+      "target": "cyc.codegen._list_container_codegen_value_boundary_retain_02"
+    },
+    {
+      "source": "cyc.codegen.container_utils",
+      "target": "cyc.codegen._container_runtime_class_callbacks"
+    },
+    {
+      "source": "cyc.codegen.container_utils",
+      "target": "cyc.codegen._container_runtime_storage_and_callback_metadata"
+    },
+    {
+      "source": "cyc.codegen.container_utils",
+      "target": "cyc.codegen._container_runtime_variant_equality"
+    },
+    {
+      "source": "cyc.codegen.container_utils",
+      "target": "cyc.codegen._container_runtime_variant_hash"
+    },
+    {
+      "source": "cyc.codegen.container_utils",
+      "target": "cyc.codegen._container_runtime_variant_lifecycle"
+    },
+    {
+      "source": "cyc.codegen.ir_factory",
+      "target": "cyc.codegen._ir_factory_types"
+    },
+    {
+      "source": "cyc.codegen.memory",
+      "target": "cyc.codegen._memory_codegen_dispatch_and_alloca"
+    },
+    {
+      "source": "cyc.codegen.memory",
+      "target": "cyc.codegen._memory_codegen_load_and_pointers"
+    },
+    {
+      "source": "cyc.codegen.memory",
+      "target": "cyc.codegen._memory_codegen_store_and_retain"
+    },
+    {
+      "source": "cyc.codegen.memory",
+      "target": "cyc.codegen._memory_codegen_tuple_copy"
+    },
+    {
+      "source": "cyc.codegen.types",
+      "target": "cyc.codegen._llvm_type_codegen_callable_and_aggregate_abi"
+    },
+    {
+      "source": "cyc.codegen.types",
+      "target": "cyc.codegen._llvm_type_codegen_general_type_mapping"
+    },
+    {
+      "source": "cyc.codegen.types",
+      "target": "cyc.codegen._llvm_type_codegen_mir_value_types"
+    },
+    {
+      "source": "cyc.codegen.types",
+      "target": "cyc.codegen._llvm_type_codegen_recursive_callable_metadata"
+    },
+    {
+      "source": "cyc.codegen.variant",
+      "target": "cyc.codegen._variant_codegen_address_and_copy"
+    },
+    {
+      "source": "cyc.codegen.variant",
+      "target": "cyc.codegen._variant_codegen_construction_and_access"
+    },
+    {
+      "source": "cyc.codegen.variant",
+      "target": "cyc.codegen._variant_codegen_owned_value_cleanup"
+    },
+    {
+      "source": "cyc.codegen.variant",
+      "target": "cyc.codegen._variant_codegen_tuple_lifecycle"
+    },
+    {
+      "source": "cyc.codegen.variant",
+      "target": "cyc.codegen._variant_codegen_variant_destruction"
+    },
+    {
+      "source": "cyc.codegen.vref_tables",
+      "target": "cyc.codegen._vref_table_codegen_constructor_dispatch_01"
+    },
+    {
+      "source": "cyc.codegen.vref_tables",
+      "target": "cyc.codegen._vref_table_codegen_result_layout_01"
+    },
+    {
+      "source": "cyc.codegen.vref_tables",
+      "target": "cyc.codegen._vref_table_codegen_static_dispatch_01"
+    },
+    {
+      "source": "cyc.codegen.vref_tables",
+      "target": "cyc.codegen._vref_table_codegen_type_object_tables_01"
+    },
+    {
+      "source": "cyc.codegen.vref_tables",
+      "target": "cyc.codegen._vref_table_codegen_type_object_tables_02"
+    },
+    {
+      "source": "cyc.codegen.vref_tables",
+      "target": "cyc.codegen._vref_table_codegen_vref_witness_01"
+    },
+    {
+      "source": "cyc.codegen.vref_wrappers",
+      "target": "cyc.codegen._vref_wrapper_codegen_actual_method_resolution"
+    },
+    {
+      "source": "cyc.codegen.vref_wrappers",
+      "target": "cyc.codegen._vref_wrapper_codegen_defaults_and_signatures"
+    },
+    {
+      "source": "cyc.codegen.vref_wrappers",
+      "target": "cyc.codegen._vref_wrapper_codegen_interface_identity"
+    },
+    {
+      "source": "cyc.codegen.vref_wrappers",
+      "target": "cyc.codegen._vref_wrapper_codegen_type_keys_and_constants"
+    },
+    {
+      "source": "cyc.codegen.vref_wrappers",
+      "target": "cyc.codegen._vref_wrapper_codegen_wrapper_emission"
+    },
+    {
+      "source": "cyc.hir._nodes_declarations",
+      "target": "cyc.hir._nodes_expressions"
+    },
+    {
+      "source": "cyc.hir._nodes_declarations",
+      "target": "cyc.hir._nodes_statements"
+    },
+    {
+      "source": "cyc.hir._nodes_declarations",
+      "target": "cyc.hir._nodes_types"
+    },
+    {
+      "source": "cyc.hir._nodes_declarations",
+      "target": "cyc.hir.symbol_identity"
+    },
+    {
+      "source": "cyc.hir._nodes_expressions",
+      "target": "cyc.hir._nodes_types"
+    },
+    {
+      "source": "cyc.hir._nodes_expressions",
+      "target": "cyc.hir.metadata"
+    },
+    {
+      "source": "cyc.hir._nodes_module",
+      "target": "cyc.hir._nodes_declarations"
+    },
+    {
+      "source": "cyc.hir._nodes_module",
+      "target": "cyc.hir._nodes_types"
+    },
+    {
+      "source": "cyc.hir._nodes_module",
+      "target": "cyc.hir.metadata"
+    },
+    {
+      "source": "cyc.hir._nodes_module",
+      "target": "cyc.hir.overloader"
+    },
+    {
+      "source": "cyc.hir._nodes_statements",
+      "target": "cyc.hir._nodes_expressions"
+    },
+    {
+      "source": "cyc.hir._nodes_statements",
+      "target": "cyc.hir._nodes_types"
+    },
+    {
+      "source": "cyc.hir._nodes_types",
+      "target": "cyc.hir.metadata"
+    },
+    {
+      "source": "cyc.hir._overload_resolution",
+      "target": "cyc.hir.nodes"
+    },
+    {
+      "source": "cyc.hir._overload_resolution",
+      "target": "cyc.hir.type_identity"
+    },
+    {
+      "source": "cyc.hir.metadata",
+      "target": "cyc.hir._nodes_declarations"
+    },
+    {
+      "source": "cyc.hir.metadata",
+      "target": "cyc.hir._nodes_expressions"
+    },
+    {
+      "source": "cyc.hir.metadata",
+      "target": "cyc.hir._nodes_module"
+    },
+    {
+      "source": "cyc.hir.metadata",
+      "target": "cyc.hir._nodes_types"
+    },
+    {
+      "source": "cyc.hir.nodes",
+      "target": "cyc.hir._nodes_declarations"
+    },
+    {
+      "source": "cyc.hir.nodes",
+      "target": "cyc.hir._nodes_expressions"
+    },
+    {
+      "source": "cyc.hir.nodes",
+      "target": "cyc.hir._nodes_module"
+    },
+    {
+      "source": "cyc.hir.nodes",
+      "target": "cyc.hir._nodes_statements"
+    },
+    {
+      "source": "cyc.hir.nodes",
+      "target": "cyc.hir._nodes_types"
+    },
+    {
+      "source": "cyc.hir.overloader",
+      "target": "cyc.hir._overload_resolution"
+    },
+    {
+      "source": "cyc.hir.overloader",
+      "target": "cyc.hir.nodes"
+    },
+    {
+      "source": "cyc.hir.overloader",
+      "target": "cyc.hir.symbol_identity"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._body_name_resolution_class_initializers_and_validation",
+      "target": "cyc.hir.semantic_analysis.name_resolution_bodies"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._body_name_resolution_declaration_bodies",
+      "target": "cyc.hir.semantic_analysis.name_resolution_bodies"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._body_name_resolution_interface_overloads",
+      "target": "cyc.hir.semantic_analysis.name_resolution_bodies"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._body_name_resolution_interface_signatures",
+      "target": "cyc.hir.semantic_analysis.name_resolution_bodies"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._body_name_resolution_variable_aliases",
+      "target": "cyc.hir.semantic_analysis.name_resolution_bodies"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_constructor_resolution_01",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_constructor_resolution_02",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_01",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_02",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_03",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_04",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_05",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_06",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_dispatch_01",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_dispatch_02",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_generic_class_resolution_01",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_method_resolution_01",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._call_expression_inference_method_resolution_02",
+      "target": "cyc.hir.semantic_analysis.call_expressions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_inference_for_and_try",
+      "target": "cyc.hir.semantic_analysis.flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_inference_loop_break_states",
+      "target": "cyc.hir.semantic_analysis.flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_inference_reachability",
+      "target": "cyc.hir.semantic_analysis.flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_inference_state_and_if",
+      "target": "cyc.hir.semantic_analysis.flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_name_resolution_branch_ambiguity",
+      "target": "cyc.hir.semantic_analysis.name_resolution_flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_name_resolution_read_write_collection",
+      "target": "cyc.hir.semantic_analysis.name_resolution_flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_name_resolution_scope_markers",
+      "target": "cyc.hir.semantic_analysis.name_resolution_flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_name_resolution_static_conditions",
+      "target": "cyc.hir.semantic_analysis.name_resolution_flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._flow_name_resolution_static_types",
+      "target": "cyc.hir.semantic_analysis.name_resolution_flow"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._generic_call_inference_generic_substitution_01",
+      "target": "cyc.hir.semantic_analysis.generic_calls"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._generic_call_inference_generic_substitution_02",
+      "target": "cyc.hir.semantic_analysis.generic_calls"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._generic_call_inference_parameter_specialization_01",
+      "target": "cyc.hir.semantic_analysis.generic_calls"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_01",
+      "target": "cyc.hir.semantic_analysis.generic_calls"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_02",
+      "target": "cyc.hir.semantic_analysis.generic_calls"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_03",
+      "target": "cyc.hir.semantic_analysis.generic_calls"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_04",
+      "target": "cyc.hir.semantic_analysis.generic_calls"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_associated_type_01",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_class_interface_01",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_class_interface_02",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_class_interface_03",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_class_interface_04",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_declaration_01",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_runtime_protocol_01",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_runtime_protocol_02",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._protocol_inference_sequence_iterator_01",
+      "target": "cyc.hir.semantic_analysis.protocol"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._statement_name_resolution_dispatch_and_flow_01",
+      "target": "cyc.hir.semantic_analysis.name_resolution_statements"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._statement_name_resolution_loop_try_and_scope_01",
+      "target": "cyc.hir.semantic_analysis.name_resolution_statements"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._statement_name_resolution_match_and_join_01",
+      "target": "cyc.hir.semantic_analysis.name_resolution_statements"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._statement_name_resolution_type_object_and_alias_01",
+      "target": "cyc.hir.semantic_analysis.name_resolution_statements"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._statement_name_resolution_variant_union_01",
+      "target": "cyc.hir.semantic_analysis.name_resolution_statements"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._statement_name_resolution_variant_union_02",
+      "target": "cyc.hir.semantic_analysis.name_resolution_statements"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._type_check_support_assignability",
+      "target": "cyc.hir.semantic_analysis.type_checks"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._type_check_support_callable_specialization",
+      "target": "cyc.hir.semantic_analysis.type_checks"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._type_check_support_interface_runtime_abi",
+      "target": "cyc.hir.semantic_analysis.type_checks"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._type_check_support_runtime_shape_checks",
+      "target": "cyc.hir.semantic_analysis.type_checks"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis._type_check_support_type_resolution",
+      "target": "cyc.hir.semantic_analysis.type_checks"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_constructor_resolution_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_constructor_resolution_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_03"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_04"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_05"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_06"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_dispatch_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_dispatch_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_generic_class_resolution_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_method_resolution_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.call_expressions",
+      "target": "cyc.hir.semantic_analysis._call_expression_inference_method_resolution_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.flow",
+      "target": "cyc.hir.semantic_analysis._flow_inference_for_and_try"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.flow",
+      "target": "cyc.hir.semantic_analysis._flow_inference_loop_break_states"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.flow",
+      "target": "cyc.hir.semantic_analysis._flow_inference_reachability"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.flow",
+      "target": "cyc.hir.semantic_analysis._flow_inference_state_and_if"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.generic_calls",
+      "target": "cyc.hir.semantic_analysis._generic_call_inference_generic_substitution_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.generic_calls",
+      "target": "cyc.hir.semantic_analysis._generic_call_inference_generic_substitution_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.generic_calls",
+      "target": "cyc.hir.semantic_analysis._generic_call_inference_parameter_specialization_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.generic_calls",
+      "target": "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.generic_calls",
+      "target": "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.generic_calls",
+      "target": "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_03"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.generic_calls",
+      "target": "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_04"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_bodies",
+      "target": "cyc.hir.semantic_analysis._body_name_resolution_class_initializers_and_validation"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_bodies",
+      "target": "cyc.hir.semantic_analysis._body_name_resolution_declaration_bodies"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_bodies",
+      "target": "cyc.hir.semantic_analysis._body_name_resolution_interface_overloads"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_bodies",
+      "target": "cyc.hir.semantic_analysis._body_name_resolution_interface_signatures"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_bodies",
+      "target": "cyc.hir.semantic_analysis._body_name_resolution_variable_aliases"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_flow",
+      "target": "cyc.hir.semantic_analysis._flow_name_resolution_branch_ambiguity"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_flow",
+      "target": "cyc.hir.semantic_analysis._flow_name_resolution_read_write_collection"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_flow",
+      "target": "cyc.hir.semantic_analysis._flow_name_resolution_scope_markers"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_flow",
+      "target": "cyc.hir.semantic_analysis._flow_name_resolution_static_conditions"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_flow",
+      "target": "cyc.hir.semantic_analysis._flow_name_resolution_static_types"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_statements",
+      "target": "cyc.hir.semantic_analysis._statement_name_resolution_dispatch_and_flow_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_statements",
+      "target": "cyc.hir.semantic_analysis._statement_name_resolution_loop_try_and_scope_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_statements",
+      "target": "cyc.hir.semantic_analysis._statement_name_resolution_match_and_join_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_statements",
+      "target": "cyc.hir.semantic_analysis._statement_name_resolution_type_object_and_alias_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_statements",
+      "target": "cyc.hir.semantic_analysis._statement_name_resolution_variant_union_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.name_resolution_statements",
+      "target": "cyc.hir.semantic_analysis._statement_name_resolution_variant_union_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_associated_type_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_class_interface_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_class_interface_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_class_interface_03"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_class_interface_04"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_declaration_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_runtime_protocol_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_runtime_protocol_02"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.protocol",
+      "target": "cyc.hir.semantic_analysis._protocol_inference_sequence_iterator_01"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.type_checks",
+      "target": "cyc.hir.semantic_analysis._type_check_support_assignability"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.type_checks",
+      "target": "cyc.hir.semantic_analysis._type_check_support_callable_specialization"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.type_checks",
+      "target": "cyc.hir.semantic_analysis._type_check_support_interface_runtime_abi"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.type_checks",
+      "target": "cyc.hir.semantic_analysis._type_check_support_runtime_shape_checks"
+    },
+    {
+      "source": "cyc.hir.semantic_analysis.type_checks",
+      "target": "cyc.hir.semantic_analysis._type_check_support_type_resolution"
+    },
+    {
+      "source": "cyc.hir.symbol_identity",
+      "target": "cyc.hir._nodes_declarations"
+    },
+    {
+      "source": "cyc.hir.type_identity",
+      "target": "cyc.hir.nodes"
+    },
+    {
+      "source": "cyc.mir._assignment_lowering_assignment_and_constructor_state",
+      "target": "cyc.mir.assignments"
+    },
+    {
+      "source": "cyc.mir._assignment_lowering_destructor_before_store",
+      "target": "cyc.mir.assignments"
+    },
+    {
+      "source": "cyc.mir._assignment_lowering_destructure_and_refs",
+      "target": "cyc.mir.assignments"
+    },
+    {
+      "source": "cyc.mir._assignment_lowering_target_storage",
+      "target": "cyc.mir.assignments"
+    },
+    {
+      "source": "cyc.mir._attribute_call_lowering_arguments_and_receiver",
+      "target": "cyc.mir.call_attr"
+    },
+    {
+      "source": "cyc.mir._attribute_call_lowering_collection_and_class",
+      "target": "cyc.mir.call_attr"
+    },
+    {
+      "source": "cyc.mir._attribute_call_lowering_dispatch_and_static",
+      "target": "cyc.mir.call_attr"
+    },
+    {
+      "source": "cyc.mir._attribute_call_lowering_vref_and_primitive",
+      "target": "cyc.mir.call_attr"
+    },
+    {
+      "source": "cyc.mir._cleanup_lowering_class_destructors",
+      "target": "cyc.mir.cleanup"
+    },
+    {
+      "source": "cyc.mir._cleanup_lowering_guarded_class_cleanup",
+      "target": "cyc.mir.cleanup"
+    },
+    {
+      "source": "cyc.mir._cleanup_lowering_owned_value_destructors",
+      "target": "cyc.mir.cleanup"
+    },
+    {
+      "source": "cyc.mir._cleanup_lowering_ownership_registration",
+      "target": "cyc.mir.cleanup"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_callable_metadata_01",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_callable_metadata_02",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_list_dict_01",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_list_dict_02",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_list_dict_03",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_reference_address_01",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_tuple_set_array_01",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_tuple_set_array_02",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._constructor_expression_lowering_variant_reference_vref_01",
+      "target": "cyc.mir.expression_constructors"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_01",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_02",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_03",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_04",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_05",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_06",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_07",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_08",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_catch_binding_analysis_09",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_constructor_cleanup_01",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_effect_summary_01",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_01",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_02",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_03",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_04",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_05",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_06",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_07",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_08",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_finally_fast_path_09",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_payload_borrow_safety_01",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_payload_borrow_safety_02",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_payload_borrow_safety_03",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_payload_borrow_safety_04",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_payload_borrow_safety_05",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_raise_construction_01",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_raise_construction_02",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_raise_construction_03",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_raise_construction_04",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_raise_construction_05",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_try_fast_path_01",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_try_fast_path_02",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_try_fast_path_03",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_try_fast_path_04",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_try_fast_path_05",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_try_fast_path_06",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_try_fast_path_07",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_02",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_03",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_04",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_05",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_06",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_07",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_08",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_09",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_10",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_unwind_analysis_11",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_zero_cost_lowering_01",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_zero_cost_lowering_02",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_zero_cost_lowering_03",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_zero_cost_lowering_04",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_zero_cost_lowering_05",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._exception_lowering_zero_cost_lowering_06",
+      "target": "cyc.mir.exceptions"
+    },
+    {
+      "source": "cyc.mir._expression_helper_child_projection_01",
+      "target": "cyc.mir.expr_utils"
+    },
+    {
+      "source": "cyc.mir._expression_helper_container_metadata_01",
+      "target": "cyc.mir.expr_utils"
+    },
+    {
+      "source": "cyc.mir._expression_helper_container_metadata_02",
+      "target": "cyc.mir.expr_utils"
+    },
+    {
+      "source": "cyc.mir._expression_helper_lowering_context_01",
+      "target": "cyc.mir.expr_utils"
+    },
+    {
+      "source": "cyc.mir._expression_helper_projected_metadata_01",
+      "target": "cyc.mir.expr_utils"
+    },
+    {
+      "source": "cyc.mir._expression_helper_result_storage_01",
+      "target": "cyc.mir.expr_utils"
+    },
+    {
+      "source": "cyc.mir._expression_helper_scalar_and_operator_01",
+      "target": "cyc.mir.expr_utils"
+    },
+    {
+      "source": "cyc.mir._expression_helper_signature_metadata_01",
+      "target": "cyc.mir.expr_utils"
+    },
+    {
+      "source": "cyc.mir._expression_lowering_binary_and_operator_calls",
+      "target": "cyc.mir.expressions"
+    },
+    {
+      "source": "cyc.mir._expression_lowering_dispatch_and_values",
+      "target": "cyc.mir.expressions"
+    },
+    {
+      "source": "cyc.mir._expression_lowering_ternary_and_subscript",
+      "target": "cyc.mir.expressions"
+    },
+    {
+      "source": "cyc.mir._expression_lowering_unary_and_attributes",
+      "target": "cyc.mir.expressions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_01",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_02",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_03",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_04",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_05",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_06",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_07",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_08",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_09",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_callable_storage_analysis_10",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_declaration_lowering_01",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_declaration_lowering_02",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_declaration_lowering_03",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_dynamic_abi_analysis_01",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_dynamic_abi_analysis_02",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_dynamic_abi_analysis_03",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_iterator_storage_analysis_01",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_iterator_storage_analysis_02",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_iterator_storage_analysis_03",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_iterator_storage_analysis_04",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_iterator_storage_analysis_05",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_iterator_storage_analysis_06",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_iterator_storage_analysis_07",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_module_lifecycle_01",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_module_surface_01",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_module_surface_02",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_module_surface_03",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_module_surface_04",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_zero_cost_support_01",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_zero_cost_support_02",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_zero_cost_support_03",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_zero_cost_support_04",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_zero_cost_support_05",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_zero_cost_support_06",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._function_lowering_zero_cost_support_07",
+      "target": "cyc.mir.functions"
+    },
+    {
+      "source": "cyc.mir._match_pattern_class_conditions",
+      "target": "cyc.mir.match_pattern_lowering"
+    },
+    {
+      "source": "cyc.mir._match_pattern_literal_and_tuple_conditions",
+      "target": "cyc.mir.match_pattern_lowering"
+    },
+    {
+      "source": "cyc.mir._match_pattern_pattern_bindings",
+      "target": "cyc.mir.match_pattern_lowering"
+    },
+    {
+      "source": "cyc.mir._match_pattern_subpattern_conditions",
+      "target": "cyc.mir.match_pattern_lowering"
+    },
+    {
+      "source": "cyc.mir._mir_lowerer_aggregate_returns",
+      "target": "cyc.mir.lower"
+    },
+    {
+      "source": "cyc.mir._mir_lowerer_container_returns",
+      "target": "cyc.mir.lower"
+    },
+    {
+      "source": "cyc.mir._mir_lowerer_return_dispatch",
+      "target": "cyc.mir.lower"
+    },
+    {
+      "source": "cyc.mir._mir_lowerer_statements_and_finally",
+      "target": "cyc.mir.lower"
+    },
+    {
+      "source": "cyc.mir._variant_lowering_member_dispatch_01",
+      "target": "cyc.mir.variants"
+    },
+    {
+      "source": "cyc.mir._variant_lowering_static_method_01",
+      "target": "cyc.mir.variants"
+    },
+    {
+      "source": "cyc.mir._variant_lowering_static_method_02",
+      "target": "cyc.mir.variants"
+    },
+    {
+      "source": "cyc.mir._variant_lowering_type_object_constructor_01",
+      "target": "cyc.mir.variants"
+    },
+    {
+      "source": "cyc.mir._variant_lowering_type_object_constructor_02",
+      "target": "cyc.mir.variants"
+    },
+    {
+      "source": "cyc.mir._variant_lowering_variant_constructor_01",
+      "target": "cyc.mir.variants"
+    },
+    {
+      "source": "cyc.mir._variant_lowering_variant_method_01",
+      "target": "cyc.mir.variants"
+    },
+    {
+      "source": "cyc.mir.assignments",
+      "target": "cyc.mir._assignment_lowering_assignment_and_constructor_state"
+    },
+    {
+      "source": "cyc.mir.assignments",
+      "target": "cyc.mir._assignment_lowering_destructor_before_store"
+    },
+    {
+      "source": "cyc.mir.assignments",
+      "target": "cyc.mir._assignment_lowering_destructure_and_refs"
+    },
+    {
+      "source": "cyc.mir.assignments",
+      "target": "cyc.mir._assignment_lowering_target_storage"
+    },
+    {
+      "source": "cyc.mir.call_attr",
+      "target": "cyc.mir._attribute_call_lowering_arguments_and_receiver"
+    },
+    {
+      "source": "cyc.mir.call_attr",
+      "target": "cyc.mir._attribute_call_lowering_collection_and_class"
+    },
+    {
+      "source": "cyc.mir.call_attr",
+      "target": "cyc.mir._attribute_call_lowering_dispatch_and_static"
+    },
+    {
+      "source": "cyc.mir.call_attr",
+      "target": "cyc.mir._attribute_call_lowering_vref_and_primitive"
+    },
+    {
+      "source": "cyc.mir.cleanup",
+      "target": "cyc.mir._cleanup_lowering_class_destructors"
+    },
+    {
+      "source": "cyc.mir.cleanup",
+      "target": "cyc.mir._cleanup_lowering_guarded_class_cleanup"
+    },
+    {
+      "source": "cyc.mir.cleanup",
+      "target": "cyc.mir._cleanup_lowering_owned_value_destructors"
+    },
+    {
+      "source": "cyc.mir.cleanup",
+      "target": "cyc.mir._cleanup_lowering_ownership_registration"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_01"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_02"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_03"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_04"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_05"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_06"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_07"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_08"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_catch_binding_analysis_09"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_constructor_cleanup_01"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_effect_summary_01"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_01"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_02"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_03"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_04"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_05"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_06"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_07"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_08"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_finally_fast_path_09"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_payload_borrow_safety_01"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_payload_borrow_safety_02"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_payload_borrow_safety_03"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_payload_borrow_safety_04"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_payload_borrow_safety_05"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_raise_construction_01"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_raise_construction_02"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_raise_construction_03"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_raise_construction_04"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_raise_construction_05"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_try_fast_path_01"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_try_fast_path_02"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_try_fast_path_03"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_try_fast_path_04"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_try_fast_path_05"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_try_fast_path_06"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_try_fast_path_07"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_02"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_03"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_04"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_05"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_06"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_07"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_08"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_09"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_10"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_unwind_analysis_11"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_zero_cost_lowering_01"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_zero_cost_lowering_02"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_zero_cost_lowering_03"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_zero_cost_lowering_04"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_zero_cost_lowering_05"
+    },
+    {
+      "source": "cyc.mir.exceptions",
+      "target": "cyc.mir._exception_lowering_zero_cost_lowering_06"
+    },
+    {
+      "source": "cyc.mir.expr_utils",
+      "target": "cyc.mir._expression_helper_child_projection_01"
+    },
+    {
+      "source": "cyc.mir.expr_utils",
+      "target": "cyc.mir._expression_helper_container_metadata_01"
+    },
+    {
+      "source": "cyc.mir.expr_utils",
+      "target": "cyc.mir._expression_helper_container_metadata_02"
+    },
+    {
+      "source": "cyc.mir.expr_utils",
+      "target": "cyc.mir._expression_helper_lowering_context_01"
+    },
+    {
+      "source": "cyc.mir.expr_utils",
+      "target": "cyc.mir._expression_helper_projected_metadata_01"
+    },
+    {
+      "source": "cyc.mir.expr_utils",
+      "target": "cyc.mir._expression_helper_result_storage_01"
+    },
+    {
+      "source": "cyc.mir.expr_utils",
+      "target": "cyc.mir._expression_helper_scalar_and_operator_01"
+    },
+    {
+      "source": "cyc.mir.expr_utils",
+      "target": "cyc.mir._expression_helper_signature_metadata_01"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_callable_metadata_01"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_callable_metadata_02"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_list_dict_01"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_list_dict_02"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_list_dict_03"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_reference_address_01"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_tuple_set_array_01"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_tuple_set_array_02"
+    },
+    {
+      "source": "cyc.mir.expression_constructors",
+      "target": "cyc.mir._constructor_expression_lowering_variant_reference_vref_01"
+    },
+    {
+      "source": "cyc.mir.expressions",
+      "target": "cyc.mir._expression_lowering_binary_and_operator_calls"
+    },
+    {
+      "source": "cyc.mir.expressions",
+      "target": "cyc.mir._expression_lowering_dispatch_and_values"
+    },
+    {
+      "source": "cyc.mir.expressions",
+      "target": "cyc.mir._expression_lowering_ternary_and_subscript"
+    },
+    {
+      "source": "cyc.mir.expressions",
+      "target": "cyc.mir._expression_lowering_unary_and_attributes"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_01"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_02"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_03"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_04"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_05"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_06"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_07"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_08"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_09"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_callable_storage_analysis_10"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_declaration_lowering_01"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_declaration_lowering_02"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_declaration_lowering_03"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_dynamic_abi_analysis_01"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_dynamic_abi_analysis_02"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_dynamic_abi_analysis_03"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_iterator_storage_analysis_01"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_iterator_storage_analysis_02"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_iterator_storage_analysis_03"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_iterator_storage_analysis_04"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_iterator_storage_analysis_05"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_iterator_storage_analysis_06"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_iterator_storage_analysis_07"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_module_lifecycle_01"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_module_surface_01"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_module_surface_02"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_module_surface_03"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_module_surface_04"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_zero_cost_support_01"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_zero_cost_support_02"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_zero_cost_support_03"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_zero_cost_support_04"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_zero_cost_support_05"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_zero_cost_support_06"
+    },
+    {
+      "source": "cyc.mir.functions",
+      "target": "cyc.mir._function_lowering_zero_cost_support_07"
+    },
+    {
+      "source": "cyc.mir.lower",
+      "target": "cyc.mir._mir_lowerer_aggregate_returns"
+    },
+    {
+      "source": "cyc.mir.lower",
+      "target": "cyc.mir._mir_lowerer_container_returns"
+    },
+    {
+      "source": "cyc.mir.lower",
+      "target": "cyc.mir._mir_lowerer_return_dispatch"
+    },
+    {
+      "source": "cyc.mir.lower",
+      "target": "cyc.mir._mir_lowerer_statements_and_finally"
+    },
+    {
+      "source": "cyc.mir.match_pattern_lowering",
+      "target": "cyc.mir._match_pattern_class_conditions"
+    },
+    {
+      "source": "cyc.mir.match_pattern_lowering",
+      "target": "cyc.mir._match_pattern_literal_and_tuple_conditions"
+    },
+    {
+      "source": "cyc.mir.match_pattern_lowering",
+      "target": "cyc.mir._match_pattern_pattern_bindings"
+    },
+    {
+      "source": "cyc.mir.match_pattern_lowering",
+      "target": "cyc.mir._match_pattern_subpattern_conditions"
+    },
+    {
+      "source": "cyc.mir.variants",
+      "target": "cyc.mir._variant_lowering_member_dispatch_01"
+    },
+    {
+      "source": "cyc.mir.variants",
+      "target": "cyc.mir._variant_lowering_static_method_01"
+    },
+    {
+      "source": "cyc.mir.variants",
+      "target": "cyc.mir._variant_lowering_static_method_02"
+    },
+    {
+      "source": "cyc.mir.variants",
+      "target": "cyc.mir._variant_lowering_type_object_constructor_01"
+    },
+    {
+      "source": "cyc.mir.variants",
+      "target": "cyc.mir._variant_lowering_type_object_constructor_02"
+    },
+    {
+      "source": "cyc.mir.variants",
+      "target": "cyc.mir._variant_lowering_variant_constructor_01"
+    },
+    {
+      "source": "cyc.mir.variants",
+      "target": "cyc.mir._variant_lowering_variant_method_01"
+    }
+  ],
+  "sccs": [
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._call_codegen_callable_lifecycle_01",
+        "cyc.codegen._call_codegen_callable_lifecycle_02",
+        "cyc.codegen._call_codegen_callable_thunks_01",
+        "cyc.codegen._call_codegen_callable_thunks_02",
+        "cyc.codegen._call_codegen_closure_metadata_01",
+        "cyc.codegen._call_codegen_direct_and_grounded_01",
+        "cyc.codegen._call_codegen_dispatch_and_strings_01",
+        "cyc.codegen._call_codegen_dispatch_and_strings_02",
+        "cyc.codegen.calls"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._container_cleanup_codegen_container_free_01",
+        "cyc.codegen._container_cleanup_codegen_dtor_factory_01",
+        "cyc.codegen._container_cleanup_codegen_dtor_factory_02",
+        "cyc.codegen._container_cleanup_codegen_element_cleanup_01",
+        "cyc.codegen._container_cleanup_codegen_iterator_and_view_01",
+        "cyc.codegen._container_cleanup_codegen_owned_value_dtors_01",
+        "cyc.codegen.container_cleanup"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._container_runtime_class_callbacks",
+        "cyc.codegen._container_runtime_storage_and_callback_metadata",
+        "cyc.codegen._container_runtime_variant_equality",
+        "cyc.codegen._container_runtime_variant_hash",
+        "cyc.codegen._container_runtime_variant_lifecycle",
+        "cyc.codegen.container_utils"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._ir_factory_types",
+        "cyc.codegen.ir_factory"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._list_container_codegen_copy_and_loops_01",
+        "cyc.codegen._list_container_codegen_copy_and_loops_02",
+        "cyc.codegen._list_container_codegen_instruction_dispatch_01",
+        "cyc.codegen._list_container_codegen_metadata_and_types_01",
+        "cyc.codegen._list_container_codegen_value_boundary_retain_01",
+        "cyc.codegen._list_container_codegen_value_boundary_retain_02",
+        "cyc.codegen.container_list"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._llvm_type_codegen_callable_and_aggregate_abi",
+        "cyc.codegen._llvm_type_codegen_general_type_mapping",
+        "cyc.codegen._llvm_type_codegen_mir_value_types",
+        "cyc.codegen._llvm_type_codegen_recursive_callable_metadata",
+        "cyc.codegen.types"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._memory_codegen_dispatch_and_alloca",
+        "cyc.codegen._memory_codegen_load_and_pointers",
+        "cyc.codegen._memory_codegen_store_and_retain",
+        "cyc.codegen._memory_codegen_tuple_copy",
+        "cyc.codegen.memory"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._variant_codegen_address_and_copy",
+        "cyc.codegen._variant_codegen_construction_and_access",
+        "cyc.codegen._variant_codegen_owned_value_cleanup",
+        "cyc.codegen._variant_codegen_tuple_lifecycle",
+        "cyc.codegen._variant_codegen_variant_destruction",
+        "cyc.codegen.variant"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._vref_table_codegen_constructor_dispatch_01",
+        "cyc.codegen._vref_table_codegen_result_layout_01",
+        "cyc.codegen._vref_table_codegen_static_dispatch_01",
+        "cyc.codegen._vref_table_codegen_type_object_tables_01",
+        "cyc.codegen._vref_table_codegen_type_object_tables_02",
+        "cyc.codegen._vref_table_codegen_vref_witness_01",
+        "cyc.codegen.vref_tables"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.codegen._vref_wrapper_codegen_actual_method_resolution",
+        "cyc.codegen._vref_wrapper_codegen_defaults_and_signatures",
+        "cyc.codegen._vref_wrapper_codegen_interface_identity",
+        "cyc.codegen._vref_wrapper_codegen_type_keys_and_constants",
+        "cyc.codegen._vref_wrapper_codegen_wrapper_emission",
+        "cyc.codegen.vref_wrappers"
+      ],
+      "stage": "codegen"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir._nodes_declarations",
+        "cyc.hir._nodes_expressions",
+        "cyc.hir._nodes_module",
+        "cyc.hir._nodes_statements",
+        "cyc.hir._nodes_types",
+        "cyc.hir._overload_resolution",
+        "cyc.hir.metadata",
+        "cyc.hir.nodes",
+        "cyc.hir.overloader",
+        "cyc.hir.symbol_identity",
+        "cyc.hir.type_identity"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir.semantic_analysis._body_name_resolution_class_initializers_and_validation",
+        "cyc.hir.semantic_analysis._body_name_resolution_declaration_bodies",
+        "cyc.hir.semantic_analysis._body_name_resolution_interface_overloads",
+        "cyc.hir.semantic_analysis._body_name_resolution_interface_signatures",
+        "cyc.hir.semantic_analysis._body_name_resolution_variable_aliases",
+        "cyc.hir.semantic_analysis.name_resolution_bodies"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir.semantic_analysis._call_expression_inference_constructor_resolution_01",
+        "cyc.hir.semantic_analysis._call_expression_inference_constructor_resolution_02",
+        "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_01",
+        "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_02",
+        "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_03",
+        "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_04",
+        "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_05",
+        "cyc.hir.semantic_analysis._call_expression_inference_destructor_boundary_06",
+        "cyc.hir.semantic_analysis._call_expression_inference_dispatch_01",
+        "cyc.hir.semantic_analysis._call_expression_inference_dispatch_02",
+        "cyc.hir.semantic_analysis._call_expression_inference_generic_class_resolution_01",
+        "cyc.hir.semantic_analysis._call_expression_inference_method_resolution_01",
+        "cyc.hir.semantic_analysis._call_expression_inference_method_resolution_02",
+        "cyc.hir.semantic_analysis.call_expressions"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir.semantic_analysis._flow_inference_for_and_try",
+        "cyc.hir.semantic_analysis._flow_inference_loop_break_states",
+        "cyc.hir.semantic_analysis._flow_inference_reachability",
+        "cyc.hir.semantic_analysis._flow_inference_state_and_if",
+        "cyc.hir.semantic_analysis.flow"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir.semantic_analysis._flow_name_resolution_branch_ambiguity",
+        "cyc.hir.semantic_analysis._flow_name_resolution_read_write_collection",
+        "cyc.hir.semantic_analysis._flow_name_resolution_scope_markers",
+        "cyc.hir.semantic_analysis._flow_name_resolution_static_conditions",
+        "cyc.hir.semantic_analysis._flow_name_resolution_static_types",
+        "cyc.hir.semantic_analysis.name_resolution_flow"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir.semantic_analysis._generic_call_inference_generic_substitution_01",
+        "cyc.hir.semantic_analysis._generic_call_inference_generic_substitution_02",
+        "cyc.hir.semantic_analysis._generic_call_inference_parameter_specialization_01",
+        "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_01",
+        "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_02",
+        "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_03",
+        "cyc.hir.semantic_analysis._generic_call_inference_variadic_rewrite_04",
+        "cyc.hir.semantic_analysis.generic_calls"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir.semantic_analysis._protocol_inference_associated_type_01",
+        "cyc.hir.semantic_analysis._protocol_inference_class_interface_01",
+        "cyc.hir.semantic_analysis._protocol_inference_class_interface_02",
+        "cyc.hir.semantic_analysis._protocol_inference_class_interface_03",
+        "cyc.hir.semantic_analysis._protocol_inference_class_interface_04",
+        "cyc.hir.semantic_analysis._protocol_inference_declaration_01",
+        "cyc.hir.semantic_analysis._protocol_inference_runtime_protocol_01",
+        "cyc.hir.semantic_analysis._protocol_inference_runtime_protocol_02",
+        "cyc.hir.semantic_analysis._protocol_inference_sequence_iterator_01",
+        "cyc.hir.semantic_analysis.protocol"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir.semantic_analysis._statement_name_resolution_dispatch_and_flow_01",
+        "cyc.hir.semantic_analysis._statement_name_resolution_loop_try_and_scope_01",
+        "cyc.hir.semantic_analysis._statement_name_resolution_match_and_join_01",
+        "cyc.hir.semantic_analysis._statement_name_resolution_type_object_and_alias_01",
+        "cyc.hir.semantic_analysis._statement_name_resolution_variant_union_01",
+        "cyc.hir.semantic_analysis._statement_name_resolution_variant_union_02",
+        "cyc.hir.semantic_analysis.name_resolution_statements"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.hir.semantic_analysis._type_check_support_assignability",
+        "cyc.hir.semantic_analysis._type_check_support_callable_specialization",
+        "cyc.hir.semantic_analysis._type_check_support_interface_runtime_abi",
+        "cyc.hir.semantic_analysis._type_check_support_runtime_shape_checks",
+        "cyc.hir.semantic_analysis._type_check_support_type_resolution",
+        "cyc.hir.semantic_analysis.type_checks"
+      ],
+      "stage": "hir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._assignment_lowering_assignment_and_constructor_state",
+        "cyc.mir._assignment_lowering_destructor_before_store",
+        "cyc.mir._assignment_lowering_destructure_and_refs",
+        "cyc.mir._assignment_lowering_target_storage",
+        "cyc.mir.assignments"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._attribute_call_lowering_arguments_and_receiver",
+        "cyc.mir._attribute_call_lowering_collection_and_class",
+        "cyc.mir._attribute_call_lowering_dispatch_and_static",
+        "cyc.mir._attribute_call_lowering_vref_and_primitive",
+        "cyc.mir.call_attr"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._cleanup_lowering_class_destructors",
+        "cyc.mir._cleanup_lowering_guarded_class_cleanup",
+        "cyc.mir._cleanup_lowering_owned_value_destructors",
+        "cyc.mir._cleanup_lowering_ownership_registration",
+        "cyc.mir.cleanup"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._constructor_expression_lowering_callable_metadata_01",
+        "cyc.mir._constructor_expression_lowering_callable_metadata_02",
+        "cyc.mir._constructor_expression_lowering_list_dict_01",
+        "cyc.mir._constructor_expression_lowering_list_dict_02",
+        "cyc.mir._constructor_expression_lowering_list_dict_03",
+        "cyc.mir._constructor_expression_lowering_reference_address_01",
+        "cyc.mir._constructor_expression_lowering_tuple_set_array_01",
+        "cyc.mir._constructor_expression_lowering_tuple_set_array_02",
+        "cyc.mir._constructor_expression_lowering_variant_reference_vref_01",
+        "cyc.mir.expression_constructors"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._exception_lowering_catch_binding_analysis_01",
+        "cyc.mir._exception_lowering_catch_binding_analysis_02",
+        "cyc.mir._exception_lowering_catch_binding_analysis_03",
+        "cyc.mir._exception_lowering_catch_binding_analysis_04",
+        "cyc.mir._exception_lowering_catch_binding_analysis_05",
+        "cyc.mir._exception_lowering_catch_binding_analysis_06",
+        "cyc.mir._exception_lowering_catch_binding_analysis_07",
+        "cyc.mir._exception_lowering_catch_binding_analysis_08",
+        "cyc.mir._exception_lowering_catch_binding_analysis_09",
+        "cyc.mir._exception_lowering_constructor_cleanup_01",
+        "cyc.mir._exception_lowering_effect_summary_01",
+        "cyc.mir._exception_lowering_finally_fast_path_01",
+        "cyc.mir._exception_lowering_finally_fast_path_02",
+        "cyc.mir._exception_lowering_finally_fast_path_03",
+        "cyc.mir._exception_lowering_finally_fast_path_04",
+        "cyc.mir._exception_lowering_finally_fast_path_05",
+        "cyc.mir._exception_lowering_finally_fast_path_06",
+        "cyc.mir._exception_lowering_finally_fast_path_07",
+        "cyc.mir._exception_lowering_finally_fast_path_08",
+        "cyc.mir._exception_lowering_finally_fast_path_09",
+        "cyc.mir._exception_lowering_payload_borrow_safety_01",
+        "cyc.mir._exception_lowering_payload_borrow_safety_02",
+        "cyc.mir._exception_lowering_payload_borrow_safety_03",
+        "cyc.mir._exception_lowering_payload_borrow_safety_04",
+        "cyc.mir._exception_lowering_payload_borrow_safety_05",
+        "cyc.mir._exception_lowering_raise_construction_01",
+        "cyc.mir._exception_lowering_raise_construction_02",
+        "cyc.mir._exception_lowering_raise_construction_03",
+        "cyc.mir._exception_lowering_raise_construction_04",
+        "cyc.mir._exception_lowering_raise_construction_05",
+        "cyc.mir._exception_lowering_try_fast_path_01",
+        "cyc.mir._exception_lowering_try_fast_path_02",
+        "cyc.mir._exception_lowering_try_fast_path_03",
+        "cyc.mir._exception_lowering_try_fast_path_04",
+        "cyc.mir._exception_lowering_try_fast_path_05",
+        "cyc.mir._exception_lowering_try_fast_path_06",
+        "cyc.mir._exception_lowering_try_fast_path_07",
+        "cyc.mir._exception_lowering_unwind_analysis_02",
+        "cyc.mir._exception_lowering_unwind_analysis_03",
+        "cyc.mir._exception_lowering_unwind_analysis_04",
+        "cyc.mir._exception_lowering_unwind_analysis_05",
+        "cyc.mir._exception_lowering_unwind_analysis_06",
+        "cyc.mir._exception_lowering_unwind_analysis_07",
+        "cyc.mir._exception_lowering_unwind_analysis_08",
+        "cyc.mir._exception_lowering_unwind_analysis_09",
+        "cyc.mir._exception_lowering_unwind_analysis_10",
+        "cyc.mir._exception_lowering_unwind_analysis_11",
+        "cyc.mir._exception_lowering_zero_cost_lowering_01",
+        "cyc.mir._exception_lowering_zero_cost_lowering_02",
+        "cyc.mir._exception_lowering_zero_cost_lowering_03",
+        "cyc.mir._exception_lowering_zero_cost_lowering_04",
+        "cyc.mir._exception_lowering_zero_cost_lowering_05",
+        "cyc.mir._exception_lowering_zero_cost_lowering_06",
+        "cyc.mir.exceptions"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._expression_helper_child_projection_01",
+        "cyc.mir._expression_helper_container_metadata_01",
+        "cyc.mir._expression_helper_container_metadata_02",
+        "cyc.mir._expression_helper_lowering_context_01",
+        "cyc.mir._expression_helper_projected_metadata_01",
+        "cyc.mir._expression_helper_result_storage_01",
+        "cyc.mir._expression_helper_scalar_and_operator_01",
+        "cyc.mir._expression_helper_signature_metadata_01",
+        "cyc.mir.expr_utils"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._expression_lowering_binary_and_operator_calls",
+        "cyc.mir._expression_lowering_dispatch_and_values",
+        "cyc.mir._expression_lowering_ternary_and_subscript",
+        "cyc.mir._expression_lowering_unary_and_attributes",
+        "cyc.mir.expressions"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._function_lowering_callable_storage_analysis_01",
+        "cyc.mir._function_lowering_callable_storage_analysis_02",
+        "cyc.mir._function_lowering_callable_storage_analysis_03",
+        "cyc.mir._function_lowering_callable_storage_analysis_04",
+        "cyc.mir._function_lowering_callable_storage_analysis_05",
+        "cyc.mir._function_lowering_callable_storage_analysis_06",
+        "cyc.mir._function_lowering_callable_storage_analysis_07",
+        "cyc.mir._function_lowering_callable_storage_analysis_08",
+        "cyc.mir._function_lowering_callable_storage_analysis_09",
+        "cyc.mir._function_lowering_callable_storage_analysis_10",
+        "cyc.mir._function_lowering_declaration_lowering_01",
+        "cyc.mir._function_lowering_declaration_lowering_02",
+        "cyc.mir._function_lowering_declaration_lowering_03",
+        "cyc.mir._function_lowering_dynamic_abi_analysis_01",
+        "cyc.mir._function_lowering_dynamic_abi_analysis_02",
+        "cyc.mir._function_lowering_dynamic_abi_analysis_03",
+        "cyc.mir._function_lowering_iterator_storage_analysis_01",
+        "cyc.mir._function_lowering_iterator_storage_analysis_02",
+        "cyc.mir._function_lowering_iterator_storage_analysis_03",
+        "cyc.mir._function_lowering_iterator_storage_analysis_04",
+        "cyc.mir._function_lowering_iterator_storage_analysis_05",
+        "cyc.mir._function_lowering_iterator_storage_analysis_06",
+        "cyc.mir._function_lowering_iterator_storage_analysis_07",
+        "cyc.mir._function_lowering_module_lifecycle_01",
+        "cyc.mir._function_lowering_module_surface_01",
+        "cyc.mir._function_lowering_module_surface_02",
+        "cyc.mir._function_lowering_module_surface_03",
+        "cyc.mir._function_lowering_module_surface_04",
+        "cyc.mir._function_lowering_zero_cost_support_01",
+        "cyc.mir._function_lowering_zero_cost_support_02",
+        "cyc.mir._function_lowering_zero_cost_support_03",
+        "cyc.mir._function_lowering_zero_cost_support_04",
+        "cyc.mir._function_lowering_zero_cost_support_05",
+        "cyc.mir._function_lowering_zero_cost_support_06",
+        "cyc.mir._function_lowering_zero_cost_support_07",
+        "cyc.mir.functions"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._match_pattern_class_conditions",
+        "cyc.mir._match_pattern_literal_and_tuple_conditions",
+        "cyc.mir._match_pattern_pattern_bindings",
+        "cyc.mir._match_pattern_subpattern_conditions",
+        "cyc.mir.match_pattern_lowering"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._mir_lowerer_aggregate_returns",
+        "cyc.mir._mir_lowerer_container_returns",
+        "cyc.mir._mir_lowerer_return_dispatch",
+        "cyc.mir._mir_lowerer_statements_and_finally",
+        "cyc.mir.lower"
+      ],
+      "stage": "mir"
+    },
+    {
+      "category": "facade_fragment",
+      "members": [
+        "cyc.mir._variant_lowering_member_dispatch_01",
+        "cyc.mir._variant_lowering_static_method_01",
+        "cyc.mir._variant_lowering_static_method_02",
+        "cyc.mir._variant_lowering_type_object_constructor_01",
+        "cyc.mir._variant_lowering_type_object_constructor_02",
+        "cyc.mir._variant_lowering_variant_constructor_01",
+        "cyc.mir._variant_lowering_variant_method_01",
+        "cyc.mir.variants"
+      ],
+      "stage": "mir"
+    }
+  ],
+  "schema_version": 1,
+  "stage_edges": []
+}
