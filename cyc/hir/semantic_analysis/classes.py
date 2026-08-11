@@ -17,11 +17,13 @@ from cyc.hir.nodes import (
     HirAttr,
     HirClass,
     HirConstrainedProtocolType,
+    HirExpression,
     HirFunction,
     HirNameRef,
     HirPass,
     HirType,
     HirTypeAlias,
+    HirUnresolvedType,
     HirVarDecl,
 )
 from cyc.hir.type_identity import semantic_types_equal
@@ -51,13 +53,17 @@ class ClassInferenceMixin:
 
         cls.base_types = [
             self._resolve_type(base_type)
-            for base_type in (getattr(cls, "base_types", []) or [])
+            for base_type in cls.base_types
         ]
         cls.base_type = cls.base_types[0] if cls.base_types else None
         base_classes = [
             self._classes[base_type.name]
             for base_type in cls.base_types
-            if getattr(base_type, "name", None) in self._classes
+            if isinstance(
+                base_type,
+                (HirConstrainedProtocolType, HirUnresolvedType),
+            )
+            and base_type.name in self._classes
         ]
         for base_cls in base_classes:
             if id(base_cls) in self._inferring_classes:
@@ -95,7 +101,7 @@ class ClassInferenceMixin:
             allowed = {
                 member.name
                 for current in class_linearization(base_cls, self._classes)
-                for member in getattr(current, "members", [])
+                for member in current.members
                 if isinstance(member, HirAssociatedTypeDecl)
             }
             for name, typ in base_type.associated_types.items():
@@ -149,7 +155,7 @@ class ClassInferenceMixin:
         cls.method_definitions = methods
         cls.associated_type_bindings = associated_types
         for member in functions:
-            if getattr(member, "is_interface_abi", False) and getattr(member, "is_ellipsis_body", False):
+            if member.is_interface_abi and member.is_ellipsis_body:
                 self._validate_interface_signature_defaults(cls, member)
         for member in functions:
             if member not in init_members:
@@ -165,9 +171,9 @@ class ClassInferenceMixin:
         for member in cls.members:
             if not isinstance(member, HirFunction):
                 continue
-            if getattr(member, "is_interface_abi", False):
+            if member.is_interface_abi:
                 continue
-            for param in getattr(member, "params", []) or []:
+            for param in member.params:
                 if param.type_annotation is None:
                     continue
                 param.type_annotation = self._close_type_with_class_associated_bindings(
@@ -215,17 +221,17 @@ class ClassInferenceMixin:
             if isinstance(member, HirVarDecl):
                 raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare field {member.name}")
             if not isinstance(member, HirFunction):
-                member_name = getattr(member, "name", type(member).__name__)
+                member_name = type(member).__name__
                 raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare member {member_name}")
             source_name = member.source_name or member.name
-            if not getattr(member, "is_interface_abi", False):
+            if not member.is_interface_abi:
                 raise self._type_error_cls(f"hard protocol class {cls.name} method {source_name} must be marked @interface")
-            if not getattr(member, "is_ellipsis_body", False):
+            if not member.is_ellipsis_body:
                 raise self._type_error_cls(f"hard protocol class {cls.name} cannot define default method {source_name}")
 
     def _validate_interface_signature_defaults(self, cls: HirClass, method: HirFunction) -> None:
-        for param in getattr(method, "params", []) or []:
-            if param.default is None or getattr(param, "name", None) == "self":
+        for param in method.params:
+            if param.default is None or param.name == "self":
                 continue
             if param.type_annotation is None:
                 continue
@@ -248,8 +254,8 @@ class ClassInferenceMixin:
         self._check_assignable(param_type, param.default.resolved_type)
 
     def _validate_closed_interface_signature_defaults(self, method: HirFunction) -> None:
-        for param in getattr(method, "params", []) or []:
-            if param.default is None or getattr(param, "name", None) == "self":
+        for param in method.params:
+            if param.default is None or param.name == "self":
                 continue
             if param.type_annotation is None:
                 continue
@@ -372,11 +378,15 @@ class ClassInferenceMixin:
                 continue
             fields[name] = typ
 
-    def _init_field_assignment_type(self, target: HirAttr, value) -> HirType | None:
-        target_type = self._resolve_type(getattr(target, "resolved_type", None))
+    def _init_field_assignment_type(
+        self,
+        target: HirAttr,
+        value: HirExpression,
+    ) -> HirType | None:
+        target_type = self._resolve_type(target.resolved_type)
         if not self._is_unknown_type(target_type):
             return target_type
-        value_type = self._resolve_type(getattr(value, "resolved_type", None))
+        value_type = self._resolve_type(value.resolved_type)
         if not self._is_unknown_type(value_type):
             return value_type
         return None
@@ -402,5 +412,7 @@ class ClassInferenceMixin:
         for cls in self._classes.values():
             cls.field_types = ordered_class_field_types(cls, self._classes)
 
-    def _is_unknown_type(self, typ) -> bool:
-        return typ is None or (hasattr(typ, "name") and typ.name == "?")
+    def _is_unknown_type(self, typ: HirType | None) -> bool:
+        return typ is None or (
+            isinstance(typ, HirUnresolvedType) and typ.name == "?"
+        )
