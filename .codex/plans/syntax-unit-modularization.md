@@ -1,0 +1,234 @@
+# Cy 语法单元模块化重构计划
+
+最近更新：2026-08-11
+
+## 1. 目标
+
+在不改变 Cy 语言行为、公共 API、ABI、CLI 和产物格式的前提下，把当前以大型 mixin 宿主和
+编号机械分片组织的编译器，重构为按语法单元组合的模块。每个语法单元不得导入其他语法单元的
+具体实现；跨单元协作只通过 feature-neutral 的阶段模型、typed protocol、resolved metadata、
+ownership/ABI 契约或显式 composition root 完成。
+
+所有新增和触及的 Python 代码必须遵守 `.codex/python-coding-standard.md`。目标完成前，编译器
+手写 Python 生产模块还需通过全量规范审计，而不是只保证新文件合规。
+
+## 2. 行为与架构不变量
+
+- 编译主线保持 `CST → HIR → semantic HIR → MIR → LLVM IR → LLJIT/build`。
+- 名称绑定、类型推导、overload、generic、protocol 和 dispatch 决议归 HIR 所有；MIR/codegen
+  只消费 resolved metadata，不重新搜索或猜测语义。
+- zero-cost EH、callable clean ABI、引用模型、interface/vref manifest 和 native symbol spelling
+  保持兼容。
+- 容器、class value、引用、variant 和 callable 的 copy、destroy、assignment、return、正常退出和
+  异常 cleanup 必须成组闭合。
+- LLJIT native IR/provider 边界保持窄小；不修改 `lljit/` 子模块，不引入 MCJIT、llvmlite fallback、
+  外部编译器 fallback 或完整 Python IRBuilder。
+- ANTLR 生成目录、生成 registry、Unicode 数据和 `support/support.ll` 不直接修改。
+- 当前工作区的既有修改属于用户，不进入 Goal 提交。
+
+## 3. 语法单元
+
+纵向语法单元统一为：
+
+1. module/import/top-level declaration
+2. type expression
+3. variable/constant/assignment/return
+4. expression/operator/attribute/subscript/literal
+5. function/parameter/call/overload
+6. generic/specialization
+7. class/protocol/interface/vref
+8. reference/ownership/lifetime
+9. container（list/dict/set/tuple/array/slice）
+10. control flow/iteration
+11. match/pattern
+12. exception
+13. lambda/closure/callable
+14. reflection/type object
+
+容器可以在同一 feature package 下拥有独立的 list、dict、set、tuple、array 子实现，但不能直接调用
+彼此的私有实现。嵌套值的复制、销毁、哈希和相等比较由共享 lifecycle/type-layout 契约处理。
+
+## 4. 允许的依赖方向
+
+```text
+grammar/CST
+    ↓
+HIR nodes + typed semantic metadata + diagnostics
+    ↓
+HIR feature handlers
+    ↓
+HIR composition root
+    ↓
+MIR model + lowering session/core ports
+    ↓
+MIR feature lowerers
+    ↓
+MIR composition root
+    ↓
+codegen context + provider + type/layout/lifecycle ports
+    ↓
+feature emitters
+    ↓
+codegen composition root
+```
+
+强制规则：
+
+- feature implementation 不得导入另一个 feature implementation。
+- 私有 fragment 不得反向导入自己的 facade/聚合模块。
+- HIR 不得导入 MIR 或 codegen；MIR 不得导入 codegen。
+- facade 和 `__init__.py` 只显式导出公开 API，内部实现不从 facade 反向取私有符号。
+- shared/core 只能包含 feature-neutral 的节点、类型、诊断、构建端口、所有权和 ABI 契约，不承载
+  feature-specific dispatch。
+- HIR 节点在进入 MIR 后只读；MIR 不得创建伪 HIR 表达式或临时改写 HIR resolved 字段。
+
+## 5. 审计基线
+
+### 5.1 HIR
+
+- 122 个手写 Python 文件。
+- 8 个循环依赖强连通组件；call、protocol、generic、statement/body/flow name resolution、type check、
+  flow inference 均采用 facade ↔ 编号 fragment 反向导入。
+- 45 个可导入模块缺少 `__all__`，230 个函数/方法缺少返回类型，245 个参数缺少类型。
+- 818 处动态属性访问。
+- 6 个 HIR semantic 模块反向导入 `cyc.mir.exception_abi`。
+- `HirFunction` specialization、protocol、closure 和 return metadata 大量使用未声明动态字段。
+
+### 5.2 MIR
+
+- 196 个 Python 文件、46,777 行；112 个编号机械分片。
+- `MirLowerer` 由 33 个 mixin 组成，feature 通过一个开放式 `self` 共享状态和私有方法。
+- 126 处编号 fragment 反向导入聚合模块；204 处 `getattr(self, ...)`。
+- match、iteration、call 和 protocol 路径仍会重新决议甚至合成/改写 HIR。
+- callable/container/ref metadata 在 `MirVar` 中形成扁平字段笛卡尔积。
+
+### 5.3 codegen/runtime
+
+- 11 个循环依赖强连通组件：calls、native provider、container cleanup/list/runtime、vref table/wrapper、
+  variant、type、memory 和 IR factory。
+- 多数 feature emitter 通过 `LLVMCodeGen.self` 调用其他 feature 的私有方法。
+- list 模块实际拥有通用 value-retain dispatcher；EH、closure、variant 直接调用多种容器/class/callable
+  的私有 lifecycle 实现。
+- 911 个函数/方法中 773 个缺少至少一个参数或返回类型标注。
+- backend 仍重新解析 class hash/equality overload 与 vref witness metadata。
+
+这些数字是完成审计的下界；自动门禁落地后以机器报告为权威。
+
+## 6. 实施阶段
+
+### M0：依赖与规范门禁
+
+- 建立基于 Python AST 的 import graph、SCC 和阶段反向依赖审计。
+- 建立语法 feature policy；迁移期 residual 必须精确登记，新增 residual 一律失败。
+- 审计未声明属性写入、`setattr`、`__dict__` 和字段 `getattr(default)`。
+- 审计可导入生产模块的 `__all__`、函数签名和公共 Docstring。
+
+完成证据：门禁可重复运行、baseline 精确、任何新增违规都有失败单测。
+
+### M1：拆除循环 facade/fragment
+
+- HIR 依次处理 call、generic、protocol、flow、name-resolution、type-check SCC。
+- codegen 先处理 native provider/IR factory，再处理 calls、type、memory 和 feature emitter SCC。
+- fragment 直接从权威节点/模型/协议模块导入，不从 facade 取得私有符号。
+- 用职责名称替换纯编号文件；facade 只组合和导出。
+
+完成证据：HIR 和 codegen import SCC 清零，导入顺序不影响模块初始化。
+
+### M2：显式状态与 metadata
+
+- 建立 `HirFunctionSpecializationMetadata`、closure/protocol/return metadata，删除字符串 marker。
+- 合并 inference 与 post-inference 的 specialization 规则为 typed service。
+- 建立 `MirLoweringOptions`、`MirLoweringSession`、scope/module/cleanup/exception state。
+- 建立递归 `MirValueMetadata`/ownership 模型，删除 container × callable 扁平字段。
+- 建立 `CodegenContext`，provider、module、builder、cache 和 current-function state 全部显式声明。
+
+完成证据：相关节点/上下文不存在未声明字段写入；禁止字段探测的审计通过。
+
+### M3：共享 feature-neutral 服务
+
+- 上移 exception record 的 HIR 语义模型，清除 HIR → MIR 反向依赖。
+- 建立 type/storage layout、value lifecycle、runtime symbol registry。
+- copy/retain/destroy/move/hash/equal 由 resolved descriptor 分派，不从一个 feature 调另一个 feature 的
+  私有方法。
+- provider 能力成为完整 typed protocol，删除 capability `getattr` fallback。
+
+完成证据：阶段依赖门禁无 residual，lifecycle/ABI 专项测试和 residual gate 通过。
+
+### M4：HIR 语法单元迁移
+
+- Builder 改为 context + feature handler 组合；模块加载不再读取 builder 私有状态。
+- NameResolver/TypeInferrer 改为 orchestration + feature service；逐步替换多重 mixin。
+- generic、protocol、call、match、exception、closure 等只写入自身 typed resolved metadata。
+- 每个单元具备 CST→HIR shape、语义正例和诊断负例测试。
+
+完成证据：HIR feature 无相互具体实现导入；公共入口与诊断兼容。
+
+### M5：MIR 语法单元迁移
+
+- `MirLowerer` 收敛为 composition root/node dispatcher。
+- call、iteration、match、protocol、ownership、exception 只消费 HIR resolved plan。
+- feature lowerer 只接收窄的 session/core port，不探测整个 lowerer。
+- 删除临时 HIR 构造、HIR 修改和名称/decorator/overload fallback。
+
+完成证据：MIR 不重新决议 HIR 语义；feature 包之间无具体实现导入。
+
+### M6：codegen/runtime 语法单元迁移
+
+- emitter 接收显式 `CodegenContext` 和 MIR/ABI descriptor。
+- string/call、container、variant、class、vref、exception、callable emitter 独立。
+- EH、closure、variant 通过 ValueLifecycle 处理任意 owned value。
+- codegen 不导入 HIR semantic analysis，也不读取动态 HIR marker。
+- support linker、runtime symbol、JIT execution、artifact build 职责分离。
+
+完成证据：feature emitter 无私有跨 feature 调用；LLJIT/native/backend gate 全部通过。
+
+### M7：全量规范与完成审计
+
+- 所有手写 Python 生产模块具备显式 `__all__`。
+- 所有函数/方法签名准确，无无理由 `Any`、宽泛异常或动态字段。
+- 公共 API 使用中文 Google Style `"""` Docstring；普通和 step-level 注释只使用 `#`。
+- Ruff、Pyright、compileall、unit、integration、compiler/runtime/exception/LLJIT gate 全部通过。
+- import graph 无 feature SCC、阶段反向依赖或未登记 residual。
+
+## 7. 验证策略
+
+每个切片先运行最窄测试，再按影响扩大：
+
+```bash
+conda run --no-capture-output -n cylang python -m compileall -q cyc typeflow tools
+conda run --no-capture-output -n cylang python -m unittest <相关 unit 模块> -q
+conda run --no-capture-output -n cylang python -m unittest <相关 integration 模块> -q
+```
+
+共享 HIR/MIR/codegen 边界修改完成后运行：
+
+```bash
+conda run --no-capture-output -n cylang python -m unittest discover -s tests/unit -q
+conda run --no-capture-output -n cylang python -m unittest discover -s tests/integration -q
+conda run --no-capture-output -n cylang python tools/audit_exception_abi_residuals.py --enforce-source-budget
+conda run --no-capture-output -n cylang python tools/audit_cy_lljit_backend.py
+```
+
+若环境缺少 Ruff、Pyright 或 pytest，不以跳过代替完成；需补齐可复现的项目工具入口，或明确取得用户
+授权安装后再执行最终完成审计。
+
+## 8. 提交与并行规则
+
+- 公共模型和门禁先串行提交，再分配互不重叠的 feature 切片。
+- sub-agent 不同时修改同一 facade、核心节点或 composition root。
+- 每个切片只提交自身文件和测试，不带入工作区既有修改。
+- 每个逻辑提交均保持可编译、可测试、可独立 review。
+- 任何 ABI、语言行为或诊断变化必须停止按“重构”处理，回到设计决策并单独授权。
+
+## 9. 完成条件
+
+只有同时满足以下条件，Goal 才能完成：
+
+1. 14 个语法单元在 HIR、MIR、codegen 中均有明确所有权和公开契约。
+2. feature implementation 之间没有具体实现导入或私有方法调用。
+3. HIR → MIR/codegen、MIR → codegen 的反向依赖为零。
+4. HIR 决议语义，MIR/codegen 不重新猜测或修改 HIR。
+5. 动态语义字段、开放式 mixin 状态和未声明 ownership 字段被显式模型取代。
+6. 全部手写 Python 生产代码通过项目 Python 规范、Ruff 与 Pyright 审计。
+7. 完整 unit/integration、ABI、lifecycle、exception、optimization 和 LLJIT gate 通过。
+8. 当前工作区用户修改保持独立，Goal 提交列表可逐项 review。

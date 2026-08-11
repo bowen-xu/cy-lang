@@ -6,6 +6,11 @@
 专项审计：[`grammar-implementation-audit.md`](grammar-implementation-audit.md) 逐节核对语法设计的实现状态、
 受控限制、ad-hoc 边界与验证证据。
 
+语法单元模块化重构路线见
+[`../plans/syntax-unit-modularization.md`](../plans/syntax-unit-modularization.md)。初始审计确认 HIR/codegen
+存在循环 facade/fragment，MIR 依赖开放式 mixin 状态；先建立依赖门禁与 typed metadata/session，
+再迁移各语法单元。重构保持语言行为、ABI、LLJIT 和现有诊断边界不变。
+
 ## 1. 当前状态
 
 - 最近更新：2026-07-28
