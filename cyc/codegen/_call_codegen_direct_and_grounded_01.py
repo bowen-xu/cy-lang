@@ -54,9 +54,7 @@ class _CallCodegenDirectAndGrounded01:
                 if isinstance(getattr(arg, "type", None), HirFuncType):
                     if not self._callable_value_uses_clean_abi(arg):
                         self._reject_legacy_callable_value_generation("direct callable argument")
-                    if bool(getattr(arg, "_callable_env_owned", False)):
-                        arg._callable_env_moved = True
-                    else:
+                    if not arg.consume_callable_environment_ownership():
                         value = self._emit_callable_copy_value(
                             value,
                             arg.type,
@@ -97,7 +95,7 @@ class _CallCodegenDirectAndGrounded01:
                 return
             self._bind_mir_var(dest, result)
             if isinstance(getattr(dest, "type", None), HirFuncType):
-                dest._callable_env_owned = True
+                dest.mark_callable_environment_owned(True)
             elif isinstance(getattr(dest, "type", None), HirListType):
                 dest._list_owned = True
             elif isinstance(getattr(dest, "type", None), HirDictType):
@@ -105,4 +103,4 @@ class _CallCodegenDirectAndGrounded01:
             elif isinstance(getattr(dest, "type", None), HirSetType):
                 dest._set_owned = True
             elif isinstance(getattr(dest, "type", None), HirTupleType):
-                dest._tuple_env_owned = True
+                dest.mark_tuple_environment_owned(True)

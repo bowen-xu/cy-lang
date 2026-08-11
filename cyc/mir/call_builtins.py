@@ -304,7 +304,7 @@ class BuiltinCallLoweringMixin:
 
     def _is_pointer_like_mir_var(self, value_var: MirVar) -> bool:
         return (
-            getattr(value_var, "_address_value", False)
+            value_var.is_address_value
             or isinstance(getattr(value_var, "type", None), HirRefType)
             or getattr(value_var, "type_hint", None) is not None
         )

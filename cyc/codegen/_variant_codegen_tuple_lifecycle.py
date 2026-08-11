@@ -40,7 +40,7 @@ class _VariantCodegenTupleLifecycle:
                     tuple_elem_dict_value_callable_abis=meta.get("tuple_elem_dict_value_callable_abis"),
                 )
             self._bind_mir_var(instr.dest, tuple_value)
-            instr.dest._tuple_env_owned = isinstance(tuple_type, HirTupleType)
+            instr.dest.mark_tuple_environment_owned(isinstance(tuple_type, HirTupleType))
             bind_tuple_metadata_from_meta(instr.dest, meta)
 
     def _emit_tuple_destroy(self, instr) -> None:

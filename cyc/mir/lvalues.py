@@ -58,11 +58,11 @@ class LvalueLoweringMixin:
             kind = "dict"
         elif isinstance(typ, HirSetType) and getattr(value, "_set_owned", False):
             kind = "set"
-        elif isinstance(typ, HirTupleType) and getattr(value, "_tuple_env_owned", False):
+        elif isinstance(typ, HirTupleType) and value.owns_tuple_environment:
             kind = "tuple"
         elif is_variant_family_type(typ) and getattr(value, "_variant_owned", False):
             kind = "variant"
-        elif isinstance(typ, HirFuncType) and getattr(value, "_callable_env_owned", False):
+        elif isinstance(typ, HirFuncType) and value.owns_callable_environment:
             kind = "callable"
         if kind is None:
             return value

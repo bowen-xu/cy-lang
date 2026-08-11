@@ -165,7 +165,7 @@ class _ExpressionLoweringDispatchAndValues:
                     *captured_args,
                 ] if captured_args else [self._lowered_function_name(resolved), resolved]),
             ))
-            v._callable_env_owned = bool(captured_args)
+            v.mark_callable_environment_owned(bool(captured_args))
             return v, expr.resolved_type
 
         alloc = self._var_map.get(expr.name)

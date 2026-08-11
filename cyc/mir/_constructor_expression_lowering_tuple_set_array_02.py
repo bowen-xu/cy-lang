@@ -119,7 +119,7 @@ class _ConstructorExpressionLoweringTupleSetArray02:
         array_var.callable_storage_abi = (
             None if force_legacy_callable else array_storage_abi
         )
-        array_var._address_value = True
+        array_var.mark_as_address_value()
         self._current_block.instructions.append(
             MirInstr(opcode=Opcode.ALLOCA, dest=array_var)
         )

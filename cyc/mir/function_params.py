@@ -83,9 +83,9 @@ class FunctionParamLoweringMixin:
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         borrowed_capture = bool(getattr(param, "_captured_by_value", False))
         if isinstance(param_type, HirFuncType):
-            param_var._callable_env_owned = True
+            param_var.mark_callable_environment_owned(True)
         elif isinstance(param_type, HirTupleType):
-            param_var._tuple_env_owned = True
+            param_var.mark_tuple_environment_owned(True)
         elif is_variant_family_type(param_type):
             param_var._variant_owned = True
         stored_value = param_var

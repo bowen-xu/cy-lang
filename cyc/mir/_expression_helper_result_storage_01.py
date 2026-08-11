@@ -39,7 +39,7 @@ class _ExpressionHelperResultStorage01:
     ) -> None:
         result_type = self._canonical_type(result_type)
         if isinstance(result_type, HirFuncType):
-            result._callable_env_owned = True
+            result.mark_callable_environment_owned(True)
             if returns_clean_callable:
                 result.callable_abi = "clean"
             return
@@ -62,14 +62,14 @@ class _ExpressionHelperResultStorage01:
             if returns_clean_tuple:
                 self._mark_clean_callable_tuple_storage_abi(result, result_type)
             if self._tuple_needs_cleanup(result_type):
-                result._tuple_env_owned = True
+                result.mark_tuple_environment_owned(True)
             return
         if isinstance(result_type, HirArrayType):
             if returns_clean_array:
                 self._mark_clean_callable_storage_abi(result, result_type)
             return
         if self._tuple_needs_cleanup(result_type):
-            result._tuple_env_owned = True
+            result.mark_tuple_environment_owned(True)
 
     def _mark_callable_result_storage_abi_from_function(
         self,

@@ -1,41 +1,25 @@
-"""LLVM lowering helpers for memory and pointer MIR opcodes."""
+"""组合 LLVM memory opcode、存储所有权与 aggregate copy 能力。"""
 
 from __future__ import annotations
 
-from cyc.codegen.callable_storage_meta import dict_value_callable_storage_abi
-from cyc.codegen.callable_storage_meta import list_element_callable_storage_abi
-from cyc.codegen.callable_storage_meta import set_element_callable_storage_abi
-from cyc.codegen.callable_storage_meta import tuple_child_callable_storage_metadata
-from cyc.hir.nodes import HirArrayType, HirCrefType, HirDictType, HirFuncType, HirListType, HirRefType, HirSetType, HirTupleType, HirUrefType
-from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.ir import MirOperand, Opcode
-
-from ._memory_codegen_dispatch_and_alloca import _MemoryCodegenDispatchAndAlloca
-from ._memory_codegen_store_and_retain import _MemoryCodegenStoreAndRetain
-from ._memory_codegen_tuple_copy import _MemoryCodegenTupleCopy
-from ._memory_codegen_load_and_pointers import _MemoryCodegenLoadAndPointers
+from cyc.codegen.memory_dispatch_and_alloca import (
+    MemoryCodegenDispatchAndAllocaMixin,
+)
+from cyc.codegen.memory_load_and_pointers import (
+    MemoryCodegenLoadAndPointersMixin,
+)
+from cyc.codegen.memory_store_and_retain import (
+    MemoryCodegenStoreAndRetainMixin,
+)
+from cyc.codegen.memory_tuple_copy import MemoryCodegenTupleCopyMixin
 
 __all__: list[str] = ["MemoryCodegenMixin"]
 
 
 class MemoryCodegenMixin(
-    _MemoryCodegenDispatchAndAlloca,
-    _MemoryCodegenStoreAndRetain,
-    _MemoryCodegenTupleCopy,
-    _MemoryCodegenLoadAndPointers,
+    MemoryCodegenDispatchAndAllocaMixin,
+    MemoryCodegenStoreAndRetainMixin,
+    MemoryCodegenTupleCopyMixin,
+    MemoryCodegenLoadAndPointersMixin,
 ):
-    """组合 memory opcode 分派、存储、tuple copy 与指针操作。"""
-
-    _MEMORY_OPS = {
-            Opcode.ALLOCA,
-            Opcode.STORE,
-            Opcode.LOAD,
-            Opcode.PTR_ADD,
-            Opcode.PTR_DIFF,
-            Opcode.RAW_ALLOC,
-            Opcode.RAW_DEALLOC,
-            Opcode.GEP,
-            Opcode.SLICE_NEW,
-            Opcode.CLASS_BASE_ADDR,
-        }
+    """按稳定 MRO 组合 memory codegen 的四项职责。"""

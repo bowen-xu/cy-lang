@@ -131,9 +131,9 @@ class _CleanupLoweringScopeStack:
         if kind == "array":
             return bool(getattr(alloc, "_array_moved", False))
         if kind == "callable":
-            return bool(getattr(alloc, "_callable_env_moved", False))
+            return alloc.callable_environment_was_moved
         if kind == "tuple":
-            return bool(getattr(alloc, "_tuple_env_moved", False))
+            return alloc.tuple_environment_was_moved
         if kind == "variant":
             return bool(getattr(alloc, "_variant_moved", False))
         return False

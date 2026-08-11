@@ -77,13 +77,12 @@ class _CleanupLoweringGuardedClassCleanup:
         alloc = self._alloc_for_name(var_name)
         if alloc is None:
             return
+        alloc.reset_environment_ownership_transfers()
         for attr in (
             "_list_moved",
             "_dict_moved",
             "_set_moved",
             "_array_moved",
-            "_callable_env_moved",
-            "_tuple_env_moved",
             "_variant_moved",
         ):
             if hasattr(alloc, attr):

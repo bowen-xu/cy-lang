@@ -13,7 +13,6 @@ from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
 
-
 # -- shared constants ---------------------------------------------------------
 
 # Compatibility exports. New code should use cyc.grounding directly.
@@ -130,7 +129,8 @@ class Opcode(Enum):
 
 @dataclass
 class MirVar:
-    """A virtual register or stack slot."""
+    """表示 MIR 虚拟寄存器或栈槽，并持有值所有权状态。"""
+
     name: str
     type: Any = None  # LLVM type (filled during codegen)
     type_hint: str | None = None  # Class name for struct types
@@ -169,6 +169,88 @@ class MirVar:
     ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[dict[..., callable]]] inner tuple-dict ABI metadata
     vref_abi: str | None = None  # "clean" when vref dynamic dispatch may use clean slots
     vref_actual_type: Any = None
+    _address_value: bool = field(default=False, init=False, repr=False, compare=False)
+    _callable_env_owned: bool = field(default=False, init=False, repr=False, compare=False)
+    _callable_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _tuple_env_owned: bool = field(default=False, init=False, repr=False, compare=False)
+    _tuple_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
+
+    @property
+    def is_address_value(self) -> bool:
+        """报告该 MIR value 是否表示 aggregate storage 地址。"""
+
+        return self._address_value
+
+    def mark_as_address_value(self) -> None:
+        """将该 MIR value 标记为 aggregate storage 地址。"""
+
+        self._address_value = True
+
+    @property
+    def owns_callable_environment(self) -> bool:
+        """报告该 MIR value 是否拥有 callable environment。"""
+
+        return self._callable_env_owned
+
+    def mark_callable_environment_owned(self, owned: bool = True) -> None:
+        """记录该 MIR value 是否拥有 callable environment。"""
+
+        self._callable_env_owned = owned
+        self._callable_env_moved = False
+
+    @property
+    def callable_environment_was_moved(self) -> bool:
+        """报告 callable environment 所有权是否已经转移。"""
+
+        return self._callable_env_moved
+
+    def consume_callable_environment_ownership(self) -> bool:
+        """至多一次转移 callable environment 所有权。
+
+        Returns:
+            本次调用实际完成所有权转移时返回 ``True``。
+        """
+
+        if not self._callable_env_owned or self._callable_env_moved:
+            return False
+        self._callable_env_moved = True
+        return True
+
+    @property
+    def owns_tuple_environment(self) -> bool:
+        """报告该 MIR value 是否拥有 tuple 中的递归资源。"""
+
+        return self._tuple_env_owned
+
+    def mark_tuple_environment_owned(self, owned: bool = True) -> None:
+        """记录该 MIR value 是否拥有 tuple 中的递归资源。"""
+
+        self._tuple_env_owned = owned
+        self._tuple_env_moved = False
+
+    @property
+    def tuple_environment_was_moved(self) -> bool:
+        """报告 tuple 递归资源所有权是否已经转移。"""
+
+        return self._tuple_env_moved
+
+    def consume_tuple_environment_ownership(self) -> bool:
+        """至多一次转移 tuple 递归资源所有权。
+
+        Returns:
+            本次调用实际完成所有权转移时返回 ``True``。
+        """
+
+        if not self._tuple_env_owned or self._tuple_env_moved:
+            return False
+        self._tuple_env_moved = True
+        return True
+
+    def reset_environment_ownership_transfers(self) -> None:
+        """在 storage 重新初始化后复位 callable 与 tuple 转移状态。"""
+
+        self._callable_env_moved = False
+        self._tuple_env_moved = False
 
 
 @dataclass

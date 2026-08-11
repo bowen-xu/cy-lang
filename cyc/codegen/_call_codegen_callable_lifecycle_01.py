@@ -90,7 +90,7 @@ class _CallCodegenCallableLifecycle01:
             result = self._call(fn_ptr, args, name=instr.dest.name.strip("%"))
             self._bind_mir_var(instr.dest, result)
             if isinstance(getattr(instr.dest, "type", None), HirFuncType):
-                instr.dest._callable_env_owned = True
+                instr.dest.mark_callable_environment_owned(True)
 
     def _emit_callable_free(self, instr) -> None:
         if not self._callable_value_uses_clean_abi(instr.lhs.value if instr.lhs else None):
@@ -117,7 +117,7 @@ class _CallCodegenCallableLifecycle01:
             clean=True,
         )
         self._bind_mir_var(instr.dest, copied)
-        instr.dest._callable_env_owned = isinstance(callable_type, HirFuncType)
+        instr.dest.mark_callable_environment_owned(isinstance(callable_type, HirFuncType))
 
     def _emit_callable_free_value(self, callable_value, callable_type=None, *, clean: bool) -> None:
         if not clean:

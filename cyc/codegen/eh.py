@@ -370,9 +370,7 @@ class EHCodegenMixin:
         if isinstance(getattr(arg, "type", None), HirFuncType):
             if not self._callable_value_uses_clean_abi(arg):
                 self._reject_legacy_callable_value_generation("invoke callable argument")
-            if bool(getattr(arg, "_callable_env_owned", False)):
-                arg._callable_env_moved = True
-            else:
+            if not arg.consume_callable_environment_ownership():
                 value = self._emit_callable_copy_value(
                     value,
                     arg.type,

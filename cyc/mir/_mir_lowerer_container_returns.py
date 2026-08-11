@@ -23,8 +23,7 @@ class _MirLowererContainerReturns:
     ) -> MirVar:
         """移动自有 callable 环境；借用值则复制环境后再返回。"""
 
-        if bool(getattr(value, "_callable_env_owned", False)):
-            value._callable_env_moved = True
+        if value.consume_callable_environment_ownership():
             return value
 
         copied_value = mir_function.new_var("callable_ret")

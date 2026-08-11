@@ -374,7 +374,7 @@ class VariableLoweringMixin:
                 *captured_args,
             ] if captured_args else [self._lowered_function_name(target), target]),
         ))
-        value._callable_env_owned = bool(captured_args)
+        value.mark_callable_environment_owned(bool(captured_args))
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=value),

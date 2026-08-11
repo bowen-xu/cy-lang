@@ -148,9 +148,9 @@ class _ConstructorExpressionLoweringTupleSetArray01:
             tuple_type,
             tuple_metadata,
         )
-        tuple_var._address_value = True
+        tuple_var.mark_as_address_value()
         if self._tuple_needs_cleanup(expr.resolved_type):
-            tuple_var._tuple_env_owned = True
+            tuple_var.mark_tuple_environment_owned(True)
         self._current_block.instructions.append(
             MirInstr(opcode=Opcode.ALLOCA, dest=tuple_var)
         )

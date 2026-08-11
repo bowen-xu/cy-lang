@@ -27,7 +27,7 @@ def read_gate_source(root: Path, relative_path: str) -> str:
         "cyc/mir/cleanup.py": "_cleanup_lowering_*.py",
         "cyc/codegen/vref_wrappers.py": "_vref_wrapper_codegen_*.py",
         "cyc/mir/call_attr.py": "attribute_call_*.py",
-        "cyc/codegen/memory.py": "_memory_codegen_*.py",
+        "cyc/codegen/memory.py": "memory_*.py",
     }
     pattern = fragment_patterns.get(relative_path)
     fragments = tuple(sorted(source_path.parent.glob(pattern))) if pattern else ()

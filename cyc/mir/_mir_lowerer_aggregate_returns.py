@@ -45,8 +45,7 @@ class _MirLowererAggregateReturns:
             value.tuple_elem_dict_value_callable_abis
             or return_metadata.get("tuple_elem_dict_value_callable_abis")
         )
-        if bool(getattr(value, "_tuple_env_owned", False)):
-            value._tuple_env_moved = True
+        if value.consume_tuple_environment_ownership():
             return value
 
         copied_value = mir_function.new_var("tuple_ret")

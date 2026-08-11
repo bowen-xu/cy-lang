@@ -313,7 +313,7 @@ class TupleLoweringMixin:
         if self._is_lowerable_lvalue_expr(expr.obj):
             return self._lower_lvalue_addr(expr.obj)
         value, value_type = self._lower_expr(expr.obj)
-        if getattr(value, "_address_value", False):
+        if value.is_address_value:
             return value
         slot = self._current_func.new_var("tuple_subscript_tmp")
         slot.type = value_type or getattr(expr.obj, "resolved_type", None)

@@ -117,7 +117,7 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
             sorted(source_path.parent.glob("attribute_call_*.py"))
         )
     elif relative_path == "cyc/codegen/memory.py":
-        fragments = tuple(sorted(source_path.parent.glob("_memory_codegen_*.py")))
+        fragments = tuple(sorted(source_path.parent.glob("memory_*.py")))
     return "\n".join(
         path.read_text(encoding="utf-8") for path in (source_path, *fragments)
     )

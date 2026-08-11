@@ -74,7 +74,7 @@ class _CallCodegenCallableThunks01:
         value = self._insert_value(value, thunk, 0, name=f"{instr.dest.name.strip('%')}_code")
         value = self._insert_value(value, env_ptr, 1, name=instr.dest.name.strip("%"))
         self._bind_mir_var(instr.dest, value)
-        instr.dest._callable_env_owned = bool(captured_values)
+        instr.dest.mark_callable_environment_owned(bool(captured_values))
 
     def _legacy_callable_thunk(self, fn_name: str, hir_func, func_type: HirFuncType):
         raise TypeError(

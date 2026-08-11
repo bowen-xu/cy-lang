@@ -224,7 +224,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
             if (
                 isinstance(param_type, HirTupleType)
                 and self._tuple_needs_cleanup(param_type)
-                and not bool(getattr(arg_var, "_tuple_env_owned", False))
+                and not arg_var.owns_tuple_environment
             ):
                 copy_v = self._current_func.new_var("tuple_arg")
                 copy_v.type = param_type

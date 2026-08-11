@@ -53,8 +53,10 @@ class _ListContainerCodegenValueBoundaryRetain01:
             )
             if not clean:
                 self._reject_legacy_callable_value_generation("list callable element retain")
-            if bool(getattr(source_var, "_callable_env_owned", False)):
-                source_var._callable_env_moved = True
+            if (
+                source_var is not None
+                and source_var.consume_callable_environment_ownership()
+            ):
                 return value
             return self._emit_callable_copy_value(
                 value,
