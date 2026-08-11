@@ -7,39 +7,48 @@ from cyc.hir.nodes import (
     HirCall,
     HirCrefType,
     HirExpression,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirNameRef,
     HirParam,
     HirRefType,
+    HirStatement,
     HirSubscript,
     HirTupleLiteral,
     HirTupleType,
+    HirType,
     HirUrefType,
     HirVarDecl,
     HirVrefType,
 )
 from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["VariableLoweringMixin"]
 
 
 class VariableLoweringMixin:
     """Lower variable declarations and constructor-backed locals."""
-    def _lower_var_decl(self, decl: HirVarDecl):
+
+    def _lower_var_decl(self, decl: HirVarDecl) -> None:
         mf = self._current_func
         if decl.is_redefinition:
             if decl.initializer:
                 alloc = self._var_map.get(decl.name)
                 if alloc is None:
                     target = decl.redefined_target
-                    if isinstance(target, HirVarDecl) and getattr(target, "is_global", False):
+                    if isinstance(target, HirVarDecl) and target.is_global:
                         alloc = self._module_global_for_decl(target)
                 if alloc:
                     if self._emit_class_assign_for_decl(decl, alloc):
                         self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
                         return
-                    alloc_type = self._canonical_type(getattr(alloc, "type", None))
-                    if isinstance(alloc_type, HirFuncType) and getattr(alloc, "callable_abi", None) != "clean":
+                    alloc_type = self._canonical_type(mir_hir_type(alloc))
+                    if (
+                        isinstance(alloc_type, HirFuncType)
+                        and alloc.callable_abi != "clean"
+                    ):
                         val, _ = self._lower_expr_with_callable_abi_context(
                             decl.initializer,
                             expected_type=alloc_type,
@@ -134,8 +143,17 @@ class VariableLoweringMixin:
         if isinstance(self._canonical_type(decl_type), HirFuncType):
             if force_legacy_callable_storage or self._expr_is_legacy_callable_boundary_source(decl.initializer):
                 alloc_var.legacy_callable_boundary = True
-            initializer_target = getattr(decl.initializer, "resolved_def", None) if decl.initializer is not None else None
-            if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(initializer_target):
+            initializer_target = (
+                decl.initializer.resolved_def
+                if decl.initializer is not None
+                else None
+            )
+            callable_target = (
+                initializer_target
+                if isinstance(initializer_target, HirFunction)
+                else None
+            )
+            if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(callable_target):
                 alloc_var.callable_abi = "clean"
         mf.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(
@@ -169,7 +187,7 @@ class VariableLoweringMixin:
                         allow_clean_callable=False,
                     )
                 elif (
-                    getattr(alloc_var, "tuple_elem_callable_abis", None) is not None
+                    alloc_var.tuple_elem_callable_abis is not None
                     or self._type_can_use_clean_callable_storage_context(decl_type)
                     or self._type_is_top_level_callable_list(decl_type)
                     or self._type_is_top_level_callable_dict_value(decl_type)
@@ -184,8 +202,7 @@ class VariableLoweringMixin:
                 else:
                     val, val_type = self._lower_expr(decl.initializer)
             if (
-                hasattr(val, 'type_hint')
-                and val.type_hint
+                val.type_hint
                 and not self._is_ref_like_type(decl_type)
                 and self._class_name_from_type(decl_type) is not None
             ):
@@ -194,7 +211,7 @@ class VariableLoweringMixin:
                 alloc_var.type = val_type
             if (
                 isinstance(self._canonical_type(decl_type or alloc_var.type), HirFuncType)
-                and getattr(val, "callable_abi", None) == "clean"
+                and val.callable_abi == "clean"
                 and not force_legacy_callable_storage
             ):
                 alloc_var.callable_abi = "clean"
@@ -242,14 +259,14 @@ class VariableLoweringMixin:
         name: str,
         *,
         current_func: HirFunction | None = None,
-        start_after=None,
+        start_after: HirStatement | None = None,
         redefinition_only: bool = False,
     ) -> bool:
-        current_func = current_func or getattr(self, "_current_hir_func", None)
+        current_func = current_func or self._current_hir_func
         if not isinstance(current_func, HirFunction):
             return False
         seen_start = start_after is None
-        for stmt in self._walk_statements(getattr(current_func, "body", [])):
+        for stmt in self._walk_statements(current_func.body):
             if stmt is start_after:
                 seen_start = True
                 continue
@@ -282,7 +299,11 @@ class VariableLoweringMixin:
             redefinition_only=True,
         )
 
-    def _tuple_iterator_decl_callable_abis(self, decl: HirVarDecl, decl_type) -> tuple[str | None, ...] | None:
+    def _tuple_iterator_decl_callable_abis(
+        self,
+        decl: HirVarDecl,
+        decl_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
         iterator_type = self._canonical_type(decl_type)
         if not self._is_tuple_iterator_type(iterator_type):
             return None
@@ -298,7 +319,11 @@ class VariableLoweringMixin:
         source = initializer.args[0]
         if isinstance(source, HirNameRef):
             source_alloc = self._var_map.get(source.name)
-            return getattr(source_alloc, "tuple_elem_callable_abis", None)
+            return (
+                source_alloc.tuple_elem_callable_abis
+                if source_alloc is not None
+                else None
+            )
         if isinstance(source, HirTupleLiteral):
             return self._tuple_literal_callable_abis(
                 source,
@@ -312,25 +337,29 @@ class VariableLoweringMixin:
     ) -> tuple[str | None, ...] | None:
         if isinstance(initializer, HirNameRef):
             source_alloc = self._var_map.get(initializer.name)
-            return getattr(source_alloc, "tuple_elem_callable_abis", None)
+            return (
+                source_alloc.tuple_elem_callable_abis
+                if source_alloc is not None
+                else None
+            )
         if isinstance(initializer, HirSubscript):
             obj = initializer.obj
             if isinstance(obj, HirNameRef):
                 source_alloc = self._var_map.get(obj.name)
                 if source_alloc is not None:
-                    list_abis = getattr(source_alloc, "list_elem_tuple_elem_callable_abis", None)
+                    list_abis = source_alloc.list_elem_tuple_elem_callable_abis
                     if list_abis is not None:
                         return list_abis
-                    dict_abis = getattr(source_alloc, "dict_value_tuple_elem_callable_abis", None)
+                    dict_abis = source_alloc.dict_value_tuple_elem_callable_abis
                     if dict_abis is not None:
                         return dict_abis
         return None
 
     def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
         target = decl.function_alias_target
-        if target is None:
+        if not isinstance(target, HirFunction):
             return False
-        if getattr(target, "captured_vars", None):
+        if target.captured_vars:
             return True
         if decl.type_annotation is None:
             return False
@@ -368,9 +397,9 @@ class VariableLoweringMixin:
             value.callable_abi = "clean"
         elif alloc_var.legacy_callable_boundary:
             value.legacy_callable_boundary = True
-        captured_args = []
-        if getattr(target, "captured_vars", None):
-            by_ref_ids = {id(captured) for captured in getattr(target, "captured_by_ref", [])}
+        captured_args: list[MirVar] = []
+        if target.captured_vars:
+            by_ref_ids = {id(captured) for captured in target.captured_by_ref}
             for captured in target.captured_vars:
                 captured_expr = HirNameRef(name=captured.name, resolved_def=captured)
                 if id(captured) in by_ref_ids:
@@ -396,13 +425,13 @@ class VariableLoweringMixin:
         ))
         self._register_owned_callable(decl.name, decl_type)
 
-    def _is_ref_like_type(self, typ) -> bool:
+    def _is_ref_like_type(self, typ: HirType | None) -> bool:
         return isinstance(typ, (HirRefType, HirCrefType, HirUrefType, HirVrefType))
 
     def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl, alloc: MirVar) -> None:
         self._match_narrowing_stack.append({f"name:{decl.name}": alloc})
 
-    def _lower_ctor_var_decl(self, decl: HirVarDecl, call: HirCall):
+    def _lower_ctor_var_decl(self, decl: HirVarDecl, call: HirCall) -> None:
         """Lower a constructor call: p = Point(args)."""
         mf = self._current_func
         ctor_class = self._constructor_class_for_call(call)
