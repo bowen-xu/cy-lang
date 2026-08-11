@@ -58,7 +58,10 @@ def run(state: Any) -> Any:
         and "callable_metadata=self._iterator_container_free_callable_metadata("
         in state.mir_cleanup_text
         and ("def _container_free_kwargs_from_meta" in state.container_cleanup_text)
-        and ("_container_free_kwargs_from_meta(meta)" in state.container_cleanup_text)
+        and (
+            "_container_free_kwargs_from_meta(metadata)"
+            in state.container_cleanup_text
+        )
     )
     state.variant_selected_member_source_guard = (
         'selected_member_storage_abi = meta.get("callable_storage_abi")'

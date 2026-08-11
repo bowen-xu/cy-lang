@@ -103,21 +103,23 @@ def run(state: Any) -> Any:
     state.tuple_owned_dtor_source = state.method_source(
         state.codegen_container_cleanup_source, "_tuple_owned_dtor_for_type"
     )
+    recursive_container_abi_key = (
+        "if callable_storage_abi is not None:\n"
+        "            abi_parts: list[str] = [callable_storage_abi.describe()]"
+    )
+    recursive_tuple_abi_key = (
+        "if callable_storage_abi is not None:\n"
+        "            abi_parts = [callable_storage_abi.describe()]"
+    )
     state.cleanup_wrapper_key_prefers_recursive_abi = (
-        "if callable_storage_abi is not None:\n            abi_parts = [callable_storage_abi.describe()]"
-        in state.container_dtor_source
-        and "if callable_storage_abi is not None:\n            abi_parts = [callable_storage_abi.describe()]"
-        in state.tuple_owned_dtor_source
+        recursive_container_abi_key in state.container_dtor_source
+        and recursive_tuple_abi_key in state.tuple_owned_dtor_source
         and (
-            state.container_dtor_source.find(
-                "if callable_storage_abi is not None:\n            abi_parts = [callable_storage_abi.describe()]"
-            )
+            state.container_dtor_source.find(recursive_container_abi_key)
             < state.container_dtor_source.find("else:\n            abi_parts = []")
         )
         and (
-            state.tuple_owned_dtor_source.find(
-                "if callable_storage_abi is not None:\n            abi_parts = [callable_storage_abi.describe()]"
-            )
+            state.tuple_owned_dtor_source.find(recursive_tuple_abi_key)
             < state.tuple_owned_dtor_source.find(
                 'else:\n            abi_parts = [abi or "legacy"'
             )

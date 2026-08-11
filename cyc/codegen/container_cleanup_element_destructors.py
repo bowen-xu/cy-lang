@@ -1,43 +1,65 @@
-"""Container cleanup codegen 的 element_cleanup 职责分片 1。"""
+"""生成 list element 与 dict value 的 destructor loop。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from collections.abc import Callable
+from typing import override
 
-from cyc.codegen.container_cleanup import (
-    CallableStorageAbi,
-    HirDictType,
-    HirListType,
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+    ir_value_type,
 )
+from cyc.hir.nodes import HirDictType, HirListType, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 
-class _ContainerCleanupCodegenElementCleanup01:
-    """封装 element_cleanup 相关的 cleanup 与析构生成。"""
+__all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
 
+
+class ContainerCleanupElementDestructorsMixin(ContainerCleanupHost):
+    """生成 list element 与 dict value 的逆序 destructor loop。"""
+
+    @override
     def _emit_list_element_dtors(
         self,
-        list_ptr,
-        list_type,
+        list_ptr: object,
+        list_type: HirType,
         *,
         elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_list_elem_callable_abi: str | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
+        """析构 list runtime storage 当前拥有的全部元素。"""
+
         if not isinstance(list_type, HirListType):
             return
         dtor = self._cleanup_fn_for_type(
             list_type.inner,
             callable_storage_abi=callable_storage_abi,
-            callable_abi=elem_list_elem_callable_abi if isinstance(list_type.inner, HirListType) else elem_callable_abi,
+            callable_abi=(
+                elem_list_elem_callable_abi
+                if isinstance(list_type.inner, HirListType)
+                else elem_callable_abi
+            ),
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
@@ -45,9 +67,15 @@ class _ContainerCleanupCodegenElementCleanup01:
             dict_value_callable_abi=elem_dict_value_callable_abi,
             dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
             dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
-            dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
-            dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
+            dict_value_tuple_elem_list_elem_callable_abis=(
+                elem_dict_value_tuple_elem_list_elem_callable_abis
+            ),
+            dict_value_tuple_elem_tuple_elem_callable_abis=(
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis
+            ),
+            dict_value_tuple_elem_dict_value_callable_abis=(
+                elem_dict_value_tuple_elem_dict_value_callable_abis
+            ),
         )
         if dtor is None:
             return
@@ -56,7 +84,9 @@ class _ContainerCleanupCodegenElementCleanup01:
         length = self._call(len_fn, [list_ptr], name="list_cleanup_len")
         self._emit_indexed_cleanup_loop(
             length,
-            lambda index: self._call(get_fn, [list_ptr, index], name="list_cleanup_elem"),
+            lambda index: self._call(
+                get_fn, [list_ptr, index], name="list_cleanup_elem"
+            ),
             dtor,
             self._llvm_list_elem_type(
                 list_type.inner,
@@ -68,19 +98,25 @@ class _ContainerCleanupCodegenElementCleanup01:
             "list_cleanup",
         )
 
+    @override
     def _emit_dict_value_dtors(
         self,
-        dict_ptr,
-        dict_type,
+        dict_ptr: object,
+        dict_type: HirType,
         *,
         value_callable_abi: str | None = None,
         value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
+        """析构 dict runtime storage 当前拥有的全部 value。"""
+
         if not isinstance(dict_type, HirDictType):
             return
         dtor = self._cleanup_fn_for_type(
@@ -103,7 +139,9 @@ class _ContainerCleanupCodegenElementCleanup01:
         length = self._call(len_fn, [dict_ptr], name="dict_cleanup_len")
         self._emit_indexed_cleanup_loop(
             length,
-            lambda index: self._call(value_fn, [dict_ptr, index], name="dict_cleanup_value"),
+            lambda index: self._call(
+                value_fn, [dict_ptr, index], name="dict_cleanup_value"
+            ),
             dtor,
             self._llvm_dict_value_type(
                 dict_type.value,
@@ -115,44 +153,71 @@ class _ContainerCleanupCodegenElementCleanup01:
             "dict_cleanup",
         )
 
-    def _emit_indexed_cleanup_loop(self, length, get_raw_ptr, dtor, elem_type, name: str) -> None:
+    @override
+    def _emit_indexed_cleanup_loop(
+        self,
+        length: object,
+        get_raw_ptr: Callable[[ContainerIRValueLike], ContainerIRValueLike],
+        dtor: ContainerIRFunctionLike,
+        elem_type: object,
+        name: str,
+    ) -> None:
+        """生成按逆序索引逐项调用 destructor 的控制流。"""
+
         current_func = self._current_function()
         cond_block = self._append_basic_block(current_func, f"{name}_cond")
         body_block = self._append_basic_block(current_func, f"{name}_body")
         done_block = self._append_basic_block(current_func, f"{name}_done")
         idx_slot = self._alloca(self._int64, name=f"{name}_idx")
-        self._store(length, idx_slot)
-        self._branch(cond_block)
+        _ = self._store(length, idx_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         idx = self._load(idx_slot, name=f"{name}_idx_value")
-        has_next = self._icmp_unsigned(">", idx, self._const_i64(0), name=f"{name}_has_next")
-        self._cbranch(has_next, body_block, done_block)
+        has_next = self._icmp_unsigned(
+            ">", idx, self._const_i64(0), name=f"{name}_has_next"
+        )
+        _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
         next_idx = self._sub(idx, self._const_i64(1), name=f"{name}_next_idx")
-        self._store(next_idx, idx_slot)
+        _ = self._store(next_idx, idx_slot)
         raw = get_raw_ptr(next_idx)
         elem_ptr = self._bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
         dtor_arg_type = self._function_arg_types(dtor)[0]
         dtor_arg = raw if dtor_arg_type == self._ptr_to(self._int8) else elem_ptr
-        if dtor_arg.type != dtor_arg_type:
+        if ir_value_type(dtor_arg) != dtor_arg_type:
             dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
-        self._call(dtor, [dtor_arg])
-        self._branch(cond_block)
+        _ = self._call(dtor, [dtor_arg])
+        _ = self._branch(cond_block)
 
         self._position_at_end(done_block)
 
-    def _class_dtor_for_type(self, hir_type):
+    @override
+    def _class_dtor_for_type(
+        self,
+        hir_type: HirType,
+    ) -> ContainerIRFunctionLike | None:
+        """返回当前或外部 module class value 的 destructor。"""
+
         class_name = self._type_name(hir_type)
         if class_name is None:
             return None
-        if class_name in getattr(self, "_external_dependency_value_type_origins", {}):
-            return self._external_dependency_class_destructor_function(class_name, hir_type)
+        if class_name in self._external_dependency_value_type_origins:
+            return self._external_dependency_class_destructor_function(
+                class_name, hir_type
+            )
         return self._class_destructor_function(class_name)
 
-    def _external_dependency_class_destructor_function(self, class_name: str, hir_type):
-        origin = getattr(self, "_external_dependency_value_type_origins", {}).get(class_name)
+    @override
+    def _external_dependency_class_destructor_function(
+        self,
+        class_name: str,
+        hir_type: HirType,
+    ) -> ContainerIRFunctionLike | None:
+        """声明并返回外部 module class value 的 destructor function。"""
+
+        origin = self._external_dependency_value_type_origins.get(class_name)
         if not origin:
             return None
         symbol = f"{origin}__{class_name}____del__"

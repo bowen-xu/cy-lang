@@ -1,0 +1,477 @@
+"""声明 container cleanup fragments 消费的静态宿主能力。"""
+
+from collections.abc import Callable, Iterable
+
+from cyc.codegen.container_cleanup_contracts import (
+    ContainerCleanupIteratorType,
+    ContainerCleanupMetadata,
+    ContainerFreeKeywordArguments,
+    OwnedArrayDestructorMetadata,
+)
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirFuncType,
+    HirTupleType,
+    HirType,
+    HirUnionType,
+    HirVariantType,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupContainerKind
+from cyc.mir.ir import MirInstr, MirOperand, MirVar
+
+__all__: list[str] = ["ContainerCleanupHost"]
+
+class ContainerCleanupHost:
+    """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle capability。"""
+
+    _builder: object
+    _external_dependency_value_type_origins: dict[str, str]
+    _func_cache: dict[str, ContainerIRFunctionLike]
+    _int64: object
+    _int8: object
+    _void: object
+
+    def _get_operand(self, operand: MirOperand) -> ContainerIRValueLike: ...
+    def _current_function(self) -> ContainerIRFunctionLike: ...
+    def _append_basic_block(self, function: object, name: str) -> object: ...
+    def _position_at_end(self, block: object) -> None: ...
+    def _branch(self, block: object) -> object: ...
+    def _cbranch(
+        self,
+        condition: object,
+        true_block: object,
+        false_block: object,
+    ) -> object: ...
+    def _block_is_terminated(self, block: object | None = None) -> bool: ...
+    def _alloca(self, typ: object, *, name: str = "") -> ContainerIRValueLike: ...
+    def _load(self, pointer: object, *, name: str = "") -> ContainerIRValueLike: ...
+    def _store(self, value: object, pointer: object) -> object: ...
+    def _gep(
+        self,
+        pointer: object,
+        indexes: Iterable[object],
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _bitcast(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _coerce_value_to_type(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        target_unsigned: bool = False,
+    ) -> ContainerIRValueLike: ...
+    def _call(
+        self,
+        function: object,
+        args: Iterable[object],
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _icmp_unsigned(
+        self,
+        operator: str,
+        left: object,
+        right: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _sub(
+        self,
+        left: object,
+        right: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _const_i64(self, value: int) -> ContainerIRValueLike: ...
+    def _const_i32(self, value: int) -> ContainerIRValueLike: ...
+    def _ptr_to(self, typ: object) -> object: ...
+    def _llvm_type(self, hir_type: HirType | None) -> object: ...
+    def _get_global(self, name: str) -> ContainerIRFunctionLike: ...
+    def _create_function(
+        self,
+        name: str,
+        return_type: object,
+        argument_types: Iterable[object],
+    ) -> ContainerIRFunctionLike: ...
+    def _set_linkage(self, function: object, linkage: str) -> None: ...
+    def _ir_builder_at(self, block: object) -> object: ...
+    def _function_args(
+        self,
+        function: object,
+    ) -> tuple[ContainerIRValueLike, ...]: ...
+    def _function_arg_types(self, function: object) -> tuple[object, ...]: ...
+    def _ret_void(self) -> object: ...
+    def _reject_legacy_callable_value_generation(self, context: str) -> None: ...
+    def _callable_metadata_uses_clean_abi(
+        self,
+        *,
+        callable_abi: str | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> bool: ...
+    def _type_name(self, hir_type: HirType | None) -> str | None: ...
+    def _class_destructor_function(
+        self,
+        class_name: str,
+    ) -> ContainerIRFunctionLike | None: ...
+    def _array_element_needs_cleanup(self, hir_type: HirArrayType) -> bool: ...
+    def _tuple_member_needs_owned_cleanup(self, hir_type: HirTupleType) -> bool: ...
+    def _variant_member_type_needs_cleanup(self, hir_type: HirType) -> bool: ...
+    def _variant_member_callable_storage_abis(
+        self,
+        hir_type: HirVariantType | HirUnionType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> tuple[CallableStorageAbi | None, ...] | None: ...
+    def _dtor_wrapper_for_variant(
+        self,
+        variant_type: HirVariantType | HirUnionType,
+        *,
+        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
+        | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _llvm_list_elem_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        ref_inner_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+    ) -> object: ...
+    def _llvm_dict_value_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        ref_inner_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+    ) -> object: ...
+    def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
+    def _llvm_tuple_type_for_abi(
+        self,
+        hir_type: HirTupleType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> object: ...
+    def _llvm_array_storage_type(
+        self,
+        hir_type: HirArrayType,
+        metadata: OwnedArrayDestructorMetadata,
+    ) -> object: ...
+    def _array_static_size(self, hir_type: HirArrayType) -> int: ...
+    def _emit_array_element_dtors_prefix(
+        self,
+        array_ptr: object,
+        hir_type: HirArrayType,
+        constructed_count: int,
+        metadata: OwnedArrayDestructorMetadata,
+    ) -> None: ...
+    def _emit_callable_free_value(
+        self,
+        value: object,
+        hir_type: HirFuncType,
+        *,
+        clean: bool,
+    ) -> None: ...
+    def _emit_tuple_destroy_for_ptr(
+        self,
+        tuple_ptr: object,
+        hir_type: HirTupleType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> None: ...
+    def _emit_dict_view_free(self, instr: MirInstr) -> None: ...
+    def _emit_iterator_free(self, instr: MirInstr) -> None: ...
+    def _iterator_cleanup_operand_is_storage_slot(
+        self,
+        lhs_var: MirVar | None,
+        iter_ptr: ContainerIRValueLike,
+    ) -> bool: ...
+    def _load_iterator_container(
+        self,
+        iter_ptr: ContainerIRValueLike,
+    ) -> ContainerIRValueLike: ...
+    def _load_iterator_i64_slot(
+        self,
+        iter_ptr: ContainerIRValueLike,
+        index: int,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _load_iterator_raw_slot(
+        self,
+        iter_ptr: ContainerIRValueLike,
+        index: int,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _iterator_slot(
+        self,
+        iter_ptr: ContainerIRValueLike,
+        index: int,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _iterator_container_cleanup_meta(
+        self,
+        iterator_type: ContainerCleanupIteratorType,
+    ) -> tuple[CleanupContainerKind, HirType]: ...
+    def _is_codegen_iterator_type(
+        self,
+        iterator_type: HirType,
+        name: str,
+    ) -> bool: ...
+    def _dict_view_storage_type(
+        self,
+        view_type: ContainerCleanupIteratorType,
+    ) -> ContainerCleanupIteratorType: ...
+    def _iterator_storage_type(
+        self,
+        iterator_type: ContainerCleanupIteratorType,
+    ) -> ContainerCleanupIteratorType: ...
+    def _emit_container_free(
+        self,
+        operand: MirOperand,
+        metadata: ContainerCleanupMetadata,
+    ) -> None: ...
+    def _container_free_kwargs_from_meta(
+        self,
+        metadata: ContainerCleanupMetadata,
+    ) -> ContainerFreeKeywordArguments: ...
+    def _emit_container_free_value(
+        self,
+        ptr: object,
+        kind: CleanupContainerKind,
+        container_type: HirType,
+        *,
+        elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> None: ...
+    def _emit_list_element_dtors(
+        self,
+        list_ptr: object,
+        list_type: HirType,
+        *,
+        elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> None: ...
+    def _emit_dict_value_dtors(
+        self,
+        dict_ptr: object,
+        dict_type: HirType,
+        *,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> None: ...
+    def _emit_indexed_cleanup_loop(
+        self,
+        length: object,
+        get_raw_ptr: Callable[[ContainerIRValueLike], ContainerIRValueLike],
+        dtor: ContainerIRFunctionLike,
+        elem_type: object,
+        name: str,
+    ) -> None: ...
+    def _class_dtor_for_type(
+        self,
+        hir_type: HirType,
+    ) -> ContainerIRFunctionLike | None: ...
+    def _external_dependency_class_destructor_function(
+        self,
+        class_name: str,
+        hir_type: HirType,
+    ) -> ContainerIRFunctionLike | None: ...
+    def _cleanup_fn_for_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_callable_abi: str | None = None,
+        dict_value_list_elem_callable_abi: str | None = None,
+        dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike | None: ...
+    def _container_dtor_for_type(
+        self,
+        hir_type: HirType,
+        *,
+        elem_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike | None: ...
+    def _callable_dtor_for_type(
+        self,
+        hir_type: HirFuncType,
+        *,
+        clean: bool,
+    ) -> ContainerIRFunctionLike: ...
+    def _tuple_owned_dtor_for_type(
+        self,
+        hir_type: HirTupleType,
+        *,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _array_owned_dtor_for_type(
+        self,
+        hir_type: HirArrayType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _emit_dict_value_dtor_if_present(
+        self,
+        dict_ptr: object,
+        key_ptr: object,
+        value_hir_type: HirType,
+        name: str,
+        *,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> None: ...
