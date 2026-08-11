@@ -228,6 +228,15 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                 }
                 self.assertTrue(set(_PAYLOAD_IMPLEMENTATIONS).isdisjoint(imports))
 
+    def test_payload_alias_query_host_exposes_only_solver_capabilities(self) -> None:
+        """alias query host 不应公开仅由 concrete query 内部使用的方法。"""
+
+        host_stub = (_ROOT / "cyc/mir/exception_payload_borrow_host.pyi").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("def complete_call_args(", host_stub)
+        self.assertNotIn("def expression_targets_global_storage(", host_stub)
+
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
         """运行时 host 不提供能力，也不得进入 facade MRO。"""
 

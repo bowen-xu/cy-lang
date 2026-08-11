@@ -58,7 +58,7 @@ class PayloadAliasQueries:
         """返回调用表达式的全部静态候选。"""
         return self.host._call_target_functions(call)
 
-    def complete_call_args(
+    def _complete_call_args(
         self,
         func: HirFunction,
         args: list[HirExpression],
@@ -206,7 +206,7 @@ class PayloadAliasQueries:
             and params[0].name == "self"
             and (len(params) == len(raw_args) + 1)
         )
-        completed_args = self.complete_call_args(
+        completed_args = self._complete_call_args(
             target, raw_args, kwargs, skip_self=skip_self
         )
         if arg in raw_args:
@@ -316,22 +316,25 @@ class PayloadAliasQueries:
             return False
         return self.expression_references_names(target.obj, ref_alias_names)
 
-    def expression_targets_global_storage(self, expr: HirExpression | None) -> bool:
+    def _expression_targets_global_storage(
+        self,
+        expr: HirExpression | None,
+    ) -> bool:
         """判断表达式是否定位全局存储。"""
         if isinstance(expr, HirNameRef):
             declaration = expr.resolved_def
             return isinstance(declaration, HirVarDecl) and declaration.is_global
         if isinstance(expr, HirSubscript):
-            return self.expression_targets_global_storage(expr.obj)
+            return self._expression_targets_global_storage(expr.obj)
         if isinstance(expr, HirAttr):
-            return self.expression_targets_global_storage(expr.obj)
+            return self._expression_targets_global_storage(expr.obj)
         return False
 
     def expression_targets_persistent_storage(
         self, expr: HirExpression | None, aliases: set[str]
     ) -> bool:
         """判断表达式是否定位持久存储。"""
-        if self.expression_targets_global_storage(expr):
+        if self._expression_targets_global_storage(expr):
             return True
         if isinstance(expr, HirNameRef):
             return expr.name in aliases
