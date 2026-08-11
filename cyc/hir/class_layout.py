@@ -1,10 +1,4 @@
-"""Shared helpers for class field layout derived from HIR class definitions.
-
-The class value layout is intentionally independent from constructor execution:
-base class fields are laid out first, followed by fields first introduced by
-derived classes.  A derived ``__init__`` may assign an inherited field; that
-updates the field type metadata but does not create a new storage slot.
-"""
+"""提供从 HIR class 定义派生字段布局的公共查询。"""
 
 from __future__ import annotations
 
@@ -21,8 +15,23 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 
+__all__: list[str] = [
+    "class_base_field_offset",
+    "class_inheritance_chain",
+    "class_init_functions",
+    "class_linearization",
+    "direct_class_field_names",
+    "direct_nominal_base_names",
+    "direct_nominal_base_types",
+    "is_interface_only_class",
+    "ordered_class_field_names",
+    "ordered_class_field_types",
+]
+
 
 def class_init_functions(cls: HirClass) -> list[HirFunction]:
+    """返回 class 的全部 ``__init__`` overload。"""
+
     scope = cls.scope
     overloads = scope.lookup_overloads("__init__") if scope is not None else None
     if overloads is not None:
@@ -35,6 +44,8 @@ def class_init_functions(cls: HirClass) -> list[HirFunction]:
 
 
 def direct_class_field_names(cls: HirClass) -> list[str]:
+    """返回 class 自身首次声明的字段名，保持源码顺序。"""
+
     fields: list[str] = []
     for member in cls.members:
         if isinstance(member, HirVarDecl) and member.name not in fields:
@@ -55,11 +66,13 @@ def direct_class_field_names(cls: HirClass) -> list[str]:
     return fields
 
 
-def direct_nominal_base_types(cls: HirClass) -> list[HirUnresolvedType | HirConstrainedProtocolType]:
-    base_types = getattr(cls, "base_types", None)
-    if base_types is None:
-        base_types = []
-    if not base_types and getattr(cls, "base_type", None) is not None:
+def direct_nominal_base_types(
+    cls: HirClass,
+) -> list[HirUnresolvedType | HirConstrainedProtocolType]:
+    """返回 class 直接声明的 nominal base 类型。"""
+
+    base_types = list(cls.base_types)
+    if not base_types and cls.base_type is not None:
         base_types = [cls.base_type]
     return [
         base_type
@@ -69,6 +82,8 @@ def direct_nominal_base_types(cls: HirClass) -> list[HirUnresolvedType | HirCons
 
 
 def direct_nominal_base_names(cls: HirClass) -> list[str]:
+    """返回 class 直接声明的 nominal base 名称。"""
+
     names: list[str] = []
     for base_type in direct_nominal_base_types(cls):
         if base_type.name not in names:
@@ -107,7 +122,7 @@ def is_interface_only_class(
         source_name = member.source_name or member.name
         if source_name == "__init__":
             continue
-        if not getattr(member, "is_interface_abi", False):
+        if not member.is_interface_abi:
             return False
     return True
 
@@ -136,7 +151,11 @@ def class_linearization(cls: HirClass, classes: dict[str, HirClass]) -> list[Hir
     return ordered
 
 
-def class_base_field_offset(cls: HirClass, base_name: str, classes: dict[str, HirClass]) -> int | None:
+def class_base_field_offset(
+    cls: HirClass,
+    base_name: str,
+    classes: dict[str, HirClass],
+) -> int | None:
     """Return the first field index for ``base_name`` inside ``cls``'s flat layout."""
     base = classes.get(base_name)
     if base is None:
@@ -157,10 +176,17 @@ def class_base_field_offset(cls: HirClass, base_name: str, classes: dict[str, Hi
 
 
 def class_inheritance_chain(cls: HirClass, classes: dict[str, HirClass]) -> list[HirClass]:
+    """返回基类在前、当前 class 在后的继承链。"""
+
     return class_linearization(cls, classes)
 
 
-def ordered_class_field_names(cls: HirClass, classes: dict[str, HirClass]) -> list[str]:
+def ordered_class_field_names(
+    cls: HirClass,
+    classes: dict[str, HirClass],
+) -> list[str]:
+    """返回按扁平 class value 布局排序的字段名。"""
+
     fields: list[str] = []
     for scan_cls in class_inheritance_chain(cls, classes):
         for name in direct_class_field_names(scan_cls):
@@ -173,6 +199,8 @@ def ordered_class_field_types(
     cls: HirClass,
     classes: dict[str, HirClass],
 ) -> dict[str, HirType]:
+    """返回按扁平 class value 布局排序的字段类型。"""
+
     field_types: dict[str, HirType] = {}
     for scan_cls in class_inheritance_chain(cls, classes):
         field_types.update(scan_cls.direct_field_types)
