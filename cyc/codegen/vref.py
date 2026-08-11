@@ -8,6 +8,8 @@ from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirOperand, Opcode
 from cyc.vref_abi import abi_identity_hash
 
+__all__: list[str] = ["VrefCodegenMixin"]
+
 
 class VrefCodegenMixin(VrefTableCodegenMixin):
     """Lower MIR vref construction, dynamic calls, and unsafe casts."""
@@ -319,13 +321,17 @@ class VrefCodegenMixin(VrefTableCodegenMixin):
         for idx, arg_var in enumerate(call_args):
             arg = self._get_operand(MirOperand(kind="var", value=arg_var))
             param_index = idx + 1
-            clean_callable_param = param_index in (
-                getattr(method, "_vref_clean_callable_param_indices", None) or set()
+            clean_indices = (
+                self._callable_abi_metadata.vref_clean_callable_param_indices.get(
+                    id(method),
+                    frozenset(),
+                )
             )
+            clean_callable_param = param_index in clean_indices
             param_type = None
-            params = list(getattr(method, "params", []) or [])
-            if param_index < len(params):
-                param_type = params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)
+            if param_index < len(method.params):
+                parameter = method.params[param_index]
+                param_type = parameter.type_annotation or parameter.resolved_type
             callable_storage_abi = (
                 clean_callable_storage_abi_for_type(param_type)
                 if clean_callable_param

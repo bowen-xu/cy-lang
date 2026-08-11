@@ -81,21 +81,12 @@ class TupleChildCallableMetadata(TypedDict):
 type _ArraySizeMetadata = int | str | HirLiteral | None
 
 
-class _ArrayIteratorTypeLike(Protocol):
-    inner: HirType
-    size: _ArraySizeMetadata
-
-
-class _TupleIteratorTypeLike(Protocol):
-    elements: list[HirType]
-
-
 @dataclass(frozen=True, slots=True)
 class ArrayIteratorLayout:
     """保存 array iterator lowering 已解析的元素类型与固定长度。"""
 
     element_type: HirType
-    size: _ArraySizeMetadata
+    size: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,15 +99,16 @@ class TupleIteratorLayout:
 def array_iterator_layout(hir_type: HirUnresolvedType) -> ArrayIteratorLayout:
     """读取语义/MIR 阶段写入 array iterator 类型的显式布局 metadata。"""
 
-    iterator_type = cast(_ArrayIteratorTypeLike, cast(object, hir_type))
-    return ArrayIteratorLayout(iterator_type.inner, iterator_type.size)
+    metadata = hir_type.iterator_metadata
+    if metadata.inner is None or metadata.array_size is None:
+        raise TypeError(f"{hir_type.name} is missing its array iterator layout")
+    return ArrayIteratorLayout(metadata.inner, metadata.array_size)
 
 
 def tuple_iterator_layout(hir_type: HirUnresolvedType) -> TupleIteratorLayout:
     """读取语义/MIR 阶段写入 tuple iterator 类型的显式布局 metadata。"""
 
-    iterator_type = cast(_TupleIteratorTypeLike, cast(object, hir_type))
-    return TupleIteratorLayout(tuple(iterator_type.elements))
+    return TupleIteratorLayout(hir_type.iterator_metadata.elements)
 
 
 def concrete_array_size(hir_type: HirArrayType) -> int:

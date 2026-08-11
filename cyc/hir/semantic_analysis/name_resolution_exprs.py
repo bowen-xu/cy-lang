@@ -9,8 +9,8 @@ from cyc.hir.nodes import (
     HirAttr,
     HirBinOp,
     HirCall,
-    HirConstType,
     HirConstrainedProtocolType,
+    HirConstType,
     HirCrefExpr,
     HirCrefLoadExpr,
     HirCrefType,
@@ -63,7 +63,7 @@ class ExpressionNameResolutionMixin:
             if resolved is None:
                 self._check_implicit_local_write_after_outer_read(target.name)
                 resolved = HirVarDecl(name=target.name)
-                resolved._implicit_from_assignment = True
+                resolved.is_implicit_assignment_helper = True
                 self._current_scope.define(target.name, resolved)
             target.resolved_def = resolved
             return

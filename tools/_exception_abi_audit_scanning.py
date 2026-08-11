@@ -22,7 +22,10 @@ from tools._exception_abi_audit_policy import (
     REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS,
     TOKENS,
 )
-from tools._exception_payload_guard_policy import LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS
+from tools._exception_payload_guard_policy import (
+    LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS,
+)
+
 
 def _relative_source_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()
@@ -51,7 +54,11 @@ def _central_exception_abi_category(token: str, line: str) -> str:
 def _category_for_residual_hit(rel_path: str, token: str, line: str) -> str | None:
     if rel_path == "cyc/mir/exception_abi.py":
         return _central_exception_abi_category(token, line)
-    if rel_path.startswith("cyc/mir/_function_lowering_"):
+    if rel_path.startswith("cyc/mir/function_") and rel_path not in {
+        "cyc/mir/function_contract.py",
+        "cyc/mir/function_host.py",
+        "cyc/mir/function_params.py",
+    }:
         return "lowering_policy"
     if rel_path.startswith("cyc/mir/_exception_lowering_"):
         return "exception_lowering_helpers"

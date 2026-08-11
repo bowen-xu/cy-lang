@@ -3,7 +3,6 @@
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.symbol_identity import FunctionCapability
 from cyc.hir.nodes import (
     HirClass,
     HirFunction,
@@ -14,6 +13,7 @@ from cyc.hir.nodes import (
     HirProtocol,
     HirTypeAlias,
 )
+from cyc.hir.symbol_identity import FunctionCapability
 
 
 class FunctionInferenceMixin:
@@ -63,7 +63,7 @@ class FunctionInferenceMixin:
         self._infer_current_return_type = func.return_type is None or not closed_return_abi
         self._infer_current_return_none_seen = False
         if declared_return_type is not None:
-            func._surface_return_type = declared_return_type
+            func.surface_return_type = declared_return_type
             if closed_return_abi:
                 func._protocol_return_type = (
                     declared_return_type if self._is_protocol_type(declared_return_type) else None
@@ -74,7 +74,7 @@ class FunctionInferenceMixin:
                 )
                 self._current_return_constraint_type = None
             else:
-                func._return_constraint_type = declared_return_type
+                func.return_constraint_type = declared_return_type
                 func.return_type = None
                 self._current_return_type = None
                 self._current_return_constraint_type = self._resolve_type(declared_return_type)
@@ -249,8 +249,8 @@ class FunctionInferenceMixin:
     def _function_effective_return_type(self, func: HirFunction):
         return (
             func.return_type
-            or getattr(func, "_return_constraint_type", None)
-            or getattr(func, "_surface_return_type", None)
+            or func.return_constraint_type
+            or func.surface_return_type
         )
 
     def _function_uses_closed_return_abi(self, func: HirFunction) -> bool:

@@ -1,6 +1,8 @@
-"""Shared traversal helpers for HIR trees."""
+"""提供 HIR 树的公共遍历辅助函数。"""
 
 from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
 
 from cyc.hir.nodes import (
     HirAssign,
@@ -17,7 +19,9 @@ from cyc.hir.nodes import (
     HirKwStarArg,
     HirListLiteral,
     HirMatch,
+    HirMatchCase,
     HirNewExpr,
+    HirNode,
     HirRaise,
     HirReturn,
     HirSetLiteral,
@@ -28,33 +32,40 @@ from cyc.hir.nodes import (
     HirTupleLiteral,
     HirUnaryOp,
     HirUnsafeCastExpr,
-    HirVariantConsExpr,
     HirVarDecl,
+    HirVariantConsExpr,
     HirVrefExpr,
     HirWhile,
 )
 
+__all__: list[str] = [
+    "direct_hir_children",
+    "walk_functions",
+    "walk_hir",
+    "walk_hir_children",
+]
 
-def walk_hir(nodes):
-    """Yield nodes and recursive expression/statement children in preorder."""
+
+def walk_hir(nodes: Iterable[HirNode]) -> Iterator[HirNode]:
+    """按前序遍历给定节点及其表达式、语句子节点。"""
     for node in nodes:
         yield node
         yield from walk_hir_children(node)
 
 
-def walk_hir_children(node):
-    """Yield recursive semantic children of one HIR node."""
+def walk_hir_children(node: HirNode) -> Iterator[HirNode]:
+    """递归遍历一个 HIR 节点的语义子节点。"""
     children = direct_hir_children(node)
     if children:
         yield from walk_hir(children)
 
 
-def direct_hir_children(node) -> list:
-    """Return direct HIR child nodes for common expression/statement forms."""
+def direct_hir_children(node: HirNode) -> list[HirNode]:
+    """返回常见表达式或语句节点的直接 HIR 子节点。"""
     if isinstance(node, HirCall):
         return [node.callee, *node.args, *node.kwargs.values(), *node.kw_unpack_args]
     if isinstance(node, HirNewExpr):
-        children = []
+        children: list[HirNode] = []
         if node.placement is not None:
             children.append(node.placement)
         children.extend(node.args)
@@ -132,18 +143,19 @@ def direct_hir_children(node) -> list:
     return []
 
 
-def _match_pattern_expr_children(case):
-    children = []
+def _match_pattern_expr_children(case: HirMatchCase) -> list[HirNode]:
+    children: list[HirNode] = []
     if case.pattern_expr is not None:
         children.append(case.pattern_expr)
-    for element in getattr(case, "pattern_elements", []):
+    for element in case.pattern_elements:
         children.extend(_match_pattern_expr_children(element))
-    for field in getattr(case, "pattern_fields", []):
+    for field in case.pattern_fields:
         children.extend(_match_pattern_expr_children(field))
     return children
 
 
-def walk_functions(nodes):
+def walk_functions(nodes: Iterable[HirNode]) -> Iterator[HirFunction]:
+    """按 HIR 前序遍历顺序返回所有函数声明。"""
     for node in walk_hir(nodes):
         if isinstance(node, HirFunction):
             yield node

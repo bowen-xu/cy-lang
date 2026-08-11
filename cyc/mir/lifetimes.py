@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirArrayType, HirDel, HirNameRef, HirNewExpr, HirPrimitiveType, HirRefType, HirUrefType, PrimitiveKind
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirDel,
+    HirFunction,
+    HirNameRef,
+    HirNewExpr,
+    HirPrimitiveType,
+    HirRefType,
+    HirUrefType,
+    PrimitiveKind,
+)
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
+    MirBuildStrValueInstr,
     MirCatchClause,
     MirCaughtExceptionField,
     MirCaughtExceptionFieldInstr,
     MirEndCatchInstr,
-    MirBuildStrValueInstr,
     MirLandingPad,
     MirResumeTerminator,
     MirThrowTerminator,
@@ -179,7 +189,13 @@ class LifetimeLoweringMixin:
                 )
                 values.append(element_var)
         elem_class_name = self._class_name_from_type(target_type.inner)
-        ctor = getattr(expr, "resolved_elem_ctor", None)
+        resolved_constructor = expr.resolved_element_constructor
+        if resolved_constructor is not None and not isinstance(
+            resolved_constructor,
+            HirFunction,
+        ):
+            raise TypeError("array element constructor must resolve to a function")
+        ctor = resolved_constructor
         ctor_args = []
         if ctor is not None and not expr.args:
             for arg in self._complete_call_args(ctor, [], {}, skip_self=True):

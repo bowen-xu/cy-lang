@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
 from typing import Callable
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
@@ -25,6 +24,7 @@ from cyc.features.exceptions import (
 )
 from cyc.hir.nodes import HirType, HirUnresolvedType, HirVarDecl
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackCode
+from cyc.mir.exception_lowering_mode import ExceptionLoweringMode
 from cyc.mir.ir import MirVar
 
 __all__: list[str] = [
@@ -61,13 +61,6 @@ ExceptionAbiField = ExceptionValueField
 ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS: frozenset[
     ExceptionAbiFallbackCode
 ] = frozenset()
-
-
-class ExceptionLoweringMode(Enum):
-    """Cy 异常的 MIR lowering 策略。"""
-
-    LEGACY_STATE = "explicit_state"
-    ZERO_COST = "zero_cost"
 
 
 # zero-cost 是默认策略；只有已登记的兼容边界才可显式选择 legacy state。

@@ -54,11 +54,36 @@ from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirGlobalVar, MirInstr, MirOperand, MirTypeObjectConstructorEntry, MirVar, Opcode
 from cyc.mir.lower import MirLowerer
+from cyc.mir.module_abi import (
+    ClassCallableFieldStorageMetadata,
+    MirCallableAbiMetadata,
+)
 from cyc.vref_abi import type_object_constructor_argument_key
 
 
 INT64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
 CALLABLE_INT = HirFuncType(params=[INT64], return_type=INT64)
+
+
+def _class_field_storage_metadata(
+    field_name: str,
+    storage_abi: CallableStorageAbi | None,
+) -> ClassCallableFieldStorageMetadata:
+    """构造 codegen class layout 测试使用的递归 callable ABI metadata。"""
+
+    if storage_abi is None:
+        raise AssertionError("test field must contain callable storage")
+    return ClassCallableFieldStorageMetadata(
+        clean_field_names=frozenset(),
+        field_storage_abis={field_name: storage_abi},
+        tuple_field_abis={},
+        list_field_abis={},
+        nested_list_field_abis={},
+        list_tuple_field_abis={},
+        dict_field_abis={},
+        dict_list_field_abis={},
+        dict_tuple_field_abis={},
+    )
 
 
 class CallableStorageAbiTests(unittest.TestCase):
@@ -939,8 +964,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         cls.field_types = {"values": storage_type}
         module = HirModule(name="case", declarations=[cls])
 
-        mir = MirLowerer().lower_module(module)
-        field_storage_abis = getattr(cls, "_clean_callable_field_storage_abis", {})
+        lowerer = MirLowerer()
+        mir = lowerer.lower_module(module)
+        field_storage_abis = mir.callable_abi_metadata.class_callable_field_storage[
+            "Box"
+        ].field_storage_abis
         self.assertEqual(
             field_storage_abis["values"].describe(),
             "list(tuple(tuple(callable(clean))))",
@@ -990,8 +1018,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         cls.field_types = {"values": storage_type}
         module = HirModule(name="case", declarations=[cls])
 
-        mir = MirLowerer().lower_module(module)
-        field_storage_abis = getattr(cls, "_clean_callable_field_storage_abis", {})
+        lowerer = MirLowerer()
+        mir = lowerer.lower_module(module)
+        field_storage_abis = lowerer.function_class_callable_storage[
+            "Box"
+        ].field_storage_abis
         self.assertEqual(
             field_storage_abis["values"].describe(),
             "array(tuple(callable(clean)))",
@@ -1031,8 +1062,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         cls.field_types = {"values": storage_type}
         module = HirModule(name="case", declarations=[cls])
 
-        mir = MirLowerer().lower_module(module)
-        field_storage_abis = getattr(cls, "_clean_callable_field_storage_abis", {})
+        lowerer = MirLowerer()
+        mir = lowerer.lower_module(module)
+        field_storage_abis = lowerer.function_class_callable_storage[
+            "Box"
+        ].field_storage_abis
         self.assertEqual(
             field_storage_abis["values"].describe(),
             "ref(array(tuple(callable(clean))))",
@@ -1096,14 +1130,22 @@ class CallableStorageAbiTests(unittest.TestCase):
         cls.field_types = fields
         module = HirModule(name="case", declarations=[cls])
 
-        MirLowerer().lower_module(module)
+        lowerer = MirLowerer()
+        lowerer.lower_module(module)
+        metadata = lowerer.function_class_callable_storage["Box"]
 
-        self.assertIn("callback", cls._clean_callable_field_names)
-        self.assertEqual(cls._clean_callable_tuple_field_abis["pair"], ("clean",))
-        self.assertEqual(cls._clean_callable_list_field_abis["funcs"], "clean")
-        self.assertEqual(cls._clean_callable_dict_tuple_field_abis["mapping"], ("clean",))
-        self.assertEqual(cls._clean_callable_field_storage_abis["funcs"].describe(), "list(callable(clean))")
-        self.assertEqual(cls._clean_callable_field_storage_abis["mapping"].describe(), "dict_value(tuple(callable(clean)))")
+        self.assertIn("callback", metadata.clean_field_names)
+        self.assertEqual(metadata.tuple_field_abis["pair"], ("clean",))
+        self.assertEqual(metadata.list_field_abis["funcs"], "clean")
+        self.assertEqual(metadata.dict_tuple_field_abis["mapping"], ("clean",))
+        self.assertEqual(
+            metadata.field_storage_abis["funcs"].describe(),
+            "list(callable(clean))",
+        )
+        self.assertEqual(
+            metadata.field_storage_abis["mapping"].describe(),
+            "dict_value(tuple(callable(clean)))",
+        )
 
     def test_class_field_lvalue_applies_recursive_storage_metadata(self):
         storage_type = HirListType(
@@ -1188,9 +1230,6 @@ class CallableStorageAbiTests(unittest.TestCase):
         cls = HirClass(name="Box", members=[field_decl])
         cls.direct_field_types = {"payload": field_type}
         cls.field_types = {"payload": field_type}
-        cls._clean_callable_field_storage_abis = {
-            "payload": clean_callable_storage_abi_for_type(field_type),
-        }
         seen_variant_abis: list[str | None] = []
 
         class RecordingCodeGen(LLVMCodeGen):
@@ -1201,6 +1240,14 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         codegen = RecordingCodeGen("class_field_layout_recursive_metadata")
         codegen._hir_class_map = {"Box": cls}
+        codegen._callable_abi_metadata = MirCallableAbiMetadata(
+            class_callable_field_storage={
+                "Box": _class_field_storage_metadata(
+                    "payload",
+                    clean_callable_storage_abi_for_type(field_type),
+                )
+            }
+        )
 
         codegen._declare_class_type(cls)
 
@@ -1214,9 +1261,6 @@ class CallableStorageAbiTests(unittest.TestCase):
         cls = HirClass(name="Box", members=[field_decl])
         cls.direct_field_types = {"payload": field_type}
         cls.field_types = {"payload": field_type}
-        cls._clean_callable_field_storage_abis = {
-            "payload": clean_callable_storage_abi_for_type(field_type),
-        }
         seen_array_abis: list[str | None] = []
 
         class RecordingCodeGen(LLVMCodeGen):
@@ -1229,6 +1273,14 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         codegen = RecordingCodeGen("class_array_field_layout_recursive_metadata")
         codegen._hir_class_map = {"Box": cls}
+        codegen._callable_abi_metadata = MirCallableAbiMetadata(
+            class_callable_field_storage={
+                "Box": _class_field_storage_metadata(
+                    "payload",
+                    clean_callable_storage_abi_for_type(field_type),
+                )
+            }
+        )
 
         codegen._declare_class_type(cls)
 
@@ -1243,16 +1295,12 @@ class CallableStorageAbiTests(unittest.TestCase):
         base_cls = HirClass(name="Base", members=[base_field])
         base_cls.direct_field_types = {"payload": base_field_type}
         base_cls.field_types = {"payload": base_field_type}
-        base_cls._clean_callable_field_storage_abis = {
-            "payload": clean_callable_storage_abi_for_type(base_field_type),
-        }
         child_field = HirVarDecl(name="value", type_annotation=INT64)
         child_field.resolved_type = INT64
         child_cls = HirClass(name="Child", members=[child_field])
         child_cls.base_types = [HirUnresolvedType(name="Base")]
         child_cls.direct_field_types = {"value": INT64}
         child_cls.field_types = {"payload": base_field_type, "value": INT64}
-        child_cls._clean_callable_field_storage_abis = {}
         seen_variant_abis: list[str | None] = []
 
         class RecordingCodeGen(LLVMCodeGen):
@@ -1263,6 +1311,14 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         codegen = RecordingCodeGen("class_field_byte_offset_recursive_metadata")
         codegen._hir_class_map = {"Base": base_cls, "Child": child_cls}
+        codegen._callable_abi_metadata = MirCallableAbiMetadata(
+            class_callable_field_storage={
+                "Base": _class_field_storage_metadata(
+                    "payload",
+                    clean_callable_storage_abi_for_type(base_field_type),
+                )
+            }
+        )
 
         codegen._class_field_byte_offset("Child", 1)
 
@@ -2072,8 +2128,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         dict_decl.resolved_type = dict_type
 
         view_type = HirUnresolvedType(name="dict.values")
-        view_type.key = INT64
-        view_type.value = tuple_child
+        view_type.dict_view_metadata.key = INT64
+        view_type.dict_view_metadata.value = tuple_child
         view_obj = HirNameRef(name="mapping")
         view_obj.resolved_type = dict_type
         values_call = HirCall(callee=HirAttr(obj=view_obj, name="values"), args=[])
@@ -2081,15 +2137,15 @@ class CallableStorageAbiTests(unittest.TestCase):
         direct_loop = HirFor(target="item", iterable=values_call, body=[])
 
         saved_view_type = HirUnresolvedType(name="dict.values")
-        saved_view_type.key = INT64
-        saved_view_type.value = tuple_child
+        saved_view_type.dict_view_metadata.key = INT64
+        saved_view_type.dict_view_metadata.value = tuple_child
         saved_view_obj = HirNameRef(name="mapping")
         saved_view_obj.resolved_type = dict_type
         saved_values_call = HirCall(callee=HirAttr(obj=saved_view_obj, name="values"), args=[])
         saved_values_call.resolved_type = saved_view_type
         iter_type = HirUnresolvedType(name="dict.values.iterator")
-        iter_type.key = INT64
-        iter_type.value = tuple_child
+        iter_type.iterator_metadata.key = INT64
+        iter_type.iterator_metadata.value = tuple_child
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[saved_values_call])
         iter_call.resolved_type = iter_type
         iter_decl = HirVarDecl(name="it", type_annotation=iter_type, initializer=iter_call)
@@ -2166,7 +2222,7 @@ class CallableStorageAbiTests(unittest.TestCase):
         list_decl.resolved_type = list_type
 
         iter_type = HirUnresolvedType(name="list.iterator")
-        iter_type.inner = tuple_child
+        iter_type.iterator_metadata.inner = tuple_child
         iter_obj = HirNameRef(name="values")
         iter_obj.resolved_type = list_type
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[iter_obj])
@@ -2244,7 +2300,7 @@ class CallableStorageAbiTests(unittest.TestCase):
         set_decl.resolved_type = set_type
 
         iter_type = HirUnresolvedType(name="set.iterator")
-        iter_type.inner = tuple_child
+        iter_type.iterator_metadata.inner = tuple_child
         iter_obj = HirNameRef(name="values")
         iter_obj.resolved_type = set_type
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[iter_obj])
@@ -2465,8 +2521,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         values_ref = HirNameRef(name="values")
         values_ref.resolved_type = tuple_type
         iter_type = HirUnresolvedType(name="tuple.iterator")
-        iter_type.elements = list(tuple_type.elements)
-        iter_type.value_type = tuple_child
+        iter_type.iterator_metadata.elements = tuple(tuple_type.elements)
+        iter_type.iterator_metadata.value_type = tuple_child
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[values_ref])
         iter_call.resolved_type = iter_type
         iter_decl = HirVarDecl(name="it", type_annotation=iter_type, initializer=iter_call)
@@ -2543,7 +2599,7 @@ class CallableStorageAbiTests(unittest.TestCase):
     def test_codegen_tuple_iterator_type_uses_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
         iter_storage_type = HirUnresolvedType(name="tuple.iterator.storage")
-        iter_storage_type.elements = list(tuple_type.elements)
+        iter_storage_type.iterator_metadata.elements = tuple(tuple_type.elements)
         abi = clean_callable_storage_abi_for_type(tuple_type)
         var = MirVar(name="%it_storage", type=iter_storage_type)
         var.callable_storage_abi = abi
@@ -2557,8 +2613,8 @@ class CallableStorageAbiTests(unittest.TestCase):
     def test_codegen_array_iterator_type_uses_recursive_storage_metadata(self):
         array_type = HirArrayType(inner=HirTupleType(elements=[CALLABLE_INT]), size=2)
         iter_storage_type = HirUnresolvedType(name="array.iterator.storage")
-        iter_storage_type.inner = array_type.inner
-        iter_storage_type.size = array_type.size
+        iter_storage_type.iterator_metadata.inner = array_type.inner
+        iter_storage_type.iterator_metadata.array_size = array_type.size
         abi = clean_callable_storage_abi_for_type(array_type)
         var = MirVar(name="%it_storage", type=iter_storage_type)
         var.callable_storage_abi = abi
@@ -2795,8 +2851,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         element_type = HirTupleType(elements=[CALLABLE_INT])
         array_type = HirArrayType(inner=element_type, size=2)
         iter_type = HirUnresolvedType(name="array.iterator")
-        iter_type.inner = element_type
-        iter_type.size = 2
+        iter_type.iterator_metadata.inner = element_type
+        iter_type.iterator_metadata.array_size = 2
         values_ref = HirNameRef(name="values")
         values_ref.resolved_type = array_type
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[values_ref])
@@ -6280,8 +6336,10 @@ class CallableStorageAbiTests(unittest.TestCase):
             return_type=INT64,
             body=[],
         )
-        method._vref_clean_callable_param_indices = {1}
         codegen = LLVMCodeGen("vref_resolved_param_signature")
+        codegen._callable_abi_metadata = MirCallableAbiMetadata(
+            vref_clean_callable_param_indices={id(method): frozenset({1})}
+        )
 
         wrapper_type = codegen._vref_clean_wrapper_function_type(method)
 
@@ -6328,7 +6386,12 @@ class CallableStorageAbiTests(unittest.TestCase):
             ],
         )
 
-        self.assertIn(1, interface_method._vref_clean_callable_param_indices)
+        self.assertTrue(
+            lowerer._vref_method_param_uses_clean_callable_abi(
+                interface_method,
+                1,
+            )
+        )
         self.assertEqual(type_object_indices, {0})
 
     def test_codegen_vref_wrapper_variant_return_uses_recursive_storage_metadata(self):

@@ -5,6 +5,7 @@ from __future__ import annotations
 from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirFor,
+    HirFunction,
     HirPrimitiveType,
     HirType,
     HirUnresolvedType,
@@ -26,30 +27,45 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     """Lower 使用 `__iter__`/`__next__` 且以 StopIteration 结束的循环。"""
 
     def _lower_for_iterator_protocol(self, stmt: HirFor, iterable_type: HirType) -> None:
-        iter_obj = self._lower_iterator_object(stmt.iterable, stmt._iterator_iter_func)
-        value_type = self._iterator_next_value_type(stmt._iterator_next_func)
+        iter_method, next_method = self._resolved_iterator_methods(stmt)
+        iter_obj = self._lower_iterator_object(stmt.iterable, iter_method)
+        value_type = self._iterator_next_value_type(next_method)
         self._lower_iterator_loop(
             stmt,
             iter_obj,
-            stmt._iterator_next_func,
+            next_method,
             self._loop_value_target_specs(stmt.targets, value_type, "for over iterator protocol expects one target or tuple-arity targets"),
         )
 
     def _lower_for_enumerate_iterator_protocol(self, stmt: HirFor, source_type: HirType) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(iterator protocol) expects two targets")
-        iter_obj = self._lower_iterator_object(stmt.iterable.args[0], stmt._iterator_iter_func)
-        value_type = self._iterator_next_value_type(stmt._iterator_next_func)
+        iter_method, next_method = self._resolved_iterator_methods(stmt)
+        iter_obj = self._lower_iterator_object(stmt.iterable.args[0], iter_method)
+        value_type = self._iterator_next_value_type(next_method)
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._lower_iterator_loop(
             stmt,
             iter_obj,
-            stmt._iterator_next_func,
+            next_method,
             [
                 (stmt.targets[0], int64_type, "index"),
                 (stmt.targets[1], value_type, "value"),
             ],
         )
+
+    def _resolved_iterator_methods(
+        self,
+        stmt: HirFor,
+    ) -> tuple[HirFunction, HirFunction]:
+        iter_method = stmt.loop_dispatch.iterator_iter_function
+        next_method = stmt.loop_dispatch.iterator_next_function
+        if not isinstance(iter_method, HirFunction) or not isinstance(
+            next_method,
+            HirFunction,
+        ):
+            raise TypeError("iterator protocol loop is missing resolved methods")
+        return iter_method, next_method
 
     def _lower_iterator_object(self, iterable_expr, iter_method) -> MirVar:
         self._reject_unsupported_iterator_protocol_helper(iter_method, "__iter__")

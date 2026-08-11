@@ -6,26 +6,26 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
     HirDictType,
-    HirExpression,
     HirFor,
+    HirFunction,
     HirListType,
     HirNameRef,
     HirSetType,
     HirTupleType,
     HirType,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
-from cyc.mir.hash_loops import HashLoopLoweringMixin
-from cyc.mir.hash_iterator_loops import HashIteratorLoopLoweringMixin
-from cyc.mir.index_loops import IndexLoopLoweringMixin
 from cyc.mir.array_iterator_loops import ArrayIteratorLoopLoweringMixin
-from cyc.mir.iterator_state import IteratorStateLoweringMixin
-from cyc.mir.iterator_loops import IteratorLoopLoweringMixin
-from cyc.mir.list_iterator_loops import ListIteratorLoopLoweringMixin
 from cyc.mir.dict_view_iterator_loops import DictViewIteratorLoweringMixin
-from cyc.mir.tuple_iterator_loops import TupleIteratorLoweringMixin
+from cyc.mir.hash_iterator_loops import HashIteratorLoopLoweringMixin
+from cyc.mir.hash_loops import HashLoopLoweringMixin
+from cyc.mir.index_loops import IndexLoopLoweringMixin
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.iterator_loops import IteratorLoopLoweringMixin
+from cyc.mir.iterator_state import IteratorStateLoweringMixin
+from cyc.mir.list_iterator_loops import ListIteratorLoopLoweringMixin
 from cyc.mir.range_loops import RangeLoopLoweringMixin
 from cyc.mir.sequence_loops import SequenceLoopLoweringMixin
+from cyc.mir.tuple_iterator_loops import TupleIteratorLoweringMixin
 
 
 class LoopLoweringMixin(
@@ -69,14 +69,17 @@ class LoopLoweringMixin(
 
     def _has_sequence_protocol_lowering(self, stmt: HirFor) -> bool:
         return (
-            getattr(stmt, "_sequence_len_func", None) is not None
-            and getattr(stmt, "_sequence_getitem_func", None) is not None
+            isinstance(stmt.loop_dispatch.sequence_len_function, HirFunction)
+            and isinstance(
+                stmt.loop_dispatch.sequence_getitem_function,
+                HirFunction,
+            )
         )
 
     def _has_iterator_protocol_lowering(self, stmt: HirFor) -> bool:
         return (
-            getattr(stmt, "_iterator_iter_func", None) is not None
-            and getattr(stmt, "_iterator_next_func", None) is not None
+            isinstance(stmt.loop_dispatch.iterator_iter_function, HirFunction)
+            and isinstance(stmt.loop_dispatch.iterator_next_function, HirFunction)
         )
 
     def _lower_for_enumerate(self, stmt: HirFor, source_type: HirType):

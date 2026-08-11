@@ -163,6 +163,18 @@ class HirFunction(HirNode):
         repr=False,
         compare=False,
     )
+    surface_return_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    return_constraint_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     callable_union_dispatches: dict[
         str,
         CallableUnionDispatch[HirFunction, HirType],

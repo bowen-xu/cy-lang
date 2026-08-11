@@ -15,7 +15,10 @@ from cyc.hir.nodes import (
     HirType,
     HirUnresolvedType,
 )
-from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
+from cyc.hir.semantic_analysis.call_resolution import (
+    lookup_method_overloads,
+    resolve_call_overload,
+)
 
 
 class ConstructorInferenceMixin:
@@ -210,6 +213,6 @@ class ConstructorInferenceMixin:
                 ]
                 if required:
                     raise self._type_error_cls(f"new array[{elem_type.name}, N]() requires elements with a default constructor")
-                expr.resolved_elem_ctor = ctor
+                expr.resolved_element_constructor = ctor
         expr.target_type = target_type
         expr.resolved_type = HirRefType(inner=target_type)

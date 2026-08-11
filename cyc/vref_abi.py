@@ -1,11 +1,68 @@
-"""Shared vref ABI symbol naming helpers."""
+"""定义 vref、witness table 与 type-object ABI 的稳定符号命名。"""
 
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
+from typing import cast
 
 from cyc.hir.nodes import HirType
 from cyc.hir.type_identity import semantic_type_spelling
+
+__all__: list[str] = [
+    "INTERFACE_ABI_MANIFEST_COUNT_SYMBOL",
+    "INTERFACE_ABI_MANIFEST_INDEX_SYMBOL",
+    "INTERFACE_ABI_MODULE_MANIFEST_VERSION",
+    "TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION",
+    "TYPE_OBJECT_CONSTRUCTOR_TABLE_COUNT_SYMBOL",
+    "TYPE_OBJECT_CONSTRUCTOR_TABLE_INDEX_SYMBOL",
+    "TYPE_OBJECT_OWNED_RESULT_ABI_VERSION",
+    "TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL",
+    "TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL",
+    "TYPE_OBJECT_RESULT_LAYOUT_ABI_VERSION",
+    "TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL",
+    "TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL",
+    "TYPE_OBJECT_STATIC_WITNESS_TABLE_ABI_VERSION",
+    "TYPE_OBJECT_STATIC_WITNESS_TABLE_COUNT_SYMBOL",
+    "TYPE_OBJECT_STATIC_WITNESS_TABLE_INDEX_SYMBOL",
+    "VREF_PROTOCOL_METHOD_NAMES",
+    "VREF_WITNESS_DESCRIPTOR_ABI_VERSION",
+    "VREF_WITNESS_DESCRIPTOR_COUNT_SYMBOL",
+    "VREF_WITNESS_DESCRIPTOR_INDEX_SYMBOL",
+    "VREF_WITNESS_LOOKUP_COUNT_SYMBOL",
+    "VREF_WITNESS_LOOKUP_INDEX_SYMBOL",
+    "VrefInterfaceSlotKey",
+    "abi_identity_hash",
+    "is_vref_protocol_method_name",
+    "module_abi_symbol_component",
+    "module_interface_abi_manifest_count_symbol",
+    "module_interface_abi_manifest_index_symbol",
+    "module_interface_abi_manifest_symbol",
+    "module_type_object_constructor_table_count_symbol",
+    "module_type_object_constructor_table_index_symbol",
+    "module_type_object_result_layout_count_symbol",
+    "module_type_object_result_layout_index_symbol",
+    "module_type_object_static_witness_table_count_symbol",
+    "module_type_object_static_witness_table_index_symbol",
+    "module_vref_witness_descriptor_count_symbol",
+    "module_vref_witness_descriptor_index_symbol",
+    "type_object_constructor_argument_key",
+    "type_object_constructor_helper_symbol",
+    "type_object_constructor_table_symbol",
+    "type_object_result_drop_symbol",
+    "type_object_result_layout_symbol",
+    "type_object_static_witness_table_symbol",
+    "vref_symbol_component",
+    "vref_unimplemented_symbol",
+    "vref_wrapper_symbol",
+    "vtable_clean_slots_symbol",
+    "vtable_descriptor_symbol",
+    "vtable_handle_symbol",
+    "vtable_slots_symbol",
+    "vtable_symbol",
+]
+
+type VrefInterfaceSlotKey = tuple[str, str, tuple[str, ...], str]
 
 
 VREF_PROTOCOL_METHOD_NAMES = frozenset({
@@ -89,7 +146,9 @@ def type_object_constructor_table_symbol(*, target_name: str, ordinal: int) -> s
     return f"__cy_type_object_constructor_witness_{target}_{ordinal}"
 
 
-def type_object_constructor_argument_key(arg_types) -> str:
+def type_object_constructor_argument_key(arg_types: Sequence[object]) -> str:
+    """构造 type-object constructor overload 使用的稳定参数 ABI key。"""
+
     arg_items = tuple(_constructor_argument_spelling(arg_type) for arg_type in arg_types)
     if not arg_items:
         return "noargs"
@@ -110,11 +169,17 @@ def _constructor_argument_spelling(value: object) -> str:
         escaped = value.replace("\\", "\\\\").replace("'", "\\'")
         return f"'{escaped}'"
     if isinstance(value, tuple):
-        items = ", ".join(_constructor_argument_spelling(item) for item in value)
-        suffix = "," if len(value) == 1 else ""
+        tuple_items = cast(tuple[object, ...], value)
+        items = ", ".join(
+            _constructor_argument_spelling(item) for item in tuple_items
+        )
+        suffix = "," if len(tuple_items) == 1 else ""
         return f"({items}{suffix})"
     if isinstance(value, list):
-        items = ", ".join(_constructor_argument_spelling(item) for item in value)
+        items = ", ".join(
+            _constructor_argument_spelling(item)
+            for item in cast(list[object], value)
+        )
         return f"[{items}]"
     raise TypeError(
         f"unsupported type-object constructor argument key: {type(value).__name__}"
@@ -190,7 +255,7 @@ def vref_wrapper_symbol(
     owner_name: str,
     method_name: str,
     clean: bool,
-    slot_key=None,
+    slot_key: VrefInterfaceSlotKey | None = None,
 ) -> str:
     if not clean:
         raise ValueError("legacy vref wrapper symbols have been retired")
@@ -209,7 +274,7 @@ def vref_unimplemented_symbol(
     source_name: str,
     method_name: str,
     clean: bool,
-    slot_key=None,
+    slot_key: VrefInterfaceSlotKey | None = None,
 ) -> str:
     if not clean:
         raise ValueError("legacy vref unimplemented symbols have been retired")

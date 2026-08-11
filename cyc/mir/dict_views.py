@@ -76,14 +76,17 @@ class DictViewLoweringMixin:
         typ = self._canonical_type(typ)
         if self._is_dict_view_type(typ):
             storage = HirUnresolvedType(name=f"{typ.name}.view.storage")
-            storage.key = typ.key
-            storage.value = typ.value
+            storage.dict_view_metadata.key = typ.dict_view_metadata.key
+            storage.dict_view_metadata.value = typ.dict_view_metadata.value
             return storage
         return typ
 
     def _dict_view_dict_slot(self, view_var: MirVar, view_type: HirUnresolvedType) -> MirVar:
         slot = self._current_func.new_var("dict_view_dict_slot")
-        slot.type = HirDictType(key=view_type.key, value=view_type.value)
+        slot.type = HirDictType(
+            key=self._dict_view_key_type(view_type),
+            value=self._dict_view_value_type(view_type),
+        )
         self._copy_callable_storage_abi(slot, view_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.GEP,
@@ -107,7 +110,10 @@ class DictViewLoweringMixin:
     def _load_dict_view_dict(self, view_var: MirVar, view_type: HirUnresolvedType) -> MirVar:
         dict_slot = self._dict_view_dict_slot(view_var, view_type)
         dict_var = self._current_func.new_var("dict_view_dict")
-        dict_var.type = HirDictType(key=view_type.key, value=view_type.value)
+        dict_var.type = HirDictType(
+            key=self._dict_view_key_type(view_type),
+            value=self._dict_view_value_type(view_type),
+        )
         self._copy_callable_storage_abi(dict_var, view_var)
         self._current_block.instructions.append(MirInstr(
             opcode=Opcode.LOAD,
@@ -117,10 +123,16 @@ class DictViewLoweringMixin:
         return dict_var
 
     def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
-        return getattr(view_type, "key", HirUnresolvedType(name="?"))
+        key = view_type.dict_view_metadata.key
+        if key is None:
+            raise TypeError(f"{view_type} is missing its key type")
+        return key
 
     def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
-        return getattr(view_type, "value", HirUnresolvedType(name="?"))
+        value = view_type.dict_view_metadata.value
+        if value is None:
+            raise TypeError(f"{view_type} is missing its value type")
+        return value
 
     def _dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType:
         if view_type.name == "dict.values":

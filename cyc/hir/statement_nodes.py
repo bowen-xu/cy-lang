@@ -8,6 +8,7 @@ from typing import override
 from cyc.hir.expression_nodes import (
     HirExpression,
 )
+from cyc.hir.metadata import HirLoopDispatchMetadata
 from cyc.hir.type_nodes import (
     HirNode,
     HirType,
@@ -128,6 +129,12 @@ class HirVarDecl(HirStatement, HirExpression):
         repr=False,
         compare=False,
     )
+    is_implicit_assignment_helper: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:
@@ -239,6 +246,12 @@ class HirFor(HirStatement):
         repr=False,
         compare=False,
     )
+    loop_dispatch: HirLoopDispatchMetadata[HirNode, HirExpression] = field(
+        default_factory=HirLoopDispatchMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __post_init__(self) -> None:
         if not self.targets:
@@ -284,17 +297,14 @@ class HirBreak(HirStatement):
     """终止当前循环。"""
 
 
-
 @dataclass
 class HirContinue(HirStatement):
     """继续当前循环的下一轮。"""
 
 
-
 @dataclass
 class HirPass(HirStatement):
     """不执行操作的占位语句。"""
-
 
 
 @dataclass

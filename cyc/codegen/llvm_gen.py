@@ -6,7 +6,6 @@ LLVM. Codegen may use HIR class/interface surfaces for layout and ABI tables,
 but it should not re-run semantic resolution.
 """
 
-from cyc.grounding.grounding_space import grounding_for_module
 from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.classes import ClassTypeCodegenMixin
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
@@ -23,12 +22,14 @@ from cyc.codegen.objects import ObjectLifecycleCodegenMixin
 from cyc.codegen.types import LLVMTypeCodegenMixin
 from cyc.codegen.variant import VariantCodegenMixin
 from cyc.codegen.vref import VrefCodegenMixin
+from cyc.grounding.grounding_space import grounding_for_module
+from cyc.hir.nodes import HirClass, HirProtocol
 from cyc.mir.ir import (
-    MirModule,
     MirInstr,
+    MirModule,
     Opcode,
 )
-from cyc.hir.nodes import HirClass, HirProtocol
+from cyc.mir.module_abi import MirCallableAbiMetadata
 from cyc.target_info import default_triple
 
 __all__: list[str] = ["LLVMCodeGen"]
@@ -80,7 +81,8 @@ class LLVMCodeGen(
         self._class_types: dict[str, object] = {}
         self._hir_classes: list[HirClass] = []
         self._hir_class_map: dict[str, HirClass] = {}
-        self._hir_protocol_map: dict[str, object] = {}
+        self._hir_protocol_map: dict[str, HirProtocol] = {}
+        self._callable_abi_metadata: MirCallableAbiMetadata = MirCallableAbiMetadata()
         self._vref_witness_descriptors: dict[str, object] = {}
         self._vref_witness_lookup_entries: dict[tuple[int, int], object] = {}
         self._type_object_static_witness_table_descriptors: dict[str, object] = {}
@@ -186,6 +188,7 @@ class LLVMCodeGen(
 
     def generate(self, mir: MirModule) -> object:
         """生成完整 MIR module 对应的 backend module。"""
+        self._callable_abi_metadata = mir.callable_abi_metadata
         self._external_dependency_value_type_origins = dict(
             getattr(mir, "external_dependency_value_type_origins", ()) or ()
         )

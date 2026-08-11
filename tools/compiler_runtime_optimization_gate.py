@@ -88,7 +88,12 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
     source_path = root / relative_path
     fragments: tuple[Path, ...] = ()
     if relative_path == "cyc/mir/functions.py":
-        fragments = tuple(sorted(source_path.parent.glob("_function_lowering_*.py")))
+        fragments = tuple(
+            path
+            for path in sorted(source_path.parent.glob("function_*.py"))
+            if path.name
+            not in {"function_contract.py", "function_host.py", "function_params.py"}
+        )
     elif relative_path == "cyc/mir/exceptions.py":
         fragments = tuple(sorted(source_path.parent.glob("_exception_lowering_*.py")))
     elif relative_path == "cyc/hir/semantic_analysis/call_expressions.py":
@@ -155,7 +160,12 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
             if path.name != "cleanup_contract.py"
         )
     elif relative_path == "cyc/codegen/vref_wrappers.py":
-        fragments = tuple(sorted(source_path.parent.glob("_vref_wrapper_codegen_*.py")))
+        fragments = tuple(
+            path
+            for path in sorted(source_path.parent.glob("vref_wrapper_codegen_*.py"))
+            if path.name
+            not in {"vref_wrapper_codegen_contracts.py", "vref_wrapper_codegen_host.py"}
+        )
     elif relative_path == "cyc/mir/call_attr.py":
         fragments = tuple(
             sorted(source_path.parent.glob("attribute_call_*.py"))

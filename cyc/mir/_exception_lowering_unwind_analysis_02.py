@@ -26,6 +26,7 @@ from cyc.mir.exceptions import (
     HirWhile,
 )
 
+
 class _ExceptionLoweringUnwindAnalysis02:
     """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
 
@@ -35,8 +36,10 @@ class _ExceptionLoweringUnwindAnalysis02:
             resolved = expr.resolved_operator_function
             if isinstance(resolved, HirFunction):
                 targets.append(resolved)
-            for attr in ("_sequence_len_func", "_sequence_getitem_func"):
-                func = getattr(expr, attr, None)
+            for func in (
+                expr.membership_dispatch.sequence_len_function,
+                expr.membership_dispatch.sequence_getitem_function,
+            ):
                 if isinstance(func, HirFunction):
                     targets.append(func)
         elif isinstance(expr, HirSubscript):
@@ -58,8 +61,11 @@ class _ExceptionLoweringUnwindAnalysis02:
                 if isinstance(setitem, HirFunction):
                     targets.append(setitem)
         elif isinstance(stmt, HirFor):
-            for attr in ("_iterator_iter_func", "_sequence_len_func", "_sequence_getitem_func"):
-                func = getattr(stmt, attr, None)
+            for func in (
+                stmt.loop_dispatch.iterator_iter_function,
+                stmt.loop_dispatch.sequence_len_function,
+                stmt.loop_dispatch.sequence_getitem_function,
+            ):
                 if isinstance(func, HirFunction):
                     targets.append(func)
         return self._unique_metadata_targets(targets)

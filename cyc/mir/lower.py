@@ -18,6 +18,8 @@ from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirClass,
+    HirFunction,
+    HirProtocol,
     HirType,
     HirVarDecl,
 )
@@ -41,10 +43,22 @@ from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.expression_constructors import ConstructorExpressionLoweringMixin
 from cyc.mir.expressions import ExpressionLoweringMixin
+from cyc.mir.function_contract import (
+    ClassCallableFieldStorageMetadata,
+    FunctionCaptureParameterModes,
+    FunctionExecutionState,
+    FunctionModuleState,
+)
 from cyc.mir.function_params import FunctionParamLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
 from cyc.mir.globals import GlobalVariableLoweringMixin
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
+from cyc.mir.ir import (
+    MirBasicBlock,
+    MirFunction,
+    MirTypeObjectConstructorTable,
+    MirTypeObjectStaticWitnessTable,
+    MirVar,
+)
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.list_membership import ListMembershipLoweringMixin
 from cyc.mir.loops import LoopLoweringMixin
@@ -118,6 +132,10 @@ class MirLowerer(
         self._class_fields: dict[str, dict[str, int]] = {}  # class → {field: idx}
         self._class_methods: dict[str, set[str]] = {}  # class → mangled method names
         self._classes: dict[str, HirClass] = {}
+        self._protocols: dict[str, HirProtocol] = {}
+        self._module_name: str | None = None
+        self._lowered_class_ids: set[int] = set()
+        self._lowered_class_keys: set[tuple[str | None, str]] = set()
         self._loop_stack: list[CleanupLoopInfo] = []
         self._for_depth = 0
         self._nested_functions: list[MirFunction] = []  # collected nested MIR functions
@@ -126,13 +144,36 @@ class MirLowerer(
         self._by_ref_capture_names: set[str] = set()
         self._global_var_map: dict[str, MirVar] = {}
         self._module_global_decls: list[HirVarDecl] = []
+        self._lowered_protocol_default_names: set[str] = set()
+        self._module_lifecycle_zero_cost_enabled = False
         self._global_init_stack: list[tuple[MirVar, HirType]] = []
         self._current_function_origin_module: str | None = None
+        self._current_hir_func: HirFunction | None = None
+        self._zero_cost_support_stack: set[int] = set()
+        self.function_runtime_vref_method_names: set[str] = set()
+        self.function_runtime_vref_reachable_method_names: set[str] = set()
+        self.function_class_callable_storage: dict[
+            str, ClassCallableFieldStorageMetadata
+        ] = {}
+        self._capture_parameter_modes = FunctionCaptureParameterModes()
+        self._saved_internal_module_state: FunctionExecutionState | None = None
+        self._vref_clean_callable_param_indices: dict[int, frozenset[int]] = {}
         self._cleanup_vars: list[CleanupEntry] = []
         self._scope_stack: list[int] = []
         self._active_cleanup_range_context: CleanupRangeContext | None = None
         self._emitting_zero_cost_cleanup_landing: bool = False
         self._external_dependency_value_type_names: set[str] = set()
+        self._external_dependency_value_type_origins: dict[str, str] = {}
+        self._external_function_declaration_names: set[str] = set()
+        self._legacy_callable_storage_target_names: set[str] = set()
+        self._type_object_static_witness_tables: list[
+            MirTypeObjectStaticWitnessTable
+        ] = []
+        self._type_object_constructor_tables: list[
+            MirTypeObjectConstructorTable
+        ] = []
+        self._type_object_static_witness_table_counter = 0
+        self._type_object_constructor_table_counter = 0
         self._init_exception_lowering_state()
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._match_narrowing_stack: list[dict[str, MirVar]] = []
@@ -147,3 +188,127 @@ class MirLowerer(
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
         self._exception_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}
         self._control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary] = {}
+
+    def capture_function_execution_state(self) -> FunctionExecutionState:
+        """返回完整函数执行状态快照。"""
+
+        return FunctionExecutionState(
+            current_function=self._current_func,
+            current_block=self._current_block,
+            variables=self._var_map,
+            cleanup_entries=self._cleanup_vars,
+            by_ref_capture_names=self._by_ref_capture_names,
+            capture_parameter_modes=self._capture_parameter_modes,
+            current_origin_module=self._current_function_origin_module,
+            current_hir_function=self._current_hir_func,
+            match_narrowing_stack=self._match_narrowing_stack,
+            zero_cost_regions=self._zero_cost_eh_region_stack,
+            grounding=self._grounding,
+        )
+
+    def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
+        """原子安装一份函数执行状态。"""
+
+        self._current_func = state.current_function
+        self._current_block = state.current_block
+        self._var_map = state.variables
+        self._cleanup_vars = state.cleanup_entries
+        self._by_ref_capture_names = state.by_ref_capture_names
+        self._capture_parameter_modes = state.capture_parameter_modes
+        self._current_function_origin_module = state.current_origin_module
+        self._current_hir_func = state.current_hir_function
+        self._match_narrowing_stack = state.match_narrowing_stack
+        self._zero_cost_eh_region_stack = state.zero_cost_regions
+        self._grounding = state.grounding
+
+    def capture_function_module_state(self) -> FunctionModuleState:
+        """返回模块函数 lowering 状态快照。"""
+
+        return FunctionModuleState(
+            module_name=self._module_name,
+            classes=self._classes,
+            protocols=self._protocols,
+            lowered_class_ids=self._lowered_class_ids,
+            lowered_class_keys=self._lowered_class_keys,
+            external_value_type_origins=self._external_dependency_value_type_origins,
+            external_value_type_names=self._external_dependency_value_type_names,
+            nested_functions=self._nested_functions,
+            nested_function_names=self._nested_function_names,
+            nested_function_counter=self._nested_function_counter,
+            lowered_protocol_default_names=self._lowered_protocol_default_names,
+            module_global_declarations=self._module_global_decls,
+            lifecycle_zero_cost_enabled=self._module_lifecycle_zero_cost_enabled,
+            legacy_callable_storage_target_names=(
+                self._legacy_callable_storage_target_names
+            ),
+            static_witness_tables=self._type_object_static_witness_tables,
+            constructor_tables=self._type_object_constructor_tables,
+            static_witness_table_counter=self._type_object_static_witness_table_counter,
+            constructor_table_counter=self._type_object_constructor_table_counter,
+            external_function_declaration_names=(
+                self._external_function_declaration_names
+            ),
+            vref_clean_callable_param_indices=(
+                self._vref_clean_callable_param_indices
+            ),
+            zero_cost_support_stack=self._zero_cost_support_stack,
+            runtime_vref_method_names=self.function_runtime_vref_method_names,
+            runtime_vref_reachable_method_names=(
+                self.function_runtime_vref_reachable_method_names
+            ),
+            class_callable_storage=self.function_class_callable_storage,
+        )
+
+    def apply_function_module_state(self, state: FunctionModuleState) -> None:
+        """原子安装一份模块函数 lowering 状态。"""
+
+        self._module_name = state.module_name
+        self._classes = state.classes
+        self._protocols = state.protocols
+        self._lowered_class_ids = state.lowered_class_ids
+        self._lowered_class_keys = state.lowered_class_keys
+        self._external_dependency_value_type_origins = state.external_value_type_origins
+        self._external_dependency_value_type_names = state.external_value_type_names
+        self._nested_functions = state.nested_functions
+        self._nested_function_names = state.nested_function_names
+        self._nested_function_counter = state.nested_function_counter
+        self._lowered_protocol_default_names = state.lowered_protocol_default_names
+        self._module_global_decls = state.module_global_declarations
+        self._module_lifecycle_zero_cost_enabled = state.lifecycle_zero_cost_enabled
+        self._legacy_callable_storage_target_names = (
+            state.legacy_callable_storage_target_names
+        )
+        self._type_object_static_witness_tables = state.static_witness_tables
+        self._type_object_constructor_tables = state.constructor_tables
+        self._type_object_static_witness_table_counter = (
+            state.static_witness_table_counter
+        )
+        self._type_object_constructor_table_counter = state.constructor_table_counter
+        self._external_function_declaration_names = (
+            state.external_function_declaration_names
+        )
+        self._vref_clean_callable_param_indices = (
+            state.vref_clean_callable_param_indices
+        )
+        self._zero_cost_support_stack = state.zero_cost_support_stack
+        self.function_runtime_vref_method_names = state.runtime_vref_method_names
+        self.function_runtime_vref_reachable_method_names = (
+            state.runtime_vref_reachable_method_names
+        )
+        self.function_class_callable_storage = state.class_callable_storage
+
+    def save_internal_module_execution_state(self) -> None:
+        """保存进入内部模块函数前的执行状态。"""
+
+        if self._saved_internal_module_state is not None:
+            raise RuntimeError("internal module lowering state is already active")
+        self._saved_internal_module_state = self.capture_function_execution_state()
+
+    def restore_internal_module_execution_state(self) -> None:
+        """恢复进入内部模块函数前的执行状态。"""
+
+        saved = self._saved_internal_module_state
+        if saved is None:
+            raise RuntimeError("internal module lowering state is not active")
+        self.apply_function_execution_state(saved)
+        self._saved_internal_module_state = None

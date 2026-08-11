@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import override
 
-from cyc.hir.metadata import HirResolvedCallMetadata, HirRuntimeDispatchMetadata
+from cyc.hir.metadata import (
+    HirMembershipDispatchMetadata,
+    HirResolvedCallMetadata,
+    HirRuntimeDispatchMetadata,
+)
 from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.type_nodes import (
     HirNode,
@@ -186,6 +190,15 @@ class HirBinOp(HirExpression):
         repr=False,
         compare=False,
     )
+    membership_dispatch: HirMembershipDispatchMetadata[
+        HirNode,
+        HirExpression,
+    ] = field(
+        default_factory=HirMembershipDispatchMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:
@@ -251,6 +264,12 @@ class HirCall(HirExpression):
         HirExpression,
     ] = field(
         default_factory=HirRuntimeDispatchMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    cref_protocol_receiver: HirExpression | None = field(
+        default=None,
         init=False,
         repr=False,
         compare=False,
@@ -470,6 +489,12 @@ class HirNewExpr(HirExpression):
     kw_unpack_args: list[HirExpression] = field(default_factory=list)
     placement: HirExpression | None = None
     resolved_ctor: HirNode | None = None
+    resolved_element_constructor: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:

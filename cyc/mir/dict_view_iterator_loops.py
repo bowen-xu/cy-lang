@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirPrimitiveType, HirTupleType, HirType, HirUnresolvedType, PrimitiveKind
+from cyc.hir.nodes import (
+    HirFor,
+    HirPrimitiveType,
+    HirTupleType,
+    HirType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -10,10 +17,11 @@ class DictViewIteratorLoweringMixin:
     """Lower loops over `iter(dict.values())` and `iter(dict.items())`."""
 
     def _lower_for_dict_view_iterator(self, stmt: HirFor, iterator_type: HirType):
+        metadata = self._iterator_type_metadata(iterator_type)
         if iterator_type.name == "dict.items.iterator" and len(stmt.targets) == 2:
             target_specs = [
-                (stmt.targets[0], getattr(iterator_type, "key", None), "key"),
-                (stmt.targets[1], getattr(iterator_type, "value", None), "dict_value"),
+                (stmt.targets[0], metadata.key, "key"),
+                (stmt.targets[1], metadata.value, "dict_value"),
             ]
         else:
             target_specs = self._loop_value_target_specs(
@@ -53,8 +61,9 @@ class DictViewIteratorLoweringMixin:
     ) -> None:
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        key_type = getattr(iterator_type, "key", None)
-        value_type = getattr(iterator_type, "value", None)
+        metadata = self._iterator_type_metadata(iterator_type)
+        key_type = metadata.key
+        value_type = metadata.value
         yielded_type = self._dict_view_iterator_value_type(iterator_type)
 
         old_bindings: list[tuple[str, MirVar | None]] = []
@@ -243,12 +252,14 @@ class DictViewIteratorLoweringMixin:
     def _dict_view_iterator_dict_type(self, iterator_type: HirType) -> HirType:
         from cyc.hir.nodes import HirDictType
 
-        return HirDictType(key=getattr(iterator_type, "key", None), value=getattr(iterator_type, "value", None))
+        metadata = self._iterator_type_metadata(iterator_type)
+        return HirDictType(key=metadata.key, value=metadata.value)
 
     def _dict_view_iterator_storage_type(self, iterator_type: HirType) -> HirUnresolvedType:
         storage_type = HirUnresolvedType(name=f"{iterator_type.name}.storage")
-        storage_type.key = getattr(iterator_type, "key", None)
-        storage_type.value = getattr(iterator_type, "value", None)
+        metadata = self._iterator_type_metadata(iterator_type)
+        storage_type.iterator_metadata.key = metadata.key
+        storage_type.iterator_metadata.value = metadata.value
         return storage_type
 
     def _dict_view_iterator_target_uses_clean_callable_value(

@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
-from cyc.hir.class_layout import class_inheritance_chain, ordered_class_field_names, ordered_class_field_types
-from cyc.hir.nodes import HirFuncType, HirTupleType
+from cyc.hir.class_layout import (
+    class_inheritance_chain,
+    ordered_class_field_names,
+    ordered_class_field_types,
+)
+from cyc.hir.nodes import HirClass, HirFuncType, HirTupleType, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
+
+__all__: list[str] = ["ClassTypeCodegenMixin"]
 
 
 class ClassTypeCodegenMixin:
@@ -22,30 +30,65 @@ class ClassTypeCodegenMixin:
             field_types = [self._int64]
         self._class_types[cls.name] = self._struct_type(field_types)
 
-    def _llvm_class_field_type(self, cls, field_name: str, field_type):
+    def _llvm_class_field_type(
+        self,
+        cls: HirClass,
+        field_name: str,
+        field_type: HirType | None,
+    ) -> object:
+        """返回 class field 在模块 callable ABI 下的 LLVM 类型。"""
+
         storage_abi = self._class_field_clean_storage_abi(cls, field_name)
-        if storage_abi is not None:
+        if storage_abi is not None and field_type is not None:
             return self._llvm_type_for_callable_storage_abi(field_type, storage_abi)
 
-        clean_callable_fields = getattr(cls, "_clean_callable_field_names", set())
-        clean_tuple_fields = getattr(cls, "_clean_callable_tuple_field_abis", {})
-        if isinstance(field_type, HirFuncType) and field_name in clean_callable_fields:
+        metadata = self._class_field_callable_storage_metadata(cls, field_name)
+        if (
+            isinstance(field_type, HirFuncType)
+            and metadata is not None
+            and field_name in metadata.clean_field_names
+        ):
             return self._llvm_clean_callable_type(field_type)
-        if isinstance(field_type, HirTupleType) and field_name in clean_tuple_fields:
+        if (
+            isinstance(field_type, HirTupleType)
+            and metadata is not None
+            and field_name in metadata.tuple_field_abis
+        ):
             return self._llvm_tuple_type_for_abi(
                 field_type,
-                elem_callable_abis=clean_tuple_fields[field_name],
+                elem_callable_abis=metadata.tuple_field_abis[field_name],
             )
         return self._llvm_type(field_type)
 
-    def _class_field_clean_storage_abi(self, cls, field_name: str):
-        storage_abi = getattr(cls, "_clean_callable_field_storage_abis", {}).get(field_name)
-        if storage_abi is not None:
-            return storage_abi
+    def _class_field_clean_storage_abi(
+        self,
+        cls: HirClass,
+        field_name: str,
+    ) -> CallableStorageAbi | None:
+        """返回 class field 的递归 callable storage ABI。"""
+
+        metadata = self._class_field_callable_storage_metadata(cls, field_name)
+        if metadata is None:
+            return None
+        return metadata.field_storage_abis.get(field_name)
+
+    def _class_field_callable_storage_metadata(
+        self,
+        cls: HirClass,
+        field_name: str,
+    ) -> ClassCallableFieldStorageMetadata | None:
+        """沿继承链查找拥有指定 field 的 callable ABI metadata。"""
+
         for scan_cls in class_inheritance_chain(cls, self._hir_class_map):
-            storage_abi = getattr(scan_cls, "_clean_callable_field_storage_abis", {}).get(field_name)
-            if storage_abi is not None:
-                return storage_abi
+            metadata = self._callable_abi_metadata.class_callable_field_storage.get(
+                scan_cls.name
+            )
+            if metadata is not None and (
+                field_name in metadata.field_storage_abis
+                or field_name in metadata.clean_field_names
+                or field_name in metadata.tuple_field_abis
+            ):
+                return metadata
         return None
 
     def _ordered_class_field_types(self, cls):

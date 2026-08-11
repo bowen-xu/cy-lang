@@ -13,7 +13,7 @@ from typing import Any
 
 from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.hir.nodes import HirPrimitiveType, HirUrefType, PrimitiveKind
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirTerminator, MirVar
 
 
 DEFAULT_EH_PERSONALITY = EH_PERSONALITY_SYMBOL
@@ -88,7 +88,7 @@ class MirEHRegion:
 
 
 @dataclass(frozen=True)
-class MirInvokeTerminator:
+class MirInvokeTerminator(MirTerminator):
     """Terminator form for a call that may unwind in zero-cost EH mode."""
 
     callee: MirOperand
@@ -100,14 +100,14 @@ class MirInvokeTerminator:
 
 
 @dataclass(frozen=True)
-class MirResumeTerminator:
+class MirResumeTerminator(MirTerminator):
     """Terminator form for resuming exception propagation from a landing pad."""
 
     landing_pad: MirVar
 
 
 @dataclass(frozen=True)
-class MirThrowTerminator:
+class MirThrowTerminator(MirTerminator):
     """Terminator form for throwing through the active zero-cost EH region."""
 
     exception_object: MirVar | None
@@ -116,7 +116,7 @@ class MirThrowTerminator:
 
 
 @dataclass(frozen=True)
-class MirRethrowTerminator:
+class MirRethrowTerminator(MirTerminator):
     """Terminator form for rethrowing the current caught exception."""
 
     caught_exception: MirVar
@@ -125,7 +125,7 @@ class MirRethrowTerminator:
 
 
 @dataclass(frozen=True)
-class MirCatchDispatchTerminator:
+class MirCatchDispatchTerminator(MirTerminator):
     """Terminator form for dispatching a caught exception by stable type id."""
 
     type_id: MirVar

@@ -8,6 +8,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirDictType,
     HirExpression,
+    HirFunction,
     HirPrimitiveType,
     HirRefType,
     HirSetType,
@@ -16,7 +17,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
 class BuiltinCallLoweringMixin:
@@ -91,8 +92,8 @@ class BuiltinCallLoweringMixin:
                 lhs=MirOperand(kind='var', value=dict_var),
             ))
             return v, expr.resolved_type
-        if getattr(expr, 'resolved_func', None) is not None:
-            receiver = getattr(expr, "_cref_protocol_receiver", expr.args[0])
+        if isinstance(expr.resolved_func, HirFunction):
+            receiver = expr.cref_protocol_receiver or expr.args[0]
             obj_var, _ = self._lower_expr(receiver)
             len_method = expr.resolved_func
             self._emit_sequence_protocol_method_call(obj_var, len_method, [], v)
@@ -120,7 +121,11 @@ class BuiltinCallLoweringMixin:
         return v, expr.resolved_type
 
     def _lower_iter_call(self, expr: HirCall):
-        iter_method = getattr(expr, 'resolved_func', None)
+        iter_method = (
+            expr.resolved_func
+            if isinstance(expr.resolved_func, HirFunction)
+            else None
+        )
         if iter_method is None and self._is_tuple_iterator_type(expr.resolved_type):
             return self._lower_tuple_iter_call(expr)
         if iter_method is None and self._is_dict_view_iterator_type(expr.resolved_type):
@@ -129,7 +134,7 @@ class BuiltinCallLoweringMixin:
                 owns_source = self._iterator_source_is_owned(self._dict_view_source_expr(expr.args[0]))
             obj_var = self._lower_dict_view_source(expr.args[0])
             return self._lower_dict_view_iter_call(expr, obj_var, owns_source)
-        receiver = getattr(expr, "_cref_protocol_receiver", expr.args[0])
+        receiver = expr.cref_protocol_receiver or expr.args[0]
         obj_var, _ = self._lower_expr(receiver)
         if iter_method is None and self._is_list_iterator_type(expr.resolved_type):
             return self._lower_list_iter_call(expr, obj_var, self._iterator_source_is_owned(expr.args[0]))
@@ -213,7 +218,9 @@ class BuiltinCallLoweringMixin:
 
     def _list_iterator_storage_type(self, iterator_type):
         storage_type = HirUnresolvedType(name="list.iterator.storage")
-        storage_type.inner = self._list_iterator_value_type(iterator_type)
+        storage_type.iterator_metadata.inner = self._list_iterator_value_type(
+            iterator_type
+        )
         return storage_type
 
     def _lower_array_iter_call(self, expr: HirCall):
@@ -284,8 +291,12 @@ class BuiltinCallLoweringMixin:
 
     def _array_iterator_storage_type(self, iterator_type):
         storage_type = HirUnresolvedType(name="array.iterator.storage")
-        storage_type.inner = self._array_iterator_value_type(iterator_type)
-        storage_type.size = getattr(iterator_type, "size", None)
+        storage_type.iterator_metadata.inner = self._array_iterator_value_type(
+            iterator_type
+        )
+        storage_type.iterator_metadata.array_size = (
+            iterator_type.iterator_metadata.array_size
+        )
         return storage_type
 
     def _materialize_iterator_rvalue_source(self, value_var: MirVar, source_type, name: str) -> MirVar:
@@ -343,10 +354,14 @@ class BuiltinCallLoweringMixin:
     def _hash_iterator_storage_type(self, iterator_type):
         storage_type = HirUnresolvedType(name=f"{iterator_type.name}.storage")
         if self._is_dict_iterator_type(iterator_type):
-            storage_type.key = getattr(iterator_type, "key", None)
-            storage_type.value = getattr(iterator_type, "value", None)
+            storage_type.iterator_metadata.key = iterator_type.iterator_metadata.key
+            storage_type.iterator_metadata.value = (
+                iterator_type.iterator_metadata.value
+            )
         elif self._is_set_iterator_type(iterator_type):
-            storage_type.inner = self._set_iterator_value_type(iterator_type)
+            storage_type.iterator_metadata.inner = self._set_iterator_value_type(
+                iterator_type
+            )
         else:
             raise TypeError(f"Unsupported hash iterator type {iterator_type}")
         return storage_type

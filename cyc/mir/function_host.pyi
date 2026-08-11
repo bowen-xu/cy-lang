@@ -1,0 +1,1647 @@
+"""声明函数 lowering fragments 消费的静态宿主能力。"""
+
+from collections.abc import (
+    Callable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from contextlib import AbstractContextManager
+from typing import (
+    Protocol,
+    TypeGuard,
+    overload,
+)
+
+from cyc.grounding.grounding_space import GroundingSpace
+from cyc.hir.exception_effects import ExceptionEffectSummary
+from cyc.hir.nodes import (
+    HirAssign,
+    HirAttr,
+    HirBinOp,
+    HirCall,
+    HirClass,
+    HirCrefExpr,
+    HirCrefLoadExpr,
+    HirDel,
+    HirDictLiteral,
+    HirExpression,
+    HirFor,
+    HirFunction,
+    HirIf,
+    HirListLiteral,
+    HirMatch,
+    HirMatchCase,
+    HirModule,
+    HirNewExpr,
+    HirNode,
+    HirParam,
+    HirProtocol,
+    HirProtocolMethod,
+    HirRaise,
+    HirRefExpr,
+    HirSetLiteral,
+    HirStatement,
+    HirSubscript,
+    HirTry,
+    HirTupleLiteral,
+    HirType,
+    HirUnresolvedType,
+    HirVarDecl,
+    HirVariantConsExpr,
+    HirVrefExpr,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
+from cyc.mir.eh import MirEHRegion
+from cyc.mir.exception_abi import ExceptionLoweringMode
+from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
+from cyc.mir.expression_helper_contract import (
+    NestedCallableAbis,
+    OptionalCallableAbis,
+)
+from cyc.mir.function_contract import (
+    ClassCallableFieldStorageMetadata,
+    FunctionCaptureParameterModes,
+    FunctionExecutionState,
+    FunctionModuleState,
+)
+from cyc.mir.function_contract import (
+    LegacyCallableScanContext as _LegacyCallableScanContext,
+)
+from cyc.mir.ir import (
+    MirBasicBlock,
+    MirFunction,
+    MirGlobalVar,
+    MirModule,
+    MirOperand,
+    MirTypeObjectConstructorEntry,
+    MirTypeObjectConstructorTable,
+    MirTypeObjectStaticWitnessTable,
+    MirVar,
+)
+
+__all__: list[str] = ["FunctionLoweringHost"]
+
+class FunctionLoweringHost(Protocol):
+    """声明函数 fragments 从完整 MIR lowerer 消费的能力。"""
+
+    _by_ref_capture_names: set[str]
+    _class_fields: dict[str, dict[str, int]]
+    _class_methods: dict[str, set[str]]
+    _classes: dict[str, HirClass]
+    _cleanup_vars: list[CleanupEntry]
+    _constructor_cleanup_context_stack: list[ConstructorCleanupContext]
+    _constructor_initialized_fields_stack: list[set[str]]
+    _current_block: MirBasicBlock | None
+    _current_func: MirFunction | None
+    _current_function_origin_module: str | None
+    _current_hir_func: HirFunction | None
+    _external_dependency_value_type_names: set[str]
+    _external_dependency_value_type_origins: dict[str, str]
+    _external_function_declaration_names: set[str]
+    _externalize_imported_dependencies: bool
+    _exc_state: None
+    _force_legacy_callable_value_stack: list[bool]
+    _grounding: GroundingSpace
+    _lowered_class_ids: set[int]
+    _lowered_class_keys: set[tuple[str | None, str]]
+    _lowered_protocol_default_names: set[str]
+    _match_narrowing_stack: list[dict[str, MirVar]]
+    _module_global_decls: list[HirVarDecl]
+    _module_lifecycle_zero_cost_enabled: bool
+    _module_name: str | None
+    _nested_function_counter: int
+    _nested_function_names: dict[int, str]
+    _nested_functions: list[MirFunction]
+    _protocols: dict[str, HirProtocol]
+    _legacy_callable_storage_target_names: set[str]
+    _type_object_constructor_table_counter: int
+    _type_object_constructor_tables: list[MirTypeObjectConstructorTable]
+    _type_object_static_witness_table_counter: int
+    _type_object_static_witness_tables: list[MirTypeObjectStaticWitnessTable]
+    function_runtime_vref_method_names: set[str]
+    function_runtime_vref_reachable_method_names: set[str]
+    _saved_internal_module_state: FunctionExecutionState | None
+    _var_map: dict[str, MirVar]
+    _zero_cost_eh_region_stack: list[MirEHRegion]
+    _zero_cost_support_stack: set[int]
+    _capture_parameter_modes: FunctionCaptureParameterModes
+    function_class_callable_storage: dict[str, ClassCallableFieldStorageMetadata]
+    _vref_clean_callable_param_indices: dict[int, frozenset[int]]
+
+    def apply_function_execution_state(self, state: FunctionExecutionState) -> None: ...
+    def apply_function_module_state(self, state: FunctionModuleState) -> None: ...
+    def capture_function_execution_state(self) -> FunctionExecutionState: ...
+    def capture_function_module_state(self) -> FunctionModuleState: ...
+    def restore_internal_module_execution_state(self) -> None: ...
+    def save_internal_module_execution_state(self) -> None: ...
+    def _active_zero_cost_unwind_label(self) -> str | None: ...
+    def _all_runtime_callable_scan_functions(
+        self, hir_module: HirModule
+    ) -> list[HirFunction]: ...
+    def _annotate_exception_abi_fallback_reason(
+        self, mf: MirFunction, func: HirFunction
+    ) -> None: ...
+    def _append_capture_params(self, func: HirFunction) -> None: ...
+    def _append_external_function_declaration(
+        self, func: HirFunction, mir: MirModule
+    ) -> None: ...
+    def _append_method_self_param(self, func: HirFunction, cls_name: str) -> None: ...
+    def _append_user_param_vars(
+        self, params: list[HirParam]
+    ) -> list[tuple[HirParam, MirVar, str | None]]: ...
+    def _array_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_locals: set[str] | None = None,
+        clean_array_names: set[str] | None = None,
+    ) -> bool: ...
+    def _array_element_callable_storage_abi(
+        self,
+        array_var: MirVar | None,
+        array_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageAbi | None: ...
+    def _array_iterator_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_array_names: set[str] | None = None,
+        clean_array_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _array_iterator_value_type(self, typ: HirType) -> HirType: ...
+    def _assign_stmt_calls_unbridgeable_explicit_exception_abi_function(
+        self, stmt: HirStatement
+    ) -> bool: ...
+    def _assignment_targets_with_resolved_setitem(
+        self, target: HirExpression | None
+    ) -> Iterator[HirSubscript]: ...
+    def _begin_internal_module_function(self, name: str) -> MirFunction: ...
+    def _build_class_fields(self, hir_module: HirModule) -> None: ...
+    def _build_zero_cost_main_uncaught_region(self) -> MirEHRegion | None: ...
+    def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool: ...
+    def _call_returns_clean_callable_storage_matching(
+        self, expr: HirCall, expected: CallableStorageAbi | None
+    ) -> bool: ...
+    def _call_site_uses_clean_value_param_abi(
+        self, _func: HirFunction | None
+    ) -> bool: ...
+    def _call_target_functions(self, expr: HirCall) -> list[HirFunction]: ...
+    def _call_target_uses_unbridgeable_explicit_exception_abi(
+        self, call: HirCall, resolved: HirFunction | None
+    ) -> bool: ...
+    def _callable_decl_has_later_legacy_redefinition(
+        self, decl: HirVarDecl, current_func: HirFunction | None = None
+    ) -> bool: ...
+    def _callable_param_has_later_legacy_redefinition(
+        self, param: HirParam, current_func: HirFunction | None = None
+    ) -> bool: ...
+    def _callable_storage_abi_for_clean_signature(
+        self, typ: HirType | None
+    ) -> CallableStorageAbi | None: ...
+    def _callable_storage_has_child_coverage(
+        self, abi: CallableStorageAbi | None, expected_kind: str, count: int
+    ) -> bool: ...
+    def _callable_target_can_use_clean_abi(
+        self, target: HirFunction | None
+    ) -> bool: ...
+    @overload
+    def _canonical_type(self, _typ: None) -> None: ...
+    @overload
+    def _canonical_type(self, _typ: HirType) -> HirType: ...
+    def _captured_values_support_zero_cost_fast_path(
+        self, func: HirFunction, *, allow_by_ref: bool = False
+    ) -> bool: ...
+    def _class_derives_from(self, cls: HirClass, base_name: str) -> bool: ...
+    def _class_field_clean_callable_dict_list_elem_abi(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> str | None: ...
+    def _class_field_clean_callable_dict_tuple_abis(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> tuple[str | None, ...] | None: ...
+    def _class_field_clean_callable_dict_value_abi(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> str | None: ...
+    def _class_field_clean_callable_list_elem_abi(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> str | None: ...
+    def _class_field_clean_callable_list_list_elem_abi(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> str | None: ...
+    def _class_field_clean_callable_list_tuple_abis(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> tuple[str | None, ...] | None: ...
+    def _class_field_clean_callable_storage_abi(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> CallableStorageAbi | None: ...
+    def _class_field_clean_callable_storage_abi_kind(
+        self,
+        class_name: str | None,
+        field_name: str,
+        field_type: HirType | None,
+        expected_kind: str,
+    ) -> bool: ...
+    def _class_field_clean_callable_tuple_abis(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> tuple[str | None, ...] | None: ...
+    def _class_field_supports_zero_cost_fast_path(
+        self, typ: HirType | None
+    ) -> bool: ...
+    def _class_field_type_for_attr(self, _attribute: HirAttr) -> HirType | None: ...
+    def _class_field_uses_clean_callable_storage(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> bool: ...
+    def _class_field_uses_clean_callable_tuple_storage(
+        self, class_name: str | None, field_name: str, field_type: HirType | None
+    ) -> bool: ...
+    def _class_fields_support_zero_cost_fast_path(self, cls: HirClass) -> bool: ...
+    def _class_hint_for_expr(self, _expr: HirExpression) -> str | None: ...
+    def _class_inheritance_chain(self, cls: HirClass) -> list[HirClass]: ...
+    def _class_methods_support_zero_cost_fast_path(self, class_name: str) -> bool: ...
+    def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
+    def _class_nominal_bases_support_zero_cost_storage(
+        self, cls: HirClass, seen: set[str] | None = None
+    ) -> bool: ...
+    def _class_ref_supports_zero_cost_fast_path(self, cls: HirClass) -> bool: ...
+    def _class_value_storage_supports_zero_cost_fast_path(
+        self, cls: HirClass
+    ) -> bool: ...
+    def _class_vref_receiver_key(self, method: HirFunction) -> str: ...
+    def _class_vref_surface_key(
+        self, method: HirFunction
+    ) -> tuple[str, str, tuple[str, ...], str]: ...
+    def _class_vref_type_key(self, typ: HirType | None) -> str: ...
+    def _clean_callable_array_param_names(
+        self, func: HirFunction | None
+    ) -> set[str]: ...
+    def _clean_callable_assignment_preserves_zero_cost_context(
+        self, stmt: HirAssign, func: HirFunction, clean_context: dict[str, set[str]]
+    ) -> bool: ...
+    def _clean_callable_context_before_try(
+        self, target: HirTry, current_func: HirFunction | None
+    ) -> dict[str, set[str]]: ...
+    def _clean_callable_dict_param_names(
+        self, func: HirFunction | None
+    ) -> set[str]: ...
+    def _clean_callable_dict_targets_from_dict_view_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_dict_names: set[str] | None,
+        clean_callable_dict_view_iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_dict_targets_from_dict_view_loop(
+        self, stmt: HirFor, clean_callable_dict_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_dict_targets_from_list_iterator_loop(
+        self, stmt: HirFor, clean_callable_list_iterator_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_dict_targets_from_list_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_list_names: set[str] | None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+    ) -> set[str]: ...
+    def _clean_callable_field_metadata_without_class_hint[ValueT](
+        self,
+        field_name: str,
+        field_type: HirType | None,
+        select: Callable[[ClassCallableFieldStorageMetadata], Mapping[str, ValueT]],
+    ) -> ValueT | None: ...
+    def _clean_callable_field_name_without_class_hint(
+        self, field_name: str, field_type: HirType | None
+    ) -> bool: ...
+    def _clean_callable_list_param_names(
+        self, func: HirFunction | None
+    ) -> set[str]: ...
+    def _clean_callable_list_targets_from_dict_view_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_dict_names: set[str] | None,
+        clean_callable_dict_view_iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_list_targets_from_dict_view_loop(
+        self, stmt: HirFor, clean_callable_dict_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_list_targets_from_list_iterator_loop(
+        self, stmt: HirFor, clean_callable_list_iterator_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_list_targets_from_list_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_list_names: set[str] | None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+    ) -> set[str]: ...
+    def _clean_callable_param_names(self, func: HirFunction | None) -> set[str]: ...
+    def _clean_callable_return_layout_has_verified_exits(
+        self, func: HirFunction, saw_return: bool
+    ) -> bool: ...
+    def _clean_callable_set_param_names(self, func: HirFunction | None) -> set[str]: ...
+    def _clean_callable_storage_param_names_by_abi(
+        self, func: HirFunction | None
+    ) -> dict[str, str]: ...
+    def _clean_callable_storage_return_targets(
+        self, expr: HirCall
+    ) -> list[HirFunction]: ...
+    def _clean_callable_targets_from_array_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_array_names: set[str] | None,
+        clean_callable_array_iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_array_loop(
+        self, stmt: HirFor, clean_callable_array_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_dict_view_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_dict_names: set[str] | None,
+        clean_callable_dict_view_iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_dict_view_loop(
+        self, stmt: HirFor, clean_callable_dict_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_list_iterator_loop(
+        self, stmt: HirFor, clean_callable_list_iterator_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_set_iterator_loop(
+        self, stmt: HirFor, clean_callable_set_iterator_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_set_loop(
+        self, stmt: HirFor, clean_callable_set_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_tuple_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_tuple_names: set[str] | None,
+        clean_callable_tuple_iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_targets_from_tuple_loop(
+        self, stmt: HirFor, clean_callable_tuple_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_callable_tuple_param_names(
+        self, func: HirFunction | None
+    ) -> set[str]: ...
+    def _clean_callable_tuple_targets_from_dict_items_iterator_loop(
+        self,
+        stmt: HirFor,
+        clean_callable_dict_names: set[str] | None,
+        clean_callable_dict_view_iterator_names: set[str] | None,
+    ) -> set[str]: ...
+    def _clean_callable_tuple_targets_from_dict_items_loop(
+        self, stmt: HirFor, clean_callable_dict_names: set[str] | None
+    ) -> set[str]: ...
+    def _clean_ref_callable_storage_param_names(
+        self, func: HirFunction | None
+    ) -> set[str]: ...
+    def _clear_vref_callable_param_abi_metadata(
+        self, _hir_module: HirModule
+    ) -> None: ...
+    def _collect_external_dependency_value_type_origins(
+        self, hir_module: HirModule
+    ) -> dict[str, str]: ...
+    def _collect_function_value_targets(
+        self, hir_module: HirModule
+    ) -> list[HirFunction]: ...
+    def _collect_legacy_callable_boundary_target(
+        self, expr: HirExpression, names: set[str]
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names(
+        self, hir_module: HirModule
+    ) -> set[str]: ...
+    def _collect_legacy_callable_storage_target_names_from_call(
+        self, expr: HirCall, names: set[str]
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_call_target(
+        self,
+        expr: HirCall,
+        names: set[str],
+        resolved: HirFunction,
+        *,
+        skip_self: bool = False,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_cref_load(
+        self,
+        expr: HirCrefLoadExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_dict(
+        self, expr: HirDictLiteral, names: set[str], context: _LegacyCallableScanContext
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_expr(
+        self,
+        expr: HirExpression,
+        names: set[str],
+        *,
+        expected_type: HirType | None = None,
+        allow_clean_callable: bool = True,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_new(
+        self, expr: HirNewExpr, names: set[str]
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_reference(
+        self,
+        expr: HirRefExpr | HirCrefExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_sequence(
+        self,
+        elements: list[HirExpression],
+        names: set[str],
+        *,
+        element_expected: HirType | None,
+        context: _LegacyCallableScanContext,
+        storage_kind: str,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_stmt(
+        self,
+        stmt: HirStatement,
+        names: set[str],
+        *,
+        current_func: HirFunction | None = None,
+        runtime_callable_names: set[str] | None = None,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_tuple(
+        self,
+        expr: HirTupleLiteral,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_var_decl(
+        self,
+        decl: HirVarDecl,
+        names: set[str],
+        *,
+        runtime_callable_names: set[str] | None = None,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_variant(
+        self,
+        expr: HirVariantConsExpr,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+    ) -> None: ...
+    def _collect_legacy_callable_storage_target_names_from_vref_call(
+        self, expr: HirCall, names: set[str]
+    ) -> bool: ...
+    def _collect_module_global_decls(
+        self, hir_module: HirModule
+    ) -> list[HirVarDecl]: ...
+    def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]: ...
+    def _collect_runtime_vref_method_names(self, hir_module: HirModule) -> set[str]: ...
+    def _collect_runtime_vref_methods_for_protocol(
+        self, protocol: HirProtocol, names: set[str]
+    ) -> None: ...
+    def _collect_runtime_vref_reachable_method_names(
+        self, hir_module: HirModule
+    ) -> set[str]: ...
+    def _collect_runtime_vref_reachable_methods_for_protocol(
+        self, protocol: HirProtocol, names: set[str]
+    ) -> None: ...
+    def _collect_runtime_vref_target_names(self, hir_module: HirModule) -> set[str]: ...
+    def _collect_runtime_vref_target_names_from_expr(
+        self, expr: HirExpression, names: set[str]
+    ) -> None: ...
+    def _collect_runtime_vref_target_names_from_function(
+        self, func: HirFunction, names: set[str]
+    ) -> None: ...
+    def _collect_runtime_vref_target_names_from_type(
+        self, typ: HirType | None, names: set[str]
+    ) -> None: ...
+    def _configure_exception_lowering(self, mf: MirFunction) -> None: ...
+    def _configure_function_exception_abi_metadata(
+        self, mf: MirFunction, func: HirFunction, *, is_method: bool
+    ) -> None: ...
+    def _configure_function_return_callable_abi(
+        self, mf: MirFunction, func: HirFunction, return_type: HirType | None
+    ) -> None: ...
+    def _constructor_name(self, class_name: str, ctor: HirFunction | None) -> str: ...
+    def _copy_zero_cost_support_clean_context(
+        self, context: dict[str, set[str]]
+    ) -> dict[str, set[str]]: ...
+    def _declare_external_class_methods_once(
+        self, cls: HirClass, mir: MirModule
+    ) -> None: ...
+    def _del_stmt_supports_zero_cost_fast_path(self, stmt: HirDel) -> bool: ...
+    def _dict_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_locals: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+    ) -> bool: ...
+    def _dict_runtime_storage_supports_zero_cost_fast_path(
+        self, typ: HirType | None
+    ) -> bool: ...
+    def _dict_value_callable_abi_for_clean_signature(
+        self, dict_type: HirType | None
+    ) -> str | None: ...
+    def _dict_value_callable_storage_abi(
+        self,
+        dict_var: MirVar | None,
+        dict_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageAbi | None: ...
+    def _dict_value_list_elem_callable_abi_for_clean_signature(
+        self, dict_type: HirType | None
+    ) -> str | None: ...
+    def _dict_value_tuple_callable_abis_for_clean_signature(
+        self, dict_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+        self, dict_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+        self, dict_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+        self, dict_type: HirType | None
+    ) -> NestedCallableAbis | None: ...
+    def _dict_view_iterator_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_dict_names: set[str] | None = None,
+        clean_dict_view_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _dict_view_iterator_decl_uses_clean_vref_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_vref_dict_view_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _dict_view_iterator_value_type(self, typ: HirType) -> HirType: ...
+    def _effective_vref_receiver_expr(self, expr: HirExpression) -> HirExpression: ...
+    def _emit_call_or_invoke(
+        self,
+        *,
+        callee: MirOperand,
+        args: list[MirVar],
+        dest: MirVar | None,
+        return_type: HirType | None,
+        unwind_label: str | None = None,
+        may_unwind_for_cleanup: bool = False,
+    ) -> bool: ...
+    def _emit_exception_payload_dynamic_value_cleanup(
+        self, payload_value: MirVar, type_value: MirVar
+    ) -> None: ...
+    def _emit_function_exit_cleanups(self) -> None: ...
+    def _emit_module_global_finalizers(self) -> None: ...
+    def _emit_module_global_initializers(self) -> None: ...
+    def _emit_module_lifecycle_call(self, name: str) -> None: ...
+    def _emit_pending_destructors(self) -> None: ...
+    def _end_internal_module_function(self) -> None: ...
+    def _exception_class_matches_builtin_base(self, cls_name: str) -> bool: ...
+    def _expr_call_is_clean_callable_iterator_construction(
+        self,
+        call: HirCall,
+        *,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_calls_explicit_exception_abi_function(
+        self,
+        expr: HirExpression,
+        current_func: HirFunction,
+        *,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_creates_cleanup_temporary(self, expr: HirExpression) -> bool: ...
+    def _expr_is_clean_callable_array_element(
+        self, expr: HirExpression | None, clean_array_names: set[str] | None = None
+    ) -> bool: ...
+    def _expr_is_clean_callable_array_iterator_value(
+        self,
+        expr: HirExpression | None,
+        clean_array_names: set[str] | None = None,
+        clean_array_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_array_value(
+        self,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_array_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_dict_element(
+        self,
+        expr: HirExpression | None,
+        clean_dict_names: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_dict_literal(
+        self,
+        expr: HirDictLiteral,
+        clean_locals: set[str] | None,
+        clean_dict_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_list_names: set[str] | None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_dict_subscript(
+        self,
+        expr: HirSubscript,
+        clean_locals: set[str] | None,
+        clean_dict_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_list_names: set[str] | None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_dict_value(
+        self,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        clean_list_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_dict_view_iterator_value(
+        self,
+        expr: HirExpression | None,
+        clean_dict_names: set[str] | None = None,
+        clean_dict_view_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_list_concat(
+        self,
+        expr: HirBinOp,
+        clean_locals: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_list_element(
+        self,
+        expr: HirExpression | None,
+        clean_list_names: set[str] | None = None,
+        *,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_list_iterator_value(
+        self,
+        expr: HirExpression | None,
+        clean_list_names: set[str] | None = None,
+        clean_list_iterator_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_list_literal(
+        self,
+        expr: HirListLiteral,
+        clean_locals: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_list_subscript(
+        self,
+        expr: HirSubscript,
+        clean_locals: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_list_value(
+        self,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_list_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_set_iterator_value(
+        self,
+        expr: HirExpression | None,
+        clean_set_names: set[str] | None = None,
+        clean_set_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_set_value(
+        self,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_set_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_storage_value(
+        self,
+        expr: HirExpression | None,
+        typ: HirType,
+        expected: CallableStorageAbi | None,
+        clean_storage_names: dict[str, str],
+        clean_callable_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_tuple_element(
+        self,
+        expr: HirExpression | None,
+        clean_tuple_names: set[str] | None = None,
+        *,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_tuple_iterator_value(
+        self,
+        expr: HirExpression | None,
+        clean_tuple_names: set[str] | None = None,
+        clean_tuple_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_tuple_literal(
+        self,
+        expr: HirTupleLiteral,
+        clean_locals: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_tuple_subscript(
+        self,
+        expr: HirSubscript,
+        clean_locals: set[str] | None,
+        clean_tuple_names: set[str] | None,
+        clean_list_names: set[str] | None,
+        clean_dict_names: set[str] | None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_tuple_value(
+        self,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_callable_value(
+        self, expr: HirExpression | None, clean_locals: set[str] | None = None
+    ) -> bool: ...
+    def _expr_is_clean_callable_value_or_storage_element(
+        self,
+        expr: HirExpression | None,
+        *,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_ref_callable_deref(self, expr: HirExpression | None) -> bool: ...
+    def _expr_is_clean_ref_callable_storage_deref(
+        self, expr: HirExpression | None, expected_kind: str | None = None
+    ) -> bool: ...
+    def _expr_is_clean_ref_callable_storage_source(
+        self, expr: HirExpression | None
+    ) -> bool: ...
+    def _expr_is_clean_ref_callable_storage_value(
+        self, expr: HirExpression | None, clean_ref_names: set[str] | None = None
+    ) -> bool: ...
+    def _expr_is_clean_ref_callable_tuple_deref(
+        self, expr: HirExpression | None
+    ) -> bool: ...
+    def _expr_is_clean_vref_dict_view_iterator_value(
+        self,
+        expr: HirExpression | None,
+        clean_vref_dict_view_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_clean_vref_list_iterator_value(
+        self,
+        expr: HirExpression | None,
+        clean_vref_list_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_is_legacy_callable_boundary_source(
+        self, expr: HirExpression | None
+    ) -> bool: ...
+    def _expr_is_legacy_callable_storage_element(
+        self, expr: HirExpression | None
+    ) -> bool: ...
+    def _expr_is_top_level_legacy_callable_boundary_value(
+        self,
+        expr: HirExpression | None,
+        legacy_callable_boundary_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_matches_clean_callable_storage(
+        self,
+        expr: HirExpression | None,
+        typ: HirType,
+        expected: CallableStorageAbi | None,
+        clean_locals: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_may_unwind_before_assignment_completes(
+        self, expr: HirExpression, visiting: set[int]
+    ) -> bool: ...
+    def _expr_uses_dynamic_exception_abi_call(
+        self,
+        expr: HirExpression,
+        *,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+        allow_clean_vref_dispatch: bool = False,
+    ) -> bool: ...
+    def _expr_uses_runtime_callable_call(
+        self,
+        expr: HirExpression,
+        *,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+    ) -> bool: ...
+    def _expr_uses_vref_dynamic_method_call(
+        self, expr: HirExpression, *, allow_clean_dispatch: bool = False
+    ) -> bool: ...
+    def _function_abi_symbol_name(
+        self, func: HirFunction, *, fallback_owner_name: str | None = None
+    ) -> str: ...
+    def _function_alias_decl_is_runtime_value(
+        self, decl: HirVarDecl, *, runtime_callable_names: set[str] | None = None
+    ) -> bool: ...
+    def _function_alias_has_duck_params(self, target: HirFunction) -> bool: ...
+    def _function_allows_owned_runtime_container_fast_path(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_allows_owned_runtime_container_fast_path_body(
+        self, func: HirFunction, visiting: set[int]
+    ) -> bool: ...
+    def _function_allows_owned_runtime_container_fast_path_closure(
+        self, func: HirFunction, visiting: set[int]
+    ) -> bool: ...
+    def _function_body_supports_zero_cost_fast_path(
+        self,
+        body: Sequence[HirStatement],
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _function_contains_try(self, func: HirFunction) -> bool: ...
+    def _function_decorators_support_zero_cost_fast_path(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_effective_return_type(self, func: HirFunction) -> HirType | None: ...
+    def _function_explicit_exception_abi_reason(
+        self, func: HirFunction
+    ) -> ExceptionAbiFallbackReason | None: ...
+    def _function_has_unsupported_catch_binding_payload_access(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_if_supports_zero_cost_fast_path(
+        self,
+        stmt: HirIf,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _function_is_exception_record_identity_helper(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_is_exception_record_identity_return(
+        self,
+        func: HirFunction,
+        param_name: str,
+        visiting: set[tuple[int, str]] | None = None,
+    ) -> bool: ...
+    def _function_is_unsupported_exception_abi_boundary(
+        self, resolved: object
+    ) -> bool: ...
+    def _function_match_supports_zero_cost_fast_path(
+        self,
+        stmt: HirMatch,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _function_payload_borrow_effect_summary(
+        self, function: HirFunction
+    ) -> ExceptionEffectSummary: ...
+    def _function_returns_clean_callable_array_value(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_returns_clean_callable_dict_value(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_returns_clean_callable_list_value(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_returns_clean_callable_set_value(self, func: HirFunction) -> bool: ...
+    def _function_returns_clean_callable_storage_value(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_returns_clean_callable_tuple_value(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_returns_clean_callable_value(self, func: HirFunction) -> bool: ...
+    def _function_returns_clean_ref_callable_storage_value(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_signature(
+        self, func: HirFunction, *, cls: HirClass | None = None
+    ) -> MirFunction: ...
+    def _function_signature_supports_no_unwind_container_fast_path(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _function_stmt_base_supports_zero_cost_fast_path(
+        self,
+        stmt: HirStatement,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _function_stmt_expressions_support_zero_cost_fast_path(
+        self, stmt: HirStatement, func: HirFunction, clean_context: dict[str, set[str]]
+    ) -> bool: ...
+    def _function_stmt_supports_zero_cost_fast_path(
+        self,
+        stmt: HirStatement,
+        func: HirFunction,
+        visiting: set[int],
+        zero_cost_try_raise_ids: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _function_support_body_can_fallthrough(
+        self, body: Sequence[HirStatement]
+    ) -> bool: ...
+    def _function_support_stmt_can_fallthrough(self, stmt: HirStatement) -> bool: ...
+    def _function_supports_zero_cost_fast_path(self, func: HirFunction) -> bool: ...
+    def _function_supports_zero_cost_fast_path_uncached(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _internal_module_function_exception_lowering_mode(
+        self, name: str
+    ) -> ExceptionLoweringMode: ...
+    def _internal_module_function_supports_zero_cost_lifecycle(
+        self, name: str
+    ) -> bool: ...
+    def _is_array_iterator_type(
+        self, typ: HirType | None
+    ) -> TypeGuard[HirUnresolvedType]: ...
+    def _is_class_constraint_param_template(self, func: HirFunction) -> bool: ...
+    def _is_class_interface_method(self, method: HirFunction) -> bool: ...
+    def _is_class_member_alias(self, func: HirFunction) -> bool: ...
+    def _is_class_vref_surface_method(self, method: HirFunction) -> bool: ...
+    def _is_dict_iterator_type(
+        self, typ: HirType | None
+    ) -> TypeGuard[HirUnresolvedType]: ...
+    def _is_dict_view_iterator_type(
+        self, typ: HirType | None
+    ) -> TypeGuard[HirUnresolvedType]: ...
+    def _is_dict_view_type(self, typ: HirType | None) -> bool: ...
+    def _is_duck_param_template(self, func: HirFunction) -> bool: ...
+    def _is_exception_record_type(self, typ: HirType | None) -> bool: ...
+    def _is_generic_class_template(self, cls: HirClass) -> bool: ...
+    def _is_generic_function_template(self, func: HirFunction) -> bool: ...
+    def _is_kwargs_template(self, func: HirFunction) -> bool: ...
+    def _is_legacy_callable_storage_target(self, func: HirFunction) -> bool: ...
+    def _is_legacy_callable_storage_target_name(self, lowered_name: str) -> bool: ...
+    def _is_list_iterator_type(
+        self, typ: HirType | None
+    ) -> TypeGuard[HirUnresolvedType]: ...
+    def _is_none_type(self, _value_type: HirType | None) -> bool: ...
+    def _is_set_iterator_type(
+        self, typ: HirType | None
+    ) -> TypeGuard[HirUnresolvedType]: ...
+    def _is_signature_only_interface(self, func: HirFunction) -> bool: ...
+    def _is_tuple_iterator_type(
+        self, typ: HirType | None
+    ) -> TypeGuard[HirUnresolvedType]: ...
+    def _is_union_param_template(self, func: HirFunction) -> bool: ...
+    def _is_varargs_template(self, func: HirFunction) -> bool: ...
+    def _is_vref_protocol_method(self, method: HirFunction) -> bool: ...
+    def _iter_class_surface_declarations(
+        self, hir_module: HirModule
+    ) -> Iterator[HirNode]: ...
+    def _iter_namespace_class_declarations(
+        self, hir_module: HirModule
+    ) -> Iterator[HirClass]: ...
+    def _iterator_iter_method_supports_zero_cost_fast_path(
+        self, method: HirFunction | None
+    ) -> bool: ...
+    def _iterator_next_method_supports_zero_cost_fast_path(
+        self, method: HirFunction | None
+    ) -> bool: ...
+    def _iterator_protocol_stmt_supports_zero_cost_fast_path(
+        self, stmt: HirFor
+    ) -> bool: ...
+    def _legacy_callable_boundary_param_names(
+        self, func: HirFunction | None
+    ) -> set[str]: ...
+    def _legacy_callable_scan_context(
+        self,
+        expr: HirExpression,
+        expected_type: HirType | None,
+        *,
+        allow_clean_callable: bool,
+    ) -> _LegacyCallableScanContext: ...
+    def _legacy_exception_abi_reason_is_allowed_boundary(
+        self, reason: ExceptionAbiFallbackReason | None
+    ) -> bool: ...
+    def _legacy_thrown_names_from_summary(
+        self, summary: ExceptionEffectSummary
+    ) -> set[str] | None: ...
+    def _list_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_locals: set[str] | None = None,
+        clean_list_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+    ) -> bool: ...
+    def _list_elem_dict_tuple_callable_abis_for_clean_signature(
+        self, typ: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
+        self, typ: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
+        self, typ: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
+        self, typ: HirType | None
+    ) -> NestedCallableAbis | None: ...
+    def _list_elem_dict_value_callable_abi_for_clean_signature(
+        self, typ: HirType | None
+    ) -> str | None: ...
+    def _list_elem_list_elem_callable_abi_for_clean_signature(
+        self, list_type: HirType | None
+    ) -> str | None: ...
+    def _list_elem_tuple_callable_abis_for_clean_signature(
+        self, list_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
+        self, list_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(
+        self, list_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
+        self, list_type: HirType | None
+    ) -> NestedCallableAbis | None: ...
+    def _list_element_callable_storage_abi(
+        self,
+        list_var: MirVar | None,
+        list_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageAbi | None: ...
+    def _list_iterator_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_list_names: set[str] | None = None,
+        clean_list_iterator_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+    ) -> bool: ...
+    def _list_iterator_decl_uses_clean_vref_storage(
+        self, stmt: HirVarDecl, clean_vref_list_iterator_names: set[str] | None = None
+    ) -> bool: ...
+    def _list_iterator_value_type(self, typ: HirType) -> HirType: ...
+    def _local_exact_class_value_decl_supports_zero_cost_fast_path(
+        self, stmt: HirVarDecl, typ: HirType | None
+    ) -> bool: ...
+    def _local_var_decl_supports_zero_cost_fast_path(
+        self,
+        stmt: HirVarDecl,
+        current_func: HirFunction,
+        *,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_vref_list_iterator_names: set[str] | None = None,
+        clean_vref_dict_view_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _lower_class(self, cls: HirClass, mir: MirModule) -> None: ...
+    def _lower_class_once(self, cls: HirClass, mir: MirModule) -> None: ...
+    def _lower_function(self, func: HirFunction) -> MirFunction: ...
+    def _lower_method(self, func: HirFunction, cls: HirClass) -> MirFunction: ...
+    def _lower_module_fini_function(self) -> MirFunction: ...
+    def _lower_module_init_function(self) -> MirFunction: ...
+    def _lower_protocol_defaults(
+        self, protocol: HirProtocol, mir: MirModule
+    ) -> None: ...
+    def _lower_stmt(self, _statement: HirStatement) -> None: ...
+    def _lowered_function_name(self, func: HirFunction) -> str: ...
+    def _mark_clean_callable_field_storage(self, hir_module: HirModule) -> None: ...
+    def _materialize_param_slots(
+        self, pending: list[tuple[HirParam, MirVar, str | None]]
+    ) -> None: ...
+    def _merge_zero_cost_support_clean_context(
+        self,
+        target: dict[str, set[str]],
+        fallthrough_contexts: list[dict[str, set[str]]],
+    ) -> None: ...
+    def _method_binds_receiver(self, _method: HirFunction | None) -> bool: ...
+    def _method_decorators_support_zero_cost_fast_path(
+        self, func: HirFunction
+    ) -> bool: ...
+    def _method_owner_supports_zero_cost_fast_path(
+        self, func: HirFunction, class_name: str
+    ) -> bool: ...
+    def _mir_function_uses_zero_cost_exception_abi(self, func: MirFunction) -> bool: ...
+    def _missing_imported_dependency_base_supports_zero_cost_storage(
+        self, cls: HirClass
+    ) -> bool: ...
+    def _module_function_lowering_should_skip(self, func: HirFunction) -> bool: ...
+    def _module_global_call_is_zero_cost_data_construction(
+        self, call: HirCall
+    ) -> bool: ...
+    def _module_global_callable_abi(self, decl: HirVarDecl) -> str | None: ...
+    def _module_global_class_initializer_is_zero_cost_safe(
+        self, decl: HirVarDecl, class_name: str
+    ) -> bool: ...
+    def _module_global_class_supports_zero_cost_lifecycle(
+        self, cls: HirClass
+    ) -> bool: ...
+    def _module_global_cleanup_is_zero_cost_safe(self, typ: HirType | None) -> bool: ...
+    def _module_global_initializer_is_zero_cost_safe(
+        self, initializer: HirExpression
+    ) -> bool: ...
+    def _module_global_is_zero_cost_main_safe(self, decl: HirVarDecl) -> bool: ...
+    def _module_lifecycle_is_zero_cost_main_safe(self) -> bool: ...
+    def _module_lifecycle_supports_zero_cost_fast_path(
+        self, hir_module: HirModule
+    ) -> bool: ...
+    def _needs_module_lifecycle_functions(self) -> bool: ...
+    def _new_receiver_class_value_requires_cleanup(
+        self, target_type: HirType
+    ) -> bool: ...
+    def _normalize_vref_type_for_key(self, typ: HirType) -> HirType: ...
+    def _operator_expr_calls_unbridgeable_explicit_exception_abi_function(
+        self, expr: HirBinOp
+    ) -> bool: ...
+    def _owned_runtime_container_body_allows_fast_path(
+        self,
+        body: Sequence[HirStatement],
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _owned_runtime_container_if_allows_fast_path(
+        self,
+        stmt: HirIf,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _owned_runtime_container_match_allows_fast_path(
+        self,
+        stmt: HirMatch,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _owned_runtime_container_stmt_allows_fast_path(
+        self,
+        stmt: HirStatement,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _owned_runtime_container_stmt_expressions_allow_fast_path(
+        self,
+        stmt: HirStatement,
+        func: HirFunction,
+        visiting: set[int],
+        clean_context: dict[str, set[str]],
+    ) -> bool: ...
+    def _owned_runtime_container_var_decl_allows_fast_path(
+        self, stmt: HirVarDecl, func: HirFunction, clean_context: dict[str, set[str]]
+    ) -> bool: ...
+    def _preallocate_implicit_destructure_locals(self, func: HirFunction) -> None: ...
+    def _prepare_vref_callable_param_abi_metadata(
+        self, hir_module: HirModule
+    ) -> None: ...
+    def _protocol_method_expr_calls_unbridgeable_explicit_exception_abi_function(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _protocol_runtime_key(self, typ: HirType | None) -> str | None: ...
+    def _push_constructor_cleanup_context(self, class_name: str) -> None: ...
+    def _raise_supports_zero_cost_fast_path(
+        self,
+        stmt: HirRaise,
+        visiting: set[int] | None = None,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+    ) -> bool: ...
+    def _ref_inner_callable_storage_abi(
+        self,
+        ref_var: MirVar | None,
+        ref_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageAbi | None: ...
+    def _reject_unsupported_exception_abi_fallback(
+        self, mf: MirFunction, func: HirFunction
+    ) -> None: ...
+    def _resolved_constructor_for_call(self, call: HirCall) -> HirFunction | None: ...
+    def _runtime_callable_assignment_target_type(
+        self, target: HirExpression, current_func: HirFunction | None
+    ) -> HirType | None: ...
+    def _runtime_callable_local_names(self, func: HirFunction) -> set[str]: ...
+    def _runtime_container_element_supports_zero_cost_fast_path(
+        self, typ: HirType | None
+    ) -> bool: ...
+    def _runtime_container_signature_supports_zero_cost_fast_path(
+        self, typ: HirType | None
+    ) -> bool: ...
+    def _runtime_type_id(self, _typ: HirType | None) -> int: ...
+    def _runtime_vref_requirement_method(
+        self,
+        cls: HirClass,
+        protocol: HirProtocol,
+        method: HirProtocolMethod,
+        protocol_type: HirType,
+    ) -> HirFunction | None: ...
+    def _sequence_protocol_expr_calls_unbridgeable_explicit_exception_abi_function(
+        self, expr: HirBinOp
+    ) -> bool: ...
+    def _sequence_protocol_method_supports_zero_cost_fast_path(
+        self, method: HirFunction | None
+    ) -> bool: ...
+    def _sequence_protocol_methods_support_zero_cost_fast_path(
+        self, len_method: HirFunction | None, getitem_method: HirFunction | None
+    ) -> bool: ...
+    def _sequence_protocol_stmt_supports_zero_cost_fast_path(
+        self, stmt: HirFor
+    ) -> bool: ...
+    def _set_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_locals: set[str] | None = None,
+        clean_set_names: set[str] | None = None,
+    ) -> bool: ...
+    def _set_elem_callable_abi_for_clean_signature(
+        self, typ: HirType | None
+    ) -> str | None: ...
+    def _set_element_callable_storage_abi(
+        self,
+        set_var: MirVar | None,
+        set_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageAbi | None: ...
+    def _set_iterator_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_set_names: set[str] | None = None,
+        clean_set_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _set_iterator_value_type(self, typ: HirType) -> HirType: ...
+    def _set_literal_matches_clean_callable_storage(
+        self,
+        expr: HirSetLiteral,
+        set_type: HirType,
+        clean_locals: set[str] | None = None,
+    ) -> bool: ...
+    def _setitem_stmt_calls_unbridgeable_explicit_exception_abi_function(
+        self, stmt: HirStatement
+    ) -> bool: ...
+    def _setup_function_exception_state(self, mf: MirFunction) -> None: ...
+    def _should_externalize_imported_dependency(self, decl: HirNode) -> bool: ...
+    def _statement_dynamic_call_effect_summary(
+        self,
+        stmt: HirStatement,
+        *,
+        current_func: HirFunction | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+        allow_clean_vref_dispatch: bool = False,
+    ) -> ExceptionEffectSummary: ...
+    def _static_function_uses_unbridgeable_explicit_exception_abi(
+        self, resolved: HirFunction | None
+    ) -> bool: ...
+    def _stmt_calls_explicit_exception_abi_function(
+        self,
+        stmt: HirStatement,
+        current_func: HirFunction,
+        *,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+    ) -> bool: ...
+    def _stmt_expressions(self, stmt: HirStatement) -> list[HirExpression]: ...
+    def _stmt_uses_iterator_protocol_lowering(self, stmt: HirStatement) -> bool: ...
+    def _stmt_uses_sequence_protocol_lowering(self, stmt: HirStatement) -> bool: ...
+    def _terminate_open_function_block(self) -> None: ...
+    def _try_supports_zero_cost_fast_path(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None = None,
+        visiting: set[int] | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+    ) -> bool: ...
+    def _tuple_child_callable_storage_abi(
+        self, tuple_callable_storage_abi: CallableStorageAbi | None, index: int
+    ) -> CallableStorageAbi | None: ...
+    def _tuple_child_callable_storage_abis(
+        self, tuple_callable_storage_abi: CallableStorageAbi | None
+    ) -> tuple[CallableStorageAbi | None, ...]: ...
+    def _tuple_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_locals: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+    ) -> bool: ...
+    def _tuple_iterator_decl_uses_clean_callable_storage(
+        self,
+        stmt: HirVarDecl,
+        clean_tuple_names: set[str] | None = None,
+        clean_tuple_iterator_names: set[str] | None = None,
+    ) -> bool: ...
+    def _tuple_iterator_value_type(self, typ: HirType) -> HirType: ...
+    def _tuple_needs_cleanup(self, value_type: HirType | None) -> bool: ...
+    def _tuple_static_subscript_callable_storage_child_abi(
+        self, expr: HirSubscript, storage_abi: CallableStorageAbi | None
+    ) -> CallableStorageAbi | None: ...
+    def _tuple_type_callable_abis_for_clean_signature(
+        self, tuple_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _tuple_type_dict_value_callable_abis_for_clean_signature(
+        self, tuple_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _tuple_type_list_elem_callable_abis_for_clean_signature(
+        self, tuple_type: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _tuple_type_ref_inner_callable_abis_for_clean_signature(
+        self, typ: HirType | None
+    ) -> OptionalCallableAbis | None: ...
+    def _tuple_type_tuple_elem_callable_abis_for_clean_signature(
+        self, tuple_type: HirType | None
+    ) -> NestedCallableAbis | None: ...
+    def _type_can_use_clean_callable_storage_context(
+        self, _typ: HirType | None
+    ) -> bool: ...
+    def _type_contains_clean_vref_receiver_storage(
+        self, typ: HirType | None
+    ) -> bool: ...
+    def _type_contains_explicit_dynamic_exception_abi(
+        self, typ: HirType | None
+    ) -> bool: ...
+    def _type_contains_raw_dynamic_callable_storage(
+        self, typ: HirType | None
+    ) -> bool: ...
+    def _type_contains_runtime_callable_storage(self, typ: HirType | None) -> bool: ...
+    def _type_has_clean_callable_storage(self, typ: HirType | None) -> bool: ...
+    def _type_has_top_level_callable_storage_kind(
+        self, typ: HirType | None, kind: str
+    ) -> bool: ...
+    def _type_is_clean_vref_storage_container(self, typ: HirType | None) -> bool: ...
+    def _type_is_top_level_callable_array(self, typ: HirType | None) -> bool: ...
+    def _type_is_top_level_callable_dict_value(self, typ: HirType | None) -> bool: ...
+    def _type_is_top_level_callable_list(self, typ: HirType | None) -> bool: ...
+    def _type_is_top_level_callable_set(self, typ: HirType | None) -> bool: ...
+    def _type_is_top_level_callable_tuple(self, typ: HirType | None) -> bool: ...
+    def _type_is_top_level_vref_dict_value(self, typ: HirType | None) -> bool: ...
+    def _type_is_top_level_vref_list(self, typ: HirType | None) -> bool: ...
+    def _type_is_top_level_vref_tuple(self, typ: HirType | None) -> bool: ...
+    def _type_is_vref_like(self, typ: HirType | None) -> bool: ...
+    def _type_is_vref_tuple(self, typ: HirType | None) -> bool: ...
+    def _type_needs_cleanup(self, value_type: HirType | None) -> bool: ...
+    def _type_object_constructor_arg_key_items(
+        self, entry: MirTypeObjectConstructorEntry
+    ) -> tuple[tuple[HirType | None, str | None], ...]: ...
+    def _type_supports_zero_cost_fast_path(
+        self, typ: HirType | None, *, allow_top_level_dynamic_data: bool = True
+    ) -> bool: ...
+    def _update_clean_callable_context_from_stmt(
+        self,
+        stmt: HirStatement,
+        clean_callable_names: set[str],
+        *,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+    ) -> None: ...
+    def _update_vref_callable_param_abi_metadata(
+        self,
+        interface_method: HirFunction | HirProtocolMethod,
+        actual_methods: list[HirFunction],
+    ) -> None: ...
+    def _update_zero_cost_support_context_from_assign(
+        self, stmt: HirAssign, clean_context: dict[str, set[str]]
+    ) -> None: ...
+    def _update_zero_cost_support_context_from_for_targets(
+        self, stmt: HirFor, clean_context: dict[str, set[str]]
+    ) -> None: ...
+    def _update_zero_cost_support_context_from_linear_stmt(
+        self, stmt: HirStatement, func: HirFunction, clean_context: dict[str, set[str]]
+    ) -> None: ...
+    def _update_zero_cost_support_context_from_match_case(
+        self, case: HirMatchCase, clean_context: dict[str, set[str]]
+    ) -> None: ...
+    def _update_zero_cost_support_context_from_var_decl(
+        self, stmt: HirVarDecl, func: HirFunction, clean_context: dict[str, set[str]]
+    ) -> None: ...
+    def _uses_zero_cost_exceptions(self) -> bool: ...
+    def _variant_member_callable_storage_abi(
+        self, variant_callable_storage_abi: CallableStorageAbi | None, index: int
+    ) -> CallableStorageAbi | None: ...
+    def _variant_member_supports_zero_cost_fast_path(
+        self, typ: HirType, *, allow_top_level_dynamic_data: bool = False
+    ) -> bool: ...
+    def _variant_needs_cleanup(self, value_type: HirType | None) -> bool: ...
+    def _vref_class_for_target_name(self, target_name: str) -> HirClass | None: ...
+    def _vref_class_interface_methods(self, cls: HirClass) -> list[HirFunction]: ...
+    def _vref_class_interface_methods_for_target_name(
+        self, target_name: str
+    ) -> list[HirFunction]: ...
+    def _vref_dynamic_call_actual_methods(self, call: HirCall) -> list[HirFunction]: ...
+    def _vref_dynamic_call_can_use_clean_abi(self, call: HirCall) -> bool: ...
+    def _vref_expr_actual_class(self, expr: HirVrefExpr) -> HirClass | None: ...
+    def _vref_expr_class_value_call_cleanup_temporary_can_use_clean_abi(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _vref_expr_cleanup_temporary_can_use_clean_abi(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _vref_method_accepts_interface_call(
+        self, candidate: HirFunction, interface_method: HirFunction
+    ) -> bool: ...
+    def _vref_method_param_uses_clean_callable_abi(
+        self,
+        method: HirFunction | HirProtocolMethod,
+        param_index: int,
+    ) -> bool: ...
+    def _vref_method_requires_legacy_actual_abi(self, method: HirFunction) -> bool: ...
+    def _vref_method_value_params(self, method: HirFunction) -> list[HirParam]: ...
+    def _vref_param_declared_type(self, param: HirParam) -> HirType | None: ...
+    def _vref_param_type_can_use_clean_callable_storage_abi(
+        self, typ: HirType | None
+    ) -> bool: ...
+    def _vref_param_type_matches(
+        self, actual: HirType | None, expected: HirType | None
+    ) -> bool: ...
+    def _vref_receiver_call_arg_can_use_clean_abi(self, arg: HirExpression) -> bool: ...
+    def _vref_receiver_expr_can_use_clean_abi(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_index_expr_can_use_clean_abi(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _vref_receiver_is_clean_function_call_result(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _vref_receiver_is_clean_new_ref(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_is_dict_value_element(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_is_direct_ref_deref(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_is_direct_ref_deref_path(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_is_dynamic_tuple_element(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_is_list_element(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_is_static_tuple_element(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_is_type_object_owned_result_view(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _vref_receiver_is_vref_tuple_dict_value(self, expr: HirExpression) -> bool: ...
+    def _vref_receiver_is_vref_tuple_list_element(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _vref_receiver_owned_container_call_result_is_supported(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _vref_receiver_runtime_kwargs_subscript_arg_can_use_clean_abi(
+        self, arg: HirExpression, *, allow_vref_storage_value: bool = False
+    ) -> bool: ...
+    def _vref_receiver_storage_expr_can_use_clean_abi(
+        self, expr: HirExpression
+    ) -> bool: ...
+    def _vref_runtime_class_actual_method(
+        self, actual_cls: HirClass, interface_method: HirFunction
+    ) -> HirFunction | None: ...
+    def _vref_runtime_classes_for_target(self, target_name: str) -> list[HirClass]: ...
+    def _walk_expressions(self, expr: HirExpression) -> Iterator[HirExpression]: ...
+    def _walk_reachable_statements(
+        self, body: Sequence[HirStatement]
+    ) -> Iterator[HirStatement]: ...
+    def _walk_statements(
+        self, body: Sequence[HirStatement]
+    ) -> Iterator[HirStatement]: ...
+    def _zero_cost_catch_binding_needs_dynamic_payload(
+        self,
+        caught_name: str | None,
+        as_name: str | None,
+        body: Sequence[HirStatement],
+        thrown_names: set[str] | None = None,
+    ) -> bool: ...
+    def _zero_cost_eh_region(
+        self, region: MirEHRegion
+    ) -> AbstractContextManager[None]: ...
+    def _zero_cost_support_clean_context_from_function(
+        self, func: HirFunction
+    ) -> dict[str, set[str]]: ...
+    def _zero_cost_try_body_effect_summary(
+        self,
+        stmt: HirTry,
+        current_func: HirFunction | None,
+        visiting: set[int] | None = None,
+        clean_callable_names: set[str] | None = None,
+        clean_callable_list_names: set[str] | None = None,
+        clean_callable_dict_names: set[str] | None = None,
+        clean_callable_set_names: set[str] | None = None,
+        clean_callable_tuple_names: set[str] | None = None,
+        clean_callable_array_names: set[str] | None = None,
+        clean_callable_list_iterator_names: set[str] | None = None,
+        clean_callable_set_iterator_names: set[str] | None = None,
+        clean_callable_tuple_iterator_names: set[str] | None = None,
+        clean_callable_array_iterator_names: set[str] | None = None,
+        clean_callable_dict_view_iterator_names: set[str] | None = None,
+        legacy_callable_boundary_names: set[str] | None = None,
+        bare_raise_exception_names: set[str] | None = None,
+        record_view_reraise_names: set[str] | None = None,
+        record_view_container_names: set[str] | None = None,
+    ) -> ExceptionEffectSummary: ...
+    def _zero_cost_try_nested_raise_ids(
+        self,
+        body: Sequence[HirStatement],
+        current_func: HirFunction,
+        visiting: set[int],
+    ) -> set[int]: ...
+    def _zero_value(
+        self, function: MirFunction, value_type: HirType | None
+    ) -> MirVar: ...

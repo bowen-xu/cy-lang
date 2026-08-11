@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirFor, HirFuncType, HirPrimitiveType, HirRefType, HirType, PrimitiveKind
+from cyc.hir.nodes import (
+    HirFor,
+    HirFuncType,
+    HirPrimitiveType,
+    HirRefType,
+    HirType,
+    PrimitiveKind,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -281,8 +288,12 @@ class TupleIteratorLoweringMixin:
         from cyc.hir.nodes import HirUnresolvedType
 
         storage_type = HirUnresolvedType(name="tuple.iterator.storage")
-        storage_type.elements = list(getattr(iterator_type, "elements", []))
-        storage_type.value_type = self._tuple_iterator_value_type(iterator_type)
+        storage_type.iterator_metadata.elements = (
+            self._iterator_type_metadata(iterator_type).elements
+        )
+        storage_type.iterator_metadata.value_type = (
+            self._tuple_iterator_value_type(iterator_type)
+        )
         return storage_type
 
     def _tuple_iterator_target_callable_abi(self, iter_var: MirVar, tuple_type, target_type: HirType | None) -> str | None:

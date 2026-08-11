@@ -7,12 +7,16 @@ import unittest
 
 from cyc.hir.metadata import HirVariantMethodCase
 from cyc.hir.nodes import (
+    HirBinOp,
     HirCall,
+    HirFor,
     HirFunction,
     HirImport,
     HirModule,
     HirNameRef,
+    HirNewExpr,
     HirPrimitiveType,
+    HirVarDecl,
     PrimitiveKind,
 )
 
@@ -65,12 +69,52 @@ class HirMetadataTests(unittest.TestCase):
         cloned_fallback = cloned.call_metadata.fallback
         self.assertIsNotNone(cloned_fallback)
         assert cloned_fallback is not None
+        self.assertIsInstance(cloned_fallback.callee, HirNameRef)
+        assert isinstance(cloned_fallback.callee, HirNameRef)
         self.assertEqual("fallback", cloned_fallback.callee.name)
         case = cloned.runtime_dispatch.variant_method_cases[0]
         self.assertEqual(0, case.member_index)
+        self.assertIsInstance(case.member_type, HirPrimitiveType)
+        assert isinstance(case.member_type, HirPrimitiveType)
         self.assertEqual(PrimitiveKind.INT64, case.member_type.kind)
+        self.assertIsInstance(case.method, HirFunction)
+        assert isinstance(case.method, HirFunction)
         self.assertEqual("run", case.method.name)
+
+    def test_loop_and_membership_dispatch_metadata_are_isolated(self) -> None:
+        iterable = HirNameRef("items")
+        loop = HirFor("item", iterable, [])
+        other_loop = HirFor("other", HirNameRef("others"), [])
+        membership = HirBinOp("in", HirNameRef("needle"), iterable)
+        len_function = HirFunction("__len__")
+
+        loop.loop_dispatch.sequence_len_function = len_function
+        loop.loop_dispatch.cref_receiver = iterable
+        membership.membership_dispatch.sequence_len_function = len_function
+        membership.membership_dispatch.cref_receiver = iterable
+
+        self.assertIs(len_function, loop.loop_dispatch.sequence_len_function)
+        self.assertIs(iterable, loop.loop_dispatch.cref_receiver)
+        self.assertIsNone(other_loop.loop_dispatch.sequence_len_function)
+        self.assertIs(
+            len_function,
+            membership.membership_dispatch.sequence_len_function,
+        )
+        self.assertIs(iterable, membership.membership_dispatch.cref_receiver)
+
+    def test_node_owned_semantic_metadata_has_explicit_defaults(self) -> None:
+        int_type = HirPrimitiveType(PrimitiveKind.INT64)
+        function = HirFunction("work")
+        declaration = HirVarDecl("item")
+        call = HirCall(HirNameRef("len"), [HirNameRef("items")])
+        new_expr = HirNewExpr(int_type)
+
+        self.assertIsNone(function.surface_return_type)
+        self.assertIsNone(function.return_constraint_type)
+        self.assertFalse(declaration.is_implicit_assignment_helper)
+        self.assertIsNone(call.cref_protocol_receiver)
+        self.assertIsNone(new_expr.resolved_element_constructor)
 
 
 if __name__ == "__main__":
-    unittest.main()
+    _ = unittest.main()

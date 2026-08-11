@@ -1,0 +1,322 @@
+"""模块函数生命周期 lowering。"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+from dataclasses import replace
+
+__all__: list[str] = ["FunctionModuleLifecycleMixin"]
+
+from cyc.hir.nodes import (
+    HirAssign,
+    HirFor,
+    HirFunction,
+    HirIf,
+    HirMatch,
+    HirNameRef,
+    HirParam,
+    HirRefType,
+    HirStatement,
+    HirTry,
+    HirTupleLiteral,
+    HirVarDecl,
+    HirWhile,
+)
+from cyc.hir.symbol_identity import function_abi_symbol_name
+from cyc.mir.exception_abi import ExceptionLoweringMode
+from cyc.mir.function_contract import (
+    MODULE_FINI_FUNCTION_NAME,
+    MODULE_INIT_FUNCTION_NAME,
+    FunctionCaptureParameterModes,
+)
+from cyc.mir.function_host import FunctionLoweringHost
+from cyc.mir.ir import (
+    MirFunction,
+    MirInstr,
+    MirOperand,
+    MirVar,
+    Opcode,
+)
+
+
+class FunctionModuleLifecycleMixin:
+    """封装 module_lifecycle 相关的 MIR lowering 行为。"""
+
+    def _lower_nested_function(
+        self: FunctionLoweringHost,
+        func: HirFunction,
+    ) -> None:
+        """Lower a nested function with captured variables."""
+        saved_execution_state = self.capture_function_execution_state()
+        original_name = func.name
+
+        module_state = self.capture_function_module_state()
+        lowered_name = module_state.nested_function_names.get(id(func))
+        if lowered_name is None:
+            saved_func = saved_execution_state.current_function
+            owner_name = saved_func.name if saved_func is not None else "module"
+            lowered_name = (
+                f"{owner_name}__local_{original_name}_"
+                f"{module_state.nested_function_counter}"
+            )
+            nested_names = dict(module_state.nested_function_names)
+            nested_names[id(func)] = lowered_name
+            self.apply_function_module_state(
+                replace(
+                    module_state,
+                    nested_function_counter=module_state.nested_function_counter + 1,
+                    nested_function_names=nested_names,
+                )
+            )
+
+        try:
+            func.name = lowered_name
+            mir_func = self._lower_function(func)
+            self._nested_functions.append(mir_func)
+        finally:
+            func.name = original_name
+            self.apply_function_execution_state(saved_execution_state)
+
+    def _emit_function_exit_cleanups(self: FunctionLoweringHost) -> None:
+        self._emit_pending_destructors()
+        if self._current_func is not None and self._current_func.is_entrypoint:
+            self._emit_module_lifecycle_call(MODULE_FINI_FUNCTION_NAME)
+
+    def _needs_module_lifecycle_functions(self: FunctionLoweringHost) -> bool:
+        return bool((self)._module_global_decls)
+
+    def _emit_module_lifecycle_call(self: FunctionLoweringHost, name: str) -> None:
+        if not self._needs_module_lifecycle_functions():
+            return
+        current_block = self._current_block
+        if current_block is None:
+            raise RuntimeError("module lifecycle call requires an active MIR block")
+        if (
+            self._uses_zero_cost_exceptions()
+            and self._active_zero_cost_unwind_label() is not None
+        ):
+            _ = self._emit_call_or_invoke(
+                callee=MirOperand(kind="const", value=name),
+                args=[],
+                dest=None,
+                return_type=None,
+            )
+            return
+        current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CALL,
+                lhs=MirOperand(kind="const", value=name),
+                rhs=MirOperand(kind="const", value=[]),
+            )
+        )
+
+    def _lower_module_init_function(self: FunctionLoweringHost) -> MirFunction:
+        mf = self._begin_internal_module_function(MODULE_INIT_FUNCTION_NAME)
+        self._emit_module_global_initializers()
+        self._terminate_open_function_block()
+        self._end_internal_module_function()
+        return mf
+
+    def _lower_module_fini_function(self: FunctionLoweringHost) -> MirFunction:
+        mf = self._begin_internal_module_function(MODULE_FINI_FUNCTION_NAME)
+        self._emit_module_global_finalizers()
+        self._terminate_open_function_block()
+        self._end_internal_module_function()
+        return mf
+
+    def _begin_internal_module_function(
+        self: FunctionLoweringHost, name: str
+    ) -> MirFunction:
+        exception_lowering_mode = (
+            self._internal_module_function_exception_lowering_mode(name)
+        )
+        self.save_internal_module_execution_state()
+        mf = MirFunction(
+            name=name,
+            return_type=None,
+            exception_lowering_mode=exception_lowering_mode,
+        )
+        mf.explicit_exception_abi_reason = None
+        self._configure_exception_lowering(mf)
+        entry = mf.new_block("entry")
+        mf.entry_block = entry
+        active_state = self.capture_function_execution_state()
+        self.apply_function_execution_state(
+            replace(
+                active_state,
+                current_function=mf,
+                current_block=entry,
+                variables={},
+                cleanup_entries=[],
+                by_ref_capture_names=set(),
+                capture_parameter_modes=FunctionCaptureParameterModes(),
+                current_origin_module=None,
+            )
+        )
+        self._setup_function_exception_state(mf)
+        return mf
+
+    def _internal_module_function_exception_lowering_mode(
+        self: FunctionLoweringHost, name: str
+    ) -> ExceptionLoweringMode:
+        if name not in {MODULE_INIT_FUNCTION_NAME, MODULE_FINI_FUNCTION_NAME}:
+            raise ValueError(f"Unsupported internal module lifecycle function: {name}")
+        if self._internal_module_function_supports_zero_cost_lifecycle(name):
+            return ExceptionLoweringMode.ZERO_COST
+        message = (
+            f"{name}: unsupported zero-cost module lifecycle boundary "
+            "(module_lifecycle_boundary); internal module lifecycle functions "
+            "must use zero-cost exception lowering or be rejected at the boundary"
+        )
+        raise TypeError(message)
+
+    def _internal_module_function_supports_zero_cost_lifecycle(
+        self: FunctionLoweringHost, name: str
+    ) -> bool:
+        return (
+            name in {MODULE_INIT_FUNCTION_NAME, MODULE_FINI_FUNCTION_NAME}
+            and (self)._module_lifecycle_zero_cost_enabled
+            and self._module_lifecycle_is_zero_cost_main_safe()
+        )
+
+    def _end_internal_module_function(self: FunctionLoweringHost) -> None:
+        self.restore_internal_module_execution_state()
+
+    def _terminate_open_function_block(self: FunctionLoweringHost) -> None:
+        if self._current_block is None or self._current_block.terminator is not None:
+            return
+        if (
+            self._current_func is None
+            or self._current_func.return_type is None
+            or self._is_none_type(self._current_func.return_type)
+        ):
+            self._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+            return
+        default_value = self._zero_value(
+            self._current_func, self._current_func.return_type
+        )
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.RET,
+            lhs=MirOperand(kind="var", value=default_value),
+        )
+
+    def _append_capture_params(self: FunctionLoweringHost, func: HirFunction) -> None:
+        by_ref_ids = {id(captured) for captured in (func).captured_by_ref}
+        by_ref_param_ids: set[int] = set()
+        by_value_param_ids: set[int] = set()
+        for captured in (func).captured_vars:
+            if any(param.name == captured.name for param in func.params):
+                continue
+            captured_type = captured.type_annotation or captured.resolved_type
+            if captured_type is None:
+                raise TypeError(f"captured variable {captured.name!r} has no type")
+            if id(captured) in by_ref_ids:
+                captured_type = HirRefType(inner=captured_type)
+            param = HirParam(name=captured.name, type_annotation=captured_type)
+            if id(captured) in by_ref_ids:
+                by_ref_param_ids.add(id(param))
+            else:
+                by_value_param_ids.add(id(param))
+            func.params.append(param)
+        current_state = self.capture_function_execution_state()
+        self.apply_function_execution_state(
+            replace(
+                current_state,
+                capture_parameter_modes=FunctionCaptureParameterModes(
+                    by_ref_ids=frozenset(by_ref_param_ids),
+                    by_value_ids=frozenset(by_value_param_ids),
+                ),
+            )
+        )
+
+    def _preallocate_implicit_destructure_locals(
+        self: FunctionLoweringHost, func: HirFunction
+    ) -> None:
+        current_func = self._current_func
+        current_block = self._current_block
+        if current_func is None or current_block is None:
+            raise RuntimeError("destructure preallocation requires an active function")
+        for stmt in self._walk_statements(func.body):
+            if not isinstance(stmt, HirAssign) or not isinstance(
+                stmt.target, HirTupleLiteral
+            ):
+                continue
+            for target in stmt.target.elements:
+                if not isinstance(target, HirNameRef) or target.name in self._var_map:
+                    continue
+                resolved = (target).resolved_def
+                if (
+                    not isinstance(resolved, HirVarDecl)
+                    or not resolved.is_implicit_assignment_helper
+                ):
+                    continue
+                typ = resolved.resolved_type or resolved.type_annotation
+                if typ is None:
+                    continue
+                alloc_var = MirVar(name=f"%{target.name}_addr", type=typ)
+                current_func.locals.append(alloc_var)
+                current_block.instructions.append(
+                    MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
+                )
+                self._var_map[target.name] = alloc_var
+
+    def _walk_statements(
+        self: FunctionLoweringHost,
+        body: Sequence[HirStatement],
+    ) -> Iterator[HirStatement]:
+        for stmt in body:
+            yield stmt
+            if isinstance(stmt, HirIf):
+                yield from self._walk_statements(stmt.then_body)
+                for _, elif_body in stmt.elif_clauses:
+                    yield from self._walk_statements(elif_body)
+                if stmt.else_body:
+                    yield from self._walk_statements(stmt.else_body)
+            elif isinstance(stmt, HirMatch):
+                for case in stmt.cases:
+                    yield from self._walk_statements(case.body)
+            elif isinstance(stmt, (HirWhile, HirFor)):
+                yield from self._walk_statements(stmt.body)
+            elif isinstance(stmt, HirTry):
+                yield from self._walk_statements(stmt.body)
+                for _, _, except_body in stmt.except_clauses:
+                    yield from self._walk_statements(except_body)
+                yield from self._walk_statements(stmt.finally_body)
+
+    def _walk_reachable_statements(
+        self: FunctionLoweringHost,
+        body: Sequence[HirStatement],
+    ) -> Iterator[HirStatement]:
+        for stmt in body:
+            yield from self._walk_statements([stmt])
+            if not self._function_support_stmt_can_fallthrough(stmt):
+                break
+
+    def _walk_top_level_statements(
+        self: FunctionLoweringHost,
+        body: Sequence[HirStatement],
+    ) -> Iterator[HirStatement]:
+        yield from body
+
+    def _lowered_function_name(self: FunctionLoweringHost, func: HirFunction) -> str:
+        if func.is_local_function:
+            return self._nested_function_names.get(id(func), func.name)
+        return self._function_abi_symbol_name(func)
+
+    def _function_abi_symbol_name(
+        self: FunctionLoweringHost,
+        func: HirFunction,
+        *,
+        fallback_owner_name: str | None = None,
+    ) -> str:
+        """从 HIR 身份编码 ABI 符号，fallback 仅用于旧调用路径的已解析 owner。"""
+
+        return function_abi_symbol_name(
+            func,
+            fallback_owner_name=(
+                fallback_owner_name or func.symbol_identity.owner_name
+            ),
+            origin_module=func.provenance.origin_module_name,
+            current_module=(self)._module_name,
+            externalize_imported=(self)._externalize_imported_dependencies,
+        )

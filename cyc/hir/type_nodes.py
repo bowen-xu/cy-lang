@@ -16,9 +16,11 @@ __all__: list[str] = [
     "HirConstrainedProtocolType",
     "HirCrefType",
     "HirDictType",
+    "HirDictViewTypeMetadata",
     "HirFuncType",
     "HirGenericClassType",
     "HirIListType",
+    "HirIteratorTypeMetadata",
     "HirListType",
     "HirNode",
     "HirPrimitiveType",
@@ -85,11 +87,43 @@ class HirType(HirNode):
     )
 
 
+@dataclass(slots=True)
+class HirDictViewTypeMetadata:
+    """保存 dict view 类型的键和值类型。"""
+
+    key: HirType | None = None
+    value: HirType | None = None
+
+
+@dataclass(slots=True)
+class HirIteratorTypeMetadata:
+    """保存内建 iterator 类型的已解析元素与容器形状。"""
+
+    inner: HirType | None = None
+    array_size: int | None = None
+    key: HirType | None = None
+    value: HirType | None = None
+    elements: tuple[HirType, ...] = ()
+    value_type: HirType | None = None
+
+
 @dataclass
 class HirUnresolvedType(HirType):
-    """A type that has not been resolved yet (just a name)."""
+    """表示尚未绑定到命名声明的类型名称。"""
 
     name: str
+    dict_view_metadata: HirDictViewTypeMetadata = field(
+        default_factory=HirDictViewTypeMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    iterator_metadata: HirIteratorTypeMetadata = field(
+        default_factory=HirIteratorTypeMetadata,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:

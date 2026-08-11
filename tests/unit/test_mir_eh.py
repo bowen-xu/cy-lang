@@ -1,27 +1,28 @@
 import unittest
+from dataclasses import replace
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
     HirAssign,
+    HirAttr,
     HirBinOp,
     HirCall,
     HirClass,
-    HirAttr,
     HirCrefExpr,
     HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
     HirDictType,
     HirFor,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirIf,
-    HirModule,
-    HirListType,
     HirListLiteral,
+    HirListType,
     HirLiteral,
+    HirModule,
     HirNameRef,
     HirNewExpr,
     HirNode,
@@ -34,33 +35,38 @@ from cyc.hir.nodes import (
     HirSetLiteral,
     HirSetType,
     HirSubscript,
-    HirTupleLiteral,
     HirTry,
+    HirTupleLiteral,
     HirTupleType,
     HirUnresolvedType,
+    HirVarDecl,
     HirVariantConsExpr,
     HirVariantType,
-    HirVarDecl,
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.symbol_identity import set_function_owner
 from cyc.hir.type_identity import semantic_type_spelling
-from cyc.mir.lower import MirLowerer
+from cyc.mir.callable_storage_abi import (
+    clean_callable_storage_abi_for_type,
+    project_callable_storage_fields_for_abi,
+)
+from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
+    MirCatchClause,
     MirCatchDispatchTerminator,
     MirCaughtExceptionField,
     MirCaughtExceptionFieldInstr,
-    MirCatchClause,
     MirCleanupAction,
     MirCleanupKind,
     MirEHRegion,
     MirEndCatchInstr,
     MirInvokeTerminator,
     MirLandingPad,
-    MirRethrowTerminator,
     MirResumeTerminator,
+    MirRethrowTerminator,
     MirThrowTerminator,
     build_catch_landing_sequence,
     build_try_catch_layout,
@@ -73,16 +79,13 @@ from cyc.mir.exception_abi_reason import (
 from cyc.mir.exceptions import ExceptionLoweringMixin, _ExceptBindingUseKind
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
-from cyc.mir.functions import FunctionLoweringMixin
+from cyc.mir.function_contract import FunctionCaptureParameterModes
 from cyc.mir.function_params import FunctionParamLoweringMixin
-from cyc.mir.callable_storage_abi import (
-    clean_callable_storage_abi_for_type,
-    project_callable_storage_fields_for_abi,
-)
-from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.functions import FunctionLoweringMixin
+from cyc.mir.ir import MirFunction, MirOperand, MirVar, Opcode
+from cyc.mir.lower import MirLowerer
 from cyc.mir.type_helpers import MirTypeHelperMixin
 from cyc.mir.variants import VariantLoweringMixin
-from cyc.mir.ir import MirFunction, MirOperand, MirVar, Opcode
 
 
 def _type_object_constructor_case(
@@ -289,10 +292,10 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._legacy_callable_storage_target_names = {"helper"}
         helper = HirFunction(name="helper")
         method = HirFunction(name="Box__run")
-        method._owner_class_name = "Box"
+        set_function_owner(method, "Box")
         method.source_name = "run"
         destructor = HirFunction(name="Box____del__")
-        destructor._owner_class_name = "Box"
+        set_function_owner(destructor, "Box")
         destructor.source_name = "__del__"
         main_func = HirFunction(name="main")
 
@@ -313,7 +316,7 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = MirLowerer()
         lowerer._function_supports_zero_cost_fast_path = lambda _: False
         destructor = HirFunction(name="Box____del__")
-        destructor._owner_class_name = "Box"
+        set_function_owner(destructor, "Box")
         destructor.source_name = "__del__"
 
         self.assertFalse(
@@ -330,7 +333,7 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = MirLowerer()
         destructor = HirFunction(name="__del__", params=[], return_type=None, body=[])
         destructor.source_name = "__del__"
-        destructor._owner_class_name = "Box"
+        set_function_owner(destructor, "Box")
         lowerer._classes = {
             "Box": HirClass(name="Box", members=[destructor]),
         }
@@ -370,7 +373,7 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = MirLowerer()
         destructor = HirFunction(name="__del__", params=[], return_type=None, body=[])
         destructor.source_name = "__del__"
-        destructor._owner_class_name = "Box"
+        set_function_owner(destructor, "Box")
         lowerer._classes = {
             "Box": HirClass(name="Box", members=[destructor]),
         }
@@ -418,12 +421,12 @@ class MirEHModelTests(unittest.TestCase):
             name="__del__", params=[], return_type=None, body=[]
         )
         first_destructor.source_name = "__del__"
-        first_destructor._owner_class_name = "First"
+        set_function_owner(first_destructor, "First")
         second_destructor = HirFunction(
             name="__del__", params=[], return_type=None, body=[]
         )
         second_destructor.source_name = "__del__"
-        second_destructor._owner_class_name = "Second"
+        set_function_owner(second_destructor, "Second")
         lowerer._classes = {
             "First": HirClass(name="First", members=[first_destructor]),
             "Second": HirClass(name="Second", members=[second_destructor]),
@@ -564,7 +567,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
             body=[HirReturn(value=HirLiteral(value=0, kind="int"))],
         )
-        method._owner_class_name = "Box"
+        set_function_owner(method, "Box")
         method.source_name = "unsupported"
         lowerer._function_supports_zero_cost_fast_path = lambda candidate: False
 
@@ -749,7 +752,7 @@ class MirEHModelTests(unittest.TestCase):
         )
         list_type = HirListType(inner=callable_type)
         iterator_type = HirUnresolvedType(name="list.iterator")
-        iterator_type.inner = callable_type
+        iterator_type.iterator_metadata.inner = callable_type
         target = HirNameRef(name="it")
         target.resolved_type = iterator_type
         source = HirNameRef(name="values")
@@ -783,7 +786,7 @@ class MirEHModelTests(unittest.TestCase):
         )
         set_type = HirSetType(inner=callable_type)
         iterator_type = HirUnresolvedType(name="set.iterator")
-        iterator_type.inner = callable_type
+        iterator_type.iterator_metadata.inner = callable_type
         target = HirNameRef(name="it")
         target.resolved_type = iterator_type
         source = HirNameRef(name="values")
@@ -815,20 +818,20 @@ class MirEHModelTests(unittest.TestCase):
         i64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
         dict_type = HirDictType(key=i64, value=i64)
         values_view = HirUnresolvedType(name="dict.values")
-        values_view.key = i64
-        values_view.value = i64
+        values_view.dict_view_metadata.key = i64
+        values_view.dict_view_metadata.value = i64
         items_view = HirUnresolvedType(name="dict.items")
-        items_view.key = i64
-        items_view.value = i64
+        items_view.dict_view_metadata.key = i64
+        items_view.dict_view_metadata.value = i64
         dict_iterator = HirUnresolvedType(name="dict.iterator")
-        dict_iterator.key = i64
-        dict_iterator.value = i64
+        dict_iterator.iterator_metadata.key = i64
+        dict_iterator.iterator_metadata.value = i64
         values_iterator = HirUnresolvedType(name="dict.values.iterator")
-        values_iterator.key = i64
-        values_iterator.value = i64
+        values_iterator.iterator_metadata.key = i64
+        values_iterator.iterator_metadata.value = i64
         items_iterator = HirUnresolvedType(name="dict.items.iterator")
-        items_iterator.key = i64
-        items_iterator.value = i64
+        items_iterator.iterator_metadata.key = i64
+        items_iterator.iterator_metadata.value = i64
 
         self.assertTrue(lowerer._type_supports_zero_cost_fast_path(dict_type))
         self.assertTrue(lowerer._type_supports_zero_cost_fast_path(values_view))
@@ -844,7 +847,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
         iterator_type = HirUnresolvedType(name="set.iterator")
-        iterator_type.inner = callable_type
+        iterator_type.iterator_metadata.inner = callable_type
         iterable = HirNameRef(name="it")
         iterable.resolved_type = iterator_type
         target_decl = HirVarDecl(name="f", type_annotation=callable_type)
@@ -878,7 +881,7 @@ class MirEHModelTests(unittest.TestCase):
         callable_type = HirFuncType(params=[i64], return_type=i64)
         set_type = HirSetType(inner=callable_type)
         iterator_type = HirUnresolvedType(name="set.iterator")
-        iterator_type.inner = callable_type
+        iterator_type.iterator_metadata.inner = callable_type
         source = HirNameRef(name="values")
         source.resolved_type = set_type
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[source])
@@ -1048,11 +1051,11 @@ class MirEHModelTests(unittest.TestCase):
         iterable = HirNameRef(name="seq")
         iterable.resolved_type = HirUnresolvedType(name="Seq")
         stmt = HirFor(target="item", iterable=iterable, body=[])
-        stmt._sequence_len_func = self._external_varargs_helper(
+        stmt.loop_dispatch.sequence_len_function = self._external_varargs_helper(
             "Seq____len__",
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        stmt._sequence_getitem_func = self._external_varargs_helper(
+        stmt.loop_dispatch.sequence_getitem_function = self._external_varargs_helper(
             "Seq____getitem__",
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
@@ -1072,11 +1075,11 @@ class MirEHModelTests(unittest.TestCase):
         right = HirNameRef(name="seq")
         right.resolved_type = HirUnresolvedType(name="Seq")
         expr = HirBinOp(op="in", left=left, right=right)
-        expr._sequence_len_func = self._external_varargs_helper(
+        expr.membership_dispatch.sequence_len_function = self._external_varargs_helper(
             "Seq____len__",
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        expr._sequence_getitem_func = self._external_varargs_helper(
+        expr.membership_dispatch.sequence_getitem_function = self._external_varargs_helper(
             "Seq____getitem__",
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
@@ -1092,7 +1095,7 @@ class MirEHModelTests(unittest.TestCase):
         iterable = HirNameRef(name="seq")
         iterable.resolved_type = HirVrefType(inner=HirUnresolvedType(name="Seq"))
         stmt = HirFor(target="item", iterable=iterable, body=[])
-        stmt._sequence_len_func = HirFunction(
+        stmt.loop_dispatch.sequence_len_function = HirFunction(
             name="Seq____len__",
             params=[
                 HirParam(
@@ -1104,7 +1107,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
             body=[],
         )
-        stmt._sequence_getitem_func = HirFunction(
+        stmt.loop_dispatch.sequence_getitem_function = HirFunction(
             name="Seq____getitem__",
             params=[
                 HirParam(
@@ -1126,7 +1129,7 @@ class MirEHModelTests(unittest.TestCase):
         iterable = HirNameRef(name="items")
         iterable.resolved_type = HirUnresolvedType(name="Items")
         stmt = HirFor(target="item", iterable=iterable, body=[])
-        stmt._iterator_iter_func = HirFunction(
+        stmt.loop_dispatch.iterator_iter_function = HirFunction(
             name="Items____iter__",
             params=[
                 HirParam(
@@ -1138,7 +1141,7 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirUnresolvedType(name="ItemsIterator"),
             body=[],
         )
-        stmt._iterator_next_func = HirFunction(
+        stmt.loop_dispatch.iterator_next_function = HirFunction(
             name="ItemsIterator____next__",
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
@@ -1155,13 +1158,13 @@ class MirEHModelTests(unittest.TestCase):
         iterable = HirNameRef(name="items")
         iterable.resolved_type = HirUnresolvedType(name="Items")
         stmt = HirFor(target="item", iterable=iterable, body=[])
-        stmt._iterator_iter_func = HirFunction(
+        stmt.loop_dispatch.iterator_iter_function = HirFunction(
             name="Items____iter__",
             params=[],
             return_type=HirUnresolvedType(name="ItemsIterator"),
             body=[],
         )
-        stmt._iterator_next_func = HirFunction(
+        stmt.loop_dispatch.iterator_next_function = HirFunction(
             name="ItemsIterator____next__",
             params=[
                 HirParam(
@@ -1222,13 +1225,13 @@ class MirEHModelTests(unittest.TestCase):
         iterable = HirNameRef(name="items")
         iterable.resolved_type = HirVrefType(inner=HirUnresolvedType(name="Items"))
         stmt = HirFor(target="item", iterable=iterable, body=[])
-        stmt._iterator_iter_func = HirFunction(
+        stmt.loop_dispatch.iterator_iter_function = HirFunction(
             name="Items____iter__",
             params=[],
             return_type=HirVrefType(inner=HirUnresolvedType(name="ItemsIterator")),
             body=[],
         )
-        stmt._iterator_next_func = HirFunction(
+        stmt.loop_dispatch.iterator_next_function = HirFunction(
             name="ItemsIterator____next__",
             params=[
                 HirParam(
@@ -1638,15 +1641,15 @@ class MirEHModelTests(unittest.TestCase):
         iterable = HirNameRef(name="items")
         iterable.resolved_type = HirUnresolvedType(name="Items")
         stmt = HirFor(target="item", iterable=iterable, body=[])
-        stmt._iterator_iter_func = self._zero_cost_throwing_helper(
+        stmt.loop_dispatch.iterator_iter_function = self._zero_cost_throwing_helper(
             "Items____iter__", "ValueError"
         )
-        stmt._iterator_next_func = self._zero_cost_throwing_helper(
+        stmt.loop_dispatch.iterator_next_function = self._zero_cost_throwing_helper(
             "Items____next__", "StopIteration"
         )
 
         self.assertEqual(
-            lowerer._metadata_stmt_target_functions(stmt), [stmt._iterator_iter_func]
+            lowerer._metadata_stmt_target_functions(stmt), [stmt.loop_dispatch.iterator_iter_function]
         )
         self.assertTrue(
             lowerer._metadata_stmt_exception_effect_summary(
@@ -1959,13 +1962,15 @@ class MirEHModelTests(unittest.TestCase):
     def test_legacy_callable_storage_target_is_support_boundary_not_lowering_mode_policy(
         self,
     ):
-        class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
-            def _lowered_function_name(self, func):
-                return func.name
-
         func = HirFunction(name="legacy_callable")
-        lowerer = Lowerer()
-        lowerer._legacy_callable_storage_target_names = {"legacy_callable"}
+        lowerer = MirLowerer()
+        module_state = lowerer.capture_function_module_state()
+        lowerer.apply_function_module_state(
+            replace(
+                module_state,
+                legacy_callable_storage_target_names={"legacy_callable"},
+            )
+        )
 
         self.assertFalse(lowerer._function_supports_zero_cost_fast_path(func))
         self.assertFalse(hasattr(lowerer, "_function_exception_lowering_mode"))
@@ -3054,12 +3059,11 @@ class MirEHModelTests(unittest.TestCase):
             name="RunnerImpl_run", params=[actual_self, actual_callback]
         )
 
-        class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
-            def _canonical_type(self, typ):
-                return typ
-
-            def _function_supports_zero_cost_fast_path(self, func):
-                return True
+        class Lowerer(MirLowerer):
+            def _function_supports_zero_cost_fast_path(
+                self, func: HirFunction
+            ) -> bool:
+                return func is actual_method
 
         lowerer = Lowerer()
         lowerer._update_vref_callable_param_abi_metadata(
@@ -3067,7 +3071,10 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         self.assertEqual(
-            getattr(interface_method, "_vref_clean_callable_param_indices", set()), {1}
+            lowerer.capture_function_module_state().vref_clean_callable_param_indices[
+                id(interface_method)
+            ],
+            frozenset({1}),
         )
 
     def test_call_param_type_helper_uses_resolved_param_type(self):
@@ -3101,6 +3108,7 @@ class MirEHModelTests(unittest.TestCase):
                 self._var_map = {}
                 self._by_ref_capture_names = set()
                 self._cleanup_vars = []
+                self._capture_parameter_modes = FunctionCaptureParameterModes()
                 self._current_hir_func = HirFunction(
                     name="caller", params=[callback_param]
                 )

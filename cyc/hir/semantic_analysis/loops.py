@@ -6,8 +6,10 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
     HirDictType,
+    HirDictViewTypeMetadata,
     HirExpression,
     HirFor,
+    HirIteratorTypeMetadata,
     HirListType,
     HirNameRef,
     HirPrimitiveType,
@@ -29,14 +31,17 @@ class LoopInferenceMixin:
             original_iterable_arg = stmt.iterable.args[0]
             stmt.iterable.args[0] = self._coerce_cref_rvalue(stmt.iterable.args[0])
             if stmt.iterable.args[0] is not original_iterable_arg:
-                stmt._cref_protocol_receiver = original_iterable_arg
-            elif getattr(stmt.iterable, "_cref_protocol_receiver", None) is not None:
-                stmt._cref_protocol_receiver = stmt.iterable._cref_protocol_receiver
+                stmt.loop_dispatch.cref_receiver = original_iterable_arg
+            elif (
+                isinstance(stmt.iterable, HirCall)
+                and stmt.iterable.cref_protocol_receiver is not None
+            ):
+                stmt.loop_dispatch.cref_receiver = stmt.iterable.cref_protocol_receiver
         else:
             original_iterable = stmt.iterable
             stmt.iterable = self._coerce_cref_rvalue(stmt.iterable)
             if stmt.iterable is not original_iterable:
-                stmt._cref_protocol_receiver = original_iterable
+                stmt.loop_dispatch.cref_receiver = original_iterable
         iter_type = self._resolve_type(stmt.iterable.resolved_type)
         target_decls = self._loop_target_decls(stmt)
 
@@ -127,13 +132,13 @@ class LoopInferenceMixin:
         target_decls[0].resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         if sequence_methods:
             len_method, getitem = sequence_methods
-            stmt._sequence_len_func = len_method
-            stmt._sequence_getitem_func = getitem
+            stmt.loop_dispatch.sequence_len_function = len_method
+            stmt.loop_dispatch.sequence_getitem_function = getitem
             target_decls[1].resolved_type = self._sequence_item_type(getitem.return_type)
         elif iterator_methods:
             iter_method, next_method = iterator_methods
-            stmt._iterator_iter_func = iter_method
-            stmt._iterator_next_func = next_method
+            stmt.loop_dispatch.iterator_iter_function = iter_method
+            stmt.loop_dispatch.iterator_next_function = next_method
             target_decls[1].resolved_type = self._resolve_type(next_method.return_type) if next_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         else:
             target_decls[1].resolved_type = self._iterable_value_type(source_type)
@@ -156,7 +161,11 @@ class LoopInferenceMixin:
             target_decl.resolved_type = element_type
 
     def _infer_dict_view_for(self, stmt: HirFor, target_decls: list, view_type: HirType) -> None:
-        if getattr(view_type, "name", None) == "dict.items" and len(stmt.targets) == 2:
+        if (
+            isinstance(view_type, HirUnresolvedType)
+            and view_type.name == "dict.items"
+            and len(stmt.targets) == 2
+        ):
             self._infer_dict_items_targets(target_decls, view_type)
             return
         self._infer_value_targets_for(
@@ -168,7 +177,10 @@ class LoopInferenceMixin:
 
     def _infer_dict_view_iterator_for(self, stmt: HirFor, target_decls: list, iterator_type: HirType) -> None:
         if getattr(iterator_type, "name", None) == "dict.items.iterator" and len(stmt.targets) == 2:
-            self._infer_dict_items_targets(target_decls, iterator_type)
+            metadata = self._iterator_type_metadata(iterator_type)
+            if len(target_decls) >= 2:
+                target_decls[0].resolved_type = metadata.key
+                target_decls[1].resolved_type = metadata.value
             return
         self._infer_value_targets_for(
             stmt,
@@ -177,16 +189,21 @@ class LoopInferenceMixin:
             f"for over {iterator_type.name} expects one target or tuple-arity targets",
         )
 
-    def _infer_dict_items_targets(self, target_decls: list, typ: HirType) -> None:
+    def _infer_dict_items_targets(
+        self,
+        target_decls: list,
+        typ: HirUnresolvedType,
+    ) -> None:
         if len(target_decls) < 2:
             return
-        target_decls[0].resolved_type = getattr(typ, "key", None)
-        target_decls[1].resolved_type = getattr(typ, "value", None)
+        metadata = typ.dict_view_metadata
+        target_decls[0].resolved_type = metadata.key
+        target_decls[1].resolved_type = metadata.value
 
     def _infer_sequence_protocol_for(self, stmt: HirFor, target_decls: list, sequence_methods: tuple) -> None:
         len_method, getitem = sequence_methods
-        stmt._sequence_len_func = len_method
-        stmt._sequence_getitem_func = getitem
+        stmt.loop_dispatch.sequence_len_function = len_method
+        stmt.loop_dispatch.sequence_getitem_function = getitem
         self._infer_value_targets_for(
             stmt,
             target_decls,
@@ -196,8 +213,8 @@ class LoopInferenceMixin:
 
     def _infer_iterator_protocol_for(self, stmt: HirFor, target_decls: list, iterator_methods: tuple) -> None:
         iter_method, next_method = iterator_methods
-        stmt._iterator_iter_func = iter_method
-        stmt._iterator_next_func = next_method
+        stmt.loop_dispatch.iterator_iter_function = iter_method
+        stmt.loop_dispatch.iterator_next_function = next_method
         value_type = self._resolve_type(next_method.return_type) if next_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         self._infer_value_targets_for(
             stmt,
@@ -226,43 +243,58 @@ class LoopInferenceMixin:
 
     def _dict_view_type(self, dict_type: HirDictType, view_name: str) -> HirUnresolvedType:
         view_type = HirUnresolvedType(name=f"dict.{view_name}")
-        view_type.key = dict_type.key
-        view_type.value = dict_type.value
+        view_type.dict_view_metadata.key = dict_type.key
+        view_type.dict_view_metadata.value = dict_type.value
         return view_type
 
     def _list_iterator_type(self, list_type: HirListType) -> HirUnresolvedType:
         iterator_type = HirUnresolvedType(name="list.iterator")
-        iterator_type.inner = list_type.inner
+        iterator_type.iterator_metadata.inner = list_type.inner
         return iterator_type
 
     def _array_iterator_type(self, array_type: HirArrayType) -> HirUnresolvedType:
+        if isinstance(array_type.size, bool) or not isinstance(array_type.size, int):
+            raise self._type_error_cls("array iterator requires a concrete integer size")
         iterator_type = HirUnresolvedType(name="array.iterator")
-        iterator_type.inner = array_type.inner
-        iterator_type.size = array_type.size
+        iterator_type.iterator_metadata.inner = array_type.inner
+        iterator_type.iterator_metadata.array_size = array_type.size
         return iterator_type
 
     def _dict_iterator_type(self, dict_type: HirDictType) -> HirUnresolvedType:
         iterator_type = HirUnresolvedType(name="dict.iterator")
-        iterator_type.key = dict_type.key
-        iterator_type.value = dict_type.value
+        iterator_type.iterator_metadata.key = dict_type.key
+        iterator_type.iterator_metadata.value = dict_type.value
         return iterator_type
 
     def _set_iterator_type(self, set_type: HirSetType) -> HirUnresolvedType:
         iterator_type = HirUnresolvedType(name="set.iterator")
-        iterator_type.inner = set_type.inner
+        iterator_type.iterator_metadata.inner = set_type.inner
         return iterator_type
 
     def _dict_view_iterator_type(self, view_type: HirUnresolvedType) -> HirUnresolvedType:
         iterator_type = HirUnresolvedType(name=f"{view_type.name}.iterator")
-        iterator_type.key = view_type.key
-        iterator_type.value = view_type.value
+        view_metadata = self._dict_view_type_metadata(view_type)
+        iterator_type.iterator_metadata.key = view_metadata.key
+        iterator_type.iterator_metadata.value = view_metadata.value
         return iterator_type
 
     def _tuple_iterator_type(self, tuple_type: HirTupleType) -> HirUnresolvedType:
         iterator_type = HirUnresolvedType(name="tuple.iterator")
-        iterator_type.elements = list(tuple_type.elements)
-        iterator_type.value_type = self._tuple_iter_value_type(tuple_type)
+        iterator_type.iterator_metadata.elements = tuple(tuple_type.elements)
+        iterator_type.iterator_metadata.value_type = self._tuple_iter_value_type(
+            tuple_type
+        )
         return iterator_type
+
+    def _iterator_type_metadata(self, typ: HirType) -> HirIteratorTypeMetadata:
+        if not isinstance(typ, HirUnresolvedType):
+            raise self._type_error_cls(f"Expected an iterator type, got {typ}")
+        return typ.iterator_metadata
+
+    def _dict_view_type_metadata(self, typ: HirType) -> HirDictViewTypeMetadata:
+        if not isinstance(typ, HirUnresolvedType):
+            raise self._type_error_cls(f"Expected a dict view type, got {typ}")
+        return typ.dict_view_metadata
 
     def _is_dict_view_type(self, typ: HirType) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name in {'dict.values', 'dict.items'}
@@ -316,9 +348,12 @@ class LoopInferenceMixin:
         if self._is_dict_iterator_type(typ):
             return self._dict_iterator_value_type(typ)
         if self._is_dict_view_type(typ):
-            if typ.name == 'dict.values':
-                return typ.value
-            return HirTupleType(elements=[typ.key, typ.value])
+            metadata = self._dict_view_type_metadata(typ)
+            if metadata.key is None or metadata.value is None:
+                raise self._type_error_cls(f"{typ} is missing its key/value type")
+            if isinstance(typ, HirUnresolvedType) and typ.name == 'dict.values':
+                return metadata.value
+            return HirTupleType(elements=[metadata.key, metadata.value])
         if self._is_dict_view_iterator_type(typ):
             return self._dict_view_iterator_value_type(typ)
         if isinstance(typ, HirSetType):
@@ -328,32 +363,33 @@ class LoopInferenceMixin:
         raise self._type_error_cls(f"Unsupported iterable type {typ}")
 
     def _list_iterator_value_type(self, typ: HirType) -> HirType:
-        inner = getattr(typ, "inner", None)
+        inner = self._iterator_type_metadata(typ).inner
         if inner is None:
             raise self._type_error_cls("list.iterator is missing its element type")
         return inner
 
     def _array_iterator_value_type(self, typ: HirType) -> HirType:
-        inner = getattr(typ, "inner", None)
+        inner = self._iterator_type_metadata(typ).inner
         if inner is None:
             raise self._type_error_cls("array.iterator is missing its element type")
         return inner
 
     def _dict_iterator_value_type(self, typ: HirType) -> HirType:
-        key = getattr(typ, "key", None)
+        key = self._iterator_type_metadata(typ).key
         if key is None:
             raise self._type_error_cls("dict.iterator is missing its key type")
         return key
 
     def _set_iterator_value_type(self, typ: HirType) -> HirType:
-        inner = getattr(typ, "inner", None)
+        inner = self._iterator_type_metadata(typ).inner
         if inner is None:
             raise self._type_error_cls("set.iterator is missing its element type")
         return inner
 
     def _dict_view_iterator_value_type(self, typ: HirType) -> HirType:
-        key = getattr(typ, "key", None)
-        value = getattr(typ, "value", None)
+        metadata = self._iterator_type_metadata(typ)
+        key = metadata.key
+        value = metadata.value
         if key is None or value is None:
             raise self._type_error_cls(f"{typ.name} is missing its key/value type")
         if getattr(typ, "name", None) == "dict.values.iterator":
@@ -361,7 +397,7 @@ class LoopInferenceMixin:
         return HirTupleType(elements=[key, value])
 
     def _tuple_iterator_value_type(self, typ: HirType) -> HirType:
-        value_type = getattr(typ, "value_type", None)
+        value_type = self._iterator_type_metadata(typ).value_type
         if value_type is None:
             raise self._type_error_cls("tuple.iterator is missing its value type")
         return value_type

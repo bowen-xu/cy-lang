@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirArrayType,
-    HirAttr,
     HirCall,
     HirCrefType,
     HirDictType,
@@ -108,7 +107,7 @@ class BuiltinCallInferenceMixin:
             self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), self._resolve_type(len_method.return_type))
             expr.resolved_func = len_method
             if expr.args[0] is not original_arg:
-                expr._cref_protocol_receiver = original_arg
+                expr.cref_protocol_receiver = original_arg
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
             return
         raise self._type_error_cls(f"len is not supported for {arg_type}")
@@ -119,7 +118,7 @@ class BuiltinCallInferenceMixin:
         original_arg = expr.args[0]
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
         if expr.args[0] is not original_arg:
-            expr._cref_protocol_receiver = original_arg
+            expr.cref_protocol_receiver = original_arg
         arg_type = self._resolve_type(expr.args[0].resolved_type)
         if self._is_supported_for_iterable_type(arg_type):
             expr.resolved_type = HirUnresolvedType(name="enumerate")
@@ -145,7 +144,7 @@ class BuiltinCallInferenceMixin:
             iter_method, _ = iterator_methods
             expr.resolved_func = iter_method
             if expr.args[0] is not original_arg:
-                expr._cref_protocol_receiver = original_arg
+                expr.cref_protocol_receiver = original_arg
             expr.resolved_type = self._resolve_type(iter_method.return_type) if iter_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
             return
         if isinstance(arg_type, HirListType):

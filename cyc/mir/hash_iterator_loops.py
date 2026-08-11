@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from cyc.hir.nodes import HirDictType, HirFor, HirPrimitiveType, HirSetType, HirType, PrimitiveKind
+from cyc.hir.nodes import (
+    HirDictType,
+    HirFor,
+    HirPrimitiveType,
+    HirSetType,
+    HirType,
+    PrimitiveKind,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -233,7 +240,10 @@ class HashIteratorLoopLoweringMixin:
             value_type = self._dict_iterator_value_type(iterator_type)
             return _HashIteratorSpec(
                 prefix="dict",
-                collection_type=HirDictType(key=value_type, value=getattr(iterator_type, "value", None)),
+                collection_type=HirDictType(
+                    key=value_type,
+                    value=self._iterator_type_metadata(iterator_type).value,
+                ),
                 value_type=value_type,
                 len_opcode=Opcode.DICT_LEN,
                 addr_opcode=Opcode.DICT_KEY_ADDR,

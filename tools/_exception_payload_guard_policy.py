@@ -33,7 +33,7 @@ REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS: dict[str, tuple[str, ...]
         "param.name == name",
         "if getattr(call, \"kw_unpack_args\", None):",
         "return None",
-        "getattr(node, \"_unpack_temps\", [])",
+        "node.unpack_temporaries",
         "getattr(unpack_temp, \"initializer\", None)",
         "ref_alias_names, container_alias_names = self._payload_ref_escape_alias_info",
         "HirRefExpr, HirCrefExpr",

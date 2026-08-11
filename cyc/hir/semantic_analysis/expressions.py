@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.features.exceptions import is_exception_record_type
 from cyc.hir.nodes import (
@@ -17,8 +19,8 @@ from cyc.hir.nodes import (
     HirDictLiteral,
     HirDictType,
     HirExpression,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirGenericClassConsExpr,
     HirGenericClassTypeObjectExpr,
     HirHasattr,
@@ -117,17 +119,14 @@ class ExpressionInferenceMixin:
             expr.left = self._coerce_cref_rvalue(expr.left)
             expr.right = self._coerce_cref_rvalue(expr.right)
             if expr.op in ('in', 'notin', 'not in') and expr.right is not original_right:
-                expr._cref_membership_receiver = original_right
+                expr.membership_dispatch.cref_receiver = original_right
             expr.resolved_type = self._binop_type(expr)
         elif isinstance(expr, HirUnaryOp):
             self._infer_expr(expr.operand)
             expr.resolved_type = self._unary_type(expr)
         elif isinstance(expr, HirCall):
             self._infer_call_expr(expr)
-        elif isinstance(expr, HirStarArg):
-            self._infer_expr(expr.value)
-            expr.resolved_type = expr.value.resolved_type
-        elif isinstance(expr, HirKwStarArg):
+        elif isinstance(expr, (HirStarArg, HirKwStarArg)):
             self._infer_expr(expr.value)
             expr.resolved_type = expr.value.resolved_type
         elif isinstance(expr, HirGenericClassConsExpr):
@@ -250,9 +249,7 @@ class ExpressionInferenceMixin:
                     expr.left = self._coerce_storage_value(expr.left, container.key)
                     lt = expr.left.resolved_type
                     self._check_assignable(container.key, lt)
-                elif isinstance(container, HirArrayType):
-                    self._check_assignable(container.inner, lt)
-                elif isinstance(container, HirListType):
+                elif isinstance(container, (HirArrayType, HirListType)):
                     self._check_assignable(container.inner, lt)
                 elif isinstance(container, HirSetType):
                     self._check_hashable_runtime_type(container.inner, "set element")
@@ -262,13 +259,21 @@ class ExpressionInferenceMixin:
                 elif isinstance(container, HirTupleType):
                     self._check_tuple_membership_comparable(lt, container)
                 elif self._is_dict_view_type(container):
+                    if not isinstance(container, HirUnresolvedType):
+                        raise self._type_error_cls(
+                            f"Expected a dict view type, got {container}"
+                        )
+                    metadata = container.dict_view_metadata
+                    if metadata.key is None or metadata.value is None:
+                        raise self._type_error_cls(
+                            f"{container} is missing its key/value type"
+                        )
                     if container.name == "dict.values":
-                        self._check_assignable(getattr(container, "value", HirUnresolvedType(name="?")), lt)
+                        self._check_assignable(metadata.value, lt)
                     else:
-                        item_type = HirTupleType(elements=[
-                            getattr(container, "key", HirUnresolvedType(name="?")),
-                            getattr(container, "value", HirUnresolvedType(name="?")),
-                        ])
+                        item_type = HirTupleType(
+                            elements=[metadata.key, metadata.value]
+                        )
                         self._check_assignable(item_type, lt)
                 else:
                     sequence_methods = self._sequence_protocol_methods(container)
@@ -277,8 +282,8 @@ class ExpressionInferenceMixin:
                     len_method, getitem = sequence_methods
                     item_type = self._sequence_item_type(getitem.return_type)
                     self._check_assignable(item_type, lt)
-                    expr._sequence_len_func = len_method
-                    expr._sequence_getitem_func = getitem
+                    expr.membership_dispatch.sequence_len_function = len_method
+                    expr.membership_dispatch.sequence_getitem_function = getitem
             elif isinstance(self._resolve_type(lt), HirTupleType) or isinstance(self._resolve_type(rt), HirTupleType):
                 self._check_tuple_comparable(self._resolve_type(lt), self._resolve_type(rt))
             elif (
@@ -397,7 +402,7 @@ class ExpressionInferenceMixin:
             target = target.redefined_target
         return None
 
-    _INTEGER_PRIMITIVE_WIDTHS = {
+    _INTEGER_PRIMITIVE_WIDTHS: ClassVar[dict[PrimitiveKind, int]] = {
         PrimitiveKind.INT8: 8,
         PrimitiveKind.INT16: 16,
         PrimitiveKind.INT32: 32,
@@ -407,13 +412,13 @@ class ExpressionInferenceMixin:
         PrimitiveKind.UINT32: 32,
         PrimitiveKind.UINT64: 64,
     }
-    _SIGNED_INTEGER_BY_WIDTH = {
+    _SIGNED_INTEGER_BY_WIDTH: ClassVar[dict[int, PrimitiveKind]] = {
         8: PrimitiveKind.INT8,
         16: PrimitiveKind.INT16,
         32: PrimitiveKind.INT32,
         64: PrimitiveKind.INT64,
     }
-    _UNSIGNED_INTEGER_BY_WIDTH = {
+    _UNSIGNED_INTEGER_BY_WIDTH: ClassVar[dict[int, PrimitiveKind]] = {
         8: PrimitiveKind.UINT8,
         16: PrimitiveKind.UINT16,
         32: PrimitiveKind.UINT32,

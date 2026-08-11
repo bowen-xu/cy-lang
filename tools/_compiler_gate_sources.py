@@ -28,7 +28,7 @@ def read_gate_source(root: Path, relative_path: str) -> str:
 
     source_path = root / relative_path
     fragment_patterns = {
-        "cyc/mir/functions.py": "_function_lowering_*.py",
+        "cyc/mir/functions.py": "function_*.py",
         "cyc/mir/exceptions.py": "_exception_lowering_*.py",
         "cyc/mir/expression_constructors.py": "_constructor_expression_lowering_*.py",
         "cyc/codegen/calls.py": "call_codegen_*.py",
@@ -42,7 +42,7 @@ def read_gate_source(root: Path, relative_path: str) -> str:
         "cyc/mir/expressions.py": "_expression_lowering_*.py",
         "cyc/codegen/types.py": "llvm_type_*.py",
         "cyc/mir/cleanup.py": "cleanup_*.py",
-        "cyc/codegen/vref_wrappers.py": "_vref_wrapper_codegen_*.py",
+        "cyc/codegen/vref_wrappers.py": "vref_wrapper_codegen_*.py",
         "cyc/mir/call_attr.py": "attribute_call_*.py",
         "cyc/codegen/memory.py": "memory_*.py",
     }
@@ -53,6 +53,13 @@ def read_gate_source(root: Path, relative_path: str) -> str:
             source_path.parent / filename
             for filename in _CALL_EXPRESSION_IMPLEMENTATION_FILES
         )
+    if relative_path == "cyc/mir/functions.py":
+        fragments = tuple(
+            path
+            for path in fragments
+            if path.name
+            not in {"function_contract.py", "function_host.py", "function_params.py"}
+        )
     if relative_path == "cyc/codegen/types.py":
         fragments = tuple(
             path for path in fragments if path.name != "llvm_type_contracts.py"
@@ -62,6 +69,13 @@ def read_gate_source(root: Path, relative_path: str) -> str:
             path
             for path in fragments
             if path.name not in {"call_codegen_contracts.py", "call_codegen_host.py"}
+        )
+    if relative_path == "cyc/codegen/vref_wrappers.py":
+        fragments = tuple(
+            path
+            for path in fragments
+            if path.name
+            not in {"vref_wrapper_codegen_contracts.py", "vref_wrapper_codegen_host.py"}
         )
     if relative_path == "cyc/mir/cleanup.py":
         fragments = tuple(

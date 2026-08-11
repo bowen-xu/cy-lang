@@ -5,14 +5,19 @@ semantics; MIR records a CFG, virtual registers/slots, opcodes, and metadata
 that LLVM codegen can emit without re-running overload or type resolution.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any, Literal
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
+from cyc.hir.nodes import HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
+from cyc.mir.exception_lowering_mode import ExceptionLoweringMode
+from cyc.mir.module_abi import MirCallableAbiMetadata
 
 CleanupOwnershipKind = Literal["list", "dict", "set", "array", "variant"]
 
@@ -370,12 +375,16 @@ class MirInstr:
     rhs: MirOperand | None = None
 
 
+class MirTerminator:
+    """所有非普通指令终结符共享的 MIR 领域基类。"""
+
+
 @dataclass
 class MirBasicBlock:
     """A basic block: linear sequence of instructions ending with a terminator."""
     label: str
     instructions: list[MirInstr] = field(default_factory=list)
-    terminator: MirInstr | None = None  # BR, BR_COND, RET, RET_VOID
+    terminator: MirInstr | MirTerminator | None = None
     predecessors: list[str] = field(default_factory=list)
     zero_cost_finally_exception_consumed: bool = False
     cleanup_emitted_start: int | None = None
@@ -390,18 +399,18 @@ class MirFunction:
     is_entrypoint: bool = False
     is_constructor: bool = False
     params: list[MirVar] = field(default_factory=list)
-    return_type: Any = None
+    return_type: HirType | None = None
     return_callable_abi: str | None = None
-    return_callable_storage_abi: Any = None
+    return_callable_storage_abi: CallableStorageAbi | None = None
     return_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
     return_tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None
     return_ref_inner_callable_abi: str | None = None
-    return_ref_inner_callable_storage_abi: Any = None
+    return_ref_inner_callable_storage_abi: CallableStorageAbi | None = None
     return_ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
     return_ref_inner_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
     return_ref_inner_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None
     return_ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
-    exception_lowering_mode: Any = None
+    exception_lowering_mode: ExceptionLoweringMode | None = None
     explicit_exception_abi_reason: ExceptionAbiFallbackReason | None = None
     personality: str | None = None
     eh_regions: list[Any] = field(default_factory=list)
@@ -467,9 +476,9 @@ class MirTypeObjectConstructorEntry:
     constructor_name: str | None = None
     class_name: str | None = None
     helper_name: str | None = None
-    arg_types: tuple[Any, ...] = ()
+    arg_types: tuple[HirType | None, ...] = ()
     arg_callable_abis: tuple[str | None, ...] = ()
-    arg_callable_storage_abis: tuple[Any, ...] = ()
+    arg_callable_storage_abis: tuple[CallableStorageAbi | None, ...] = ()
 
 
 @dataclass
@@ -484,6 +493,9 @@ class MirTypeObjectConstructorTable:
 class MirModule:
     """Top-level MIR module."""
     name: str
+    callable_abi_metadata: MirCallableAbiMetadata = field(
+        default_factory=MirCallableAbiMetadata
+    )
     functions: list[MirFunction] = field(default_factory=list)
     global_vars: list[MirGlobalVar] = field(default_factory=list)
     type_object_static_witness_tables: list[MirTypeObjectStaticWitnessTable] = field(default_factory=list)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol, TypedDict, cast
+from typing import TypedDict, cast
 
 from cyc.hir.nodes import HirType, HirUnresolvedType
 from cyc.mir.callable_storage_abi import (
@@ -112,19 +112,6 @@ class _ProjectedContainerCallableFields(TypedDict, total=False):
     value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
     value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
     value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-
-
-class _IteratorInnerTypeLike(Protocol):
-    """声明 list/set iterator producer 提供的元素类型。"""
-
-    inner: HirType
-
-
-class _IteratorKeyValueTypeLike(Protocol):
-    """声明 dict iterator/view producer 提供的 key/value 类型。"""
-
-    key: HirType
-    value: HirType
 
 
 @dataclass(frozen=True, slots=True)
@@ -332,13 +319,22 @@ def iterator_type_layout(hir_type: HirType) -> ContainerCleanupIteratorType:
     if not isinstance(hir_type, HirUnresolvedType):
         raise TypeError(f"Unsupported iterator cleanup type: {hir_type}")
     if hir_type.name.startswith(("list.", "set.", "array.")):
-        inner = cast(_IteratorInnerTypeLike, cast(object, hir_type)).inner
+        inner = hir_type.iterator_metadata.inner
+        if inner is None:
+            raise TypeError(f"{hir_type} is missing its iterator element type")
         return ContainerCleanupIteratorType(name=hir_type.name, inner=inner)
     if hir_type.name.startswith("dict."):
-        source = cast(_IteratorKeyValueTypeLike, cast(object, hir_type))
+        if ".iterator" in hir_type.name:
+            key = hir_type.iterator_metadata.key
+            value = hir_type.iterator_metadata.value
+        else:
+            key = hir_type.dict_view_metadata.key
+            value = hir_type.dict_view_metadata.value
+        if key is None or value is None:
+            raise TypeError(f"{hir_type} is missing its key/value type")
         return ContainerCleanupIteratorType(
             name=hir_type.name,
-            key=source.key,
-            value=source.value,
+            key=key,
+            value=value,
         )
     return ContainerCleanupIteratorType(name=hir_type.name)

@@ -1,0 +1,452 @@
+"""函数声明 lowering。"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+__all__: list[str] = ["FunctionDeclarationLoweringMixin"]
+
+from cyc.grounding.grounding_space import grounding_for_module
+from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.nodes import (
+    HirCall,
+    HirClass,
+    HirFunction,
+    HirNewExpr,
+    HirPrimitiveType,
+    PrimitiveKind,
+)
+from cyc.hir.symbol_identity import FunctionCapability
+from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
+from cyc.mir.eh import (
+    DEFAULT_EH_PERSONALITY,
+    MirCatchClause,
+    MirEHRegion,
+    MirLandingPad,
+    MirRethrowTerminator,
+    build_catch_landing_sequence,
+)
+from cyc.mir.exception_abi import ExceptionLoweringMode
+from cyc.mir.function_contract import (
+    MODULE_INIT_FUNCTION_NAME,
+    FunctionCaptureParameterModes,
+)
+from cyc.mir.function_host import FunctionLoweringHost
+from cyc.mir.ir import (
+    MirBasicBlock,
+    MirFunction,
+    MirInstr,
+    MirModule,
+    MirOperand,
+    MirVar,
+    Opcode,
+)
+
+
+def _active_function(host: FunctionLoweringHost) -> MirFunction:
+    current = host._current_func
+    if current is None:
+        raise RuntimeError("function lowering requires an active MIR function")
+    return current
+
+
+def _active_block(host: FunctionLoweringHost) -> MirBasicBlock:
+    current = host._current_block
+    if current is None:
+        raise RuntimeError("function lowering requires an active MIR block")
+    return current
+
+
+class FunctionDeclarationLoweringMixin:
+    """封装 declaration_lowering 相关的 MIR lowering 行为。"""
+
+    def _direct_called_functions(
+        self: FunctionLoweringHost, func: HirFunction
+    ) -> list[HirFunction]:
+        called: list[HirFunction] = []
+        called_ids: set[int] = set()
+        for stmt in self._walk_statements(func.body):
+            for expr in self._stmt_expressions(stmt):
+                for node in self._walk_expressions(expr):
+                    if isinstance(node, HirNewExpr):
+                        for ctor in (
+                            (node).resolved_ctor,
+                            node.resolved_element_constructor,
+                        ):
+                            if (
+                                isinstance(ctor, HirFunction)
+                                and id(ctor) not in called_ids
+                            ):
+                                called_ids.add(id(ctor))
+                                called.append(ctor)
+                    if not isinstance(node, HirCall):
+                        continue
+                    for resolved in self._call_target_functions(node):
+                        if id(resolved) not in called_ids:
+                            called_ids.add(id(resolved))
+                            called.append(resolved)
+        return called
+
+    def _is_varargs_template(self: FunctionLoweringHost, func: HirFunction) -> bool:
+        """判断函数是否应仅通过定长参数实例完成 lowering。"""
+        if func.specialization.is_instance(FunctionSpecializationKind.VARARGS):
+            return False
+        if func.specialization.is_template(FunctionSpecializationKind.VARARGS):
+            return True
+        return any(param.is_args for param in func.params)
+
+    def _is_kwargs_template(self: FunctionLoweringHost, func: HirFunction) -> bool:
+        """判断函数是否应仅通过固定关键字实例完成 lowering。"""
+        if func.specialization.is_instance(FunctionSpecializationKind.KWARGS):
+            return False
+        if func.specialization.is_template(FunctionSpecializationKind.KWARGS):
+            return True
+        return any(param.is_kwargs for param in func.params)
+
+    def _is_generic_function_template(
+        self: FunctionLoweringHost, func: HirFunction
+    ) -> bool:
+        """判断泛型函数是否仍是只由单态实例 lowering 的模板。"""
+        return bool(func.generic_params) and not func.specialization.is_instance(
+            FunctionSpecializationKind.GENERIC
+        )
+
+    def _is_union_param_template(self: FunctionLoweringHost, func: HirFunction) -> bool:
+        """判断 union 参数函数是否仍需通过具体实例 lowering。"""
+        return func.specialization.is_template(
+            FunctionSpecializationKind.UNION_PARAMETER
+        ) and not func.specialization.is_instance(
+            FunctionSpecializationKind.UNION_PARAMETER
+        )
+
+    def _is_duck_param_template(self: FunctionLoweringHost, func: HirFunction) -> bool:
+        """判断鸭子类型参数函数是否仍需通过具体实例 lowering。"""
+        return func.specialization.is_template(
+            FunctionSpecializationKind.DUCK_PARAMETER
+        ) and not func.specialization.is_instance(
+            FunctionSpecializationKind.DUCK_PARAMETER
+        )
+
+    def _is_class_constraint_param_template(
+        self: FunctionLoweringHost, func: HirFunction
+    ) -> bool:
+        """判断 class 约束参数函数是否仍需通过具体实例 lowering。"""
+        return func.specialization.is_template(
+            FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
+        ) and not func.specialization.is_instance(
+            FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
+        )
+
+    def _is_signature_only_interface(
+        self: FunctionLoweringHost, func: HirFunction
+    ) -> bool:
+        """@interface + ... declarations describe ABI but define no function body."""
+        return bool((func).is_interface_abi and (func).is_ellipsis_body)
+
+    def _is_generic_class_template(self: FunctionLoweringHost, cls: HirClass) -> bool:
+        return bool(cls.generic_params) and not cls.is_generic_class_instance
+
+    def _is_class_member_alias(self: FunctionLoweringHost, func: HirFunction) -> bool:
+        if func.provenance.class_member_order is not None:
+            return True
+        for cls in self._classes.values():
+            for member in cls.members:
+                if isinstance(member, HirFunction) and member is func:
+                    return True
+        return False
+
+    def _lower_class(
+        self: FunctionLoweringHost,
+        cls: HirClass,
+        mir: MirModule,
+    ) -> None:
+        """Lower class methods as functions with mangled names."""
+        for member in cls.members:
+            if isinstance(member, HirFunction):
+                lower_for_vref = (
+                    self._lowered_function_name(member)
+                    in (self).function_runtime_vref_reachable_method_names
+                )
+                if self._is_generic_function_template(member) and not lower_for_vref:
+                    continue
+                if self._is_kwargs_template(member) and not lower_for_vref:
+                    continue
+                if self._is_union_param_template(member) and not lower_for_vref:
+                    continue
+                if (
+                    self._is_class_constraint_param_template(member)
+                    and not lower_for_vref
+                ):
+                    continue
+                if self._is_duck_param_template(member) and not lower_for_vref:
+                    continue
+                if self._is_signature_only_interface(member):
+                    continue
+                mir_func = self._lower_method(member, cls)
+                mir.functions.append(mir_func)
+
+    def _lower_method(
+        self: FunctionLoweringHost, func: HirFunction, cls: HirClass
+    ) -> MirFunction:
+        """Lower a method. First param (self) is a struct pointer with no alloca."""
+        saved_state = self.capture_function_execution_state()
+        return_type = self._function_effective_return_type(func)
+        mf = MirFunction(
+            name=self._function_abi_symbol_name(
+                func,
+                fallback_owner_name=cls.name,
+            ),
+            source_name=func.symbol_identity.source_name,
+            owner_type_name=cls.name,
+            is_constructor=func.symbol_identity.source_name == "__init__",
+            return_type=return_type,
+        )
+        self._configure_function_return_callable_abi(mf, func, return_type)
+        mf.is_method = True
+        mf.binds_receiver = self._method_binds_receiver(func)
+        self._configure_function_exception_abi_metadata(mf, func, is_method=True)
+        self._configure_exception_lowering(mf)
+        entry = mf.new_block("entry")
+        mf.entry_block = entry
+        self.apply_function_execution_state(
+            replace(
+                saved_state,
+                current_function=mf,
+                current_block=entry,
+                variables={},
+                cleanup_entries=[],
+                by_ref_capture_names=set(),
+                capture_parameter_modes=FunctionCaptureParameterModes(),
+                current_origin_module=func.provenance.origin_module_name,
+                current_hir_function=func,
+                match_narrowing_stack=[],
+                zero_cost_regions=[],
+            )
+        )
+
+        if mf.binds_receiver:
+            self._append_method_self_param(func, cls.name)
+            user_params = func.params[1:]
+        else:
+            user_params = func.params
+        pending_params = self._append_user_param_vars(user_params)
+        self._setup_function_exception_state(mf)
+        self._materialize_param_slots(pending_params)
+        self._preallocate_implicit_destructure_locals(func)
+
+        field_init_tracking = (
+            mf.binds_receiver and (func.source_name or func.name) == "__init__"
+        )
+        if field_init_tracking:
+            self._constructor_initialized_fields_stack.append(set())
+            self._push_constructor_cleanup_context(cls.name)
+        try:
+            if (func).is_ellipsis_body:
+                _active_block(self).terminator = MirInstr(opcode=Opcode.TRAP)
+            else:
+                for stmt in func.body:
+                    if _active_block(self).terminator is not None:
+                        break
+                    self._lower_stmt(stmt)
+        finally:
+            if field_init_tracking:
+                _ = self._constructor_cleanup_context_stack.pop()
+                _ = self._constructor_initialized_fields_stack.pop()
+
+        if _active_block(self).terminator is None:
+            self._emit_function_exit_cleanups()
+
+        self._terminate_open_function_block()
+        self._configure_exception_lowering(mf)
+
+        self.apply_function_execution_state(saved_state)
+        return mf
+
+    def _push_constructor_cleanup_context(
+        self: FunctionLoweringHost, class_name: str
+    ) -> None:
+        self_var = self._var_map.get("self")
+        field_flags: dict[str, MirVar] = {}
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        current_func = _active_function(self)
+        current_block = _active_block(self)
+        for field_name in self._class_fields.get(class_name, {}):
+            flag = current_func.new_var(f"{field_name}_initialized")
+            flag.type = bool_type
+            field_flags[field_name] = flag
+            current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=flag))
+            current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="const", value=False, type=bool_type),
+                    rhs=MirOperand(kind="var", value=flag),
+                )
+            )
+        context = ConstructorCleanupContext(
+            class_name=class_name,
+            self_var=self_var,
+            field_flags=field_flags,
+            initialized_fields=set(),
+        )
+        self._constructor_cleanup_context_stack.append(context)
+
+    def _lower_function(self: FunctionLoweringHost, func: HirFunction) -> MirFunction:
+        saved_state = self.capture_function_execution_state()
+        function_grounding = saved_state.grounding
+        if func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
+            function_grounding = grounding_for_module(
+                func.name,
+                visible_builtin_module=func.symbol_identity.grounding_module,
+            )
+        return_type = self._function_effective_return_type(func)
+        mf = MirFunction(
+            # 定义与调用必须消费同一个显式 ABI 身份。imported overload
+            # 可能保留本地 HIR 名称，同时通过 symbol identity 指定最终符号；
+            # 若这里退回 func.name，调用点和定义点会生成不同的 LLVM 符号。
+            name=self._lowered_function_name(func),
+            source_name=func.symbol_identity.source_name,
+            is_entrypoint=func.symbol_identity.has(FunctionCapability.ENTRYPOINT),
+            return_type=return_type,
+        )
+        self._configure_function_return_callable_abi(mf, func, return_type)
+        self._configure_function_exception_abi_metadata(mf, func, is_method=False)
+        self._configure_exception_lowering(mf)
+        entry = mf.new_block("entry")
+        mf.entry_block = entry
+        self.apply_function_execution_state(
+            replace(
+                saved_state,
+                current_function=mf,
+                current_block=entry,
+                variables={},
+                cleanup_entries=[],
+                by_ref_capture_names=set(),
+                capture_parameter_modes=FunctionCaptureParameterModes(),
+                current_origin_module=func.provenance.origin_module_name,
+                current_hir_function=func,
+                match_narrowing_stack=[],
+                zero_cost_regions=[],
+                grounding=function_grounding,
+            )
+        )
+        self._append_capture_params(func)
+
+        pending_params = self._append_user_param_vars(func.params)
+        self._setup_function_exception_state(mf)
+        self._materialize_param_slots(pending_params)
+        self._preallocate_implicit_destructure_locals(func)
+
+        top_level_eh = (
+            self._build_zero_cost_main_uncaught_region()
+            if (
+                func.symbol_identity.has(FunctionCapability.ENTRYPOINT)
+                and self._mir_function_uses_zero_cost_exception_abi(mf)
+            )
+            else None
+        )
+        if (func).is_ellipsis_body:
+            _active_block(self).terminator = MirInstr(opcode=Opcode.TRAP)
+        elif top_level_eh is not None:
+            with self._zero_cost_eh_region(top_level_eh):
+                self._emit_module_lifecycle_call(MODULE_INIT_FUNCTION_NAME)
+                for stmt in func.body:
+                    if _active_block(self).terminator is not None:
+                        break
+                    self._lower_stmt(stmt)
+        else:
+            if func.symbol_identity.has(FunctionCapability.ENTRYPOINT):
+                self._emit_module_lifecycle_call(MODULE_INIT_FUNCTION_NAME)
+            for stmt in func.body:
+                if _active_block(self).terminator is not None:
+                    break
+                self._lower_stmt(stmt)
+
+        if _active_block(self).terminator is None:
+            self._emit_function_exit_cleanups()
+
+        self._terminate_open_function_block()
+        self._configure_exception_lowering(mf)
+        self.apply_function_execution_state(saved_state)
+        return mf
+
+    def _build_zero_cost_main_uncaught_region(
+        self: FunctionLoweringHost,
+    ) -> MirEHRegion | None:
+        current_func = self._current_func
+        if current_func is None:
+            return None
+        landing_block = current_func.new_block("main_uncaught_landing")
+        trap_block = current_func.new_block("main_uncaught_trap")
+        landing_pad = MirLandingPad(
+            label=landing_block.label,
+            cleanup=False,
+            catches=[
+                MirCatchClause(
+                    type_name=None, type_id=None, target_label=trap_block.label
+                )
+            ],
+        )
+        sequence = build_catch_landing_sequence(
+            current_func,
+            landing_block,
+            landing_pad=landing_pad,
+            catches=(
+                MirCatchClause(
+                    type_name=None, type_id=None, target_label=trap_block.label
+                ),
+            ),
+            unmatched_label=trap_block.label,
+            name_prefix="main_uncaught",
+        )
+        previous_state = self.capture_function_execution_state()
+        self.apply_function_execution_state(
+            replace(previous_state, current_block=trap_block)
+        )
+        self._emit_exception_payload_dynamic_value_cleanup(
+            sequence.payload, sequence.type_id
+        )
+        trap_block.terminator = MirRethrowTerminator(
+            caught_exception=sequence.caught_exception,
+            unwind_label=None,
+        )
+        self.apply_function_execution_state(previous_state)
+        return MirEHRegion(
+            name="main_uncaught",
+            landing_pad=landing_pad,
+        )
+
+    def _setup_function_exception_state(
+        self: FunctionLoweringHost, mf: MirFunction
+    ) -> None:
+        if self._mir_function_uses_zero_cost_exception_abi(mf):
+            return
+        if (mf).exception_lowering_mode == ExceptionLoweringMode.LEGACY_STATE:
+            message = "".join(
+                (
+                    f"{mf.name}: legacy exception state shim has been removed; ",
+                    "ordinary functions must use zero-cost exception lowering",
+                )
+            )
+            raise TypeError(message)
+
+        raise TypeError(
+            f"unsupported exception lowering mode: {mf.exception_lowering_mode!r}"
+        )
+
+    def _configure_exception_lowering(
+        self: FunctionLoweringHost, mf: MirFunction
+    ) -> None:
+        if self._mir_function_uses_zero_cost_exception_abi(mf) and (mf).landing_blocks:
+            mf.personality = DEFAULT_EH_PERSONALITY
+
+    def _configure_function_exception_abi_metadata(
+        self: FunctionLoweringHost,
+        mf: MirFunction,
+        func: HirFunction,
+        *,
+        is_method: bool,
+    ) -> None:
+        _ = is_method
+        mf.exception_lowering_mode = ExceptionLoweringMode.ZERO_COST
+        self._annotate_exception_abi_fallback_reason(mf, func)
+        self._reject_unsupported_exception_abi_fallback(mf, func)

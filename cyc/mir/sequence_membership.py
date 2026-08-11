@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirBinOp, HirPrimitiveType, PrimitiveKind
+from cyc.hir.nodes import HirBinOp, HirFunction, HirPrimitiveType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -10,9 +10,12 @@ class SequenceMembershipLoweringMixin:
     """Lower ``value in obj`` for ``__len__``/``__getitem__`` sequence objects."""
 
     def _lower_sequence_protocol_membership(self, expr: HirBinOp) -> MirVar:
-        len_method = getattr(expr, "_sequence_len_func", None)
-        getitem_method = getattr(expr, "_sequence_getitem_func", None)
-        if len_method is None or getitem_method is None:
+        len_method = expr.membership_dispatch.sequence_len_function
+        getitem_method = expr.membership_dispatch.sequence_getitem_function
+        if not isinstance(len_method, HirFunction) or not isinstance(
+            getitem_method,
+            HirFunction,
+        ):
             raise TypeError("sequence protocol membership is missing resolved methods")
 
         mf = self._current_func
@@ -29,7 +32,7 @@ class SequenceMembershipLoweringMixin:
             rhs=MirOperand(kind="var", value=result_slot),
         ))
 
-        receiver_expr = getattr(expr, "_cref_membership_receiver", expr.right)
+        receiver_expr = expr.membership_dispatch.cref_receiver or expr.right
         obj_var, _ = self._lower_expr(receiver_expr)
         needle_var, _ = self._lower_expr(expr.left)
         len_var = self._emit_sequence_protocol_len(obj_var, len_method)

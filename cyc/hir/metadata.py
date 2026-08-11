@@ -11,6 +11,8 @@ from cyc.hir.type_nodes import HirNode, HirType, HirVariantType
 
 __all__: list[str] = [
     "HirImportMetadata",
+    "HirLoopDispatchMetadata",
+    "HirMembershipDispatchMetadata",
     "HirModuleMetadata",
     "HirProvenance",
     "HirResolvedCallMetadata",
@@ -78,6 +80,32 @@ class HirResolvedCallMetadata[CallT: HirNode]:
     """表达式在语义阶段解析出的替代调用。"""
 
     fallback: CallT | None = None
+
+
+@dataclass(slots=True)
+class HirLoopDispatchMetadata[
+    FunctionT: HirNode,
+    ExpressionT: HirNode,
+]:
+    """for 循环在语义阶段解析出的协议 dispatch 结果。"""
+
+    sequence_len_function: FunctionT | None = None
+    sequence_getitem_function: FunctionT | None = None
+    iterator_iter_function: FunctionT | None = None
+    iterator_next_function: FunctionT | None = None
+    cref_receiver: ExpressionT | None = None
+
+
+@dataclass(slots=True)
+class HirMembershipDispatchMetadata[
+    FunctionT: HirNode,
+    ExpressionT: HirNode,
+]:
+    """成员运算在语义阶段解析出的序列协议 dispatch 结果。"""
+
+    sequence_len_function: FunctionT | None = None
+    sequence_getitem_function: FunctionT | None = None
+    cref_receiver: ExpressionT | None = None
 
 
 @dataclass(frozen=True, slots=True)
