@@ -13,13 +13,13 @@ from cyc.hir.nodes import (
     HirType,
     HirVarDecl,
 )
-from cyc.mir._assignment_lowering_contract import AssignmentLoweringContext
+from cyc.mir.assignment_lowering_contract import AssignmentLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["AssignmentDestructureAndReferenceLoweringMixin"]
+__all__: list[str] = ["AssignmentDestructureAndReferenceMixin"]
 
 
-class AssignmentDestructureAndReferenceLoweringMixin(AssignmentLoweringContext):
+class AssignmentDestructureAndReferenceMixin(AssignmentLoweringHost):
     """降低 tuple 解构赋值和 ref 指针运算。"""
 
     @override

@@ -15,9 +15,9 @@ from cyc.hir.nodes import (
     HirUnionType,
     HirVariantType,
 )
-from cyc.mir._assignment_lowering_contract import (
+from cyc.mir.assignment_lowering_contract import (
     ArrayCleanupMetadata,
-    AssignmentLoweringContext,
+    AssignmentLoweringHost,
     CallableFreeMetadata,
     TupleDestroyMetadata,
     callable_storage_abi,
@@ -25,10 +25,10 @@ from cyc.mir._assignment_lowering_contract import (
 from cyc.mir.cleanup_contract import ContainerFreePayload
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["AssignmentDestructorBeforeStoreLoweringMixin"]
+__all__: list[str] = ["AssignmentOverwriteCleanupMixin"]
 
 
-class AssignmentDestructorBeforeStoreLoweringMixin(AssignmentLoweringContext):
+class AssignmentOverwriteCleanupMixin(AssignmentLoweringHost):
     """按目标 HIR 类型生成覆盖写入前的递归析构。"""
 
     @override

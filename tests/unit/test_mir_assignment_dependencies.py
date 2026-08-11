@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import ast
+import inspect
 import unittest
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.nodes import HirAssign, HirFunction, HirLiteral, HirParam, HirVarDecl
-from cyc.mir._assignment_lowering_contract import AssignmentLoweringContext
+from cyc.mir.assignment_lowering_contract import AssignmentLoweringHost
 from cyc.mir.lower import MirLowerer
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 
@@ -18,12 +19,32 @@ _ASSIGNMENT_FACADE: Final[str] = "cyc.mir.assignments"
 _ASSIGNMENT_FACADE_PATH: Final[Path] = _ROOT / "cyc" / "mir" / "assignments.py"
 _FRAGMENT_CONTRACTS: Final[frozenset[str]] = frozenset(
     {
-        "AssignmentAndConstructorStateLoweringMixin",
-        "AssignmentDestructorBeforeStoreLoweringMixin",
-        "AssignmentDestructureAndReferenceLoweringMixin",
-        "AssignmentTargetStorageLoweringMixin",
+        "AssignmentDestructureAndReferenceMixin",
+        "AssignmentOrchestrationMixin",
+        "AssignmentOverwriteCleanupMixin",
+        "AssignmentTargetStorageMixin",
     }
 )
+_RESPONSIBILITY_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "cyc.mir.assignment_destructure_and_refs",
+        "cyc.mir.assignment_lowering_orchestration",
+        "cyc.mir.assignment_overwrite_cleanup",
+        "cyc.mir.assignment_target_storage",
+    }
+)
+
+
+def _declaring_module(class_: type[object], method_name: str) -> str | None:
+    """返回类层级中最先定义指定方法的模块名。"""
+
+    for base in class_.mro():
+        method = cast(object, vars(base).get(method_name))
+        if method is None:
+            continue
+        module = inspect.getmodule(method)
+        return module.__name__ if module is not None else None
+    return None
 
 
 class MirAssignmentDependencyTests(unittest.TestCase):
@@ -53,7 +74,7 @@ class MirAssignmentDependencyTests(unittest.TestCase):
             for node in ast.walk(tree)
             if isinstance(node, ast.ImportFrom)
             and node.module is not None
-            and node.module.startswith("_assignment_lowering_")
+            and node.module in _RESPONSIBILITY_MODULES
             for imported in node.names
         )
 
@@ -65,12 +86,32 @@ class MirAssignmentDependencyTests(unittest.TestCase):
     def test_runtime_context_does_not_shadow_lowerer_capabilities(self) -> None:
         """确认运行时 context 不会在 MRO 中遮蔽 lowerer 能力。"""
 
-        self.assertNotIn("_canonical_type", AssignmentLoweringContext.__dict__)
-        self.assertEqual("cyc.mir.type_helpers", MirLowerer._canonical_type.__module__)
+        self.assertNotIn("_canonical_type", AssignmentLoweringHost.__dict__)
+        self.assertEqual(
+            "cyc.mir.type_helpers",
+            _declaring_module(MirLowerer, "_canonical_type"),
+        )
         self.assertEqual(
             "cyc.mir.cleanup_owned_value_destructors",
-            MirLowerer._emit_tuple_destructor.__module__,
+            _declaring_module(MirLowerer, "_emit_tuple_destructor"),
         )
+
+    def test_responsibility_modules_do_not_import_each_other(self) -> None:
+        """确认各 assignment 责任模块仅通过宿主契约协作。"""
+
+        for module_name in _RESPONSIBILITY_MODULES:
+            module_path = _ROOT / Path(*module_name.split(".")).with_suffix(".py")
+            tree = ast.parse(
+                module_path.read_text(encoding="utf-8"),
+                filename=str(module_path),
+            )
+            imported_responsibilities = {
+                node.module
+                for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom)
+                and node.module in _RESPONSIBILITY_MODULES
+            }
+            self.assertEqual(set(), imported_responsibilities, module_name)
 
     def test_class_assignment_metadata_is_explicit_on_all_owner_nodes(self) -> None:
         """确认 class assignment 生产者与消费者共享显式 HIR 字段。"""

@@ -34,7 +34,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = [
     "ArrayCleanupMetadata",
-    "AssignmentLoweringContext",
+    "AssignmentLoweringHost",
     "CallableFreeMetadata",
     "DictSetPayload",
     "TupleDestroyMetadata",
@@ -130,7 +130,7 @@ def resolved_sequence_setitem(target: HirSubscript) -> HirFunction | None:
 
 if TYPE_CHECKING:
 
-    class AssignmentLoweringContext:
+    class AssignmentLoweringHost:
         """声明 assignment fragments 从宿主 lowerer 消费的强类型能力。"""
 
         _current_func: MirFunction = cast(MirFunction, object())
@@ -168,7 +168,9 @@ if TYPE_CHECKING:
             *,
             expected_type: HirType | None,
             allow_clean_callable: bool,
-        ) -> tuple[MirVar, HirType | None]: ...
+        ) -> tuple[MirVar, HirType | None]:
+            _ = expected_type, allow_clean_callable
+            raise NotImplementedError
 
         def _expr_storage_type_hint(self, _expr: HirExpression) -> HirType | None: ...
 
@@ -190,7 +192,9 @@ if TYPE_CHECKING:
             _value_expr: HirExpression,
             *,
             force_legacy_slot: bool,
-        ) -> MirVar: ...
+        ) -> MirVar:
+            _ = force_legacy_slot
+            raise NotImplementedError
 
         def _has_registered_cleanup_owner(self, _name: str) -> bool: ...
 
@@ -235,7 +239,8 @@ if TYPE_CHECKING:
             _value: MirVar,
             *,
             cleanup_existing: bool = True,
-        ) -> None: ...
+        ) -> None:
+            _ = cleanup_existing
 
         def _store_to_addr(
             self,
@@ -244,7 +249,8 @@ if TYPE_CHECKING:
             _target_type: HirType,
             *,
             cleanup_existing: bool = True,
-        ) -> None: ...
+        ) -> None:
+            _ = cleanup_existing
 
         def _assign_target_alloc(self, _target: HirNameRef) -> MirVar | None: ...
 
@@ -293,7 +299,9 @@ if TYPE_CHECKING:
             _statement: HirAssign,
             *,
             is_constructor_field_initializer: bool,
-        ) -> bool: ...
+        ) -> bool:
+            _ = is_constructor_field_initializer
+            raise NotImplementedError
 
         def _emit_constructor_self_field_overwrite_cleanup_if_needed(
             self,
@@ -343,14 +351,17 @@ if TYPE_CHECKING:
             ctor: HirFunction | None,
             args: list[MirVar],
             unwind_label: str | None = None,
-        ) -> None: ...
+        ) -> None:
+            _ = class_name, self_var, ctor, args, unwind_label
 
         def _lower_lvalue_addr(
             self,
             _target: HirExpression,
             *,
             use_narrowing: bool = True,
-        ) -> MirVar: ...
+        ) -> MirVar:
+            _ = use_narrowing
+            raise NotImplementedError
 
         def _copy_callable_storage_abi(
             self,
@@ -399,5 +410,5 @@ if TYPE_CHECKING:
 
 else:
 
-    class AssignmentLoweringContext:
+    class AssignmentLoweringHost:
         """提供不影响 lowerer MRO 的运行时空基类。"""

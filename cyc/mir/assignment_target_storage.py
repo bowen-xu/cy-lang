@@ -20,18 +20,18 @@ from cyc.hir.nodes import (
     HirVarDecl,
     PrimitiveKind,
 )
-from cyc.mir._assignment_lowering_contract import (
-    AssignmentLoweringContext,
+from cyc.mir.assignment_lowering_contract import (
+    AssignmentLoweringHost,
     DictSetPayload,
     callable_storage_abi,
     resolved_sequence_setitem,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["AssignmentTargetStorageLoweringMixin"]
+__all__: list[str] = ["AssignmentTargetStorageMixin"]
 
 
-class AssignmentTargetStorageLoweringMixin(AssignmentLoweringContext):
+class AssignmentTargetStorageMixin(AssignmentLoweringHost):
     """降低 assignment 目标定址、覆盖清理与写入。"""
 
     @override

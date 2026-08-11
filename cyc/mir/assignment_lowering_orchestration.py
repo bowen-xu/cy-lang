@@ -23,16 +23,16 @@ from cyc.hir.nodes import (
     HirType,
     PrimitiveKind,
 )
-from cyc.mir._assignment_lowering_contract import (
-    AssignmentLoweringContext,
+from cyc.mir.assignment_lowering_contract import (
+    AssignmentLoweringHost,
     resolved_sequence_setitem,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["AssignmentAndConstructorStateLoweringMixin"]
+__all__: list[str] = ["AssignmentOrchestrationMixin"]
 
 
-class AssignmentAndConstructorStateLoweringMixin(AssignmentLoweringContext):
+class AssignmentOrchestrationMixin(AssignmentLoweringHost):
     """编排 assignment 降低，并维护构造函数字段清理状态。"""
 
     def _lower_assign(self, stmt: HirAssign) -> None:
@@ -280,7 +280,7 @@ class AssignmentAndConstructorStateLoweringMixin(AssignmentLoweringContext):
                 value=(cleanup_block.label, next_block.label),
             ),
         )
-        self._current_block = cleanup_block
+        self._current_block: MirBasicBlock = cleanup_block
         self._emit_class_fields_cleanup_for_addr(
             self_var,
             context["class_name"],
