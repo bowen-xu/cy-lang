@@ -6,6 +6,7 @@ __all__: list[str] = []
 
 from cyc.mir.exceptions import (
     ExceptionObjectSlots,
+    HirVarDecl,
     HirPrimitiveType,
     HirRaise,
     HirUnresolvedType,
@@ -18,7 +19,6 @@ from cyc.mir.exceptions import (
     MirVar,
     Opcode,
     PrimitiveKind,
-    except_binding_object_slots,
     exception_object_slots,
     exception_object_value_field,
     exception_object_value_type,
@@ -33,7 +33,11 @@ class _ExceptionLoweringZeroCostLowering04:
     def _lower_except_binding_reraise(self, stmt: HirRaise) -> None:
         expr = stmt.expr
         except_decl = getattr(expr, "resolved_def", None)
-        if except_decl is None or not getattr(except_decl, "_except_exception_binding", False):
+        if not isinstance(except_decl, HirVarDecl) or not getattr(
+            except_decl,
+            "_except_exception_binding",
+            False,
+        ):
             raise TypeError("raise except binding requires except exception binding")
 
         if (
@@ -47,7 +51,7 @@ class _ExceptionLoweringZeroCostLowering04:
         if self._active_except_binding_decl() is not except_decl:
             self._emit_active_caught_exception_payload_cleanup()
 
-        binding_slots = except_binding_object_slots(except_decl)
+        binding_slots = self._exception_slots_for_binding(except_decl)
         if binding_slots is None:
             raise TypeError("except binding is missing exception state slots")
 

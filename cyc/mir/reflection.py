@@ -12,11 +12,11 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirTypeExpr,
     HirUnresolvedType,
+    HirVarDecl,
     HirVariantType,
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.mir.exception_abi import except_binding_object_slots
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 
@@ -180,15 +180,17 @@ class ReflectionLoweringMixin:
         return v, None
 
     def _lower_except_exception_type_expr(self, expr: HirTypeExpr) -> tuple[MirVar, Any]:
-        except_decl = getattr(expr.expr, "resolved_def", None)
-        slots = except_binding_object_slots(except_decl)
+        resolved_def = getattr(expr.expr, "resolved_def", None)
+        except_decl = resolved_def if isinstance(resolved_def, HirVarDecl) else None
+        slots = self._exception_slots_for_binding(except_decl)
         if slots is None:
             raise TypeError("except binding is missing exception type slot")
         return self._load_int64(slots.type_id, f"{expr.expr.name}_runtime_type"), expr.resolved_type
 
     def _lower_except_exception_isinstance_expr(self, expr: HirIsinstance) -> tuple[MirVar, Any]:
-        except_decl = getattr(expr.expr, "resolved_def", None)
-        slots = except_binding_object_slots(except_decl)
+        resolved_def = getattr(expr.expr, "resolved_def", None)
+        except_decl = resolved_def if isinstance(resolved_def, HirVarDecl) else None
+        slots = self._exception_slots_for_binding(except_decl)
         if slots is None:
             raise TypeError("except binding is missing exception type slot")
         exc_type_value = self._load_int64(slots.type_id, f"{expr.expr.name}_isinstance_type")

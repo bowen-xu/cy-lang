@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.features.exceptions import exception_record_value_type
 from cyc.hir.nodes import (
     HirBinOp,
     HirBreak,
@@ -31,7 +32,6 @@ from cyc.hir.nodes import (
 from cyc.hir.match_narrowing import match_narrowing_key
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
-from cyc.mir.exception_abi import exception_record_value_type
 
 from ._flow_inference_state_and_if import _FlowInferenceStateAndIf
 from ._flow_inference_loop_break_states import _FlowInferenceLoopBreakStates

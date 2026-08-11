@@ -21,7 +21,6 @@ from cyc.mir.expressions import (
     MirOperand,
     MirVar,
     Opcode,
-    except_binding_object_slots,
 )
 
 
@@ -146,7 +145,7 @@ class _ExpressionLoweringUnaryAndAttributes:
             return None
         if self._except_binding_has_object_field(except_decl, expr.name):
             return None
-        slots = except_binding_object_slots(except_decl)
+        slots = self._exception_slots_for_binding(except_decl)
         if slots is None:
             return None
         if expr.name == "message":

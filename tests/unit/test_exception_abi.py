@@ -1,13 +1,13 @@
 import unittest
 
-from cyc.hir.nodes import HirPrimitiveType, HirUrefType, PrimitiveKind
+from cyc.hir.nodes import HirPrimitiveType, HirUrefType, HirVarDecl, PrimitiveKind
 from cyc.mir.exception_abi import (
     ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     DEFAULT_EXCEPTION_LOWERING_MODE,
     EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_RECORD_FIELDS,
+    ExceptionBindingSlotsRegistry,
     ExceptionLoweringMode,
-    except_binding_object_slots,
     exception_object_field_index,
     exception_object_field_type,
     exception_object_slots,
@@ -16,7 +16,6 @@ from cyc.mir.exception_abi import (
     exception_record_field_type,
     exception_object_value_field,
     exception_object_values,
-    set_except_binding_object_slots,
 )
 from cyc.mir.exception_abi_reason import (
     ExceptionAbiFallbackCode,
@@ -237,22 +236,22 @@ class ExceptionAbiTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             exception_object_value_field(values, "unknown")
 
-    def test_except_binding_object_slot_helpers(self):
-        class Decl:
-            pass
-
-        decl = Decl()
+    def test_exception_binding_slot_registry_tracks_only_bound_declarations(self):
+        registry = ExceptionBindingSlotsRegistry()
+        decl = HirVarDecl(name="caught")
         slots = exception_object_slots("caught")
 
-        set_except_binding_object_slots(decl, slots, payload_class_name="MyError")
-        object_slots = except_binding_object_slots(decl)
+        self.assertIsNone(registry.get(decl))
+        registry.bind(decl, slots, payload_class_name="MyError")
+        object_slots = registry.get(decl)
         self.assertIsNotNone(object_slots)
+        assert object_slots is not None
         self.assertEqual(object_slots.object.name, "%caught")
         self.assertEqual(object_slots.type_id.name, "%caught_type")
         self.assertEqual(object_slots.message.name, "%caught_message")
         self.assertEqual(object_slots.payload.name, "%caught_payload")
         self.assertEqual(object_slots.payload_class_name, "MyError")
-        self.assertIsNone(except_binding_object_slots(object()))
+        self.assertIsNone(registry.get(HirVarDecl(name="unbound")))
 
 
 if __name__ == "__main__":

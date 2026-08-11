@@ -6,6 +6,7 @@ __all__: list[str] = []
 
 from cyc.mir.exceptions import (
     DEFAULT_EH_PERSONALITY,
+    ExceptionBindingSlotsRegistry,
     HirCall,
     HirFunction,
     HirNameRef,
@@ -30,6 +31,7 @@ class _ExceptionLoweringRaiseConstruction01:
     """封装 raise_construction 相关的 zero-cost EH 行为。"""
 
     def _init_exception_lowering_state(self) -> None:
+        self._exception_binding_slots = ExceptionBindingSlotsRegistry()
         self._exc_state = None
         self._try_stack: list[dict] = []
         self._except_exception_type_stack: list[MirVar] = []

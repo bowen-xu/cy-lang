@@ -40,7 +40,6 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
-from cyc.mir.exception_abi import except_binding_object_slots
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 

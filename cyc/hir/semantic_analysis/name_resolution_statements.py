@@ -2,6 +2,7 @@
 
 import copy
 
+from cyc.features.exceptions import exception_record_value_type
 from cyc.hir.nodes import (
     HirAssign,
     HirBinOp,
@@ -50,8 +51,6 @@ from cyc.hir.nodes import (
     HirWhile,
     PrimitiveKind,
 )
-
-from cyc.mir.exception_abi import exception_record_value_type
 
 from ._statement_name_resolution_dispatch_and_flow_01 import _StatementNameResolutionDispatchAndFlow01
 from ._statement_name_resolution_variant_union_01 import _StatementNameResolutionVariantUnion01

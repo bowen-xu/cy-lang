@@ -23,7 +23,6 @@ from cyc.mir.exceptions import (
     exception_object_slots,
     exception_object_value_type,
     exception_record_value_type,
-    set_except_binding_object_slots,
 )
 
 class _ExceptionLoweringZeroCostLowering03:
@@ -227,7 +226,11 @@ class _ExceptionLoweringZeroCostLowering03:
             self._store_var_int64(state_slots.type_id, landing_sequence.type_id)
             self._store_var(state_slots.message, message_value)
             self._store_var(state_slots.payload, landing_sequence.payload)
-            set_except_binding_object_slots(except_decl, state_slots, payload_class_name=None)
+            self._bind_exception_slots(
+                except_decl,
+                state_slots,
+                payload_class_name=None,
+            )
 
     def _bind_zero_cost_user_exception_as_name(self, as_name: str, except_decl, caught_name: str, landing_sequence) -> None:
         ref_type = HirRefType(inner=HirUnresolvedType(name=caught_name))
@@ -261,7 +264,11 @@ class _ExceptionLoweringZeroCostLowering03:
             ))
             self._store_var(state_slots.message, message_value)
             self._store_var(state_slots.payload, landing_sequence.payload)
-            set_except_binding_object_slots(except_decl, state_slots, payload_class_name=caught_name)
+            self._bind_exception_slots(
+                except_decl,
+                state_slots,
+                payload_class_name=caught_name,
+            )
 
     def _lower_bare_raise(self) -> None:
         if not self._except_exception_type_stack:

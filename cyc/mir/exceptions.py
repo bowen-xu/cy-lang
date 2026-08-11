@@ -80,17 +80,16 @@ from cyc.hir.traversal import direct_hir_children
 from cyc.mir.callable_tracking import CallableTrackingMixin
 
 from cyc.mir.exception_abi import (
+    ExceptionBindingSlotsRegistry,
     ExceptionObjectSlots,
     ExceptionLoweringMode,
     builtin_exception_type_id,
-    except_binding_object_slots,
     exception_record_field,
     exception_record_value_type,
     exception_object_slots,
     exception_object_value_type,
     exception_object_value_field,
     exception_object_values,
-    set_except_binding_object_slots,
 )
 
 from cyc.mir.eh import (
@@ -334,3 +333,28 @@ class ExceptionLoweringMixin(
     ScalarSlotLoweringMixin,
 ):
     """组合 raise、unwind、catch、finally 与 payload cleanup 职责。"""
+
+    _exception_binding_slots: ExceptionBindingSlotsRegistry
+
+    def _bind_exception_slots(
+        self,
+        declaration: HirVarDecl,
+        slots: ExceptionObjectSlots,
+        *,
+        payload_class_name: str | None,
+    ) -> None:
+        """在当前 lowerer 中记录 except 绑定的 MIR slot。"""
+
+        self._exception_binding_slots.bind(
+            declaration,
+            slots,
+            payload_class_name=payload_class_name,
+        )
+
+    def _exception_slots_for_binding(
+        self,
+        declaration: HirVarDecl | None,
+    ) -> ExceptionObjectSlots | None:
+        """从当前 lowerer 读取 except 绑定的 MIR slot。"""
+
+        return self._exception_binding_slots.get(declaration)

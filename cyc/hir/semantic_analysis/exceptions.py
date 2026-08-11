@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches
+from cyc.features.exceptions import is_exception_record_type
 from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
     HirCall,
@@ -16,7 +17,8 @@ from cyc.hir.nodes import (
     HirVarDecl,
     PrimitiveKind,
 )
-from cyc.mir.exception_abi import is_exception_record_type
+
+__all__: list[str] = ["ExceptionInferenceMixin"]
 
 
 class ExceptionInferenceMixin:

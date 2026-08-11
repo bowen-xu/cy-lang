@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.features.exceptions import exception_record_field_type, is_exception_record_type
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
@@ -45,7 +46,8 @@ from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.semantic_analysis.call_resolution import (
     lookup_module_decl,
 )
-from cyc.mir.exception_abi import exception_record_field_type, is_exception_record_type
+
+__all__: list[str] = ["ExpressionFormInferenceMixin"]
 
 
 class ExpressionFormInferenceMixin:

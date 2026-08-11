@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Callable, Type
 
+from cyc.features.exceptions import exception_record_field, is_exception_record_type
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
@@ -22,7 +23,8 @@ from cyc.hir.nodes import (
     HirType,
     HirUnresolvedType,
 )
-from cyc.mir.exception_abi import exception_record_field, is_exception_record_type
+
+__all__: list[str] = ["CrefTypeSupportMixin"]
 
 
 class CrefTypeSupportMixin:

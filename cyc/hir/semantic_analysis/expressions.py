@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.features.exceptions import is_exception_record_type
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
@@ -54,7 +55,8 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.call_expressions import BUILTIN_CALL_NAMES
-from cyc.mir.exception_abi import is_exception_record_type
+
+__all__: list[str] = ["ExpressionInferenceMixin"]
 
 
 class ExpressionInferenceMixin:
