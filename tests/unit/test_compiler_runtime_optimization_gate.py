@@ -4026,6 +4026,30 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn('"function_host.py"', reader_source)
         self.assertIn('"function_params.py"', reader_source)
 
+    def test_gate_source_reader_tracks_public_exception_unwind_responsibilities(
+        self,
+    ) -> None:
+        """验证 runtime gate 聚合公开 exception unwind 实现模块。"""
+
+        exception_source = read_gate_source(Path.cwd(), "cyc/mir/exceptions.py")
+        public_reader = Path("tools/_compiler_gate_sources.py").read_text(
+            encoding="utf-8"
+        )
+        runtime_reader = Path("tools/compiler_runtime_optimization_gate.py").read_text(
+            encoding="utf-8"
+        )
+        reader_source = public_reader + runtime_reader
+
+        self.assertIn("def _stmt_call_unwind_exception_names(", exception_source)
+        self.assertIn("def _raise_expr_unwind_exception_names(", exception_source)
+        self.assertIn('"exception_raise_unwind_analysis.py"', reader_source)
+        self.assertIn('"exception_unwind_call_analysis.py"', reader_source)
+        self.assertIn('"exception_unwind_callable_dispatch.py"', reader_source)
+        self.assertIn('"exception_unwind_target_analysis.py"', reader_source)
+        self.assertNotIn('"exception_flow_contract.py"', reader_source)
+        self.assertNotIn('"exception_unwind_host.py"', reader_source)
+        self.assertNotIn('"exception_unwind_host.pyi"', reader_source)
+
     def test_combine_gate_summary_rejects_callable_storage_abi_failures(self):
         for field in (
             "variant_ref_member_consumes_recursive_pointee_abi",

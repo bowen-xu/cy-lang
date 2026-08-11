@@ -1,25 +1,31 @@
-"""Exception lowering 的 unwind_analysis 职责分片 9。"""
+"""汇总语句、表达式与 resolved 调用目标可能传播的异常名称。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
-from cyc.mir.exceptions import (
+from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirClass,
+    HirExpression,
     HirFunction,
+    HirNameRef,
+    HirStatement,
+    HirVarDecl,
 )
+from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
+from cyc.mir.exception_unwind_host import ExceptionUnwindHost
 from cyc.mir.variant_contract import resolved_type_object_constructor_cases
 
+__all__: list[str] = ["ExceptionUnwindCallAnalysisMixin"]
 
-class _ExceptionLoweringUnwindAnalysis09:
-    """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
+
+class ExceptionUnwindCallAnalysisMixin:
+    """沿 resolved call graph 汇总 zero-cost 上下文中的异常集合。"""
 
     def _stmt_call_unwind_exception_names(
-        self,
-        stmt,
-        visiting: set[int],
+        self: ExceptionUnwindHost,
+        statement: HirStatement,
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         current_func: HirFunction | None = None,
         clean_callable_names: set[str] | None = None,
@@ -35,20 +41,23 @@ class _ExceptionLoweringUnwindAnalysis09:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
+        """返回语句内所有调用可能传播的异常名称。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
         names: set[str] = set()
         metadata_names = self._metadata_stmt_unwind_exception_names(
-            stmt,
-            visiting,
+            statement,
+            state,
             current_func=current_func,
         )
         if metadata_names is None:
             return None
         names.update(metadata_names)
-        for expr in self._stmt_expressions(stmt):
-            for node in self._walk_expressions(expr):
+        for expression in self._stmt_expressions(statement):
+            for node in self._walk_expressions(expression):
                 metadata_expr_names = self._metadata_expr_unwind_exception_names(
                     node,
-                    visiting,
+                    state,
                     current_func=current_func,
                 )
                 if metadata_expr_names is None:
@@ -68,17 +77,22 @@ class _ExceptionLoweringUnwindAnalysis09:
                     clean_callable_list_names=clean_callable_list_names,
                     clean_callable_set_names=clean_callable_set_names,
                     clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    clean_callable_list_iterator_names=(
+                        clean_callable_list_iterator_names
+                    ),
+                    clean_callable_set_iterator_names=(
+                        clean_callable_set_iterator_names
+                    ),
+                    clean_callable_tuple_iterator_names=(
+                        clean_callable_tuple_iterator_names
+                    ),
+                    clean_callable_dict_view_iterator_names=(
+                        clean_callable_dict_view_iterator_names
+                    ),
                 ):
                     continue
                 if self._vref_dynamic_call_can_use_clean_abi(node):
-                    vref_names = self._vref_call_unwind_exception_names(
-                        node,
-                        visiting,
-                    )
+                    vref_names = self._vref_call_unwind_exception_names(node, state)
                     if vref_names is None:
                         callee = node.callee
                         receiver = (
@@ -98,7 +112,7 @@ class _ExceptionLoweringUnwindAnalysis09:
                         continue
                 thrown_names = self._call_unwind_exception_names_in_zero_cost_context(
                     node,
-                    visiting,
+                    state,
                     current_func=current_func,
                     clean_callable_names=clean_callable_names,
                     clean_callable_list_names=clean_callable_list_names,
@@ -106,11 +120,21 @@ class _ExceptionLoweringUnwindAnalysis09:
                     clean_callable_set_names=clean_callable_set_names,
                     clean_callable_tuple_names=clean_callable_tuple_names,
                     clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=clean_callable_list_iterator_names,
-                    clean_callable_set_iterator_names=clean_callable_set_iterator_names,
-                    clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
-                    clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-                    clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+                    clean_callable_list_iterator_names=(
+                        clean_callable_list_iterator_names
+                    ),
+                    clean_callable_set_iterator_names=(
+                        clean_callable_set_iterator_names
+                    ),
+                    clean_callable_tuple_iterator_names=(
+                        clean_callable_tuple_iterator_names
+                    ),
+                    clean_callable_array_iterator_names=(
+                        clean_callable_array_iterator_names
+                    ),
+                    clean_callable_dict_view_iterator_names=(
+                        clean_callable_dict_view_iterator_names
+                    ),
                     legacy_callable_boundary_names=legacy_callable_boundary_names,
                 )
                 if thrown_names is None:
@@ -119,44 +143,53 @@ class _ExceptionLoweringUnwindAnalysis09:
         return names
 
     def _metadata_stmt_unwind_exception_names(
-        self,
-        stmt,
-        visiting: set[int],
+        self: ExceptionUnwindHost,
+        statement: HirStatement,
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         current_func: HirFunction | None = None,
     ) -> set[str] | None:
+        """汇总语句 resolved metadata 目标可能传播的异常。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
         return self._metadata_targets_unwind_exception_names(
-            self._metadata_stmt_target_functions(stmt),
-            visiting,
+            self._metadata_stmt_target_functions(statement),
+            state,
             current_func=current_func,
         )
 
     def _metadata_expr_unwind_exception_names(
-        self,
-        expr,
-        visiting: set[int],
+        self: ExceptionUnwindHost,
+        expression: HirExpression,
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         current_func: HirFunction | None = None,
     ) -> set[str] | None:
+        """汇总表达式 resolved metadata 目标可能传播的异常。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
         return self._metadata_targets_unwind_exception_names(
-            self._metadata_expr_target_functions(expr),
-            visiting,
+            self._metadata_expr_target_functions(expression),
+            state,
             current_func=current_func,
         )
 
     def _metadata_targets_unwind_exception_names(
-        self,
+        self: ExceptionUnwindHost,
         targets: list[HirFunction],
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         current_func: HirFunction | None = None,
     ) -> set[str] | None:
+        """汇总一组已去重静态目标可能传播的异常。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
         names: set[str] = set()
         for target in targets:
             thrown_names = (
                 self._call_target_unwind_exception_names_in_zero_cost_context(
                     target,
-                    visiting,
+                    state,
                     call=None,
                     current_func=current_func,
                 )
@@ -167,9 +200,9 @@ class _ExceptionLoweringUnwindAnalysis09:
         return names
 
     def _call_unwind_exception_names_in_zero_cost_context(
-        self,
+        self: ExceptionUnwindHost,
         call: HirCall,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         current_func: HirFunction | None = None,
         clean_callable_names: set[str] | None = None,
@@ -185,22 +218,25 @@ class _ExceptionLoweringUnwindAnalysis09:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        type_object_ctor_names = (
-            self._type_object_constructor_call_unwind_exception_names(
+        """返回一个调用在 zero-cost 上下文中可能传播的异常。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
+        type_object_names = self._type_object_constructor_call_unwind_exception_names(
+            call,
+            state,
+            current_func=current_func,
+        )
+        if type_object_names is not None:
+            return type_object_names
+        class_constructor_names = (
+            self._class_value_constructor_call_unwind_exception_names(
                 call,
-                visiting,
+                state,
                 current_func=current_func,
             )
         )
-        if type_object_ctor_names is not None:
-            return type_object_ctor_names
-        class_ctor_names = self._class_value_constructor_call_unwind_exception_names(
-            call,
-            visiting,
-            current_func=current_func,
-        )
-        if class_ctor_names is not None:
-            return class_ctor_names
+        if class_constructor_names is not None:
+            return class_constructor_names
         targets = self._call_target_functions(call)
         if targets:
             names: set[str] = set()
@@ -208,7 +244,7 @@ class _ExceptionLoweringUnwindAnalysis09:
                 thrown_names = (
                     self._call_target_unwind_exception_names_in_zero_cost_context(
                         target,
-                        visiting,
+                        state,
                         call=call,
                         current_func=current_func,
                     )
@@ -220,7 +256,7 @@ class _ExceptionLoweringUnwindAnalysis09:
         return self._clean_callable_call_unwind_exception_names(
             call,
             current_func=current_func,
-            visiting=visiting,
+            visiting=state,
             clean_callable_names=clean_callable_names,
             clean_callable_list_names=clean_callable_list_names,
             clean_callable_dict_names=clean_callable_dict_names,
@@ -231,104 +267,122 @@ class _ExceptionLoweringUnwindAnalysis09:
             clean_callable_set_iterator_names=clean_callable_set_iterator_names,
             clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
             clean_callable_array_iterator_names=clean_callable_array_iterator_names,
-            clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
+            clean_callable_dict_view_iterator_names=(
+                clean_callable_dict_view_iterator_names
+            ),
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
 
     def _class_value_constructor_call_unwind_exception_names(
-        self,
+        self: ExceptionUnwindHost,
         call: HirCall,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        if not hasattr(self, "_constructor_class_for_call"):
+        """返回 class value 构造器调用可能传播的异常。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
+        callee_definition = (
+            call.callee.resolved_def if isinstance(call.callee, HirNameRef) else None
+        )
+        has_constructor_metadata = (
+            isinstance(call.resolved_ctor, HirFunction)
+            or isinstance(call.type_alias_constructor_class, HirClass)
+            or isinstance(call.type_object_constructor_class, HirClass)
+            or isinstance(callee_definition, (HirClass, HirVarDecl))
+        )
+        if not has_constructor_metadata:
             return None
-        cls = self._constructor_class_for_call(call)
-        if not isinstance(cls, HirClass):
+        class_definition = self._constructor_class_for_call(call)
+        if not isinstance(class_definition, HirClass):
             return None
-        ctor = self._resolved_constructor_for_call(call)
-        if isinstance(ctor, HirFunction):
+        constructor = self._resolved_constructor_for_call(call)
+        if isinstance(constructor, HirFunction):
             return self._call_target_body_unwind_exception_names_in_zero_cost_context(
-                ctor,
-                visiting,
+                constructor,
+                state,
                 call=call,
                 current_func=current_func,
             )
-        if (
-            getattr(call, "args", None)
-            or getattr(call, "kwargs", None)
-            or getattr(call, "kw_unpack_args", None)
-        ):
+        if call.args or call.kwargs or call.kw_unpack_args:
             return None
         return set()
 
     def _type_object_constructor_call_unwind_exception_names(
-        self,
+        self: ExceptionUnwindHost,
         call: HirCall,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         current_func: HirFunction | None,
     ) -> set[str] | None:
+        """返回 type-object constructor dispatch 可能传播的异常。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
         cases = resolved_type_object_constructor_cases(
             call.runtime_dispatch.interface_type_object_constructor_cases
         )
         if not cases:
             return None
         names: set[str] = set()
-        table_args = self._interface_type_object_constructor_table_args(call, cases)
-        if table_args is None:
+        table_arguments = self._interface_type_object_constructor_table_args(
+            call,
+            cases,
+        )
+        if table_arguments is None:
             return None
-        arg_exprs, _ = table_args
-        for arg in arg_exprs:
-            arg_names = self._expr_call_unwind_exception_names(
-                arg,
-                visiting,
+        argument_expressions, _ = table_arguments
+        for argument in argument_expressions:
+            argument_names = self._expr_call_unwind_exception_names(
+                argument,
+                state,
                 current_func=current_func,
             )
-            if arg_names is None:
+            if argument_names is None:
                 return None
-            names.update(arg_names)
+            names.update(argument_names)
         for case in cases:
-            ctor = case.constructor
-            if ctor is None:
+            constructor = case.constructor
+            if constructor is None:
                 continue
-            if not self._function_supports_zero_cost_fast_path(ctor):
+            if not self._function_supports_zero_cost_fast_path(constructor):
                 return None
-            ctor_names = (
+            constructor_names = (
                 self._call_target_body_unwind_exception_names_in_zero_cost_context(
-                    ctor,
-                    visiting,
+                    constructor,
+                    state,
                     call=call,
                     current_func=current_func,
                 )
             )
-            if ctor_names is None:
+            if constructor_names is None:
                 return None
-            names.update(ctor_names)
+            names.update(constructor_names)
         return names
 
     def _call_target_unwind_exception_names_in_zero_cost_context(
-        self,
+        self: ExceptionUnwindHost,
         target: HirFunction,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
         *,
         call: HirCall | None,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        if self._function_is_unsupported_exception_abi_boundary(target):
-            if (
-                call is None
-                or current_func is None
-                or self._call_target_uses_unbridgeable_explicit_exception_abi(
-                    call,
-                    target,
-                )
-            ):
-                return None
+        """返回一个 resolved 调用目标可能传播的异常。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
+        if self._function_is_unsupported_exception_abi_boundary(target) and (
+            call is None
+            or current_func is None
+            or self._call_target_uses_unbridgeable_explicit_exception_abi(
+                call,
+                target,
+            )
+        ):
+            return None
         return self._call_target_body_unwind_exception_names_in_zero_cost_context(
             target,
-            visiting,
+            state,
             call=call,
             current_func=current_func,
         )

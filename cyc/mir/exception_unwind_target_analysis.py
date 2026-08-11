@@ -1,11 +1,9 @@
-"""Exception lowering 的 unwind_analysis 职责分片 2。"""
+"""解析 exception unwind 分析使用的静态调用目标与无 unwind 边界。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
-
 from cyc.hir.class_assignment import resolved_class_assign_function
-from cyc.mir.exceptions import (
+from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
     HirBinOp,
@@ -13,6 +11,7 @@ from cyc.mir.exceptions import (
     HirClass,
     HirCrefType,
     HirDictType,
+    HirExpression,
     HirFor,
     HirFunction,
     HirListType,
@@ -20,114 +19,159 @@ from cyc.mir.exceptions import (
     HirRaise,
     HirRefType,
     HirSetType,
+    HirStatement,
     HirSubscript,
     HirTry,
     HirTupleType,
     HirWhile,
 )
+from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
+from cyc.mir.exception_unwind_host import ExceptionUnwindHost
+
+__all__: list[str] = ["ExceptionUnwindTargetAnalysisMixin"]
 
 
-class _ExceptionLoweringUnwindAnalysis02:
-    """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
+def _unique_metadata_targets(targets: list[HirFunction]) -> list[HirFunction]:
+    """按对象身份去重，同时保持 HIR metadata 的原始目标顺序。"""
 
-    def _metadata_expr_target_functions(self, expr) -> list[HirFunction]:
+    seen: set[int] = set()
+    unique: list[HirFunction] = []
+    for target in targets:
+        target_id = id(target)
+        if target_id in seen:
+            continue
+        seen.add(target_id)
+        unique.append(target)
+    return unique
+
+
+def _name_is_proven(name: str, names: set[str] | None) -> bool:
+    """判断名称是否属于当前路径已证明安全的集合。"""
+
+    return names is not None and name in names
+
+
+class ExceptionUnwindTargetAnalysisMixin:
+    """收集 resolved 调用目标，并识别稳定的无 unwind 调用形态。"""
+
+    def _metadata_expr_target_functions(
+        self: ExceptionUnwindHost,
+        expression: HirExpression,
+    ) -> list[HirFunction]:
+        """返回表达式 metadata 直接引用的函数目标。"""
+
         targets: list[HirFunction] = []
-        if isinstance(expr, HirBinOp):
-            resolved = expr.resolved_operator_function
+        if isinstance(expression, HirBinOp):
+            resolved = expression.resolved_operator_function
             if isinstance(resolved, HirFunction):
                 targets.append(resolved)
-            for func in (
-                expr.membership_dispatch.sequence_len_function,
-                expr.membership_dispatch.sequence_getitem_function,
+            for function in (
+                expression.membership_dispatch.sequence_len_function,
+                expression.membership_dispatch.sequence_getitem_function,
             ):
-                if isinstance(func, HirFunction):
-                    targets.append(func)
-        elif isinstance(expr, HirSubscript):
-            resolved = expr.resolved_getitem_function
+                if isinstance(function, HirFunction):
+                    targets.append(function)
+        elif isinstance(expression, HirSubscript):
+            resolved = expression.resolved_getitem_function
             if isinstance(resolved, HirFunction):
                 targets.append(resolved)
-        return self._unique_metadata_targets(targets)
+        return _unique_metadata_targets(targets)
 
-    def _metadata_stmt_target_functions(self, stmt) -> list[HirFunction]:
+    def _metadata_stmt_target_functions(
+        self: ExceptionUnwindHost,
+        statement: HirStatement,
+    ) -> list[HirFunction]:
+        """返回语句 metadata 直接引用的函数目标。"""
+
         targets: list[HirFunction] = []
-        if isinstance(stmt, HirAssign):
-            assign_func = resolved_class_assign_function(stmt)
-            if isinstance(assign_func, HirFunction):
-                targets.append(assign_func)
+        if isinstance(statement, HirAssign):
+            assign_function = resolved_class_assign_function(statement)
+            if isinstance(assign_function, HirFunction):
+                targets.append(assign_function)
             for target in self._assignment_targets_with_resolved_setitem(
-                getattr(stmt, "target", None)
+                statement.target
             ):
-                setitem = getattr(target, "resolved_setitem", None)
+                setitem = target.resolved_setitem
                 if isinstance(setitem, HirFunction):
                     targets.append(setitem)
-        elif isinstance(stmt, HirFor):
-            for func in (
-                stmt.loop_dispatch.iterator_iter_function,
-                stmt.loop_dispatch.sequence_len_function,
-                stmt.loop_dispatch.sequence_getitem_function,
+        elif isinstance(statement, HirFor):
+            for function in (
+                statement.loop_dispatch.iterator_iter_function,
+                statement.loop_dispatch.sequence_len_function,
+                statement.loop_dispatch.sequence_getitem_function,
             ):
-                if isinstance(func, HirFunction):
-                    targets.append(func)
-        return self._unique_metadata_targets(targets)
+                if isinstance(function, HirFunction):
+                    targets.append(function)
+        return _unique_metadata_targets(targets)
 
-    def _unique_metadata_targets(self, targets: list[HirFunction]) -> list[HirFunction]:
-        seen: set[int] = set()
-        unique: list[HirFunction] = []
-        for target in targets:
-            target_id = id(target)
-            if target_id in seen:
-                continue
-            seen.add(target_id)
-            unique.append(target)
-        return unique
+    def _call_is_known_no_unwind_runtime_method(
+        self: ExceptionUnwindHost,
+        call: HirCall,
+    ) -> bool:
+        """判断调用是否属于 MIR 已知不会 unwind 的容器运行时方法。"""
 
-    def _call_is_known_no_unwind_runtime_method(self, call: HirCall) -> bool:
-        callee = getattr(call, "callee", None)
+        callee = call.callee
         if not isinstance(callee, HirAttr):
             return False
-        receiver_type = self._canonical_type(getattr(callee.obj, "resolved_type", None))
+        receiver_type = self._canonical_type(callee.obj.resolved_type)
         if isinstance(receiver_type, HirListType) and callee.name == "append":
             return True
         if isinstance(receiver_type, HirSetType) and callee.name in {"add", "remove"}:
             return True
-        if isinstance(receiver_type, HirDictType) and callee.name == "remove":
-            return True
-        if isinstance(receiver_type, HirDictType) and callee.name in {"values", "items"}:
-            return True
-        return False
+        return isinstance(receiver_type, HirDictType) and callee.name in {
+            "remove",
+            "values",
+            "items",
+        }
 
-    def _call_is_known_no_unwind_builtin_name(self, call: HirCall) -> bool:
-        callee = getattr(call, "callee", None)
+    def _call_is_known_no_unwind_builtin_name(
+        self: ExceptionUnwindHost,
+        call: HirCall,
+    ) -> bool:
+        """判断调用是否属于静态可证无 unwind 的 builtin。"""
+
+        callee = call.callee
         if not isinstance(callee, HirNameRef):
             return False
-        if callee.name == "len" and getattr(call, "resolved_func", None) is None:
+        if callee.name == "len" and call.resolved_func is None:
             return True
-        if callee.name in {"iter", "enumerate"} and len(getattr(call, "args", []) or []) == 1 and not call.kwargs:
-            source_type = self._canonical_type(getattr(call.args[0], "resolved_type", None))
+        if (
+            callee.name in {"iter", "enumerate"}
+            and len(call.args) == 1
+            and not call.kwargs
+        ):
+            source_type = self._canonical_type(call.args[0].resolved_type)
             return isinstance(source_type, (HirListType, HirTupleType))
         return False
 
-    def _call_is_known_no_unwind_ref_deref(self, call: HirCall) -> bool:
-        if getattr(call, "args", None) or getattr(call, "kwargs", None) or getattr(call, "kw_unpack_args", None):
+    def _call_is_known_no_unwind_ref_deref(
+        self: ExceptionUnwindHost,
+        call: HirCall,
+    ) -> bool:
+        """判断调用是否只是无参数的 ref/cref 解引用。"""
+
+        if call.args or call.kwargs or call.kw_unpack_args:
             return False
-        canonical_type = self._canonical_type
-        callee_type = canonical_type(getattr(call.callee, "resolved_type", None))
+        callee_type = self._canonical_type(call.callee.resolved_type)
         return isinstance(callee_type, (HirRefType, HirCrefType))
 
-    def _call_is_known_no_unwind_default_class_construction(self, call: HirCall) -> bool:
-        if getattr(call, "args", None) or getattr(call, "kwargs", None) or getattr(call, "kw_unpack_args", None):
+    def _call_is_known_no_unwind_default_class_construction(
+        self: ExceptionUnwindHost,
+        call: HirCall,
+    ) -> bool:
+        """判断调用是否为无需用户构造器的 class value 默认构造。"""
+
+        if call.args or call.kwargs or call.kw_unpack_args:
             return False
-        if not hasattr(self, "_constructor_class_for_call"):
-            return False
-        cls = self._constructor_class_for_call(call)
-        if not isinstance(cls, HirClass):
+        class_definition = self._constructor_class_for_call(call)
+        if not isinstance(class_definition, HirClass):
             return False
         if self._resolved_constructor_for_call(call) is not None:
             return False
-        return self._class_value_storage_supports_zero_cost_fast_path(cls)
+        return self._class_value_storage_supports_zero_cost_fast_path(class_definition)
 
     def _call_is_known_no_unwind_clean_callable_iter(
-        self,
+        self: ExceptionUnwindHost,
         call: HirCall,
         *,
         clean_callable_dict_names: set[str] | None = None,
@@ -140,7 +184,10 @@ class _ExceptionLoweringUnwindAnalysis02:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        callee = getattr(call, "callee", None)
+        """判断 iter/enumerate 的来源是否已证明采用 clean callable storage。"""
+
+        del legacy_callable_boundary_names
+        callee = call.callee
         if not (
             isinstance(callee, HirNameRef)
             and callee.name in {"iter", "enumerate"}
@@ -150,24 +197,17 @@ class _ExceptionLoweringUnwindAnalysis02:
             return False
         source = call.args[0]
         if isinstance(source, HirNameRef):
-            if callee.name == "enumerate":
-                return (
-                    source.name in (clean_callable_list_names or set())
-                    or source.name in (clean_callable_set_names or set())
-                    or source.name in (clean_callable_list_iterator_names or set())
-                    or source.name in (clean_callable_set_iterator_names or set())
-                    or source.name in (clean_callable_tuple_names or set())
-                    or source.name in (clean_callable_tuple_iterator_names or set())
-                    or source.name in (clean_callable_dict_view_iterator_names or set())
+            return any(
+                _name_is_proven(source.name, names)
+                for names in (
+                    clean_callable_list_names,
+                    clean_callable_set_names,
+                    clean_callable_list_iterator_names,
+                    clean_callable_set_iterator_names,
+                    clean_callable_tuple_names,
+                    clean_callable_tuple_iterator_names,
+                    clean_callable_dict_view_iterator_names,
                 )
-            return (
-                source.name in (clean_callable_list_names or set())
-                or source.name in (clean_callable_set_names or set())
-                or source.name in (clean_callable_list_iterator_names or set())
-                or source.name in (clean_callable_set_iterator_names or set())
-                or source.name in (clean_callable_tuple_names or set())
-                or source.name in (clean_callable_tuple_iterator_names or set())
-                or source.name in (clean_callable_dict_view_iterator_names or set())
             )
         if self._expr_is_clean_callable_list_value(
             source,
@@ -224,30 +264,33 @@ class _ExceptionLoweringUnwindAnalysis02:
         )
 
     def _try_finally_supports_zero_cost_no_unwind_control_flow(
-        self,
-        stmt: HirTry,
+        self: ExceptionUnwindHost,
+        statement: HirTry,
         current_func: HirFunction,
-        visiting: set[int],
+        visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> bool:
+        """判断 try/finally 控制流是否不会把异常传播到外层。"""
+
+        state = ExceptionUnwindAnalysisState.for_query(visiting)
         if not (
             self._try_finally_supports_zero_cost_return_cleanup(
-                stmt,
+                statement,
                 current_func=current_func,
-                visiting=visiting,
+                visiting=state,
             )
             or self._try_finally_supports_zero_cost_loop_exit_cleanup(
-                stmt,
+                statement,
                 current_func=current_func,
-                visiting=visiting,
+                visiting=state,
             )
         ):
             return False
         for nested in self._walk_statements_skipping_supported_nested_try(
-            [*stmt.body, *stmt.finally_body],
+            [*statement.body, *statement.finally_body],
             current_func=current_func,
-            visiting=visiting,
+            visiting=state,
         ):
-            if nested is stmt:
+            if nested is statement:
                 continue
             if isinstance(nested, HirRaise):
                 return False
@@ -255,13 +298,13 @@ class _ExceptionLoweringUnwindAnalysis02:
                 if self._nested_try_can_be_skipped_in_zero_cost_finally_scan(
                     nested,
                     current_func,
-                    visiting,
+                    state,
                 ):
                     continue
                 if not self._try_finally_supports_zero_cost_normal_only(
                     nested,
                     current_func=current_func,
-                    visiting=visiting,
+                    visiting=state,
                 ):
                     return False
                 continue
@@ -272,10 +315,13 @@ class _ExceptionLoweringUnwindAnalysis02:
                 allow_clean_vref_dispatch=True,
             ).dynamic_call_boundary:
                 return False
-            if self._stmt_calls_explicit_exception_abi_function(nested, current_func):
+            if self._stmt_calls_explicit_exception_abi_function(
+                nested,
+                current_func,
+            ):
                 return False
-            for expr in self._stmt_expressions(nested):
-                for node in self._walk_expressions(expr):
+            for expression in self._stmt_expressions(nested):
+                for node in self._walk_expressions(expression):
                     if not isinstance(node, HirCall):
                         continue
                     targets = self._call_target_functions(node)
@@ -284,7 +330,7 @@ class _ExceptionLoweringUnwindAnalysis02:
                     for target in targets:
                         if self._function_exception_effect_summary(
                             target,
-                            visiting,
+                            state,
                         ).may_unwind:
                             return False
         return True

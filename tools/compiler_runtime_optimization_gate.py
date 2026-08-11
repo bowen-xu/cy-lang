@@ -48,7 +48,11 @@ _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "exception_effect_summary.py",
     "exception_payload_escape_analysis.py",
     "exception_payload_type_analysis.py",
+    "exception_raise_unwind_analysis.py",
     "exception_try_callable_context.py",
+    "exception_unwind_call_analysis.py",
+    "exception_unwind_callable_dispatch.py",
+    "exception_unwind_target_analysis.py",
 )
 
 for _implementation in (

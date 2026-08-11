@@ -123,23 +123,25 @@ from cyc.mir.exception_payload_escape_analysis import (
     ExceptionPayloadEscapeAnalysisMixin,
 )
 from cyc.mir.exception_payload_type_analysis import ExceptionPayloadTypeAnalysisMixin
+from cyc.mir.exception_raise_unwind_analysis import ExceptionRaiseUnwindAnalysisMixin
 from cyc.mir.exception_try_callable_context import ExceptionTryCallableContextMixin
+from cyc.mir.exception_unwind_call_analysis import ExceptionUnwindCallAnalysisMixin
+from cyc.mir.exception_unwind_callable_dispatch import (
+    ExceptionUnwindCallableDispatchMixin,
+)
+from cyc.mir.exception_unwind_target_analysis import ExceptionUnwindTargetAnalysisMixin
 
 from ._exception_lowering_raise_construction_01 import _ExceptionLoweringRaiseConstruction01
 from ._exception_lowering_raise_construction_02 import _ExceptionLoweringRaiseConstruction02
 from ._exception_lowering_raise_construction_03 import _ExceptionLoweringRaiseConstruction03
 from ._exception_lowering_raise_construction_04 import _ExceptionLoweringRaiseConstruction04
 from ._exception_lowering_raise_construction_05 import _ExceptionLoweringRaiseConstruction05
-from ._exception_lowering_unwind_analysis_02 import _ExceptionLoweringUnwindAnalysis02
 from ._exception_lowering_unwind_analysis_03 import _ExceptionLoweringUnwindAnalysis03
 from ._exception_lowering_unwind_analysis_04 import _ExceptionLoweringUnwindAnalysis04
 from ._exception_lowering_unwind_analysis_05 import _ExceptionLoweringUnwindAnalysis05
 from ._exception_lowering_unwind_analysis_06 import _ExceptionLoweringUnwindAnalysis06
 from ._exception_lowering_unwind_analysis_07 import _ExceptionLoweringUnwindAnalysis07
 from ._exception_lowering_unwind_analysis_08 import _ExceptionLoweringUnwindAnalysis08
-from ._exception_lowering_unwind_analysis_09 import _ExceptionLoweringUnwindAnalysis09
-from ._exception_lowering_unwind_analysis_10 import _ExceptionLoweringUnwindAnalysis10
-from ._exception_lowering_unwind_analysis_11 import _ExceptionLoweringUnwindAnalysis11
 from ._exception_lowering_try_fast_path_01 import _ExceptionLoweringTryFastPath01
 from ._exception_lowering_try_fast_path_04 import _ExceptionLoweringTryFastPath04
 from ._exception_lowering_try_fast_path_05 import _ExceptionLoweringTryFastPath05
@@ -184,16 +186,16 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringRaiseConstruction05,
     ExceptionConstructorCleanupMixin,
     ExceptionEffectSummaryMixin,
-    _ExceptionLoweringUnwindAnalysis02,
+    ExceptionUnwindTargetAnalysisMixin,
     _ExceptionLoweringUnwindAnalysis03,
     _ExceptionLoweringUnwindAnalysis04,
     _ExceptionLoweringUnwindAnalysis05,
     _ExceptionLoweringUnwindAnalysis06,
     _ExceptionLoweringUnwindAnalysis07,
     _ExceptionLoweringUnwindAnalysis08,
-    _ExceptionLoweringUnwindAnalysis09,
-    _ExceptionLoweringUnwindAnalysis10,
-    _ExceptionLoweringUnwindAnalysis11,
+    ExceptionUnwindCallAnalysisMixin,
+    ExceptionUnwindCallableDispatchMixin,
+    ExceptionRaiseUnwindAnalysisMixin,
     _ExceptionLoweringTryFastPath01,
     ExceptionTryCallableContextMixin,
     _ExceptionLoweringTryFastPath04,
