@@ -183,6 +183,15 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         }
         self.assertTrue(forbidden_keywords.isdisjoint(forwarded_keywords))
 
+    def test_empty_query_state_is_not_replaced_by_plain_set(self) -> None:
+        """空查询状态仍可能携带 callable frame，不得按真假值替换。"""
+
+        source = _module_path("cyc.mir.exception_body_unwind_analysis").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("visiting if visiting is not None else set()", source)
+        self.assertNotIn("visiting or set()", source)
+
     def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
         """目标模块不得使用动态探测、Any 或文件级类型抑制。"""
 

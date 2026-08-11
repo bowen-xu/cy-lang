@@ -389,7 +389,7 @@ class ExceptionBodyUnwindAnalysisMixin:
         thrown_names = self._body_unwind_exception_names_in_zero_cost_context(
             stmt.body,
             analysis_function,
-            visiting or set(),
+            visiting if visiting is not None else set(),
             clean_callable_names=clean_callable_names,
             clean_callable_list_names=clean_callable_list_names,
             clean_callable_dict_names=clean_callable_dict_names,
