@@ -1,52 +1,44 @@
-"""Exception lowering 的 raise_construction 职责分片 1。"""
+"""调度 raise lowering，并维护异常控制流状态。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from cyc.mir.exception_lowering_host import ExceptionLoweringHost
 
-from cyc.mir.exceptions import (
-    DEFAULT_EH_PERSONALITY,
-    ExceptionBindingSlotsRegistry,
+__all__: list[str] = ["ExceptionRaiseDispatchMixin"]
+
+from cyc.hir.nodes import (
     HirCall,
     HirFunction,
     HirNameRef,
     HirRaise,
     HirUrefType,
+)
+from cyc.mir.eh import (
+    DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
     MirCatchClause,
-    MirCatchCleanupLayout,
-    MirCatchLandingSequence,
     MirEHRegion,
-    MirInstr,
     MirLandingPad,
-    MirOperand,
     MirResumeTerminator,
     MirRethrowTerminator,
     MirThrowTerminator,
+)
+from cyc.mir.ir import (
+    MirFunction,
+    MirInstr,
+    MirOperand,
     MirVar,
     Opcode,
 )
 
-class _ExceptionLoweringRaiseConstruction01:
-    """封装 raise_construction 相关的 zero-cost EH 行为。"""
 
-    def _init_exception_lowering_state(self) -> None:
-        self._exception_binding_slots = ExceptionBindingSlotsRegistry()
-        self._exc_state = None
-        self._try_stack: list[dict] = []
-        self._except_exception_type_stack: list[MirVar] = []
-        self._except_exception_payload_class_stack: list[str | None] = []
-        self._except_exception_decl_stack: list[object | None] = []
-        self._except_record_view_alias_stack: list[set[str]] = []
-        self._finally_pending_exception_stack: list[object | None] = []
-        self._zero_cost_finally_pending_exception_stack: list[MirCatchLandingSequence | None] = []
-        self._zero_cost_eh_region_stack: list[MirEHRegion] = []
-        self._zero_cost_catch_sequence_stack: list[MirCatchLandingSequence] = []
-        self._zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout] = []
-        self._zero_cost_try_transferred_class_cleanup_stack: list[set[str]] = []
-        self._suppress_zero_cost_catch_body_consumption = False
+class ExceptionRaiseDispatchMixin:
+    """按权威异常 metadata 选择 raise lowering 路径。"""
 
-    def _lower_raise(self, stmt: HirRaise):
+    def _init_exception_lowering_state(self: ExceptionLoweringHost) -> None:
+        self._reset_exception_lowering_state()
+
+    def _lower_raise(self: ExceptionLoweringHost, stmt: HirRaise) -> None:
         self._emit_finally_override_exception_cleanup()
         self._emit_zero_cost_finally_override_exception_cleanup()
         if stmt.expr is None:
@@ -61,7 +53,11 @@ class _ExceptionLoweringRaiseConstruction01:
         if self._is_exception_record_raise(stmt) and self._uses_zero_cost_exceptions():
             self._lower_zero_cost_exception_record_raise(stmt)
             return
-        if self._is_user_exception_object_raise(stmt) and self._uses_zero_cost_exceptions() and self._zero_cost_catch_sequence_stack:
+        if (
+            self._is_user_exception_object_raise(stmt)
+            and self._uses_zero_cost_exceptions()
+            and self._zero_cost_catch_sequence_stack
+        ):
             self._lower_zero_cost_user_exception_object_reraise(stmt)
             return
         if (
@@ -70,7 +66,7 @@ class _ExceptionLoweringRaiseConstruction01:
             and not self._suppress_zero_cost_catch_body_consumption
             and self._zero_cost_catch_new_exception_raise_supported(
                 stmt,
-                current_func=self._current_func,
+                current_func=self._current_hir_func,
                 **self._clean_callable_context_from_var_map(),
             )
         ):
@@ -92,22 +88,27 @@ class _ExceptionLoweringRaiseConstruction01:
                     rhs=MirOperand(kind="const", value=[]),
                 )
                 return
-            thrown_object = self._build_zero_cost_raise_object(stmt) if self._uses_zero_cost_exceptions() else None
+            thrown_object = (
+                self._build_zero_cost_raise_object(stmt)
+                if self._uses_zero_cost_exceptions()
+                else None
+            )
             if active_unwind_label is None:
                 self._emit_pending_destructors()
                 self._emit_constructor_initialized_fields_cleanup()
             else:
                 self._emit_current_scope_cleanups_for_exception()
-            unwind_label = active_unwind_label if thrown_object is not None else None
-            if unwind_label is not None:
+            if thrown_object is not None and active_unwind_label is not None:
                 self._current_block.terminator = MirThrowTerminator(
                     exception_object=thrown_object.object,
-                    unwind_label=unwind_label,
+                    unwind_label=active_unwind_label,
                 )
                 return
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.THROW if thrown_object is not None else Opcode.TRAP,
-                lhs=MirOperand(kind="var", value=thrown_object.object) if thrown_object is not None else None,
+                lhs=MirOperand(kind="var", value=thrown_object.object)
+                if thrown_object is not None
+                else None,
             )
             return
 
@@ -118,7 +119,9 @@ class _ExceptionLoweringRaiseConstruction01:
             else:
                 self._store_exception_payload(self._exc_state, stmt)
             self._emit_active_caught_exception_payload_cleanup()
-            self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
+            self._emit_exception_transfer(
+                self._exc_state, emit_pending_destructors=True
+            )
             return
         if is_exception_record_raise:
             self._lower_exception_record_raise(stmt)
@@ -133,7 +136,7 @@ class _ExceptionLoweringRaiseConstruction01:
             self._store_exception_payload(self._exc_state, stmt)
         self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
 
-    def _is_stop_iteration_raise(self, stmt: HirRaise) -> bool:
+    def _is_stop_iteration_raise(self: ExceptionLoweringHost, stmt: HirRaise) -> bool:
         if stmt.expr is None:
             return False
         expr = stmt.expr
@@ -143,24 +146,34 @@ class _ExceptionLoweringRaiseConstruction01:
             return expr.callee.name == "StopIteration"
         return False
 
-    def _raise_exception_name(self, stmt: HirRaise) -> str:
+    def _raise_exception_name(self: ExceptionLoweringHost, stmt: HirRaise) -> str:
         expr = stmt.expr
         if isinstance(expr, HirNameRef):
             return expr.name
         if isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
             return expr.callee.name
-        raise NotImplementedError("raise currently supports only built-in exception names")
+        raise NotImplementedError(
+            "raise currently supports only built-in exception names"
+        )
 
-    def _uses_zero_cost_exceptions(self, func: HirFunction | None = None) -> bool:
-        current_func = func or getattr(self, "_current_func", None)
+    def _uses_zero_cost_exceptions(
+        self: ExceptionLoweringHost,
+        func: HirFunction | MirFunction | None = None,
+    ) -> bool:
+        current_func = func or self._current_hir_func
         if isinstance(current_func, HirFunction):
             return True
-        return current_func is not None and self._mir_function_uses_zero_cost_exception_abi(current_func)
+        mir_function = (
+            current_func
+            if isinstance(current_func, MirFunction)
+            else self._current_func
+        )
+        return self._mir_function_uses_zero_cost_exception_abi(mir_function)
 
-    def _active_zero_cost_unwind_label(self) -> str | None:
+    def _active_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
-        stack = getattr(self, "_zero_cost_eh_region_stack", None)
+        stack = self._zero_cost_eh_region_stack
         if not stack:
             return None
         if self._current_block.zero_cost_finally_exception_consumed:
@@ -169,12 +182,18 @@ class _ExceptionLoweringRaiseConstruction01:
             return self._zero_cost_region_unwind_label(stack[-2])
         return self._zero_cost_region_unwind_label(stack[-1])
 
-    def _zero_cost_function_cleanup_unwind_label(self, *, force: bool = False) -> str | None:
+    def _zero_cost_function_cleanup_unwind_label(
+        self: ExceptionLoweringHost, *, force: bool = False
+    ) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
         if not self._current_func or not self._current_block:
             return None
-        if not force and not self._cleanup_vars and not self._constructor_cleanup_has_initialized_fields():
+        if (
+            not force
+            and not self._cleanup_vars
+            and not self._constructor_cleanup_has_initialized_fields()
+        ):
             return None
         cleanup_block = self._current_func.new_block("function_cleanup_landing")
         landing_pad = MirLandingPad(label=cleanup_block.label, cleanup=True)
@@ -185,26 +204,29 @@ class _ExceptionLoweringRaiseConstruction01:
             self._current_func.personality = DEFAULT_EH_PERSONALITY
 
         saved_block = self._current_block
-        self._current_block = cleanup_block
-        previous_cleanup_landing_state = self._emitting_zero_cost_cleanup_landing
-        self._emitting_zero_cost_cleanup_landing = True
+        self.activate_mir_block(cleanup_block)
+        previous_cleanup_landing_state = self.set_zero_cost_cleanup_landing(True)
         try:
             self._emit_cleanup_range(0, len(self._cleanup_vars))
             self._emit_constructor_initialized_fields_cleanup()
         finally:
-            self._emitting_zero_cost_cleanup_landing = previous_cleanup_landing_state
-        self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
-        self._current_block = saved_block
+            _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
+        self._current_block.terminator = MirResumeTerminator(
+            landing_pad=landing_pad.result
+        )
+        self.activate_mir_block(saved_block)
         return cleanup_block.label
 
-    def _zero_cost_function_needs_cleanup(self) -> bool:
+    def _zero_cost_function_needs_cleanup(self: ExceptionLoweringHost) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
         cleanup_vars = self._cleanup_vars
         has_cleanup = self._cleanup_range_has_effect(0, len(cleanup_vars))
         return has_cleanup or self._constructor_cleanup_has_initialized_fields()
 
-    def _zero_cost_remaining_cleanup_unwind_label(self, start: int, end: int) -> str | None:
+    def _zero_cost_remaining_cleanup_unwind_label(
+        self: ExceptionLoweringHost, start: int, end: int
+    ) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
         if not self._current_func or not self._current_block:
@@ -224,18 +246,21 @@ class _ExceptionLoweringRaiseConstruction01:
             self._current_func.personality = DEFAULT_EH_PERSONALITY
 
         saved_block = self._current_block
-        self._current_block = cleanup_block
-        previous_cleanup_landing_state = self._emitting_zero_cost_cleanup_landing
-        self._emitting_zero_cost_cleanup_landing = True
+        self.activate_mir_block(cleanup_block)
+        previous_cleanup_landing_state = self.set_zero_cost_cleanup_landing(True)
         try:
             self._emit_cleanup_range(start, end)
         finally:
-            self._emitting_zero_cost_cleanup_landing = previous_cleanup_landing_state
-        self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
-        self._current_block = saved_block
+            _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
+        self._current_block.terminator = MirResumeTerminator(
+            landing_pad=landing_pad.result
+        )
+        self.activate_mir_block(saved_block)
         return cleanup_block.label
 
-    def _zero_cost_scope_cleanup_rethrow_unwind_label(self, parent_unwind_label: str | None) -> str | None:
+    def _zero_cost_scope_cleanup_rethrow_unwind_label(
+        self: ExceptionLoweringHost, parent_unwind_label: str | None
+    ) -> str | None:
         if not self._uses_zero_cost_exceptions() or parent_unwind_label is None:
             return None
         if not self._current_func or not self._current_block:
@@ -251,7 +276,11 @@ class _ExceptionLoweringRaiseConstruction01:
         landing_pad = MirLandingPad(
             label=cleanup_block.label,
             cleanup=True,
-            catches=[MirCatchClause(type_name=None, type_id=None, target_label=cleanup_block.label)],
+            catches=[
+                MirCatchClause(
+                    type_name=None, type_id=None, target_label=cleanup_block.label
+                )
+            ],
         )
         landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
         self._current_func.locals.append(landing_pad.result)
@@ -260,19 +289,22 @@ class _ExceptionLoweringRaiseConstruction01:
             self._current_func.personality = DEFAULT_EH_PERSONALITY
 
         saved_block = self._current_block
-        self._current_block = cleanup_block
-        caught_exception = self._current_func.new_var(f"{cleanup_block.label}_exception")
+        self.activate_mir_block(cleanup_block)
+        caught_exception = self._current_func.new_var(
+            f"{cleanup_block.label}_exception"
+        )
         caught_exception.type = HirUrefType()
-        cleanup_block.instructions.append(MirBeginCatchInstr(
-            landing_pad=landing_pad.result,
-            dest=caught_exception,
-        ))
-        previous_cleanup_landing_state = self._emitting_zero_cost_cleanup_landing
-        self._emitting_zero_cost_cleanup_landing = True
+        cleanup_block.instructions.append(
+            MirBeginCatchInstr(
+                landing_pad=landing_pad.result,
+                dest=caught_exception,
+            )
+        )
+        previous_cleanup_landing_state = self.set_zero_cost_cleanup_landing(True)
         try:
             self._emit_cleanup_range(start, len(cleanup_vars))
         finally:
-            self._emitting_zero_cost_cleanup_landing = previous_cleanup_landing_state
+            _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
         previous = cleanup_block.cleanup_emitted_start
         cleanup_block.cleanup_emitted_start = (
             start if previous is None else min(previous, start)
@@ -281,31 +313,29 @@ class _ExceptionLoweringRaiseConstruction01:
             caught_exception=caught_exception,
             unwind_label=parent_unwind_label,
         )
-        self._current_block = saved_block
+        self.activate_mir_block(saved_block)
         return cleanup_block.label
 
-    def _active_zero_cost_region_handles_scope_cleanup(self) -> bool:
+    def _active_zero_cost_region_handles_scope_cleanup(
+        self: ExceptionLoweringHost,
+    ) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
-        stack = getattr(self, "_zero_cost_eh_region_stack", None)
+        stack = self._zero_cost_eh_region_stack
         if not stack:
             return False
-        region = stack[-1]
-        name = region.get("name") if isinstance(region, dict) else getattr(region, "name", None)
-        return isinstance(name, str) and name.startswith("zero_finally")
+        return stack[-1].name.startswith("zero_finally")
 
-    def _outer_zero_cost_unwind_label(self) -> str | None:
+    def _outer_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
-        stack = getattr(self, "_zero_cost_eh_region_stack", None)
+        stack = self._zero_cost_eh_region_stack
         if not stack or len(stack) < 2:
             return None
         return self._zero_cost_region_unwind_label(stack[-2])
 
-    def _zero_cost_region_unwind_label(self, region) -> str | None:
-        landing_pad = getattr(region, "landing_pad", None)
-        if landing_pad is not None:
-            return getattr(landing_pad, "label", None)
-        if isinstance(region, dict):
-            return region.get("unwind_label") or region.get("landing_label")
-        return None
+    def _zero_cost_region_unwind_label(
+        self: ExceptionLoweringHost,
+        region: MirEHRegion,
+    ) -> str | None:
+        return region.landing_pad.label

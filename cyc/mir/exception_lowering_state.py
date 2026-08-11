@@ -1,0 +1,87 @@
+"""拥有 raise 与 zero-cost cleanup lowering 的运行时状态。"""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import HirVarDecl
+from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.eh import (
+    MirCatchCleanupLayout,
+    MirCatchLandingSequence,
+    MirEHRegion,
+)
+from cyc.mir.exception_abi import ExceptionBindingSlotsRegistry
+from cyc.mir.exception_lowering_contract import (
+    ExceptionLoweringStateSlots,
+    ExceptionTryTransferFrame,
+)
+from cyc.mir.ir import MirBasicBlock
+
+__all__: list[str] = ["ExceptionLoweringStateMixin"]
+
+
+class ExceptionLoweringStateMixin:
+    """集中拥有一次 lowerer 生命周期内的异常控制流状态。"""
+
+    def __init__(self) -> None:
+        self._current_block: MirBasicBlock | None = None
+        self._cleanup_vars: list[CleanupEntry] = []
+        self._emitting_zero_cost_cleanup_landing: bool = False
+        self._reset_exception_lowering_state()
+
+    def activate_mir_block(self, block: MirBasicBlock) -> None:
+        """把后续异常 lowering 输出切换到指定 basic block。"""
+
+        self._current_block = block
+
+    def replace_cleanup_entries(self, entries: list[CleanupEntry]) -> None:
+        """原子替换当前函数的 cleanup ownership 列表。"""
+
+        self._cleanup_vars = entries
+
+    def replace_zero_cost_catch_cleanup_stack(
+        self,
+        replacement: list[MirCatchCleanupLayout],
+    ) -> list[MirCatchCleanupLayout]:
+        """替换 active catch cleanup 栈并返回旧栈。"""
+
+        previous = self._zero_cost_catch_cleanup_stack
+        self._zero_cost_catch_cleanup_stack = replacement
+        return previous
+
+    def set_catch_body_consumption_suppressed(self, suppressed: bool) -> None:
+        """设置 catch body consumption 的临时抑制状态。"""
+
+        self._suppress_zero_cost_catch_body_consumption = suppressed
+
+    def set_zero_cost_cleanup_landing(self, active: bool) -> bool:
+        """切换 cleanup landing 状态并返回旧值。"""
+
+        previous = self._emitting_zero_cost_cleanup_landing
+        self._emitting_zero_cost_cleanup_landing = active
+        return previous
+
+    def _reset_exception_lowering_state(self) -> None:
+        self._exception_binding_slots: ExceptionBindingSlotsRegistry = (
+            ExceptionBindingSlotsRegistry()
+        )
+        self._exc_state: ExceptionLoweringStateSlots | None = None
+        self._try_stack: list[ExceptionTryTransferFrame] = []
+        self._except_exception_type_stack: list[MirCatchLandingSequence] = []
+        self._except_exception_payload_class_stack: list[str | None] = []
+        self._except_exception_decl_stack: list[HirVarDecl | None] = []
+        self._except_record_view_alias_stack: list[set[str]] = []
+        self._finally_pending_exception_stack: list[
+            ExceptionLoweringStateSlots | None
+        ] = []
+        self._zero_cost_finally_pending_exception_stack: list[
+            MirCatchLandingSequence | None
+        ] = []
+        self._zero_cost_eh_region_stack: list[MirEHRegion] = []
+        self._zero_cost_catch_sequence_stack: list[MirCatchLandingSequence] = []
+        self._zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout] = []
+        self._zero_cost_try_transferred_class_cleanup_stack: list[set[str]] = []
+        self._suppress_zero_cost_catch_body_consumption: bool = False
+        self._zero_cost_builtin_throw_helpers: dict[
+            tuple[str, tuple[str, str | None]],
+            str,
+        ] = {}

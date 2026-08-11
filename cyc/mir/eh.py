@@ -13,8 +13,14 @@ from typing import Any
 
 from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.hir.nodes import HirPrimitiveType, HirUrefType, PrimitiveKind
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirTerminator, MirVar
-
+from cyc.mir.ir import (
+    MirBasicBlock,
+    MirFunction,
+    MirInstruction,
+    MirOperand,
+    MirTerminator,
+    MirVar,
+)
 
 DEFAULT_EH_PERSONALITY = EH_PERSONALITY_SYMBOL
 
@@ -152,7 +158,7 @@ class MirCatchDispatchTerminator(MirTerminator):
 
 
 @dataclass(frozen=True)
-class MirBeginCatchInstr:
+class MirBeginCatchInstr(MirInstruction):
     """Instruction form for entering a catch block from a landing pad value."""
 
     landing_pad: MirVar
@@ -169,7 +175,7 @@ class MirCaughtExceptionField(Enum):
 
 
 @dataclass(frozen=True)
-class MirCaughtExceptionFieldInstr:
+class MirCaughtExceptionFieldInstr(MirInstruction):
     """Instruction form for reading one field from a caught exception object."""
 
     caught_exception: MirVar
@@ -178,7 +184,7 @@ class MirCaughtExceptionFieldInstr:
 
 
 @dataclass(frozen=True)
-class MirBuildStrValueInstr:
+class MirBuildStrValueInstr(MirInstruction):
     """Instruction form for building a Cy str value from ptr and length."""
 
     ptr: MirVar
@@ -187,7 +193,7 @@ class MirBuildStrValueInstr:
 
 
 @dataclass(frozen=True)
-class MirEndCatchInstr:
+class MirEndCatchInstr(MirInstruction):
     """Instruction form for leaving the current catch block."""
 
 
@@ -270,36 +276,50 @@ def build_catch_landing_sequence(
     func.landing_blocks[landing_block.label] = landing_pad
 
     caught_exception = MirVar(name=f"%{name_prefix}_exception", type=HirUrefType())
-    type_id = MirVar(name=f"%{name_prefix}_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+    type_id = MirVar(
+        name=f"%{name_prefix}_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64)
+    )
     message_ptr = MirVar(name=f"%{name_prefix}_message_ptr", type=HirUrefType())
-    message_len = MirVar(name=f"%{name_prefix}_message_len", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
+    message_len = MirVar(
+        name=f"%{name_prefix}_message_len",
+        type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+    )
     payload = MirVar(name=f"%{name_prefix}_payload", type=HirUrefType())
-    for local in (landing_pad.result, caught_exception, type_id, message_ptr, message_len, payload):
+    for local in (
+        landing_pad.result,
+        caught_exception,
+        type_id,
+        message_ptr,
+        message_len,
+        payload,
+    ):
         _append_local_once(func, local)
 
-    landing_block.instructions.extend([
-        MirBeginCatchInstr(landing_pad=landing_pad.result, dest=caught_exception),
-        MirCaughtExceptionFieldInstr(
-            caught_exception=caught_exception,
-            field=MirCaughtExceptionField.TYPE_ID,
-            dest=type_id,
-        ),
-        MirCaughtExceptionFieldInstr(
-            caught_exception=caught_exception,
-            field=MirCaughtExceptionField.MESSAGE_PTR,
-            dest=message_ptr,
-        ),
-        MirCaughtExceptionFieldInstr(
-            caught_exception=caught_exception,
-            field=MirCaughtExceptionField.MESSAGE_LEN,
-            dest=message_len,
-        ),
-        MirCaughtExceptionFieldInstr(
-            caught_exception=caught_exception,
-            field=MirCaughtExceptionField.PAYLOAD,
-            dest=payload,
-        ),
-    ])
+    landing_block.instructions.extend(
+        [
+            MirBeginCatchInstr(landing_pad=landing_pad.result, dest=caught_exception),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.TYPE_ID,
+                dest=type_id,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_PTR,
+                dest=message_ptr,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.MESSAGE_LEN,
+                dest=message_len,
+            ),
+            MirCaughtExceptionFieldInstr(
+                caught_exception=caught_exception,
+                field=MirCaughtExceptionField.PAYLOAD,
+                dest=payload,
+            ),
+        ]
+    )
     landing_block.terminator = MirCatchDispatchTerminator(
         type_id=type_id,
         catches=catches,
@@ -357,7 +377,11 @@ def build_try_catch_layout(
     landing_pad = MirLandingPad(
         label=landing_block.label,
         cleanup=cleanup,
-        catches=[MirCatchClause(type_name=None, type_id=None, target_label=unmatched_block.label)],
+        catches=[
+            MirCatchClause(
+                type_name=None, type_id=None, target_label=unmatched_block.label
+            )
+        ],
         resume_label=unmatched_block.label,
     )
     region = MirEHRegion(name=name_prefix, landing_pad=landing_pad)
@@ -370,7 +394,9 @@ def build_try_catch_layout(
         unmatched_label=unmatched_block.label,
         name_prefix=name_prefix,
     )
-    unmatched_block.terminator = MirRethrowTerminator(caught_exception=sequence.caught_exception)
+    unmatched_block.terminator = MirRethrowTerminator(
+        caught_exception=sequence.caught_exception
+    )
     return MirTryCatchLayout(
         region=region,
         landing_block=landing_block,
@@ -445,7 +471,11 @@ def build_iterator_next_eh_layout(
     landing_pad = MirLandingPad(
         label=landing_block.label,
         cleanup=False,
-        catches=[MirCatchClause(type_name=None, type_id=None, target_label=unmatched_block.label)],
+        catches=[
+            MirCatchClause(
+                type_name=None, type_id=None, target_label=unmatched_block.label
+            )
+        ],
         resume_label=unmatched_block.label,
     )
     region = MirEHRegion(name=name_prefix, landing_pad=landing_pad)

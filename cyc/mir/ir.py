@@ -28,7 +28,9 @@ GROUNDED_FUNCTIONS = frozenset(GLOBAL_FUNCTIONS)
 PRIMITIVE_METHODS = primitive_methods()
 
 # Compiler intrinsics that are legal to reference without prior definition
-COMPILER_INTRINSICS = frozenset({'range', 'alloc', 'dealloc'}) | BUILTIN_EXCEPTIONS | GROUNDED_FUNCTIONS
+COMPILER_INTRINSICS = (
+    frozenset({"range", "alloc", "dealloc"}) | BUILTIN_EXCEPTIONS | GROUNDED_FUNCTIONS
+)
 
 
 # -- opcodes ------------------------------------------------------------------
@@ -40,21 +42,41 @@ class Opcode(Enum):
     # into a specific opcode payload over making codegen rediscover semantics.
     # Arithmetic
     ZERO = auto()
-    ADD = auto(); SUB = auto(); MUL = auto(); DIV = auto()
-    IDIV = auto(); MOD = auto()
+    ADD = auto()
+    SUB = auto()
+    MUL = auto()
+    DIV = auto()
+    IDIV = auto()
+    MOD = auto()
     NEG = auto()
     # Bitwise
-    AND = auto(); OR = auto(); XOR = auto(); SHL = auto(); SHR = auto()
+    AND = auto()
+    OR = auto()
+    XOR = auto()
+    SHL = auto()
+    SHR = auto()
     # Comparison
-    CMP_EQ = auto(); CMP_NE = auto(); CMP_LT = auto()
-    CMP_LE = auto(); CMP_GT = auto(); CMP_GE = auto()
+    CMP_EQ = auto()
+    CMP_NE = auto()
+    CMP_LT = auto()
+    CMP_LE = auto()
+    CMP_GT = auto()
+    CMP_GE = auto()
     # Memory
-    ALLOCA = auto(); LOAD = auto(); STORE = auto()
+    ALLOCA = auto()
+    LOAD = auto()
+    STORE = auto()
     BITCAST = auto()
-    PTR_ADD = auto(); PTR_DIFF = auto(); DEREF = auto()
-    RAW_ALLOC = auto(); RAW_DEALLOC = auto()
+    PTR_ADD = auto()
+    PTR_DIFF = auto()
+    DEREF = auto()
+    RAW_ALLOC = auto()
+    RAW_DEALLOC = auto()
     # Control flow
-    BR = auto(); BR_COND = auto();     RET = auto(); RET_VOID = auto()
+    BR = auto()
+    BR_COND = auto()
+    RET = auto()
+    RET_VOID = auto()
     TRAP = auto()
     THROW = auto()
     # Call
@@ -142,22 +164,52 @@ class MirVar:
     name: str
     type: Any = None  # LLVM type (filled during codegen)
     type_hint: str | None = None  # Class name for struct types
-    callable_abi: str | None = None  # "clean" for zero-cost callable values; None keeps legacy ABI
-    legacy_callable_boundary: bool = False  # True only for callable values known to require legacy storage
+    callable_abi: str | None = (
+        None  # "clean" for zero-cost callable values; None keeps legacy ABI
+    )
+    legacy_callable_boundary: bool = (
+        False  # True only for callable values known to require legacy storage
+    )
     callable_storage_abi: CallableStorageAbi | None = None
-    list_elem_callable_abi: str | None = None  # "clean" when list[callable] elements use clean callable layout
-    list_elem_list_elem_callable_abi: str | None = None  # "clean" when list[list[callable]] inner elements use clean callable layout
-    list_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # list[tuple[callable]] element tuple ABI metadata
-    list_elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # list[tuple[tuple[callable]]] element tuple-tuple ABI metadata
-    list_elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # list[tuple[list[callable]]] element tuple-list ABI metadata
-    list_elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # list[tuple[dict[..., callable]]] element tuple-dict ABI metadata
-    list_elem_dict_value_callable_abi: str | None = None  # "clean" when list[dict[..., callable]] value layout is clean
-    list_elem_dict_value_list_elem_callable_abi: str | None = None  # "clean" when list[dict[..., list[callable]]] value-list layout is clean
-    list_elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # list[dict[..., tuple[callable]]] value tuple ABI metadata
-    list_elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # list[dict[..., tuple[list[callable]]]] value tuple-list ABI metadata
-    list_elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # list[dict[..., tuple[tuple[callable]]]] value tuple-tuple ABI metadata
-    list_elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # list[dict[..., tuple[dict[..., callable]]]] value tuple-dict ABI metadata
-    set_elem_callable_abi: str | None = None  # "clean" when set[callable] elements use clean callable layout
+    list_elem_callable_abi: str | None = (
+        None  # "clean" when list[callable] elements use clean callable layout
+    )
+    list_elem_list_elem_callable_abi: str | None = (
+        None  # "clean" when list[list[callable]] inner elements use clean callable layout
+    )
+    list_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # list[tuple[callable]] element tuple ABI metadata
+    )
+    list_elem_tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    ) = None  # list[tuple[tuple[callable]]] element tuple-tuple ABI metadata
+    list_elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # list[tuple[list[callable]]] element tuple-list ABI metadata
+    )
+    list_elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = (
+        None  # list[tuple[dict[..., callable]]] element tuple-dict ABI metadata
+    )
+    list_elem_dict_value_callable_abi: str | None = (
+        None  # "clean" when list[dict[..., callable]] value layout is clean
+    )
+    list_elem_dict_value_list_elem_callable_abi: str | None = (
+        None  # "clean" when list[dict[..., list[callable]]] value-list layout is clean
+    )
+    list_elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # list[dict[..., tuple[callable]]] value tuple ABI metadata
+    )
+    list_elem_dict_value_tuple_elem_list_elem_callable_abis: (
+        tuple[str | None, ...] | None
+    ) = None  # list[dict[..., tuple[list[callable]]]] value tuple-list ABI metadata
+    list_elem_dict_value_tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    ) = None  # list[dict[..., tuple[tuple[callable]]]] value tuple-tuple ABI metadata
+    list_elem_dict_value_tuple_elem_dict_value_callable_abis: (
+        tuple[str | None, ...] | None
+    ) = None  # list[dict[..., tuple[dict[..., callable]]]] value tuple-dict ABI metadata
+    set_elem_callable_abi: str | None = (
+        None  # "clean" when set[callable] elements use clean callable layout
+    )
     set_elem_list_elem_callable_abi: str | None = None
     set_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
     set_elem_tuple_elem_tuple_elem_callable_abis: (
@@ -168,33 +220,75 @@ class MirVar:
     set_elem_dict_value_callable_abi: str | None = None
     set_elem_dict_value_list_elem_callable_abi: str | None = None
     set_elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    set_elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
+    set_elem_dict_value_tuple_elem_list_elem_callable_abis: (
+        tuple[str | None, ...] | None
+    ) = None
     set_elem_dict_value_tuple_elem_tuple_elem_callable_abis: (
         tuple[tuple[str | None, ...] | None, ...] | None
     ) = None
-    set_elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
-    dict_value_callable_abi: str | None = None  # "clean" when dict[..., callable] values use clean callable layout
-    dict_value_list_elem_callable_abi: str | None = None  # "clean" when dict[..., list[callable]] value elements use clean callable layout
-    dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # dict[..., tuple[callable]] value tuple ABI metadata
-    dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # dict[..., tuple[tuple[callable]]] value tuple-tuple ABI metadata
-    dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # dict[..., tuple[list[callable]]] value tuple-list ABI metadata
-    dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # dict[..., tuple[dict[..., callable]]] value tuple-dict ABI metadata
-    tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # per-element callable ABI metadata for tuple storage
-    tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # per-element tuple[callable] ABI metadata for tuple storage
-    tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # per-element list[callable] ABI metadata for tuple storage
-    tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # per-element dict[..., callable] ABI metadata for tuple storage
-    tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None  # per-element ref[callable]/cref[callable] inner ABI metadata for tuple storage
-    ref_inner_callable_abi: str | None = None  # "clean" when ref[callable]/cref[callable] points at clean callable storage
+    set_elem_dict_value_tuple_elem_dict_value_callable_abis: (
+        tuple[str | None, ...] | None
+    ) = None
+    dict_value_callable_abi: str | None = (
+        None  # "clean" when dict[..., callable] values use clean callable layout
+    )
+    dict_value_list_elem_callable_abi: str | None = (
+        None  # "clean" when dict[..., list[callable]] value elements use clean callable layout
+    )
+    dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # dict[..., tuple[callable]] value tuple ABI metadata
+    )
+    dict_value_tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    ) = None  # dict[..., tuple[tuple[callable]]] value tuple-tuple ABI metadata
+    dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # dict[..., tuple[list[callable]]] value tuple-list ABI metadata
+    )
+    dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = (
+        None  # dict[..., tuple[dict[..., callable]]] value tuple-dict ABI metadata
+    )
+    tuple_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # per-element callable ABI metadata for tuple storage
+    )
+    tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    ) = None  # per-element tuple[callable] ABI metadata for tuple storage
+    tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # per-element list[callable] ABI metadata for tuple storage
+    )
+    tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = (
+        None  # per-element dict[..., callable] ABI metadata for tuple storage
+    )
+    tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = (
+        None  # per-element ref[callable]/cref[callable] inner ABI metadata for tuple storage
+    )
+    ref_inner_callable_abi: str | None = (
+        None  # "clean" when ref[callable]/cref[callable] points at clean callable storage
+    )
     ref_inner_callable_storage_abi: CallableStorageAbi | None = None
-    ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[callable]] inner tuple ABI metadata
-    ref_inner_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[list[callable]]] inner tuple-list ABI metadata
-    ref_inner_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # ref[tuple[tuple[callable]]] inner tuple-tuple ABI metadata
-    ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[dict[..., callable]]] inner tuple-dict ABI metadata
-    vref_abi: str | None = None  # "clean" when vref dynamic dispatch may use clean slots
+    ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # ref[tuple[callable]] inner tuple ABI metadata
+    )
+    ref_inner_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = (
+        None  # ref[tuple[list[callable]]] inner tuple-list ABI metadata
+    )
+    ref_inner_tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    ) = None  # ref[tuple[tuple[callable]]] inner tuple-tuple ABI metadata
+    ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = (
+        None  # ref[tuple[dict[..., callable]]] inner tuple-dict ABI metadata
+    )
+    vref_abi: str | None = (
+        None  # "clean" when vref dynamic dispatch may use clean slots
+    )
     vref_actual_type: Any = None
     _address_value: bool = field(default=False, init=False, repr=False, compare=False)
-    _callable_env_owned: bool = field(default=False, init=False, repr=False, compare=False)
-    _callable_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _callable_env_owned: bool = field(
+        default=False, init=False, repr=False, compare=False
+    )
+    _callable_env_moved: bool = field(
+        default=False, init=False, repr=False, compare=False
+    )
     _tuple_env_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _tuple_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _list_owned: bool = field(default=False, init=False, repr=False, compare=False)
@@ -361,14 +455,20 @@ class MirVar:
 @dataclass
 class MirOperand:
     """An instruction operand."""
+
     kind: str  # 'var', 'const', 'global'
     value: Any
     type: Any = None
 
 
+class MirInstruction:
+    """所有可出现在 basic block 指令序列中的 MIR 指令基类。"""
+
+
 @dataclass
-class MirInstr:
+class MirInstr(MirInstruction):
     """A single three-address code instruction."""
+
     opcode: Opcode
     dest: MirVar | None = None
     lhs: MirOperand | None = None
@@ -382,8 +482,9 @@ class MirTerminator:
 @dataclass
 class MirBasicBlock:
     """A basic block: linear sequence of instructions ending with a terminator."""
+
     label: str
-    instructions: list[MirInstr] = field(default_factory=list)
+    instructions: list[MirInstruction] = field(default_factory=list)
     terminator: MirInstr | MirTerminator | None = None
     predecessors: list[str] = field(default_factory=list)
     zero_cost_finally_exception_consumed: bool = False
@@ -393,6 +494,7 @@ class MirBasicBlock:
 @dataclass
 class MirFunction:
     """A compiled function in MIR form."""
+
     name: str
     source_name: str | None = None
     owner_type_name: str | None = None
@@ -407,9 +509,15 @@ class MirFunction:
     return_ref_inner_callable_abi: str | None = None
     return_ref_inner_callable_storage_abi: CallableStorageAbi | None = None
     return_ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    return_ref_inner_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
-    return_ref_inner_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None
-    return_ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
+    return_ref_inner_tuple_elem_list_elem_callable_abis: (
+        tuple[str | None, ...] | None
+    ) = None
+    return_ref_inner_tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    ) = None
+    return_ref_inner_tuple_elem_dict_value_callable_abis: (
+        tuple[str | None, ...] | None
+    ) = None
     exception_lowering_mode: ExceptionLoweringMode | None = None
     explicit_exception_abi_reason: ExceptionAbiFallbackReason | None = None
     personality: str | None = None
@@ -422,7 +530,7 @@ class MirFunction:
     locals: list[MirVar] = field(default_factory=list)
     attributes: set[str] = field(default_factory=set)
     is_external_declaration: bool = False
-    
+
     def new_block(self, label: str) -> MirBasicBlock:
         if label in self.blocks:
             base = label
@@ -433,7 +541,7 @@ class MirFunction:
         bb = MirBasicBlock(label=label)
         self.blocks[label] = bb
         return bb
-    
+
     def new_var(self, prefix: str = "t") -> MirVar:
         v = MirVar(name=f"%{prefix}{len(self.locals)}")
         self.locals.append(v)
@@ -443,6 +551,7 @@ class MirFunction:
 @dataclass
 class MirGlobalVar:
     """A module-level storage slot."""
+
     name: str
     symbol: str
     type: Any = None
@@ -455,6 +564,7 @@ class MirGlobalVar:
 @dataclass
 class MirTypeObjectStaticWitnessEntry:
     """A type[Interface].staticmethod dispatch row."""
+
     actual_type_id: int
     function_name: str
 
@@ -462,6 +572,7 @@ class MirTypeObjectStaticWitnessEntry:
 @dataclass
 class MirTypeObjectStaticWitnessTable:
     """A closed ABI table for one type[Interface] static requirement dispatch site."""
+
     symbol: str
     target_name: str
     method_name: str
@@ -471,6 +582,7 @@ class MirTypeObjectStaticWitnessTable:
 @dataclass
 class MirTypeObjectConstructorEntry:
     """A type[Interface]() constructor dispatch row."""
+
     actual_type_id: int
     result_index: int
     constructor_name: str | None = None
@@ -484,6 +596,7 @@ class MirTypeObjectConstructorEntry:
 @dataclass
 class MirTypeObjectConstructorTable:
     """A closed ABI table for one type[Interface]() constructor dispatch site."""
+
     symbol: str
     target_name: str
     entries: list[MirTypeObjectConstructorEntry] = field(default_factory=list)
@@ -492,13 +605,18 @@ class MirTypeObjectConstructorTable:
 @dataclass
 class MirModule:
     """Top-level MIR module."""
+
     name: str
     callable_abi_metadata: MirCallableAbiMetadata = field(
         default_factory=MirCallableAbiMetadata
     )
     functions: list[MirFunction] = field(default_factory=list)
     global_vars: list[MirGlobalVar] = field(default_factory=list)
-    type_object_static_witness_tables: list[MirTypeObjectStaticWitnessTable] = field(default_factory=list)
-    type_object_constructor_tables: list[MirTypeObjectConstructorTable] = field(default_factory=list)
+    type_object_static_witness_tables: list[MirTypeObjectStaticWitnessTable] = field(
+        default_factory=list
+    )
+    type_object_constructor_tables: list[MirTypeObjectConstructorTable] = field(
+        default_factory=list
+    )
     legacy_callable_storage_target_names: tuple[str, ...] = ()
     external_dependency_value_type_origins: tuple[tuple[str, str], ...] = ()

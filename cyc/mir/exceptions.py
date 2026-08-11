@@ -2,80 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
-
-from cyc.exceptions import (
-    BUILTIN_EXCEPTIONS,
-    exception_class_matches,
-    exception_matches,
-)
-from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
-    HirArrayType,
-    HirAttr,
-    HirBreak,
-    HirCall,
-    HirClass,
-    HirContinue,
-    HirDel,
-    HirDictType,
-    HirExpression,
-    HirFor,
-    HirFunction,
-    HirFuncType,
-    HirIf,
-    HirListType,
-    HirLiteral,
-    HirMatch,
-    HirNameRef,
-    HirNewExpr,
-    HirPrimitiveType,
-    HirRaise,
-    HirRefType,
-    HirReturn,
-    HirSetType,
-    HirTry,
-    HirTupleType,
-    HirUnresolvedType,
-    HirUrefType,
     HirVarDecl,
-    HirWhile,
-    PrimitiveKind,
 )
 from cyc.mir.callable_tracking import CallableTrackingMixin
-from cyc.mir.eh import (
-    DEFAULT_EH_PERSONALITY,
-    MirBeginCatchInstr,
-    MirBuildStrValueInstr,
-    MirCatchClause,
-    MirCatchCleanupLayout,
-    MirCatchLandingSequence,
-    MirCaughtExceptionField,
-    MirCaughtExceptionFieldInstr,
-    MirEHRegion,
-    MirEndCatchInstr,
-    MirLandingPad,
-    MirResumeTerminator,
-    MirRethrowTerminator,
-    MirThrowTerminator,
-    build_try_catch_layout,
-)
 from cyc.mir.exception_abi import (
     ExceptionBindingSlotsRegistry,
-    ExceptionLoweringMode,
     ExceptionObjectSlots,
-    builtin_exception_type_id,
-    exception_object_slots,
-    exception_object_value_field,
-    exception_object_value_type,
-    exception_object_values,
-    exception_record_field,
-    exception_record_value_type,
 )
 from cyc.mir.exception_body_unwind_analysis import ExceptionBodyUnwindAnalysisMixin
 from cyc.mir.exception_catch_binding_analysis import ExceptionCatchBindingAnalysisMixin
 from cyc.mir.exception_catch_body_analysis import ExceptionCatchBodyAnalysisMixin
+from cyc.mir.exception_catch_payload_cleanup import (
+    ExceptionCatchPayloadCleanupMixin,
+)
 from cyc.mir.exception_catch_payload_fields import (
     ExceptionCatchPayloadFieldAnalysisMixin,
 )
@@ -85,23 +25,44 @@ from cyc.mir.exception_catch_statement_analysis import (
 from cyc.mir.exception_constructor_cleanup import ExceptionConstructorCleanupMixin
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.exception_effect_summary import ExceptionEffectSummaryMixin
+from cyc.mir.exception_finally_cleanup_lowering import (
+    ExceptionFinallyCleanupLoweringMixin,
+)
+from cyc.mir.exception_finally_cleanup_regions import (
+    ExceptionFinallyCleanupRegionsMixin,
+)
+from cyc.mir.exception_lowering_state import ExceptionLoweringStateMixin
 from cyc.mir.exception_nested_try_unwind_analysis import (
     ExceptionNestedTryUnwindAnalysisMixin,
 )
 from cyc.mir.exception_payload_borrow_analysis import (
     ExceptionPayloadBorrowAnalysisMixin,
 )
+from cyc.mir.exception_payload_cleanup import ExceptionPayloadCleanupMixin
 from cyc.mir.exception_payload_escape_analysis import (
     ExceptionPayloadEscapeAnalysisMixin,
 )
 from cyc.mir.exception_payload_type_analysis import ExceptionPayloadTypeAnalysisMixin
+from cyc.mir.exception_raise_callable_context import ExceptionRaiseCallableContextMixin
+from cyc.mir.exception_raise_constructor_cleanup import (
+    ExceptionRaiseConstructorCleanupMixin,
+)
+from cyc.mir.exception_raise_dispatch import ExceptionRaiseDispatchMixin
+from cyc.mir.exception_raise_object_construction import (
+    ExceptionRaiseObjectConstructionMixin,
+)
 from cyc.mir.exception_raise_unwind_analysis import ExceptionRaiseUnwindAnalysisMixin
+from cyc.mir.exception_raise_zero_cost_support import (
+    ExceptionRaiseZeroCostSupportMixin,
+)
 from cyc.mir.exception_record_queries import ExceptionRecordQueryMixin
+from cyc.mir.exception_reraise_transfer import ExceptionReraiseTransferMixin
 from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 from cyc.mir.exception_statement_unwind_analysis import (
     ExceptionStatementUnwindAnalysisMixin,
 )
 from cyc.mir.exception_try_callable_context import ExceptionTryCallableContextMixin
+from cyc.mir.exception_try_catch_lowering import ExceptionTryCatchLoweringMixin
 from cyc.mir.exception_try_except_unwind_analysis import (
     ExceptionTryExceptUnwindAnalysisMixin,
 )
@@ -118,52 +79,18 @@ from cyc.mir.exception_unwind_callable_dispatch import (
 )
 from cyc.mir.exception_unwind_target_analysis import ExceptionUnwindTargetAnalysisMixin
 from cyc.mir.exception_unwind_traversal import ExceptionUnwindTraversalMixin
-from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.scalar_slots import ScalarSlotLoweringMixin
-
-from ._exception_lowering_raise_construction_01 import (
-    _ExceptionLoweringRaiseConstruction01,
-)
-from ._exception_lowering_raise_construction_02 import (
-    _ExceptionLoweringRaiseConstruction02,
-)
-from ._exception_lowering_raise_construction_03 import (
-    _ExceptionLoweringRaiseConstruction03,
-)
-from ._exception_lowering_raise_construction_04 import (
-    _ExceptionLoweringRaiseConstruction04,
-)
-from ._exception_lowering_raise_construction_05 import (
-    _ExceptionLoweringRaiseConstruction05,
-)
-from ._exception_lowering_zero_cost_lowering_01 import (
-    _ExceptionLoweringZeroCostLowering01,
-)
-from ._exception_lowering_zero_cost_lowering_02 import (
-    _ExceptionLoweringZeroCostLowering02,
-)
-from ._exception_lowering_zero_cost_lowering_03 import (
-    _ExceptionLoweringZeroCostLowering03,
-)
-from ._exception_lowering_zero_cost_lowering_04 import (
-    _ExceptionLoweringZeroCostLowering04,
-)
-from ._exception_lowering_zero_cost_lowering_05 import (
-    _ExceptionLoweringZeroCostLowering05,
-)
-from ._exception_lowering_zero_cost_lowering_06 import (
-    _ExceptionLoweringZeroCostLowering06,
-)
 
 __all__: list[str] = ["ExceptionLoweringMixin"]
 
 
 class ExceptionLoweringMixin(
-    _ExceptionLoweringRaiseConstruction01,
-    _ExceptionLoweringRaiseConstruction02,
-    _ExceptionLoweringRaiseConstruction03,
-    _ExceptionLoweringRaiseConstruction04,
-    _ExceptionLoweringRaiseConstruction05,
+    ExceptionLoweringStateMixin,
+    ExceptionRaiseDispatchMixin,
+    ExceptionRaiseZeroCostSupportMixin,
+    ExceptionRaiseCallableContextMixin,
+    ExceptionRaiseObjectConstructionMixin,
+    ExceptionRaiseConstructorCleanupMixin,
     ExceptionConstructorCleanupMixin,
     ExceptionEffectSummaryMixin,
     ExceptionUnwindTargetAnalysisMixin,
@@ -187,12 +114,12 @@ class ExceptionLoweringMixin(
     ExceptionPayloadBorrowAnalysisMixin,
     ExceptionPayloadTypeAnalysisMixin,
     ExceptionPayloadEscapeAnalysisMixin,
-    _ExceptionLoweringZeroCostLowering01,
-    _ExceptionLoweringZeroCostLowering02,
-    _ExceptionLoweringZeroCostLowering03,
-    _ExceptionLoweringZeroCostLowering04,
-    _ExceptionLoweringZeroCostLowering05,
-    _ExceptionLoweringZeroCostLowering06,
+    ExceptionFinallyCleanupLoweringMixin,
+    ExceptionFinallyCleanupRegionsMixin,
+    ExceptionTryCatchLoweringMixin,
+    ExceptionReraiseTransferMixin,
+    ExceptionCatchPayloadCleanupMixin,
+    ExceptionPayloadCleanupMixin,
     CallableTrackingMixin,
     ExceptionAbiContextMixin,
     ExplicitExceptionOpsMixin,

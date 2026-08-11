@@ -4895,7 +4895,12 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._current_block = entry
         lowerer._scope_stack = []
         lowerer._cleanup_vars = []
-        lowerer._zero_cost_eh_region_stack = [{"landing_label": "landing"}]
+        lowerer._zero_cost_eh_region_stack = [
+            MirEHRegion(
+                name="active_call_region",
+                landing_pad=MirLandingPad(label="landing"),
+            )
+        ]
 
         emitted_invoke = lowerer._emit_call_or_invoke(
             callee=MirOperand(kind="const", value="may_throw"),

@@ -62,6 +62,10 @@ def _category_for_residual_hit(rel_path: str, token: str, line: str) -> str | No
         return "lowering_policy"
     if rel_path.startswith("cyc/mir/_exception_lowering_"):
         return "exception_lowering_helpers"
+    if rel_path.startswith("cyc/mir/exception_") and not rel_path.endswith(
+        ("_contract.py", "_host.py")
+    ):
+        return "exception_lowering_helpers"
     if rel_path.startswith("cyc/mir/_variant_lowering_"):
         return "legacy_bridge_call_sites"
     if rel_path.startswith("cyc/mir/_expression_lowering_"):
@@ -256,18 +260,21 @@ def scan_legacy_exception_abi_api_usage(root: Path) -> list[LegacyApiUsageHit]:
                         allowed_paths=(),
                     )
                 )
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                if node.value in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS:
-                    hits.append(
-                        LegacyApiUsageHit(
-                            path=rel_path,
-                            line=node.lineno,
-                            column=node.col_offset + 1,
-                            api=node.value,
-                            usage="string",
-                            allowed_paths=(),
-                        )
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value in REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+            ):
+                hits.append(
+                    LegacyApiUsageHit(
+                        path=rel_path,
+                        line=node.lineno,
+                        column=node.col_offset + 1,
+                        api=node.value,
+                        usage="string",
+                        allowed_paths=(),
                     )
+                )
     return hits
 
 
