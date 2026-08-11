@@ -1,4 +1,4 @@
-"""Function-level state management for HIR type inference."""
+"""管理 HIR 函数类型推断期间的上下文状态。"""
 
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
@@ -11,9 +11,12 @@ from cyc.hir.nodes import (
     HirListType,
     HirModule,
     HirProtocol,
+    HirType,
     HirTypeAlias,
 )
 from cyc.hir.symbol_identity import FunctionCapability
+
+__all__: list[str] = ["FunctionInferenceMixin"]
 
 
 class FunctionInferenceMixin:
@@ -37,16 +40,12 @@ class FunctionInferenceMixin:
         prev_deleted_refs = self._deleted_refs
         prev_grounding = self._grounding
         prev_generic_params = self._current_generic_params
-        prev_const_method_self = getattr(self, "_const_method_self", False)
+        prev_const_method_self = self._const_method_self
         prev_except_depth = self._except_depth
         prev_match_narrowing_stack = self._match_narrowing_stack
-        prev_current_function = getattr(self, "_current_function", None)
-        prev_destructor_local_receivers = getattr(
-            self,
-            "_destructor_local_constructor_receivers",
-            set(),
-        )
-        prev_destructor_self_ref_receivers = getattr(self, "_destructor_self_ref_receivers", set())
+        prev_current_function = self._current_function
+        prev_destructor_local_receivers = self._destructor_local_constructor_receivers
+        prev_destructor_self_ref_receivers = self._destructor_self_ref_receivers
         prev_classes = self._classes
         prev_protocols = self._protocols
         prev_type_aliases = self._type_aliases
@@ -57,16 +56,21 @@ class FunctionInferenceMixin:
         if func.return_type:
             declared_return_type = self._storage_type_context(func.return_type)
         closed_return_abi = self._function_uses_closed_return_abi(func) or (
-            declared_return_type is not None and self._is_protocol_type(declared_return_type)
+            declared_return_type is not None
+            and self._is_protocol_type(declared_return_type)
         )
         self._current_return_closed_abi = closed_return_abi
-        self._infer_current_return_type = func.return_type is None or not closed_return_abi
+        self._infer_current_return_type = (
+            func.return_type is None or not closed_return_abi
+        )
         self._infer_current_return_none_seen = False
         if declared_return_type is not None:
             func.surface_return_type = declared_return_type
             if closed_return_abi:
-                func._protocol_return_type = (
-                    declared_return_type if self._is_protocol_type(declared_return_type) else None
+                func.protocol_return_type = (
+                    declared_return_type
+                    if self._is_protocol_type(declared_return_type)
+                    else None
                 )
                 func.return_type = self._protocol_storage_type(declared_return_type)
                 self._current_return_type = (
@@ -77,14 +81,16 @@ class FunctionInferenceMixin:
                 func.return_constraint_type = declared_return_type
                 func.return_type = None
                 self._current_return_type = None
-                self._current_return_constraint_type = self._resolve_type(declared_return_type)
+                self._current_return_constraint_type = self._resolve_type(
+                    declared_return_type
+                )
         else:
             self._current_return_type = None
             self._current_return_constraint_type = None
         self._assigned = set(self._module_assigned)
         self._deleted_refs = set()
         self._current_generic_params = func.generic_params
-        self._const_method_self = decorators_mark_const_method(getattr(func, "decorator_calls", []))
+        self._const_method_self = decorators_mark_const_method(func.decorator_calls)
         self._except_depth = 0
         self._match_narrowing_stack = []
         self._current_function = func
@@ -109,7 +115,10 @@ class FunctionInferenceMixin:
                 if self._stmt_stops_current_flow(stmt):
                     break
 
-            if self._infer_current_return_type and self._current_return_type is not None:
+            if (
+                self._infer_current_return_type
+                and self._current_return_type is not None
+            ):
                 func.return_type = self._current_return_type
             elif (
                 self._infer_current_return_type
@@ -131,7 +140,9 @@ class FunctionInferenceMixin:
             self._except_depth = prev_except_depth
             self._match_narrowing_stack = prev_match_narrowing_stack
             self._current_function = prev_current_function
-            self._destructor_local_constructor_receivers = prev_destructor_local_receivers
+            self._destructor_local_constructor_receivers = (
+                prev_destructor_local_receivers
+            )
             self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers
             self._classes = prev_classes
             self._protocols = prev_protocols
@@ -144,7 +155,7 @@ class FunctionInferenceMixin:
         """识别需要实例化后再推断的函数，并记录对应模板种类。"""
 
         # 1. 签名声明没有函数体，但其返回类型仍需进入当前 storage type 语境。
-        if getattr(func, "is_ellipsis_body", False):
+        if func.is_ellipsis_body:
             if func.return_type:
                 func.return_type = self._storage_type_context(func.return_type)
                 func.return_type = self._resolve_type(func.return_type)
@@ -159,22 +170,17 @@ class FunctionInferenceMixin:
             self._inferred_functions.add(id(func))
             return True
 
-        if (
-            not func.specialization.is_instance(FunctionSpecializationKind.VARARGS)
-            and self._function_has_varargs(func, skip_self=skip_self)
-        ):
+        if not func.specialization.is_instance(
+            FunctionSpecializationKind.VARARGS
+        ) and self._function_has_varargs(func, skip_self=skip_self):
             return mark_template(FunctionSpecializationKind.VARARGS)
-        if (
-            not func.specialization.is_instance(FunctionSpecializationKind.KWARGS)
-            and self._function_has_kwargs(func, skip_self=skip_self)
-        ):
+        if not func.specialization.is_instance(
+            FunctionSpecializationKind.KWARGS
+        ) and self._function_has_kwargs(func, skip_self=skip_self):
             return mark_template(FunctionSpecializationKind.KWARGS)
-        if (
-            not func.specialization.is_instance(
-                FunctionSpecializationKind.UNION_PARAMETER
-            )
-            and self._function_has_union_params(func)
-        ):
+        if not func.specialization.is_instance(
+            FunctionSpecializationKind.UNION_PARAMETER
+        ) and self._function_has_union_params(func):
             return mark_template(FunctionSpecializationKind.UNION_PARAMETER)
         if (
             not func.specialization.is_instance(
@@ -215,14 +221,16 @@ class FunctionInferenceMixin:
                 param.surface_type_annotation = original_param_type
                 if isinstance(original_param_type, HirIListType):
                     original_param_type = HirListType(inner=original_param_type.inner)
-                param._protocol_annotation = (
-                    original_param_type if self._is_protocol_type(original_param_type) else None
+                param.protocol_annotation = (
+                    original_param_type
+                    if self._is_protocol_type(original_param_type)
+                    else None
                 )
                 param.type_annotation = self._protocol_storage_type(original_param_type)
                 param_decl = param.declaration
                 if param_decl is not None:
-                    if getattr(param, "_protocol_annotation", None) is not None:
-                        param_decl._protocol_annotation = param._protocol_annotation
+                    if param.protocol_annotation is not None:
+                        param_decl.protocol_annotation = param.protocol_annotation
                     param_decl.type_annotation = param.type_annotation
                     param_decl.resolved_type = param.type_annotation
 
@@ -230,44 +238,46 @@ class FunctionInferenceMixin:
             if param.default is not None:
                 self._infer_expr(param.default)
                 if param.type_annotation:
-                    protocol_type = getattr(param, "_protocol_annotation", None)
+                    protocol_type = param.protocol_annotation
                     if protocol_type:
-                        param.default = self._coerce_protocol_value(protocol_type, param.default)
+                        param.default = self._coerce_protocol_value(
+                            protocol_type, param.default
+                        )
                     param_type = self._resolve_type(param.type_annotation)
-                    param.default = self._coerce_argument_expr(param.default, param_type)
+                    param.default = self._coerce_argument_expr(
+                        param.default, param_type
+                    )
                     self._check_assignable(param_type, param.default.resolved_type)
             self._assigned.add(param.name)
 
         # 3. 闭包捕获值在进入函数体前也属于已赋值变量。
-        for captured in getattr(func, "captured_vars", []):
+        for captured in func.captured_vars:
             self._assigned.add(captured.name)
 
     def _ensure_function_inferred(self, func: HirFunction) -> None:
         if func.return_type is None or id(func) not in self._inferred_functions:
             self._infer_function(func)
 
-    def _function_effective_return_type(self, func: HirFunction):
+    def _function_effective_return_type(self, func: HirFunction) -> HirType | None:
         return (
-            func.return_type
-            or func.return_constraint_type
-            or func.surface_return_type
+            func.return_type or func.return_constraint_type or func.surface_return_type
         )
 
     def _function_uses_closed_return_abi(self, func: HirFunction) -> bool:
         return (
-            getattr(func, "is_interface_abi", False)
+            func.is_interface_abi
             or func.specialization.interface_slot is not None
             or func.is_protocol_default_method
         )
 
     def _merge_origin_module_type_bindings(self, func: HirFunction) -> None:
         origin_module = self._function_origin_module(func)
-        if origin_module is None or origin_module is getattr(self, "_module", None):
+        if origin_module is None or origin_module is self._module:
             return
         self._classes = dict(self._classes)
         self._protocols = dict(self._protocols)
         self._type_aliases = dict(self._type_aliases)
-        for decl in getattr(origin_module, "declarations", []) or []:
+        for decl in origin_module.declarations:
             if isinstance(decl, HirClass):
                 self._classes.setdefault(decl.name, decl)
             elif isinstance(decl, HirProtocol):
@@ -277,7 +287,7 @@ class FunctionInferenceMixin:
 
     def _function_origin_module(self, func: HirFunction) -> HirModule | None:
         origin_name = func.provenance.origin_module_name
-        root = getattr(self, "_module", None)
+        root = self._module
         if origin_name is None or root is None:
             return None
         for module in self._reachable_hir_modules(root):
@@ -296,9 +306,7 @@ class FunctionInferenceMixin:
             modules.append(module)
 
         add(root)
-        root_declarations = list(getattr(root, "body", []) or []) + list(
-            getattr(root, "declarations", []) or []
-        )
+        root_declarations = [*root.body, *root.declarations]
         for decl in root_declarations:
             if isinstance(decl, HirModule):
                 add(decl)
@@ -308,9 +316,7 @@ class FunctionInferenceMixin:
                 if isinstance(namespace, HirModule):
                     add(namespace)
             for import_info in decl.import_metadata.resolved_imports:
-                imported = getattr(import_info, "imported_module", None)
-                if isinstance(imported, HirModule):
-                    add(imported)
+                add(import_info.imported_module)
         return modules
 
     def _should_skip_self_for_template_detection(self, func: HirFunction) -> bool:
@@ -320,5 +326,5 @@ class FunctionInferenceMixin:
             return True
         if func.declaring_protocol_name is not None:
             return True
-        current_class = getattr(self, "_current_class", None)
-        return current_class is not None and func in getattr(current_class, "members", [])
+        current_class = self._current_class
+        return current_class is not None and func in current_class.members

@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirModule,
     HirNameRef,
     HirNewExpr,
+    HirParam,
     HirPrimitiveType,
     HirVarDecl,
     PrimitiveKind,
@@ -105,12 +106,17 @@ class HirMetadataTests(unittest.TestCase):
     def test_node_owned_semantic_metadata_has_explicit_defaults(self) -> None:
         int_type = HirPrimitiveType(PrimitiveKind.INT64)
         function = HirFunction("work")
+        parameter = HirParam("value")
         declaration = HirVarDecl("item")
         call = HirCall(HirNameRef("len"), [HirNameRef("items")])
         new_expr = HirNewExpr(int_type)
 
         self.assertIsNone(function.surface_return_type)
         self.assertIsNone(function.return_constraint_type)
+        self.assertIsNone(function.protocol_return_type)
+        self.assertIsNone(function.interface_context)
+        self.assertIsNone(parameter.protocol_annotation)
+        self.assertIsNone(declaration.protocol_annotation)
         self.assertFalse(declaration.is_implicit_assignment_helper)
         self.assertIsNone(call.cref_protocol_receiver)
         self.assertIsNone(new_expr.resolved_element_constructor)

@@ -59,6 +59,12 @@ class HirParam(HirNode):
         repr=False,
         compare=False,
     )
+    protocol_annotation: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     class_assign_function: HirFunction | None = field(
         default=None,
         init=False,
@@ -109,6 +115,18 @@ class HirFunction(HirNode):
     scope: SemanticScopeView[HirNode, HirFunction] | None = None
     is_ellipsis_body: bool = False
     is_interface_abi: bool = False
+    interface_context: str | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    protocol_return_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     is_lambda_function: bool = field(
         default=False,
         init=False,

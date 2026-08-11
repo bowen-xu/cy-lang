@@ -125,6 +125,8 @@ class TypeInferrer(
         self._module: HirModule | None = None
         self._module_assigned: set[str] = set()
         self._current_class: HirClass | None = None
+        self._current_function: HirFunction | None = None
+        self._const_method_self: bool = False
         self._protocols: dict[str, HirProtocol] = {}
         self._current_generic_params: list[HirGenericParam] = []
         self._inferred_functions: set[int] = set()
@@ -153,6 +155,8 @@ class TypeInferrer(
         self._mono_instances = []
         self._generic_class_instances = {}
         self._module = module
+        self._current_function = None
+        self._const_method_self = False
         self._inferred_functions = set()
         self._inferring_functions = set()
         self._inferred_classes = set()

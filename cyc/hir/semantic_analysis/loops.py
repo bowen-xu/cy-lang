@@ -92,8 +92,12 @@ class LoopInferenceMixin:
             self._assigned.add(target)
             self._mark_ref_reassigned(target)
         incoming_deleted_refs = set(self._deleted_refs)
-        prev_destructor_local_receivers = set(getattr(self, "_destructor_local_constructor_receivers", set()))
-        prev_destructor_self_ref_receivers = set(getattr(self, "_destructor_self_ref_receivers", set()))
+        prev_destructor_local_receivers = set(
+            self._destructor_local_constructor_receivers
+        )
+        prev_destructor_self_ref_receivers = set(
+            self._destructor_self_ref_receivers
+        )
         target_names = set(stmt.targets)
         self._destructor_local_constructor_receivers = prev_destructor_local_receivers - target_names
         self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers - target_names

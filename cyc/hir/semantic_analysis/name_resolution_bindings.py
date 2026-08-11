@@ -85,7 +85,7 @@ class TopLevelNameBindingMixin:
         if self._is_generated_function_instance(func):
             return
         self._validate_function_decorators(func, context=context)
-        func._interface_context = context
+        func.interface_context = context
         source_name = func.source_name or func.name
         mode = function_decorator_binding_mode(getattr(func, "decorator_calls", []))
         if context == "module function" and mode == "append":

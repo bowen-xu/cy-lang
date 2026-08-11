@@ -192,12 +192,10 @@ class ExceptionInferenceMixin:
             )
 
     def _current_function_is_destructor(self) -> bool:
-        func = getattr(self, "_current_function", None)
+        func = self._current_function
         if func is None:
             return False
-        return (
-            getattr(func, "source_name", None) or getattr(func, "name", None)
-        ) == "__del__"
+        return (func.source_name or func.name) == "__del__"
 
     def _destructor_allows_direct_raise(self) -> bool:
         return True

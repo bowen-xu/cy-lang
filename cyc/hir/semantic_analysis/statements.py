@@ -97,7 +97,12 @@ class StatementInferenceMixin:
                 if effective_return_type:
                     if return_constraint is not None:
                         self._check_explicit_numeric_conversion_assignable(return_constraint, stmt.value.resolved_type)
-                    protocol_return = getattr(getattr(self, "_current_function", None), "_protocol_return_type", None)
+                    current_function = self._current_function
+                    protocol_return = (
+                        current_function.protocol_return_type
+                        if current_function is not None
+                        else None
+                    )
                     if protocol_return is not None:
                         self._check_protocol_return_value(protocol_return, stmt.value)
                         stmt.value = self._coerce_protocol_value(protocol_return, stmt.value)
@@ -112,9 +117,15 @@ class StatementInferenceMixin:
                                 reason = reason.replace("parameters", "values", 1)
                             if reason.startswith("variant interface parameters require"):
                                 reason = reason.replace("parameters", "values", 1)
-                            source_name = getattr(getattr(self, "_current_function", None), "source_name", None)
-                            source_name = source_name or getattr(getattr(self, "_current_function", None), "name", "<function>")
-                            source_label = self._interface_callable_label(getattr(self, "_current_function", None))
+                            current_function = self._current_function
+                            source_name = (
+                                current_function.source_name
+                                if current_function is not None
+                                else "<function>"
+                            )
+                            source_label = self._interface_callable_label(
+                                current_function
+                            )
                             raise self._type_error_cls(
                                 f"{source_label} {source_name} return type has closed ABI type {self._current_return_type}; "
                                 f"got {closed_actual_type}: {reason}"
@@ -172,18 +183,18 @@ class StatementInferenceMixin:
             target_type = self._resolve_type(getattr(target, "resolved_type", None))
             if isinstance(target_type, (HirRefType, HirCrefType)):
                 return
-            current = getattr(self, "_current_function", None)
+            current = self._current_function
             if self._vref_return_targets_current_self(target):
                 return
-            scope = getattr(current, "scope", None)
+            scope = current.scope if current is not None else None
             if scope is not None and scope.lookup_local(target.name) is target.resolved_def:
                 raise self._type_error_cls("Cannot return vref to local value")
 
     def _vref_return_targets_current_self(self, target: HirNameRef) -> bool:
         if target.name != "self":
             return False
-        current = getattr(self, "_current_function", None)
-        params = getattr(current, "params", []) if current is not None else []
+        current = self._current_function
+        params = current.params if current is not None else []
         if not params or params[0].name != "self":
             return False
         resolved = getattr(target, "resolved_def", None)
@@ -228,7 +239,10 @@ class StatementInferenceMixin:
                 raise self._type_error_cls(f"Cannot reassign cref variable {target_expr.name}")
             if self._is_protocol_type(target.resolved_type):
                 target.resolved_type = self._protocol_storage_type(target.resolved_type)
-            value = self._coerce_protocol_value(getattr(target, "_protocol_annotation", target.resolved_type), value)
+            value = self._coerce_protocol_value(
+                target.protocol_annotation or target.resolved_type,
+                value,
+            )
             if self._is_variant_target(target.resolved_type) and not isinstance(value, HirVariantConsExpr):
                 value = self._box_variant_expr(target.resolved_type, value)
             self._check_function_value_runtime_escape(target.resolved_type, value)

@@ -351,7 +351,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             generic.name == param_type.name for generic in generic_params
         ):
             return arg
-        protocol_type = getattr(param, "_protocol_annotation", None)
+        protocol_type = param.protocol_annotation
         if protocol_type is not None:
             arg = self._coerce_protocol_value(protocol_type, arg)
             param_type = self._resolve_type(param.type_annotation)
@@ -411,7 +411,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
     def _interface_callable_label(self, func: HirFunction | None) -> str:
         if (
             func is not None
-            and getattr(func, "_interface_context", None) == "module function"
+            and func.interface_context == "module function"
         ):
             return "Interface function"
         return "Interface method"
@@ -533,7 +533,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
     ) -> list[HirParam]:
         params = func.params[param_offset:]
         captured_names = [
-            captured.name for captured in getattr(func, "captured_vars", [])
+            captured.name for captured in func.captured_vars
         ]
         strip_count = 0
         while (
@@ -567,7 +567,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                 generic.name == param_type.name for generic in generic_params
             ):
                 return arg
-            protocol_type = getattr(param, "_protocol_annotation", None)
+            protocol_type = param.protocol_annotation
             if protocol_type is not None:
                 arg = self._coerce_protocol_value(protocol_type, arg)
                 param_type = self._resolve_type(param.type_annotation)

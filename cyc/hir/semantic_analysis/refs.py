@@ -115,7 +115,7 @@ class CrefTypeSupportMixin:
         if (
             isinstance(expr, HirNameRef)
             and expr.name == "self"
-            and getattr(self, "_const_method_self", False)
+            and self._const_method_self
         ):
             return True
         self._infer_expr(expr)

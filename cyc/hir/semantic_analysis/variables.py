@@ -63,7 +63,10 @@ class VariableInferenceMixin:
                 raise self._type_error_cls(f"Cannot reassign cref variable {decl.name}")
             if self._is_protocol_type(target.resolved_type):
                 target.resolved_type = self._protocol_storage_type(target.resolved_type)
-            decl.initializer = self._coerce_protocol_value(getattr(target, "_protocol_annotation", target.resolved_type), decl.initializer)
+            decl.initializer = self._coerce_protocol_value(
+                target.protocol_annotation or target.resolved_type,
+                decl.initializer,
+            )
             if self._is_variant_target(target.resolved_type) and not isinstance(decl.initializer, HirVariantConsExpr):
                 decl.initializer = self._box_variant_expr(target.resolved_type, decl.initializer)
             self._check_function_value_runtime_escape(target.resolved_type, decl.initializer)
@@ -135,7 +138,7 @@ class VariableInferenceMixin:
             decl.initializer = self._coerce_type_object_value(decl.initializer, decl_type)
             inferred = decl.initializer.resolved_type
             if self._is_protocol_type(decl_type):
-                decl._protocol_annotation = decl_type
+                decl.protocol_annotation = decl_type
                 decl.initializer = self._coerce_protocol_value(decl_type, decl.initializer)
                 inferred = decl.initializer.resolved_type
                 decl_type = self._protocol_storage_type(decl_type)
@@ -159,7 +162,7 @@ class VariableInferenceMixin:
         self._mark_destructor_self_ref_receiver(decl)
 
     def _mark_destructor_local_constructor_receiver(self, decl: HirVarDecl) -> None:
-        receivers = getattr(self, "_destructor_local_constructor_receivers", set())
+        receivers = self._destructor_local_constructor_receivers
         receivers.discard(decl.name)
         self._destructor_local_constructor_receivers = receivers
         if not self._current_function_is_destructor():
@@ -186,7 +189,7 @@ class VariableInferenceMixin:
             receivers.add(decl.name)
 
     def _mark_destructor_self_ref_receiver(self, decl: HirVarDecl) -> None:
-        receivers = getattr(self, "_destructor_self_ref_receivers", set())
+        receivers = self._destructor_self_ref_receivers
         receivers.discard(decl.name)
         self._destructor_self_ref_receivers = receivers
         if not self._current_function_is_destructor():
