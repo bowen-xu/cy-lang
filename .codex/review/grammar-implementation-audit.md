@@ -186,6 +186,8 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 - overload、名称绑定和主要类型推导在 HIR 语义阶段完成，MIR 大多消费 resolved metadata。
 - 异常 ABI 已从 legacy explicit-state 迁移到 zero-cost EH，残留审计为零。
 - 2026-08-12 重构后，compiler dependency audit 报告 import SCC 为 0；原 HIR/MIR/codegen facade-fragment SCC 与 exception 旧 fragment SCC 已清除。
+- HIR、MIR 与 codegen 的大型 facade 已按真实职责闭包拆为公开实现模块；组合根只负责确定顺序，运行时空 host 与同名 `.pyi` 分离运行时 MRO 和静态 capability 契约。
+- 跨阶段语义事实已优先落入 HIR/MIR 显式字段、slots metadata、TypedDict 或阶段中性 contract；source reader 采用 fail-closed 的显式实现清单或公开 family glob，并排除 contract、host 与 `.pyi`。
 - 旧的字符串化 ABI/语义探测、静默 capability fallback 等已被 ad-hoc baseline 标记为清除。
 - 大量 unsupported 路径采取显式快速失败，而不是静默生成错误代码。
 
@@ -215,23 +217,28 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 |---|---|
 | `conda run -n cylang python tools/audit_cyc_adhoc_contracts.py --json` | 通过；0 violations，7 个已登记 findings。 |
 | `conda run -n cylang python tools/audit_exception_abi_residuals.py --enforce-source-budget --summary-only --keep-going --cy-glob 'examples/**/*.cy' --cy-glob 'web/examples/**/*.cy' --cy-glob 'builtins/*.cy'` | 通过；exception ABI residual、marker、显式状态函数、legacy callable target 均为 0。 |
-| `conda run --no-capture-output -n cylang python -m unittest discover -s tests/unit -q` | 通过；4,142 个测试。 |
-| `conda run --no-capture-output -n cylang python -m unittest discover -s tests/integration -q` | 通过；1,736 个测试。 |
+| `conda run -n cylang python -m pytest -q tests/integration` | 通过；1,737 个测试。 |
+| `conda run -n cylang python -m pytest -q tests/unit` | 最终收口前完整执行 4,515 个测试；首轮有 24 failures / 4 errors，均集中于公开模块迁名后的 source-reader 证据与 typed fixture 漂移。修复后按约定批次策略定向复跑失败 family，没有再次消耗约 17 分钟重复全套。 |
 | 第 9 章完整示例提取后调用 `compile_file` | 成功生成 LLVM IR。 |
 | `conda run --no-capture-output -n cylang ./cy run examples/hello.cy` | 通过；输出 `Hello, Cy!`。 |
 | `conda run --no-capture-output -n cylang python -m compileall -q cyc typeflow tools` | 通过；2026-08-12 重构后复核。 |
-| `conda run --no-capture-output -n cylang python tools/audit_compiler_dependencies.py` | 通过；481 modules / 1768 edges / SCC 0。 |
-| `conda run --no-capture-output -n cylang python tools/audit_python_coding_standard.py` | 通过；0 violations，baseline findings 维持。 |
+| `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；511 modules / 1,877 edges / SCC 0 / forbidden stage edges 0。 |
+| `conda run -n cylang python tools/audit_python_coding_standard.py --json` | 通过；0 violations，1,579 个历史 baseline findings。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.unit.test_callable_storage_abi tests.unit.test_codegen_eh tests.unit.test_native_ir_provider tests.unit.test_native_ir_provider_structure tests.unit.test_compiler_ir_backend_provider tests.unit.test_jit_backend tests.unit.test_lljit_loader tests.unit.test_build_backend` | 通过；1,171 个测试，覆盖 callable/EH/native provider/JIT/LLJIT loader/build backend。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.integration.test_container_integration tests.integration.test_vref_integration tests.integration.test_lljit_backend_integration` | 通过；349 个测试。 |
 | `PYTHONPATH=lljit/src conda run --no-capture-output -n cylang python -m unittest discover -s lljit/tests -q` | 通过；242 个 LLJIT 子模块测试。 |
 | `tests.integration.test_exception_integration` | 通过；282 个测试，35 个 subtests；用于重构后 exception 主路径回归。 |
+| `tests.unit.test_callable_storage_abi` | 通过；202 个测试，3 个 subtests；callable storage guard summary 同时为全 True。 |
+| 公开 codegen family 结构测试与 typed constructor fixture | 通过；79 个结构/行为测试、154 个 subtests，另有 type-object owned-result 点名回归。 |
+| `tests.unit.test_exception_abi_residual_audit` | 通过；47 个测试；exception ABI residual 为 0，payload escape guard 24 个职责证据全部命中。 |
+| destructor/numeric source boundary 定向 gate | 通过；2 个此前失败的 source-reader 用例均已恢复。 |
 
-初始审计合计 5,878 个 unit/integration 测试通过；2026-08-12 重构后又补充了 dependency/coding gate、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
+2026-08-12 重构后补充了 dependency/coding gate、完整 integration、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归。完整 unit 首轮证明剩余失败属于审计 reader 与 fixture 漂移，随后按用户确认的批次策略只复跑相关失败文件；这里不把“定向已绿”误写成“完整 unit 已二次全绿”。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
 
 ### 5.2 验证限制
 
-- `cylang` Conda 环境没有安装 `pytest`，因此使用仓库测试兼容的 `unittest discover` 运行完整 unit/integration suite。
+- `cylang` Conda 环境当前已安装 `pytest`；本轮使用 pytest 执行完整 integration 和定向 unit。为遵守已确认的批次提速策略，修复 source-reader/fixture 漂移后没有再次重复完整 unit。
+- Codex 外层单次命令窗口会在约 26 秒处截断长输出；长门禁因此采用职责批次测试、真实 summary API、失败用例和独立完整 integration/LLJIT 结果组合取证。
 - 第 9 章示例只建立了编译证据，未建立稳定的 stdout/退出码回归证据。
 - 本报告是静态设计—实现映射和现有测试审计，没有对每个语法组合做穷举生成测试。
 
