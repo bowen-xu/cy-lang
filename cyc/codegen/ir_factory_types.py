@@ -4,44 +4,44 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cyc.codegen._ir_factory_provider import IRFactoryProviderMixin
+from cyc.codegen.ir_factory_host import IRFactoryCapabilityHost
 
 __all__: list[str] = ["LLVMIRTypeFactoryMixin"]
 
 
-class LLVMIRTypeFactoryMixin(IRFactoryProviderMixin):
+class LLVMIRTypeFactoryMixin(IRFactoryCapabilityHost):
     """通过注入的 provider 构造并识别 LLVM 类型和值。"""
 
     def _is_backend_instance(self, value: object, class_name: str) -> bool:
-        return self._get_ir_backend().is_backend_instance(value, class_name)
+        return self.ir_backend().is_backend_instance(value, class_name)
 
     def _int_type(self, bits: int) -> object:
-        return self._get_ir_backend().int_type(bits)
+        return self.ir_backend().int_type(bits)
 
     def _float_type(self) -> object:
-        return self._get_ir_backend().float_type()
+        return self.ir_backend().float_type()
 
     def _double_type(self) -> object:
-        return self._get_ir_backend().double_type()
+        return self.ir_backend().double_type()
 
     def _void_type(self) -> object:
-        return self._get_ir_backend().void_type()
+        return self.ir_backend().void_type()
 
     def _ptr_to(self, typ: object) -> object:
-        return self._get_ir_backend().pointer_type(typ)
+        return self.ir_backend().pointer_type(typ)
 
     def _array_type(self, element_type: object, count: int) -> object:
-        return self._get_ir_backend().array_type(element_type, count)
+        return self.ir_backend().array_type(element_type, count)
 
     def _struct_type(self, element_types: Iterable[object]) -> object:
-        return self._get_ir_backend().literal_struct_type(element_types)
+        return self.ir_backend().literal_struct_type(tuple(element_types))
 
     def _fn_type(
         self,
         ret_type: object,
         arg_types: Iterable[object] = (),
     ) -> object:
-        return self._get_ir_backend().function_type(ret_type, arg_types)
+        return self.ir_backend().function_type(ret_type, tuple(arg_types))
 
     def _fn_ptr_type(
         self,
@@ -51,7 +51,7 @@ class LLVMIRTypeFactoryMixin(IRFactoryProviderMixin):
         return self._ptr_to(self._fn_type(ret_type, arg_types))
 
     def _function_type_arg_types(self, function_type: object) -> tuple[object, ...]:
-        return self._get_ir_backend().function_type_arg_types(function_type)
+        return self.ir_backend().function_type_arg_types(function_type)
 
     def _function_type_return_type(self, function_type: object) -> object:
-        return self._get_ir_backend().function_type_return_type(function_type)
+        return self.ir_backend().function_type_return_type(function_type)

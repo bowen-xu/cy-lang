@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cyc.codegen._ir_factory_builder_numeric import LLVMIRNumericBuilderFactoryMixin
+from cyc.codegen.ir_factory_host import IRFactoryCapabilityHost
 
 __all__: list[str] = ["LLVMIRBuilderFactoryMixin"]
 
 
-class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
+class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
     """在显式插入点构造 LLVM instruction 与 control-flow。"""
 
     def _ir_builder_at(self, block: object) -> object:
-        return self._get_ir_backend().builder_at(block)
+        return self.ir_backend().builder_at(block)
 
     def _alloca(
         self,
@@ -22,7 +22,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_alloca(
+        return self.ir_backend().builder_alloca(
             self._builder if builder is None else builder,
             typ,
             name,
@@ -35,7 +35,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_load(
+        return self.ir_backend().builder_load(
             self._builder if builder is None else builder,
             ptr,
             name,
@@ -48,7 +48,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         *,
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_store(
+        return self.ir_backend().builder_store(
             self._builder if builder is None else builder,
             value,
             ptr,
@@ -60,7 +60,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         *,
         builder: object | None = None,
     ) -> None:
-        self._get_ir_backend().builder_position_at_end(
+        self.ir_backend().builder_position_at_end(
             self._builder if builder is None else builder,
             block,
         )
@@ -73,7 +73,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_extract_value(
+        return self.ir_backend().builder_extract_value(
             self._builder if builder is None else builder,
             aggregate,
             index,
@@ -89,7 +89,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_insert_value(
+        return self.ir_backend().builder_insert_value(
             self._builder if builder is None else builder,
             aggregate,
             value,
@@ -106,7 +106,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_select(
+        return self.ir_backend().builder_select(
             self._builder if builder is None else builder,
             condition,
             true_value,
@@ -121,7 +121,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_phi(
+        return self.ir_backend().builder_phi(
             self._builder if builder is None else builder,
             typ,
             name,
@@ -135,34 +135,33 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_call(
+        return self.ir_backend().builder_call(
             self._builder if builder is None else builder,
             function,
-            args,
+            tuple(args),
             name,
         )
 
-
     def _current_block(self, builder: object | None = None) -> object:
-        return self._get_ir_backend().builder_current_block(
+        return self.ir_backend().builder_current_block(
             self._builder if builder is None else builder
         )
 
     def _current_function(self, builder: object | None = None) -> object:
-        return self._get_ir_backend().builder_current_function(
+        return self.ir_backend().builder_current_function(
             self._builder if builder is None else builder
         )
 
     def _block_is_terminated(self, block: object | None = None) -> bool:
-        return self._get_ir_backend().block_is_terminated(
+        return self.ir_backend().block_is_terminated(
             self._current_block() if block is None else block
         )
 
     def _block_is_empty(self, block: object) -> bool:
-        return self._get_ir_backend().block_is_empty(block)
+        return self.ir_backend().block_is_empty(block)
 
     def _block_name(self, block: object) -> str:
-        return self._get_ir_backend().block_name(block)
+        return self.ir_backend().block_name(block)
 
     def _branch(
         self,
@@ -170,7 +169,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         *,
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_branch(
+        return self.ir_backend().builder_branch(
             self._builder if builder is None else builder,
             target_block,
         )
@@ -183,7 +182,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         *,
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_conditional_branch(
+        return self.ir_backend().builder_conditional_branch(
             self._builder if builder is None else builder,
             condition,
             true_block,
@@ -191,18 +190,18 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         )
 
     def _ret(self, value: object, *, builder: object | None = None) -> object:
-        return self._get_ir_backend().builder_return(
+        return self.ir_backend().builder_return(
             self._builder if builder is None else builder,
             value,
         )
 
     def _ret_void(self, *, builder: object | None = None) -> object:
-        return self._get_ir_backend().builder_return_void(
+        return self.ir_backend().builder_return_void(
             self._builder if builder is None else builder
         )
 
     def _unreachable(self, *, builder: object | None = None) -> object:
-        return self._get_ir_backend().builder_unreachable(
+        return self.ir_backend().builder_unreachable(
             self._builder if builder is None else builder
         )
 
@@ -216,10 +215,10 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_invoke(
+        return self.ir_backend().builder_invoke(
             self._builder if builder is None else builder,
             function,
-            args,
+            tuple(args),
             normal_block,
             unwind_block,
             name,
@@ -233,7 +232,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         cleanup: bool = False,
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_landingpad(
+        return self.ir_backend().builder_landingpad(
             self._builder if builder is None else builder,
             typ,
             name,
@@ -241,7 +240,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         )
 
     def _resume(self, value: object, *, builder: object | None = None) -> object:
-        return self._get_ir_backend().builder_resume(
+        return self.ir_backend().builder_resume(
             self._builder if builder is None else builder,
             value,
         )
@@ -253,7 +252,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         *,
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_switch(
+        return self.ir_backend().builder_switch(
             self._builder if builder is None else builder,
             value,
             default_block,
@@ -267,7 +266,7 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_bitcast(
+        return self.ir_backend().builder_bitcast(
             self._builder if builder is None else builder,
             value,
             target_type,
@@ -282,9 +281,9 @@ class LLVMIRBuilderFactoryMixin(LLVMIRNumericBuilderFactoryMixin):
         name: str = "",
         builder: object | None = None,
     ) -> object:
-        return self._get_ir_backend().builder_gep(
+        return self.ir_backend().builder_gep(
             self._builder if builder is None else builder,
             value,
-            indices,
+            tuple(indices),
             name,
         )

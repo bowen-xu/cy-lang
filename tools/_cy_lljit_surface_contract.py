@@ -75,7 +75,7 @@ def producer_ir_factory_methods(root: Path) -> tuple[str, ...]:
     if not factory_path.exists():
         return ()
     methods: set[str] = set()
-    factory_paths = (factory_path, *sorted(codegen_root.glob("_ir_factory_*.py")))
+    factory_paths = (factory_path, *sorted(codegen_root.glob("ir_factory_*.py")))
     for path in factory_paths:
         source = path.read_text(encoding="utf-8")
         try:

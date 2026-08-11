@@ -6,21 +6,22 @@ import ast
 import unittest
 from pathlib import Path
 
-
 _CODEGEN_ROOT = Path(__file__).resolve().parents[2] / "cyc" / "codegen"
 _FACTORY_MODULE = "cyc.codegen.ir_factory"
-_TYPE_FACTORY_MODULE = "cyc.codegen._ir_factory_types"
-_NUMERIC_BUILDER_MODULE = "cyc.codegen._ir_factory_builder_numeric"
-_PROVIDER_ACCESS_MODULE = "cyc.codegen._ir_factory_provider"
+_HOST_MODULE = "cyc.codegen.ir_factory_host"
+_PROVIDER_ACCESS_MODULE = "cyc.codegen.ir_factory_provider"
 _PROVIDER_CONTRACT_MODULE = "cyc.codegen.ir_backend_provider"
-_PROVIDER_CAPABILITY_FILES = (
-    "_ir_factory_builder_numeric.py",
-    "_ir_factory_constants.py",
-    "_ir_factory_eh.py",
-    "_ir_factory_modules.py",
-    "_ir_factory_types.py",
+_CAPABILITY_FILES = (
+    "ir_factory_builder.py",
+    "ir_factory_builder_numeric.py",
+    "ir_factory_constants.py",
+    "ir_factory_eh.py",
+    "ir_factory_modules.py",
+    "ir_factory_types.py",
 )
-_CAPABILITY_FILES = ("_ir_factory_builder.py", *_PROVIDER_CAPABILITY_FILES)
+_LEGACY_PRIVATE_FILES = tuple(
+    filename.replace("ir_factory_", "_ir_factory_") for filename in _CAPABILITY_FILES
+)
 
 
 def _imported_modules(path: Path) -> frozenset[str]:
@@ -42,34 +43,57 @@ def _imported_modules(path: Path) -> frozenset[str]:
 class IRFactoryStructureTests(unittest.TestCase):
     """验证 factory facade 与 capability 实现保持单向依赖。"""
 
-    def test_capability_fragments_do_not_import_facade(self) -> None:
+    def test_capabilities_are_public_modules_without_legacy_private_twins(self) -> None:
         for filename in _CAPABILITY_FILES:
             with self.subTest(filename=filename):
-                fragment_imports = _imported_modules(_CODEGEN_ROOT / filename)
-                self.assertNotIn(_FACTORY_MODULE, fragment_imports)
-
-    def test_capability_foundations_point_toward_provider_access(self) -> None:
-        for filename in _PROVIDER_CAPABILITY_FILES:
+                self.assertTrue((_CODEGEN_ROOT / filename).is_file())
+        for filename in _LEGACY_PRIVATE_FILES:
             with self.subTest(filename=filename):
-                fragment_imports = _imported_modules(_CODEGEN_ROOT / filename)
-                self.assertIn(_PROVIDER_ACCESS_MODULE, fragment_imports)
+                self.assertFalse((_CODEGEN_ROOT / filename).exists())
 
-        builder_imports = _imported_modules(_CODEGEN_ROOT / "_ir_factory_builder.py")
-        self.assertIn(_NUMERIC_BUILDER_MODULE, builder_imports)
+    def test_capabilities_depend_only_on_public_host(self) -> None:
+        for filename in _CAPABILITY_FILES:
+            with self.subTest(filename=filename):
+                capability_imports = _imported_modules(_CODEGEN_ROOT / filename)
+                self.assertIn(_HOST_MODULE, capability_imports)
+                self.assertNotIn(_FACTORY_MODULE, capability_imports)
+                self.assertFalse(
+                    any(
+                        module.startswith("cyc.codegen._")
+                        for module in capability_imports
+                    )
+                )
 
-    def test_provider_access_depends_on_backend_contract_without_facade(self) -> None:
-        provider_access_imports = _imported_modules(_CODEGEN_ROOT / "_ir_factory_provider.py")
+    def test_builder_and_numeric_capabilities_are_independent(self) -> None:
+        builder_imports = _imported_modules(_CODEGEN_ROOT / "ir_factory_builder.py")
+        numeric_imports = _imported_modules(
+            _CODEGEN_ROOT / "ir_factory_builder_numeric.py"
+        )
 
-        self.assertIn(_PROVIDER_CONTRACT_MODULE, provider_access_imports)
-        self.assertNotIn(_FACTORY_MODULE, provider_access_imports)
+        self.assertNotIn("cyc.codegen.ir_factory_builder_numeric", builder_imports)
+        self.assertNotIn("cyc.codegen.ir_factory_builder", numeric_imports)
 
-    def test_factory_and_type_factory_do_not_form_a_cycle(self) -> None:
+    def test_host_and_provider_form_a_one_way_foundation(self) -> None:
+        host_imports = _imported_modules(_CODEGEN_ROOT / "ir_factory_host.py")
+        provider_imports = _imported_modules(_CODEGEN_ROOT / "ir_factory_provider.py")
+
+        self.assertIn(_PROVIDER_ACCESS_MODULE, host_imports)
+        self.assertIn(_PROVIDER_CONTRACT_MODULE, provider_imports)
+        self.assertNotIn(_HOST_MODULE, provider_imports)
+        self.assertNotIn(_FACTORY_MODULE, host_imports | provider_imports)
+
+    def test_facade_composes_every_public_capability(self) -> None:
         factory_imports = _imported_modules(_CODEGEN_ROOT / "ir_factory.py")
-        type_factory_imports = _imported_modules(_CODEGEN_ROOT / "_ir_factory_types.py")
 
-        self.assertIn(_TYPE_FACTORY_MODULE, factory_imports)
-        self.assertNotIn(_FACTORY_MODULE, type_factory_imports)
+        expected_capabilities = {
+            f"cyc.codegen.{filename.removesuffix('.py')}"
+            for filename in _CAPABILITY_FILES
+        }
+        self.assertTrue(expected_capabilities <= factory_imports)
+        self.assertFalse(
+            any(module.startswith("cyc.codegen._") for module in factory_imports)
+        )
 
 
 if __name__ == "__main__":
-    unittest.main()
+    _ = unittest.main()
