@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from abc import ABC
+from typing import TYPE_CHECKING, override
 
-from cyc.hir.semantic_analysis.flow import (
+from cyc.hir._nodes_statements import (
     HirBreak,
     HirContinue,
     HirIf,
@@ -16,18 +17,38 @@ from cyc.hir.semantic_analysis.flow import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.hir.semantic_analysis.flow_contract import FlowState
+
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext
+
+    class _FlowInferenceMixinBase(FlowInferenceContext, ABC):
+        pass
+else:
+
+    class _FlowInferenceMixinBase:
+        pass
 
 
-class _FlowInferenceLoopBreakStates:
+__all__: list[str] = ["LoopBreakStateInferenceMixin"]
+
+
+class LoopBreakStateInferenceMixin(_FlowInferenceMixinBase, ABC):
     """封装控制流推导的 loop_break_states 阶段。"""
 
-    def _infer_while_stmt(self, stmt: HirWhile) -> None:
+    _except_depth: int = 0
+
+    @override
+    def _infer_while_stmt(
+        self: FlowInferenceContext,
+        stmt: HirWhile,
+    ) -> None:
         self._infer_expr(stmt.cond)
         cond_value = self._const_bool(stmt.cond)
         if cond_value is False:
             return
         incoming = self._flow_snapshot()
-        self._infer_flow_body(stmt.body)
+        _ = self._infer_flow_body(stmt.body)
         if cond_value is True:
             break_states = self._while_true_break_states(stmt.body, incoming)
             if break_states:
@@ -35,16 +56,21 @@ class _FlowInferenceLoopBreakStates:
                 return
         self._flow_restore(incoming)
 
+    @override
     def _while_true_break_states(
-        self,
+        self: FlowInferenceContext,
         body: list[HirStatement],
-        incoming: tuple[set[str], set[str], set[str], set[str]],
-    ) -> list[tuple[set[str], set[str], set[str], set[str]]]:
+        incoming: FlowState,
+    ) -> list[FlowState]:
         self._flow_restore(incoming)
         return self._collect_break_states_in_block(body)
 
-    def _collect_break_states_in_block(self, body: list[HirStatement]) -> list[tuple[set[str], set[str], set[str], set[str]]]:
-        break_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
+    @override
+    def _collect_break_states_in_block(
+        self: FlowInferenceContext,
+        body: list[HirStatement],
+    ) -> list[FlowState]:
+        break_states: list[FlowState] = []
         for child in body:
             if isinstance(child, HirBreak):
                 break_states.append(self._flow_snapshot())
@@ -53,7 +79,9 @@ class _FlowInferenceLoopBreakStates:
                 return break_states
             if isinstance(child, HirIf):
                 before_if = self._flow_snapshot()
-                branch_breaks, fallthrough_state = self._collect_break_states_in_if(child, before_if)
+                branch_breaks, fallthrough_state = self._collect_break_states_in_if(
+                    child, before_if
+                )
                 break_states.extend(branch_breaks)
                 if fallthrough_state is None:
                     return break_states
@@ -61,7 +89,9 @@ class _FlowInferenceLoopBreakStates:
                 continue
             if isinstance(child, HirMatch):
                 before_match = self._flow_snapshot()
-                case_breaks, fallthrough_state = self._collect_break_states_in_match(child, before_match)
+                case_breaks, fallthrough_state = self._collect_break_states_in_match(
+                    child, before_match
+                )
                 break_states.extend(case_breaks)
                 if fallthrough_state is None:
                     return break_states
@@ -69,7 +99,9 @@ class _FlowInferenceLoopBreakStates:
                 continue
             if isinstance(child, HirTry):
                 before_try = self._flow_snapshot()
-                try_breaks, fallthrough_state = self._collect_break_states_in_try(child, before_try)
+                try_breaks, fallthrough_state = self._collect_break_states_in_try(
+                    child, before_try
+                )
                 break_states.extend(try_breaks)
                 if fallthrough_state is None:
                     return break_states
@@ -78,17 +110,15 @@ class _FlowInferenceLoopBreakStates:
             self._infer_stmt(child)
         return break_states
 
+    @override
     def _collect_break_states_in_if(
-        self,
+        self: FlowInferenceContext,
         stmt: HirIf,
-        incoming: tuple[set[str], set[str], set[str], set[str]],
-    ) -> tuple[
-        list[tuple[set[str], set[str], set[str], set[str]]],
-        tuple[set[str], set[str], set[str], set[str]] | None,
-    ]:
+        incoming: FlowState,
+    ) -> tuple[list[FlowState], FlowState | None]:
         branch_specs = self._reachable_if_branch_specs(stmt)
-        branch_breaks: list[tuple[set[str], set[str], set[str], set[str]]] = []
-        fallthrough_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
+        branch_breaks: list[FlowState] = []
+        fallthrough_states: list[FlowState] = []
         for body in branch_specs:
             self._flow_restore(incoming)
             breaks = self._collect_break_states_in_block(body)
@@ -101,22 +131,20 @@ class _FlowInferenceLoopBreakStates:
             return branch_breaks, None
         return branch_breaks, self._flow_intersection(fallthrough_states)
 
+    @override
     def _collect_break_states_in_match(
-        self,
+        self: FlowInferenceContext,
         stmt: HirMatch,
-        incoming: tuple[set[str], set[str], set[str], set[str]],
-    ) -> tuple[
-        list[tuple[set[str], set[str], set[str], set[str]]],
-        tuple[set[str], set[str], set[str], set[str]] | None,
-    ]:
-        case_breaks: list[tuple[set[str], set[str], set[str], set[str]]] = []
-        fallthrough_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
+        incoming: FlowState,
+    ) -> tuple[list[FlowState], FlowState | None]:
+        case_breaks: list[FlowState] = []
+        fallthrough_states: list[FlowState] = []
         has_wildcard = False
         for case in stmt.cases:
             if self._match_case_is_statically_unreachable(stmt, case):
                 continue
             self._flow_restore(incoming)
-            narrowed_subject = getattr(case, "narrowed_subject_decl", None)
+            narrowed_subject = case.narrowed_subject_decl
             if isinstance(narrowed_subject, HirVarDecl):
                 narrowed_type = self._match_case_narrowed_type(stmt, case)
                 narrowed_subject.type_annotation = narrowed_type
@@ -129,7 +157,7 @@ class _FlowInferenceLoopBreakStates:
             try:
                 case_breaks.extend(self._collect_break_states_in_block(case.body))
             finally:
-                self._match_narrowing_stack.pop()
+                _ = self._match_narrowing_stack.pop()
             if self._block_can_fallthrough(case.body):
                 fallthrough_states.append(self._flow_snapshot())
             if case.kind == "wildcard":
@@ -141,22 +169,22 @@ class _FlowInferenceLoopBreakStates:
             return case_breaks, None
         return case_breaks, self._flow_intersection(fallthrough_states)
 
+    @override
     def _collect_break_states_in_try(
-        self,
+        self: FlowInferenceContext,
         stmt: HirTry,
-        incoming: tuple[set[str], set[str], set[str], set[str]],
-    ) -> tuple[
-        list[tuple[set[str], set[str], set[str], set[str]]],
-        tuple[set[str], set[str], set[str], set[str]] | None,
-    ]:
+        incoming: FlowState,
+    ) -> tuple[list[FlowState], FlowState | None]:
         self._flow_restore(incoming)
         body_breaks = self._collect_break_states_in_block(stmt.body)
         body_state = self._flow_snapshot()
         all_branch_states = [body_state, *body_breaks]
-        fallthrough_states = [body_state] if self._block_can_fallthrough(stmt.body) else []
+        fallthrough_states = (
+            [body_state] if self._block_can_fallthrough(stmt.body) else []
+        )
         break_states = list(body_breaks)
-        try_deleted_delta = body_state[1] - incoming[1]
-        except_decls = getattr(stmt, "_except_decls", [])
+        try_deleted_delta = body_state.deleted_refs - incoming.deleted_refs
+        except_decls = stmt.except_decls
 
         for index, (exc_type, as_name, body) in enumerate(stmt.except_clauses):
             self._flow_restore(incoming)
@@ -165,51 +193,67 @@ class _FlowInferenceLoopBreakStates:
             if as_name:
                 except_decl = except_decls[index] if index < len(except_decls) else None
                 if isinstance(except_decl, HirVarDecl):
-                    except_decl.resolved_type = self._except_binding_inferred_type(exc_type, except_decl)
+                    except_decl.resolved_type = self._except_binding_inferred_type(
+                        exc_type, except_decl
+                    )
                 self._assigned.add(as_name)
             self._except_depth += 1
             try:
                 except_breaks = self._collect_break_states_in_block(body)
-                assigned, deleted_refs, local_receivers, self_ref_receivers = self._flow_snapshot()
+                except_state = self._flow_snapshot()
             finally:
                 self._except_depth -= 1
-            if as_name and as_name not in incoming[0]:
-                assigned.discard(as_name)
-                local_receivers.discard(as_name)
-                self_ref_receivers.discard(as_name)
-            except_state = (assigned, deleted_refs, local_receivers, self_ref_receivers)
+            if as_name and as_name not in incoming.assigned:
+                except_state.assigned.discard(as_name)
+                except_state.local_constructor_receivers.discard(as_name)
+                except_state.self_ref_receivers.discard(as_name)
             break_states.extend(except_breaks)
             all_branch_states.extend([except_state, *except_breaks])
             if self._block_can_fallthrough(body):
                 fallthrough_states.append(except_state)
 
         all_branch_state = self._flow_intersection(all_branch_states)
-        post_try_state = self._flow_intersection(fallthrough_states) if fallthrough_states else incoming
+        post_try_state = (
+            self._flow_intersection(fallthrough_states)
+            if fallthrough_states
+            else incoming
+        )
         if not stmt.finally_body:
             return break_states, post_try_state if fallthrough_states else None
 
         self._flow_restore(all_branch_state)
-        self._infer_flow_body(stmt.finally_body)
+        _ = self._infer_flow_body(stmt.finally_body)
         after_finally_state = self._flow_snapshot()
         if not self._block_can_fallthrough(stmt.finally_body):
             return [], None
-        finally_assigned = after_finally_state[0] - all_branch_state[0]
-        finally_deleted_refs = after_finally_state[1] - all_branch_state[1]
-        finally_local_receivers = after_finally_state[2] - all_branch_state[2]
-        finally_self_ref_receivers = after_finally_state[3] - all_branch_state[3]
+        finally_assigned = after_finally_state.assigned - all_branch_state.assigned
+        finally_deleted_refs = (
+            after_finally_state.deleted_refs - all_branch_state.deleted_refs
+        )
+        finally_local_receivers = (
+            after_finally_state.local_constructor_receivers
+            - all_branch_state.local_constructor_receivers
+        )
+        finally_self_ref_receivers = (
+            after_finally_state.self_ref_receivers - all_branch_state.self_ref_receivers
+        )
         break_states = [
-            (
-                assigned | finally_assigned,
-                deleted_refs | finally_deleted_refs,
-                local_receivers | finally_local_receivers,
-                self_ref_receivers | finally_self_ref_receivers,
+            FlowState(
+                state.assigned | finally_assigned,
+                state.deleted_refs | finally_deleted_refs,
+                state.local_constructor_receivers | finally_local_receivers,
+                state.self_ref_receivers | finally_self_ref_receivers,
             )
-            for assigned, deleted_refs, local_receivers, self_ref_receivers in break_states
+            for state in break_states
         ]
         fallthrough_state = (
-            post_try_state[0] | finally_assigned,
-            post_try_state[1] | finally_deleted_refs,
-            post_try_state[2] | finally_local_receivers,
-            post_try_state[3] | finally_self_ref_receivers,
-        ) if fallthrough_states else None
+            FlowState(
+                post_try_state.assigned | finally_assigned,
+                post_try_state.deleted_refs | finally_deleted_refs,
+                post_try_state.local_constructor_receivers | finally_local_receivers,
+                post_try_state.self_ref_receivers | finally_self_ref_receivers,
+            )
+            if fallthrough_states
+            else None
+        )
         return break_states, fallthrough_state

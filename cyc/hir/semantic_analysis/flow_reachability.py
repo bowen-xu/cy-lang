@@ -2,39 +2,62 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from abc import ABC
+from typing import TYPE_CHECKING, override
 
-from cyc.hir.type_identity import semantic_types_equal
-from cyc.hir.semantic_analysis.flow import (
-    ConstEvalError,
+from cyc.hir._nodes_expressions import (
     HirBinOp,
+    HirExpression,
+    HirIsinstance,
+    HirUnaryOp,
+)
+from cyc.hir._nodes_statements import (
     HirBreak,
     HirContinue,
-    HirCrefType,
     HirIf,
-    HirIsinstance,
     HirMatch,
-    HirPrimitiveType,
     HirRaise,
-    HirRefType,
     HirReturn,
     HirStatement,
     HirTry,
+    HirWhile,
+)
+from cyc.hir._nodes_types import (
+    HirCrefType,
+    HirPrimitiveType,
+    HirRefType,
     HirTupleType,
-    HirUnaryOp,
+    HirType,
     HirUnionType,
     HirUnresolvedType,
     HirVariantType,
     HirVrefType,
-    HirWhile,
-    eval_const_expr,
 )
+from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
+from cyc.hir.type_identity import semantic_types_equal
+
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext
+
+    class _FlowInferenceMixinBase(FlowInferenceContext, ABC):
+        pass
+else:
+
+    class _FlowInferenceMixinBase:
+        pass
 
 
-class _FlowInferenceReachability:
+__all__: list[str] = ["FlowReachabilityInferenceMixin"]
+
+
+class FlowReachabilityInferenceMixin(_FlowInferenceMixinBase, ABC):
     """封装控制流推导的 reachability 阶段。"""
 
-    def _reachable_if_branch_specs(self, stmt: HirIf) -> list[list[HirStatement]]:
+    @override
+    def _reachable_if_branch_specs(
+        self: FlowInferenceContext,
+        stmt: HirIf,
+    ) -> list[list[HirStatement]]:
         specs: list[list[HirStatement]] = []
         fallthrough_possible = True
         cond_value = self._const_bool(stmt.cond)
@@ -55,7 +78,11 @@ class _FlowInferenceReachability:
             specs.append(stmt.else_body)
         return specs
 
-    def _if_has_implicit_fallthrough(self, stmt: HirIf) -> bool:
+    @override
+    def _if_has_implicit_fallthrough(
+        self: FlowInferenceContext,
+        stmt: HirIf,
+    ) -> bool:
         fallthrough_possible = True
         cond_value = self._const_bool(stmt.cond)
         if cond_value is True:
@@ -68,7 +95,11 @@ class _FlowInferenceReachability:
                 fallthrough_possible = False
         return fallthrough_possible and stmt.else_body is None
 
-    def _block_can_fallthrough(self, body: list[HirStatement]) -> bool:
+    @override
+    def _block_can_fallthrough(
+        self: FlowInferenceContext,
+        body: list[HirStatement],
+    ) -> bool:
         for child in body:
             if self._stmt_stops_current_flow(child):
                 return False
@@ -76,20 +107,26 @@ class _FlowInferenceReachability:
                 branch_specs = self._reachable_if_branch_specs(child)
                 if not branch_specs or self._if_has_implicit_fallthrough(child):
                     continue
-                if not any(self._block_can_fallthrough(branch) for branch in branch_specs):
+                if not any(
+                    self._block_can_fallthrough(branch) for branch in branch_specs
+                ):
                     return False
-            if isinstance(child, HirWhile):
-                if not self._while_can_fallthrough(child):
-                    return False
+            if isinstance(child, HirWhile) and not self._while_can_fallthrough(child):
+                return False
         return True
 
-    def _if_can_fallthrough(self, stmt: HirIf) -> bool:
+    @override
+    def _if_can_fallthrough(self: FlowInferenceContext, stmt: HirIf) -> bool:
         branch_specs = self._reachable_if_branch_specs(stmt)
         if not branch_specs or self._if_has_implicit_fallthrough(stmt):
             return True
         return any(self._block_can_fallthrough(branch) for branch in branch_specs)
 
-    def _while_can_fallthrough(self, stmt: HirWhile) -> bool:
+    @override
+    def _while_can_fallthrough(
+        self: FlowInferenceContext,
+        stmt: HirWhile,
+    ) -> bool:
         cond_value = self._const_bool(stmt.cond)
         if cond_value is not True:
             return True
@@ -102,7 +139,11 @@ class _FlowInferenceReachability:
         finally:
             self._flow_restore(incoming)
 
-    def _stmt_stops_current_flow(self, stmt: HirStatement) -> bool:
+    @override
+    def _stmt_stops_current_flow(
+        self: FlowInferenceContext,
+        stmt: HirStatement,
+    ) -> bool:
         if isinstance(stmt, (HirBreak, HirContinue, HirRaise, HirReturn)):
             return True
         if isinstance(stmt, HirIf):
@@ -115,7 +156,11 @@ class _FlowInferenceReachability:
             return not self._try_can_fallthrough(stmt)
         return False
 
-    def _const_bool(self, expr) -> bool | None:
+    @override
+    def _const_bool(
+        self: FlowInferenceContext,
+        expr: HirExpression,
+    ) -> bool | None:
         isinstance_value = self._static_isinstance_bool(expr)
         if isinstance_value is not None:
             return isinstance_value
@@ -142,17 +187,28 @@ class _FlowInferenceReachability:
         except ConstEvalError:
             return None
 
-    def _static_isinstance_bool(self, expr) -> bool | None:
+    @override
+    def _static_isinstance_bool(
+        self: FlowInferenceContext,
+        expr: HirExpression,
+    ) -> bool | None:
         if not isinstance(expr, HirIsinstance):
             return None
-        subject_type = self._resolve_type(getattr(expr.expr, "resolved_type", None))
-        if subject_type is None:
+        if expr.expr.resolved_type is None:
             return None
+        subject_type = self._resolve_type(expr.expr.resolved_type)
         if self._is_dynamic_isinstance_subject_type(subject_type):
             return None
-        return self._static_type_matches_isinstance(subject_type, self._resolve_type(expr.type))
+        return self._static_type_matches_isinstance(
+            subject_type, self._resolve_type(expr.type)
+        )
 
-    def _static_type_matches_isinstance(self, subject_type, target_type) -> bool | None:
+    @override
+    def _static_type_matches_isinstance(
+        self: FlowInferenceContext,
+        subject_type: HirType,
+        target_type: HirType,
+    ) -> bool | None:
         subject_type = self._resolve_type(subject_type)
         target_type = self._resolve_type(target_type)
         if isinstance(subject_type, (HirRefType, HirCrefType)):
@@ -160,13 +216,17 @@ class _FlowInferenceReachability:
         if isinstance(target_type, HirUnionType):
             saw_static = False
             for member in target_type.members:
-                result = self._static_type_matches_isinstance(subject_type, self._resolve_type(member))
+                result = self._static_type_matches_isinstance(
+                    subject_type, self._resolve_type(member)
+                )
                 if result is True:
                     return True
                 if result is not None:
                     saw_static = True
             return False if saw_static else None
-        if isinstance(subject_type, HirTupleType) and isinstance(target_type, HirTupleType):
+        if isinstance(subject_type, HirTupleType) and isinstance(
+            target_type, HirTupleType
+        ):
             if len(subject_type.elements) != len(target_type.elements):
                 return False
             return all(
@@ -174,29 +234,48 @@ class _FlowInferenceReachability:
                     self._resolve_type(subject_elem),
                     self._resolve_type(target_elem),
                 )
-                for subject_elem, target_elem in zip(subject_type.elements, target_type.elements)
+                for subject_elem, target_elem in zip(
+                    subject_type.elements, target_type.elements
+                )
             )
-        if isinstance(subject_type, HirPrimitiveType) and isinstance(target_type, HirPrimitiveType):
+        if isinstance(subject_type, HirPrimitiveType) and isinstance(
+            target_type, HirPrimitiveType
+        ):
             return subject_type.kind == target_type.kind
-        if isinstance(subject_type, HirUnresolvedType) and self._is_protocol_type(target_type):
-            if subject_type.name in getattr(self, "_classes", {}):
-                return self._class_satisfies_protocol(subject_type, target_type)
-        if isinstance(subject_type, HirUnresolvedType) and isinstance(target_type, HirUnresolvedType):
-            if subject_type.name in getattr(self, "_classes", {}) and target_type.name in getattr(self, "_classes", {}):
-                if self._is_subclass(subject_type.name, target_type.name):
-                    return True
-                interface_result = self._class_satisfies_class_interface(subject_type, target_type)
-                if interface_result is not None:
-                    return interface_result
-                if self._class_interface_target_has_surface(target_type):
-                    return None
-                return False
-        if isinstance(subject_type, HirUnresolvedType) and self._is_class_interface_type(target_type):
-            if subject_type.name in getattr(self, "_classes", {}):
-                return self._class_satisfies_class_interface(subject_type, target_type)
+        if (
+            isinstance(subject_type, HirUnresolvedType)
+            and self._is_protocol_type(target_type)
+            and subject_type.name in self._classes
+        ):
+            return self._class_satisfies_protocol(subject_type, target_type)
+        if (
+            isinstance(subject_type, HirUnresolvedType)
+            and isinstance(target_type, HirUnresolvedType)
+            and subject_type.name in self._classes
+            and target_type.name in self._classes
+        ):
+            if self._is_subclass(subject_type.name, target_type.name):
+                return True
+            interface_result = self._class_satisfies_class_interface(
+                subject_type,
+                target_type,
+            )
+            if interface_result is not None:
+                return interface_result
+            if self._class_interface_target_has_surface(target_type):
+                return None
+            return False
+        if (
+            isinstance(subject_type, HirUnresolvedType)
+            and self._is_class_interface_type(target_type)
+            and subject_type.name in self._classes
+        ):
+            return self._class_satisfies_class_interface(subject_type, target_type)
         return None
 
-    def _is_dynamic_isinstance_subject_type(self, typ) -> bool:
-        if isinstance(typ, (HirVrefType, HirVariantType, HirUnionType)):
-            return True
-        return False
+    @override
+    def _is_dynamic_isinstance_subject_type(
+        self: FlowInferenceContext,
+        typ: HirType,
+    ) -> bool:
+        return isinstance(typ, (HirVrefType, HirVariantType, HirUnionType))

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from cyc.hir.type_identity import semantic_type_key, semantic_types_equal
 from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirBinOp,
     HirCall,
@@ -31,6 +30,8 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     PrimitiveKind,
     copy,
 )
+from cyc.hir.type_identity import semantic_type_key, semantic_types_equal
+
 
 class _StatementNameResolutionVariantUnion01:
     """封装 variant_union 相关的名称绑定规则。"""
@@ -69,7 +70,7 @@ class _StatementNameResolutionVariantUnion01:
         )
         union_decl._explicit_variant_union_decl = True
         self._current_scope.define(name, union_decl)
-        stmt._predeclare_explicit_variant_union_decls = [union_decl]
+        stmt.predeclared_variant_union_decls = [union_decl]
         for writes in branches:
             for decl in writes[name]:
                 decl.is_redefinition = True
@@ -267,9 +268,12 @@ class _StatementNameResolutionVariantUnion01:
             if expr.op in ("+", "-", "*", "/", "%"):
                 left_kind = left_type.kind if isinstance(left_type, HirPrimitiveType) else None
                 right_kind = right_type.kind if isinstance(right_type, HirPrimitiveType) else None
-                if left_kind == PrimitiveKind.FLOAT64 or right_kind == PrimitiveKind.FLOAT64:
-                    if left_kind in (PrimitiveKind.INT64, PrimitiveKind.FLOAT64) and right_kind in (PrimitiveKind.INT64, PrimitiveKind.FLOAT64):
-                        return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
+                number_kinds = (PrimitiveKind.INT64, PrimitiveKind.FLOAT64)
+                if (
+                    left_kind == PrimitiveKind.FLOAT64
+                    or right_kind == PrimitiveKind.FLOAT64
+                ) and left_kind in number_kinds and right_kind in number_kinds:
+                    return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
                 if left_kind == PrimitiveKind.INT64 and right_kind == PrimitiveKind.INT64:
                     return HirPrimitiveType(kind=PrimitiveKind.INT64)
                 if expr.op == "+" and left_kind == PrimitiveKind.STR and right_kind == PrimitiveKind.STR:

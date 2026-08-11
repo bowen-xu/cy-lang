@@ -4,8 +4,6 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from cyc.hir.type_identity import semantic_type_key
-
 from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirIf,
     HirMatch,
@@ -17,6 +15,8 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     HirUnionType,
     HirVarDecl,
 )
+from cyc.hir.type_identity import semantic_type_key
+
 
 class _StatementNameResolutionMatchAndJoin01:
     """封装 match_and_join 相关的名称绑定规则。"""
@@ -48,7 +48,7 @@ class _StatementNameResolutionMatchAndJoin01:
         self._prepare_explicit_variant_union_binding(stmt, branches)
 
     def _prepare_match_joined_local_bindings(self, stmt: HirMatch) -> None:
-        if getattr(stmt, "_predeclare_explicit_variant_union_decls", None):
+        if stmt.predeclared_variant_union_decls:
             return
         branches = self._match_joined_local_branches(stmt)
         if not branches:
@@ -66,7 +66,7 @@ class _StatementNameResolutionMatchAndJoin01:
         joined_decl = HirVarDecl(name=name)
         joined_decl._typeflow_joined_local_decl = True
         self._current_scope.define(name, joined_decl)
-        stmt._predeclare_explicit_variant_union_decls = [joined_decl]
+        stmt.predeclared_variant_union_decls = [joined_decl]
         for writes in branches:
             for decl in writes[name]:
                 decl.is_redefinition = True

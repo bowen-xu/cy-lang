@@ -24,6 +24,7 @@ from cyc.hir.semantic_analysis.name_resolution_statements import (
     exception_record_value_type,
 )
 
+
 class _StatementNameResolutionLoopTryAndScope01:
     """封装 loop_try_and_scope 相关的名称绑定规则。"""
 
@@ -66,10 +67,10 @@ class _StatementNameResolutionLoopTryAndScope01:
             self._current_scope = prev
         for index, child in enumerate(stmt.finally_body):
             stmt.finally_body[index] = self._resolve_stmt(child)
-        stmt._except_decls = except_decls
+        stmt.except_decls = except_decls
 
     def _prepare_try_joined_local_bindings(self, stmt: HirTry) -> None:
-        if getattr(stmt, "_predeclare_explicit_variant_union_decls", None):
+        if stmt.predeclared_variant_union_decls:
             return
         branch_bodies = [stmt.body]
         branch_bodies.extend(body for _exc_type, _as_name, body in stmt.except_clauses)

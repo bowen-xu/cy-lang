@@ -5,8 +5,8 @@ from __future__ import annotations
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.match_patterns import (
     tuple_pattern_fixed_element_indexes,
-    tuple_pattern_matching_tuple_members,
     tuple_pattern_matches_arity,
+    tuple_pattern_matching_tuple_members,
     tuple_pattern_rest_index,
     tuple_pattern_rest_type,
 )
@@ -19,10 +19,11 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirUnionType,
     HirUnresolvedType,
+    HirVarDecl,
     HirVariantType,
     HirVrefType,
-    HirVarDecl,
 )
+from cyc.hir.semantic_analysis.flow_contract import FlowState
 
 
 class MatchFlowInferenceMixin:
@@ -33,13 +34,13 @@ class MatchFlowInferenceMixin:
         self._infer_expr(stmt.subject)
         stmt.subject_type = stmt.subject.resolved_type
         incoming = self._flow_snapshot()
-        fallthrough_states: list[tuple[set[str], set[str], set[str], set[str]]] = []
+        fallthrough_states: list[FlowState] = []
         has_wildcard = False
 
         for case in stmt.cases:
             self._flow_restore(incoming)
             self._infer_match_case_pattern(stmt, case)
-            narrowed_subject = getattr(case, "narrowed_subject_decl", None)
+            narrowed_subject = case.narrowed_subject_decl
             if isinstance(narrowed_subject, HirVarDecl):
                 narrowed_type = self._match_case_narrowed_type(stmt, case)
                 narrowed_subject.type_annotation = narrowed_type
@@ -70,7 +71,7 @@ class MatchFlowInferenceMixin:
                 break
 
         if not has_wildcard:
-            fallthrough_states.append((set(incoming[0]), set(incoming[1]), set(incoming[2]), set(incoming[3])))
+            fallthrough_states.append(incoming.clone())
 
         if fallthrough_states:
             self._flow_restore(self._flow_intersection(fallthrough_states))

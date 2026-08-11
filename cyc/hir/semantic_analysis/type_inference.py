@@ -1,15 +1,18 @@
 """HIR type inference and type checking."""
 
 import copy
+from typing import ClassVar
 
+from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
+from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
     HirArrayType,
     HirClass,
     HirConstType,
     HirCrefType,
     HirDictType,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirGenericClassType,
     HirGenericParam,
     HirIListType,
@@ -32,7 +35,6 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin
-from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.semantic_analysis.class_assign import ClassAssignInferenceMixin
 from cyc.hir.semantic_analysis.classes import ClassInferenceMixin
 from cyc.hir.semantic_analysis.constructors import ConstructorInferenceMixin
@@ -42,15 +44,16 @@ from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
 from cyc.hir.semantic_analysis.function_context import FunctionInferenceMixin
 from cyc.hir.semantic_analysis.loops import LoopInferenceMixin
+from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
 from cyc.hir.semantic_analysis.operator_calls import OperatorInferenceMixin
 from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
 from cyc.hir.semantic_analysis.refs import CrefTypeSupportMixin
 from cyc.hir.semantic_analysis.statements import StatementInferenceMixin
-from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
 from cyc.hir.semantic_analysis.tuple_types import TupleTypeSupportMixin
+from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
 from cyc.hir.semantic_analysis.variables import VariableInferenceMixin
 from cyc.hir.semantic_analysis.variant import VariantTypeSupportMixin
-from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
+
 
 class TypeInferError(CandidateMismatch):
     def __init__(self, msg: str):
@@ -69,6 +72,7 @@ class TypeInferrer(
     ExpressionFormInferenceMixin,
     ExpressionInferenceMixin,
     FlowInferenceMixin,
+    MatchFlowInferenceMixin,
     FunctionInferenceMixin,
     LoopInferenceMixin,
     OperatorInferenceMixin,
@@ -86,7 +90,7 @@ class TypeInferrer(
     """
     
     # Type promotion for binary ops (simplified)
-    _BINOP_RESULT = {
+    _BINOP_RESULT: ClassVar[dict[tuple[str, str], PrimitiveKind]] = {
         ('int64', 'int64'): PrimitiveKind.INT64,
         ('int64', 'float64'): PrimitiveKind.FLOAT64,
         ('float64', 'int64'): PrimitiveKind.FLOAT64,
@@ -95,12 +99,14 @@ class TypeInferrer(
         ('str', 'str'): PrimitiveKind.STR,
     }
     
-    _COMPARE_RESULT = PrimitiveKind.BOOL
-    _type_error_cls = TypeInferError
+    _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
+    _type_error_cls: ClassVar[type[TypeInferError]] = TypeInferError
     
     def __init__(self):
         self._assigned: set[str] = set()  # definitely assigned variables
         self._deleted_refs: set[str] = set()  # definitely deleted ref variables
+        self._destructor_local_constructor_receivers: set[str] = set()
+        self._destructor_self_ref_receivers: set[str] = set()
         self._mono_instances: list[HirFunction] = []  # monomorphized functions to register
         self._current_return_type: HirType | None = None
         self._current_return_constraint_type: HirType | None = None
@@ -138,6 +144,8 @@ class TypeInferrer(
         """
         self._assigned = set()
         self._deleted_refs = set()
+        self._destructor_local_constructor_receivers = set()
+        self._destructor_self_ref_receivers = set()
         self._mono_instances = []
         self._generic_class_instances = {}
         self._module = module
