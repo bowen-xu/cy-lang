@@ -720,7 +720,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIsInstance(ret.value, HirVariantConsExpr)
 
         main = function(module, "main")
-        redefinition = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and getattr(stmt, "_is_redefinition", False))
+        redefinition = next(
+            stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.is_redefinition
+        )
         self.assertIsInstance(redefinition.initializer, HirVariantConsExpr)
 
     def test_variant_constructor_rejects_non_member_value(self):

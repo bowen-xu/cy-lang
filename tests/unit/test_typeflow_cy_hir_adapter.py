@@ -4448,7 +4448,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         )
         ref = hir.HirNameRef("Box")
         ref.resolved_def = box
-        ref._generic_type_object_type = hir.HirUnresolvedType("Box__int64")
+        ref.generic_type_object_type = hir.HirUnresolvedType("Box__int64")
 
         expr = adapter.adapt_expr(ref)
 

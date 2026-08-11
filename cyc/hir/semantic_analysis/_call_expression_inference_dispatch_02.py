@@ -80,10 +80,10 @@ class _CallExpressionInferenceDispatch02:
                     raise self._type_error_cls(f"**{kwarg_template.name} requires a value type annotation")
                 value_type = self._resolve_type(kwarg_template.type_annotation)
                 self._check_assignable(value_type, source_type.value)
-                runtime_sources = getattr(expr, "_runtime_kwarg_sources", [])
+                runtime_sources = expr.runtime_kwarg_sources
                 if runtime_sources:
                     raise self._type_error_cls("runtime **dict unpacking into **kwargs currently supports one runtime dict source")
-                expr._runtime_kwarg_sources = [source]
+                expr.runtime_kwarg_sources = [source]
         expr.kw_unpack_args = []
 
     def _runtime_kw_unpack_overload_target(self, expr: HirCall, overloads, display_name: str) -> HirFunction | None:

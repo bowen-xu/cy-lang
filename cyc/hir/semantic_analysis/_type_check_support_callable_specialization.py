@@ -101,9 +101,9 @@ class _TypeCheckSupportCallableSpecialization:
         for param in instance.params:
             if param.name in concrete_types:
                 param.type_annotation = copy.deepcopy(concrete_types[param.name])
-                if getattr(param, "_var_decl", None) is not None:
-                    param._var_decl.type_annotation = param.type_annotation
-                    param._var_decl.resolved_type = param.type_annotation
+                if param.declaration is not None:
+                    param.declaration.type_annotation = param.type_annotation
+                    param.declaration.resolved_type = param.type_annotation
         self._clear_inferred_function(instance)
         self._mono_instances.append(instance)
         return instance
@@ -126,9 +126,10 @@ class _TypeCheckSupportCallableSpecialization:
         for index, concrete_type in concrete_types.items():
             if index < len(instance.params):
                 instance.params[index].type_annotation = copy.deepcopy(concrete_type)
-                if getattr(instance.params[index], "_var_decl", None) is not None:
-                    instance.params[index]._var_decl.type_annotation = instance.params[index].type_annotation
-                    instance.params[index]._var_decl.resolved_type = instance.params[index].type_annotation
+                declaration = instance.params[index].declaration
+                if declaration is not None:
+                    declaration.type_annotation = instance.params[index].type_annotation
+                    declaration.resolved_type = instance.params[index].type_annotation
         self._clear_inferred_function(instance)
         self._mono_instances.append(instance)
         return instance

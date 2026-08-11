@@ -69,8 +69,8 @@ class _StatementNameResolutionMatchAndJoin01:
         stmt._predeclare_explicit_variant_union_decls = [joined_decl]
         for writes in branches:
             for decl in writes[name]:
-                decl._is_redefinition = True
-                decl._redefined_target = joined_decl
+                decl.is_redefinition = True
+                decl.redefined_target = joined_decl
                 decl._variant_union_initial_write = True
 
     def _match_explicit_variant_union_branches(self, stmt: HirMatch) -> list[dict[str, list[HirVarDecl]]] | None:

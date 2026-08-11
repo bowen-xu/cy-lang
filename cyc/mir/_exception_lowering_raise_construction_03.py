@@ -236,7 +236,7 @@ class _ExceptionLoweringRaiseConstruction03:
         elif isinstance(expr, HirCall) and isinstance(expr.callee, HirNameRef):
             if expr.callee.name not in getattr(self, "_class_fields", {}) or expr.callee.name in BUILTIN_EXCEPTIONS:
                 return False
-            if getattr(expr, "_runtime_kwarg_sources", None) or getattr(expr, "kw_unpack_args", None):
+            if expr.runtime_kwarg_sources or expr.kw_unpack_args:
                 return False
             ctor = getattr(expr, "resolved_ctor", None)
             arg_exprs.extend(expr.args)

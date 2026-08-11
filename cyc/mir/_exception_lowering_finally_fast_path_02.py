@@ -62,7 +62,7 @@ class _ExceptionLoweringFinallyFastPath02:
             return False
         expr = stmt.expr
         if isinstance(expr, HirCall) and (
-            getattr(expr, "_runtime_kwarg_sources", None) or getattr(expr, "kw_unpack_args", None)
+            expr.runtime_kwarg_sources or expr.kw_unpack_args
         ):
             return False
         if isinstance(expr, HirCall):

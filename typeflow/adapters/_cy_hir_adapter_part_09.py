@@ -122,7 +122,7 @@ class _CyHIRAdapterPart09:
         resolved = getattr(node, "resolved_def", None)
         if isinstance(resolved, (cy.HirVarDecl, cy.HirParam)):
             return None
-        generic_type_object = getattr(node, "_generic_type_object_type", None)
+        generic_type_object = node.generic_type_object_type
         if generic_type_object is not None:
             return self.adapt_type(generic_type_object)
         resolved_type = getattr(node, "resolved_type", None)

@@ -246,7 +246,7 @@ class _ExceptionLoweringCatchBindingAnalysis04:
     ) -> str | None:
         if not isinstance(expr, HirCall):
             return None
-        if getattr(expr, "kw_unpack_args", None) or getattr(expr, "_runtime_kwarg_sources", None):
+        if expr.kw_unpack_args or expr.runtime_kwarg_sources:
             return None
         if len(expr.args) + len(expr.kwargs or {}) != 1:
             return None

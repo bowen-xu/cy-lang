@@ -256,7 +256,7 @@ class StatementInferenceMixin:
         self._match_narrowing_stack.append({key: target_type})
 
     def _infer_attr_assignment(self, target: HirAttr, value: HirExpression) -> HirExpression:
-        declared_type = getattr(target, "_declared_target_type", None)
+        declared_type = target.declared_target_type
         if declared_type is not None:
             target_type = self._protocol_storage_type(self._storage_type_context(declared_type))
             self._infer_expr(target.obj)
@@ -365,7 +365,7 @@ class StatementInferenceMixin:
         target_resolved_type = self._resolve_type(target.resolved_type)
         if isinstance(target_resolved_type, HirUnresolvedType) and target_resolved_type.name == "?":
             raise self._type_error_cls(f"{obj_type} does not support subscript assignment")
-        declared_type = getattr(target, "_declared_target_type", None)
+        declared_type = target.declared_target_type
         if declared_type is not None:
             existing_type = self._resolve_type(target.resolved_type)
             target_type = self._storage_type_context(declared_type)

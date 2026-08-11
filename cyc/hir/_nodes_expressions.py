@@ -1,5 +1,7 @@
 """HIR expressions node definitions。"""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,19 +47,32 @@ __all__: list[str] = [
 
 @dataclass
 class HirExpression(HirNode):
-    """Base for expression nodes.
+    """表达式节点基类及其显式语义状态。"""
 
-    resolved_type is set during type inference (not a dataclass field).
-    """
+    resolved_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    declared_target_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    scope: object | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     call_metadata: HirResolvedCallMetadata = field(
         default_factory=HirResolvedCallMetadata,
         init=False,
         repr=False,
         compare=False,
     )
-
-    def __post_init__(self):
-        self.resolved_type: HirType | None = None
 
 @dataclass
 class HirArrayConsExpr(HirExpression):
@@ -107,6 +122,7 @@ class HirNameRef(HirExpression):
     """Reference to a variable/function/class name."""
     name: str
     resolved_def: HirNode | None = None  # filled by resolver
+    generic_type_object_type: HirType | None = None
 
     def __repr__(self):
         return f"Name({self.name})"
@@ -139,6 +155,7 @@ class HirCall(HirExpression):
     kw_unpack_args: list["HirKwStarArg"] = field(default_factory=list)
     resolved_func: Any = None  # HirFunction after resolution
     concrete_types: list[HirType] | None = None
+    runtime_kwarg_sources: list[HirExpression] = field(default_factory=list)
     runtime_dispatch: HirRuntimeDispatchMetadata = field(
         default_factory=HirRuntimeDispatchMetadata,
         init=False,
@@ -321,6 +338,7 @@ class HirGenericClassTypeObjectExpr(HirExpression):
     class_name: str
     type_args: list[HirType] = field(default_factory=list)
     resolved_class: Any = None
+    subscript_fallback: HirSubscript | None = None
 
     def __repr__(self):
         args = ", ".join(repr(arg) for arg in self.type_args)

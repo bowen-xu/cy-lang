@@ -410,7 +410,7 @@ class ExpressionBuilderMixin:
     def visitTyped_assignment(self, ctx):
         target = self._target_to_expr(ctx.typed_target())
         value = self.visit(ctx.expr())
-        target._declared_target_type = self._visit_type(ctx.type_expr())
+        target.declared_target_type = self._visit_type(ctx.type_expr())
         assign = HirAssign(target=target, value=value)
         return assign
 

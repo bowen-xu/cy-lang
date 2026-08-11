@@ -2,47 +2,65 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import TYPE_CHECKING, TypeVar
 
-from cyc.hir.semantic_analysis.generic_calls import (
+from cyc.hir._nodes_declarations import HirFunction
+
+from cyc.hir._nodes_expressions import (
     HirArrayConsExpr,
-    HirAssign,
     HirAttr,
     HirBinOp,
     HirCall,
     HirCrefExpr,
     HirCrefLoadExpr,
     HirDictLiteral,
-    HirExprStmt,
-    HirFor,
-    HirFunction,
-    HirIf,
+    HirExpression,
     HirKwStarArg,
     HirListLiteral,
-    HirMatch,
     HirNameRef,
     HirNewExpr,
-    HirRaise,
     HirRefExpr,
-    HirReturn,
     HirSetLiteral,
     HirSlice,
     HirStarArg,
     HirSubscript,
     HirTernary,
-    HirTry,
     HirTupleLiteral,
     HirUnaryOp,
     HirUnsafeCastExpr,
-    HirVarDecl,
     HirVrefExpr,
+)
+from cyc.hir._nodes_statements import (
+    HirAssign,
+    HirExprStmt,
+    HirFor,
+    HirIf,
+    HirMatch,
+    HirMatchCase,
+    HirRaise,
+    HirReturn,
+    HirStatement,
+    HirTry,
+    HirVarDecl,
     HirWhile,
 )
 
-class _GenericCallInferenceVariadicRewrite03:
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.generic_call_contract import GenericCallInferenceContext
+
+__all__: list[str] = ["VariadicNameRewriteMixin"]
+
+_TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
+
+
+class VariadicNameRewriteMixin:
     """封装 variadic_rewrite 阶段的特化与替换规则。"""
 
-    def _substitute_vararg_names(self, node, replacements: dict[str, HirExpression]):
+    def _substitute_vararg_names(
+        self: GenericCallInferenceContext,
+        node: _TransformNodeT,
+        replacements: dict[str, HirExpression],
+    ) -> _TransformNodeT:
         if isinstance(node, HirNameRef) and node.name in replacements:
             return self._clone_vararg_replacement(replacements[node.name])
         if isinstance(node, HirVarDecl):
@@ -67,8 +85,13 @@ class _GenericCallInferenceVariadicRewrite03:
         if isinstance(node, HirCall):
             node.callee = self._substitute_vararg_names(node.callee, replacements)
             node.args = [self._substitute_vararg_names(arg, replacements) for arg in node.args]
-            node.kwargs = {name: self._substitute_vararg_names(arg, replacements) for name, arg in node.kwargs.items()}
-            node.kw_unpack_args = [self._substitute_vararg_names(arg, replacements) for arg in node.kw_unpack_args]
+            node.kwargs = {
+                name: self._substitute_vararg_names(arg, replacements)
+                for name, arg in node.kwargs.items()
+            }
+            node.kw_unpack_args = [
+                self._substitute_vararg_names(arg, replacements) for arg in node.kw_unpack_args
+            ]
             return node
         if isinstance(node, HirStarArg):
             node.value = self._substitute_vararg_names(node.value, replacements)
@@ -80,8 +103,13 @@ class _GenericCallInferenceVariadicRewrite03:
             if node.placement is not None:
                 node.placement = self._substitute_vararg_names(node.placement, replacements)
             node.args = [self._substitute_vararg_names(arg, replacements) for arg in node.args]
-            node.kwargs = {name: self._substitute_vararg_names(arg, replacements) for name, arg in node.kwargs.items()}
-            node.kw_unpack_args = [self._substitute_vararg_names(arg, replacements) for arg in node.kw_unpack_args]
+            node.kwargs = {
+                name: self._substitute_vararg_names(arg, replacements)
+                for name, arg in node.kwargs.items()
+            }
+            node.kw_unpack_args = [
+                self._substitute_vararg_names(arg, replacements) for arg in node.kw_unpack_args
+            ]
             return node
         if isinstance(node, HirAttr):
             node.obj = self._substitute_vararg_names(node.obj, replacements)
@@ -123,16 +151,24 @@ class _GenericCallInferenceVariadicRewrite03:
             node.value = self._substitute_vararg_names(node.value, replacements)
             return node
         if isinstance(node, HirArrayConsExpr):
-            node.elements = [self._substitute_vararg_names(element, replacements) for element in node.elements]
+            node.elements = [
+                self._substitute_vararg_names(element, replacements) for element in node.elements
+            ]
             return node
         if isinstance(node, HirListLiteral):
-            node.elements = [self._substitute_vararg_names(element, replacements) for element in node.elements]
+            node.elements = [
+                self._substitute_vararg_names(element, replacements) for element in node.elements
+            ]
             return node
         if isinstance(node, HirTupleLiteral):
-            node.elements = [self._substitute_vararg_names(element, replacements) for element in node.elements]
+            node.elements = [
+                self._substitute_vararg_names(element, replacements) for element in node.elements
+            ]
             return node
         if isinstance(node, HirSetLiteral):
-            node.elements = [self._substitute_vararg_names(element, replacements) for element in node.elements]
+            node.elements = [
+                self._substitute_vararg_names(element, replacements) for element in node.elements
+            ]
             return node
         if isinstance(node, HirDictLiteral):
             node.entries = [
@@ -145,7 +181,9 @@ class _GenericCallInferenceVariadicRewrite03:
             return node
         if isinstance(node, HirIf):
             node.cond = self._substitute_vararg_names(node.cond, replacements)
-            node.then_body = [self._substitute_vararg_names(stmt, replacements) for stmt in node.then_body]
+            node.then_body = [
+                self._substitute_vararg_names(stmt, replacements) for stmt in node.then_body
+            ]
             node.elif_clauses = [
                 (
                     self._substitute_vararg_names(cond, replacements),
@@ -154,7 +192,9 @@ class _GenericCallInferenceVariadicRewrite03:
                 for cond, body in node.elif_clauses
             ]
             if node.else_body is not None:
-                node.else_body = [self._substitute_vararg_names(stmt, replacements) for stmt in node.else_body]
+                node.else_body = [
+                    self._substitute_vararg_names(stmt, replacements) for stmt in node.else_body
+                ]
             return node
         if isinstance(node, HirWhile):
             node.cond = self._substitute_vararg_names(node.cond, replacements)
@@ -179,45 +219,61 @@ class _GenericCallInferenceVariadicRewrite03:
                 )
                 for exc_type, as_name, body in node.except_clauses
             ]
-            node.finally_body = [self._substitute_vararg_names(stmt, replacements) for stmt in node.finally_body]
+            node.finally_body = [
+                self._substitute_vararg_names(stmt, replacements) for stmt in node.finally_body
+            ]
             return node
         return node
 
-    def _substitute_vararg_match_case(self, case, replacements: dict[str, HirExpression]) -> None:
+    def _substitute_vararg_match_case(
+        self: GenericCallInferenceContext,
+        case: HirMatchCase,
+        replacements: dict[str, HirExpression],
+    ) -> None:
         if case.pattern_expr is not None:
             case.pattern_expr = self._substitute_vararg_names(case.pattern_expr, replacements)
         if case.guard is not None:
             case.guard = self._substitute_vararg_names(case.guard, replacements)
         case.body = [self._substitute_vararg_names(stmt, replacements) for stmt in case.body]
-        for element in getattr(case, "pattern_elements", []):
+        for element in case.pattern_elements:
             self._substitute_vararg_match_case(element, replacements)
-        for field in getattr(case, "pattern_fields", []):
+        for field in case.pattern_fields:
             self._substitute_vararg_match_case(field, replacements)
 
-    def _expr_key(self, expr: HirExpression) -> str:
-        typ = getattr(expr, "resolved_type", None)
-        return self._type_key(typ)
+    def _expr_key(self: GenericCallInferenceContext, expr: HirExpression) -> str:
+        return self._type_key(expr.resolved_type)
 
-    def _rebind_varargs_instance_locals(self, func: HirFunction) -> None:
+    def _rebind_varargs_instance_locals(
+        self: GenericCallInferenceContext,
+        func: HirFunction,
+    ) -> None:
         env: dict[str, HirVarDecl] = {}
         for param in func.params:
-            decl = getattr(param, "_var_decl", None)
+            decl = param.declaration
             if isinstance(decl, HirVarDecl):
                 env[param.name] = decl
         self._rebind_varargs_stmt_list(func.body, env)
 
-    def _rebind_varargs_stmt_list(self, body: list, env: dict[str, HirVarDecl]) -> None:
+    def _rebind_varargs_stmt_list(
+        self: GenericCallInferenceContext,
+        body: list[HirStatement],
+        env: dict[str, HirVarDecl],
+    ) -> None:
         for stmt in body:
             self._rebind_varargs_stmt(stmt, env)
 
-    def _rebind_varargs_stmt(self, stmt, env: dict[str, HirVarDecl]) -> None:
+    def _rebind_varargs_stmt(
+        self: GenericCallInferenceContext,
+        stmt: HirStatement,
+        env: dict[str, HirVarDecl],
+    ) -> None:
         if isinstance(stmt, HirVarDecl):
             if stmt.initializer is not None:
                 self._rebind_varargs_expr(stmt.initializer, env)
             existing = env.get(stmt.name)
             if existing is not None and existing is not stmt:
-                stmt._is_redefinition = True
-                stmt._redefined_target = existing
+                stmt.is_redefinition = True
+                stmt.redefined_target = existing
             env[stmt.name] = stmt
             return
         if isinstance(stmt, HirAssign):

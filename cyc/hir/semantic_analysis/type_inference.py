@@ -240,7 +240,7 @@ class TypeInferrer(
             raise self._type_error_cls(f"type alias {alias.name} redefines an existing type")
         if self._type_contains_ilist(alias.target_type):
             raise self._type_error_cls("ilist[T] is only valid as a callable parameter type")
-        alias._declared_target_type = copy.deepcopy(alias.target_type)
+        alias.declared_target_type = copy.deepcopy(alias.target_type)
         self._attach_type_alias_constructor_metadata(alias)
         alias.target_type = self._storage_type_context(alias.target_type)
         if alias.provenance.origin_module_name is not None:
@@ -248,7 +248,7 @@ class TypeInferrer(
         alias.resolved_type = self._resolve_type(alias.target_type)
 
     def _attach_type_alias_constructor_metadata(self, alias: HirTypeAlias) -> None:
-        declared_type = getattr(alias, "_declared_target_type", alias.target_type)
+        declared_type = alias.declared_target_type or alias.target_type
         if not isinstance(declared_type, HirGenericClassType):
             return
         template = getattr(alias, "_generic_class_template", None)

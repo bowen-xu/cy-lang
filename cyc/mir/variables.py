@@ -26,11 +26,11 @@ class VariableLoweringMixin:
     """Lower variable declarations and constructor-backed locals."""
     def _lower_var_decl(self, decl: HirVarDecl):
         mf = self._current_func
-        if getattr(decl, '_is_redefinition', False):
+        if decl.is_redefinition:
             if decl.initializer:
                 alloc = self._var_map.get(decl.name)
                 if alloc is None:
-                    target = getattr(decl, "_redefined_target", None)
+                    target = decl.redefined_target
                     if isinstance(target, HirVarDecl) and getattr(target, "is_global", False):
                         alloc = self._module_global_for_decl(target)
                 if alloc:
@@ -220,7 +220,7 @@ class VariableLoweringMixin:
         decl: HirVarDecl,
         current_func: HirFunction | None = None,
     ) -> bool:
-        if getattr(decl, "_is_redefinition", False):
+        if decl.is_redefinition:
             return False
         return self._callable_name_has_later_legacy_assignment(
             decl.name,
@@ -249,7 +249,7 @@ class VariableLoweringMixin:
                 continue
             if (
                 isinstance(stmt, HirVarDecl)
-                and (not redefinition_only or getattr(stmt, "_is_redefinition", False))
+                and (not redefinition_only or stmt.is_redefinition)
                 and stmt.name == name
                 and self._expr_is_legacy_callable_boundary_source(stmt.initializer)
             ):

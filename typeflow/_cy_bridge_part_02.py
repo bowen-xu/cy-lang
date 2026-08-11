@@ -144,7 +144,7 @@ def _apply_cy_typeflow_local_variant_bootstrap(
             continue
         hir_type = cy_hir_type_from_typeflow_type(typeflow_type)
         setattr(decl, "type_annotation", hir_type)
-        target = getattr(decl, "_redefined_target", None)
+        target = decl.redefined_target
         if type(target).__name__ == "HirVarDecl" and getattr(target, "type_annotation", None) is None:
             setattr(target, "type_annotation", cy_hir_type_from_typeflow_type(typeflow_type))
         decisions.append(

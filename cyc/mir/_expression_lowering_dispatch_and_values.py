@@ -68,7 +68,7 @@ class _ExpressionLoweringDispatchAndValues:
                 return self._lower_expr(fallback)
             return self._lower_expr(expr.resolved_call)
         if isinstance(expr, HirGenericClassTypeObjectExpr):
-            fallback = getattr(expr, "_subscript_fallback", None)
+            fallback = expr.subscript_fallback
             if fallback is not None:
                 return self._lower_expr(fallback)
             return self._lower_type_object_value(expr.resolved_type)

@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+import copy
+from typing import TYPE_CHECKING
 
-from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.semantic_analysis.generic_calls import (
+from cyc.hir._nodes_declarations import HirClass, HirFunction
+from cyc.hir._nodes_expressions import (
     HirArrayConsExpr,
     HirAttr,
     HirBinOp,
     HirCall,
-    HirClass,
     HirCrefExpr,
     HirCrefLoadExpr,
     HirDictLiteral,
-    HirFunction,
+    HirExpression,
     HirKwStarArg,
     HirListLiteral,
     HirNameRef,
@@ -26,20 +26,29 @@ from cyc.hir.semantic_analysis.generic_calls import (
     HirSubscript,
     HirTernary,
     HirTupleLiteral,
-    HirType,
     HirUnaryOp,
-    HirUnionType,
     HirUnsafeCastExpr,
-    HirVarDecl,
     HirVariantConsExpr,
     HirVrefExpr,
-    copy,
 )
+from cyc.hir._nodes_statements import HirVarDecl
+from cyc.hir._nodes_types import HirType, HirUnionType
+from cyc.hir.function_specialization import FunctionSpecializationKind
 
-class _GenericCallInferenceVariadicRewrite04:
+if TYPE_CHECKING:
+    from cyc.hir.semantic_analysis.generic_call_contract import GenericCallInferenceContext
+
+__all__: list[str] = ["UnionParameterSpecializationMixin"]
+
+
+class UnionParameterSpecializationMixin:
     """封装 variadic_rewrite 阶段的特化与替换规则。"""
 
-    def _rebind_varargs_expr(self, expr, env: dict[str, HirVarDecl]) -> None:
+    def _rebind_varargs_expr(
+        self: GenericCallInferenceContext,
+        expr: HirExpression,
+        env: dict[str, HirVarDecl],
+    ) -> None:
         if isinstance(expr, HirNameRef):
             target = env.get(expr.name)
             if target is not None:
@@ -122,18 +131,22 @@ class _GenericCallInferenceVariadicRewrite04:
             self._rebind_varargs_expr(expr.value, env)
 
     def _monomorphize_union_params(
-        self,
+        self: GenericCallInferenceContext,
         func: HirFunction,
-        args: list,
-        kwargs: dict | None = None,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
         *,
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
         kwargs = kwargs or {}
-        params = func.params[1:] if skip_self and func.params and func.params[0].name == "self" else func.params
+        params = (
+            func.params[1:]
+            if skip_self and func.params and func.params[0].name == "self"
+            else func.params
+        )
         params = [param for param in params if not param.is_args and not param.is_kwargs]
-        param_args: dict[str, object] = {}
+        param_args: dict[str, HirExpression] = {}
         for index, arg in enumerate(args):
             if index >= len(params):
                 break
@@ -151,11 +164,13 @@ class _GenericCallInferenceVariadicRewrite04:
             arg = param_args.get(param.name)
             if arg is None and param.default is not None:
                 arg = param.default
-                if getattr(arg, "resolved_type", None) is None:
+                if arg.resolved_type is None:
                     self._infer_expr(arg)
             if arg is None:
-                raise self._type_error_cls(f"Cannot specialize union parameter {param.name} without an argument")
-            arg_type = getattr(arg, "resolved_type", None)
+                raise self._type_error_cls(
+                    f"Cannot specialize union parameter {param.name} without an argument"
+                )
+            arg_type = arg.resolved_type
             if arg_type is None:
                 raise self._type_error_cls(f"Cannot infer type for union parameter {param.name}")
             concrete = self._resolve_type(arg_type)
@@ -164,13 +179,22 @@ class _GenericCallInferenceVariadicRewrite04:
         if not concrete_types:
             return None
 
-        type_key = "_".join(f"{name}_{self._type_key(typ)}" for name, typ in sorted(concrete_types.items()))
+        type_key = "_".join(
+            f"{name}_{self._type_key(typ)}" for name, typ in sorted(concrete_types.items())
+        )
         key = f"{func.name}__union_{type_key}"
-        existing = next((item for item in getattr(self, "_mono_instances", []) if item.name == key), None)
+        existing = next((item for item in self._mono_instances if item.name == key), None)
         if existing is not None:
             return existing
         if owner_class is not None:
-            existing = next((item for item in owner_class.members if isinstance(item, HirFunction) and item.name == key), None)
+            existing = next(
+                (
+                    item
+                    for item in owner_class.members
+                    if isinstance(item, HirFunction) and item.name == key
+                ),
+                None,
+            )
             if existing is not None:
                 return existing
 
@@ -184,9 +208,9 @@ class _GenericCallInferenceVariadicRewrite04:
         for param in instance.params:
             if param.name in concrete_types:
                 param.type_annotation = copy.deepcopy(concrete_types[param.name])
-                if getattr(param, "_var_decl", None) is not None:
-                    param._var_decl.type_annotation = param.type_annotation
-                    param._var_decl.resolved_type = param.type_annotation
+                if param.declaration is not None:
+                    param.declaration.type_annotation = param.type_annotation
+                    param.declaration.resolved_type = param.type_annotation
         self._clear_inferred_function(instance)
         if owner_class is not None:
             owner_class.members.append(instance)

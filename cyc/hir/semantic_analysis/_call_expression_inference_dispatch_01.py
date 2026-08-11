@@ -177,7 +177,7 @@ class _CallExpressionInferenceDispatch01:
                 alias_decl = alias
         if alias_decl is None:
             return None
-        declared_type = getattr(alias_decl, "_declared_target_type", alias_decl.target_type)
+        declared_type = alias_decl.declared_target_type or alias_decl.target_type
         template = getattr(alias_decl, "_generic_class_template", None)
         if isinstance(declared_type, HirGenericClassType) and isinstance(template, HirClass):
             return self._generic_class_instance_for_type(copy.deepcopy(declared_type), target=template)

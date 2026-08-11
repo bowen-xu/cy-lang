@@ -263,7 +263,7 @@ class CallExpressionLoweringMixin(AttributeCallLoweringMixin, BuiltinCallLowerin
         return self._canonical_type(param)
 
     def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool:
-        return bool(getattr(call, "_runtime_kwarg_sources", None) or getattr(call, "kw_unpack_args", None))
+        return bool(call.runtime_kwarg_sources or call.kw_unpack_args)
 
     def _call_result_static_targets(self, expr: HirCall, resolved_func: HirFunction | None) -> list[HirFunction]:
         if self._call_has_runtime_kwargs_unpack(expr):

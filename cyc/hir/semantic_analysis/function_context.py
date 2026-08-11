@@ -219,7 +219,7 @@ class FunctionInferenceMixin:
                     original_param_type if self._is_protocol_type(original_param_type) else None
                 )
                 param.type_annotation = self._protocol_storage_type(original_param_type)
-                param_decl = getattr(param, "_var_decl", None)
+                param_decl = param.declaration
                 if param_decl is not None:
                     if getattr(param, "_protocol_annotation", None) is not None:
                         param_decl._protocol_annotation = param._protocol_annotation

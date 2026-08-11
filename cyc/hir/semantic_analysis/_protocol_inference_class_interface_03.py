@@ -155,23 +155,23 @@ class _ProtocolInferenceClassInterface03:
         for param in instance.params:
             if type_args and param.type_annotation is not None:
                 param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
-                if getattr(param, "_var_decl", None) is not None:
-                    param._var_decl.type_annotation = param.type_annotation
-                    param._var_decl.resolved_type = param.type_annotation
+                if param.declaration is not None:
+                    param.declaration.type_annotation = param.type_annotation
+                    param.declaration.resolved_type = param.type_annotation
             if associated_bindings and param.type_annotation is not None:
                 param.type_annotation = self._interface_slot_candidate_type(
                     param.type_annotation,
                     {},
                     associated_bindings=associated_bindings,
                 )
-                if getattr(param, "_var_decl", None) is not None:
-                    param._var_decl.type_annotation = param.type_annotation
-                    param._var_decl.resolved_type = param.type_annotation
+                if param.declaration is not None:
+                    param.declaration.type_annotation = param.type_annotation
+                    param.declaration.resolved_type = param.type_annotation
             if param.name in concrete_types:
                 param.type_annotation = copy.deepcopy(concrete_types[param.name])
-                if getattr(param, "_var_decl", None) is not None:
-                    param._var_decl.type_annotation = param.type_annotation
-                    param._var_decl.resolved_type = param.type_annotation
+                if param.declaration is not None:
+                    param.declaration.type_annotation = param.type_annotation
+                    param.declaration.resolved_type = param.type_annotation
         if return_type is not None:
             instance.return_type = return_type
         self._clear_inferred_function(instance)

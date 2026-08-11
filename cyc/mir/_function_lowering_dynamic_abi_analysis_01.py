@@ -115,7 +115,7 @@ class _FunctionLoweringDynamicAbiAnalysis01:
             if (
                 isinstance(callee, HirAttr)
                 and isinstance(callee.obj, HirGenericClassTypeObjectExpr)
-                and getattr(callee.obj, "_subscript_fallback", None) is None
+                and callee.obj.subscript_fallback is None
             ):
                 continue
             if self._vref_dynamic_call_can_use_clean_abi(node):
@@ -190,7 +190,7 @@ class _FunctionLoweringDynamicAbiAnalysis01:
         return not self._sequence_protocol_method_supports_zero_cost_fast_path(method)
 
     def _call_has_runtime_kwargs_unpack(self, call: HirCall) -> bool:
-        return bool(getattr(call, "_runtime_kwarg_sources", None) or getattr(call, "kw_unpack_args", None))
+        return bool(call.runtime_kwarg_sources or call.kw_unpack_args)
 
     def _expr_call_is_clean_callable_iterator_construction(
         self,

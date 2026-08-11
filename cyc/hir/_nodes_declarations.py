@@ -37,14 +37,15 @@ __all__: list[str] = [
 
 @dataclass
 class HirParam(HirNode):
-    """Function parameter."""
+    """函数形参及其名称绑定声明。"""
     name: str
     type_annotation: HirType | None = None
     default: HirExpression | None = None
     is_args: bool = False   # *args
     is_kwargs: bool = False # **kwargs
+    declaration: HirVarDecl | None = field(default=None, repr=False)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         prefix = '*' if self.is_args else '**' if self.is_kwargs else ''
         return f"Param({prefix}{self.name})"
 
@@ -135,6 +136,7 @@ class HirTypeAlias(HirStatement):
     """Compile-time type alias."""
     name: str
     target_type: HirType
+    declared_target_type: HirType | None = None
 
     def __repr__(self):
         return f"TypeAlias({self.name})"

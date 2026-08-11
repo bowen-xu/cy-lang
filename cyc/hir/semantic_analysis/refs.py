@@ -134,13 +134,13 @@ class CrefTypeSupportMixin:
 
     def _normalize_lvalue_candidate(self, expr: HirExpression) -> HirExpression:
         if isinstance(expr, HirGenericClassTypeObjectExpr):
-            fallback = getattr(expr, "_subscript_fallback", None)
+            fallback = expr.subscript_fallback
             if fallback is not None:
                 return fallback
             target = getattr(expr, "resolved_def", None)
             if not isinstance(target, HirClass):
                 self._infer_expr(expr)
-                return getattr(expr, "_subscript_fallback", expr)
+                return expr.subscript_fallback or expr
         return expr
 
     def _is_slice_subscript(self, expr: HirSubscript) -> bool:

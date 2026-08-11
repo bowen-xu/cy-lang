@@ -84,13 +84,13 @@ class _CallExpressionInferenceGenericClassResolution01:
             index = self._generic_bracket_subscript_fallback_index(expr.class_name, expr.type_args, scope=scope)
             obj = HirNameRef(name=expr.class_name, resolved_def=target)
             obj.scope = scope
-            expr._subscript_fallback = HirSubscript(
+            expr.subscript_fallback = HirSubscript(
                 obj=obj,
                 index=index,
             )
-            expr._subscript_fallback.scope = scope
-            self._infer_expr(expr._subscript_fallback)
-            expr.resolved_type = expr._subscript_fallback.resolved_type
+            expr.subscript_fallback.scope = scope
+            self._infer_expr(expr.subscript_fallback)
+            expr.resolved_type = expr.subscript_fallback.resolved_type
             return
         concrete = self._generic_class_instance_for_type(
             HirGenericClassType(name=expr.class_name, type_args=expr.type_args),
@@ -291,9 +291,9 @@ class _CallExpressionInferenceGenericClassResolution01:
             for param in node.params:
                 if param.type_annotation is not None:
                     param.type_annotation = self._substitute_type_args(param.type_annotation, type_args)
-                    if getattr(param, "_var_decl", None) is not None:
-                        param._var_decl.type_annotation = param.type_annotation
-                        param._var_decl.resolved_type = param.type_annotation
+                    if param.declaration is not None:
+                        param.declaration.type_annotation = param.type_annotation
+                        param.declaration.resolved_type = param.type_annotation
             if node.return_type is not None:
                 node.return_type = self._substitute_type_args(node.return_type, type_args)
             node.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in node.body]

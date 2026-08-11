@@ -22,8 +22,8 @@ class _BodyNameResolutionVariableAliases:
         if existing and existing is not decl:
             if self._current_scope.lookup_local(decl.name) is None:
                 self._check_implicit_local_write_after_outer_read(decl.name)
-            decl._is_redefinition = True
-            decl._redefined_target = existing
+            decl.is_redefinition = True
+            decl.redefined_target = existing
         else:
             self._current_scope.define(decl.name, decl)
         if decl.initializer:

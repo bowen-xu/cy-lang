@@ -256,7 +256,7 @@ class _ExceptionLoweringCatchBindingAnalysis07:
         *,
         payload_field_allowed: bool = False,
     ) -> bool:
-        if getattr(expr, "kw_unpack_args", None) or getattr(expr, "_runtime_kwarg_sources", None):
+        if expr.kw_unpack_args or expr.runtime_kwarg_sources:
             return False
         targets = self._call_target_functions(expr)
         if not targets:

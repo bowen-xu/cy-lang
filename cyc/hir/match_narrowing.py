@@ -48,7 +48,7 @@ def match_expr_key(expr: HirExpression) -> str | None:
 
 def _stable_expr_key(expr: HirExpression) -> str | None:
     if isinstance(expr, HirGenericClassTypeObjectExpr):
-        fallback = getattr(expr, "_subscript_fallback", None)
+        fallback = expr.subscript_fallback
         if fallback is not None:
             return _stable_expr_key(fallback)
     if isinstance(expr, HirNameRef):
@@ -87,7 +87,7 @@ def _expr_key(expr: HirExpression) -> str | None:
         if fallback is not None:
             return _expr_key(fallback)
     if isinstance(expr, HirGenericClassTypeObjectExpr):
-        fallback = getattr(expr, "_subscript_fallback", None)
+        fallback = expr.subscript_fallback
         if fallback is not None:
             return _expr_key(fallback)
     stable = _stable_expr_key(expr)

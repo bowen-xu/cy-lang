@@ -84,7 +84,7 @@ class ExpressionInferenceMixin:
             return
         
         if isinstance(expr, HirNameRef):
-            generic_type_object = getattr(expr, "_generic_type_object_type", None)
+            generic_type_object = expr.generic_type_object_type
             if generic_type_object is not None:
                 expr.resolved_type = HirTypeObjectType(inner=generic_type_object)
             elif expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
@@ -389,12 +389,12 @@ class ExpressionInferenceMixin:
 
     def _redefined_var_type(self, decl: HirVarDecl) -> HirType | None:
         seen: set[int] = set()
-        target = getattr(decl, "_redefined_target", None)
+        target = decl.redefined_target
         while isinstance(target, HirVarDecl) and id(target) not in seen:
             seen.add(id(target))
             if target.resolved_type is not None:
                 return target.resolved_type
-            target = getattr(target, "_redefined_target", None)
+            target = target.redefined_target
         return None
 
     _INTEGER_PRIMITIVE_WIDTHS = {

@@ -45,8 +45,8 @@ class TopLevelNameBindingMixin:
             decl.is_global = True
             existing = self._current_scope.lookup_local(decl.name)
             if isinstance(existing, HirVarDecl) and existing is not decl:
-                decl._is_redefinition = True
-                decl._redefined_target = existing
+                decl.is_redefinition = True
+                decl.redefined_target = existing
             self._current_scope.define(decl.name, decl)
 
     def _register_import_binding(self, module: HirModule, import_info) -> None:

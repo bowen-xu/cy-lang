@@ -40,7 +40,7 @@ class VariableInferenceMixin:
     """Infer variable declarations and track ref reassignment/delete state."""
 
     def _infer_var_decl(self, decl: HirVarDecl):
-        if getattr(decl, "_is_redefinition", False):
+        if decl.is_redefinition:
             self._infer_var_redefinition(decl)
             return
 
@@ -51,7 +51,7 @@ class VariableInferenceMixin:
             decl.resolved_type = decl.type_annotation
 
     def _infer_var_redefinition(self, decl: HirVarDecl) -> None:
-        target = getattr(decl, "_redefined_target", None)
+        target = decl.redefined_target
         if not decl.initializer:
             return
 
@@ -79,7 +79,7 @@ class VariableInferenceMixin:
         self._invalidate_match_narrowing_for_var_redefinition(decl)
 
     def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl) -> None:
-        target = getattr(decl, "_redefined_target", None)
+        target = decl.redefined_target
         target_type = getattr(target, "resolved_type", None)
         if not isinstance(target, HirVarDecl) or target_type is None:
             return
@@ -262,8 +262,8 @@ class VariableInferenceMixin:
         self._assigned.add(decl.name)
 
     def _bind_type_alias_var(self, decl: HirVarDecl, alias_target: HirTypeAlias) -> None:
-        if not hasattr(alias_target, "_declared_target_type"):
-            alias_target._declared_target_type = copy.deepcopy(alias_target.target_type)
+        if alias_target.declared_target_type is None:
+            alias_target.declared_target_type = copy.deepcopy(alias_target.target_type)
         self._attach_type_alias_constructor_metadata(alias_target)
         decl._type_alias = alias_target
         decl.resolved_type = self._resolve_type(alias_target.target_type)
@@ -291,11 +291,11 @@ class VariableInferenceMixin:
         if isinstance(target, HirTypeAlias):
             alias_decl = target
             alias_type = target.target_type
-            declared_alias_type = getattr(target, "_declared_target_type", alias_type)
+            declared_alias_type = target.declared_target_type or alias_type
         elif isinstance(target, HirVarDecl) and isinstance(getattr(target, "_type_alias", None), HirTypeAlias):
             alias_decl = target._type_alias
             alias_type = target._type_alias.target_type
-            declared_alias_type = getattr(target._type_alias, "_declared_target_type", alias_type)
+            declared_alias_type = target._type_alias.declared_target_type or alias_type
         else:
             return init
         resolved_alias_type = self._storage_type_context(alias_type)
@@ -349,7 +349,7 @@ class VariableInferenceMixin:
                 name=expr.class_name,
                 target_type=HirGenericClassType(name=expr.class_name, type_args=list(expr.type_args)),
             )
-            alias._declared_target_type = copy.deepcopy(alias.target_type)
+            alias.declared_target_type = copy.deepcopy(alias.target_type)
             alias._generic_class_template = expr.resolved_def
             return alias
         return None

@@ -129,7 +129,7 @@ class _ExceptionLoweringRaiseConstruction02:
         expr = stmt.expr
         if self._is_user_exception_raise(stmt):
             if isinstance(expr, HirCall) and (
-                getattr(expr, "_runtime_kwarg_sources", None) or getattr(expr, "kw_unpack_args", None)
+                expr.runtime_kwarg_sources or expr.kw_unpack_args
             ):
                 return False
             _, ctor, ctor_call = self._zero_cost_user_exception_raise_parts(stmt)
@@ -238,7 +238,7 @@ class _ExceptionLoweringRaiseConstruction02:
             return False
         if expr.callee.name not in getattr(self, "_class_fields", {}):
             return False
-        if getattr(expr, "_runtime_kwarg_sources", None) or getattr(expr, "kw_unpack_args", None):
+        if expr.runtime_kwarg_sources or expr.kw_unpack_args:
             return False
         current_func = current_func or self._current_func
         for arg in [*expr.args, *(expr.kwargs or {}).values()]:

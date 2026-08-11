@@ -175,9 +175,9 @@ class ClassInferenceMixin:
                     associated_names,
                     bindings,
                 )
-                if getattr(param, "_var_decl", None) is not None:
-                    param._var_decl.type_annotation = param.type_annotation
-                    param._var_decl.resolved_type = param.type_annotation
+                if param.declaration is not None:
+                    param.declaration.type_annotation = param.type_annotation
+                    param.declaration.resolved_type = param.type_annotation
             if member.return_type is not None:
                 member.return_type = self._close_type_with_class_associated_bindings(
                     member.return_type,

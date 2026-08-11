@@ -116,7 +116,7 @@ class _ExceptionLoweringPayloadBorrowSafety01:
         target_is_persistent_storage = False
         value = None
         if isinstance(stmt, HirVarDecl):
-            target = getattr(stmt, "_redefined_target", None)
+            target = stmt.redefined_target
             target_is_persistent_storage = bool(getattr(target, "is_global", False))
             value = stmt.initializer
         elif isinstance(stmt, HirAssign) and isinstance(stmt.target, HirNameRef):

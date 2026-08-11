@@ -1,7 +1,8 @@
 """HIR statements node definitions。"""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import Any
 
 from cyc.hir._nodes_expressions import (
     HirExpression,
@@ -50,6 +51,8 @@ class HirVarDecl(HirStatement, HirExpression):
     is_const: bool = False
     is_nonlocal: bool = False
     is_global: bool = False
+    is_redefinition: bool = False
+    redefined_target: HirVarDecl | None = field(default=None, repr=False)
 
     def __repr__(self):
         return f"VarDecl({self.name})"
@@ -129,12 +132,12 @@ class HirMatchCase(HirNode):
     body: list[HirStatement]
     pattern_expr: HirExpression | None = None
     pattern_type: HirType | None = None
-    pattern_elements: list[Any] = field(default_factory=list)
-    pattern_fields: list[Any] = field(default_factory=list)
+    pattern_elements: list[HirMatchCase] = field(default_factory=list)
+    pattern_fields: list[HirMatchCase] = field(default_factory=list)
     field_name: str | None = None
     guard: HirExpression | None = None
     bind_name: str | None = None
-    bind_decl: Any = None
+    bind_decl: HirVarDecl | None = None
     is_rest: bool = False
 
 @dataclass

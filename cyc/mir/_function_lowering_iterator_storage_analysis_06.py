@@ -25,7 +25,7 @@ class _FunctionLoweringIteratorStorageAnalysis06:
 
     def _effective_vref_receiver_expr(self, expr: HirExpression) -> HirExpression:
         if isinstance(expr, HirGenericClassTypeObjectExpr):
-            fallback = getattr(expr, "_subscript_fallback", None)
+            fallback = expr.subscript_fallback
             if isinstance(fallback, HirExpression):
                 return fallback
         return expr
@@ -310,7 +310,7 @@ class _FunctionLoweringIteratorStorageAnalysis06:
             supported_type = False
         if not supported_type:
             return False
-        if getattr(expr, "kw_unpack_args", None) or getattr(expr, "_runtime_kwarg_sources", None):
+        if expr.kw_unpack_args or expr.runtime_kwarg_sources:
             return False
         for arg in list(expr.args) + list((expr.kwargs or {}).values()):
             if self._vref_receiver_runtime_kwargs_subscript_arg_can_use_clean_abi(
