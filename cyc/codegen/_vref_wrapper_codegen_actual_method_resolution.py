@@ -11,6 +11,7 @@ from cyc.codegen.vref_wrappers import (
     is_variant_family_type,
     is_vref_protocol_method_name,
 )
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.type_identity import semantic_types_equal
 
 
@@ -33,7 +34,7 @@ class _VrefWrapperCodegenActualMethodResolution:
                 member for member in getattr(current, "members", [])
                 if (
                     isinstance(member, HirFunction)
-                    and getattr(member, "_interface_slot_instance", False)
+                    and member.specialization.interface_slot is not None
                     and (member.source_name or member.name) == source
                 )
             )
@@ -56,7 +57,7 @@ class _VrefWrapperCodegenActualMethodResolution:
             if overloads is not None:
                 candidates.extend(overloads.funcs)
         for candidate in reversed(candidates):
-            if getattr(candidate, "_interface_slot_instance", False):
+            if candidate.specialization.interface_slot is not None:
                 continue
             if self._vref_actual_candidate_matches(candidate, interface_method):
                 return candidate
@@ -90,10 +91,18 @@ class _VrefWrapperCodegenActualMethodResolution:
         if getattr(candidate, "is_ellipsis_body", False):
             return False
         if (
-            getattr(candidate, "_duck_param_template", False)
-            or getattr(candidate, "_generic_template", False)
-            or getattr(candidate, "_class_constraint_param_template", False)
-            or getattr(candidate, "_union_param_template", False)
+            candidate.specialization.is_template(
+                FunctionSpecializationKind.DUCK_PARAMETER
+            )
+            or candidate.specialization.is_template(
+                FunctionSpecializationKind.GENERIC
+            )
+            or candidate.specialization.is_template(
+                FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
+            )
+            or candidate.specialization.is_template(
+                FunctionSpecializationKind.UNION_PARAMETER
+            )
         ):
             return False
         return self._method_accepts_interface_call(candidate, interface_method)

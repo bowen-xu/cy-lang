@@ -4201,7 +4201,8 @@ class VrefIntegrationTests(unittest.TestCase):
         impl = next(decl for decl in module.declarations if isinstance(decl, HirClass) and decl.name == "Impl")
         make = next(
             member for member in impl.members
-            if isinstance(member, HirFunction) and getattr(member, "_interface_slot_instance", False)
+            if isinstance(member, HirFunction)
+            and member.specialization.interface_slot is not None
         )
         ret = next(stmt for stmt in make.body if isinstance(stmt, HirReturn))
         self.assertEqual(ret.value.selected_index, 1)
@@ -4244,9 +4245,13 @@ class VrefIntegrationTests(unittest.TestCase):
         impl = next(decl for decl in module.declarations if isinstance(decl, HirClass) and decl.name == "Impl")
         make = next(
             member for member in impl.members
-            if isinstance(member, HirFunction) and getattr(member, "_interface_slot_instance", False)
+            if isinstance(member, HirFunction)
+            and member.specialization.interface_slot is not None
         )
-        self.assertTrue(getattr(make, "_interface_slot_requires_wrapper", False))
+        interface_slot = make.specialization.interface_slot
+        self.assertIsNotNone(interface_slot)
+        assert interface_slot is not None
+        self.assertTrue(interface_slot.requires_wrapper)
         ret = next(stmt for stmt in make.body if isinstance(stmt, HirReturn))
         self.assertEqual(ret.value.selected_index, 1)
         clean_wrapper = ir_function(ir, "__cy_vref_clean_wrap_Impl_as_Factory_make")

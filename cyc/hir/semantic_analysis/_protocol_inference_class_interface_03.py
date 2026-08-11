@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.symbol_identity import set_function_owner
 
 __all__: list[str] = []
@@ -127,18 +128,21 @@ class _ProtocolInferenceClassInterface03:
         instance.name = key
         instance.generic_params = []
         instance.is_template = False
-        instance._interface_slot_instance = True
-        instance._interface_slot_template = candidate
-        instance._interface_slot_requires_wrapper = bool(return_type is not None or req_return_is_variant)
-        instance._duck_param_instance = True
-        instance._monomorphized = bool(type_args)
+        instance.specialization.bind_interface_slot(
+            candidate,
+            requires_wrapper=bool(return_type is not None or req_return_is_variant),
+        )
+        instance.specialization.clear_templates()
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.DUCK_PARAMETER,
+            template=candidate,
+        )
+        if type_args:
+            instance.specialization.mark_instance(
+                FunctionSpecializationKind.GENERIC,
+                template=candidate,
+            )
         set_function_owner(instance, owner_cls.name)
-        instance._duck_param_template = False
-        instance._generic_template = False
-        instance._class_constraint_param_template = False
-        instance._union_param_template = False
-        instance._varargs_template = False
-        instance._kwargs_template = False
         if type_args:
             instance.return_type = self._substitute_type_args(instance.return_type, type_args) if instance.return_type else None
             instance.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in instance.body]
@@ -177,14 +181,15 @@ class _ProtocolInferenceClassInterface03:
         except self._type_error_cls:
             owner_cls.members.remove(instance)
             return None
-        instance._duck_param_template = False
-        instance._generic_template = False
-        instance._class_constraint_param_template = False
-        instance._union_param_template = False
-        instance._varargs_template = False
-        instance._kwargs_template = False
-        instance._duck_param_instance = True
-        instance._class_constraint_param_instance = True
+        instance.specialization.clear_templates()
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.DUCK_PARAMETER,
+            template=candidate,
+        )
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER,
+            template=candidate,
+        )
         return instance
 
     def _interface_slot_candidate_type(

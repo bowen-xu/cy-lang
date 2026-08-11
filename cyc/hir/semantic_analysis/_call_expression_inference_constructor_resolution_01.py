@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.semantic_analysis.call_expressions import (
     BUILTIN_CALL_NAMES,
     BUILTIN_EXCEPTIONS,
@@ -264,12 +265,14 @@ class _CallExpressionInferenceConstructorResolution01:
             self._infer_function(selected)
         if selected.generic_params:
             type_args = self._infer_generic_args(selected, expr.args, expr.kwargs)
-            if type_args and not hasattr(selected, "_monomorphized"):
+            if type_args and not selected.specialization.is_instance(
+                FunctionSpecializationKind.GENERIC
+            ):
                 mono = self._monomorphize(selected, type_args)
                 if mono:
                     self._mono_instances.append(mono)
                     selected = mono
-        if getattr(selected, "_monomorphized", False):
+        if selected.specialization.is_instance(FunctionSpecializationKind.GENERIC):
             self._infer_function(selected)
         if self._function_has_class_constraint_params(selected):
             selected = self._monomorphize_class_constraint_params(selected, expr.args, expr.kwargs) or selected

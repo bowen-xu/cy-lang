@@ -151,14 +151,4 @@ class TopLevelNameBindingMixin:
                 func.name = f"{source_name}__ov{index}"
 
     def _is_generated_function_instance(self, func: HirFunction) -> bool:
-        return any(
-            bool(getattr(func, marker, False))
-            for marker in (
-                "_monomorphized",
-                "_duck_param_instance",
-                "_class_constraint_param_instance",
-                "_union_param_instance",
-                "_varargs_instance",
-                "_kwargs_instance",
-            )
-        )
+        return func.specialization.is_generated_instance()

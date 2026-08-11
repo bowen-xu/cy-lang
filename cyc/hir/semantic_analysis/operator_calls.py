@@ -1,5 +1,6 @@
 """Operator overload inference for class values."""
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
     HirBinOp,
     HirClass,
@@ -61,7 +62,9 @@ class OperatorInferenceMixin:
             raise self._type_error_cls(f"No overload of {cls.name}.{method_name} matches operator {expr.op}")
 
         if self._operator_overload_has_closed_class_params(selected, [expr.right]):
-            selected._class_constraint_param_instance = True
+            selected.specialization.mark_instance(
+                FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
+            )
             self._infer_function_with_owner_class(selected, cls)
         elif self._function_has_class_constraint_params(selected, skip_self=True):
             selected = (

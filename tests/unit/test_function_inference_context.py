@@ -2,6 +2,7 @@
 
 import unittest
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import HirFunction, HirGenericParam
 from cyc.hir.semantic_analysis.function_context import FunctionInferenceMixin
 
@@ -58,8 +59,12 @@ class FunctionInferenceContextTests(unittest.TestCase):
 
         self.assertTrue(probe._defer_template_function_body(func))
 
-        self.assertTrue(func._varargs_template)
-        self.assertFalse(hasattr(func, "_kwargs_template"))
+        self.assertTrue(
+            func.specialization.is_template(FunctionSpecializationKind.VARARGS)
+        )
+        self.assertFalse(
+            func.specialization.is_template(FunctionSpecializationKind.KWARGS)
+        )
         self.assertEqual(probe.calls, ["skip_self", "varargs"])
         self.assertIn(id(func), probe._inferred_functions)
 
@@ -78,11 +83,13 @@ class FunctionInferenceContextTests(unittest.TestCase):
             name="convert",
             generic_params=[HirGenericParam(name="T")],
         )
-        func._varargs_instance = True
+        func.specialization.mark_instance(FunctionSpecializationKind.VARARGS)
 
         self.assertTrue(probe._defer_template_function_body(func))
 
-        self.assertTrue(func._generic_template)
+        self.assertTrue(
+            func.specialization.is_template(FunctionSpecializationKind.GENERIC)
+        )
         self.assertEqual(
             probe.calls,
             ["skip_self", "kwargs", "union", "class_constraint", "duck"],

@@ -279,7 +279,7 @@ class _CallExpressionInferenceDestructorBoundary05:
             return True
         if public_name == "__init__" and not allow_constructor:
             return False
-        if getattr(target, "is_interface_abi", False) or getattr(target, "_interface_slot_instance", False):
+        if target.is_interface_abi or target.specialization.interface_slot is not None:
             return False
         if getattr(target, "is_external", False) or getattr(target, "is_runtime", False):
             return False

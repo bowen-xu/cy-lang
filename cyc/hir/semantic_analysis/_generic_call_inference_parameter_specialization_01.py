@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.semantic_analysis.generic_calls import (
     HirClass,
     HirFunction,
@@ -75,8 +76,10 @@ class _GenericCallInferenceParameterSpecialization01:
         instance = copy.deepcopy(func)
         instance.name = key
         instance.is_template = False
-        instance._duck_param_instance = True
-        instance._duck_param_template = func
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.DUCK_PARAMETER,
+            template=func,
+        )
         for param in instance.params:
             if param.name in concrete_types:
                 param.type_annotation = copy.deepcopy(concrete_types[param.name])
@@ -168,8 +171,10 @@ class _GenericCallInferenceParameterSpecialization01:
         instance = copy.deepcopy(func)
         instance.name = key
         instance.is_template = False
-        instance._class_constraint_param_instance = True
-        instance._class_constraint_param_template = func
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER,
+            template=func,
+        )
         for param in instance.params:
             if param.name in concrete_types:
                 param.type_annotation = copy.deepcopy(concrete_types[param.name])

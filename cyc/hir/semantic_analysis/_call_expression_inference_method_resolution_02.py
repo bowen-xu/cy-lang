@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.semantic_analysis.call_expressions import (
     HirCall,
     HirClass,
@@ -104,7 +105,9 @@ class _CallExpressionInferenceMethodResolution02:
         if not method.generic_params:
             return method
         type_args = self._infer_generic_args(method, expr.args, expr.kwargs, skip_self=skip_self)
-        if not type_args or getattr(method, "_monomorphized", False):
+        if not type_args or method.specialization.is_instance(
+            FunctionSpecializationKind.GENERIC
+        ):
             return method
         mono = self._monomorphize(method, type_args)
         if mono is None:

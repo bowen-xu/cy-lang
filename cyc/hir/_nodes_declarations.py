@@ -1,5 +1,7 @@
 """HIR declarations node definitions。"""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -14,6 +16,7 @@ from cyc.hir._nodes_types import (
     HirNode,
     HirType,
 )
+from cyc.hir.function_specialization import FunctionSpecializationMetadata
 from cyc.hir.symbol_identity import (
     FunctionCapability,
     FunctionSymbolIdentity,
@@ -57,8 +60,9 @@ class HirGenericParam(HirNode):
 
 @dataclass
 class HirFunction(HirNode):
-    """Function definition."""
+    """表示源码函数及其 HIR 阶段显式元数据。"""
     name: str
+    source_name: str = field(init=False)
     generic_params: list[HirGenericParam] = field(default_factory=list)
     params: list[HirParam] = field(default_factory=list)
     return_type: HirType | None = None
@@ -71,9 +75,13 @@ class HirFunction(HirNode):
     scope: Any = None  # HirScope
     is_ellipsis_body: bool = False
     is_interface_abi: bool = False
+    specialization: FunctionSpecializationMetadata[HirFunction] = field(
+        default_factory=FunctionSpecializationMetadata,
+        repr=False,
+    )
     symbol_identity: FunctionSymbolIdentity = field(init=False, repr=False)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.source_name = self.name
         capabilities: set[FunctionCapability] = set()
         if self.name == "main":
@@ -83,7 +91,7 @@ class HirFunction(HirNode):
             capabilities=capabilities,
         )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Function({self.name})"
 
 @dataclass

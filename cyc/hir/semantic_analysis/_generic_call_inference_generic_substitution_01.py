@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.type_identity import semantic_type_spelling
 
 from cyc.hir.semantic_analysis.generic_calls import (
@@ -179,7 +180,10 @@ class _GenericCallInferenceGenericSubstitution01:
                     param._var_decl.type_annotation = param.type_annotation
                     param._var_decl.resolved_type = param.type_annotation
         instance.body = [self._substitute_type_object_exprs(stmt, type_args) for stmt in instance.body]
-        instance._monomorphized = True
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.GENERIC,
+            template=func,
+        )
         self._clear_inferred_function(instance)
         return instance
 

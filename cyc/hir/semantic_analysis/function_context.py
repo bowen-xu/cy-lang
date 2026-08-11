@@ -2,6 +2,7 @@
 
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.symbol_identity import FunctionCapability
 from cyc.hir.nodes import (
     HirClass,
@@ -153,41 +154,55 @@ class FunctionInferenceMixin:
         # 2. 模板种类有稳定优先级；实例化标记阻止再次把实例误判为模板。
         skip_self = self._should_skip_self_for_template_detection(func)
 
-        def mark_template(marker: str) -> bool:
-            setattr(func, marker, True)
+        def mark_template(kind: FunctionSpecializationKind) -> bool:
+            func.specialization.mark_template(kind)
             self._inferred_functions.add(id(func))
             return True
 
         if (
-            not getattr(func, "_varargs_instance", False)
+            not func.specialization.is_instance(FunctionSpecializationKind.VARARGS)
             and self._function_has_varargs(func, skip_self=skip_self)
         ):
-            return mark_template("_varargs_template")
+            return mark_template(FunctionSpecializationKind.VARARGS)
         if (
-            not getattr(func, "_kwargs_instance", False)
+            not func.specialization.is_instance(FunctionSpecializationKind.KWARGS)
             and self._function_has_kwargs(func, skip_self=skip_self)
         ):
-            return mark_template("_kwargs_template")
+            return mark_template(FunctionSpecializationKind.KWARGS)
         if (
-            not getattr(func, "_union_param_instance", False)
+            not func.specialization.is_instance(
+                FunctionSpecializationKind.UNION_PARAMETER
+            )
             and self._function_has_union_params(func)
         ):
-            return mark_template("_union_param_template")
+            return mark_template(FunctionSpecializationKind.UNION_PARAMETER)
         if (
-            not getattr(func, "_class_constraint_param_instance", False)
-            and not getattr(func, "_union_param_instance", False)
+            not func.specialization.is_instance(
+                FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
+            )
+            and not func.specialization.is_instance(
+                FunctionSpecializationKind.UNION_PARAMETER
+            )
             and self._function_has_class_constraint_params(func, skip_self=skip_self)
         ):
-            return mark_template("_class_constraint_param_template")
+            return mark_template(FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER)
         if (
-            not getattr(func, "_duck_param_instance", False)
-            and not getattr(func, "_union_param_instance", False)
-            and not getattr(func, "_class_constraint_param_instance", False)
+            not func.specialization.is_instance(
+                FunctionSpecializationKind.DUCK_PARAMETER
+            )
+            and not func.specialization.is_instance(
+                FunctionSpecializationKind.UNION_PARAMETER
+            )
+            and not func.specialization.is_instance(
+                FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
+            )
             and self._function_has_duck_params(func, skip_self=skip_self)
         ):
-            return mark_template("_duck_param_template")
-        if func.generic_params and not getattr(func, "_monomorphized", False):
-            return mark_template("_generic_template")
+            return mark_template(FunctionSpecializationKind.DUCK_PARAMETER)
+        if func.generic_params and not func.specialization.is_instance(
+            FunctionSpecializationKind.GENERIC
+        ):
+            return mark_template(FunctionSpecializationKind.GENERIC)
         return False
 
     def _prepare_function_inputs(self, func: HirFunction) -> None:
@@ -241,7 +256,7 @@ class FunctionInferenceMixin:
     def _function_uses_closed_return_abi(self, func: HirFunction) -> bool:
         return (
             getattr(func, "is_interface_abi", False)
-            or getattr(func, "_interface_slot_instance", False)
+            or func.specialization.interface_slot is not None
             or getattr(func, "_protocol_default_method", False)
         )
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.type_identity import semantic_type_key
 
 from cyc.hir.semantic_analysis.type_checks import (
@@ -93,8 +94,10 @@ class _TypeCheckSupportCallableSpecialization:
         instance = copy.deepcopy(target)
         instance.name = name
         instance.is_template = False
-        instance._duck_param_instance = True
-        instance._duck_param_template = target
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.DUCK_PARAMETER,
+            template=target,
+        )
         for param in instance.params:
             if param.name in concrete_types:
                 param.type_annotation = copy.deepcopy(concrete_types[param.name])
@@ -116,8 +119,10 @@ class _TypeCheckSupportCallableSpecialization:
         instance = copy.deepcopy(target)
         instance.name = name
         instance.is_template = False
-        instance._union_param_instance = True
-        instance._union_param_template = target
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.UNION_PARAMETER,
+            template=target,
+        )
         for index, concrete_type in concrete_types.items():
             if index < len(instance.params):
                 instance.params[index].type_annotation = copy.deepcopy(concrete_type)

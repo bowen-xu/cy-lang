@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.type_identity import semantic_type_spelling, semantic_types_equal
 
 from cyc.mir.functions import (
@@ -116,7 +117,7 @@ class _FunctionLoweringModuleSurface03:
                 member for member in getattr(current, "members", [])
                 if (
                     isinstance(member, HirFunction)
-                    and getattr(member, "_interface_slot_instance", False)
+                    and member.specialization.interface_slot is not None
                     and (member.source_name or member.name) == source
                 )
             )
@@ -124,10 +125,18 @@ class _FunctionLoweringModuleSurface03:
             if getattr(candidate, "is_ellipsis_body", False):
                 continue
             if (
-                getattr(candidate, "_duck_param_template", False)
-                or getattr(candidate, "_generic_template", False)
-                or getattr(candidate, "_class_constraint_param_template", False)
-                or getattr(candidate, "_union_param_template", False)
+                candidate.specialization.is_template(
+                    FunctionSpecializationKind.DUCK_PARAMETER
+                )
+                or candidate.specialization.is_template(
+                    FunctionSpecializationKind.GENERIC
+                )
+                or candidate.specialization.is_template(
+                    FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
+                )
+                or candidate.specialization.is_template(
+                    FunctionSpecializationKind.UNION_PARAMETER
+                )
             ):
                 continue
             if self._vref_method_accepts_interface_call(candidate, interface_method):

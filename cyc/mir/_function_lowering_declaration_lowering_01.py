@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.symbol_identity import FunctionCapability
 from cyc.mir.functions import (
     DEFAULT_EH_PERSONALITY,
@@ -55,44 +56,49 @@ class _FunctionLoweringDeclarationLowering01:
         return called
 
     def _is_varargs_template(self, func: HirFunction) -> bool:
-        """Static *args calls are lowered through generated fixed-arity instances."""
-        if getattr(func, "_varargs_instance", False):
+        """判断函数是否应仅通过定长参数实例完成 lowering。"""
+        if func.specialization.is_instance(FunctionSpecializationKind.VARARGS):
             return False
-        if getattr(func, "_varargs_template", False):
+        if func.specialization.is_template(FunctionSpecializationKind.VARARGS):
             return True
         return any(param.is_args for param in func.params)
 
     def _is_kwargs_template(self, func: HirFunction) -> bool:
-        """Static **kwargs calls are lowered through generated fixed-key instances."""
-        if getattr(func, "_kwargs_instance", False):
+        """判断函数是否应仅通过固定关键字实例完成 lowering。"""
+        if func.specialization.is_instance(FunctionSpecializationKind.KWARGS):
             return False
-        if getattr(func, "_kwargs_template", False):
+        if func.specialization.is_template(FunctionSpecializationKind.KWARGS):
             return True
         return any(param.is_kwargs for param in func.params)
 
     def _is_generic_function_template(self, func: HirFunction) -> bool:
-        """Generic function templates are lowered through monomorphized instances."""
-        return bool(func.generic_params) and not getattr(func, "_monomorphized", False)
+        """判断泛型函数是否仍是只由单态实例 lowering 的模板。"""
+        return bool(func.generic_params) and not func.specialization.is_instance(
+            FunctionSpecializationKind.GENERIC
+        )
 
     def _is_union_param_template(self, func: HirFunction) -> bool:
-        """Static union-constraint calls are lowered through concrete instances."""
-        return (
-            getattr(func, "_union_param_template", False)
-            and not getattr(func, "_union_param_instance", False)
+        """判断 union 参数函数是否仍需通过具体实例 lowering。"""
+        return func.specialization.is_template(
+            FunctionSpecializationKind.UNION_PARAMETER
+        ) and not func.specialization.is_instance(
+            FunctionSpecializationKind.UNION_PARAMETER
         )
 
     def _is_duck_param_template(self, func: HirFunction) -> bool:
-        """Unannotated-parameter calls are lowered through concrete instances."""
-        return (
-            getattr(func, "_duck_param_template", False)
-            and not getattr(func, "_duck_param_instance", False)
+        """判断鸭子类型参数函数是否仍需通过具体实例 lowering。"""
+        return func.specialization.is_template(
+            FunctionSpecializationKind.DUCK_PARAMETER
+        ) and not func.specialization.is_instance(
+            FunctionSpecializationKind.DUCK_PARAMETER
         )
 
     def _is_class_constraint_param_template(self, func: HirFunction) -> bool:
-        """Class-constraint calls are lowered through concrete instances."""
-        return (
-            getattr(func, "_class_constraint_param_template", False)
-            and not getattr(func, "_class_constraint_param_instance", False)
+        """判断 class 约束参数函数是否仍需通过具体实例 lowering。"""
+        return func.specialization.is_template(
+            FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
+        ) and not func.specialization.is_instance(
+            FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
         )
 
     def _is_signature_only_interface(self, func: HirFunction) -> bool:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
 from cyc.hir.semantic_analysis.generic_calls import (
     HirCall,
@@ -101,8 +102,10 @@ class _GenericCallInferenceVariadicRewrite01:
         instance.params = copy.deepcopy(fixed_prefix) + generated_params
         instance.generic_params = []
         instance.is_template = False
-        instance._varargs_instance = True
-        instance._varargs_template = func
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.VARARGS,
+            template=func,
+        )
         self._clear_inferred_function(instance)
         instance.body = self._rewrite_varargs_body(instance.body, vararg_template.name, generated_params, post_defaults, func.name)
         for name in consumed_post_kwargs:
@@ -162,8 +165,10 @@ class _GenericCallInferenceVariadicRewrite01:
         instance.params = copy.deepcopy(fixed_params)
         instance.generic_params = []
         instance.is_template = False
-        instance._kwargs_instance = True
-        instance._kwargs_template = func
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.KWARGS,
+            template=func,
+        )
         kw_replacements, kw_params = self._kwargs_replacements(func, kwarg_template, catchall_kwargs)
         self._rewrite_call_kwargs_for_generated_params(kwargs, kwarg_template.name, kw_params)
         runtime_param = self._runtime_kwargs_param(kwarg_template, runtime_sources)

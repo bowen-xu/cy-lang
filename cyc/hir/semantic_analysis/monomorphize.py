@@ -2,6 +2,7 @@
 
 import copy
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
 from cyc.hir.type_identity import semantic_type_spelling
 from cyc.hir.nodes import (
@@ -257,8 +258,10 @@ class Monomorphizer:
         instance.params = copy.deepcopy(fixed_prefix) + generated_params
         instance.generic_params = []
         instance.is_template = False
-        instance._varargs_instance = True
-        instance._varargs_template = func
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.VARARGS,
+            template=func,
+        )
         instance.body = self._rewrite_varargs_body(
             instance.body,
             vararg_name,

@@ -91,7 +91,7 @@ class _CallExpressionInferenceDestructorBoundary01:
             allow_self_method or allow_self_field_method or allow_local_constructor_method
         ):
             return False
-        if getattr(target, "is_interface_abi", False) or getattr(target, "_interface_slot_instance", False):
+        if target.is_interface_abi or target.specialization.interface_slot is not None:
             return False
         if getattr(target, "is_external", False) or getattr(target, "is_runtime", False):
             return False

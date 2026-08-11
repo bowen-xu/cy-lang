@@ -41,9 +41,9 @@ class _VrefWrapperCodegenWrapperEmission:
             actual_method = self._protocol_default_for_interface_method(interface_method)
         if actual_method is None:
             return self._vref_unimplemented_stub(actual_name, interface_method)
-        if getattr(actual_method, "_interface_slot_instance", False):
+        if actual_method.specialization.interface_slot is not None:
             runtime_method = None
-            if not getattr(actual_method, "_interface_slot_requires_wrapper", False):
+            if not actual_method.specialization.interface_slot.requires_wrapper:
                 runtime_method = self._find_vref_actual_runtime_method(
                     self._hir_class_map.get(actual_name),
                     interface_method,

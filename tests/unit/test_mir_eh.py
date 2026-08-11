@@ -1,6 +1,7 @@
 import unittest
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
     HirAssign,
     HirBinOp,
@@ -478,8 +479,10 @@ class MirEHModelTests(unittest.TestCase):
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
             body=[HirReturn(value=HirNameRef(name="_args_0"))],
         )
-        instance._varargs_instance = True
-        instance._varargs_template = source_template
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.VARARGS,
+            template=source_template,
+        )
 
         self.assertFalse(lowerer._is_varargs_template(instance))
         mf = lowerer._function_signature(instance)

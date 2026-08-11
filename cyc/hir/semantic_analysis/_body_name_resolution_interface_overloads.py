@@ -25,7 +25,7 @@ class _BodyNameResolutionInterfaceOverloads:
         for member in cls.members:
             if not isinstance(member, HirFunction):
                 continue
-            if getattr(member, "_interface_slot_instance", False):
+            if member.specialization.interface_slot is not None:
                 continue
             if not decorators_mark_interface(getattr(member, "decorator_calls", [])):
                 continue
@@ -112,7 +112,7 @@ class _BodyNameResolutionInterfaceOverloads:
         for member in getattr(cls, "members", []):
             if not isinstance(member, HirFunction):
                 continue
-            if getattr(member, "_interface_slot_instance", False):
+            if member.specialization.interface_slot is not None:
                 continue
             if not decorators_mark_interface(getattr(member, "decorator_calls", [])):
                 continue

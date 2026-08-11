@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.semantic_analysis.generic_calls import (
     HirArrayConsExpr,
     HirAttr,
@@ -176,8 +177,10 @@ class _GenericCallInferenceVariadicRewrite04:
         instance = copy.deepcopy(func)
         instance.name = key
         instance.is_template = False
-        instance._union_param_instance = True
-        instance._union_param_template = func
+        instance.specialization.mark_instance(
+            FunctionSpecializationKind.UNION_PARAMETER,
+            template=func,
+        )
         for param in instance.params:
             if param.name in concrete_types:
                 param.type_annotation = copy.deepcopy(concrete_types[param.name])
