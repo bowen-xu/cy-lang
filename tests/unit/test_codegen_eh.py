@@ -5,6 +5,7 @@ import textwrap
 import unittest
 from functools import partial
 
+from cyc.codegen.call_codegen_contracts import ClosureCaptureMetadata
 from cyc.compiler import CompileError
 from cyc.compiler import compile_file as _compile_file
 from cyc.eh_abi import (
@@ -19,13 +20,13 @@ from cyc.eh_abi import (
 )
 from cyc.grounding.grounding_space import support_sources
 from cyc.hir.nodes import (
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirParam,
     HirPrimitiveType,
     HirRefType,
-    HirUrefType,
     HirUnresolvedType,
+    HirUrefType,
     PrimitiveKind,
 )
 from cyc.lljit_loader import load_lljit
@@ -33,9 +34,9 @@ from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
+    MirCatchClause,
     MirCaughtExceptionField,
     MirCaughtExceptionFieldInstr,
-    MirCatchClause,
     MirEndCatchInstr,
     MirInvokeTerminator,
     MirLandingPad,
@@ -51,7 +52,6 @@ from tests.integration.lljit_execution_helpers import run_linked_main_result
 from tests.llvm_ir_assertions import extract_ir_function as ir_function
 from tests.unit import codegen_ir_helpers as ll
 from tests.unit.codegen_ir_helpers import LLVMCodeGen, create_test_ir_backend_provider
-
 
 LEGACY_EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
 
@@ -887,7 +887,12 @@ class CodegenEHTests(unittest.TestCase):
         builder = ll.create_ir_builder_at(block)
         builder.ret(real_fn.args[0])
 
-        thunk = codegen._callable_clean_thunk("inc", hir_func, callable_type)
+        thunk = codegen._callable_clean_thunk(
+            "inc",
+            hir_func,
+            callable_type,
+            ClosureCaptureMetadata(),
+        )
         thunk_ir = str(thunk)
 
         self.assertIn('define internal i64 @"__cy_callable_clean_thunk_inc_', thunk_ir)
@@ -916,26 +921,16 @@ class CodegenEHTests(unittest.TestCase):
         codegen._func_cache["legacy"] = real_fn
 
         with self.assertRaisesRegex(TypeError, "cannot target legacy explicit exception ABI function"):
-            codegen._callable_clean_thunk("legacy", hir_func, callable_type)
+            codegen._callable_clean_thunk(
+                "legacy",
+                hir_func,
+                callable_type,
+                ClosureCaptureMetadata(),
+            )
 
     def test_legacy_callable_thunk_generation_is_disabled(self):
         codegen = LLVMCodeGen("legacy_callable_thunk_disabled")
-        int64 = HirPrimitiveType(PrimitiveKind.INT64)
-        callable_type = HirFuncType(params=[int64], return_type=int64)
-        hir_func = HirFunction(
-            name="clean",
-            params=[HirParam("x", int64)],
-            return_type=int64,
-        )
-        real_fn = ll.create_function(
-            codegen._llvm_module,
-            ll.create_function_type(codegen._int64, [codegen._int64]),
-            "clean",
-        )
-        codegen._func_cache["clean"] = real_fn
-
-        with self.assertRaisesRegex(TypeError, "legacy callable thunk generation is disabled"):
-            codegen._legacy_callable_thunk("clean", hir_func, callable_type)
+        self.assertFalse(hasattr(codegen, "_legacy_callable_thunk"))
 
     def test_legacy_callable_function_ptr_value_generation_is_rejected_before_codegen(self):
         codegen = LLVMCodeGen("legacy_callable_function_ptr_value_rejected")

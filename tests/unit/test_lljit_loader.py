@@ -20,14 +20,24 @@ class LLJITLoaderTests(unittest.TestCase):
     def test_load_lljit_prefers_workspace_submodule(self) -> None:
         workspace_lljit = types.SimpleNamespace(__version__="workspace")
         path_entries: list[str] = []
+        loaded_lljit_modules: dict[str, types.ModuleType] = {
+            module_name: module
+            for module_name, module in lljit_loader.sys.modules.items()
+            if module_name == "lljit" or module_name.startswith("lljit.")
+        }
+        for module_name in loaded_lljit_modules:
+            lljit_loader.sys.modules.pop(module_name, None)
 
-        with mock.patch(
-            "cyc.lljit_loader.importlib.import_module",
-            return_value=workspace_lljit,
-        ) as import_module:
-            with mock.patch.object(lljit_loader.Path, "is_dir", return_value=True):
-                with mock.patch.object(lljit_loader.sys, "path", path_entries):
-                    self.assertIs(lljit_loader.load_lljit(), workspace_lljit)
+        try:
+            with mock.patch(
+                "cyc.lljit_loader.importlib.import_module",
+                return_value=workspace_lljit,
+            ) as import_module:
+                with mock.patch.object(lljit_loader.Path, "is_dir", return_value=True):
+                    with mock.patch.object(lljit_loader.sys, "path", path_entries):
+                        self.assertIs(lljit_loader.load_lljit(), workspace_lljit)
+        finally:
+            lljit_loader.sys.modules.update(loaded_lljit_modules)
 
         import_module.assert_called_once_with("lljit")
         self.assertEqual(len(path_entries), 1)

@@ -82,7 +82,6 @@ def read_gate_source(root: Path, relative_path: str) -> str:
     source_path = root / relative_path
     fragment_patterns = {
         "cyc/mir/functions.py": "function_*.py",
-        "cyc/mir/exceptions.py": "_exception_lowering_*.py",
         "cyc/mir/expression_constructors.py": "_constructor_expression_lowering_*.py",
         "cyc/codegen/calls.py": "call_codegen_*.py",
         "cyc/mir/expr_utils.py": "_expression_helper_*.py",

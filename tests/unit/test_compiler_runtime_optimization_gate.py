@@ -4087,6 +4087,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn('"exception_try_shape_analysis.py"', reader_source)
         self.assertIn('"exception_zero_cost_call_analysis.py"', reader_source)
         self.assertIn('"exception_zero_cost_statement_support.py"', reader_source)
+        self.assertNotIn("_exception_lowering_*.py", reader_source)
         self.assertNotIn('"exception_flow_contract.py"', reader_source)
         self.assertNotIn('"exception_finally_contract.py"', reader_source)
         self.assertNotIn('"exception_finally_host.py"', reader_source)
