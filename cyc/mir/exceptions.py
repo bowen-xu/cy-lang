@@ -123,6 +123,7 @@ from cyc.mir.exception_payload_escape_analysis import (
     ExceptionPayloadEscapeAnalysisMixin,
 )
 from cyc.mir.exception_payload_type_analysis import ExceptionPayloadTypeAnalysisMixin
+from cyc.mir.exception_try_callable_context import ExceptionTryCallableContextMixin
 
 from ._exception_lowering_raise_construction_01 import _ExceptionLoweringRaiseConstruction01
 from ._exception_lowering_raise_construction_02 import _ExceptionLoweringRaiseConstruction02
@@ -140,8 +141,6 @@ from ._exception_lowering_unwind_analysis_09 import _ExceptionLoweringUnwindAnal
 from ._exception_lowering_unwind_analysis_10 import _ExceptionLoweringUnwindAnalysis10
 from ._exception_lowering_unwind_analysis_11 import _ExceptionLoweringUnwindAnalysis11
 from ._exception_lowering_try_fast_path_01 import _ExceptionLoweringTryFastPath01
-from ._exception_lowering_try_fast_path_02 import _ExceptionLoweringTryFastPath02
-from ._exception_lowering_try_fast_path_03 import _ExceptionLoweringTryFastPath03
 from ._exception_lowering_try_fast_path_04 import _ExceptionLoweringTryFastPath04
 from ._exception_lowering_try_fast_path_05 import _ExceptionLoweringTryFastPath05
 from ._exception_lowering_try_fast_path_06 import _ExceptionLoweringTryFastPath06
@@ -196,8 +195,7 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringUnwindAnalysis10,
     _ExceptionLoweringUnwindAnalysis11,
     _ExceptionLoweringTryFastPath01,
-    _ExceptionLoweringTryFastPath02,
-    _ExceptionLoweringTryFastPath03,
+    ExceptionTryCallableContextMixin,
     _ExceptionLoweringTryFastPath04,
     _ExceptionLoweringTryFastPath05,
     _ExceptionLoweringTryFastPath06,
