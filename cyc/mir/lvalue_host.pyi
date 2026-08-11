@@ -1,0 +1,69 @@
+"""声明 lvalue lowering 从完整 MIR lowerer 消费的能力。"""
+
+from cyc.hir.nodes import (
+    HirFunction,
+    HirSubscript,
+    HirTupleType,
+    HirType,
+)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_host import ExpressionLoweringContext
+from cyc.mir.ir import MirVar
+
+__all__: list[str] = ["LvalueLoweringHost"]
+
+class LvalueLoweringHost(ExpressionLoweringContext):
+    """为静态检查声明 lvalue lowering 的宿主状态与协作能力。"""
+
+    def _emit_sequence_protocol_getitem_addr(
+        self,
+        object_variable: MirVar,
+        index_variable: MirVar,
+        getitem_method: HirFunction,
+    ) -> MirVar | None: ...
+    def _lower_dynamic_tuple_subscript_addr(
+        self,
+        expression: HirSubscript,
+        tuple_type: HirTupleType,
+    ) -> MirVar: ...
+    def _tuple_elem_addr(
+        self,
+        tuple_pointer: MirVar,
+        element_type: HirType,
+        index: int,
+        name: str,
+    ) -> MirVar: ...
+    def _apply_array_element_callable_storage_metadata(
+        self,
+        target: MirVar,
+        target_type: HirType | None,
+        array_variable: MirVar | None,
+        array_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageAbi | None: ...
+    def _list_element_callable_storage_abi(
+        self,
+        list_variable: MirVar | None,
+        list_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageAbi | None: ...
+    def _dict_value_callable_storage_abi(
+        self,
+        dict_variable: MirVar | None,
+        dict_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageAbi | None: ...
+    def _project_dict_value_callable_metadata(
+        self,
+        dict_variable: MirVar | None,
+        dict_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> dict[str, object]: ...
+    def _apply_list_element_callable_metadata(
+        self,
+        target: MirVar,
+        element_type: HirType | None,
+        **metadata: object,
+    ) -> None: ...
+    def _apply_dict_value_callable_metadata(
+        self,
+        target: MirVar,
+        value_type: HirType | None,
+        **metadata: object,
+    ) -> None: ...
