@@ -83,8 +83,7 @@ class CodingStandardAuditResult:
                 "finding_count": sum(self.findings.values()),
             },
             "findings": [
-                finding.as_json(count=count)
-                for finding, count in ordered_findings
+                finding.as_json(count=count) for finding, count in ordered_findings
             ],
             "violations": list(self.violations),
         }
@@ -100,18 +99,21 @@ def coding_standard_policy_from_json(payload: object) -> CodingStandardPolicy:
         经过结构校验的规范 policy。
 
     Raises:
+        TypeError: policy 根对象或 finding 字段类型错误。
         ValueError: policy 结构或 schema version 不受支持。
     """
 
     if not isinstance(payload, dict):
-        raise ValueError("Python coding standard policy root must be an object")
+        raise TypeError("Python coding standard policy root must be an object")
     policy_mapping = cast(Mapping[str, object], payload)
     schema_version = policy_mapping.get("schema_version")
     if schema_version != 1:
-        raise ValueError(f"unsupported Python coding standard policy schema: {schema_version!r}")
+        raise ValueError(
+            f"unsupported Python coding standard policy schema: {schema_version!r}"
+        )
     raw_findings = policy_mapping.get("findings")
     if not isinstance(raw_findings, list):
-        raise ValueError("Python coding standard policy requires a findings list")
+        raise TypeError("Python coding standard policy requires a findings list")
     allowed: dict[CodingStandardFinding, int] = {}
     for raw_finding in cast(list[object], raw_findings):
         finding, count = _finding_from_json(raw_finding)
@@ -157,11 +159,15 @@ def _finding_from_json(payload: object) -> tuple[CodingStandardFinding, int]:
     if isinstance(payload, list):
         finding_values = cast(list[object], payload)
         if len(finding_values) != 5:
-            raise ValueError("compact Python coding standard findings require five values")
+            raise ValueError(
+                "compact Python coding standard findings require five values"
+            )
         code, module, scope, detail, count = finding_values
         return _validated_finding(code, module, scope, detail, count)
     if not isinstance(payload, dict):
-        raise ValueError("Python coding standard finding entries must be objects or lists")
+        raise TypeError(
+            "Python coding standard finding entries must be objects or lists"
+        )
     finding_mapping = cast(Mapping[str, object], payload)
     fields = tuple(
         finding_mapping.get(name) for name in ("code", "module", "scope", "detail")
@@ -182,7 +188,9 @@ def _validated_finding(
     if not all(isinstance(value, str) for value in fields):
         raise ValueError("Python coding standard finding fields must be strings")
     if not isinstance(count, int) or isinstance(count, bool) or count < 1:
-        raise ValueError("Python coding standard finding count must be a positive integer")
+        raise ValueError(
+            "Python coding standard finding count must be a positive integer"
+        )
     typed_fields = cast(tuple[str, str, str, str], fields)
     return CodingStandardFinding(*typed_fields), count
 
@@ -246,7 +254,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     # ast.NodeVisitor 依赖固定方法名执行类型分派，不能改成普通 snake_case。
     @override
-    def visit_Module(self, node: ast.Module) -> None:  # noqa: N802
+    def visit_Module(self, node: ast.Module) -> None:
         if not any(_is_all_assignment(statement) for statement in node.body):
             self._add("missing-all", "__all__")
         if ast.get_docstring(node, clean=False) is None:
@@ -255,7 +263,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         self._visit_body(node.body)
 
     @override
-    def visit_ClassDef(self, node: ast.ClassDef) -> None:  # noqa: N802
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self._scope.append(node.name)
         self._scope_kinds.append("class")
         if _is_public_name(node.name) and ast.get_docstring(node, clean=False) is None:
@@ -266,45 +274,48 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         _ = self._scope.pop()
 
     @override
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:  # noqa: N802
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self._visit_function(node)
 
     @override
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:  # noqa: N802
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
         self._visit_function(node)
 
     @override
-    def visit_Call(self, node: ast.Call) -> None:  # noqa: N802
-        if isinstance(node.func, ast.Name) and node.func.id in _DYNAMIC_CALL_NAMES:
-            if node.func.id != "getattr" or len(node.args) >= 3:
-                attribute = _string_literal(node.args[1]) if len(node.args) >= 2 else "*"
-                self._add(f"dynamic-{node.func.id}", attribute or "*")
+    def visit_Call(self, node: ast.Call) -> None:
+        if (
+            isinstance(node.func, ast.Name)
+            and node.func.id in _DYNAMIC_CALL_NAMES
+            and (node.func.id != "getattr" or len(node.args) >= 3)
+        ):
+            attribute = _string_literal(node.args[1]) if len(node.args) >= 2 else "*"
+            self._add(f"dynamic-{node.func.id}", attribute or "*")
         self.generic_visit(node)
 
     @override
-    def visit_Attribute(self, node: ast.Attribute) -> None:  # noqa: N802
+    def visit_Attribute(self, node: ast.Attribute) -> None:
         if node.attr == "__dict__":
             self._add("dynamic-dunder-dict", "__dict__")
         self.generic_visit(node)
 
     @override
-    def visit_Assign(self, node: ast.Assign) -> None:  # noqa: N802
+    def visit_Assign(self, node: ast.Assign) -> None:
         for target in node.targets:
             self._check_external_private_attribute_write(target)
         self.generic_visit(node)
 
     @override
-    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:  # noqa: N802
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         self._check_external_private_attribute_write(node.target)
         self.generic_visit(node)
 
     @override
-    def visit_AugAssign(self, node: ast.AugAssign) -> None:  # noqa: N802
+    def visit_AugAssign(self, node: ast.AugAssign) -> None:
         self._check_external_private_attribute_write(node.target)
         self.generic_visit(node)
 
     @override
-    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:  # noqa: N802
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         if node.module is None:
             return
         for alias in node.names:
@@ -314,9 +325,8 @@ class _CodingStandardVisitor(ast.NodeVisitor):
                 self._add("cross-module-private-import", f"{node.module}:{alias.name}")
 
     def _visit_function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
-        is_public_api = (
-            _is_public_name(node.name)
-            and (not self._scope_kinds or self._scope_kinds[-1] == "class")
+        is_public_api = _is_public_name(node.name) and (
+            not self._scope_kinds or self._scope_kinds[-1] == "class"
         )
         self._scope.append(node.name)
         self._scope_kinds.append("function")
@@ -333,9 +343,14 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         _ = self._scope.pop()
 
     def _visit_body(self, body: Sequence[ast.stmt]) -> None:
-        docstring_statement = body[0] if body and _is_string_expression(body[0]) else None
+        docstring_statement = (
+            body[0] if body and _is_string_expression(body[0]) else None
+        )
         for statement in body:
-            if _is_string_expression(statement) and statement is not docstring_statement:
+            if (
+                _is_string_expression(statement)
+                and statement is not docstring_statement
+            ):
                 self._add("standalone-string-comment", "string-expression")
             self.visit(statement)
 

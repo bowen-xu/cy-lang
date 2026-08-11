@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-import json
 from pathlib import Path
-import sys
 from typing import Final, cast
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -26,9 +26,7 @@ from tools._python_coding_standard_audit import (
 __all__: list[str] = ["main"]
 
 
-_DEFAULT_POLICY: Final[Path] = (
-    _ROOT / "tools" / "python_coding_standard_policy.json"
-)
+_DEFAULT_POLICY: Final[Path] = _ROOT / "tools" / "python_coding_standard_policy.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,14 +100,7 @@ def _policy_json(result: CodingStandardAuditResult) -> str:
         "    " + json.dumps(row, ensure_ascii=False, separators=(",", ":"))
         for row in rows
     )
-    return (
-        "{\n"
-        '  "schema_version": 1,\n'
-        '  "findings": [\n'
-        f"{encoded_rows}\n"
-        "  ]\n"
-        "}\n"
-    )
+    return f'{{\n  "schema_version": 1,\n  "findings": [\n{encoded_rows}\n  ]\n}}\n'
 
 
 def main(argv: Sequence[str] | None = None) -> int:

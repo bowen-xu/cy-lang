@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from tools._python_coding_standard_audit import (
     CodingStandardFinding,
@@ -22,14 +22,12 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
             root = Path(directory)
             module_path = root / "cyc" / "hir" / "sample.py"
             module_path.parent.mkdir(parents=True)
-            source = "\n".join(
-                (
-                    "'''旧式文档。'''",
-                    "class PublicThing:",
-                    "    def run(self, value):",
-                    "        setattr(value, '_state', 1)",
-                    "        return getattr(value, '_state', None)",
-                )
+            source = _source_lines(
+                "'''旧式文档。'''",
+                "class PublicThing:",
+                "    def run(self, value):",
+                "        setattr(value, '_state', 1)",
+                "        return getattr(value, '_state', None)",
             )
             _ = module_path.write_text(
                 source + "\n",
@@ -52,13 +50,11 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
             root = Path(directory)
             module_path = root / "cyc" / "mir" / "sample.py"
             module_path.parent.mkdir(parents=True)
-            source = "\n".join(
-                (
-                    '"""示例。"""',
-                    "__all__: list[str] = []",
-                    "def _probe(value: object) -> object:",
-                    "    return getattr(value, '_state', None)",
-                )
+            source = _source_lines(
+                '"""示例。"""',
+                "__all__: list[str] = []",
+                "def _probe(value: object) -> object:",
+                "    return getattr(value, '_state', None)",
             )
             _ = module_path.write_text(
                 source + "\n",
@@ -79,7 +75,10 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
             expanded = audit_python_coding_standard(root, policy=policy)
             self.assertFalse(expanded.passed)
             self.assertTrue(
-                any("new dynamic-getattr" in violation for violation in expanded.violations)
+                any(
+                    "new dynamic-getattr" in violation
+                    for violation in expanded.violations
+                )
             )
 
     def test_policy_allows_removing_existing_findings(self) -> None:
@@ -87,13 +86,11 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
             root = Path(directory)
             module_path = root / "cyc" / "codegen" / "sample.py"
             module_path.parent.mkdir(parents=True)
-            source = "\n".join(
-                (
-                    '"""示例。"""',
-                    "__all__: list[str] = []",
-                    "def _probe(value: object) -> bool:",
-                    "    return hasattr(value, '_state')",
-                )
+            source = _source_lines(
+                '"""示例。"""',
+                "__all__: list[str] = []",
+                "def _probe(value: object) -> bool:",
+                "    return hasattr(value, '_state')",
             )
             _ = module_path.write_text(
                 source + "\n",
@@ -114,14 +111,12 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
             root = Path(directory)
             module_path = root / "cyc" / "mir" / "sample.py"
             module_path.parent.mkdir(parents=True)
-            source = "\n".join(
-                (
-                    '"""示例。"""',
-                    "from cyc.hir.other import _private_helper",
-                    "__all__: list[str] = []",
-                    "def _inject(target: object) -> None:",
-                    "    target._state = _private_helper()",
-                )
+            source = _source_lines(
+                '"""示例。"""',
+                "from cyc.hir.other import _private_helper",
+                "__all__: list[str] = []",
+                "def _inject(target: object) -> None:",
+                "    target._state = _private_helper()",
             )
             _ = module_path.write_text(
                 source + "\n",
@@ -154,9 +149,7 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
     def test_policy_json_accepts_compact_finding_rows(self) -> None:
         payload = {
             "schema_version": 1,
-            "findings": [
-                ["missing-all", "cyc.hir.sample", "<module>", "__all__", 2]
-            ],
+            "findings": [["missing-all", "cyc.hir.sample", "<module>", "__all__", 2]],
         }
 
         policy = coding_standard_policy_from_json(payload)
@@ -187,6 +180,10 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
             },
             finding.as_json(count=2),
         )
+
+
+def _source_lines(*lines: str) -> str:
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":
