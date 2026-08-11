@@ -54,7 +54,8 @@ def run(state: Any) -> Any:
     )
     state.iterator_cleanup_payload_source_guard = (
         "_iterator_container_free_callable_metadata" in state.mir_cleanup_text
-        and "**self._iterator_container_free_callable_metadata(alloc, iterator_type)"
+        and "IteratorFreePayload(" in state.mir_cleanup_text
+        and "callable_metadata=self._iterator_container_free_callable_metadata("
         in state.mir_cleanup_text
         and ("def _container_free_kwargs_from_meta" in state.container_cleanup_text)
         and ("_container_free_kwargs_from_meta(meta)" in state.container_cleanup_text)

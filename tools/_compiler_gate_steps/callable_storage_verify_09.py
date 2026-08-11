@@ -56,12 +56,17 @@ def run(state: Any) -> Any:
             "array_iterator_storage_layout_consumes_recursive_abi": "array(callable(clean))"
             in state.array_iterator_layout_abis
             and "[2 x {i64 (i8*, i64)*, i8*}]*" in state.array_iterator_layout,
-            "array_store_pointer_slot_skips_value_boundary": 'isinstance(getattr(lhs_var, "type", None), HirArrayType)'
+            "array_store_pointer_slot_skips_value_boundary": (
+                "isinstance(source_hir_type, HirArrayType)"
+            )
             in state.emit_store_source
-            and "and not self._store_is_pointer_value(src, dst)"
+            and "and not is_reference_destination" in state.emit_store_source
+            and "and not source_variable.is_address_value"
+            in state.emit_store_source
+            and "and not self._store_is_pointer_value(source, destination)"
             in state.emit_store_source
             and (
-                "src = self._retain_array_for_value_boundary("
+                "return self._retain_array_for_value_boundary("
                 in state.emit_store_source
             ),
             "array_ref_deref_iterator_uses_ref_inner_storage_abi": 'self._expr_is_clean_ref_callable_storage_deref(expr, "array")'
@@ -144,9 +149,9 @@ def run(state: Any) -> Any:
                 '"callable_storage_abi": declared_storage_abi'
                 in state.method_source(state.mir_variables_source, "_lower_var_decl")
             ),
-            "mir_var_layout_consumes_recursive_storage_abi": 'getattr(var, "callable_storage_abi", None) is not None'
+            "mir_var_layout_consumes_recursive_storage_abi": "var.callable_storage_abi"
             in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
-            and 'not isinstance(getattr(var, "type", None), HirUnresolvedType)'
+            and "if callable_storage_abi is not None and not isinstance("
             in state.method_source(state.codegen_types_source, "_llvm_type_for_mir_var")
             and (
                 "return self._llvm_type_for_callable_storage_abi("
@@ -199,13 +204,17 @@ def run(state: Any) -> Any:
                     "_configure_function_return_callable_abi",
                 )
             ),
-            "vref_dynamic_ref_return_marks_ref_inner_storage_abi": "self._mark_ref_inner_clean_callable_storage_abi(v, result_type)"
+            "vref_dynamic_ref_return_marks_ref_inner_storage_abi": (
+                "self._mark_ref_inner_clean_callable_storage_abi(result, result_type)"
+            )
             in state.method_source(
-                state.mir_call_attr_source, "_lower_vref_method_call"
+                state.mir_attr_vref_source, "_lower_vref_method_call"
             ),
-            "vref_dynamic_cref_return_marks_ref_inner_storage_abi": "self._mark_ref_inner_clean_callable_storage_abi(v, result_type)"
+            "vref_dynamic_cref_return_marks_ref_inner_storage_abi": (
+                "self._mark_ref_inner_clean_callable_storage_abi(result, result_type)"
+            )
             in state.method_source(
-                state.mir_call_attr_source, "_lower_vref_method_call"
+                state.mir_attr_vref_source, "_lower_vref_method_call"
             )
             and "isinstance(ref_type, (HirRefType, HirCrefType))"
             in state.method_source(

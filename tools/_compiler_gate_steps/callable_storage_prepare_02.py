@@ -192,29 +192,42 @@ def run(state: Any) -> Any:
         state.codegen_types_source, "_llvm_tuple_type_for_abi"
     )
     state.tuple_child_storage_abi_precedes_legacy_fallback = (
-        "elif elem_storage_abi is not None:\n                elem_types.append(self._llvm_type_for_callable_storage_abi(elem_type, elem_storage_abi))"
+        "elif element_storage_abi is not None:" in state.llvm_tuple_type_source
+        and "self._llvm_type_for_callable_storage_abi("
         in state.llvm_tuple_type_source
-        and state.llvm_tuple_type_source.find("elif elem_storage_abi is not None:") >= 0
+        and state.llvm_tuple_type_source.find(
+            "elif element_storage_abi is not None:"
+        )
+        >= 0
         and (
             state.llvm_tuple_type_source.find(
-                "elem_types.append(self._llvm_legacy_signature_type(elem_type))"
+                "element_types.append(self._llvm_legacy_signature_type(element_type))"
             )
             >= 0
         )
         and (
-            state.llvm_tuple_type_source.find("elif elem_storage_abi is not None:")
+            state.llvm_tuple_type_source.find(
+                "elif element_storage_abi is not None:"
+            )
             < state.llvm_tuple_type_source.find(
-                "elem_types.append(self._llvm_legacy_signature_type(elem_type))"
+                "element_types.append(self._llvm_legacy_signature_type(element_type))"
             )
         )
     )
-    state.legacy_signature_handles_variant_family_explicitly = (
-        "def _llvm_legacy_variant_type(self, hir_type)" in state.codegen_types_source
-        and "if is_variant_family_type(hir_type):\n            return self._llvm_legacy_variant_type(hir_type)"
-        in state.codegen_types_source
-    )
     state.llvm_legacy_signature_source = state.method_source(
         state.codegen_types_source, "_llvm_legacy_signature_type"
+    )
+    state.legacy_signature_handles_variant_family_explicitly = (
+        bool(
+            state.method_source(
+                state.codegen_types_source,
+                "_llvm_legacy_variant_type",
+            )
+        )
+        and "if is_variant_family_type(hir_type):"
+        in state.llvm_legacy_signature_source
+        and "return self._llvm_legacy_variant_type(hir_type)"
+        in state.llvm_legacy_signature_source
     )
     state.legacy_signature_variant_precedes_generic_type_fallback = (
         state.legacy_signature_handles_variant_family_explicitly
@@ -301,7 +314,8 @@ def run(state: Any) -> Any:
         "_update_clean_callable_context_from_stmt",
     )
     state.emit_store_source = state.method_source(
-        state.codegen_memory_source, "_emit_store"
+        state.codegen_memory_source,
+        "_retain_store_source",
     )
     state.callable_iterator_construction_source = state.method_source(
         state.mir_functions_source, "_expr_call_is_clean_callable_iterator_construction"
@@ -528,7 +542,7 @@ def run(state: Any) -> Any:
             state.mir_constructors_source, "_lower_constructor_arg_exprs"
         )
         and (
-            'params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)'
+            "params[param_index].type_annotation"
             in state.method_source(
                 state.mir_call_attr_source, "_lower_attr_call_args_with_callable_abi"
             )

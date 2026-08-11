@@ -142,6 +142,9 @@ def run(state: Any) -> Any:
         encoding="utf-8"
     )
     state.mir_call_attr_source = _read_gate_source(ROOT, "cyc/mir/call_attr.py")
+    state.mir_attr_vref_source = (
+        ROOT / "cyc/mir/attribute_call_vref_primitive.py"
+    ).read_text(encoding="utf-8")
     state.mir_expressions_source = _read_gate_source(ROOT, "cyc/mir/expressions.py")
     state.mir_expr_utils_source = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
     state.mir_variables_source = (ROOT / "cyc/mir/variables.py").read_text(
@@ -176,11 +179,21 @@ def run(state: Any) -> Any:
     state.llvm_type_source = state.method_source(
         state.codegen_types_source, "_llvm_type"
     )
+    state.llvm_clean_callable_type_source = state.method_source(
+        state.codegen_types_source,
+        "_llvm_clean_callable_type",
+    )
+    state.llvm_legacy_callable_type_source = state.method_source(
+        state.codegen_types_source,
+        "_llvm_legacy_callable_type",
+    )
     state.callable_type_helper_requires_explicit_clean_flag = (
-        "def _llvm_clean_callable_type(self, hir_type: HirFuncType)"
-        in state.codegen_types_source
-        and "def _llvm_legacy_callable_type(self, hir_type: HirFuncType)"
-        in state.codegen_types_source
+        "hir_type: HirFuncType" in state.llvm_clean_callable_type_source
+        and "self._llvm_clean_function_type(hir_type)"
+        in state.llvm_clean_callable_type_source
+        and "hir_type: HirFuncType" in state.llvm_legacy_callable_type_source
+        and "self._llvm_legacy_callable_function_type(hir_type)"
+        in state.llvm_legacy_callable_type_source
         and ("def _llvm_callable_type_for_abi(" not in state.codegen_types_source)
     )
     state.llvm_param_type_source = state.method_source(
@@ -188,24 +201,37 @@ def run(state: Any) -> Any:
     )
     state.generic_llvm_type_rejects_callable_fallback = (
         "callable type requires explicit callable ABI" in state.llvm_type_source
-        and "if isinstance(hir_type, HirFuncType):\n            raise TypeError("
-        in state.llvm_type_source
+        and "if isinstance(hir_type, HirFuncType):" in state.llvm_type_source
+        and "raise TypeError(" in state.llvm_type_source
         and (
             "if isinstance(hir_type, HirFuncType):\n            return self._llvm_legacy_callable_type(hir_type)"
             not in state.llvm_type_source
         )
-        and ("def _llvm_param_type(self, hir_type)" in state.llvm_param_type_source)
+        and "hir_type: HirType | None" in state.llvm_param_type_source
         and ("clean_callable:" not in state.llvm_param_type_source)
         and ("clean_callable=" not in state.llvm_param_type_source)
         and ("_llvm_callable_type_for_abi(" not in state.llvm_param_type_source)
         and ("explicit named callable ABI helper" in state.llvm_param_type_source)
     )
     state.legacy_exception_state_type_is_private_codegen_helper = (
-        "def _llvm_legacy_exception_state_type(" in state.codegen_types_source
-        and "def _llvm_legacy_exception_state_param_type(" in state.codegen_types_source
+        bool(
+            state.method_source(
+                state.codegen_types_source,
+                "_llvm_legacy_exception_state_type",
+            )
+        )
+        and bool(
+            state.method_source(
+                state.codegen_types_source,
+                "_llvm_legacy_exception_state_param_type",
+            )
+        )
         and (
             "arg_types.append(self._llvm_legacy_exception_state_param_type())"
-            in state.codegen_types_source
+            in state.method_source(
+                state.codegen_types_source,
+                "_llvm_legacy_callable_function_type",
+            )
         )
         and ("LegacyExplicitState" not in state.codegen_types_source)
         and (
@@ -242,7 +268,15 @@ def run(state: Any) -> Any:
     state.invoke_arg_source = state.method_source(
         state.codegen_eh_source, "_get_invoke_arg"
     )
-    state.store_source = state.method_source(state.codegen_memory_source, "_emit_store")
+    state.store_source = "\n".join(
+        (
+            state.method_source(state.codegen_memory_source, "_emit_store"),
+            state.method_source(
+                state.codegen_memory_source,
+                "_retain_store_source",
+            ),
+        )
+    )
     state.tuple_element_copy_source = state.method_source(
         state.codegen_memory_source, "_emit_tuple_element_copy"
     )
@@ -300,7 +334,9 @@ def run(state: Any) -> Any:
             in state.store_source
         )
         and (
-            '_reject_legacy_callable_value_generation("tuple callable element copy")'
+            "_reject_legacy_callable_value_generation("
+            in state.tuple_element_copy_source
+            and '"tuple callable element copy"'
             in state.tuple_element_copy_source
         )
         and (
@@ -308,8 +344,9 @@ def run(state: Any) -> Any:
             in state.list_retain_source
         )
         and (
-            '_reject_legacy_callable_value_generation("MIR callable value layout")'
+            "_reject_legacy_callable_value_generation("
             in state.mir_var_type_source
+            and '"MIR callable value layout"' in state.mir_var_type_source
         )
         and (
             '_reject_legacy_callable_value_generation("global callable declaration")'
@@ -347,6 +384,19 @@ def run(state: Any) -> Any:
         and ("clean=True" in state.store_source)
         and ("clean=True" in state.tuple_element_copy_source)
         and ("clean=True" in state.list_retain_source)
+        and (
+            "consume_callable_environment_ownership()"
+            in state.direct_function_call_source
+        )
+        and (
+            "consume_callable_environment_ownership()" in state.invoke_arg_source
+        )
+        and (
+            "consume_callable_environment_ownership()" in state.store_source
+        )
+        and (
+            "consume_callable_environment_ownership()" in state.list_retain_source
+        )
         and ("clean=clean_callable" not in state.list_retain_source)
         and (
             "_llvm_callable_type_for_abi("

@@ -107,9 +107,17 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
     elif relative_path == "cyc/mir/expressions.py":
         fragments = tuple(sorted(source_path.parent.glob("_expression_lowering_*.py")))
     elif relative_path == "cyc/codegen/types.py":
-        fragments = tuple(sorted(source_path.parent.glob("_llvm_type_codegen_*.py")))
+        fragments = tuple(
+            path
+            for path in sorted(source_path.parent.glob("llvm_type_*.py"))
+            if path.name != "llvm_type_contracts.py"
+        )
     elif relative_path == "cyc/mir/cleanup.py":
-        fragments = tuple(sorted(source_path.parent.glob("_cleanup_lowering_*.py")))
+        fragments = tuple(
+            path
+            for path in sorted(source_path.parent.glob("cleanup_*.py"))
+            if path.name != "cleanup_contract.py"
+        )
     elif relative_path == "cyc/codegen/vref_wrappers.py":
         fragments = tuple(sorted(source_path.parent.glob("_vref_wrapper_codegen_*.py")))
     elif relative_path == "cyc/mir/call_attr.py":

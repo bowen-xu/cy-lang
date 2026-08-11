@@ -4,20 +4,21 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_runtime_optimization_gate import (
     ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     DEFAULT_CY_GLOBS,
     DEFAULT_EXTRA_IR_GUARD_OPTS,
-    GateCommandResult,
     MAINLINE_COMPLETION_STATEMENT,
+    REMAINING_MAINLINE_TRACKS,
+    REMAINING_WORK_BANDS,
     REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS,
     REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
     REQUIRED_REMAINING_LEGACY_CALLABLE_ADAPTER_SYMBOLS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS,
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS,
-    REMAINING_WORK_BANDS,
-    REMAINING_MAINLINE_TRACKS,
+    GateCommandResult,
     build_exception_audit_command,
     build_fibonacci_command,
     callable_storage_abi_guard_summary,
@@ -3949,6 +3950,33 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
     def test_callable_storage_child_accessor_scanner_rejects_getattr_children_bypass(self):
         source = Path("tools/compiler_runtime_optimization_gate.py").read_text(encoding="utf-8")
         self.assertIn(r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']", source)
+
+    def test_gate_source_reader_tracks_public_codegen_families(self) -> None:
+        """验证 runtime gate 聚合公开 memory 与 LLVM type 实现模块。"""
+
+        type_source = read_gate_source(Path.cwd(), "cyc/codegen/types.py")
+        memory_source = read_gate_source(Path.cwd(), "cyc/codegen/memory.py")
+        cleanup_source = read_gate_source(Path.cwd(), "cyc/mir/cleanup.py")
+        gate_source = Path("tools/compiler_runtime_optimization_gate.py").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("def _llvm_type_for_mir_var(", type_source)
+        self.assertIn("def _llvm_tuple_type_for_abi(", type_source)
+        self.assertNotIn("class LLVMTypeCodegenContext", type_source)
+        self.assertIn("def _retain_store_source(", memory_source)
+        self.assertIn("source_variable.is_address_value", memory_source)
+        self.assertIn("consume_callable_environment_ownership()", memory_source)
+        self.assertIn("def _emit_pending_destructors(", cleanup_source)
+        self.assertNotIn("class CleanupLoweringContext", cleanup_source)
+        self.assertIn('glob("llvm_type_*.py")', gate_source)
+        self.assertIn('path.name != "llvm_type_contracts.py"', gate_source)
+        self.assertIn('glob("memory_*.py")', gate_source)
+        self.assertIn('glob("cleanup_*.py")', gate_source)
+        self.assertIn('path.name != "cleanup_contract.py"', gate_source)
+        self.assertNotIn("_llvm_type_codegen_", gate_source)
+        self.assertNotIn("_memory_codegen_", gate_source)
+        self.assertNotIn("_cleanup_lowering_", gate_source)
 
     def test_combine_gate_summary_rejects_callable_storage_abi_failures(self):
         for field in (
