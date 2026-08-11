@@ -19,18 +19,19 @@ from cyc.hir.nodes import (
     HirType,
     PrimitiveKind,
 )
+from cyc.mir import attribute_call_contract
 from cyc.mir.attribute_call_contract import (
-    AttributeCallLoweringContext,
     AttributeCallResult,
     mir_hir_type,
 )
+from cyc.mir.attribute_call_host import AttributeCallLoweringContext
 from cyc.mir.attribute_call_vref_primitive import (
     AttributeCallVrefAndPrimitiveLoweringMixin,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirVar, Opcode
 from cyc.mir.lower import MirLowerer
-from tools._compiler_dependency_audit import audit_compiler_dependencies
-from tools._python_coding_standard_audit import audit_python_coding_standard
+from tools.compiler_dependency_audit import audit_compiler_dependencies
+from tools.python_coding_standard_audit import audit_python_coding_standard
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _ATTRIBUTE_CALL_FACADE: Final[str] = "cyc.mir.call_attr"
@@ -41,6 +42,7 @@ _ATTRIBUTE_CALL_MODULES: Final[frozenset[str]] = frozenset(
         "cyc.mir.attribute_call_collections",
         "cyc.mir.attribute_call_contract",
         "cyc.mir.attribute_call_dispatch",
+        "cyc.mir.attribute_call_host",
         "cyc.mir.attribute_call_vref_primitive",
         _ATTRIBUTE_CALL_FACADE,
     }
@@ -165,7 +167,12 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
         )
 
     def test_runtime_context_does_not_shadow_lowerer_capabilities(self) -> None:
+        self.assertNotIn(
+            "AttributeCallLoweringContext",
+            attribute_call_contract.__all__,
+        )
         self.assertNotIn("_canonical_type", AttributeCallLoweringContext.__dict__)
+        self.assertIn(AttributeCallLoweringContext, MirLowerer.__mro__)
         self.assertEqual("cyc.mir.type_helpers", MirLowerer._canonical_type.__module__)
         self.assertEqual(
             "cyc.mir.attribute_call_dispatch",

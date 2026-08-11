@@ -20,7 +20,6 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.attribute_call_contract import (
-    AttributeCallLoweringContext,
     AttributeCallResult,
     StringByteSlicePayload,
     VrefCallPayload,
@@ -28,6 +27,7 @@ from cyc.mir.attribute_call_contract import (
     VrefRawObjectPayload,
     resolved_call_function,
 )
+from cyc.mir.attribute_call_host import AttributeCallLoweringContext
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AttributeCallVrefAndPrimitiveLoweringMixin"]

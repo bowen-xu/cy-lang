@@ -17,13 +17,13 @@ from cyc.hir.nodes import (
 from cyc.hir.symbol_identity import function_owner_symbol_name
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.mir.attribute_call_contract import (
-    AttributeCallLoweringContext,
     AttributeCallResult,
     CollectionElementMutationPayload,
     DictRemovePayload,
     mir_callable_storage_abi,
     resolved_call_function,
 )
+from cyc.mir.attribute_call_host import AttributeCallLoweringContext
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AttributeCallCollectionAndClassLoweringMixin"]

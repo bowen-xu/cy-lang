@@ -15,10 +15,10 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.mir.attribute_call_contract import (
-    AttributeCallLoweringContext,
     AttributeCallResult,
     resolved_call_function,
 )
+from cyc.mir.attribute_call_host import AttributeCallLoweringContext
 from cyc.mir.ir import MirOperand
 
 __all__: list[str] = ["AttributeCallDispatchAndStaticLoweringMixin"]

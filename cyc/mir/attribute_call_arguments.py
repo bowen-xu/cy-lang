@@ -13,9 +13,9 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
 )
 from cyc.mir.attribute_call_contract import (
-    AttributeCallLoweringContext,
     mir_hir_type,
 )
+from cyc.mir.attribute_call_host import AttributeCallLoweringContext
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AttributeCallArgumentsAndReceiverLoweringMixin"]
