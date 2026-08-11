@@ -47,7 +47,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
     def _resolve_function_call(self, expr: HirCall) -> HirFunction | None:
         if not isinstance(expr.callee, HirNameRef):
             return None
-        scope = getattr(expr, "scope", None) or getattr(expr.callee, "scope", None)
+        scope = expr.scope or expr.callee.scope
         if scope is None:
             return None
         name = expr.callee.name
@@ -115,9 +115,9 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         return True
 
     def _resolve_module_function_call(
-        self, module, expr: HirCall, fallback: HirFunction
+        self, module: HirModule, expr: HirCall, fallback: HirFunction
     ) -> HirFunction:
-        scope = getattr(module, "scope", None)
+        scope = module.scope
         if scope is None:
             return fallback
         overloads = scope.lookup_overloads(expr.callee.name)
@@ -308,7 +308,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         for index, (param, arg) in enumerate(zip(params, call.args)):
             if (
                 param.type_annotation is None
-                or getattr(arg, "resolved_type", None) is None
+                or arg.resolved_type is None
             ):
                 continue
             expected = self._resolve_type(param.type_annotation)
@@ -450,9 +450,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         return None
 
     def _is_class_value_type(self, typ: HirType) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name in getattr(
-            self, "_classes", {}
-        )
+        return isinstance(typ, HirUnresolvedType) and typ.name in self._classes
 
     def _closed_interface_value_mismatch(
         self, expected: HirType, actual: HirType
@@ -463,12 +461,8 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             return self._closed_interface_value_mismatch(expected.inner, actual)
         if isinstance(actual, HirConstType):
             return self._closed_interface_value_mismatch(expected, actual.inner)
-        if isinstance(expected, HirUnresolvedType) and expected.name in getattr(
-            self, "_classes", {}
-        ):
-            if isinstance(actual, HirUnresolvedType) and actual.name in getattr(
-                self, "_classes", {}
-            ):
+        if isinstance(expected, HirUnresolvedType) and expected.name in self._classes:
+            if isinstance(actual, HirUnresolvedType) and actual.name in self._classes:
                 if expected.name != actual.name:
                     return "by-value class interface parameters require exact class storage; use vref/ref/cref or variant for derived values"
             return None

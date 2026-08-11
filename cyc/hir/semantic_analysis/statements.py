@@ -22,6 +22,7 @@ from cyc.hir.nodes import (
     HirMatch,
     HirNameRef,
     HirNonlocal,
+    HirParam,
     HirRaise,
     HirRefType,
     HirReturn,
@@ -55,7 +56,7 @@ class StatementInferenceMixin:
             self._resolve_type_alias(stmt)
         elif isinstance(stmt, HirReturn):
             if stmt.value:
-                return_constraint = getattr(self, "_current_return_constraint_type", None)
+                return_constraint = self._current_return_constraint_type
                 numeric_return_target = (
                     return_constraint
                     if return_constraint is not None and self._is_numeric_primitive_type(return_constraint)
@@ -78,7 +79,7 @@ class StatementInferenceMixin:
                     return_hint_type
                     and self._is_variant_target(return_hint_type)
                     and not isinstance(stmt.value, HirVariantConsExpr)
-                    and not getattr(self, "_current_return_closed_abi", False)
+                    and not self._current_return_closed_abi
                 ):
                     stmt.value = self._box_variant_expr(return_hint_type, stmt.value)
                 if self._infer_current_return_type and self._current_return_type is None:
@@ -106,7 +107,7 @@ class StatementInferenceMixin:
                     if protocol_return is not None:
                         self._check_protocol_return_value(protocol_return, stmt.value)
                         stmt.value = self._coerce_protocol_value(protocol_return, stmt.value)
-                    if getattr(self, "_current_return_closed_abi", False):
+                    if self._current_return_closed_abi:
                         return_type = self._resolve_type(self._current_return_type)
                         closed_actual_type = stmt.value.resolved_type
                         if isinstance(return_type, HirVariantType) and isinstance(stmt.value, HirVariantConsExpr):
@@ -141,7 +142,7 @@ class StatementInferenceMixin:
                     self._check_function_value_runtime_escape(effective_return_type, stmt.value, context="return")
                     self._check_explicit_numeric_conversion_assignable(effective_return_type, stmt.value.resolved_type)
             else:
-                return_constraint = getattr(self, "_current_return_constraint_type", None)
+                return_constraint = self._current_return_constraint_type
                 if return_constraint is not None and not self._is_none_type(return_constraint):
                     raise self._type_error_cls(f"Cannot return None from function returning {return_constraint}")
                 if self._infer_current_return_type and self._current_return_type is None:
@@ -174,13 +175,15 @@ class StatementInferenceMixin:
             self._infer_function(stmt)
 
     def _check_vref_return_does_not_escape_local(self, expr: HirExpression) -> None:
-        if not isinstance(self._resolve_type(getattr(expr, "resolved_type", None)), HirVrefType):
+        if not isinstance(self._resolve_type(expr.resolved_type), HirVrefType):
             return
         if not isinstance(expr, HirVrefExpr):
             return
         target = expr.target
-        if isinstance(target, HirNameRef) and isinstance(getattr(target, "resolved_def", None), HirVarDecl):
-            target_type = self._resolve_type(getattr(target, "resolved_type", None))
+        if isinstance(target, HirNameRef) and isinstance(
+            target.resolved_def, HirVarDecl
+        ):
+            target_type = self._resolve_type(target.resolved_type)
             if isinstance(target_type, (HirRefType, HirCrefType)):
                 return
             current = self._current_function
@@ -197,10 +200,10 @@ class StatementInferenceMixin:
         params = current.params if current is not None else []
         if not params or params[0].name != "self":
             return False
-        resolved = getattr(target, "resolved_def", None)
+        resolved = target.resolved_def
         if resolved is params[0]:
             return True
-        return getattr(resolved, "name", None) == "self"
+        return isinstance(resolved, (HirParam, HirVarDecl)) and resolved.name == "self"
 
     def _infer_assignment(self, stmt: HirAssign) -> None:
         self._infer_expr(stmt.value)
@@ -233,7 +236,7 @@ class StatementInferenceMixin:
     def _infer_name_assignment(self, target_expr: HirNameRef, value: HirExpression) -> HirExpression:
         target = target_expr.resolved_def
         if isinstance(target, HirVarDecl) and target.resolved_type:
-            if getattr(target, "is_const", False):
+            if target.is_const:
                 raise self._type_error_cls(f"Cannot reassign const variable {target_expr.name}")
             if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
                 raise self._type_error_cls(f"Cannot reassign cref variable {target_expr.name}")
@@ -264,7 +267,7 @@ class StatementInferenceMixin:
         key = match_expr_key(target)
         if key is None:
             return
-        target_type = self._resolve_type(getattr(target, "resolved_type", None))
+        target_type = self._resolve_type(target.resolved_type)
         if target_type is None:
             return
         self._match_narrowing_stack.append({key: target_type})
@@ -344,7 +347,7 @@ class StatementInferenceMixin:
     def _infer_tuple_name_assignment(self, target_expr: HirNameRef, value_type: HirType) -> None:
         target = target_expr.resolved_def
         if isinstance(target, HirVarDecl) and target.resolved_type:
-            if getattr(target, "is_const", False):
+            if target.is_const:
                 raise self._type_error_cls(f"Cannot reassign const variable {target_expr.name}")
             if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
                 raise self._type_error_cls(f"Cannot reassign cref variable {target_expr.name}")

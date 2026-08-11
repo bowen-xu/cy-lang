@@ -57,7 +57,7 @@ class VariableInferenceMixin:
 
         self._infer_expr(decl.initializer)
         if isinstance(target, HirVarDecl) and target.resolved_type:
-            if getattr(target, "is_const", False) or getattr(decl, "is_const", False):
+            if target.is_const or decl.is_const:
                 raise self._type_error_cls(f"Cannot reassign const variable {decl.name}")
             if isinstance(self._resolve_type(target.resolved_type), HirCrefType):
                 raise self._type_error_cls(f"Cannot reassign cref variable {decl.name}")
@@ -83,10 +83,11 @@ class VariableInferenceMixin:
 
     def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl) -> None:
         target = decl.redefined_target
-        target_type = getattr(target, "resolved_type", None)
-        if not isinstance(target, HirVarDecl) or target_type is None:
+        if not isinstance(target, HirVarDecl) or target.resolved_type is None:
             return
-        self._match_narrowing_stack.append({f"name:{decl.name}": self._resolve_type(target_type)})
+        self._match_narrowing_stack.append(
+            {f"name:{decl.name}": self._resolve_type(target.resolved_type)}
+        )
 
     def _infer_initialized_var_decl(self, decl: HirVarDecl) -> None:
         type_alias_target = None if decl.type_annotation else self._type_alias_target(decl.initializer)
@@ -177,7 +178,7 @@ class VariableInferenceMixin:
             return
         if not isinstance(initializer, HirCall):
             return
-        ctor = getattr(initializer, "resolved_ctor", None)
+        ctor = initializer.resolved_ctor
         target_class = self._destructor_constructor_expr_class(initializer)
         if target_class is None:
             return
@@ -216,8 +217,8 @@ class VariableInferenceMixin:
     def _bind_class_alias(self, decl: HirVarDecl, alias_target: HirClass) -> None:
         decl.class_alias_target = alias_target
         decl.resolved_type = HirUnresolvedType(name=alias_target.name)
-        if getattr(decl, "is_global", False):
-            getattr(self, "_class_aliases", {})[decl.name] = alias_target
+        if decl.is_global:
+            self._class_aliases[decl.name] = alias_target
         self._assigned.add(decl.name)
 
     def _declares_type_object_context(self, decl: HirVarDecl) -> bool:
@@ -252,7 +253,7 @@ class VariableInferenceMixin:
         inner = self._resolve_type(expected_type.inner)
         if not isinstance(inner, HirUnresolvedType):
             return False
-        concrete = getattr(self, "_classes", {}).get(inner.name)
+        concrete = self._classes.get(inner.name)
         return (
             isinstance(concrete, HirClass)
             and concrete.generic_class_template is template
@@ -273,8 +274,8 @@ class VariableInferenceMixin:
         self._attach_type_alias_constructor_metadata(alias_target)
         decl.type_alias_target = alias_target
         decl.resolved_type = self._resolve_type(alias_target.target_type)
-        if getattr(decl, "is_global", False):
-            getattr(self, "_type_aliases", {})[decl.name] = alias_target.target_type
+        if decl.is_global:
+            self._type_aliases[decl.name] = alias_target.target_type
         self._assigned.add(decl.name)
 
     def _pin_container_literal_type(self, decl: HirVarDecl, decl_type: HirType) -> None:
@@ -292,7 +293,7 @@ class VariableInferenceMixin:
         init = decl.initializer
         if not isinstance(init, HirCall) or not isinstance(init.callee, HirNameRef):
             return init
-        target = getattr(init.callee, "resolved_def", None)
+        target = init.callee.resolved_def
         alias_decl = None
         if isinstance(target, HirTypeAlias):
             alias_decl = target
@@ -316,12 +317,12 @@ class VariableInferenceMixin:
         except ValueError as exc:
             raise self._type_error_cls(str(exc)) from exc
         if isinstance(rewritten, HirGenericClassConsExpr):
-            rewritten.scope = getattr(init, "scope", None)
+            rewritten.scope = init.scope
             template = alias_decl.generic_class_template
             if isinstance(template, HirClass):
                 rewritten.resolved_def = template
             else:
-                scope = getattr(rewritten, "scope", None)
+                scope = rewritten.scope
                 target = scope.lookup(rewritten.class_name) if scope is not None else None
                 if isinstance(target, HirClass):
                     rewritten.resolved_def = target
@@ -353,7 +354,9 @@ class VariableInferenceMixin:
             target = expr.resolved_def.type_alias_target
             if isinstance(target, HirTypeAlias):
                 return target
-        if isinstance(expr, HirGenericClassTypeObjectExpr) and isinstance(getattr(expr, "resolved_def", None), HirClass):
+        if isinstance(expr, HirGenericClassTypeObjectExpr) and isinstance(
+            expr.resolved_def, HirClass
+        ):
             alias = HirTypeAlias(
                 name=expr.class_name,
                 target_type=HirGenericClassType(name=expr.class_name, type_args=list(expr.type_args)),
