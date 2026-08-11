@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+import ctypes
+
+from cyc.codegen._native_ir_provider_core import NativeIRCatchClause
+
 __all__: list[str] = []
 
-from cyc.codegen.native_ir_provider import (
-    _NativeIRCatchClause,
-    ctypes,
-)
 
 class _NativeIrProviderFunctionsAndGlobals01:
     """封装 functions_and_globals 相关的 native provider 适配。"""
 
     def catch_clause(self, value):
-        return _NativeIRCatchClause(value)
+        return NativeIRCatchClause(value)
 
     def function(self, module, function_type, name: str):
         function = self._call_handle(

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
+import ctypes
+
 __all__: list[str] = []
 
-from cyc.codegen.native_ir_provider import (
-    ctypes,
-)
 
 class _NativeIrProviderControlFlow01:
     """封装 control_flow 相关的 native provider 适配。"""

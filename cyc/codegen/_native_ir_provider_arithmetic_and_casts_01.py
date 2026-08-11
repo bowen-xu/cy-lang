@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import ctypes
+
+from cyc.codegen._native_ir_provider_core import NativeIRCatchClause
+
 __all__: list[str] = []
 
-from cyc.codegen.native_ir_provider import (
-    _NativeIRCatchClause,
-    ctypes,
-)
 
 class _NativeIrProviderArithmeticAndCasts01:
     """封装 arithmetic_and_casts 相关的 native provider 适配。"""
@@ -190,7 +190,7 @@ class _NativeIrProviderArithmeticAndCasts01:
         )
 
     def _landingpad_add_clause(self, landingpad, clause) -> None:
-        if not isinstance(clause, _NativeIRCatchClause):
+        if not isinstance(clause, NativeIRCatchClause):
             raise TypeError("native landingpad.add_clause expects a native catch_clause value")
         self._call_status(
             self._native.lljit_cy_ir_landingpad_add_catch_clause,

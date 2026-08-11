@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
-__all__: list[str] = []
+import ctypes
 
-from cyc.codegen.native_ir_provider import (
-    _NativeIRHandle,
-    _NativeIRMetadataUnavailableError,
-    _UNKNOWN_CONSTANT_VALUE,
-    ctypes,
-    load_lljit,
+from cyc.codegen._native_ir_provider_core import (
+    NativeIRHandle,
+    NativeIRMetadataUnavailableError,
+    UNKNOWN_CONSTANT_VALUE,
     native_ir_builder_probe_report,
 )
+from cyc.lljit_loader import load_lljit
+
+__all__: list[str] = []
+
 
 class _NativeIrProviderLifecycleAndHandles01:
     """封装 lifecycle_and_handles 相关的 native provider 适配。"""
@@ -28,10 +30,10 @@ class _NativeIrProviderLifecycleAndHandles01:
         if not self._context:
             raise RuntimeError("failed to create native Cy IR context")
         self._closed = False
-        self._handles: list[_NativeIRHandle] = []
+        self._handles: list[NativeIRHandle] = []
         # 同一 module 内按名字复用创建时的 handle，保留 opaque pointer 的
         # return/param/aggregate metadata；C API 的纯 name lookup 只能恢复 LLVM Value。
-        self._global_handles: dict[tuple[int, str], _NativeIRHandle] = {}
+        self._global_handles: dict[tuple[int, str], NativeIRHandle] = {}
 
     def cache_key(self) -> str:
         return "native-ir-provider"
@@ -77,13 +79,13 @@ class _NativeIrProviderLifecycleAndHandles01:
         supports_add_incoming: bool = False,
         supports_add_clause: bool = False,
         supports_add_case: bool = False,
-        constant: object = _UNKNOWN_CONSTANT_VALUE,
+        constant: object = UNKNOWN_CONSTANT_VALUE,
     ):
         self._require_open()
         value = ptr.value if isinstance(ptr, ctypes.c_void_p) else int(ptr)
         if not value:
             raise RuntimeError(f"native Cy IR {kind} creation returned null without an error")
-        handle = _NativeIRHandle(
+        handle = NativeIRHandle(
             value,
             kind,
             tuple(class_names),
@@ -105,7 +107,7 @@ class _NativeIrProviderLifecycleAndHandles01:
         supports_add_incoming: bool = False,
         supports_add_clause: bool = False,
         supports_add_case: bool = False,
-        constant: object = _UNKNOWN_CONSTANT_VALUE,
+        constant: object = UNKNOWN_CONSTANT_VALUE,
     ):
         self._require_open()
         error = self._error_out()
@@ -198,7 +200,7 @@ class _NativeIrProviderLifecycleAndHandles01:
             # provider 生命周期保证 context 与 tracked handle 均有效；该操作在
             # 此前置条件下返回空值，只表示 opaque pointer 没有 Cy pointee metadata。
             self._take_error_message(error)
-            raise _NativeIRMetadataUnavailableError("pointee")
+            raise NativeIRMetadataUnavailableError("pointee")
         return self._track(ptr, "type", self._type_class_names(ptr))
 
     def _type_elements(self, typ):
@@ -207,7 +209,7 @@ class _NativeIrProviderLifecycleAndHandles01:
             self._native.lljit_cy_ir_type_is_array(native_ptr)
             or self._native.lljit_cy_ir_type_is_literal_struct(native_ptr)
         ):
-            raise _NativeIRMetadataUnavailableError("elements")
+            raise NativeIRMetadataUnavailableError("elements")
         count = self._take_u64_result(
             self._native.lljit_cy_ir_type_element_count(native_ptr)
         )

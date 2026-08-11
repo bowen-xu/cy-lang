@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
+import ctypes
+
+from cyc.codegen._native_ir_provider_core import (
+    NativeIRHandle,
+    NativeIRProviderNotImplementedError,
+)
+
 __all__: list[str] = []
 
-from cyc.codegen.native_ir_provider import (
-    NativeIRProviderNotImplementedError,
-    _NativeIRHandle,
-    ctypes,
-)
 
 class _NativeIrProviderTypesModulesConstants01:
     """封装 types_modules_constants 相关的 native provider 适配。"""
 
     def is_backend_instance(self, value, class_name: str) -> bool:
-        if not isinstance(value, _NativeIRHandle):
+        if not isinstance(value, NativeIRHandle):
             return False
         if class_name == "Type":
             return value.kind == "type"
