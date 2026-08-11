@@ -1,4 +1,4 @@
-"""Helpers for conservative match/case subject narrowing."""
+"""提供保守的 match/case subject 收窄键。"""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from cyc.hir.nodes import (
     HirBinOp,
     HirCall,
     HirCrefExpr,
+    HirCrefType,
     HirExpression,
     HirGenericClassConsExpr,
     HirGenericClassTypeObjectExpr,
@@ -15,9 +16,8 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirLiteral,
     HirNameRef,
-    HirCrefType,
-    HirRefType,
     HirRefExpr,
+    HirRefType,
     HirSubscript,
     HirTernary,
     HirTupleLiteral,
@@ -30,18 +30,19 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_identity import semantic_type_key
 
+__all__: list[str] = ["match_expr_key", "match_narrowing_key"]
+
 
 def match_narrowing_key(expr: HirExpression) -> str | None:
-    """Return a stable key for subject expressions we can safely narrow."""
+    """返回可以安全收窄的 subject expression 稳定键。"""
     return _stable_expr_key(expr)
 
 
 def match_expr_key(expr: HirExpression) -> str | None:
-    """Return a structural key for a repeated match subject expression.
+    """返回重复 match subject expression 的结构键。
 
-    Unlike ``match_narrowing_key``, this accepts non-lvalue expressions such as
-    calls and arithmetic.  It is used only inside a case body to map an exact
-    repetition of the already-evaluated match subject back to the subject slot.
+    与 ``match_narrowing_key`` 不同，本函数接受调用和算术表达式等非左值。该键仅在
+    case body 内用于把已求值 subject 的完全重复表达式映射回 subject slot。
     """
     return _expr_key(expr)
 
@@ -72,7 +73,7 @@ def _stable_expr_key(expr: HirExpression) -> str | None:
 def _stable_ref_deref_call_key(expr: HirCall) -> str | None:
     if expr.args or expr.kwargs:
         return None
-    callee_type = getattr(expr.callee, "resolved_type", None)
+    callee_type = expr.callee.resolved_type
     if not isinstance(callee_type, (HirRefType, HirCrefType)):
         return None
     callee_key = _stable_expr_key(expr.callee)
@@ -104,11 +105,22 @@ def _expr_key(expr: HirExpression) -> str | None:
             return f"bin:{expr.op}({left},{right})"
     if isinstance(expr, HirCall):
         callee = _expr_key(expr.callee)
-        args = [_expr_key(arg) for arg in expr.args]
-        kwargs = {name: _expr_key(value) for name, value in expr.kwargs.items()}
-        if callee is not None and all(arg is not None for arg in args) and all(value is not None for value in kwargs.values()):
-            kw_key = ",".join(f"{name}={kwargs[name]}" for name in sorted(kwargs))
-            return f"call:{callee}({','.join(args)};{kw_key})"
+        if callee is None:
+            return None
+        args: list[str] = []
+        for arg in expr.args:
+            arg_key = _expr_key(arg)
+            if arg_key is None:
+                return None
+            args.append(arg_key)
+        kwargs: dict[str, str] = {}
+        for name, value in expr.kwargs.items():
+            value_key = _expr_key(value)
+            if value_key is None:
+                return None
+            kwargs[name] = value_key
+        kw_key = ",".join(f"{name}={kwargs[name]}" for name in sorted(kwargs))
+        return f"call:{callee}({','.join(args)};{kw_key})"
     if isinstance(expr, HirTernary):
         cond = _expr_key(expr.cond)
         true_val = _expr_key(expr.true_val)
@@ -116,9 +128,13 @@ def _expr_key(expr: HirExpression) -> str | None:
         if cond is not None and true_val is not None and false_val is not None:
             return f"tern:{cond}?{true_val}:{false_val}"
     if isinstance(expr, HirTupleLiteral):
-        elements = [_expr_key(element) for element in expr.elements]
-        if all(element is not None for element in elements):
-            return f"tuple:({','.join(elements)})"
+        tuple_keys: list[str] = []
+        for element in expr.elements:
+            element_key = _expr_key(element)
+            if element_key is None:
+                return None
+            tuple_keys.append(element_key)
+        return f"tuple:({','.join(tuple_keys)})"
     if isinstance(expr, HirRefExpr):
         target = _expr_key(expr.target)
         if target is not None:
@@ -152,13 +168,24 @@ def _expr_key(expr: HirExpression) -> str | None:
         if value is not None:
             return f"variant:{_type_identity_text(expr.variant_type)}({value})"
     if isinstance(expr, HirArrayConsExpr):
-        elements = [_expr_key(element) for element in expr.elements]
-        size = expr.size if isinstance(expr.size, (int, str)) else _expr_key(expr.size)
-        if all(element is not None for element in elements) and size is not None:
-            return (
-                f"array:{_type_identity_text(expr.element_type)}"
-                f"[{size}]({','.join(elements)})"
-            )
+        array_keys: list[str] = []
+        for element in expr.elements:
+            element_key = _expr_key(element)
+            if element_key is None:
+                return None
+            array_keys.append(element_key)
+        if isinstance(expr.size, (int, str)):
+            size: int | str | None = expr.size
+        elif isinstance(expr.size, HirExpression):
+            size = _expr_key(expr.size)
+        else:
+            return None
+        if size is None:
+            return None
+        return (
+            f"array:{_type_identity_text(expr.element_type)}"
+            f"[{size}]({','.join(array_keys)})"
+        )
     return None
 
 
