@@ -143,6 +143,13 @@ class ExceptionAnalysisHost(Protocol):
         self,
         caught_name: str | None,
     ) -> str | None: ...
+    def _zero_cost_catch_binding_needs_dynamic_payload(
+        self,
+        caught_name: str | None,
+        as_name: str | None,
+        body: list[HirStatement],
+        thrown_names: set[str] | None = None,
+    ) -> bool: ...
     def _zero_cost_catch_cleanup_class_name(
         self,
         caught_name: str | None,
@@ -257,6 +264,14 @@ class ExceptionAnalysisHost(Protocol):
     def _call_is_known_no_unwind_runtime_method(self, call: HirCall) -> bool: ...
     def _call_is_known_no_unwind_ref_deref(self, call: HirCall) -> bool: ...
     def _call_target_functions(self, call: HirCall) -> list[HirFunction]: ...
+    def _complete_call_args(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+    ) -> list[HirExpression]: ...
     def _metadata_expr_target_functions(
         self,
         expression: HirExpression,

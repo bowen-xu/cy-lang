@@ -25,6 +25,7 @@ from cyc.hir.nodes import (
 from cyc.hir.traversal import direct_hir_children
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
+from cyc.mir.exception_record_queries import expression_references_names
 
 __all__: list[str] = ["ExceptionPayloadTypeAnalysisMixin"]
 
@@ -41,7 +42,7 @@ class ExceptionPayloadTypeAnalysisMixin:
             return expr.name in payload_ref_names
         if isinstance(expr, (HirListLiteral, HirTupleLiteral, HirSetLiteral)):
             return any(
-                self._expr_references_names(element, payload_ref_names)
+                expression_references_names(self, element, payload_ref_names)
                 or self._expr_is_payload_ref_container_literal(
                     element,
                     payload_ref_names,
@@ -50,7 +51,7 @@ class ExceptionPayloadTypeAnalysisMixin:
             )
         if isinstance(expr, HirArrayConsExpr):
             return any(
-                self._expr_references_names(element, payload_ref_names)
+                expression_references_names(self, element, payload_ref_names)
                 or self._expr_is_payload_ref_container_literal(
                     element,
                     payload_ref_names,
@@ -59,8 +60,8 @@ class ExceptionPayloadTypeAnalysisMixin:
             )
         if isinstance(expr, HirDictLiteral):
             return any(
-                self._expr_references_names(key, payload_ref_names)
-                or self._expr_references_names(value, payload_ref_names)
+                expression_references_names(self, key, payload_ref_names)
+                or expression_references_names(self, value, payload_ref_names)
                 or self._expr_is_payload_ref_container_literal(key, payload_ref_names)
                 or self._expr_is_payload_ref_container_literal(value, payload_ref_names)
                 for key, value in expr.entries

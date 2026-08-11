@@ -126,7 +126,11 @@ from cyc.mir.exception_nested_try_unwind_analysis import (
 from cyc.mir.exception_payload_escape_analysis import (
     ExceptionPayloadEscapeAnalysisMixin,
 )
+from cyc.mir.exception_payload_borrow_analysis import (
+    ExceptionPayloadBorrowAnalysisMixin,
+)
 from cyc.mir.exception_payload_type_analysis import ExceptionPayloadTypeAnalysisMixin
+from cyc.mir.exception_record_queries import ExceptionRecordQueryMixin
 from cyc.mir.exception_raise_unwind_analysis import ExceptionRaiseUnwindAnalysisMixin
 from cyc.mir.exception_statement_unwind_analysis import (
     ExceptionStatementUnwindAnalysisMixin,
@@ -163,10 +167,6 @@ from ._exception_lowering_catch_binding_analysis_05 import _ExceptionLoweringCat
 from ._exception_lowering_catch_binding_analysis_06 import _ExceptionLoweringCatchBindingAnalysis06
 from ._exception_lowering_catch_binding_analysis_07 import _ExceptionLoweringCatchBindingAnalysis07
 from ._exception_lowering_catch_binding_analysis_08 import _ExceptionLoweringCatchBindingAnalysis08
-from ._exception_lowering_payload_borrow_safety_01 import _ExceptionLoweringPayloadBorrowSafety01
-from ._exception_lowering_payload_borrow_safety_02 import _ExceptionLoweringPayloadBorrowSafety02
-from ._exception_lowering_payload_borrow_safety_03 import _ExceptionLoweringPayloadBorrowSafety03
-from ._exception_lowering_payload_borrow_safety_04 import _ExceptionLoweringPayloadBorrowSafety04
 from ._exception_lowering_finally_fast_path_01 import _ExceptionLoweringFinallyFastPath01
 from ._exception_lowering_finally_fast_path_02 import _ExceptionLoweringFinallyFastPath02
 from ._exception_lowering_finally_fast_path_03 import _ExceptionLoweringFinallyFastPath03
@@ -210,6 +210,7 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringTryFastPath05,
     _ExceptionLoweringTryFastPath06,
     _ExceptionLoweringTryFastPath07,
+    ExceptionRecordQueryMixin,
     _ExceptionLoweringCatchBindingAnalysis01,
     _ExceptionLoweringCatchBindingAnalysis02,
     _ExceptionLoweringCatchBindingAnalysis03,
@@ -219,10 +220,7 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringCatchBindingAnalysis07,
     _ExceptionLoweringCatchBindingAnalysis08,
     ExceptionCatchPayloadFieldAnalysisMixin,
-    _ExceptionLoweringPayloadBorrowSafety01,
-    _ExceptionLoweringPayloadBorrowSafety02,
-    _ExceptionLoweringPayloadBorrowSafety03,
-    _ExceptionLoweringPayloadBorrowSafety04,
+    ExceptionPayloadBorrowAnalysisMixin,
     ExceptionPayloadTypeAnalysisMixin,
     ExceptionPayloadEscapeAnalysisMixin,
     _ExceptionLoweringFinallyFastPath01,

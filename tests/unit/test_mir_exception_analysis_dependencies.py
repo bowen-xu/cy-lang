@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Final, cast
 
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
+from cyc.mir.exception_payload_borrow_analysis import PayloadAliasState
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 from tools.python_coding_standard_audit import audit_python_coding_standard
@@ -22,22 +23,37 @@ _HOST: Final[str] = "cyc.mir.exception_analysis_host"
 _RESPONSIBILITIES: Final[tuple[str, ...]] = (
     "cyc.mir.exception_constructor_cleanup",
     "cyc.mir.exception_effect_summary",
+    "cyc.mir.exception_record_queries",
     "cyc.mir.exception_catch_payload_fields",
+    "cyc.mir.exception_payload_borrow_analysis",
     "cyc.mir.exception_payload_type_analysis",
     "cyc.mir.exception_payload_escape_analysis",
 )
 _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ExceptionConstructorCleanupMixin",
     "ExceptionEffectSummaryMixin",
+    "ExceptionRecordQueryMixin",
     "ExceptionCatchPayloadFieldAnalysisMixin",
+    "ExceptionPayloadBorrowAnalysisMixin",
     "ExceptionPayloadTypeAnalysisMixin",
     "ExceptionPayloadEscapeAnalysisMixin",
 )
+_ADDITIONAL_PUBLIC_EXPORTS: Final[dict[str, tuple[str, ...]]] = {
+    "cyc.mir.exception_record_queries": ("expression_references_names",),
+    "cyc.mir.exception_payload_borrow_analysis": (
+        "PayloadAliasState",
+        "PayloadBorrowAnalyzer",
+    ),
+}
 _LEGACY_PATHS: Final[tuple[str, ...]] = (
     "_exception_lowering_constructor_cleanup_01.py",
     "_exception_lowering_effect_summary_01.py",
     "_exception_lowering_catch_binding_analysis_09.py",
     "_exception_lowering_payload_borrow_safety_05.py",
+    "_exception_lowering_payload_borrow_safety_01.py",
+    "_exception_lowering_payload_borrow_safety_02.py",
+    "_exception_lowering_payload_borrow_safety_03.py",
+    "_exception_lowering_payload_borrow_safety_04.py",
 )
 
 
@@ -116,7 +132,11 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                     for alias in node.names
                     if alias.name.startswith("_")
                 }
-                self.assertEqual((class_name,), _exported_names(tree))
+                expected_exports = (
+                    class_name,
+                    *_ADDITIONAL_PUBLIC_EXPORTS.get(module, ()),
+                )
+                self.assertEqual(expected_exports, _exported_names(tree))
                 self.assertNotIn(_FACADE, imports)
                 self.assertEqual(set(), private_names)
 
@@ -134,6 +154,19 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual(set(), capabilities)
         self.assertNotIn(ExceptionAnalysisHost, ExceptionLoweringMixin.__mro__)
         self.assertEqual(_RESPONSIBILITIES, responsibility_modules)
+
+    def test_payload_alias_state_is_explicit_and_slotted(self) -> None:
+        """payload 别名与递归访问状态必须由 slots 数据模型显式承载。"""
+
+        state = PayloadAliasState(reference_names={"caught"})
+        state.container_names.add("values")
+        state.visiting.add((1, "caught", "SampleError"))
+
+        with self.assertRaises(TypeError):
+            _ = vars(state)
+        self.assertEqual({"caught"}, state.reference_names)
+        self.assertEqual({"values"}, state.container_names)
+        self.assertEqual({(1, "caught", "SampleError")}, state.visiting)
 
     def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
         """目标模块不得使用动态探测、Any 或文件级类型抑制。"""

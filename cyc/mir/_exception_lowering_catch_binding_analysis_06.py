@@ -4,21 +4,20 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.mir.exception_contract import RECORD_ONLY_BINDING_FIELDS, ExceptBindingUseKind
 from cyc.mir.exceptions import (
     HirAssign,
     HirAttr,
     HirCall,
-    HirCrefExpr,
     HirExpression,
     HirFunction,
     HirMatch,
     HirNameRef,
     HirRaise,
-    HirRefExpr,
     HirVarDecl,
     direct_hir_children,
 )
-from cyc.mir.exception_contract import ExceptBindingUseKind, RECORD_ONLY_BINDING_FIELDS
+
 
 class _ExceptionLoweringCatchBindingAnalysis06:
     """封装 catch_binding_analysis 相关的 zero-cost EH 行为。"""
@@ -121,16 +120,6 @@ class _ExceptionLoweringCatchBindingAnalysis06:
             if self._expr_except_binding_use_kind(name, target) is not ExceptBindingUseKind.UNUSED:
                 return True
         return False
-
-    def _expr_references_names(self, expr, names: set[str]) -> bool:
-        if not names or not isinstance(expr, HirExpression):
-            return False
-        return any(
-            isinstance(node, HirNameRef) and node.name in names
-            or isinstance(node, (HirRefExpr, HirCrefExpr))
-            and self._expr_references_names(node.target, names)
-            for node in self._walk_expressions(expr)
-        )
 
     def _merge_except_binding_use_kinds(
         self,
