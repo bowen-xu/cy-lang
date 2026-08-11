@@ -182,7 +182,7 @@ class LvalueLoweringMixin:
         if not isinstance(obj_type, HirListType):
             return False
         idx = target.index
-        if not isinstance(idx, HirSlice) and not getattr(target, "_slice_value_subscript", False):
+        if not isinstance(idx, HirSlice) and not target.is_slice_value_subscript:
             return False
         list_var, _ = self._lower_expr(target.obj)
         slice_meta = self._lower_slice_index_parts(idx)
@@ -288,7 +288,7 @@ class LvalueLoweringMixin:
             raise TypeError("slice subscript result is not an addressable lvalue")
         if getattr(expr, "resolved_setitem", None) is not None:
             return None
-        resolved_getitem = getattr(expr, "resolved_func", None)
+        resolved_getitem = expr.resolved_getitem_function
         if resolved_getitem is not None:
             obj_var, _ = self._lower_expr(expr.obj)
             idx_var, _ = self._lower_expr(expr.index)

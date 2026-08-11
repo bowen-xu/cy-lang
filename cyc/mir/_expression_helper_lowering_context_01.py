@@ -35,7 +35,11 @@ class _ExpressionHelperLoweringContext01:
             alloc = getattr(self, "_var_map", {}).get(expr.name)
             if getattr(alloc, "callable_abi", None) == "clean":
                 return True
-            target = expr.resolved_def if isinstance(expr.resolved_def, HirFunction) else getattr(expr, "_function_value_target", None)
+            target = (
+                expr.resolved_def
+                if isinstance(expr.resolved_def, HirFunction)
+                else expr.function_value_target
+            )
             if self._callable_target_can_use_clean_abi(target):
                 return True
         if hasattr(self, "_expr_is_clean_callable_value"):

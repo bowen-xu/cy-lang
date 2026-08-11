@@ -32,7 +32,7 @@ class _ExceptionLoweringUnwindAnalysis02:
     def _metadata_expr_target_functions(self, expr) -> list[HirFunction]:
         targets: list[HirFunction] = []
         if isinstance(expr, HirBinOp):
-            resolved = getattr(expr, "resolved_func", None)
+            resolved = expr.resolved_operator_function
             if isinstance(resolved, HirFunction):
                 targets.append(resolved)
             for attr in ("_sequence_len_func", "_sequence_getitem_func"):
@@ -40,7 +40,7 @@ class _ExceptionLoweringUnwindAnalysis02:
                 if isinstance(func, HirFunction):
                     targets.append(func)
         elif isinstance(expr, HirSubscript):
-            resolved = getattr(expr, "resolved_func", None)
+            resolved = expr.resolved_getitem_function
             if isinstance(resolved, HirFunction):
                 targets.append(resolved)
         return self._unique_metadata_targets(targets)

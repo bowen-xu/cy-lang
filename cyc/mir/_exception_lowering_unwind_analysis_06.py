@@ -235,7 +235,9 @@ class _ExceptionLoweringUnwindAnalysis06:
                     clean_callable_dict_names=set(),
                     clean_callable_tuple_names=set(),
                 )
-                or self._callable_target_can_use_clean_abi(getattr(stmt, "_function_alias", None))
+                or self._callable_target_can_use_clean_abi(
+                    stmt.function_alias_target
+                )
             )
             if (
                 self._expr_is_legacy_callable_boundary_source(stmt.initializer)

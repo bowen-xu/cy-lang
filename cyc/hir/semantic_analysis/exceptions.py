@@ -93,7 +93,7 @@ class ExceptionInferenceMixin:
         return (
             isinstance(expr, HirNameRef)
             and isinstance(getattr(expr, "resolved_def", None), HirVarDecl)
-            and getattr(expr.resolved_def, "_except_exception_binding", False)
+            and expr.resolved_def.is_exception_binding
         )
 
     def _is_exception_record_raise(self, stmt: HirRaise) -> bool:

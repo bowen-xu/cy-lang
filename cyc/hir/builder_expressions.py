@@ -225,7 +225,7 @@ class ExpressionBuilderMixin:
             body=[HirReturn(value=body_expr)],
             is_template=False,
         )
-        func._lambda_function = True
+        func.is_lambda_function = True
 
         if not hasattr(self, "_lambdas"):
             self._lambdas = []

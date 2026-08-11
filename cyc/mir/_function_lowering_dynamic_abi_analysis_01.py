@@ -155,8 +155,11 @@ class _FunctionLoweringDynamicAbiAnalysis01:
             getitem_method,
         )
 
-    def _operator_expr_calls_unbridgeable_explicit_exception_abi_function(self, expr) -> bool:
-        resolved = getattr(expr, "resolved_func", None)
+    def _operator_expr_calls_unbridgeable_explicit_exception_abi_function(
+        self,
+        expr: HirBinOp,
+    ) -> bool:
+        resolved = expr.resolved_operator_function
         return self._static_function_uses_unbridgeable_explicit_exception_abi(resolved)
 
     def _static_function_uses_unbridgeable_explicit_exception_abi(self, resolved) -> bool:
@@ -173,7 +176,7 @@ class _FunctionLoweringDynamicAbiAnalysis01:
         method = None
         receiver = None
         if isinstance(expr, HirSubscript):
-            method = getattr(expr, "resolved_func", None)
+            method = expr.resolved_getitem_function
             if method is None:
                 return False
             receiver = getattr(expr, "obj", None)

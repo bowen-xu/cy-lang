@@ -60,8 +60,13 @@ class ExpressionFormInferenceMixin:
         if isinstance(expr.target, HirSubscript) and not self._infer_addressable_subscript_target(expr.target):
             raise self._type_error_cls("ref(...) target must be an addressable lvalue")
         self._infer_expr(expr.target)
-        if isinstance(expr.target, HirSubscript) and getattr(expr.target, "resolved_func", None) is not None:
-            getitem_return = self._resolve_type(expr.target.resolved_func.return_type)
+        if (
+            isinstance(expr.target, HirSubscript)
+            and isinstance(expr.target.resolved_getitem_function, HirFunction)
+        ):
+            getitem_return = self._resolve_type(
+                expr.target.resolved_getitem_function.return_type
+            )
             if isinstance(getitem_return, HirCrefType):
                 raise self._type_error_cls("Cannot bind ref(...) to sequence item returned as cref[T]")
             if isinstance(getitem_return, HirRefType):
@@ -122,7 +127,7 @@ class ExpressionFormInferenceMixin:
         item_type = self._resolve_type(getitem.return_type)
         if not isinstance(item_type, (HirRefType, HirCrefType)):
             return False
-        expr.resolved_func = getitem
+        expr.resolved_getitem_function = getitem
         expr.resolved_type = self._sequence_item_type(getitem.return_type)
         return True
 
@@ -217,7 +222,7 @@ class ExpressionFormInferenceMixin:
             target = lookup_module_decl(expr.obj.resolved_def, expr.name)
             if isinstance(target, HirFunction):
                 self._ensure_function_inferred(target)
-                expr._function_value_target = target
+                expr.function_value_target = target
                 expr.resolved_type = HirFuncType(
                     params=[param.type_annotation or HirUnresolvedType(name="?") for param in target.params],
                     return_type=self._function_effective_return_type(target)
@@ -234,7 +239,7 @@ class ExpressionFormInferenceMixin:
         if (
             isinstance(expr.obj, HirNameRef)
             and isinstance(expr.obj.resolved_def, HirVarDecl)
-            and getattr(expr.obj.resolved_def, "_except_exception_binding", False)
+            and expr.obj.resolved_def.is_exception_binding
             and self._is_except_binding_state_view_attr(expr)
         ):
             field_type = exception_record_field_type(expr.name)
@@ -310,7 +315,7 @@ class ExpressionFormInferenceMixin:
         if isinstance(obj_type, HirRefType):
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:
-                expr.resolved_func = getitem
+                expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
                 return
             self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), idx.resolved_type)
@@ -325,18 +330,18 @@ class ExpressionFormInferenceMixin:
                 return
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:
-                expr.resolved_func = getitem
+                expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
                 return
             raise self._type_error_cls(f"Slice subscript is not supported for {obj_type}")
         if self._is_slice_type(self._resolve_type(idx.resolved_type)):
             if isinstance(obj_type, HirListType):
                 expr.resolved_type = obj_type
-                expr._slice_value_subscript = True
+                expr.is_slice_value_subscript = True
                 return
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:
-                expr.resolved_func = getitem
+                expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
                 return
             raise self._type_error_cls(f"Slice subscript is not supported for {obj_type}")
@@ -355,7 +360,12 @@ class ExpressionFormInferenceMixin:
             expr.index = self._coerce_storage_value(idx, obj_type.key)
             self._check_assignable(obj_type.key, expr.index.resolved_type)
             expr.resolved_type = obj_type.value
-            param_decl = getattr(getattr(expr.obj, "resolved_def", None), "_param_decl", None)
+            resolved_definition = expr.obj.resolved_def
+            param_decl = (
+                resolved_definition.parameter_declaration
+                if isinstance(resolved_definition, HirVarDecl)
+                else None
+            )
             if isinstance(param_decl, HirParam) and getattr(param_decl, "is_kwargs", False):
                 if not isinstance(expr.index, HirLiteral) or expr.index.kind != "str":
                     raise self._type_error_cls("**kwargs currently supports only string literal key access")
@@ -372,7 +382,7 @@ class ExpressionFormInferenceMixin:
         else:
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:
-                expr.resolved_func = getitem
+                expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
             else:
                 raise self._type_error_cls(f"{obj_type} does not support subscript access")

@@ -5632,7 +5632,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             "f",
             initializer=hir.HirNameRef("inc", resolved_def=target),
         )
-        alias_decl._function_alias = target
+        alias_decl.function_alias_target = target
         alias_decl.resolved_type = hir.HirFuncType(
             params=[hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
             return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),

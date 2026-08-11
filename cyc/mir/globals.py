@@ -56,7 +56,7 @@ class GlobalVariableLoweringMixin:
     def _module_global_callable_abi(self, decl: HirVarDecl) -> str | None:
         if not isinstance(self._canonical_type(decl.resolved_type or decl.type_annotation), HirFuncType):
             return None
-        target = getattr(decl, "_function_alias", None)
+        target = decl.function_alias_target
         if isinstance(target, HirFunction) and self._callable_target_can_use_clean_abi(target):
             return "clean"
         return None

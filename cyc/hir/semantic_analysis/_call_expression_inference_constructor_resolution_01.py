@@ -36,13 +36,13 @@ class _CallExpressionInferenceConstructorResolution01:
             return
         if (
             isinstance(target, HirVarDecl)
-            and getattr(target, "_function_alias", None) is not None
+            and target.function_alias_target is not None
             and not (
                 target.type_annotation is not None
                 and isinstance(self._resolve_type(target.type_annotation), HirFuncType)
             )
         ):
-            target = target._function_alias
+            target = target.function_alias_target
         if isinstance(target, HirVarDecl) and isinstance(
             target.class_alias_target,
             HirClass,

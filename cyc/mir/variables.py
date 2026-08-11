@@ -76,10 +76,13 @@ class VariableLoweringMixin:
             return
         
         decl_type = decl.resolved_type or decl.type_annotation
-        if getattr(decl, "_function_alias", None) is not None and self._function_alias_is_runtime_value(decl):
+        if (
+            decl.function_alias_target is not None
+            and self._function_alias_is_runtime_value(decl)
+        ):
             self._lower_runtime_function_alias_decl(decl)
             return
-        if getattr(decl, "_function_alias", None) is not None:
+        if decl.function_alias_target is not None:
             return
         if decl.class_alias_target is not None:
             return
@@ -324,7 +327,7 @@ class VariableLoweringMixin:
         return None
 
     def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
-        target = getattr(decl, "_function_alias", None)
+        target = decl.function_alias_target
         if target is None:
             return False
         if getattr(target, "captured_vars", None):
@@ -344,15 +347,21 @@ class VariableLoweringMixin:
         decl_type = decl.resolved_type
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
         force_legacy_callable_storage = self._callable_decl_has_later_legacy_redefinition(decl)
-        if force_legacy_callable_storage or not self._callable_target_can_use_clean_abi(decl._function_alias):
+        target = decl.function_alias_target
+        if not isinstance(target, HirFunction):
+            raise TypeError("function alias declaration requires a resolved function")
+        if force_legacy_callable_storage or not self._callable_target_can_use_clean_abi(
+            target
+        ):
             alloc_var.legacy_callable_boundary = True
-        if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(decl._function_alias):
+        if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(
+            target
+        ):
             alloc_var.callable_abi = "clean"
         self._current_func.locals.append(alloc_var)
         self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
         self._var_map[decl.name] = alloc_var
 
-        target = decl._function_alias
         value = self._current_func.new_var("function_ptr")
         value.type = decl_type
         if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(target):

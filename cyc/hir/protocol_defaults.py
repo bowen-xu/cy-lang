@@ -16,7 +16,7 @@ def protocol_default_function(protocol: HirProtocol, method: HirProtocolMethod) 
     if isinstance(existing, HirFunction):
         return existing
 
-    owner_name = getattr(method, "_declaring_protocol_name", None) or protocol.name
+    owner_name = method.declaring_protocol_name or protocol.name
     params = [_clone_param(param) for param in method.params]
     if params and params[0].name == "self":
         params[0].type_annotation = HirVrefType(inner=HirUnresolvedType(name=owner_name))

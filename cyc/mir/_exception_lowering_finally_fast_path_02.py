@@ -144,7 +144,9 @@ class _ExceptionLoweringFinallyFastPath02:
                         clean_callable_tuple_names=clean_callable_tuple_names,
                         clean_callable_array_names=clean_callable_array_names,
                     )
-                    or self._callable_target_can_use_clean_abi(getattr(stmt, "_function_alias", None))
+                    or self._callable_target_can_use_clean_abi(
+                        stmt.function_alias_target
+                    )
                 )
             ):
                 return True

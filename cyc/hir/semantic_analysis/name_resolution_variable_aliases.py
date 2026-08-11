@@ -1,0 +1,79 @@
+"""解析变量声明、函数别名和 lambda 别名。"""
+
+from __future__ import annotations
+
+from typing import cast, override
+
+from cyc.hir.nodes import (
+    HirExpression,
+    HirFunction,
+    HirNameRef,
+    HirType,
+    HirVarDecl,
+)
+from cyc.hir.semantic_analysis.name_resolution_body_host import (
+    BodyNameResolutionMixinBase,
+)
+
+__all__: list[str] = ["VariableAliasNameResolutionMixin"]
+
+
+class VariableAliasNameResolutionMixin(BodyNameResolutionMixinBase):
+    """解析变量作用域并记录静态函数与 lambda 别名。"""
+
+    @override
+    def _resolve_var_decl(self, declaration: HirVarDecl) -> None:
+        self._resolve_type_exprs(declaration.type_annotation)
+        existing = self._current_scope.lookup(declaration.name)
+        if existing is not None and existing is not declaration:
+            if self._current_scope.lookup_local(declaration.name) is None:
+                self._check_implicit_local_write_after_outer_read(declaration.name)
+            declaration.is_redefinition = True
+            declaration.redefined_target = cast(HirVarDecl, existing)
+        else:
+            self._current_scope.define(declaration.name, declaration)
+        if declaration.initializer is not None:
+            self._resolve_expr(declaration.initializer)
+            self._record_function_alias_initializer(declaration)
+            self._resolve_lambda_alias_initializer(declaration.initializer)
+        declaration.static_name_resolution_type = self._static_var_decl_type(
+            declaration,
+        )
+
+    def _static_var_decl_type(self, declaration: HirVarDecl) -> HirType | None:
+        if declaration.type_annotation is not None:
+            return declaration.type_annotation
+        if declaration.initializer is not None:
+            return self._static_expr_type(declaration.initializer)
+        return None
+
+    @override
+    def _record_function_alias_initializer(
+        self,
+        declaration: HirVarDecl,
+    ) -> None:
+        initializer = declaration.initializer
+        if not isinstance(initializer, HirNameRef):
+            return
+        if isinstance(initializer.resolved_def, HirFunction):
+            declaration.function_alias_target = initializer.resolved_def
+
+    def _resolve_lambda_alias_initializer(
+        self,
+        initializer: HirExpression,
+    ) -> None:
+        if not isinstance(initializer, HirNameRef):
+            return
+        function = initializer.resolved_def
+        if not isinstance(function, HirFunction):
+            return
+        if not function.is_lambda_function:
+            return
+        if function.lambda_resolved_in_enclosing_scope:
+            return
+
+        function.lambda_resolved_in_enclosing_scope = True
+        function.lambda_enclosing_function = self._current_function
+        function.lambda_enclosing_scope = self._current_scope
+        self._resolve_function_body(function)
+        self._find_outer_refs(function, self._current_function)

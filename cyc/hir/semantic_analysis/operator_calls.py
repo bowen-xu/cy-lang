@@ -79,8 +79,8 @@ class OperatorInferenceMixin:
             )
             self._infer_function_with_owner_class(selected, cls)
 
-        expr.resolved_func = selected
-        expr._operator_args = self._complete_operator_args(expr, selected)
+        expr.resolved_operator_function = selected
+        expr.operator_arguments = self._complete_operator_args(expr, selected)
         result_type = self._resolve_type(selected.return_type) if selected.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         if expr.op in ("==", "!=", "<", "<=", ">", ">="):
             self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.BOOL), result_type)

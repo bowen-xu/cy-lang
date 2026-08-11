@@ -4,9 +4,9 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.nodes import HirNameRef, HirVarDecl
 from cyc.mir.exceptions import (
     ExceptionObjectSlots,
-    HirVarDecl,
     HirPrimitiveType,
     HirRaise,
     HirUnresolvedType,
@@ -32,12 +32,8 @@ class _ExceptionLoweringZeroCostLowering04:
 
     def _lower_except_binding_reraise(self, stmt: HirRaise) -> None:
         expr = stmt.expr
-        except_decl = getattr(expr, "resolved_def", None)
-        if not isinstance(except_decl, HirVarDecl) or not getattr(
-            except_decl,
-            "_except_exception_binding",
-            False,
-        ):
+        except_decl = expr.resolved_def if isinstance(expr, HirNameRef) else None
+        if not isinstance(except_decl, HirVarDecl) or not except_decl.is_exception_binding:
             raise TypeError("raise except binding requires except exception binding")
 
         if (

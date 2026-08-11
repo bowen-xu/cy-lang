@@ -58,7 +58,7 @@ class _StatementNameResolutionLoopTryAndScope01:
                     name=as_name,
                     type_annotation=self._except_binding_type_annotation(exc_type),
                 )
-                except_decl._except_exception_binding = True
+                except_decl.is_exception_binding = True
                 except_decl._except_exception_type_name = exc_type
                 self._current_scope.define(as_name, except_decl)
             except_decls.append(except_decl)

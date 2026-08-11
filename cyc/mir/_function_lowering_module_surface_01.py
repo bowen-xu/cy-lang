@@ -278,7 +278,7 @@ class _FunctionLoweringModuleSurface01:
             if expr is None:
                 return
             for node in self._walk_expressions(expr):
-                target = getattr(node, "_function_value_target", None)
+                target = node.function_value_target
                 if isinstance(target, HirFunction) and id(target) not in seen:
                     seen.add(id(target))
                     targets.append(target)

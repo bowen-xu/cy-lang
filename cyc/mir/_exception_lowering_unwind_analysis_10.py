@@ -150,7 +150,9 @@ class _ExceptionLoweringUnwindAnalysis10:
             visiting.remove(id(target))
 
     def _clean_callable_static_target(self, expr: HirExpression | None) -> HirFunction | None:
-        target = getattr(expr, "_function_value_target", None)
+        if expr is None:
+            return None
+        target = expr.function_value_target
         if isinstance(target, HirFunction):
             return target
         if not isinstance(expr, HirNameRef):
@@ -161,7 +163,7 @@ class _ExceptionLoweringUnwindAnalysis10:
         if isinstance(expr.resolved_def, HirFunction):
             return expr.resolved_def
         if isinstance(expr.resolved_def, HirVarDecl):
-            target = getattr(expr.resolved_def, "_function_alias", None)
+            target = expr.resolved_def.function_alias_target
             if isinstance(target, HirFunction):
                 return target
         return None

@@ -141,7 +141,7 @@ class _FunctionLoweringZeroCostSupport03:
                 clean_callable_tuple_names=clean_context["callable_tuple"],
                 clean_callable_array_names=clean_context["callable_array"],
             )
-            initializer_alias_target = getattr(stmt, "_function_alias", None)
+            initializer_alias_target = stmt.function_alias_target
             initializer_is_clean_callable = (
                 initializer_is_clean_callable
                 or self._callable_target_can_use_clean_abi(initializer_alias_target)

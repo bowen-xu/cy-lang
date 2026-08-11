@@ -94,6 +94,24 @@ class HirVarDecl(HirStatement, HirExpression):
         repr=False,
         compare=False,
     )
+    function_alias_target: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    parameter_declaration: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    is_exception_binding: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"VarDecl({self.name})"

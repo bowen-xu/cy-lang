@@ -87,7 +87,10 @@ class _FunctionLoweringCallableStorageAnalysis01:
                 self._canonical_type(stmt.type_annotation or getattr(stmt, "resolved_type", None)),
                 HirFuncType,
             ):
-                if stmt.type_annotation is not None or getattr(stmt, "_function_alias", None) is None:
+                if (
+                    stmt.type_annotation is not None
+                    or stmt.function_alias_target is None
+                ):
                     names.add(stmt.name)
         return names
 
@@ -131,7 +134,7 @@ class _FunctionLoweringCallableStorageAnalysis01:
     ) -> None:
         if decl.initializer is None:
             return
-        if getattr(decl, "_function_alias", None) is not None and not self._function_alias_decl_is_runtime_value(
+        if decl.function_alias_target is not None and not self._function_alias_decl_is_runtime_value(
             decl,
             runtime_callable_names=runtime_callable_names,
         ):
@@ -165,7 +168,7 @@ class _FunctionLoweringCallableStorageAnalysis01:
         *,
         runtime_callable_names: set[str] | None = None,
     ) -> bool:
-        target = getattr(decl, "_function_alias", None)
+        target = decl.function_alias_target
         if not isinstance(target, HirFunction):
             return False
         if runtime_callable_names is not None and decl.name in runtime_callable_names:
@@ -303,12 +306,12 @@ class _FunctionLoweringCallableStorageAnalysis01:
     ) -> None:
         """记录当前 callable 边界上必须保留 legacy storage 的静态函数目标。"""
 
-        target = getattr(expr, "_function_value_target", None)
+        target = expr.function_value_target
         if not isinstance(target, HirFunction) and isinstance(expr, HirNameRef):
             if isinstance(expr.resolved_def, HirFunction):
                 target = expr.resolved_def
             elif isinstance(expr.resolved_def, HirVarDecl):
-                target = getattr(expr.resolved_def, "_function_alias", None)
+                target = expr.resolved_def.function_alias_target
         if isinstance(target, HirFunction) and not self._callable_target_can_use_clean_abi(target):
             names.add(self._lowered_function_name(target))
 

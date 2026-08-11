@@ -358,8 +358,9 @@ class StatementInferenceMixin:
             target.resolved_type = obj_type.inner
         elif isinstance(obj_type, HirDictType):
             target.resolved_type = obj_type.value
-        if getattr(target, "resolved_func", None) is not None:
-            getitem_return = self._resolve_type(target.resolved_func.return_type)
+        resolved_getitem = target.resolved_getitem_function
+        if isinstance(resolved_getitem, HirFunction):
+            getitem_return = self._resolve_type(resolved_getitem.return_type)
             if not isinstance(getitem_return, HirRefType):
                 raise self._type_error_cls("sequence protocol item assignment requires __getitem__ returning ref[T]")
         target_resolved_type = self._resolve_type(target.resolved_type)

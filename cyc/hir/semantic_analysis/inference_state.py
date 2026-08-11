@@ -107,9 +107,8 @@ class InferenceStateResetMixin:
         elif isinstance(node, HirFunction):
             self._clear_inference_state(node.body)
         elif isinstance(node, HirBinOp):
-            node.resolved_func = None
-            if hasattr(node, "_operator_args"):
-                delattr(node, "_operator_args")
+            node.resolved_operator_function = None
+            node.operator_arguments.clear()
             self._clear_inference_state(node.left)
             self._clear_inference_state(node.right)
         elif isinstance(node, HirUnaryOp):
@@ -124,6 +123,8 @@ class InferenceStateResetMixin:
             self._clear_inference_state(node.obj)
         elif isinstance(node, HirSubscript):
             node.resolved_setitem = None
+            node.resolved_getitem_function = None
+            node.is_slice_value_subscript = False
             self._clear_inference_state(node.obj)
             self._clear_inference_state(node.index)
         elif isinstance(node, HirSlice):

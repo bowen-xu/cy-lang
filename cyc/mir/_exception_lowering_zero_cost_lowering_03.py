@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from cyc.hir.nodes import HirVarDecl
 from cyc.mir.exceptions import (
     HirNameRef,
     HirPrimitiveType,
@@ -288,7 +289,8 @@ class _ExceptionLoweringZeroCostLowering03:
         expr = stmt.expr
         return (
             isinstance(expr, HirNameRef)
-            and getattr(getattr(expr, "resolved_def", None), "_except_exception_binding", False)
+            and isinstance(expr.resolved_def, HirVarDecl)
+            and expr.resolved_def.is_exception_binding
         )
 
     def _is_current_except_record_view_alias_reraise(self, stmt: HirRaise) -> bool:

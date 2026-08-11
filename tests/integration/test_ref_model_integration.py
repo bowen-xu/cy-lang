@@ -3861,7 +3861,10 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "add")
-        self.assertEqual([decl.name for decl in alias._function_alias.captured_vars], ["base"])
+        target = alias.function_alias_target
+        self.assertIsInstance(target, HirFunction)
+        assert isinstance(target, HirFunction)
+        self.assertEqual([decl.name for decl in target.captured_vars], ["base"])
         self.assertEqual(repr(alias.resolved_type), "HirFuncType(params=[int64], return_type=int64)")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "lambda_capture_direct"), 15)
@@ -3904,8 +3907,11 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         alias = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "f")
-        self.assertEqual([decl.name for decl in alias._function_alias.captured_vars], ["z"])
-        self.assertEqual([decl.name for decl in alias._function_alias.captured_by_ref], ["z"])
+        target = alias.function_alias_target
+        self.assertIsInstance(target, HirFunction)
+        assert isinstance(target, HirFunction)
+        self.assertEqual([decl.name for decl in target.captured_vars], ["z"])
+        self.assertEqual([decl.name for decl in target.captured_by_ref], ["z"])
         lambda_ir = ir_function(ir, "__lambda_case_0")
         self.assertNotIn('%"z_addr"', lambda_ir)
         self.assertIn('%"z"', lambda_ir)

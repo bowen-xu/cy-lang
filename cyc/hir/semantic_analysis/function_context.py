@@ -318,7 +318,7 @@ class FunctionInferenceMixin:
             return False
         if getattr(func, "_owner_class_name", None) is not None:
             return True
-        if getattr(func, "_declaring_protocol_name", None) is not None:
+        if func.declaring_protocol_name is not None:
             return True
         current_class = getattr(self, "_current_class", None)
         return current_class is not None and func in getattr(current_class, "members", [])

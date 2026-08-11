@@ -103,8 +103,11 @@ class _StatementNameResolutionVariantUnion02:
         if not isinstance(expr.callee, HirNameRef):
             return None
         target = expr.callee.resolved_def or self._current_scope.lookup(expr.callee.name)
-        if isinstance(target, HirVarDecl) and isinstance(getattr(target, "_function_alias", None), HirFunction):
-            target = target._function_alias
+        if isinstance(target, HirVarDecl) and isinstance(
+            target.function_alias_target,
+            HirFunction,
+        ):
+            target = target.function_alias_target
         if not isinstance(target, HirFunction) or target.return_type is None:
             return None
         return_type = copy.deepcopy(target.return_type)

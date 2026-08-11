@@ -22,6 +22,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirUnresolvedType,
+    HirVarDecl,
 )
 
 __all__: list[str] = ["CrefTypeSupportMixin"]
@@ -154,8 +155,8 @@ class CrefTypeSupportMixin:
             return False
         if not isinstance(expr.obj, HirNameRef):
             return False
-        except_decl = getattr(expr.obj, "resolved_def", None)
-        if not getattr(except_decl, "_except_exception_binding", False):
+        except_decl = expr.obj.resolved_def
+        if not isinstance(except_decl, HirVarDecl) or not except_decl.is_exception_binding:
             return False
         return not self._except_binding_has_object_field(except_decl, expr.name)
 

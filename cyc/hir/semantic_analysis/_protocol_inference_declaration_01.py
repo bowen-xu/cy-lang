@@ -75,7 +75,7 @@ class _ProtocolInferenceDeclaration01:
                 if method.name in local_seen:
                     raise self._type_error_cls(f"protocol {protocol.name} defines duplicate method {method.name}")
                 local_seen.add(method.name)
-                method._declaring_protocol_name = protocol.name
+                method.declaring_protocol_name = protocol.name
                 self._infer_protocol_method(protocol, method)
                 self._add_protocol_requirement(protocol, method, seen, all_methods)
             for method in all_methods:

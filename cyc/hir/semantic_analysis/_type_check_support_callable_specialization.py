@@ -135,7 +135,7 @@ class _TypeCheckSupportCallableSpecialization:
         return instance
 
     def _function_value_target(self, value) -> HirFunction | None:
-        target = getattr(value, "_function_value_target", None)
+        target = value.function_value_target
         if isinstance(target, HirFunction):
             return target
         if not isinstance(value, HirNameRef):
@@ -143,7 +143,7 @@ class _TypeCheckSupportCallableSpecialization:
         if isinstance(value.resolved_def, HirFunction):
             return value.resolved_def
         if isinstance(value.resolved_def, HirVarDecl):
-            target = getattr(value.resolved_def, "_function_alias", None)
+            target = value.resolved_def.function_alias_target
             if isinstance(target, HirFunction):
                 return target
         return None

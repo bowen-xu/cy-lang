@@ -112,12 +112,12 @@ class VariableInferenceMixin:
                 self._ensure_function_inferred(alias_target)
                 alias_target = self._specialize_function_value_for_callable_type(alias_target, decl.type_annotation)
                 self._ensure_function_inferred(alias_target)
-                decl.initializer._function_value_target = alias_target
+                decl.initializer.function_value_target = alias_target
                 decl.initializer.resolved_type = HirFuncType(
                     params=[param.type_annotation or HirUnresolvedType(name="?") for param in alias_target.params],
                     return_type=alias_target.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
                 )
-                decl._function_alias = alias_target
+                decl.function_alias_target = alias_target
                 decl.resolved_type = self._resolve_type(decl.type_annotation)
                 self._check_function_value_runtime_escape(decl.resolved_type, decl.initializer)
                 self._check_assignable(decl.resolved_type, decl.initializer.resolved_type)
@@ -237,11 +237,11 @@ class VariableInferenceMixin:
         target = self._class_alias_target(expr)
         if target is not None:
             if self._type_object_expected_inner_is_generic_instance_of(expected_type, target):
-                expr._type_object_actual_type = copy.deepcopy(expected_type)
+                expr.type_object_actual_type = copy.deepcopy(expected_type)
                 expr.resolved_type = copy.deepcopy(expected_type)
             else:
                 actual_type = HirTypeObjectType(inner=HirUnresolvedType(name=target.name))
-                expr._type_object_actual_type = actual_type
+                expr.type_object_actual_type = actual_type
                 expr.resolved_type = actual_type
         return expr
 
@@ -254,7 +254,7 @@ class VariableInferenceMixin:
 
     def _bind_function_alias(self, decl: HirVarDecl, alias_target: HirFunction) -> None:
         self._ensure_function_inferred(alias_target)
-        decl._function_alias = alias_target
+        decl.function_alias_target = alias_target
         decl.resolved_type = HirFuncType(
             params=[param.type_annotation or HirUnresolvedType(name="?") for param in alias_target.params],
             return_type=alias_target.return_type or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
@@ -319,7 +319,7 @@ class VariableInferenceMixin:
         return rewritten
 
     def _function_alias_target(self, expr: HirExpression) -> HirFunction | None:
-        target = getattr(expr, "_function_value_target", None)
+        target = expr.function_value_target
         if isinstance(target, HirFunction):
             return target
         if isinstance(expr, HirNameRef) and isinstance(expr.resolved_def, HirFunction):

@@ -240,7 +240,7 @@ class _FunctionLoweringCallableStorageAnalysis06:
             )
         ):
             return False
-        is_slice = isinstance(expr.index, HirSlice) or bool(getattr(expr, "_slice_value_subscript", False))
+        is_slice = isinstance(expr.index, HirSlice) or expr.is_slice_value_subscript
         return (
             is_slice
             and isinstance(expr.obj, HirNameRef)

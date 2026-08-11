@@ -1350,7 +1350,7 @@ class MirEHModelTests(unittest.TestCase):
         obj = HirNameRef(name="seq")
         obj.resolved_type = HirUnresolvedType(name="Seq")
         expr = HirSubscript(obj=obj, index=HirLiteral(value=0, kind="int"))
-        expr.resolved_func = self._external_varargs_helper(
+        expr.resolved_getitem_function = self._external_varargs_helper(
             "Seq____getitem__",
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
@@ -1382,7 +1382,7 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._module_name = "case"
         lowerer._externalize_imported_dependencies = True
         expr = HirBinOp(op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right"))
-        expr.resolved_func = self._external_varargs_helper(
+        expr.resolved_operator_function = self._external_varargs_helper(
             "Box____add__",
             HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
@@ -1393,7 +1393,7 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = MirLowerer()
         current = HirFunction(name="current", params=[], body=[])
         expr = HirBinOp(op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right"))
-        expr.resolved_func = self._zero_cost_throwing_helper("Box____add__")
+        expr.resolved_operator_function = self._zero_cost_throwing_helper("Box____add__")
         stmt = HirAssign(target=HirNameRef(name="out"), value=expr)
 
         self.assertTrue(lowerer._expr_may_unwind_before_assignment_completes(expr, set()))

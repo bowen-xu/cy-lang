@@ -306,7 +306,7 @@ class _FunctionLoweringCallableStorageAnalysis04:
                 isinstance(result_type, HirFuncType)
                 and self._expr_is_clean_ref_callable_storage_source(expr.source)
             )
-        target = getattr(expr, "_function_value_target", None)
+        target = expr.function_value_target
         if self._callable_target_can_use_clean_abi(target):
             return True
         if isinstance(expr, HirNameRef):
@@ -316,7 +316,7 @@ class _FunctionLoweringCallableStorageAnalysis04:
             if self._callable_target_can_use_clean_abi(target):
                 return True
             if isinstance(expr.resolved_def, HirVarDecl):
-                target = getattr(expr.resolved_def, "_function_alias", None)
+                target = expr.resolved_def.function_alias_target
                 return self._callable_target_can_use_clean_abi(target)
         if isinstance(expr, HirAttr):
             return self._class_field_uses_clean_callable_storage(

@@ -1,69 +1,31 @@
-"""Function, class, and variable body resolution helpers."""
+"""组合函数、类、协议与变量声明体的名称解析职责。"""
 
-import copy
+from __future__ import annotations
 
-from cyc.hir.decorators import (
-    DecoratorSemanticError,
-    decorators_mark_interface,
-    decorators_mark_overload,
-    decorators_mark_staticmethod,
-    validate_decorators,
+from cyc.hir.semantic_analysis.name_resolution_class_initializers import (
+    ClassInitializerNameResolutionMixin,
 )
-from cyc.hir.class_layout import class_linearization
-from cyc.hir.interface_keys import (
-    interface_method_call_key,
-    interface_method_slot_key,
-    interface_type_signature_key,
+from cyc.hir.semantic_analysis.name_resolution_declaration_bodies import (
+    DeclarationBodyNameResolutionMixin,
 )
-from cyc.hir.nodes import (
-    HirArrayType,
-    HirAssign,
-    HirAssociatedTypeDecl,
-    HirAttr,
-    HirClass,
-    HirConstType,
-    HirConstrainedProtocolType,
-    HirCrefType,
-    HirDictType,
-    HirExpression,
-    HirFuncType,
-    HirFunction,
-    HirGenericClassType,
-    HirIListType,
-    HirListType,
-    HirNameRef,
-    HirNode,
-    HirParam,
-    HirProtocol,
-    HirRefType,
-    HirScope,
-    HirSetType,
-    HirTupleType,
-    HirType,
-    HirTypeAlias,
-    HirTypeObjectType,
-    HirUnionType,
-    HirUnresolvedType,
-    HirVarDecl,
-    HirVariantType,
-    HirVrefType,
+from cyc.hir.semantic_analysis.name_resolution_interface_overloads import (
+    InterfaceOverloadNameResolutionMixin,
 )
-from cyc.hir.protocol_defaults import protocol_default_function
-
-from ._body_name_resolution_declaration_bodies import _BodyNameResolutionDeclarationBodies
-from ._body_name_resolution_interface_overloads import _BodyNameResolutionInterfaceOverloads
-from ._body_name_resolution_class_initializers_and_validation import _BodyNameResolutionClassInitializersAndValidation
-from ._body_name_resolution_interface_signatures import _BodyNameResolutionInterfaceSignatures
-from ._body_name_resolution_variable_aliases import _BodyNameResolutionVariableAliases
+from cyc.hir.semantic_analysis.name_resolution_interface_signatures import (
+    InterfaceSignatureNameResolutionMixin,
+)
+from cyc.hir.semantic_analysis.name_resolution_variable_aliases import (
+    VariableAliasNameResolutionMixin,
+)
 
 __all__: list[str] = ["BodyNameResolutionMixin"]
 
 
 class BodyNameResolutionMixin(
-    _BodyNameResolutionDeclarationBodies,
-    _BodyNameResolutionInterfaceOverloads,
-    _BodyNameResolutionClassInitializersAndValidation,
-    _BodyNameResolutionInterfaceSignatures,
-    _BodyNameResolutionVariableAliases,
+    DeclarationBodyNameResolutionMixin,
+    InterfaceOverloadNameResolutionMixin,
+    ClassInitializerNameResolutionMixin,
+    InterfaceSignatureNameResolutionMixin,
+    VariableAliasNameResolutionMixin,
 ):
-    """组合声明、interface、class initializer 与变量别名解析。"""
+    """按既有 MRO 组合五项声明体名称解析职责。"""

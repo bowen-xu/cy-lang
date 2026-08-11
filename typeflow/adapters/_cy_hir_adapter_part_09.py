@@ -5,8 +5,6 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow.adapters.cy_hir import (
-    cy,
-    replace,
     Call,
     Deref,
     Expr,
@@ -20,7 +18,9 @@ from typeflow.adapters.cy_hir import (
     TypeLiteral,
     TypeOf,
     UnsupportedHIRNode,
+    cy,
 )
+
 
 class _CyHIRAdapterPart09:
     """保留原协作类方法契约的内部实现分片。"""
@@ -178,7 +178,7 @@ class _CyHIRAdapterPart09:
             return None
         target = node.resolved_def
         if isinstance(target, cy.HirVarDecl):
-            target = getattr(target, "_function_alias", None)
+            target = target.function_alias_target
         if not isinstance(target, cy.HirFunction):
             return None
         return self._adapt_local_function_expr(target)
