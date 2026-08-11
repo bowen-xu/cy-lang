@@ -1,0 +1,132 @@
+"""生成 zero-cost EH personality、typeinfo 与 landingpad IR。"""
+
+from __future__ import annotations
+
+from typing import override
+
+from cyc.codegen.eh_codegen_contracts import EHIRLandingPadLike, EHIRValueLike
+from cyc.codegen.eh_codegen_host import EHCodegenHost
+from cyc.eh_abi import eh_typeinfo_symbol
+from cyc.mir.eh import MirLandingPad
+from cyc.mir.ir import MirFunction
+
+__all__: list[str] = ["EHPersonalityAndLandingPadMixin"]
+
+
+class EHPersonalityAndLandingPadMixin(EHCodegenHost):
+    """维护 personality metadata，并生成 landingpad 与 typeinfo。"""
+
+    def _eh_landingpad_type(self) -> object:
+        return self._struct_type([self._ptr_to(self._int8), self._int32])
+
+    def _declare_eh_personality(self, name: str) -> EHIRValueLike:
+        existing = self._find_global(name)
+        if self._is_function_value(existing):
+            return existing
+        i8_ptr = self._ptr_to(self._int8)
+        return self._create_function(
+            name,
+            self._int32,
+            [
+                self._int32,
+                self._int32,
+                self._int64,
+                i8_ptr,
+                i8_ptr,
+            ],
+        )
+
+    def _emit_landing_pad(self, landing_pad: MirLandingPad) -> EHIRLandingPadLike:
+        result_name = (
+            landing_pad.result.name.strip("%")
+            if landing_pad.result is not None
+            else "lp"
+        )
+        instruction = self._landingpad(
+            self._eh_landingpad_type(),
+            name=result_name,
+            cleanup=landing_pad.cleanup,
+        )
+        for clause in landing_pad.catches:
+            if clause.catches_all:
+                catch_value = self._null(self._ptr_to(self._int8))
+                instruction.add_clause(self._catch_clause(catch_value))
+            elif clause.type_name is not None:
+                typeinfo = self._eh_typeinfo_pointer(clause.type_name)
+                instruction.add_clause(self._catch_clause(typeinfo))
+        if landing_pad.result is not None:
+            self._bind_mir_var(landing_pad.result, instruction)
+        return instruction
+
+    def _eh_typeinfo_symbol(self, type_name: str) -> str:
+        return eh_typeinfo_symbol(type_name)
+
+    @override
+    def _eh_typeinfo_pointer(self, type_name: str) -> object:
+        symbol = self._eh_typeinfo_symbol(type_name)
+        existing = self._find_global(symbol)
+        if existing is None:
+            existing = self._global_variable(symbol, self._int8)
+            self._set_linkage(existing, "external")
+        return existing
+
+    def _declare_eh_personalities(self, functions: list[MirFunction]) -> None:
+        self._native_personality_functions: set[str] = set()
+        for function in functions:
+            if function.personality is None:
+                continue
+            personality = self._declare_eh_personality(function.personality)
+            llvm_function = self._func_cache.get(function.name)
+            if llvm_function is None:
+                raise KeyError(
+                    f"Missing declared function for personality: {function.name}"
+                )
+            if not self._function_set_personality(llvm_function, personality):
+                raise RuntimeError(
+                    "IR backend must support native function personality metadata"
+                )
+            self._native_personality_functions.add(function.name)
+
+        for (
+            function_name,
+            personality_name,
+        ) in self._extra_personality_functions.items():
+            personality = self._declare_eh_personality(personality_name)
+            llvm_function = self._func_cache.get(function_name)
+            if llvm_function is None:
+                continue
+            if not self._function_set_personality(llvm_function, personality):
+                raise RuntimeError(
+                    "IR backend must support native function personality metadata"
+                )
+            self._native_personality_functions.add(function_name)
+
+    def _llvm_ir_with_personalities(self, functions: list[MirFunction]) -> str:
+        expected = {function.name for function in functions if function.personality}
+        expected.update(self._extra_personality_functions)
+        missing = expected - self._native_personality_functions
+        if missing:
+            names = ", ".join(sorted(missing))
+            raise RuntimeError(
+                f"IR backend omitted function personality metadata: {names}"
+            )
+        return self._module_ir()
+
+    def _register_extra_personality_function(
+        self,
+        function_name: str,
+        personality: str,
+    ) -> None:
+        self._extra_personality_functions[function_name] = personality
+        personality_function = self._declare_eh_personality(personality)
+        llvm_function = self._func_cache.get(function_name)
+        if llvm_function is None:
+            return
+        if not self._function_set_personality(
+            llvm_function,
+            personality_function,
+        ):
+            raise RuntimeError(
+                "IR backend must support native function personality metadata"
+            )
+        self._native_personality_functions.add(function_name)
