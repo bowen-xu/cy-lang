@@ -1,17 +1,22 @@
-"""LLVMIRConstantFactoryMixin 的 producer capability 实现。"""
+"""提供 LLVM IR constant 与 constant expression 构造适配。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from collections.abc import Iterable
 
-class LLVMIRConstantFactoryMixin:
-    """Construct LLVM constants at the producer boundary."""
+from cyc.codegen._ir_factory_provider import IRFactoryProviderMixin
 
-    def _bitcast_value(self, value, target_type):
+__all__: list[str] = ["LLVMIRConstantFactoryMixin"]
+
+
+class LLVMIRConstantFactoryMixin(IRFactoryProviderMixin):
+    """在 producer 边界构造 LLVM constant。"""
+
+    def _bitcast_value(self, value: object, target_type: object) -> object:
         return self._get_ir_backend().bitcast_value(value, target_type)
 
-    def _gep_value(self, value, indices):
+    def _gep_value(self, value: object, indices: Iterable[object]) -> object:
         return self._get_ir_backend().gep_value(value, indices)
 
-    def _const(self, typ, value):
+    def _const(self, typ: object, value: object) -> object:
         return self._get_ir_backend().constant(typ, value)

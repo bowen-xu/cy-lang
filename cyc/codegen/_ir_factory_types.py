@@ -1,61 +1,57 @@
-"""LLVMIRTypeFactoryMixin 的 producer capability 实现。"""
+"""提供 LLVM IR 类型构造所需的 backend provider 适配。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from collections.abc import Iterable
 
-from cyc.codegen.ir_factory import IRBackendProvider
+from cyc.codegen._ir_factory_provider import IRFactoryProviderMixin
 
-class LLVMIRTypeFactoryMixin:
-    """Construct and identify LLVM type/value objects during Python codegen."""
+__all__: list[str] = ["LLVMIRTypeFactoryMixin"]
 
-    _ir_backend: IRBackendProvider | None = None
 
-    def _get_ir_backend(self) -> IRBackendProvider:
-        backend = self._ir_backend
-        if backend is None:
-            # Keep the concrete default provider decision outside the factory.
-            # Explicit provider injection can bypass llvmlite entirely, and the
-            # eventual native/C++ producer cutover only needs to update the
-            # registry.
-            from cyc.codegen.ir_backend_registry import create_default_ir_backend_provider
+class LLVMIRTypeFactoryMixin(IRFactoryProviderMixin):
+    """通过注入的 provider 构造并识别 LLVM 类型和值。"""
 
-            backend = create_default_ir_backend_provider()
-            self._ir_backend = backend
-        return backend
-
-    def _is_backend_instance(self, value, class_name: str) -> bool:
+    def _is_backend_instance(self, value: object, class_name: str) -> bool:
         return self._get_ir_backend().is_backend_instance(value, class_name)
 
-    def _int_type(self, bits: int):
+    def _int_type(self, bits: int) -> object:
         return self._get_ir_backend().int_type(bits)
 
-    def _float_type(self):
+    def _float_type(self) -> object:
         return self._get_ir_backend().float_type()
 
-    def _double_type(self):
+    def _double_type(self) -> object:
         return self._get_ir_backend().double_type()
 
-    def _void_type(self):
+    def _void_type(self) -> object:
         return self._get_ir_backend().void_type()
 
-    def _ptr_to(self, typ):
+    def _ptr_to(self, typ: object) -> object:
         return self._get_ir_backend().pointer_type(typ)
 
-    def _array_type(self, element_type, count: int):
+    def _array_type(self, element_type: object, count: int) -> object:
         return self._get_ir_backend().array_type(element_type, count)
 
-    def _struct_type(self, element_types):
+    def _struct_type(self, element_types: Iterable[object]) -> object:
         return self._get_ir_backend().literal_struct_type(element_types)
 
-    def _fn_type(self, ret_type, arg_types=()):
+    def _fn_type(
+        self,
+        ret_type: object,
+        arg_types: Iterable[object] = (),
+    ) -> object:
         return self._get_ir_backend().function_type(ret_type, arg_types)
 
-    def _fn_ptr_type(self, ret_type, arg_types=()):
+    def _fn_ptr_type(
+        self,
+        ret_type: object,
+        arg_types: Iterable[object] = (),
+    ) -> object:
         return self._ptr_to(self._fn_type(ret_type, arg_types))
 
-    def _function_type_arg_types(self, function_type):
+    def _function_type_arg_types(self, function_type: object) -> tuple[object, ...]:
         return self._get_ir_backend().function_type_arg_types(function_type)
 
-    def _function_type_return_type(self, function_type):
+    def _function_type_return_type(self, function_type: object) -> object:
         return self._get_ir_backend().function_type_return_type(function_type)

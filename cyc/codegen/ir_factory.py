@@ -1,13 +1,37 @@
-"""Central LLVM IR factory boundary for Python codegen."""
+"""组合 Python codegen 使用的 LLVM IR factory capability。"""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from types import MappingProxyType
 
-from cyc.codegen.ir_backend_provider import IRBackendProvider
+from cyc.codegen._ir_factory_builder import (
+    LLVMIRBuilderFactoryMixin as _LLVMIRBuilderFactoryImplementation,
+)
+from cyc.codegen._ir_factory_constants import (
+    LLVMIRConstantFactoryMixin as _LLVMIRConstantFactoryImplementation,
+)
+from cyc.codegen._ir_factory_eh import LLVMIREHFactoryMixin as _LLVMIREHFactoryImplementation
+from cyc.codegen._ir_factory_modules import (
+    LLVMIRModuleFactoryMixin as _LLVMIRModuleFactoryImplementation,
+)
+from cyc.codegen._ir_factory_types import (
+    LLVMIRTypeFactoryMixin as _LLVMIRTypeFactoryImplementation,
+)
+
+__all__: list[str] = [
+    "IR_FACTORY_METHOD_MIGRATION_GROUPS",
+    "IR_FACTORY_METHOD_MIGRATION_TARGETS",
+    "LLVMIRBuilderFactoryMixin",
+    "LLVMIRConstantFactoryMixin",
+    "LLVMIREHFactoryMixin",
+    "LLVMIRFactoryMixin",
+    "LLVMIRModuleFactoryMixin",
+    "LLVMIRTypeFactoryMixin",
+]
 
 
-IR_FACTORY_METHOD_MIGRATION_TARGETS = MappingProxyType({
+IR_FACTORY_METHOD_MIGRATION_TARGETS: Mapping[str, str] = MappingProxyType({
     "_array_type": "llvm::ArrayType::get(element_type, count)",
     "_append_basic_block": "llvm::BasicBlock::Create(context, name, function)",
     "_alloca": "llvm::IRBuilder<>::CreateAlloca(type, nullptr, name)",
@@ -69,7 +93,9 @@ IR_FACTORY_METHOD_MIGRATION_TARGETS = MappingProxyType({
     "_gep_value": "llvm::ConstantExpr::getGetElementPtr(pointee_type, value, indices)",
     "_find_global": "llvm::Module::getNamedValue(name)",
     "_get_global": "llvm::Module::getNamedValue(name) with required-symbol error handling",
-    "_global_variable": "new llvm::GlobalVariable(module, type, is_constant, linkage, initializer, name)",
+    "_global_variable": (
+        "new llvm::GlobalVariable(module, type, is_constant, linkage, initializer, name)"
+    ),
     "_current_block": "llvm::IRBuilder<>::GetInsertBlock()",
     "_current_function": "llvm::IRBuilder<>::GetInsertBlock()->getParent()",
     "_block_is_empty": "llvm::BasicBlock::empty()",
@@ -86,7 +112,9 @@ IR_FACTORY_METHOD_MIGRATION_TARGETS = MappingProxyType({
     "_switch": "llvm::IRBuilder<>::CreateSwitch(value, default_block)",
     "_bitcast": "llvm::IRBuilder<>::CreateBitCast(value, target_type, name)",
     "_gep": "llvm::IRBuilder<>::CreateGEP(pointee_type, value, indices, name)",
-    "_get_ir_backend": "C++ producer dependency injection boundary / context-owned LLVM IR construction backend",
+    "_get_ir_backend": (
+        "C++ producer dependency injection boundary / context-owned LLVM IR construction backend"
+    ),
     "_int_type": "llvm::IntegerType::get(context, bits)",
     "_ir_builder_at": "llvm::IRBuilder<> builder(block)",
     "_is_backend_instance": "llvm::isa<> / llvm::dyn_cast<> checks at C++ lowering boundaries",
@@ -101,7 +129,7 @@ IR_FACTORY_METHOD_MIGRATION_TARGETS = MappingProxyType({
 })
 
 
-IR_FACTORY_METHOD_MIGRATION_GROUPS = MappingProxyType({
+IR_FACTORY_METHOD_MIGRATION_GROUPS: Mapping[str, str] = MappingProxyType({
     "_array_type": "type",
     "_append_basic_block": "builder",
     "_alloca": "builder",
@@ -193,23 +221,6 @@ IR_FACTORY_METHOD_MIGRATION_GROUPS = MappingProxyType({
     "_struct_type": "type",
     "_void_type": "type",
 })
-
-from ._ir_factory_types import LLVMIRTypeFactoryMixin as _LLVMIRTypeFactoryImplementation
-from ._ir_factory_modules import LLVMIRModuleFactoryMixin as _LLVMIRModuleFactoryImplementation
-from ._ir_factory_builder import LLVMIRBuilderFactoryMixin as _LLVMIRBuilderFactoryImplementation
-from ._ir_factory_constants import LLVMIRConstantFactoryMixin as _LLVMIRConstantFactoryImplementation
-from ._ir_factory_eh import LLVMIREHFactoryMixin as _LLVMIREHFactoryImplementation
-
-__all__: list[str] = [
-    "IR_FACTORY_METHOD_MIGRATION_GROUPS",
-    "IR_FACTORY_METHOD_MIGRATION_TARGETS",
-    "LLVMIRBuilderFactoryMixin",
-    "LLVMIRConstantFactoryMixin",
-    "LLVMIREHFactoryMixin",
-    "LLVMIRFactoryMixin",
-    "LLVMIRModuleFactoryMixin",
-    "LLVMIRTypeFactoryMixin",
-]
 
 
 class LLVMIRTypeFactoryMixin(_LLVMIRTypeFactoryImplementation):
