@@ -405,7 +405,7 @@ class FunctionDeclarationLoweringMixin:
         self._emit_exception_payload_dynamic_value_cleanup(
             sequence.payload, sequence.type_id
         )
-        trap_block.terminator = MirRethrowTerminator(
+        _active_block(self).terminator = MirRethrowTerminator(
             caught_exception=sequence.caught_exception,
             unwind_label=None,
         )
