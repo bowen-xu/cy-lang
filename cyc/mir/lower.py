@@ -167,6 +167,10 @@ class MirLowerer(
         self._init_exception_lowering_state()
         self._grounding: GroundingSpace = grounding_for_module(None)
         self._match_narrowing_stack: list[dict[str, MirVar]] = []
+        self._expected_clean_callable_type_stack: list[HirType | None] = []
+        self._expected_clean_container_type_stack: list[HirType] = []
+        self._expected_tuple_elem_callable_abis_stack: list[tuple[str | None, ...]] = []
+        self._force_legacy_callable_value_stack: list[bool] = []
         self._finally_stack: list[dict] = []
         self._constructor_initialized_fields_stack: list[set[str]] = []
         self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []

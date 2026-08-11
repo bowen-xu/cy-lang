@@ -1,10 +1,12 @@
-"""Expression helper 的 container_metadata 职责分片 1。"""
+"""Expression helper 的容器 callable metadata 应用。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.mir.expr_utils import (
+__all__: list[str] = ["ExpressionContainerMetadataApplicationMixin"]
+
+from cyc.hir.nodes import (
     HirCrefType,
     HirDictType,
     HirFuncType,
@@ -12,12 +14,16 @@ from cyc.mir.expr_utils import (
     HirRefType,
     HirTupleType,
     HirType,
-    MirVar,
 )
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_helper_host import ExpressionHelperHost
+from cyc.mir.ir import MirVar
 
-class _ExpressionHelperContainerMetadata01:
+
+class ExpressionContainerMetadataApplicationMixin(ExpressionHelperHost):
     """封装 container_metadata 相关的 MIR helper。"""
 
+    @override
     def _apply_list_element_callable_metadata(
         self,
         target: MirVar,
@@ -27,29 +33,39 @@ class _ExpressionHelperContainerMetadata01:
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
         elem_ref_inner_callable_abi: str | None = None,
-        callable_storage_abi=None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         elem_type = self._canonical_type(elem_type)
         if callable_storage_abi is not None:
             target.callable_storage_abi = callable_storage_abi
         if elem_callable_abi is not None:
             target.callable_abi = elem_callable_abi
-        target_storage_abi = getattr(target, "callable_storage_abi", None)
+        target_storage_abi = target.callable_storage_abi
         if (
             isinstance(elem_type, (HirRefType, HirCrefType))
             and target_storage_abi is not None
-            and getattr(target_storage_abi, "kind", None) == "ref"
+            and target_storage_abi.kind == "ref"
         ):
-            inner_storage_abi = self._ref_inner_callable_storage_abi(None, target_storage_abi)
+            inner_storage_abi = self._ref_inner_callable_storage_abi(
+                None, target_storage_abi
+            )
             if inner_storage_abi is not None:
                 target.ref_inner_callable_storage_abi = inner_storage_abi
         if (
@@ -71,7 +87,9 @@ class _ExpressionHelperContainerMetadata01:
                 )
                 target.list_elem_dict_value_list_elem_callable_abi = (
                     elem_dict_value_list_elem_callable_abi
-                    or self._dict_value_list_elem_callable_abi_for_clean_signature(inner)
+                    or self._dict_value_list_elem_callable_abi_for_clean_signature(
+                        inner
+                    )
                 )
                 target.list_elem_dict_value_tuple_elem_callable_abis = (
                     elem_dict_value_tuple_elem_callable_abis
@@ -79,20 +97,32 @@ class _ExpressionHelperContainerMetadata01:
                 )
                 target.list_elem_dict_value_tuple_elem_list_elem_callable_abis = (
                     elem_dict_value_tuple_elem_list_elem_callable_abis
-                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(inner)
+                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+                        inner
+                    )
                 )
                 target.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
                     elem_dict_value_tuple_elem_tuple_elem_callable_abis
-                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(inner)
+                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+                        inner
+                    )
                 )
                 target.list_elem_dict_value_tuple_elem_dict_value_callable_abis = (
                     elem_dict_value_tuple_elem_dict_value_callable_abis
-                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(inner)
+                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+                        inner
+                    )
                 )
             target.list_elem_tuple_elem_callable_abis = elem_tuple_elem_callable_abis
-            target.list_elem_tuple_elem_list_elem_callable_abis = elem_tuple_elem_list_elem_callable_abis
-            target.list_elem_tuple_elem_tuple_elem_callable_abis = elem_tuple_elem_tuple_elem_callable_abis
-            target.list_elem_tuple_elem_dict_value_callable_abis = elem_tuple_elem_dict_value_callable_abis
+            target.list_elem_tuple_elem_list_elem_callable_abis = (
+                elem_tuple_elem_list_elem_callable_abis
+            )
+            target.list_elem_tuple_elem_tuple_elem_callable_abis = (
+                elem_tuple_elem_tuple_elem_callable_abis
+            )
+            target.list_elem_tuple_elem_dict_value_callable_abis = (
+                elem_tuple_elem_dict_value_callable_abis
+            )
         elif isinstance(elem_type, HirDictType):
             target.dict_value_callable_abi = (
                 elem_dict_value_callable_abi
@@ -100,7 +130,9 @@ class _ExpressionHelperContainerMetadata01:
             )
             target.dict_value_list_elem_callable_abi = (
                 elem_dict_value_list_elem_callable_abi
-                or self._dict_value_list_elem_callable_abi_for_clean_signature(elem_type)
+                or self._dict_value_list_elem_callable_abi_for_clean_signature(
+                    elem_type
+                )
             )
             target.dict_value_tuple_elem_callable_abis = (
                 elem_dict_value_tuple_elem_callable_abis
@@ -108,22 +140,35 @@ class _ExpressionHelperContainerMetadata01:
             )
             target.dict_value_tuple_elem_list_elem_callable_abis = (
                 elem_dict_value_tuple_elem_list_elem_callable_abis
-                or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(elem_type)
+                or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+                    elem_type
+                )
             )
             target.dict_value_tuple_elem_tuple_elem_callable_abis = (
                 elem_dict_value_tuple_elem_tuple_elem_callable_abis
-                or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(elem_type)
+                or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+                    elem_type
+                )
             )
             target.dict_value_tuple_elem_dict_value_callable_abis = (
                 elem_dict_value_tuple_elem_dict_value_callable_abis
-                or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(elem_type)
+                or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+                    elem_type
+                )
             )
         elif isinstance(elem_type, HirTupleType):
             target.tuple_elem_callable_abis = elem_tuple_elem_callable_abis
-            target.tuple_elem_list_elem_callable_abis = elem_tuple_elem_list_elem_callable_abis
-            target.tuple_elem_tuple_elem_callable_abis = elem_tuple_elem_tuple_elem_callable_abis
-            target.tuple_elem_dict_value_callable_abis = elem_tuple_elem_dict_value_callable_abis
+            target.tuple_elem_list_elem_callable_abis = (
+                elem_tuple_elem_list_elem_callable_abis
+            )
+            target.tuple_elem_tuple_elem_callable_abis = (
+                elem_tuple_elem_tuple_elem_callable_abis
+            )
+            target.tuple_elem_dict_value_callable_abis = (
+                elem_tuple_elem_dict_value_callable_abis
+            )
 
+    @override
     def _apply_dict_value_callable_metadata(
         self,
         target: MirVar,
@@ -133,21 +178,26 @@ class _ExpressionHelperContainerMetadata01:
         value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         value_ref_inner_callable_abi: str | None = None,
-        callable_storage_abi=None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         value_type = self._canonical_type(value_type)
         if callable_storage_abi is not None:
             target.callable_storage_abi = callable_storage_abi
-        target_storage_abi = getattr(target, "callable_storage_abi", None)
+        target_storage_abi = target.callable_storage_abi
         if (
             isinstance(value_type, (HirRefType, HirCrefType))
             and target_storage_abi is not None
-            and getattr(target_storage_abi, "kind", None) == "ref"
+            and target_storage_abi.kind == "ref"
         ):
-            inner_storage_abi = self._ref_inner_callable_storage_abi(None, target_storage_abi)
+            inner_storage_abi = self._ref_inner_callable_storage_abi(
+                None, target_storage_abi
+            )
             if inner_storage_abi is not None:
                 target.ref_inner_callable_storage_abi = inner_storage_abi
         if isinstance(value_type, HirFuncType) and value_callable_abi is not None:
@@ -164,7 +214,9 @@ class _ExpressionHelperContainerMetadata01:
                 value_type,
                 elem_list_elem_callable_abi=(
                     value_list_elem_callable_abi
-                    or self._list_elem_list_elem_callable_abi_for_clean_signature(value_type)
+                    or self._list_elem_list_elem_callable_abi_for_clean_signature(
+                        value_type
+                    )
                 ),
                 elem_tuple_elem_callable_abis=value_tuple_elem_callable_abis,
                 elem_tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
@@ -178,7 +230,9 @@ class _ExpressionHelperContainerMetadata01:
             )
             target.dict_value_list_elem_callable_abi = (
                 value_list_elem_callable_abi
-                or self._dict_value_list_elem_callable_abi_for_clean_signature(value_type)
+                or self._dict_value_list_elem_callable_abi_for_clean_signature(
+                    value_type
+                )
             )
             target.dict_value_tuple_elem_callable_abis = (
                 value_tuple_elem_callable_abis
@@ -186,21 +240,33 @@ class _ExpressionHelperContainerMetadata01:
             )
             target.dict_value_tuple_elem_list_elem_callable_abis = (
                 value_tuple_elem_list_elem_callable_abis
-                or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(value_type)
+                or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+                    value_type
+                )
             )
             target.dict_value_tuple_elem_tuple_elem_callable_abis = (
                 value_tuple_elem_tuple_elem_callable_abis
-                or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(value_type)
+                or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+                    value_type
+                )
             )
             target.dict_value_tuple_elem_dict_value_callable_abis = (
                 value_tuple_elem_dict_value_callable_abis
-                or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(value_type)
+                or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+                    value_type
+                )
             )
         elif isinstance(value_type, HirTupleType):
             target.tuple_elem_callable_abis = value_tuple_elem_callable_abis
-            target.tuple_elem_list_elem_callable_abis = value_tuple_elem_list_elem_callable_abis
-            target.tuple_elem_tuple_elem_callable_abis = value_tuple_elem_tuple_elem_callable_abis
-            target.tuple_elem_dict_value_callable_abis = value_tuple_elem_dict_value_callable_abis
+            target.tuple_elem_list_elem_callable_abis = (
+                value_tuple_elem_list_elem_callable_abis
+            )
+            target.tuple_elem_tuple_elem_callable_abis = (
+                value_tuple_elem_tuple_elem_callable_abis
+            )
+            target.tuple_elem_dict_value_callable_abis = (
+                value_tuple_elem_dict_value_callable_abis
+            )
 
     def _apply_dict_container_callable_metadata(
         self,
@@ -212,7 +278,9 @@ class _ExpressionHelperContainerMetadata01:
             return
         value_type = self._canonical_type(dict_type.value)
         if isinstance(value_type, HirFuncType):
-            target.dict_value_callable_abi = self._dict_value_callable_abi_for_clean_signature(dict_type)
+            target.dict_value_callable_abi = (
+                self._dict_value_callable_abi_for_clean_signature(dict_type)
+            )
         elif isinstance(value_type, (HirListType, HirDictType)):
             target.dict_value_list_elem_callable_abi = (
                 self._dict_value_list_elem_callable_abi_for_clean_signature(dict_type)
@@ -222,13 +290,19 @@ class _ExpressionHelperContainerMetadata01:
                 self._dict_value_tuple_callable_abis_for_clean_signature(dict_type)
             )
             target.dict_value_tuple_elem_list_elem_callable_abis = (
-                self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(dict_type)
+                self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+                    dict_type
+                )
             )
             target.dict_value_tuple_elem_tuple_elem_callable_abis = (
-                self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(dict_type)
+                self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+                    dict_type
+                )
             )
             target.dict_value_tuple_elem_dict_value_callable_abis = (
-                self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(dict_type)
+                self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+                    dict_type
+                )
             )
 
     def _list_value_matches_elem_list_callable_abi(
@@ -241,17 +315,20 @@ class _ExpressionHelperContainerMetadata01:
             return False
         inner = self._canonical_type(value_type.inner)
         if isinstance(inner, HirFuncType):
-            return getattr(value, "list_elem_callable_abi", None) == "clean"
+            return value.list_elem_callable_abi == "clean"
         if isinstance(inner, HirListType):
-            return getattr(value, "list_elem_list_elem_callable_abi", None) == "clean"
+            return value.list_elem_list_elem_callable_abi == "clean"
         if isinstance(inner, HirDictType):
             return (
-                getattr(value, "list_elem_dict_value_callable_abi", None) == "clean"
-                or getattr(value, "list_elem_dict_value_list_elem_callable_abi", None) == "clean"
-                or getattr(value, "list_elem_dict_value_tuple_elem_callable_abis", None) is not None
-                or getattr(value, "list_elem_dict_value_tuple_elem_list_elem_callable_abis", None) is not None
-                or getattr(value, "list_elem_dict_value_tuple_elem_tuple_elem_callable_abis", None) is not None
-                or getattr(value, "list_elem_dict_value_tuple_elem_dict_value_callable_abis", None) is not None
+                value.list_elem_dict_value_callable_abi == "clean"
+                or value.list_elem_dict_value_list_elem_callable_abi == "clean"
+                or value.list_elem_dict_value_tuple_elem_callable_abis is not None
+                or value.list_elem_dict_value_tuple_elem_list_elem_callable_abis
+                is not None
+                or value.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis
+                is not None
+                or value.list_elem_dict_value_tuple_elem_dict_value_callable_abis
+                is not None
             )
         return False
 
@@ -264,9 +341,10 @@ class _ExpressionHelperContainerMetadata01:
         if isinstance(value_type, HirListType):
             return self._list_value_matches_elem_list_callable_abi(value, value_type)
         if isinstance(value_type, HirDictType):
-            return getattr(value, "dict_value_list_elem_callable_abi", None) == "clean"
+            return value.dict_value_list_elem_callable_abi == "clean"
         return False
 
+    @override
     def _dict_value_tuple_callable_abis_for_clean_signature(
         self,
         dict_type: HirType | None,
@@ -274,7 +352,9 @@ class _ExpressionHelperContainerMetadata01:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
             return None
-        direct_tuple_abis = self._tuple_type_callable_abis_for_clean_signature(dict_type.value)
+        direct_tuple_abis = self._tuple_type_callable_abis_for_clean_signature(
+            dict_type.value
+        )
         if direct_tuple_abis is not None:
             return direct_tuple_abis
         value_list = self._canonical_type(dict_type.value)
@@ -282,6 +362,7 @@ class _ExpressionHelperContainerMetadata01:
             return self._list_elem_tuple_callable_abis_for_clean_signature(value_list)
         return None
 
+    @override
     def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
         self,
         dict_type: HirType | None,
@@ -289,10 +370,16 @@ class _ExpressionHelperContainerMetadata01:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
             return None
-        direct_tuple_abis = self._tuple_type_list_elem_callable_abis_for_clean_signature(dict_type.value)
+        direct_tuple_abis = (
+            self._tuple_type_list_elem_callable_abis_for_clean_signature(
+                dict_type.value
+            )
+        )
         if direct_tuple_abis is not None:
             return direct_tuple_abis
         value_list = self._canonical_type(dict_type.value)
         if isinstance(value_list, HirListType):
-            return self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(value_list)
+            return self._list_elem_tuple_list_elem_callable_abis_for_clean_signature(
+                value_list
+            )
         return None

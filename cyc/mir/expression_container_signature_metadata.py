@@ -1,18 +1,23 @@
-"""Expression helper 的 container_metadata 职责分片 2。"""
+"""Expression helper 的嵌套容器签名 metadata 推导。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from typing import override
 
-from cyc.mir.expr_utils import (
+__all__: list[str] = ["ExpressionContainerSignatureMetadataMixin"]
+
+from cyc.hir.nodes import (
     HirDictType,
     HirListType,
     HirType,
 )
+from cyc.mir.expression_helper_host import ExpressionHelperHost
 
-class _ExpressionHelperContainerMetadata02:
+
+class ExpressionContainerSignatureMetadataMixin(ExpressionHelperHost):
     """封装 container_metadata 相关的 MIR helper。"""
 
+    @override
     def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
         self,
         dict_type: HirType | None,
@@ -20,14 +25,21 @@ class _ExpressionHelperContainerMetadata02:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
             return None
-        direct_tuple_abis = self._tuple_type_tuple_elem_callable_abis_for_clean_signature(dict_type.value)
+        direct_tuple_abis = (
+            self._tuple_type_tuple_elem_callable_abis_for_clean_signature(
+                dict_type.value
+            )
+        )
         if direct_tuple_abis is not None:
             return direct_tuple_abis
         value_list = self._canonical_type(dict_type.value)
         if isinstance(value_list, HirListType):
-            return self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(value_list)
+            return self._list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
+                value_list
+            )
         return None
 
+    @override
     def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
         self,
         dict_type: HirType | None,
@@ -35,10 +47,16 @@ class _ExpressionHelperContainerMetadata02:
         dict_type = self._canonical_type(dict_type)
         if not isinstance(dict_type, HirDictType):
             return None
-        direct_tuple_abis = self._tuple_type_dict_value_callable_abis_for_clean_signature(dict_type.value)
+        direct_tuple_abis = (
+            self._tuple_type_dict_value_callable_abis_for_clean_signature(
+                dict_type.value
+            )
+        )
         if direct_tuple_abis is not None:
             return direct_tuple_abis
         value_list = self._canonical_type(dict_type.value)
         if isinstance(value_list, HirListType):
-            return self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(value_list)
+            return self._list_elem_tuple_dict_value_callable_abis_for_clean_signature(
+                value_list
+            )
         return None

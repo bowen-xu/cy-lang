@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
 
 CleanupOwnershipKind = Literal["list", "dict", "set", "array", "variant"]
@@ -138,7 +139,7 @@ class MirVar:
     type_hint: str | None = None  # Class name for struct types
     callable_abi: str | None = None  # "clean" for zero-cost callable values; None keeps legacy ABI
     legacy_callable_boundary: bool = False  # True only for callable values known to require legacy storage
-    callable_storage_abi: Any = None  # recursive clean callable storage ABI metadata
+    callable_storage_abi: CallableStorageAbi | None = None
     list_elem_callable_abi: str | None = None  # "clean" when list[callable] elements use clean callable layout
     list_elem_list_elem_callable_abi: str | None = None  # "clean" when list[list[callable]] inner elements use clean callable layout
     list_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # list[tuple[callable]] element tuple ABI metadata
@@ -152,6 +153,21 @@ class MirVar:
     list_elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # list[dict[..., tuple[tuple[callable]]]] value tuple-tuple ABI metadata
     list_elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # list[dict[..., tuple[dict[..., callable]]]] value tuple-dict ABI metadata
     set_elem_callable_abi: str | None = None  # "clean" when set[callable] elements use clean callable layout
+    set_elem_list_elem_callable_abi: str | None = None
+    set_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
+    set_elem_tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    ) = None
+    set_elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
+    set_elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
+    set_elem_dict_value_callable_abi: str | None = None
+    set_elem_dict_value_list_elem_callable_abi: str | None = None
+    set_elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
+    set_elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
+    set_elem_dict_value_tuple_elem_tuple_elem_callable_abis: (
+        tuple[tuple[str | None, ...] | None, ...] | None
+    ) = None
+    set_elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
     dict_value_callable_abi: str | None = None  # "clean" when dict[..., callable] values use clean callable layout
     dict_value_list_elem_callable_abi: str | None = None  # "clean" when dict[..., list[callable]] value elements use clean callable layout
     dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # dict[..., tuple[callable]] value tuple ABI metadata
@@ -164,7 +180,7 @@ class MirVar:
     tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None  # per-element dict[..., callable] ABI metadata for tuple storage
     tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None  # per-element ref[callable]/cref[callable] inner ABI metadata for tuple storage
     ref_inner_callable_abi: str | None = None  # "clean" when ref[callable]/cref[callable] points at clean callable storage
-    ref_inner_callable_storage_abi: Any = None  # recursive clean callable storage ABI metadata for ref/cref inner storage
+    ref_inner_callable_storage_abi: CallableStorageAbi | None = None
     ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[callable]] inner tuple ABI metadata
     ref_inner_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None  # ref[tuple[list[callable]]] inner tuple-list ABI metadata
     ref_inner_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None  # ref[tuple[tuple[callable]]] inner tuple-tuple ABI metadata
@@ -176,6 +192,11 @@ class MirVar:
     _callable_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _tuple_env_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _tuple_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _list_owned: bool = field(default=False, init=False, repr=False, compare=False)
+    _dict_owned: bool = field(default=False, init=False, repr=False, compare=False)
+    _set_owned: bool = field(default=False, init=False, repr=False, compare=False)
+    _array_owned: bool = field(default=False, init=False, repr=False, compare=False)
+    _variant_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _list_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _dict_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _set_moved: bool = field(default=False, init=False, repr=False, compare=False)
@@ -271,6 +292,37 @@ class MirVar:
         if kind == "array":
             return self._array_moved
         return self._variant_moved
+
+    def owns_cleanup_resource(self, kind: CleanupOwnershipKind) -> bool:
+        """报告该 MIR value 是否拥有指定 cleanup 资源。"""
+
+        if kind == "list":
+            return self._list_owned
+        if kind == "dict":
+            return self._dict_owned
+        if kind == "set":
+            return self._set_owned
+        if kind == "array":
+            return self._array_owned
+        return self._variant_owned
+
+    def mark_cleanup_resource_owned(
+        self,
+        kind: CleanupOwnershipKind,
+        owned: bool = True,
+    ) -> None:
+        """记录该 MIR value 是否拥有指定 cleanup 资源。"""
+
+        if kind == "list":
+            self._list_owned = owned
+        elif kind == "dict":
+            self._dict_owned = owned
+        elif kind == "set":
+            self._set_owned = owned
+        elif kind == "array":
+            self._array_owned = owned
+        else:
+            self._variant_owned = owned
 
     def mark_cleanup_ownership_moved(
         self,
