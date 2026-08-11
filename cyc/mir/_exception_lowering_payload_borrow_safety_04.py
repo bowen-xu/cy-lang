@@ -16,8 +16,8 @@ from cyc.mir.exceptions import (
     HirRefExpr,
     HirSubscript,
     HirVarDecl,
-    _ZERO_COST_RECORD_ONLY_BINDING_FIELDS,
 )
+from cyc.mir.exception_contract import RECORD_ONLY_BINDING_FIELDS
 
 class _ExceptionLoweringPayloadBorrowSafety04:
     """封装 payload_borrow_safety 相关的 zero-cost EH 行为。"""
@@ -104,7 +104,7 @@ class _ExceptionLoweringPayloadBorrowSafety04:
     ) -> bool:
         if caught_name is None or not isinstance(target, HirAttr):
             return False
-        if target.name not in _ZERO_COST_RECORD_ONLY_BINDING_FIELDS:
+        if target.name not in RECORD_ONLY_BINDING_FIELDS:
             return False
         if target.name not in getattr(self, "_class_fields", {}).get(caught_name, {}):
             return False

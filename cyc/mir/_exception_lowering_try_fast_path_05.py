@@ -10,8 +10,8 @@ from cyc.mir.exceptions import (
     HirIf,
     HirMatch,
     HirWhile,
-    _TryCallableContext,
 )
+from cyc.mir.exception_contract import TryCallableContext
 
 class _ExceptionLoweringTryFastPath05:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
@@ -39,7 +39,7 @@ class _ExceptionLoweringTryFastPath05:
         clean_callable_dict_view_iterator_names: set[str],
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        context = _TryCallableContext(
+        context = TryCallableContext(
             clean_callable_names=clean_callable_names,
             clean_callable_list_names=clean_callable_list_names,
             clean_callable_dict_names=clean_callable_dict_names,
@@ -216,7 +216,7 @@ class _ExceptionLoweringTryFastPath05:
                 branch_bodies.extend(elif_body for _, elif_body in nested.elif_clauses)
                 if nested.else_body:
                     branch_bodies.append(nested.else_body)
-                branch_contexts: list[_TryCallableContext] = []
+                branch_contexts: list[TryCallableContext] = []
                 for branch_body in branch_bodies:
                     branch_context = context.copy()
                     if not self._zero_cost_catch_body_supports_fast_path(

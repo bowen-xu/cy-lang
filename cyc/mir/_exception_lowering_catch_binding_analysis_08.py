@@ -27,10 +27,9 @@ from cyc.mir.exceptions import (
     HirTupleType,
     HirTypeExpr,
     HirUnresolvedType,
-    _ExceptBindingUseKind,
-    _ZERO_COST_RECORD_ONLY_BINDING_FIELDS,
     direct_hir_children,
 )
+from cyc.mir.exception_contract import ExceptBindingUseKind, RECORD_ONLY_BINDING_FIELDS
 
 class _ExceptionLoweringCatchBindingAnalysis08:
     """封装 catch_binding_analysis 相关的 zero-cost EH 行为。"""
@@ -110,11 +109,11 @@ class _ExceptionLoweringCatchBindingAnalysis08:
     ) -> bool:
         use_kind = self._exception_record_param_use_kind(func, param)
         allowed = {
-            _ExceptBindingUseKind.UNUSED,
-            _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+            ExceptBindingUseKind.UNUSED,
+            ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
         }
         if payload_field_allowed:
-            allowed.add(_ExceptBindingUseKind.PAYLOAD_FIELD)
+            allowed.add(ExceptBindingUseKind.PAYLOAD_FIELD)
         return use_kind in allowed
 
     def _exception_record_container_param_is_safe(
@@ -156,11 +155,11 @@ class _ExceptionLoweringCatchBindingAnalysis08:
                     if self._expr_references_names(expr, record_names):
                         use_kind = self._expr_exception_record_param_use_kind(record_names, expr)
                         allowed = {
-                            _ExceptBindingUseKind.UNUSED,
-                            _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                            ExceptBindingUseKind.UNUSED,
+                            ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
                         }
                         if payload_field_allowed:
-                            allowed.add(_ExceptBindingUseKind.PAYLOAD_FIELD)
+                            allowed.add(ExceptBindingUseKind.PAYLOAD_FIELD)
                         if use_kind not in allowed:
                             return False
             return True
@@ -177,7 +176,7 @@ class _ExceptionLoweringCatchBindingAnalysis08:
     def _expr_is_safe_exception_record_container_field_view(self, expr, local_name: str) -> bool:
         return (
             isinstance(expr, HirAttr)
-            and expr.name in _ZERO_COST_RECORD_ONLY_BINDING_FIELDS
+            and expr.name in RECORD_ONLY_BINDING_FIELDS
             and self._expr_is_exception_record_container_literal_index_path(expr.obj, local_name)
         )
 
@@ -249,33 +248,33 @@ class _ExceptionLoweringCatchBindingAnalysis08:
         record_names: set[str],
         expr,
         visiting: set[tuple[int, str]] | None = None,
-    ) -> _ExceptBindingUseKind:
+    ) -> ExceptBindingUseKind:
         if expr is None or not isinstance(expr, HirExpression):
-            return _ExceptBindingUseKind.UNUSED
+            return ExceptBindingUseKind.UNUSED
         if self._expr_is_record_payload_none_check(record_names, expr):
-            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+            return ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
         if self._expr_is_except_binding_type_id_view(record_names, expr):
-            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+            return ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
         call_use_kind = self._expr_exception_record_view_call_use_kind(record_names, expr, visiting=visiting)
-        if call_use_kind is not _ExceptBindingUseKind.UNUSED:
+        if call_use_kind is not ExceptBindingUseKind.UNUSED:
             return call_use_kind
         if isinstance(expr, HirAttr) and isinstance(expr.obj, HirNameRef) and expr.obj.name in record_names:
             if expr.name == "payload":
-                return _ExceptBindingUseKind.PAYLOAD_FIELD
-            if expr.name in _ZERO_COST_RECORD_ONLY_BINDING_FIELDS:
-                return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
-            return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                return ExceptBindingUseKind.PAYLOAD_FIELD
+            if expr.name in RECORD_ONLY_BINDING_FIELDS:
+                return ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+            return ExceptBindingUseKind.DYNAMIC_PAYLOAD
         if isinstance(expr, HirNameRef) and expr.name in record_names:
-            return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
-        use_kind = _ExceptBindingUseKind.UNUSED
+            return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+        use_kind = ExceptBindingUseKind.UNUSED
         for child in direct_hir_children(expr):
             child_use_kind = self._expr_exception_record_param_use_kind(
                 record_names,
                 child,
                 visiting=visiting,
             )
-            if child_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            if child_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             use_kind = self._merge_except_binding_use_kinds(use_kind, child_use_kind)
         return use_kind
 

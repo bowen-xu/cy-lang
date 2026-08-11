@@ -18,11 +18,11 @@ from cyc.mir.exceptions import (
     MirVar,
     Opcode,
     PrimitiveKind,
-    _ZERO_COST_DYNAMIC_PAYLOAD_CLEANUP,
     direct_nominal_base_names,
     exception_class_matches,
     exception_matches,
 )
+from cyc.mir.exception_contract import DYNAMIC_PAYLOAD_CLEANUP_CLASS_NAME
 
 class _ExceptionLoweringZeroCostLowering05:
     """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
@@ -202,7 +202,7 @@ class _ExceptionLoweringZeroCostLowering05:
         class_name: str | None,
         landing_sequence,
     ) -> None:
-        if class_name == _ZERO_COST_DYNAMIC_PAYLOAD_CLEANUP:
+        if class_name == DYNAMIC_PAYLOAD_CLEANUP_CLASS_NAME:
             self._emit_exception_payload_dynamic_value_cleanup(
                 landing_sequence.payload,
                 landing_sequence.type_id,
@@ -237,7 +237,7 @@ class _ExceptionLoweringZeroCostLowering05:
             rhs=MirOperand(kind="const", value=(keep_block.label, cleanup_block.label)),
         )
         self._current_block = cleanup_block
-        if class_name == _ZERO_COST_DYNAMIC_PAYLOAD_CLEANUP:
+        if class_name == DYNAMIC_PAYLOAD_CLEANUP_CLASS_NAME:
             self._emit_exception_payload_dynamic_value_cleanup(
                 landing_sequence.payload,
                 landing_sequence.type_id,

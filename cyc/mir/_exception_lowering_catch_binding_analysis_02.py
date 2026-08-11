@@ -14,9 +14,9 @@ from cyc.mir.exceptions import (
     HirNameRef,
     HirTypeExpr,
     HirUnsafeCastExpr,
-    _ExceptBindingUseKind,
     direct_hir_children,
 )
+from cyc.mir.exception_contract import ExceptBindingUseKind
 
 class _ExceptionLoweringCatchBindingAnalysis02:
     """封装 catch_binding_analysis 相关的 zero-cost EH 行为。"""
@@ -30,7 +30,7 @@ class _ExceptionLoweringCatchBindingAnalysis02:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
-        if self._expr_except_binding_use_kind(name, stmt.subject, aliases) is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+        if self._expr_except_binding_use_kind(name, stmt.subject, aliases) is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
             return False, False, False
 
         branch_results: list[tuple[bool, bool, bool]] = []
@@ -42,13 +42,13 @@ class _ExceptionLoweringCatchBindingAnalysis02:
             if (
                 case.pattern_expr is not None
                 and self._expr_except_binding_use_kind(name, case.pattern_expr, aliases)
-                is _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                is ExceptBindingUseKind.DYNAMIC_PAYLOAD
             ):
                 return False, False, False
             case_guards = set(guarded_classes)
             if case.guard is not None:
                 has_guard = True
-                if self._expr_except_binding_use_kind(name, case.guard, aliases) is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                if self._expr_except_binding_use_kind(name, case.guard, aliases) is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
                     return False, False, False
                 case_guards |= self._expr_exception_record_type_guard_classes(
                     case.guard,

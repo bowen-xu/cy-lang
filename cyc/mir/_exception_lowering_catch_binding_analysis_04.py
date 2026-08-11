@@ -13,8 +13,8 @@ from cyc.mir.exceptions import (
     HirNameRef,
     HirUnsafeCastExpr,
     HirVarDecl,
-    _ExceptBindingUseKind,
 )
+from cyc.mir.exception_contract import ExceptBindingUseKind
 
 class _ExceptionLoweringCatchBindingAnalysis04:
     """封装 catch_binding_analysis 相关的 zero-cost EH 行为。"""
@@ -31,11 +31,11 @@ class _ExceptionLoweringCatchBindingAnalysis04:
     ) -> bool:
         record_view_names = {name, *aliases}
         allowed_use_kinds = {
-            _ExceptBindingUseKind.UNUSED,
-            _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+            ExceptBindingUseKind.UNUSED,
+            ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
         }
         if payload_field_allowed:
-            allowed_use_kinds.add(_ExceptBindingUseKind.PAYLOAD_FIELD)
+            allowed_use_kinds.add(ExceptBindingUseKind.PAYLOAD_FIELD)
         statements = list(self._walk_statements(body))
         container_names: set[str] = set()
         for index, stmt in enumerate(statements):
@@ -77,7 +77,7 @@ class _ExceptionLoweringCatchBindingAnalysis04:
                 use_kind = self._expr_except_binding_use_kind(name, expr, aliases)
                 if (
                     direct_alias_payload_field_allowed
-                    and use_kind is _ExceptBindingUseKind.PAYLOAD_FIELD
+                    and use_kind is ExceptBindingUseKind.PAYLOAD_FIELD
                     and self._expr_is_direct_exception_record_alias_payload_field(expr, aliases)
                 ):
                     continue
@@ -107,11 +107,11 @@ class _ExceptionLoweringCatchBindingAnalysis04:
         if not isinstance(stmt, HirIf):
             return False
         record_view_names = {name, *aliases}
-        if self._expr_except_binding_use_kind(name, stmt.cond, aliases) is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+        if self._expr_except_binding_use_kind(name, stmt.cond, aliases) is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
             return False
         branch_bodies = [stmt.then_body]
         for cond, body in stmt.elif_clauses:
-            if self._expr_except_binding_use_kind(name, cond, aliases) is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+            if self._expr_except_binding_use_kind(name, cond, aliases) is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
                 return False
             branch_bodies.append(body)
         branch_bodies.append(stmt.else_body or [])
@@ -137,7 +137,7 @@ class _ExceptionLoweringCatchBindingAnalysis04:
         payload_field_allowed: bool = False,
         direct_alias_payload_field_allowed: bool = False,
     ) -> bool:
-        if self._expr_except_binding_use_kind(name, stmt.subject, aliases) is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+        if self._expr_except_binding_use_kind(name, stmt.subject, aliases) is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
             return False
         branch_bodies = []
         for case in stmt.cases:
@@ -146,13 +146,13 @@ class _ExceptionLoweringCatchBindingAnalysis04:
             if (
                 case.pattern_expr is not None
                 and self._expr_except_binding_use_kind(name, case.pattern_expr, aliases)
-                is _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                is ExceptBindingUseKind.DYNAMIC_PAYLOAD
             ):
                 return False
             if (
                 case.guard is not None
                 and self._expr_except_binding_use_kind(name, case.guard, aliases)
-                is _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                is ExceptBindingUseKind.DYNAMIC_PAYLOAD
             ):
                 return False
             branch_bodies.append(case.body)

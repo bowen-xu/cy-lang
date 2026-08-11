@@ -16,10 +16,9 @@ from cyc.mir.exceptions import (
     HirRaise,
     HirRefExpr,
     HirVarDecl,
-    _ExceptBindingUseKind,
-    _ZERO_COST_RECORD_ONLY_BINDING_FIELDS,
     direct_hir_children,
 )
+from cyc.mir.exception_contract import ExceptBindingUseKind, RECORD_ONLY_BINDING_FIELDS
 
 class _ExceptionLoweringCatchBindingAnalysis06:
     """封装 catch_binding_analysis 相关的 zero-cost EH 行为。"""
@@ -108,8 +107,8 @@ class _ExceptionLoweringCatchBindingAnalysis06:
             visiting=visiting,
         )
         return use_kind in {
-            _ExceptBindingUseKind.UNUSED,
-            _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+            ExceptBindingUseKind.UNUSED,
+            ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
         }
 
     def _stmt_redefines_name(self, stmt, name: str) -> bool:
@@ -119,7 +118,7 @@ class _ExceptionLoweringCatchBindingAnalysis06:
             target = stmt.target
             if isinstance(target, HirNameRef) and target.name == name:
                 return True
-            if self._expr_except_binding_use_kind(name, target) is not _ExceptBindingUseKind.UNUSED:
+            if self._expr_except_binding_use_kind(name, target) is not ExceptBindingUseKind.UNUSED:
                 return True
         return False
 
@@ -135,14 +134,14 @@ class _ExceptionLoweringCatchBindingAnalysis06:
 
     def _merge_except_binding_use_kinds(
         self,
-        lhs: _ExceptBindingUseKind,
-        rhs: _ExceptBindingUseKind,
-    ) -> _ExceptBindingUseKind:
+        lhs: ExceptBindingUseKind,
+        rhs: ExceptBindingUseKind,
+    ) -> ExceptBindingUseKind:
         precedence = {
-            _ExceptBindingUseKind.UNUSED: 0,
-            _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW: 1,
-            _ExceptBindingUseKind.PAYLOAD_FIELD: 2,
-            _ExceptBindingUseKind.DYNAMIC_PAYLOAD: 3,
+            ExceptBindingUseKind.UNUSED: 0,
+            ExceptBindingUseKind.ZERO_COST_RECORD_VIEW: 1,
+            ExceptBindingUseKind.PAYLOAD_FIELD: 2,
+            ExceptBindingUseKind.DYNAMIC_PAYLOAD: 3,
         }
         return lhs if precedence[lhs] >= precedence[rhs] else rhs
 
@@ -169,23 +168,23 @@ class _ExceptionLoweringCatchBindingAnalysis06:
         name: str,
         expr,
         record_view_aliases: set[str] | None = None,
-    ) -> _ExceptBindingUseKind:
+    ) -> ExceptBindingUseKind:
         if not isinstance(expr, HirExpression):
-            return _ExceptBindingUseKind.UNUSED
+            return ExceptBindingUseKind.UNUSED
         record_view_names = {name}
         if record_view_aliases:
             record_view_names.update(record_view_aliases)
         if self._expr_is_record_payload_none_check(record_view_names, expr):
-            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+            return ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
         if self._expr_is_except_binding_type_id_view(record_view_names, expr):
-            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+            return ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
         if (
             isinstance(expr, HirAttr)
             and isinstance(expr.obj, HirNameRef)
             and expr.obj.name == name
             and expr.name == "payload"
         ):
-            return _ExceptBindingUseKind.PAYLOAD_FIELD
+            return ExceptBindingUseKind.PAYLOAD_FIELD
         if (
             isinstance(expr, HirAttr)
             and isinstance(expr.obj, HirNameRef)
@@ -193,25 +192,25 @@ class _ExceptionLoweringCatchBindingAnalysis06:
             and expr.obj.name in record_view_aliases
             and expr.name == "payload"
         ):
-            return _ExceptBindingUseKind.PAYLOAD_FIELD
+            return ExceptBindingUseKind.PAYLOAD_FIELD
         if (
             isinstance(expr, HirAttr)
             and isinstance(expr.obj, HirNameRef)
             and expr.obj.name in record_view_names
-            and expr.name in _ZERO_COST_RECORD_ONLY_BINDING_FIELDS
+            and expr.name in RECORD_ONLY_BINDING_FIELDS
         ):
-            return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+            return ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
         call_use_kind = self._expr_exception_record_view_call_use_kind(record_view_names, expr)
-        if call_use_kind is not _ExceptBindingUseKind.UNUSED:
+        if call_use_kind is not ExceptBindingUseKind.UNUSED:
             return call_use_kind
         if isinstance(expr, HirNameRef) and expr.name in record_view_names:
-            return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            return ExceptBindingUseKind.DYNAMIC_PAYLOAD
 
-        use_kind = _ExceptBindingUseKind.UNUSED
+        use_kind = ExceptBindingUseKind.UNUSED
         for child in direct_hir_children(expr):
             child_use_kind = self._expr_except_binding_use_kind(name, child, record_view_aliases)
-            if child_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            if child_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             use_kind = self._merge_except_binding_use_kinds(use_kind, child_use_kind)
         return use_kind
 
@@ -220,15 +219,15 @@ class _ExceptionLoweringCatchBindingAnalysis06:
         record_view_names: set[str],
         expr,
         visiting: set[tuple[int, str]] | None = None,
-    ) -> _ExceptBindingUseKind:
+    ) -> ExceptBindingUseKind:
         if not isinstance(expr, HirCall):
-            return _ExceptBindingUseKind.UNUSED
+            return ExceptBindingUseKind.UNUSED
         if visiting is None:
             visiting = set()
         targets = self._call_target_functions(expr)
         if not targets:
-            return _ExceptBindingUseKind.UNUSED
-        use_kind = _ExceptBindingUseKind.UNUSED
+            return ExceptBindingUseKind.UNUSED
+        use_kind = ExceptBindingUseKind.UNUSED
         for resolved in targets:
             target_use_kind = self._expr_exception_record_view_call_target_use_kind(
                 record_view_names,
@@ -236,8 +235,8 @@ class _ExceptionLoweringCatchBindingAnalysis06:
                 resolved,
                 visiting=visiting,
             )
-            if target_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            if target_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             use_kind = self._merge_except_binding_use_kinds(use_kind, target_use_kind)
         return use_kind
 
@@ -247,7 +246,7 @@ class _ExceptionLoweringCatchBindingAnalysis06:
         expr: HirCall,
         resolved: HirFunction,
         visiting: set[tuple[int, str]],
-    ) -> _ExceptBindingUseKind:
+    ) -> ExceptBindingUseKind:
         params = [
             param for param in getattr(resolved, "params", [])
             if not getattr(param, "is_args", False) and not getattr(param, "is_kwargs", False)
@@ -257,31 +256,31 @@ class _ExceptionLoweringCatchBindingAnalysis06:
             if params and getattr(params[0], "name", None) == "self" and len(params) == len(expr.args) + 1
             else 0
         )
-        use_kind = _ExceptBindingUseKind.UNUSED
+        use_kind = ExceptBindingUseKind.UNUSED
         for index, arg in enumerate(expr.args):
             param_index = index + receiver_offset
             if not self._expr_references_names(arg, record_view_names):
                 continue
             if not self._expr_is_exception_record_view_expr(arg, record_view_names):
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             if param_index >= len(params):
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             param_use_kind = self._exception_record_param_use_kind(resolved, params[param_index], visiting=visiting)
-            if param_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            if param_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             use_kind = self._merge_except_binding_use_kinds(use_kind, param_use_kind)
         kwargs = expr.kwargs or {}
         for name, arg in kwargs.items():
             if not self._expr_references_names(arg, record_view_names):
                 continue
             if not self._expr_is_exception_record_view_expr(arg, record_view_names):
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             param = next((param for param in params if param.name == name), None)
             if param is None:
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             param_use_kind = self._exception_record_param_use_kind(resolved, param, visiting=visiting)
-            if param_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            if param_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             use_kind = self._merge_except_binding_use_kinds(use_kind, param_use_kind)
         return use_kind
 
@@ -290,15 +289,15 @@ class _ExceptionLoweringCatchBindingAnalysis06:
         container_names: set[str],
         expr,
         visiting: set[tuple[int, str]] | None = None,
-    ) -> _ExceptBindingUseKind:
+    ) -> ExceptBindingUseKind:
         if not container_names or not isinstance(expr, HirCall):
-            return _ExceptBindingUseKind.UNUSED
+            return ExceptBindingUseKind.UNUSED
         if visiting is None:
             visiting = set()
         targets = self._call_target_functions(expr)
         if not targets:
-            return _ExceptBindingUseKind.UNUSED
-        use_kind = _ExceptBindingUseKind.UNUSED
+            return ExceptBindingUseKind.UNUSED
+        use_kind = ExceptBindingUseKind.UNUSED
         for resolved in targets:
             target_use_kind = self._expr_exception_record_container_view_call_target_use_kind(
                 container_names,
@@ -306,7 +305,7 @@ class _ExceptionLoweringCatchBindingAnalysis06:
                 resolved,
                 visiting=visiting,
             )
-            if target_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
-                return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            if target_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             use_kind = self._merge_except_binding_use_kinds(use_kind, target_use_kind)
         return use_kind

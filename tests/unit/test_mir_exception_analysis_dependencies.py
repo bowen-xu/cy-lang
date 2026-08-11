@@ -1,0 +1,168 @@
+"""MIR exception catch 与 payload 分析切片的模块边界门禁。"""
+
+from __future__ import annotations
+
+import ast
+import unittest
+from pathlib import Path
+from typing import Final, cast
+
+from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
+from cyc.mir.exceptions import ExceptionLoweringMixin
+from tools.compiler_dependency_audit import audit_compiler_dependencies
+from tools.python_coding_standard_audit import audit_python_coding_standard
+
+__all__: list[str] = ["MirExceptionAnalysisDependencyTests"]
+
+
+_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+_FACADE: Final[str] = "cyc.mir.exceptions"
+_CONTRACT: Final[str] = "cyc.mir.exception_contract"
+_HOST: Final[str] = "cyc.mir.exception_analysis_host"
+_RESPONSIBILITIES: Final[tuple[str, ...]] = (
+    "cyc.mir.exception_catch_payload_fields",
+    "cyc.mir.exception_payload_type_analysis",
+    "cyc.mir.exception_payload_escape_analysis",
+)
+_PUBLIC_MIXINS: Final[tuple[str, ...]] = (
+    "ExceptionCatchPayloadFieldAnalysisMixin",
+    "ExceptionPayloadTypeAnalysisMixin",
+    "ExceptionPayloadEscapeAnalysisMixin",
+)
+_LEGACY_PATHS: Final[tuple[str, ...]] = (
+    "_exception_lowering_catch_binding_analysis_09.py",
+    "_exception_lowering_payload_borrow_safety_05.py",
+)
+
+
+def _module_path(module: str) -> Path:
+    """把模块名转换为仓库内 Python 文件路径。"""
+
+    return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
+
+
+def _tree(module: str) -> ast.Module:
+    """解析目标模块的抽象语法树。"""
+
+    path = _module_path(module)
+    return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+
+
+def _exported_names(tree: ast.Module) -> tuple[str, ...]:
+    """读取模块静态声明的 ``__all__``。"""
+
+    for statement in tree.body:
+        if not isinstance(statement, ast.AnnAssign):
+            continue
+        if not isinstance(statement.target, ast.Name):
+            continue
+        if statement.target.id != "__all__" or statement.value is None:
+            continue
+        value = cast(ast.List, statement.value)
+        return tuple(cast(str, cast(ast.Constant, item).value) for item in value.elts)
+    return ()
+
+
+class MirExceptionAnalysisDependencyTests(unittest.TestCase):
+    """验证首批 exception analysis 职责与残余 facade 保持单向边界。"""
+
+    def test_extracted_analysis_modules_have_no_import_scc(self) -> None:
+        """迁出的 contract、host 与职责模块不得属于非平凡 SCC。"""
+
+        result = audit_compiler_dependencies(_ROOT)
+        extracted = {_CONTRACT, _HOST, *_RESPONSIBILITIES}
+        offenders = [
+            scc.members for scc in result.sccs if extracted.intersection(scc.members)
+        ]
+        self.assertEqual([], offenders)
+
+    def test_facade_composes_public_analysis_responsibilities(self) -> None:
+        """facade 应直接组合三个公开 catch/payload 分析职责。"""
+
+        imports = {
+            (node.module, alias.name)
+            for node in ast.walk(_tree(_FACADE))
+            if isinstance(node, ast.ImportFrom) and node.module in _RESPONSIBILITIES
+            for alias in node.names
+        }
+        expected = set(zip(_RESPONSIBILITIES, _PUBLIC_MIXINS, strict=True))
+        self.assertEqual(expected, imports)
+
+    def test_responsibilities_export_public_mixins_without_back_edges(self) -> None:
+        """职责模块导出公开 mixin，且不反向导入 facade 或私有符号。"""
+
+        for module, class_name in zip(
+            _RESPONSIBILITIES,
+            _PUBLIC_MIXINS,
+            strict=True,
+        ):
+            with self.subTest(module=module):
+                tree = _tree(module)
+                imports = {
+                    node.module
+                    for node in ast.walk(tree)
+                    if isinstance(node, ast.ImportFrom) and node.module is not None
+                }
+                private_names = {
+                    alias.name
+                    for node in ast.walk(tree)
+                    if isinstance(node, ast.ImportFrom)
+                    for alias in node.names
+                    if alias.name.startswith("_")
+                }
+                self.assertEqual((class_name,), _exported_names(tree))
+                self.assertNotIn(_FACADE, imports)
+                self.assertEqual(set(), private_names)
+
+    def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
+        """运行时 host 不提供能力，也不得进入 facade MRO。"""
+
+        capabilities = {
+            name for name in ExceptionAnalysisHost.__dict__ if not name.startswith("__")
+        }
+        responsibility_modules = tuple(
+            base.__module__
+            for base in ExceptionLoweringMixin.__mro__
+            if base.__module__ in _RESPONSIBILITIES
+        )
+        self.assertEqual(set(), capabilities)
+        self.assertNotIn(ExceptionAnalysisHost, ExceptionLoweringMixin.__mro__)
+        self.assertEqual(_RESPONSIBILITIES, responsibility_modules)
+
+    def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
+        """目标模块不得使用动态探测、Any 或文件级类型抑制。"""
+
+        forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
+        for module in (_CONTRACT, _HOST, *_RESPONSIBILITIES):
+            with self.subTest(module=module):
+                source = _module_path(module).read_text(encoding="utf-8")
+                names = {
+                    node.id
+                    for node in ast.walk(_tree(module))
+                    if isinstance(node, ast.Name)
+                }
+                self.assertTrue(forbidden_names.isdisjoint(names))
+                self.assertNotIn("pyright:", source)
+
+    def test_target_modules_have_no_python_standard_findings(self) -> None:
+        """目标模块必须满足当前 Python 编码规范扫描。"""
+
+        result = audit_python_coding_standard(_ROOT)
+        target = {_CONTRACT, _HOST, *_RESPONSIBILITIES}
+        findings = {
+            finding: count
+            for finding, count in result.findings.items()
+            if finding.module in target
+        }
+        self.assertEqual({}, findings)
+
+    def test_legacy_private_fragments_are_removed(self) -> None:
+        """已迁出的两个私有编号 fragment 不得残留。"""
+
+        mir_root = _ROOT / "cyc" / "mir"
+        remaining = tuple(path.name for path in mir_root.iterdir())
+        self.assertTrue(set(_LEGACY_PATHS).isdisjoint(remaining))
+
+
+if __name__ == "__main__":
+    _ = unittest.main()

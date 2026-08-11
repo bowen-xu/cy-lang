@@ -18,8 +18,8 @@ from cyc.mir.exceptions import (
     HirReturn,
     HirTypeAlias,
     HirVarDecl,
-    _ExceptBindingUseKind,
 )
+from cyc.mir.exception_contract import ExceptBindingUseKind
 
 class _ExceptionLoweringCatchBindingAnalysis05:
     """封装 catch_binding_analysis 相关的 zero-cost EH 行为。"""
@@ -204,8 +204,8 @@ class _ExceptionLoweringCatchBindingAnalysis05:
                 visiting=visiting,
             )
             if use_kind not in {
-                _ExceptBindingUseKind.UNUSED,
-                _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                ExceptBindingUseKind.UNUSED,
+                ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
             }:
                 return False
         return True

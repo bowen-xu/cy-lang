@@ -22,6 +22,7 @@ from cyc.mir.exceptions import (
     Opcode,
     contextmanager,
 )
+from cyc.mir.exception_contract import CleanCallableAnalysisContext
 
 class _ExceptionLoweringRaiseConstruction03:
     """封装 raise_construction 相关的 zero-cost EH 行为。"""
@@ -42,7 +43,7 @@ class _ExceptionLoweringRaiseConstruction03:
         clean_callable_array_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
-    ) -> dict[str, set[str]]:
+    ) -> CleanCallableAnalysisContext:
         base = self._clean_callable_context_for_function(current_func)
         context = {
             "clean_callable_names": set(

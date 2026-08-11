@@ -21,6 +21,11 @@ _CALL_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "call_method_resolution.py",
     "call_target_resolution.py",
 )
+_EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "exception_catch_payload_fields.py",
+    "exception_payload_escape_analysis.py",
+    "exception_payload_type_analysis.py",
+)
 
 
 def read_gate_source(root: Path, relative_path: str) -> str:
@@ -52,6 +57,14 @@ def read_gate_source(root: Path, relative_path: str) -> str:
         fragments = tuple(
             source_path.parent / filename
             for filename in _CALL_EXPRESSION_IMPLEMENTATION_FILES
+        )
+    if relative_path == "cyc/mir/exceptions.py":
+        fragments = (
+            *fragments,
+            *(
+                source_path.parent / filename
+                for filename in _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES
+            ),
         )
     if relative_path == "cyc/mir/functions.py":
         fragments = tuple(

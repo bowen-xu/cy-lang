@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from pathlib import Path
-import re
 from typing import Any
 
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
+from tools._compiler_gate_sources import read_gate_source
 from tools._exception_abi_audit_models import (
     IrLegacyMarkerFunction,
     LegacyApiUsageHit,
@@ -27,8 +28,11 @@ from tools._exception_abi_audit_policy import (
     REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS,
     REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS,
 )
-from tools._exception_payload_guard_policy import REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS
 from tools._exception_abi_audit_scanning import category_counts, uncategorized_residuals
+from tools._exception_payload_guard_policy import (
+    REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS,
+)
+
 
 def parse_source_residual_budget(overrides: list[str] | None) -> dict[str, int]:
     budget = dict(DEFAULT_SOURCE_RESIDUAL_BUDGET)
@@ -132,10 +136,8 @@ def legacy_exception_abi_boundary_policy_summary_dict() -> dict[str, Any]:
 
 def user_exception_payload_escape_guard_summary(root: Path) -> dict[str, Any]:
     rel_path = "cyc/mir/exceptions.py"
-    mir_root = root.resolve() / "cyc/mir"
-    source_paths = (mir_root / "exceptions.py", *sorted(mir_root.glob("_exception_lowering_*.py")))
     # 门面只负责组合；payload ownership 证明分布在按职责拆分的实现模块中。
-    source = "\n".join(path.read_text(encoding="utf-8") for path in source_paths)
+    source = read_gate_source(root.resolve(), rel_path)
     checks: dict[str, bool] = {}
     missing: dict[str, list[str]] = {}
     for name, patterns in REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS.items():

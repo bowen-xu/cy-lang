@@ -21,6 +21,7 @@ from cyc.mir.exceptions import (
     exception_object_value_type,
     exception_object_values,
 )
+from cyc.mir.exception_contract import CleanCallableAnalysisContext
 
 class _ExceptionLoweringRaiseConstruction02:
     """封装 raise_construction 相关的 zero-cost EH 行为。"""
@@ -276,7 +277,10 @@ class _ExceptionLoweringRaiseConstruction02:
             visiting,
         )
 
-    def _clean_callable_context_for_function(self, func: HirFunction | None) -> dict[str, set[str]]:
+    def _clean_callable_context_for_function(
+        self,
+        func: HirFunction | None,
+    ) -> CleanCallableAnalysisContext:
         return {
             "clean_callable_names": self._clean_callable_param_names(func),
             "clean_callable_list_names": self._clean_callable_list_param_names(func),

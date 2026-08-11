@@ -76,7 +76,8 @@ from cyc.mir.exception_abi_reason import (
     ExceptionAbiFallbackCode,
     ExceptionAbiFallbackReason,
 )
-from cyc.mir.exceptions import ExceptionLoweringMixin, _ExceptBindingUseKind
+from cyc.mir.exception_contract import ExceptBindingUseKind
+from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.function_contract import FunctionCaptureParameterModes
@@ -2874,16 +2875,16 @@ class MirEHModelTests(unittest.TestCase):
 
             def _exception_record_param_use_kind(self, func, param, visiting=None):
                 if func is view_target:
-                    return _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+                    return ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
                 if func is payload_target:
-                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
-                return _ExceptBindingUseKind.UNUSED
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                return ExceptBindingUseKind.UNUSED
 
         lowerer = Lowerer()
 
         self.assertIs(
             lowerer._expr_exception_record_view_call_use_kind({"err"}, call),
-            _ExceptBindingUseKind.DYNAMIC_PAYLOAD,
+            ExceptBindingUseKind.DYNAMIC_PAYLOAD,
         )
 
     def test_runtime_callable_collection_checks_all_static_call_targets(self):

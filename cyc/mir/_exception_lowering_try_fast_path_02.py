@@ -10,8 +10,8 @@ from cyc.mir.exceptions import (
     HirFunction,
     HirNameRef,
     HirVarDecl,
-    _TryCallableContext,
 )
+from cyc.mir.exception_contract import TryCallableContext
 
 class _ExceptionLoweringTryFastPath02:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
@@ -19,7 +19,7 @@ class _ExceptionLoweringTryFastPath02:
     def _update_try_callable_decl_context(
         self,
         stmt: HirVarDecl,
-        context: _TryCallableContext,
+        context: TryCallableContext,
     ) -> None:
         """根据 initializer 建立或清除变量声明的 storage 证明。"""
 
@@ -144,7 +144,7 @@ class _ExceptionLoweringTryFastPath02:
     def _update_try_callable_assignment_context(
         self,
         stmt: HirAssign,
-        context: _TryCallableContext,
+        context: TryCallableContext,
         current_func: HirFunction | None,
     ) -> None:
         """按赋值目标类型更新已有 storage 与 iterator 证明。"""

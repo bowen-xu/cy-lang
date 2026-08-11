@@ -12,8 +12,8 @@ from cyc.mir.exceptions import (
     HirStatement,
     HirTry,
     HirWhile,
-    _TryCallableContext,
 )
+from cyc.mir.exception_contract import CleanCallableAnalysisContext, TryCallableContext
 
 class _ExceptionLoweringTryFastPath03:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
@@ -22,9 +22,9 @@ class _ExceptionLoweringTryFastPath03:
         self,
         body: list[HirStatement],
         target: HirTry,
-        context: _TryCallableContext,
+        context: TryCallableContext,
         current_func: HirFunction | None,
-    ) -> dict[str, set[str]] | None:
+    ) -> CleanCallableAnalysisContext | None:
         """沿控制流结构查找目标 try，并返回进入目标前的路径状态。"""
 
         for stmt in body:
@@ -134,8 +134,8 @@ class _ExceptionLoweringTryFastPath03:
         self,
         target: HirTry,
         current_func: HirFunction | None,
-    ) -> dict[str, set[str]]:
-        context = _TryCallableContext(
+    ) -> CleanCallableAnalysisContext:
+        context = TryCallableContext(
             clean_callable_names=self._clean_callable_param_names(current_func),
             clean_callable_list_names=self._clean_callable_list_param_names(current_func),
             clean_callable_dict_names=self._clean_callable_dict_param_names(current_func),

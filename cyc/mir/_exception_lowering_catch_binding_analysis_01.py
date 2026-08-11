@@ -12,8 +12,8 @@ from cyc.mir.exceptions import (
     HirRaise,
     HirReturn,
     HirVarDecl,
-    _ExceptBindingUseKind,
 )
+from cyc.mir.exception_contract import ExceptBindingUseKind
 
 class _ExceptionLoweringCatchBindingAnalysis01:
     """封装 catch_binding_analysis 相关的 zero-cost EH 行为。"""
@@ -147,9 +147,9 @@ class _ExceptionLoweringCatchBindingAnalysis01:
                 container_names,
                 expr,
             )
-            if use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+            if use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
                 return False, True, False
-            if container_call_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+            if container_call_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
                 return False, True, False
             if self._expr_is_record_payload_none_check(
                 record_names,
@@ -158,8 +158,8 @@ class _ExceptionLoweringCatchBindingAnalysis01:
             ):
                 continue
             has_payload_field = (
-                use_kind is _ExceptBindingUseKind.PAYLOAD_FIELD
-                or container_call_use_kind is _ExceptBindingUseKind.PAYLOAD_FIELD
+                use_kind is ExceptBindingUseKind.PAYLOAD_FIELD
+                or container_call_use_kind is ExceptBindingUseKind.PAYLOAD_FIELD
                 or self._expr_contains_record_payload_field(
                     expr,
                     record_names,
@@ -206,7 +206,7 @@ class _ExceptionLoweringCatchBindingAnalysis01:
             record_names,
             container_names=container_names,
         )
-        if self._expr_except_binding_use_kind(name, stmt.cond, aliases) is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+        if self._expr_except_binding_use_kind(name, stmt.cond, aliases) is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
             return False, False, False
         branch_results.append(
             self._statements_payload_field_uses_are_type_guarded(
@@ -224,7 +224,7 @@ class _ExceptionLoweringCatchBindingAnalysis01:
                 record_names,
                 container_names=container_names,
             )
-            if self._expr_except_binding_use_kind(name, cond, aliases) is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+            if self._expr_except_binding_use_kind(name, cond, aliases) is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
                 return False, False, False
             branch_results.append(
                 self._statements_payload_field_uses_are_type_guarded(

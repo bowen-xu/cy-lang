@@ -18,8 +18,8 @@ from cyc.mir.exceptions import (
     HirTry,
     HirVarDecl,
     HirWhile,
-    _TryCallableContext,
 )
+from cyc.mir.exception_contract import TryCallableContext
 
 class _ExceptionLoweringFinallyFastPath05:
     """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
@@ -59,7 +59,7 @@ class _ExceptionLoweringFinallyFastPath05:
             clean_callable_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
-        context = _TryCallableContext.from_normalized_context(
+        context = TryCallableContext.from_normalized_context(
             clean_context,
             clean_context["legacy_callable_boundary_names"],
         )
@@ -234,7 +234,7 @@ class _ExceptionLoweringFinallyFastPath05:
     def _update_finally_return_loop_context(
         self,
         stmt: HirFor,
-        context: _TryCallableContext,
+        context: TryCallableContext,
     ) -> None:
         """将 finally-return 扫描所需的 for target 证明加入循环体路径。"""
 

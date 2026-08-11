@@ -11,9 +11,9 @@ from cyc.mir.exceptions import (
     HirFunction,
     HirNewExpr,
     HirTry,
-    _ExceptBindingUseKind,
     exception_matches,
 )
+from cyc.mir.exception_contract import ExceptBindingUseKind
 
 class _ExceptionLoweringTryFastPath07:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
@@ -135,15 +135,15 @@ class _ExceptionLoweringTryFastPath07:
         if not as_name:
             return False
         use_kind = self._except_binding_use_kind(as_name, body, caught_name, thrown_names)
-        if use_kind is _ExceptBindingUseKind.UNUSED:
+        if use_kind is ExceptBindingUseKind.UNUSED:
             return False
         if self._zero_cost_catch_payload_class_name(caught_name) is not None:
             return False
         if not self._thrown_names_may_include_user_payload(caught_name, thrown_names):
             return False
-        if use_kind is _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW:
+        if use_kind is ExceptBindingUseKind.ZERO_COST_RECORD_VIEW:
             return False
-        if use_kind is _ExceptBindingUseKind.PAYLOAD_FIELD:
+        if use_kind is ExceptBindingUseKind.PAYLOAD_FIELD:
             return False
         return self._thrown_names_may_include_user_payload(caught_name, thrown_names)
 

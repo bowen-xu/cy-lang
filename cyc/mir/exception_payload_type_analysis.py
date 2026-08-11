@@ -1,0 +1,123 @@
+"""分析异常 payload 引用在表达式与类型中的传播形态。"""
+
+from __future__ import annotations
+
+from cyc.hir.nodes import (
+    HirArrayConsExpr,
+    HirArrayType,
+    HirCrefType,
+    HirDictLiteral,
+    HirDictType,
+    HirExpression,
+    HirFuncType,
+    HirIListType,
+    HirListLiteral,
+    HirListType,
+    HirNameRef,
+    HirRefType,
+    HirSetLiteral,
+    HirSetType,
+    HirTupleLiteral,
+    HirTupleType,
+    HirType,
+    HirUnresolvedType,
+)
+from cyc.hir.traversal import direct_hir_children
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
+
+__all__: list[str] = ["ExceptionPayloadTypeAnalysisMixin"]
+
+
+class ExceptionPayloadTypeAnalysisMixin:
+    """识别 payload 引用容器 literal 与递归类型边界。"""
+
+    def _expr_is_payload_ref_container_literal(
+        self: ExceptionAnalysisHost,
+        expr: HirExpression | None,
+        payload_ref_names: set[str],
+    ) -> bool:
+        if isinstance(expr, HirNameRef):
+            return expr.name in payload_ref_names
+        if isinstance(expr, (HirListLiteral, HirTupleLiteral, HirSetLiteral)):
+            return any(
+                self._expr_references_names(element, payload_ref_names)
+                or self._expr_is_payload_ref_container_literal(
+                    element,
+                    payload_ref_names,
+                )
+                for element in expr.elements
+            )
+        if isinstance(expr, HirArrayConsExpr):
+            return any(
+                self._expr_references_names(element, payload_ref_names)
+                or self._expr_is_payload_ref_container_literal(
+                    element,
+                    payload_ref_names,
+                )
+                for element in (expr.elements or [])
+            )
+        if isinstance(expr, HirDictLiteral):
+            return any(
+                self._expr_references_names(key, payload_ref_names)
+                or self._expr_references_names(value, payload_ref_names)
+                or self._expr_is_payload_ref_container_literal(key, payload_ref_names)
+                or self._expr_is_payload_ref_container_literal(value, payload_ref_names)
+                for key, value in expr.entries
+            )
+        return False
+
+    def _type_contains_ref_to_user_exception_class(
+        self: ExceptionAnalysisHost,
+        typ: HirType | None,
+        class_name: str,
+        visiting: set[int] | None = None,
+    ) -> bool:
+        canonical_type = self._canonical_type(typ)
+        if canonical_type is None:
+            return False
+        active_type_ids: set[int] = set() if visiting is None else visiting
+        type_id = id(canonical_type)
+        if type_id in active_type_ids:
+            return False
+        active_type_ids.add(type_id)
+        if isinstance(canonical_type, (HirRefType, HirCrefType)):
+            inner = self._canonical_type(canonical_type.inner)
+            if isinstance(inner, HirUnresolvedType) and inner.name == class_name:
+                return True
+            return self._type_contains_ref_to_user_exception_class(
+                inner,
+                class_name,
+                active_type_ids,
+            )
+        child_types = _payload_child_types(canonical_type)
+        return any(
+            self._type_contains_ref_to_user_exception_class(
+                child,
+                class_name,
+                active_type_ids,
+            )
+            for child in child_types
+        )
+
+
+def _payload_child_types(typ: HirType) -> tuple[HirType, ...]:
+    """返回类型中可能继续承载 payload 引用的子类型。"""
+
+    if isinstance(typ, (HirListType, HirIListType, HirSetType, HirArrayType)):
+        return (typ.inner,)
+    if isinstance(typ, HirDictType):
+        return (typ.key, typ.value)
+    if isinstance(typ, HirTupleType):
+        return tuple(typ.elements)
+    if is_variant_family_type(typ):
+        return tuple(typ.members)
+    if isinstance(typ, HirFuncType):
+        return (
+            tuple(typ.params)
+            if typ.return_type is None
+            else (*typ.params, typ.return_type)
+        )
+    return tuple(
+        child for child in direct_hir_children(typ) if isinstance(child, HirType)
+    )

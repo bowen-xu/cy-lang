@@ -12,8 +12,8 @@ from cyc.mir.exceptions import (
     HirRaise,
     HirTry,
     HirWhile,
-    _TryCallableContext,
 )
+from cyc.mir.exception_contract import TryCallableContext
 
 class _ExceptionLoweringUnwindAnalysis07:
     """封装 unwind_analysis 相关的 zero-cost EH 行为。"""
@@ -72,7 +72,7 @@ class _ExceptionLoweringUnwindAnalysis07:
         )
         record_view_reraise_names = set() if record_view_reraise_names is None else record_view_reraise_names
         record_view_container_names = set() if record_view_container_names is None else record_view_container_names
-        context = _TryCallableContext(
+        context = TryCallableContext(
             clean_callable_names=clean_callable_names,
             clean_callable_list_names=clean_callable_list_names,
             clean_callable_dict_names=clean_callable_dict_names,
@@ -217,7 +217,7 @@ class _ExceptionLoweringUnwindAnalysis07:
             branch_bodies.extend(elif_body for _, elif_body in stmt.elif_clauses)
             if stmt.else_body:
                 branch_bodies.append(stmt.else_body)
-            branch_contexts: list[_TryCallableContext] = []
+            branch_contexts: list[TryCallableContext] = []
             for branch_body in branch_bodies:
                 branch_context = context.copy()
                 branch_names = self._body_unwind_exception_names_in_zero_cost_context(

@@ -11,8 +11,8 @@ from cyc.mir.exceptions import (
     HirStatement,
     HirTry,
     HirVarDecl,
-    _TryCallableContext,
 )
+from cyc.mir.exception_contract import TryCallableContext
 
 class _ExceptionLoweringTryFastPath01:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
@@ -97,7 +97,7 @@ class _ExceptionLoweringTryFastPath01:
     def _update_try_callable_context_for_stmt(
         self,
         stmt: HirStatement,
-        context: _TryCallableContext,
+        context: TryCallableContext,
         current_func: HirFunction | None,
     ) -> None:
         """按线性执行语义更新 try 前路径的 callable storage 证明。"""
@@ -114,7 +114,7 @@ class _ExceptionLoweringTryFastPath01:
     def _update_try_callable_loop_context(
         self,
         stmt: HirFor,
-        context: _TryCallableContext,
+        context: TryCallableContext,
     ) -> None:
         """将 for target 已证明的 storage 形态加入当前路径。"""
 

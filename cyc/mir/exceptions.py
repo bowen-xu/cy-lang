@@ -6,10 +6,6 @@ from contextlib import contextmanager
 
 from collections.abc import Iterator
 
-from dataclasses import dataclass
-
-from enum import Enum
-
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches, exception_matches
 
 from cyc.hir.class_layout import direct_nominal_base_names
@@ -118,103 +114,13 @@ from cyc.mir.exception_context import ExceptionAbiContextMixin
 
 from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 
-_ZERO_COST_DYNAMIC_PAYLOAD_CLEANUP = "__cy_dynamic_payload_cleanup__"
-
-_ZERO_COST_RECORD_ONLY_BINDING_FIELDS = frozenset({"message", "type_id"})
-
-class _ExceptBindingUseKind(Enum):
-    UNUSED = "unused"
-    ZERO_COST_RECORD_VIEW = "zero_cost_record_view"
-    PAYLOAD_FIELD = "payload_field"
-    DYNAMIC_PAYLOAD = "dynamic_payload"
-
-@dataclass(slots=True)
-class _TryCallableContext:
-    """到达目标 try 前，一条控制流路径上已证明的 callable storage 状态。"""
-
-    clean_callable_names: set[str]
-    clean_callable_list_names: set[str]
-    clean_callable_dict_names: set[str]
-    clean_callable_set_names: set[str]
-    clean_callable_tuple_names: set[str]
-    clean_callable_array_names: set[str]
-    clean_callable_list_iterator_names: set[str]
-    clean_callable_set_iterator_names: set[str]
-    clean_callable_tuple_iterator_names: set[str]
-    clean_callable_array_iterator_names: set[str]
-    clean_callable_dict_view_iterator_names: set[str]
-    legacy_callable_boundary_names: set[str]
-
-    @classmethod
-    def from_normalized_context(
-        cls,
-        clean_context: dict[str, set[str]],
-        legacy_callable_boundary_names: set[str] | None,
-    ) -> "_TryCallableContext":
-        """从统一 normalize helper 的结果建立可变路径状态。"""
-
-        values = {
-            field_name: clean_context[field_name]
-            for field_name in cls.__slots__
-            if field_name != "legacy_callable_boundary_names"
-        }
-        values["legacy_callable_boundary_names"] = set(
-            () if legacy_callable_boundary_names is None else legacy_callable_boundary_names
-        )
-        return cls(**values)
-
-    def copy(self) -> "_TryCallableContext":
-        """复制路径状态，防止分支内证明泄漏到兄弟路径。"""
-
-        return _TryCallableContext(
-            **{
-                field_name: set(getattr(self, field_name))
-                for field_name in self.__slots__
-            }
-        )
-
-    def as_support_kwargs(self) -> dict[str, set[str]]:
-        """复制为现有 zero-cost support 判定 API 接受的关键字参数。"""
-
-        return {
-            field_name: set(getattr(self, field_name))
-            for field_name in self.__slots__
-        }
-
-    def as_mutable_support_kwargs(self) -> dict[str, set[str]]:
-        """以原集合传递路径状态，供递归校验原地推进当前分支。"""
-
-        return {
-            field_name: getattr(self, field_name)
-            for field_name in self.__slots__
-        }
-
-    def retain_common_proofs(self, paths: list["_TryCallableContext"]) -> None:
-        """仅保留所有后继路径都成立的 callable storage 证明。"""
-
-        for field_name in self.__slots__:
-            values = getattr(self, field_name)
-            values.intersection_update(*(getattr(path, field_name) for path in paths))
-
-    def as_zero_cost_support_context(self) -> dict[str, set[str]]:
-        """适配旧 support helper 的短键名，同时保持集合引用可原地更新。"""
-
-        return {
-            "callable": self.clean_callable_names,
-            "callable_list": self.clean_callable_list_names,
-            "callable_dict": self.clean_callable_dict_names,
-            "callable_set": self.clean_callable_set_names,
-            "callable_tuple": self.clean_callable_tuple_names,
-            "callable_array": self.clean_callable_array_names,
-            "callable_list_iterator": self.clean_callable_list_iterator_names,
-            "callable_set_iterator": self.clean_callable_set_iterator_names,
-            "callable_tuple_iterator": self.clean_callable_tuple_iterator_names,
-            "callable_array_iterator": self.clean_callable_array_iterator_names,
-            "callable_dict_view_iterator": self.clean_callable_dict_view_iterator_names,
-            "legacy_callable_boundary": self.legacy_callable_boundary_names,
-            "vref_list_iterator": set(),
-            "vref_dict_view_iterator": set(),
-        }
+from cyc.mir.exception_catch_payload_fields import (
+    ExceptionCatchPayloadFieldAnalysisMixin,
+)
+from cyc.mir.exception_payload_escape_analysis import (
+    ExceptionPayloadEscapeAnalysisMixin,
+)
+from cyc.mir.exception_payload_type_analysis import ExceptionPayloadTypeAnalysisMixin
 
 from ._exception_lowering_raise_construction_01 import _ExceptionLoweringRaiseConstruction01
 from ._exception_lowering_raise_construction_02 import _ExceptionLoweringRaiseConstruction02
@@ -248,12 +154,10 @@ from ._exception_lowering_catch_binding_analysis_05 import _ExceptionLoweringCat
 from ._exception_lowering_catch_binding_analysis_06 import _ExceptionLoweringCatchBindingAnalysis06
 from ._exception_lowering_catch_binding_analysis_07 import _ExceptionLoweringCatchBindingAnalysis07
 from ._exception_lowering_catch_binding_analysis_08 import _ExceptionLoweringCatchBindingAnalysis08
-from ._exception_lowering_catch_binding_analysis_09 import _ExceptionLoweringCatchBindingAnalysis09
 from ._exception_lowering_payload_borrow_safety_01 import _ExceptionLoweringPayloadBorrowSafety01
 from ._exception_lowering_payload_borrow_safety_02 import _ExceptionLoweringPayloadBorrowSafety02
 from ._exception_lowering_payload_borrow_safety_03 import _ExceptionLoweringPayloadBorrowSafety03
 from ._exception_lowering_payload_borrow_safety_04 import _ExceptionLoweringPayloadBorrowSafety04
-from ._exception_lowering_payload_borrow_safety_05 import _ExceptionLoweringPayloadBorrowSafety05
 from ._exception_lowering_finally_fast_path_01 import _ExceptionLoweringFinallyFastPath01
 from ._exception_lowering_finally_fast_path_02 import _ExceptionLoweringFinallyFastPath02
 from ._exception_lowering_finally_fast_path_03 import _ExceptionLoweringFinallyFastPath03
@@ -306,12 +210,13 @@ class ExceptionLoweringMixin(
     _ExceptionLoweringCatchBindingAnalysis06,
     _ExceptionLoweringCatchBindingAnalysis07,
     _ExceptionLoweringCatchBindingAnalysis08,
-    _ExceptionLoweringCatchBindingAnalysis09,
+    ExceptionCatchPayloadFieldAnalysisMixin,
     _ExceptionLoweringPayloadBorrowSafety01,
     _ExceptionLoweringPayloadBorrowSafety02,
     _ExceptionLoweringPayloadBorrowSafety03,
     _ExceptionLoweringPayloadBorrowSafety04,
-    _ExceptionLoweringPayloadBorrowSafety05,
+    ExceptionPayloadTypeAnalysisMixin,
+    ExceptionPayloadEscapeAnalysisMixin,
     _ExceptionLoweringFinallyFastPath01,
     _ExceptionLoweringFinallyFastPath02,
     _ExceptionLoweringFinallyFastPath03,

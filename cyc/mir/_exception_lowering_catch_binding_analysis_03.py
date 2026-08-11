@@ -12,8 +12,8 @@ from cyc.mir.exceptions import (
     HirRefType,
     HirUnresolvedType,
     HirVarDecl,
-    _ExceptBindingUseKind,
 )
+from cyc.mir.exception_contract import ExceptBindingUseKind
 
 class _ExceptionLoweringCatchBindingAnalysis03:
     """封装 catch_binding_analysis 相关的 zero-cost EH 行为。"""
@@ -78,7 +78,7 @@ class _ExceptionLoweringCatchBindingAnalysis03:
         body,
         caught_name: str | None = None,
         thrown_names: set[str] | None = None,
-    ) -> _ExceptBindingUseKind:
+    ) -> ExceptBindingUseKind:
         payload_field_allowed = self._zero_cost_payload_field_allowed_for_catch_binding(
             caught_name,
             name,
@@ -91,7 +91,7 @@ class _ExceptionLoweringCatchBindingAnalysis03:
             payload_field_allowed=payload_field_allowed,
             direct_alias_payload_field_allowed=True,
         )
-        use_kind = _ExceptBindingUseKind.UNUSED
+        use_kind = ExceptBindingUseKind.UNUSED
         statements = list(self._walk_statements(body))
         record_view_container_names: set[str] = set()
         for index, stmt in enumerate(statements):
@@ -101,13 +101,13 @@ class _ExceptionLoweringCatchBindingAnalysis03:
             if self._stmt_is_except_binding_current_reraise(stmt, name, record_view_aliases):
                 use_kind = self._merge_except_binding_use_kinds(
                     use_kind,
-                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                    ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
                 )
                 continue
             if self._stmt_is_except_binding_record_view_alias_binding(stmt, name, record_view_aliases):
                 use_kind = self._merge_except_binding_use_kinds(
                     use_kind,
-                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                    ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
                 )
                 continue
             if self._stmt_is_record_view_container_alias_binding(
@@ -117,7 +117,7 @@ class _ExceptionLoweringCatchBindingAnalysis03:
             ):
                 use_kind = self._merge_except_binding_use_kinds(
                     use_kind,
-                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                    ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
                 )
                 continue
             if self._stmt_is_ignored_invalid_record_view_alias_binding(
@@ -135,7 +135,7 @@ class _ExceptionLoweringCatchBindingAnalysis03:
             ):
                 use_kind = self._merge_except_binding_use_kinds(
                     use_kind,
-                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                    ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
                 )
                 record_view_container_names.add(stmt.name)
                 continue
@@ -149,15 +149,15 @@ class _ExceptionLoweringCatchBindingAnalysis03:
             ):
                 use_kind = self._merge_except_binding_use_kinds(
                     use_kind,
-                    _ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
+                    ExceptBindingUseKind.ZERO_COST_RECORD_VIEW,
                 )
                 continue
             for expr in self._stmt_expressions(stmt):
                 if self._expr_references_names(expr, ignored_invalid_aliases):
-                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
                 expr_use_kind = self._expr_except_binding_use_kind(name, expr, record_view_aliases)
-                if expr_use_kind is _ExceptBindingUseKind.DYNAMIC_PAYLOAD:
-                    return _ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                if expr_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
                 use_kind = self._merge_except_binding_use_kinds(use_kind, expr_use_kind)
         return use_kind
 

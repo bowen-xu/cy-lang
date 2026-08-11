@@ -15,8 +15,8 @@ from cyc.mir.exceptions import (
     HirReturn,
     HirTry,
     HirVarDecl,
-    _TryCallableContext,
 )
+from cyc.mir.exception_contract import TryCallableContext
 
 class _ExceptionLoweringTryFastPath04:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
@@ -107,7 +107,7 @@ class _ExceptionLoweringTryFastPath04:
             current_func,
             **requested_clean_context,
         )
-        context = _TryCallableContext.from_normalized_context(
+        context = TryCallableContext.from_normalized_context(
             clean_context,
             legacy_callable_boundary_names,
         )

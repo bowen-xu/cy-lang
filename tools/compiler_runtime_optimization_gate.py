@@ -42,6 +42,11 @@ _CALL_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "call_method_resolution.py",
     "call_target_resolution.py",
 )
+_EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "exception_catch_payload_fields.py",
+    "exception_payload_escape_analysis.py",
+    "exception_payload_type_analysis.py",
+)
 
 for _implementation in (
     _policy,
@@ -95,7 +100,13 @@ def _read_gate_source(root: Path, relative_path: str) -> str:
             not in {"function_contract.py", "function_host.py", "function_params.py"}
         )
     elif relative_path == "cyc/mir/exceptions.py":
-        fragments = tuple(sorted(source_path.parent.glob("_exception_lowering_*.py")))
+        fragments = (
+            *sorted(source_path.parent.glob("_exception_lowering_*.py")),
+            *(
+                source_path.parent / filename
+                for filename in _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES
+            ),
+        )
     elif relative_path == "cyc/hir/semantic_analysis/call_expressions.py":
         fragments = tuple(
             source_path.parent / filename
