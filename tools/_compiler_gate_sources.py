@@ -21,6 +21,39 @@ _CALL_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "call_method_resolution.py",
     "call_target_resolution.py",
 )
+_CODEGEN_DICT_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "dict_container_instruction_dispatch.py",
+    "dict_container_metadata_and_types.py",
+    "dict_container_retain_and_copy.py",
+    "dict_container_runtime_operations.py",
+)
+_CODEGEN_EH_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "eh_catch_fields.py",
+    "eh_invoke_resolution.py",
+    "eh_personality_and_landingpad.py",
+    "eh_terminator_dispatch.py",
+)
+_CODEGEN_FUNCTION_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "function_codegen_body.py",
+    "function_codegen_declarations.py",
+    "function_codegen_terminators.py",
+)
+_CODEGEN_SET_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "set_container_instruction_dispatch.py",
+    "set_container_metadata_and_types.py",
+    "set_container_retain_and_copy.py",
+)
+_CONSTRUCTOR_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "constructor_expression_callable_abi_collections.py",
+    "constructor_expression_callable_abi_tuples.py",
+    "constructor_expression_container_literals.py",
+    "constructor_expression_container_metadata_candidates.py",
+    "constructor_expression_container_metadata_consensus.py",
+    "constructor_expression_reference_addresses.py",
+    "constructor_expression_set_array_literals.py",
+    "constructor_expression_tuple_literals.py",
+    "constructor_expression_variant_references.py",
+)
 _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "exception_body_unwind_analysis.py",
     "exception_catch_binding_analysis.py",
@@ -74,6 +107,48 @@ _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "exception_zero_cost_call_analysis.py",
     "exception_zero_cost_statement_support.py",
 )
+_EXPRESSION_HELPER_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "expression_callable_child_projection.py",
+    "expression_container_metadata_application.py",
+    "expression_container_signature_metadata.py",
+    "expression_projected_metadata.py",
+    "expression_result_storage.py",
+    "expression_scalar_operators.py",
+    "expression_signature_metadata.py",
+    "expression_value_context.py",
+)
+_EXPRESSION_LOWERING_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "expression_binary_operators.py",
+    "expression_dispatch_values.py",
+    "expression_ternary_subscript.py",
+    "expression_unary_attributes.py",
+)
+_VARIANT_LOWERING_IMPLEMENTATION_FILES: tuple[str, ...] = (
+    "interface_type_object_constructors.py",
+    "type_object_constructor_dispatch.py",
+    "type_object_static_calls.py",
+    "type_object_static_dispatch.py",
+    "variant_member_calls.py",
+    "variant_method_calls.py",
+    "variant_type_object_constructors.py",
+)
+
+_EXPLICIT_IMPLEMENTATION_FILES: dict[str, tuple[str, ...]] = {
+    "cyc/codegen/container_dict.py": _CODEGEN_DICT_IMPLEMENTATION_FILES,
+    "cyc/codegen/eh.py": _CODEGEN_EH_IMPLEMENTATION_FILES,
+    "cyc/codegen/functions.py": _CODEGEN_FUNCTION_IMPLEMENTATION_FILES,
+    "cyc/codegen/container_set.py": _CODEGEN_SET_IMPLEMENTATION_FILES,
+    "cyc/hir/semantic_analysis/call_expressions.py": (
+        _CALL_EXPRESSION_IMPLEMENTATION_FILES
+    ),
+    "cyc/mir/exceptions.py": _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES,
+    "cyc/mir/expr_utils.py": _EXPRESSION_HELPER_IMPLEMENTATION_FILES,
+    "cyc/mir/expression_constructors.py": (
+        _CONSTRUCTOR_EXPRESSION_IMPLEMENTATION_FILES
+    ),
+    "cyc/mir/expressions.py": _EXPRESSION_LOWERING_IMPLEMENTATION_FILES,
+    "cyc/mir/variants.py": _VARIANT_LOWERING_IMPLEMENTATION_FILES,
+}
 
 
 def read_gate_source(root: Path, relative_path: str) -> str:
@@ -82,16 +157,12 @@ def read_gate_source(root: Path, relative_path: str) -> str:
     source_path = root / relative_path
     fragment_patterns = {
         "cyc/mir/functions.py": "function_*.py",
-        "cyc/mir/expression_constructors.py": "_constructor_expression_lowering_*.py",
         "cyc/codegen/calls.py": "call_codegen_*.py",
-        "cyc/mir/expr_utils.py": "_expression_helper_*.py",
         "cyc/codegen/vref_tables.py": "vref_table_codegen_*.py",
         "cyc/codegen/container_list.py": "list_container_*.py",
-        "cyc/mir/variants.py": "_variant_lowering_*.py",
         "cyc/codegen/container_cleanup.py": "container_cleanup_*.py",
         "cyc/codegen/variant.py": "variant_codegen_*.py",
         "cyc/codegen/container_utils.py": "container_runtime_*.py",
-        "cyc/mir/expressions.py": "_expression_lowering_*.py",
         "cyc/codegen/types.py": "llvm_type_*.py",
         "cyc/mir/cleanup.py": "cleanup_*.py",
         "cyc/codegen/vref_wrappers.py": "vref_wrapper_codegen_*.py",
@@ -100,18 +171,10 @@ def read_gate_source(root: Path, relative_path: str) -> str:
     }
     pattern = fragment_patterns.get(relative_path)
     fragments = tuple(sorted(source_path.parent.glob(pattern))) if pattern else ()
-    if relative_path == "cyc/hir/semantic_analysis/call_expressions.py":
+    implementation_files = _EXPLICIT_IMPLEMENTATION_FILES.get(relative_path)
+    if implementation_files is not None:
         fragments = tuple(
-            source_path.parent / filename
-            for filename in _CALL_EXPRESSION_IMPLEMENTATION_FILES
-        )
-    if relative_path == "cyc/mir/exceptions.py":
-        fragments = (
-            *fragments,
-            *(
-                source_path.parent / filename
-                for filename in _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES
-            ),
+            source_path.parent / filename for filename in implementation_files
         )
     if relative_path == "cyc/mir/functions.py":
         fragments = tuple(

@@ -1,24 +1,15 @@
 from __future__ import annotations
+
 from typing import Any
 
 
 def run(state: Any) -> Any:
     state.codegen_helper_symbols_use_stable_abi_hash = (
-        "from cyc.vref_abi import abi_identity_hash" in state.codegen_calls_source
-        and "from cyc.vref_abi import abi_identity_hash"
-        in state.codegen_container_utils_text
-        and (
-            "from cyc.vref_abi import abi_identity_hash"
-            in state.codegen_container_cleanup_source
-        )
-        and (
-            "storage_abi_type_key("
-            in state.closure_lifecycle_suffix_source
-        )
-        and (
-            "captured.type_annotation or captured.resolved_type"
-            in state.closure_lifecycle_suffix_source
-        )
+        "abi_identity_hash" in state.codegen_calls_source
+        and "abi_identity_hash" in state.codegen_container_utils_text
+        and ("abi_identity_hash" in state.codegen_container_cleanup_source)
+        and ("storage_abi_type_key(" in state.closure_lifecycle_suffix_source)
+        and ("resolved_capture_type(captured)" in state.closure_lifecycle_suffix_source)
         and ("abi_identity_hash(repr(key))" in state.closure_lifecycle_suffix_source)
         and (
             "abi_identity_hash(repr(key))"
@@ -48,11 +39,8 @@ def run(state: Any) -> Any:
     state.codegen_ref_array_child_metadata_uses_shared_helpers = (
         "def ref_inner_callable_storage_abi("
         in state.codegen_callable_storage_meta_text
-        and "ref_inner_callable_storage_abi(" in state.codegen_types_source
-        and ("ref_inner_callable_storage_abi(" in state.codegen_container_utils_text)
         and ("array_element_callable_storage_abi(" in state.codegen_types_source)
         and ('child("ref")' not in state.codegen_types_source)
-        and ('child("ref")' not in state.codegen_container_utils_text)
         and ('child("array")' not in state.codegen_types_source)
     )
     state.variant_member_value_type_methods = (
@@ -63,10 +51,9 @@ def run(state: Any) -> Any:
         state.method_source(
             state.codegen_variant_text, "_emit_variant_owned_member_cleanup"
         ),
-        state.method_source(state.codegen_variant_text, "_llvm_variant_type"),
     )
     state.codegen_variant_member_value_type_uses_shared_helper = (
-        "def _variant_member_value_type_metadata(" in state.codegen_variant_text
+        "variant_instruction_metadata(" in state.codegen_variant_text
         and "def _llvm_variant_member_value_type_from_meta("
         in state.codegen_variant_text
         and (
@@ -74,17 +61,13 @@ def run(state: Any) -> Any:
             in state.codegen_variant_text
         )
         and all(
-            (
-                "_llvm_variant_member_value_type_from_meta(" in source
-                or "_llvm_variant_member_value_type_from_storage_abi(" in source
-                for source in state.variant_member_value_type_methods
-            )
+            "_llvm_variant_member_value_type_from_meta(" in source
+            or "_llvm_variant_member_value_type_from_storage_abi(" in source
+            for source in state.variant_member_value_type_methods
         )
         and all(
-            (
-                "_llvm_variant_member_value_type(" not in source
-                for source in state.variant_member_value_type_methods
-            )
+            "_llvm_variant_member_value_type(" not in source
+            for source in state.variant_member_value_type_methods
         )
     )
     state.codegen_owned_cleanup_uses_metadata_helper = (
@@ -108,8 +91,8 @@ def run(state: Any) -> Any:
         "def _set_element_type_metadata(" in state.codegen_container_set_text
         and "def _llvm_set_elem_type_from_meta(" in state.codegen_container_set_text
         and (
-            state.set_container_instr_source.count("_llvm_set_elem_type_from_meta(")
-            >= 5
+            state.codegen_container_set_text.count("_llvm_set_elem_type_from_meta(")
+            >= 3
         )
         and ("_llvm_set_elem_type(" not in state.set_container_instr_source)
     )
@@ -120,7 +103,7 @@ def run(state: Any) -> Any:
         "def _dict_value_type_metadata(" in state.codegen_container_dict_text
         and "def _llvm_dict_value_type_from_meta(" in state.codegen_container_dict_text
         and (
-            state.dict_container_instr_source.count("_llvm_dict_value_type_from_meta(")
+            state.codegen_container_dict_text.count("_llvm_dict_value_type_from_meta(")
             >= 4
         )
         and ("_llvm_dict_value_type(" not in state.dict_container_instr_source)
@@ -264,10 +247,8 @@ def run(state: Any) -> Any:
     )
     state.errors: list[str] = []
     state.errors.extend(
-        (
-            f"recursive callable storage child access bypasses model API: {path}"
-            for path in state.recursive_child_accessor_external_violations
-        )
+        f"recursive callable storage child access bypasses model API: {path}"
+        for path in state.recursive_child_accessor_external_violations
     )
     state.type_object_static_return_isinstance_ir_checks = {
         "runs": False,

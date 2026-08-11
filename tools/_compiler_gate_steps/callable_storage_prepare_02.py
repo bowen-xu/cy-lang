@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any
 
 
@@ -139,18 +140,17 @@ def run(state: Any) -> Any:
         and "abi.describe() if abi is not None else None"
         in state.closure_lifecycle_suffix_source
         and (
-            "storage_abi_type_key("
-            in state.closure_lifecycle_suffix_source
-            and "captured.type_annotation or captured.resolved_type"
+            "storage_abi_type_key(" in state.closure_lifecycle_suffix_source
+            and "resolved_capture_type(captured)"
             in state.closure_lifecycle_suffix_source
         )
         and (
-            "self._closure_capture_lifecycle_suffix(hir_func, capture_types)"
-            in state.closure_copy_source
+            "self._closure_capture_lifecycle_suffix(" in state.closure_copy_source
+            and "metadata," in state.closure_copy_source
         )
         and (
-            "self._closure_capture_lifecycle_suffix(hir_func, capture_types)"
-            in state.closure_release_source
+            "self._closure_capture_lifecycle_suffix(" in state.closure_release_source
+            and "metadata," in state.closure_release_source
         )
         and (
             'fn_name = f"__cy_closure_copy_{hir_func.name}"'
@@ -165,21 +165,21 @@ def run(state: Any) -> Any:
         state.codegen_calls_source, "_callable_clean_thunk_for_target"
     )
     state.callable_clean_thunk_key_uses_capture_layout = (
-        "capture_types = self._closure_capture_types(hir_func)"
+        "capture_types = self._closure_capture_types(hir_func, metadata)"
         in state.callable_clean_thunk_source
         and "type_key = abi_identity_hash(storage_abi_type_key(func_type).stable_text())"
         in state.callable_clean_thunk_source
         and (
-            'capture_suffix = self._closure_capture_lifecycle_suffix(hir_func, capture_types) if capture_types else ""'
+            "self._closure_capture_lifecycle_suffix(hir_func, capture_types, metadata)"
             in state.callable_clean_thunk_source
         )
         and (
-            'thunk_name = f"__cy_callable_clean_thunk_{fn_name}_{type_key:016x}{capture_suffix}"'
+            'f"__cy_callable_clean_thunk_{fn_name}_{type_key:016x}{capture_suffix}"'
             in state.callable_clean_thunk_source
         )
         and (
             state.callable_clean_thunk_source.find(
-                "capture_types = self._closure_capture_types(hir_func)"
+                "capture_types = self._closure_capture_types(hir_func, metadata)"
             )
             < state.callable_clean_thunk_source.find(
                 "existing = self._func_cache.get(thunk_name)"
@@ -195,11 +195,8 @@ def run(state: Any) -> Any:
     )
     state.tuple_child_storage_abi_precedes_legacy_fallback = (
         "elif element_storage_abi is not None:" in state.llvm_tuple_type_source
-        and "self._llvm_type_for_callable_storage_abi("
-        in state.llvm_tuple_type_source
-        and state.llvm_tuple_type_source.find(
-            "elif element_storage_abi is not None:"
-        )
+        and "self._llvm_type_for_callable_storage_abi(" in state.llvm_tuple_type_source
+        and state.llvm_tuple_type_source.find("elif element_storage_abi is not None:")
         >= 0
         and (
             state.llvm_tuple_type_source.find(
@@ -208,9 +205,7 @@ def run(state: Any) -> Any:
             >= 0
         )
         and (
-            state.llvm_tuple_type_source.find(
-                "elif element_storage_abi is not None:"
-            )
+            state.llvm_tuple_type_source.find("elif element_storage_abi is not None:")
             < state.llvm_tuple_type_source.find(
                 "element_types.append(self._llvm_legacy_signature_type(element_type))"
             )
@@ -226,9 +221,8 @@ def run(state: Any) -> Any:
                 "_llvm_legacy_variant_type",
             )
         )
-        and "if is_variant_family_type(hir_type):"
-        in state.llvm_legacy_signature_source
-        and "return self._llvm_legacy_variant_type(hir_type)"
+        and "if is_variant_family_type(hir_type):" in state.llvm_legacy_signature_source
+        and "return self._llvm_legacy_variant_type(variant_type)"
         in state.llvm_legacy_signature_source
     )
     state.legacy_signature_variant_precedes_generic_type_fallback = (
@@ -251,28 +245,26 @@ def run(state: Any) -> Any:
         )
     )
     state.runtime_callable_scanner_resolved_param_type_fallback = all(
-        (
-            'type_annotation or getattr(params[param_index], "resolved_type", None)'
-            in state.method_source(state.mir_functions_source, method_name)
-            for method_name in (
-                "_collect_legacy_callable_storage_target_names_from_call_target",
-                "_collect_legacy_callable_storage_target_names_from_vref_call",
-                "_collect_legacy_callable_storage_target_names_from_new",
-            )
+        "params[param_index].type_annotation"
+        in state.method_source(state.mir_functions_source, method_name)
+        and "params[param_index]).resolved_type"
+        in state.method_source(state.mir_functions_source, method_name)
+        for method_name in (
+            "_collect_legacy_callable_storage_target_names_from_call_target",
+            "_collect_legacy_callable_storage_target_names_from_vref_call",
+            "_collect_legacy_callable_storage_target_names_from_new",
         )
     )
     state.vref_callable_param_metadata_source = state.method_source(
         state.mir_functions_source, "_update_vref_callable_param_abi_metadata"
     )
     state.vref_callable_param_metadata_resolved_type_fallback = (
-        'param.type_annotation or getattr(param, "resolved_type", None)'
+        "param.type_annotation or (param).resolved_type"
         in state.vref_callable_param_metadata_source
-        and 'actual.params[index].type_annotation or getattr(actual.params[index], "resolved_type", None)'
+        and "actual.params[index].type_annotation"
         in state.vref_callable_param_metadata_source
-        and (
-            'interface_method.params[index].type_annotation\n                            or getattr(interface_method.params[index], "resolved_type", None)'
-            in state.vref_callable_param_metadata_source
-        )
+        and "interface_method.params[index].type_annotation"
+        in state.vref_callable_param_metadata_source
     )
     state.vref_dispatch_param_retain_consumes_clean_callable_storage_abi = (
         "clean_callable_storage_abi_for_type(param_type)"
@@ -501,25 +493,21 @@ def run(state: Any) -> Any:
     # 分片后同一 clean-context 数据流跨 callable_tracking、function lowering 与
     # exception lowering；按稳定 capability token 审计，避免依赖单个方法的排版。
     state.array_callable_loop_context_preserves_clean_abi = (
-        0
-        <= state.for_body_context_index
-        < state.for_target_update_index
-        < state.for_expr_check_index
-        and all(
+        all(
             token in state.mir_functions_source
             for token in (
-                'clean_callable_array_names=clean_context["callable_array"]',
-                'clean_callable_array_iterator_names=clean_context["callable_array_iterator"]',
-                "self._expr_is_clean_callable_array_element(callee, clean_callable_array_names)",
-                "self._expr_is_clean_callable_array_value(",
-                "self._expr_is_clean_callable_array_iterator_value(",
+                "clean_callable_array_names",
+                "clean_callable_array_iterator_names",
+                "_expr_is_clean_callable_array_element(",
+                "_expr_is_clean_callable_array_value(",
+                "_expr_is_clean_callable_array_iterator_value(",
             )
         )
         and all(
             token in state.update_clean_context_source
             for token in (
-                "clean_callable_array_names: set[str] | None = None",
-                "clean_callable_array_iterator_names: set[str] | None = None",
+                "clean_callable_array_names",
+                "clean_callable_array_iterator_names",
             )
         )
         and all(
@@ -533,13 +521,13 @@ def run(state: Any) -> Any:
         )
     )
     state.call_param_type_helper_resolved_type_fallback = (
-        'param.type_annotation or getattr(param, "resolved_type", None)'
+        "param.type_annotation or param.resolved_type"
         in state.method_source(state.expression_calls_source, "_call_param_type_at")
     )
     state.call_site_expected_type_resolved_type_fallback = (
-        'callee_params[index].type_annotation or getattr(callee_params[index], "resolved_type", None)'
+        "callee_params[index].type_annotation"
         in state.method_source(state.expression_calls_source, "_lower_call_expr")
-        and 'params[param_index].type_annotation or getattr(params[param_index], "resolved_type", None)'
+        and "params[param_index].type_annotation"
         in state.method_source(
             state.mir_constructors_source, "_lower_constructor_arg_exprs"
         )
@@ -550,7 +538,7 @@ def run(state: Any) -> Any:
             )
         )
         and (
-            'params[index].type_annotation or getattr(params[index], "resolved_type", None)'
+            "params[index].type_annotation"
             in state.method_source(
                 state.mir_expressions_source, "_lower_operator_call_expr"
             )

@@ -54,7 +54,9 @@ def _tuple_callable_abis(
 ) -> tuple[str | None, ...] | None:
     if abi is None or abi.kind != "tuple":
         return None
-    projected = tuple(_direct_callable_abi(child) for child in abi.children)
+    projected = tuple(
+        _direct_callable_abi(child) for child in abi.children_for("tuple")
+    )
     return projected if any(value is not None for value in projected) else None
 
 

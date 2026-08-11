@@ -48,9 +48,15 @@ def clean_exception_summary(files: int = 1):
             "total": 0,
             "by_api": {},
             "removed_imports": list(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS),
-            "removed_function_defs": list(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS),
-            "removed_internal_symbols": list(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS),
-            "centralized_eligibility_apis": list(REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS),
+            "removed_function_defs": list(
+                REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS
+            ),
+            "removed_internal_symbols": list(
+                REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+            ),
+            "centralized_eligibility_apis": list(
+                REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+            ),
             "violations": [],
         },
         "legacy_callable_adapter_inventory": {
@@ -207,7 +213,9 @@ def clean_fibonacci_summary():
 
 def clean_primitive_support_summary():
     operator_targets = primitive_operator_gate_expected_targets()
-    operator_symbols = sorted({symbol for targets in operator_targets.values() for symbol in targets})
+    operator_symbols = sorted(
+        {symbol for targets in operator_targets.values() for symbol in targets}
+    )
     return {
         "passed": True,
         "inline_primitive_symbol_count": 1798,
@@ -2025,9 +2033,19 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertTrue(summary["commands"]["primitive_support"]["passed"])
         self.assertEqual(summary["commands"]["fibonacci"]["stderr"], "ratio failed")
         self.assertFalse(summary["completion_assessment"]["full_goal_complete"])
-        self.assertFalse(summary["completion_assessment"]["mainline_regression_gate_passed"])
-        self.assertTrue(summary["completion_assessment"]["mainline_evidence"]["exception_audit_clean"])
-        self.assertFalse(summary["completion_assessment"]["mainline_evidence"]["fibonacci_ratio_passed"])
+        self.assertFalse(
+            summary["completion_assessment"]["mainline_regression_gate_passed"]
+        )
+        self.assertTrue(
+            summary["completion_assessment"]["mainline_evidence"][
+                "exception_audit_clean"
+            ]
+        )
+        self.assertFalse(
+            summary["completion_assessment"]["mainline_evidence"][
+                "fibonacci_ratio_passed"
+            ]
+        )
         self.assertIn(
             "full zero-cost exception coverage for every currently unsupported language boundary",
             summary["completion_assessment"]["unproven_full_goal_requirements"],
@@ -2037,7 +2055,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             MAINLINE_COMPLETION_STATEMENT,
         )
 
-    def test_combine_gate_summary_requires_external_lifecycle_for_full_goal_completion(self):
+    def test_combine_gate_summary_requires_external_lifecycle_for_full_goal_completion(
+        self,
+    ):
         summary = combine_gate_summary(
             [
                 GateCommandResult(
@@ -2089,7 +2109,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             "compiler/runtime mainline regression gate",
         )
         self.assertFalse(summary["completion_assessment"]["full_goal_complete"])
-        self.assertTrue(summary["completion_assessment"]["mainline_regression_gate_passed"])
+        self.assertTrue(
+            summary["completion_assessment"]["mainline_regression_gate_passed"]
+        )
         self.assertEqual(
             summary["completion_assessment"]["mainline_evidence"],
             {
@@ -2125,7 +2147,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertEqual(
             [
                 item["track"]
-                for item in summary["completion_assessment"]["remaining_mainline_tracks"]
+                for item in summary["completion_assessment"][
+                    "remaining_mainline_tracks"
+                ]
             ],
             [
                 "dynamic_dispatch_storage_abi",
@@ -2134,7 +2158,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 "external_lifecycle_cleanup",
             ],
         )
-        remaining_track_evidence = summary["completion_assessment"]["remaining_track_evidence"]
+        remaining_track_evidence = summary["completion_assessment"][
+            "remaining_track_evidence"
+        ]
         self.assertEqual(
             [item["track"] for item in remaining_track_evidence],
             [
@@ -2146,7 +2172,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         )
         evidence_by_track = {item["track"]: item for item in remaining_track_evidence}
         self.assertTrue(
-            all(item["completion_blocker_count"] > 0 for item in remaining_track_evidence)
+            all(
+                item["completion_blocker_count"] > 0
+                for item in remaining_track_evidence
+            )
         )
         self.assertTrue(
             all(item["completion_blockers"] for item in remaining_track_evidence)
@@ -2155,7 +2184,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             all(item["completion_blocker_details"] for item in remaining_track_evidence)
         )
         for item in remaining_track_evidence:
-            self.assertEqual(item["completion_blocker_count"], len(item["completion_blocker_details"]))
+            self.assertEqual(
+                item["completion_blocker_count"],
+                len(item["completion_blocker_details"]),
+            )
             self.assertEqual(
                 item["open_completion_blocker_count"],
                 len(item["open_completion_blockers"]),
@@ -2179,21 +2211,31 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             "mainline_sample_guarded",
         )
         self.assertGreater(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"]["check_count"],
+            evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"][
+                "check_count"
+            ],
             0,
         )
         self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"]["failing_checks"],
+            evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"][
+                "failing_checks"
+            ],
             [],
         )
         self.assertTrue(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"]["matrix_complete"]
+            evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"][
+                "matrix_complete"
+            ]
         )
         self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"]["matrix_uncategorized_checks"],
+            evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"][
+                "matrix_uncategorized_checks"
+            ],
             [],
         )
-        dynamic_matrix = evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"]["completion_matrix"]
+        dynamic_matrix = evidence_by_track["dynamic_dispatch_storage_abi"]["evidence"][
+            "completion_matrix"
+        ]
         self.assertEqual(
             sorted(dynamic_matrix),
             [
@@ -2216,24 +2258,36 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             0,
         )
         self.assertEqual(
-            evidence_by_track["exception_payload_ownership"]["evidence"]["failing_checks"],
+            evidence_by_track["exception_payload_ownership"]["evidence"][
+                "failing_checks"
+            ],
             [],
         )
         self.assertTrue(
-            evidence_by_track["exception_payload_ownership"]["evidence"]["missing_patterns_empty"]
+            evidence_by_track["exception_payload_ownership"]["evidence"][
+                "missing_patterns_empty"
+            ]
         )
         self.assertTrue(
-            evidence_by_track["exception_payload_ownership"]["evidence"]["matrix_complete"]
+            evidence_by_track["exception_payload_ownership"]["evidence"][
+                "matrix_complete"
+            ]
         )
         self.assertEqual(
-            evidence_by_track["exception_payload_ownership"]["evidence"]["matrix_missing_checks"],
+            evidence_by_track["exception_payload_ownership"]["evidence"][
+                "matrix_missing_checks"
+            ],
             [],
         )
         self.assertEqual(
-            evidence_by_track["exception_payload_ownership"]["evidence"]["matrix_uncategorized_checks"],
+            evidence_by_track["exception_payload_ownership"]["evidence"][
+                "matrix_uncategorized_checks"
+            ],
             [],
         )
-        payload_matrix = evidence_by_track["exception_payload_ownership"]["evidence"]["completion_matrix"]
+        payload_matrix = evidence_by_track["exception_payload_ownership"]["evidence"][
+            "completion_matrix"
+        ]
         self.assertEqual(
             sorted(payload_matrix),
             [
@@ -2263,14 +2317,20 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             evidence_by_track["destructor_unwind_policy"]["evidence"]["matrix_complete"]
         )
         self.assertEqual(
-            evidence_by_track["destructor_unwind_policy"]["evidence"]["matrix_missing_checks"],
+            evidence_by_track["destructor_unwind_policy"]["evidence"][
+                "matrix_missing_checks"
+            ],
             [],
         )
         self.assertEqual(
-            evidence_by_track["destructor_unwind_policy"]["evidence"]["matrix_uncategorized_checks"],
+            evidence_by_track["destructor_unwind_policy"]["evidence"][
+                "matrix_uncategorized_checks"
+            ],
             [],
         )
-        destructor_matrix = evidence_by_track["destructor_unwind_policy"]["evidence"]["completion_matrix"]
+        destructor_matrix = evidence_by_track["destructor_unwind_policy"]["evidence"][
+            "completion_matrix"
+        ]
         self.assertEqual(
             sorted(destructor_matrix),
             [
@@ -2282,90 +2342,126 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 "self_receiver_propagation",
             ],
         )
-        self.assertTrue(all(category["passed"] for category in destructor_matrix.values()))
+        self.assertTrue(
+            all(category["passed"] for category in destructor_matrix.values())
+        )
         self.assertEqual(
             evidence_by_track["external_lifecycle_cleanup"]["stage_status"],
             "missing_or_failing_stage_evidence",
         )
-        self.assertFalse(evidence_by_track["external_lifecycle_cleanup"]["evidence"]["external_lifecycle_gate_present"])
-        self.assertEqual(evidence_by_track["external_lifecycle_cleanup"]["evidence"]["check_count"], 0)
+        self.assertFalse(
+            evidence_by_track["external_lifecycle_cleanup"]["evidence"][
+                "external_lifecycle_gate_present"
+            ]
+        )
+        self.assertEqual(
+            evidence_by_track["external_lifecycle_cleanup"]["evidence"]["check_count"],
+            0,
+        )
         self.assertTrue(
-            all(item["full_track_complete"] is False for item in remaining_track_evidence)
+            all(
+                item["full_track_complete"] is False
+                for item in remaining_track_evidence
+            )
         )
         self.assertIn(
             "coverage matrix",
             evidence_by_track["dynamic_dispatch_storage_abi"]["completion_blockers"][0],
         )
         self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["completion_blocker_details"][0]["id"],
+            evidence_by_track["dynamic_dispatch_storage_abi"][
+                "completion_blocker_details"
+            ][0]["id"],
             "recursive_storage_full_coverage_matrix",
         )
         self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["completion_blocker_details"][0]["stage_evidence"],
+            evidence_by_track["dynamic_dispatch_storage_abi"][
+                "completion_blocker_details"
+            ][0]["stage_evidence"],
             "matrix_complete",
         )
         self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["completion_blocker_details"][0]["status"],
+            evidence_by_track["dynamic_dispatch_storage_abi"][
+                "completion_blocker_details"
+            ][0]["status"],
             "stage_closed",
         )
         self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["completion_blocker_details"][1]["status"],
+            evidence_by_track["dynamic_dispatch_storage_abi"][
+                "completion_blocker_details"
+            ][1]["status"],
             "stage_closed",
         )
         self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["completion_blocker_details"][1]["stage_evidence"],
+            evidence_by_track["dynamic_dispatch_storage_abi"][
+                "completion_blocker_details"
+            ][1]["stage_evidence"],
             "diagnostic_inventory_clean",
         )
         self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["open_completion_blocker_count"],
-            0,
-        )
-        self.assertTrue(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["completion_blocker_details"][1]["evidence"][
-                "diagnostic_inventory_clean"
-            ]
-        )
-        self.assertEqual(
-            evidence_by_track["dynamic_dispatch_storage_abi"]["completion_blocker_details"][1]["evidence"][
-                "legacy_callable_storage_targets"
+            evidence_by_track["dynamic_dispatch_storage_abi"][
+                "open_completion_blocker_count"
             ],
             0,
         )
+        self.assertTrue(
+            evidence_by_track["dynamic_dispatch_storage_abi"][
+                "completion_blocker_details"
+            ][1]["evidence"]["diagnostic_inventory_clean"]
+        )
         self.assertEqual(
-            evidence_by_track["exception_payload_ownership"]["completion_blocker_details"][0]["stage_evidence"],
+            evidence_by_track["dynamic_dispatch_storage_abi"][
+                "completion_blocker_details"
+            ][1]["evidence"]["legacy_callable_storage_targets"],
+            0,
+        )
+        self.assertEqual(
+            evidence_by_track["exception_payload_ownership"][
+                "completion_blocker_details"
+            ][0]["stage_evidence"],
             "completion_categories_passed",
         )
         self.assertEqual(
-            evidence_by_track["exception_payload_ownership"]["completion_blocker_details"][0]["status"],
+            evidence_by_track["exception_payload_ownership"][
+                "completion_blocker_details"
+            ][0]["status"],
             "stage_closed",
         )
         self.assertTrue(
-            evidence_by_track["exception_payload_ownership"]["completion_blocker_details"][0]["evidence"][
-                "categories_passed"
-            ]
+            evidence_by_track["exception_payload_ownership"][
+                "completion_blocker_details"
+            ][0]["evidence"]["categories_passed"]
         )
         self.assertEqual(
-            evidence_by_track["exception_payload_ownership"]["completion_blocker_details"][1]["stage_evidence"],
+            evidence_by_track["exception_payload_ownership"][
+                "completion_blocker_details"
+            ][1]["stage_evidence"],
             "completion_categories_passed",
         )
         self.assertEqual(
-            evidence_by_track["exception_payload_ownership"]["completion_blocker_details"][1]["status"],
+            evidence_by_track["exception_payload_ownership"][
+                "completion_blocker_details"
+            ][1]["status"],
             "stage_closed",
         )
         self.assertTrue(
-            evidence_by_track["exception_payload_ownership"]["completion_blocker_details"][1]["evidence"][
-                "missing_patterns_empty"
-            ]
+            evidence_by_track["exception_payload_ownership"][
+                "completion_blocker_details"
+            ][1]["evidence"]["missing_patterns_empty"]
         )
         self.assertEqual(
-            evidence_by_track["destructor_unwind_policy"]["open_completion_blocker_count"],
+            evidence_by_track["destructor_unwind_policy"][
+                "open_completion_blocker_count"
+            ],
             0,
         )
         self.assertTrue(
             all(
                 blocker["status"] == "stage_closed"
                 and blocker["stage_evidence"] == "completion_categories_passed"
-                for blocker in evidence_by_track["destructor_unwind_policy"]["completion_blocker_details"]
+                for blocker in evidence_by_track["destructor_unwind_policy"][
+                    "completion_blocker_details"
+                ]
             )
         )
         self.assertIn(
@@ -2424,8 +2520,12 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["fibonacci"]["passed"])
-        self.assertFalse(summary["completion_assessment"]["mainline_regression_gate_passed"])
-        self.assertIn("missing object field: guards.ir", summary["commands"]["fibonacci"]["error"])
+        self.assertFalse(
+            summary["completion_assessment"]["mainline_regression_gate_passed"]
+        )
+        self.assertIn(
+            "missing object field: guards.ir", summary["commands"]["fibonacci"]["error"]
+        )
 
     def test_combine_gate_summary_evidence_uses_schema_validated_command_status(self):
         primitive_summary = clean_primitive_support_summary()
@@ -2478,8 +2578,15 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["primitive_support"]["passed"])
-        self.assertFalse(summary["completion_assessment"]["mainline_evidence"]["primitive_support_passed"])
-        self.assertIn("missing object field: primitive_numeric_opcode_fallback_guard", summary["commands"]["primitive_support"]["error"])
+        self.assertFalse(
+            summary["completion_assessment"]["mainline_evidence"][
+                "primitive_support_passed"
+            ]
+        )
+        self.assertIn(
+            "missing object field: primitive_numeric_opcode_fallback_guard",
+            summary["commands"]["primitive_support"]["error"],
+        )
 
     def test_combine_gate_summary_requires_all_required_commands(self):
         summary = combine_gate_summary(
@@ -2504,8 +2611,14 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         )
 
         self.assertFalse(summary["passed"])
-        self.assertFalse(summary["completion_assessment"]["mainline_regression_gate_passed"])
-        self.assertFalse(summary["completion_assessment"]["mainline_evidence"]["required_commands_present"])
+        self.assertFalse(
+            summary["completion_assessment"]["mainline_regression_gate_passed"]
+        )
+        self.assertFalse(
+            summary["completion_assessment"]["mainline_evidence"][
+                "required_commands_present"
+            ]
+        )
         self.assertEqual(
             summary["missing_commands"],
             ["primitive_support", "callable_storage_abi", "destructor_policy"],
@@ -2738,9 +2851,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
-    def test_combine_gate_summary_rejects_inline_primitives_exported_by_native_runtime(self):
+    def test_combine_gate_summary_rejects_inline_primitives_exported_by_native_runtime(
+        self,
+    ):
         primitive_summary = clean_primitive_support_summary()
-        primitive_summary["native_runtime_inline_primitive_exports"] = ["_add_int64_int64"]
+        primitive_summary["native_runtime_inline_primitive_exports"] = [
+            "_add_int64_int64"
+        ]
         primitive_summary["passed"] = True
 
         summary = combine_gate_summary(
@@ -2892,7 +3009,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
     def test_combine_gate_summary_requires_all_primitive_operator_mir_functions(self):
         primitive_summary = clean_primitive_support_summary()
-        del primitive_summary["primitive_operator_mir_grounding"]["checked_functions"]["neg_int"]
+        del primitive_summary["primitive_operator_mir_grounding"]["checked_functions"][
+            "neg_int"
+        ]
 
         summary = combine_gate_summary(
             [
@@ -2940,9 +3059,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
     def test_combine_gate_summary_requires_primitive_operator_mir_actual_targets(self):
         primitive_summary = clean_primitive_support_summary()
-        primitive_summary["primitive_operator_mir_grounding"]["checked_functions"]["neg_int"][
-            "actual_targets"
-        ] = []
+        primitive_summary["primitive_operator_mir_grounding"]["checked_functions"][
+            "neg_int"
+        ]["actual_targets"] = []
 
         summary = combine_gate_summary(
             [
@@ -2988,7 +3107,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
-    def test_combine_gate_summary_rejects_primitive_operator_o0_inline_body_failures(self):
+    def test_combine_gate_summary_rejects_primitive_operator_o0_inline_body_failures(
+        self,
+    ):
         primitive_summary = clean_primitive_support_summary()
         primitive_summary["primitive_operator_o0_inline_body"] = {
             "passed": False,
@@ -3057,11 +3178,15 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         primitive_summary = clean_primitive_support_summary()
         o0_summary = primitive_summary["primitive_operator_o0_inline_body"]
         used_symbols = [
-            symbol for symbol in o0_summary["used_inline_primitive_symbols"] if symbol != "_invert_bool"
+            symbol
+            for symbol in o0_summary["used_inline_primitive_symbols"]
+            if symbol != "_invert_bool"
         ]
         o0_summary["used_inline_primitive_symbols"] = used_symbols
         o0_summary["o0_body_checks"]["used_inline_primitive_symbols"] = used_symbols
-        o0_summary["o0_body_checks"]["used_inline_primitive_symbol_count"] = len(used_symbols)
+        o0_summary["o0_body_checks"]["used_inline_primitive_symbol_count"] = len(
+            used_symbols
+        )
 
         summary = combine_gate_summary(
             [
@@ -3107,17 +3232,25 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
-    def test_combine_gate_summary_rejects_primitive_operator_optimized_residual_failures(self):
+    def test_combine_gate_summary_rejects_primitive_operator_optimized_residual_failures(
+        self,
+    ):
         primitive_summary = clean_primitive_support_summary()
         primitive_summary["primitive_operator_optimized_residual"] = {
             "passed": False,
             "inline_primitive_symbol_count": 1798,
             "checks": [
                 {"opt": "-O1", "passed": True, "error": None},
-                {"opt": "-O2", "passed": False, "error": "-O2: RuntimeError: Inline primitive call survived O2 optimization: _add_int64_int64"},
+                {
+                    "opt": "-O2",
+                    "passed": False,
+                    "error": "-O2: RuntimeError: Inline primitive call survived O2 optimization: _add_int64_int64",
+                },
                 {"opt": "-O3", "passed": True, "error": None},
             ],
-            "errors": ["-O2: RuntimeError: Inline primitive call survived O2 optimization: _add_int64_int64"],
+            "errors": [
+                "-O2: RuntimeError: Inline primitive call survived O2 optimization: _add_int64_int64"
+            ],
         }
         primitive_summary["passed"] = True
 
@@ -3165,9 +3298,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
-    def test_combine_gate_summary_requires_primitive_operator_o0_registry_count_consistency(self):
+    def test_combine_gate_summary_requires_primitive_operator_o0_registry_count_consistency(
+        self,
+    ):
         primitive_summary = clean_primitive_support_summary()
-        primitive_summary["primitive_operator_o0_inline_body"]["o0_body_checks"]["inline_primitive_symbol_count"] = 12
+        primitive_summary["primitive_operator_o0_inline_body"]["o0_body_checks"][
+            "inline_primitive_symbol_count"
+        ] = 12
 
         summary = combine_gate_summary(
             [
@@ -3213,9 +3350,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
-    def test_combine_gate_summary_requires_primitive_optimized_residual_registry_count_consistency(self):
+    def test_combine_gate_summary_requires_primitive_optimized_residual_registry_count_consistency(
+        self,
+    ):
         primitive_summary = clean_primitive_support_summary()
-        primitive_summary["primitive_operator_optimized_residual"]["inline_primitive_symbol_count"] = 12
+        primitive_summary["primitive_operator_optimized_residual"][
+            "inline_primitive_symbol_count"
+        ] = 12
 
         summary = combine_gate_summary(
             [
@@ -3261,7 +3402,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             summary["commands"]["primitive_support"]["error"],
         )
 
-    def test_combine_gate_summary_requires_all_primitive_operator_optimized_residual_opts(self):
+    def test_combine_gate_summary_requires_all_primitive_operator_optimized_residual_opts(
+        self,
+    ):
         primitive_summary = clean_primitive_support_summary()
         primitive_summary["primitive_operator_optimized_residual"] = {
             "passed": True,
@@ -3318,7 +3461,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         )
 
     def test_generated_primitive_registry_summary_reports_current_registry(self):
-        summary = generated_primitive_registry_summary(root=Path(__file__).resolve().parents[2])
+        summary = generated_primitive_registry_summary(
+            root=Path(__file__).resolve().parents[2]
+        )
 
         self.assertTrue(summary["in_sync"])
         self.assertGreater(summary["generated_bytes"], 0)
@@ -3333,14 +3478,22 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertTrue(summary["checks"]["primitive_method_signature_index_is_cached"])
         self.assertTrue(summary["checks"]["primitive_single_method_fallback_is_cached"])
         self.assertTrue(summary["checks"]["grounding_space_function_uses_index"])
-        self.assertTrue(summary["checks"]["primitive_method_function_uses_signature_index"])
+        self.assertTrue(
+            summary["checks"]["primitive_method_function_uses_signature_index"]
+        )
         self.assertTrue(summary["checks"]["all_grounded_functions_are_cached"])
-        self.assertTrue(summary["checks"]["all_primitive_functions_returns_cached_tuple"])
+        self.assertTrue(
+            summary["checks"]["all_primitive_functions_returns_cached_tuple"]
+        )
         self.assertTrue(summary["checks"]["support_sources_are_cached"])
         self.assertTrue(summary["checks"]["primitive_methods_are_cached"])
         self.assertTrue(summary["checks"]["primitive_methods_are_read_only"])
-        self.assertTrue(summary["checks"]["grounding_space_function_has_no_linear_primitive_scan"])
-        self.assertTrue(summary["checks"]["primitive_method_function_has_no_linear_overload_scan"])
+        self.assertTrue(
+            summary["checks"]["grounding_space_function_has_no_linear_primitive_scan"]
+        )
+        self.assertTrue(
+            summary["checks"]["primitive_method_function_has_no_linear_overload_scan"]
+        )
 
     def test_primitive_operator_mir_grounding_summary_checks_user_ops(self):
         summary = primitive_operator_mir_grounding_summary()
@@ -3391,14 +3544,21 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn("_lt_bool_bool", summary["used_inline_primitive_symbols"])
         self.assertEqual([], summary["missing_expected_symbols"])
         self.assertTrue(summary["o0_body_checks"]["inline_body_module"])
-        self.assertTrue(summary["o0_body_checks"]["used_inline_primitive_required_attrs"])
+        self.assertTrue(
+            summary["o0_body_checks"]["used_inline_primitive_required_attrs"]
+        )
 
-    def test_primitive_operator_optimized_residual_summary_checks_representative_ops(self):
+    def test_primitive_operator_optimized_residual_summary_checks_representative_ops(
+        self,
+    ):
         summary = primitive_operator_optimized_residual_summary()
 
         self.assertTrue(summary["passed"], summary["errors"])
         self.assertGreater(summary["inline_primitive_symbol_count"], 0)
-        self.assertEqual(list(REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS), [item["opt"] for item in summary["checks"]])
+        self.assertEqual(
+            list(REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS),
+            [item["opt"] for item in summary["checks"]],
+        )
         self.assertTrue(all(item["passed"] for item in summary["checks"]))
         self.assertEqual([], summary["errors"])
 
@@ -3421,32 +3581,60 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             self.assertTrue(summary["checks"][field], field)
         self.assertEqual([], summary["errors"])
 
-    def test_primitive_numeric_opcode_fallback_guard_summary_checks_source_boundary(self):
+    def test_primitive_numeric_opcode_fallback_guard_summary_checks_source_boundary(
+        self,
+    ):
         summary = primitive_numeric_opcode_fallback_guard_summary()
 
         self.assertTrue(summary["passed"], summary["errors"])
         self.assertTrue(summary["checks"]["numeric_guard_helper_present"])
         self.assertTrue(summary["checks"]["numeric_guard_called_before_map_binop"])
         self.assertTrue(summary["checks"]["numeric_guard_reports_direct_fallback"])
-        self.assertTrue(summary["checks"]["numeric_guard_primitive_kind_set_is_module_constant"])
+        self.assertTrue(
+            summary["checks"]["numeric_guard_primitive_kind_set_is_module_constant"]
+        )
         self.assertTrue(summary["checks"]["numeric_guard_shared_type_helper_present"])
-        self.assertTrue(summary["checks"]["numeric_guard_shared_type_helper_excludes_str"])
-        self.assertTrue(summary["checks"]["numeric_guard_shared_type_helper_has_no_inline_kind_set"])
-        self.assertTrue(summary["checks"]["numeric_guard_binop_uses_shared_type_helper"])
-        self.assertTrue(summary["checks"]["numeric_guard_covers_arithmetic_bitwise_shift_comparison"])
-        self.assertTrue(summary["checks"]["numeric_guard_comparison_uses_operand_types"])
-        self.assertTrue(summary["checks"]["numeric_guard_binop_has_no_inline_primitive_kind_set"])
+        self.assertTrue(
+            summary["checks"]["numeric_guard_shared_type_helper_excludes_str"]
+        )
+        self.assertTrue(
+            summary["checks"]["numeric_guard_shared_type_helper_has_no_inline_kind_set"]
+        )
+        self.assertTrue(
+            summary["checks"]["numeric_guard_binop_uses_shared_type_helper"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "numeric_guard_covers_arithmetic_bitwise_shift_comparison"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["numeric_guard_comparison_uses_operand_types"]
+        )
+        self.assertTrue(
+            summary["checks"]["numeric_guard_binop_has_no_inline_primitive_kind_set"]
+        )
         self.assertTrue(summary["checks"]["unary_numeric_guard_helper_present"])
-        self.assertTrue(summary["checks"]["unary_numeric_guard_called_before_neg_opcode"])
-        self.assertTrue(summary["checks"]["unary_numeric_guard_covers_positive_negative_invert"])
+        self.assertTrue(
+            summary["checks"]["unary_numeric_guard_called_before_neg_opcode"]
+        )
+        self.assertTrue(
+            summary["checks"]["unary_numeric_guard_covers_positive_negative_invert"]
+        )
         self.assertTrue(summary["checks"]["unary_numeric_guard_excludes_logical_not"])
-        self.assertTrue(summary["checks"]["unary_numeric_guard_uses_shared_type_helper"])
-        self.assertTrue(summary["checks"]["unary_numeric_guard_has_no_inline_primitive_kind_set"])
+        self.assertTrue(
+            summary["checks"]["unary_numeric_guard_uses_shared_type_helper"]
+        )
+        self.assertTrue(
+            summary["checks"]["unary_numeric_guard_has_no_inline_primitive_kind_set"]
+        )
         self.assertTrue(summary["checks"]["map_binop_unknown_operator_is_fail_fast"])
 
     def test_combine_gate_summary_rejects_primitive_conversion_ir_failures(self):
         primitive_summary = clean_primitive_support_summary()
-        primitive_summary["primitive_conversion_ir"]["checks"]["unsigned_to_float_uses_uitofp"] = False
+        primitive_summary["primitive_conversion_ir"]["checks"][
+            "unsigned_to_float_uses_uitofp"
+        ] = False
         primitive_summary["passed"] = True
 
         summary = combine_gate_summary(
@@ -3571,7 +3759,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 "future_conversion_check",
             ),
             (
-                ("primitive_numeric_opcode_fallback_guard", "future_numeric_guard_check"),
+                (
+                    "primitive_numeric_opcode_fallback_guard",
+                    "future_numeric_guard_check",
+                ),
                 "future_numeric_guard_check",
             ),
         ):
@@ -3628,7 +3819,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
                 self.assertFalse(summary["passed"])
                 self.assertFalse(summary["commands"]["primitive_support"]["passed"])
-                self.assertIn(expected, summary["commands"]["primitive_support"]["error"])
+                self.assertIn(
+                    expected, summary["commands"]["primitive_support"]["error"]
+                )
 
     def test_callable_storage_abi_guard_checks_recursive_metadata(self):
         summary = callable_storage_abi_guard_summary()
@@ -3682,254 +3875,944 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         }["dynamic_dispatch_storage_abi"]
 
         self.assertTrue(summary["passed"], summary.get("errors"))
-        self.assertEqual(dynamic_evidence["evidence"]["matrix_uncategorized_checks"], [])
+        self.assertEqual(
+            dynamic_evidence["evidence"]["matrix_uncategorized_checks"], []
+        )
         self.assertEqual(dynamic_evidence["stage_status"], "mainline_sample_guarded")
         self.assertTrue(summary["checks"]["recursive_model_present"])
         self.assertTrue(summary["checks"]["deep_shape_exceeds_fixed_depth_adapter"])
-        self.assertTrue(summary["checks"]["nested_dict_shape_stays_recursive_without_fixed_projection"])
-        self.assertTrue(summary["checks"]["cref_nested_dict_shape_preserves_recursive_inner_storage_abi"])
-        self.assertTrue(summary["checks"]["ref_deref_storage_scanner_consumes_recursive_abi"])
+        self.assertTrue(
+            summary["checks"][
+                "nested_dict_shape_stays_recursive_without_fixed_projection"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "cref_nested_dict_shape_preserves_recursive_inner_storage_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["ref_deref_storage_scanner_consumes_recursive_abi"]
+        )
         self.assertTrue(summary["checks"]["representative_projection_fields"])
         self.assertTrue(summary["checks"]["variant_model_retains_clean_children"])
-        self.assertTrue(summary["checks"]["array_layout_consumes_recursive_element_abi"])
-        self.assertTrue(summary["checks"]["array_storage_value_binding_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["array_lifecycle_lowering_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["array_read_lowering_projects_recursive_element_abi"])
-        self.assertTrue(summary["checks"]["array_iterator_storage_layout_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["array_store_pointer_slot_skips_value_boundary"])
-        self.assertTrue(summary["checks"]["array_ref_deref_iterator_uses_ref_inner_storage_abi"])
-        self.assertTrue(summary["checks"]["callable_storage_matcher_accepts_clean_return_calls"])
-        self.assertTrue(summary["checks"]["array_constructor_and_assignment_lowering_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["function_array_signature_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["array_return_value_boundary_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["array_cleanup_consumes_recursive_element_abi"])
-        self.assertTrue(summary["checks"]["array_cleanup_wrapper_consumes_recursive_element_abi"])
-        self.assertTrue(summary["checks"]["array_scope_cleanup_lowering_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["dynamic_dispatch_array_param_marks_clean_callable_storage_abi"])
-        self.assertTrue(summary["checks"]["array_callable_loop_context_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["runtime_callable_scanner_resolved_param_type_fallback"])
-        self.assertTrue(summary["checks"]["vref_callable_param_metadata_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["vref_dynamic_cref_return_marks_ref_inner_storage_abi"])
-        self.assertTrue(summary["checks"]["vref_dispatch_param_retain_consumes_clean_callable_storage_abi"])
-        self.assertTrue(summary["checks"]["call_param_type_helper_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["call_site_expected_type_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["method_dispatch_declared_type_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["runtime_vref_target_scanner_resolved_member_type_fallback"])
-        self.assertTrue(summary["checks"]["type_object_static_param_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["type_object_constructor_param_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["exception_clean_callable_static_binding_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["function_param_entry_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["vref_method_matching_resolved_type_fallback"])
-        self.assertTrue(summary["checks"]["callable_type_helper_requires_explicit_clean_flag"])
-        self.assertTrue(summary["checks"]["generic_llvm_type_rejects_callable_fallback"])
-        self.assertTrue(summary["checks"]["legacy_exception_state_type_is_private_codegen_helper"])
-        self.assertTrue(summary["checks"]["legacy_callable_layout_clean_false_uses_are_isolated"])
+        self.assertTrue(
+            summary["checks"]["array_layout_consumes_recursive_element_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_storage_value_binding_preserves_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_lifecycle_lowering_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_read_lowering_projects_recursive_element_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_iterator_storage_layout_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_store_pointer_slot_skips_value_boundary"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_ref_deref_iterator_uses_ref_inner_storage_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["callable_storage_matcher_accepts_clean_return_calls"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "array_constructor_and_assignment_lowering_consumes_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["function_array_signature_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_return_value_boundary_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_cleanup_consumes_recursive_element_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_cleanup_wrapper_consumes_recursive_element_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["array_scope_cleanup_lowering_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "dynamic_dispatch_array_param_marks_clean_callable_storage_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["array_callable_loop_context_preserves_clean_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["runtime_callable_scanner_resolved_param_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["vref_callable_param_metadata_resolved_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["vref_dynamic_cref_return_marks_ref_inner_storage_abi"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dispatch_param_retain_consumes_clean_callable_storage_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["call_param_type_helper_resolved_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["call_site_expected_type_resolved_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["method_dispatch_declared_type_resolved_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "runtime_vref_target_scanner_resolved_member_type_fallback"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["type_object_static_param_resolved_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["type_object_constructor_param_resolved_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "exception_clean_callable_static_binding_resolved_type_fallback"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["function_param_entry_resolved_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["vref_method_matching_resolved_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["callable_type_helper_requires_explicit_clean_flag"]
+        )
+        self.assertTrue(
+            summary["checks"]["generic_llvm_type_rejects_callable_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["legacy_exception_state_type_is_private_codegen_helper"]
+        )
+        self.assertTrue(
+            summary["checks"]["legacy_callable_layout_clean_false_uses_are_isolated"]
+        )
         self.assertTrue(summary["checks"]["callable_value_uses_clean_storage_metadata"])
-        self.assertTrue(summary["checks"]["type_object_dispatch_param_consumes_recursive_storage_abi"])
-        self.assertTrue(summary["checks"]["callable_cleanup_helpers_require_explicit_clean"])
-        self.assertTrue(summary["checks"]["tuple_child_storage_abi_precedes_legacy_fallback"])
-        self.assertTrue(summary["checks"]["legacy_signature_handles_variant_family_explicitly"])
-        self.assertTrue(summary["checks"]["legacy_signature_variant_precedes_generic_type_fallback"])
-        self.assertTrue(summary["checks"]["store_target_value_boundary_consumes_recursive_abi"])
+        self.assertTrue(
+            summary["checks"][
+                "type_object_dispatch_param_consumes_recursive_storage_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["callable_cleanup_helpers_require_explicit_clean"]
+        )
+        self.assertTrue(
+            summary["checks"]["tuple_child_storage_abi_precedes_legacy_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["legacy_signature_handles_variant_family_explicitly"]
+        )
+        self.assertTrue(
+            summary["checks"]["legacy_signature_variant_precedes_generic_type_fallback"]
+        )
+        self.assertTrue(
+            summary["checks"]["store_target_value_boundary_consumes_recursive_abi"]
+        )
         self.assertTrue(summary["checks"]["ref_variant_layout_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["tuple_variant_layout_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["callable_thunk_variant_member_selection_uses_hir_key"])
-        self.assertTrue(summary["checks"]["callable_thunk_variant_return_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["callable_union_extract_consumes_member_recursive_abi"])
-        self.assertTrue(summary["checks"]["union_variant_constructor_matches_recursive_storage"])
-        self.assertTrue(summary["checks"]["union_runtime_callable_storage_detection_matches_variant_family"])
-        self.assertTrue(summary["checks"]["ref_literal_storage_abi_matches_recursive_model"])
-        self.assertTrue(summary["checks"]["iterator_cleanup_payload_consumes_container_metadata"])
-        self.assertTrue(summary["checks"]["variant_new_selected_member_infers_clean_callable_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_result_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_call_result_binds_recursive_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_ref_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_cref_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_tuple_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_list_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_dict_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_array_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_ref_array_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_cref_array_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_ref_container_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_constructor_cref_container_callable_param_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_static_return_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["type_object_static_return_isinstance_narrowing_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["type_object_static_return_not_isinstance_narrowing_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["type_object_static_return_match_binding_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["type_object_static_callable_return_immediate_call_preserves_clean_abi"])
         self.assertTrue(
-            summary["checks"]["type_object_static_ref_callable_return_immediate_call_preserves_clean_abi"]
+            summary["checks"]["tuple_variant_layout_consumes_recursive_abi"]
         )
         self.assertTrue(
-            summary["checks"]["type_object_static_cref_callable_return_immediate_call_preserves_clean_abi"]
+            summary["checks"]["callable_thunk_variant_member_selection_uses_hir_key"]
         )
         self.assertTrue(
-            summary["checks"]["type_object_static_tuple_callable_return_immediate_call_preserves_clean_abi"]
+            summary["checks"]["callable_thunk_variant_return_consumes_recursive_abi"]
         )
         self.assertTrue(
-            summary["checks"]["type_object_static_ref_tuple_callable_return_immediate_call_preserves_clean_abi"]
+            summary["checks"]["callable_union_extract_consumes_member_recursive_abi"]
         )
         self.assertTrue(
-            summary["checks"]["type_object_static_cref_tuple_callable_return_immediate_call_preserves_clean_abi"]
+            summary["checks"]["union_variant_constructor_matches_recursive_storage"]
         )
         self.assertTrue(
-            summary["checks"]["type_object_static_array_callable_return_immediate_call_preserves_clean_abi"]
+            summary["checks"][
+                "union_runtime_callable_storage_detection_matches_variant_family"
+            ]
         )
         self.assertTrue(
-            summary["checks"]["type_object_static_ref_array_callable_return_immediate_call_preserves_clean_abi"]
-        )
-        self.assertTrue(summary["checks"]["type_object_static_cref_array_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["type_object_static_container_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(
-            summary["checks"]["type_object_static_ref_container_callable_return_immediate_call_preserves_clean_abi"]
+            summary["checks"]["ref_literal_storage_abi_matches_recursive_model"]
         )
         self.assertTrue(
-            summary["checks"]["type_object_static_cref_container_callable_return_immediate_call_preserves_clean_abi"]
+            summary["checks"]["iterator_cleanup_payload_consumes_container_metadata"]
         )
-        self.assertTrue(all(summary["type_object_static_return_isinstance_narrowing_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_return_not_isinstance_narrowing_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_return_match_binding_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_ref_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_cref_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_ref_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_cref_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_ref_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_cref_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_ref_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_static_cref_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_ref_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_cref_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_tuple_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_list_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_dict_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_array_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_ref_array_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_ref_container_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_cref_container_callable_param_ir"].values()))
-        self.assertTrue(all(summary["type_object_constructor_cref_array_callable_param_ir"].values()))
-        self.assertTrue(summary["checks"]["vref_dynamic_return_isinstance_narrowing_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_return_not_isinstance_narrowing_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_return_match_binding_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_ref_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_cref_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_tuple_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_ref_tuple_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_cref_tuple_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_array_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_ref_array_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_cref_array_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_container_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_ref_container_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_cref_container_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(all(summary["vref_dynamic_return_isinstance_narrowing_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_return_not_isinstance_narrowing_ir"].values()))
+        self.assertTrue(
+            summary["checks"]["variant_new_selected_member_infers_clean_callable_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["type_object_constructor_result_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["type_object_constructor_call_result_binds_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_ref_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_cref_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_tuple_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_list_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_dict_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_array_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_ref_array_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_cref_array_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_ref_container_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_constructor_cref_container_callable_param_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["type_object_static_return_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_return_isinstance_narrowing_preserves_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_return_not_isinstance_narrowing_preserves_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_return_match_binding_preserves_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_ref_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_cref_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_ref_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_cref_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_ref_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_cref_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_ref_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "type_object_static_cref_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            all(summary["type_object_static_return_isinstance_narrowing_ir"].values())
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_return_not_isinstance_narrowing_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(summary["type_object_static_return_match_binding_ir"].values())
+        )
+        self.assertTrue(
+            all(
+                summary["type_object_static_callable_return_immediate_call_ir"].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_ref_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_cref_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_tuple_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_ref_tuple_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_cref_tuple_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_array_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_ref_array_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_cref_array_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_ref_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_static_cref_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(summary["type_object_constructor_callable_param_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["type_object_constructor_ref_callable_param_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["type_object_constructor_cref_callable_param_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["type_object_constructor_tuple_callable_param_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["type_object_constructor_list_callable_param_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["type_object_constructor_dict_callable_param_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["type_object_constructor_array_callable_param_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["type_object_constructor_ref_array_callable_param_ir"].values())
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_constructor_ref_container_callable_param_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "type_object_constructor_cref_container_callable_param_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary["type_object_constructor_cref_array_callable_param_ir"].values()
+            )
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_return_isinstance_narrowing_preserves_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_return_not_isinstance_narrowing_preserves_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_return_match_binding_preserves_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_ref_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_cref_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_ref_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_cref_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_ref_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_cref_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_ref_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "vref_dynamic_cref_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            all(summary["vref_dynamic_return_isinstance_narrowing_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["vref_dynamic_return_not_isinstance_narrowing_ir"].values())
+        )
         self.assertTrue(all(summary["vref_dynamic_return_match_binding_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_ref_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_cref_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_ref_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_cref_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_ref_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_cref_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_ref_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["vref_dynamic_cref_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(summary["checks"]["variant_method_return_isinstance_narrowing_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["variant_method_return_match_binding_preserves_recursive_abi"])
-        self.assertTrue(summary["checks"]["variant_method_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_ref_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_cref_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_tuple_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_ref_tuple_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_cref_tuple_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_array_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_ref_array_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_cref_array_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_container_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_ref_container_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(summary["checks"]["variant_method_cref_container_callable_return_immediate_call_preserves_clean_abi"])
-        self.assertTrue(all(summary["variant_method_return_isinstance_narrowing_ir"].values()))
+        self.assertTrue(
+            all(summary["vref_dynamic_callable_return_immediate_call_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["vref_dynamic_ref_callable_return_immediate_call_ir"].values())
+        )
+        self.assertTrue(
+            all(summary["vref_dynamic_cref_callable_return_immediate_call_ir"].values())
+        )
+        self.assertTrue(
+            all(
+                summary["vref_dynamic_tuple_callable_return_immediate_call_ir"].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "vref_dynamic_ref_tuple_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "vref_dynamic_cref_tuple_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary["vref_dynamic_array_callable_return_immediate_call_ir"].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "vref_dynamic_ref_array_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "vref_dynamic_cref_array_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "vref_dynamic_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "vref_dynamic_ref_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "vref_dynamic_cref_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_return_isinstance_narrowing_preserves_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_return_match_binding_preserves_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_ref_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_cref_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_ref_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_cref_tuple_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_ref_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_cref_array_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_ref_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_method_cref_container_callable_return_immediate_call_preserves_clean_abi"
+            ]
+        )
+        self.assertTrue(
+            all(summary["variant_method_return_isinstance_narrowing_ir"].values())
+        )
         self.assertTrue(all(summary["variant_method_return_match_binding_ir"].values()))
-        self.assertTrue(all(summary["variant_method_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_ref_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_cref_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_ref_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_cref_tuple_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_ref_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_cref_array_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_ref_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(all(summary["variant_method_cref_container_callable_return_immediate_call_ir"].values()))
-        self.assertTrue(summary["checks"]["variant_ref_member_consumes_recursive_pointee_abi"])
-        self.assertTrue(summary["checks"]["function_variant_signature_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["function_union_signature_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["union_support_fast_path_matches_variant_family"])
-        self.assertTrue(summary["checks"]["plain_dict_view_and_iterator_support_fast_path"])
-        self.assertTrue(summary["checks"]["function_ref_variant_signature_consumes_recursive_inner_abi"])
-        self.assertTrue(summary["checks"]["function_ref_signature_uses_recursive_inner_storage_abi"])
-        self.assertTrue(summary["checks"]["vref_clean_wrapper_return_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["vref_extract_object_consumes_dest_recursive_ref_abi"])
+        self.assertTrue(
+            all(summary["variant_method_callable_return_immediate_call_ir"].values())
+        )
+        self.assertTrue(
+            all(
+                summary["variant_method_ref_callable_return_immediate_call_ir"].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_cref_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_tuple_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_ref_tuple_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_cref_tuple_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_array_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_ref_array_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_cref_array_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_ref_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            all(
+                summary[
+                    "variant_method_cref_container_callable_return_immediate_call_ir"
+                ].values()
+            )
+        )
+        self.assertTrue(
+            summary["checks"]["variant_ref_member_consumes_recursive_pointee_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["function_variant_signature_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["function_union_signature_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["union_support_fast_path_matches_variant_family"]
+        )
+        self.assertTrue(
+            summary["checks"]["plain_dict_view_and_iterator_support_fast_path"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "function_ref_variant_signature_consumes_recursive_inner_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["function_ref_signature_uses_recursive_inner_storage_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["vref_clean_wrapper_return_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["vref_extract_object_consumes_dest_recursive_ref_abi"]
+        )
         self.assertTrue(summary["checks"]["ptr_add_consumes_dest_recursive_ref_abi"])
         self.assertTrue(summary["checks"]["raw_alloc_consumes_dest_recursive_ref_abi"])
-        self.assertTrue(summary["checks"]["global_variant_storage_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["global_array_storage_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["class_field_variant_storage_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["class_field_array_storage_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["inherited_class_field_offset_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["closure_variant_capture_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["closure_by_ref_variant_capture_consumes_recursive_ref_abi"])
-        self.assertTrue(summary["checks"]["closure_variant_capture_copy_consumes_member_recursive_abi"])
-        self.assertTrue(summary["checks"]["closure_variant_capture_release_consumes_member_recursive_abi"])
-        self.assertTrue(summary["checks"]["variant_value_retain_consumes_member_recursive_abi"])
-        self.assertTrue(summary["checks"]["container_value_retain_consumes_child_recursive_abi"])
-        self.assertTrue(summary["checks"]["tuple_value_retain_consumes_child_recursive_abi"])
-        self.assertTrue(summary["checks"]["return_copy_value_boundary_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["call_argument_value_boundary_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["invoke_argument_value_boundary_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_call_argument_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["vref_dynamic_call_return_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["type_object_dispatch_argument_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["object_lifecycle_constructor_argument_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["array_initializer_value_boundary_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["variant_new_member_value_boundary_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["store_source_value_boundary_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["container_cleanup_wrapper_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["variant_runtime_lifecycle_wrappers_consume_member_recursive_abi"])
-        self.assertTrue(summary["checks"]["mir_list_dict_set_child_metadata_uses_shared_helpers"])
-        self.assertTrue(summary["checks"]["projected_child_ref_inner_metadata_is_applied"])
-        self.assertTrue(summary["checks"]["projected_child_ref_inner_storage_metadata_is_applied"])
-        self.assertTrue(summary["checks"]["projected_tuple_array_ref_inner_storage_metadata_is_applied"])
-        self.assertTrue(summary["checks"]["dict_items_preserves_value_ref_inner_metadata"])
-        self.assertTrue(summary["checks"]["codegen_set_element_metadata_uses_shared_helper"])
-        self.assertTrue(summary["checks"]["codegen_list_dict_child_metadata_uses_shared_helpers"])
+        self.assertTrue(
+            summary["checks"]["global_variant_storage_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["global_array_storage_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["class_field_variant_storage_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["class_field_array_storage_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["inherited_class_field_offset_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["closure_variant_capture_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "closure_by_ref_variant_capture_consumes_recursive_ref_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "closure_variant_capture_copy_consumes_member_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "closure_variant_capture_release_consumes_member_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["variant_value_retain_consumes_member_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["container_value_retain_consumes_child_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["tuple_value_retain_consumes_child_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["return_copy_value_boundary_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["call_argument_value_boundary_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["invoke_argument_value_boundary_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["vref_dynamic_call_argument_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["vref_dynamic_call_return_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["type_object_dispatch_argument_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "object_lifecycle_constructor_argument_consumes_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["array_initializer_value_boundary_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_new_member_value_boundary_consumes_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["store_source_value_boundary_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["container_cleanup_wrapper_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "variant_runtime_lifecycle_wrappers_consume_member_recursive_abi"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["mir_list_dict_set_child_metadata_uses_shared_helpers"]
+        )
+        self.assertTrue(
+            summary["checks"]["projected_child_ref_inner_metadata_is_applied"]
+        )
+        self.assertTrue(
+            summary["checks"]["projected_child_ref_inner_storage_metadata_is_applied"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "projected_tuple_array_ref_inner_storage_metadata_is_applied"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["dict_items_preserves_value_ref_inner_metadata"]
+        )
+        self.assertTrue(
+            summary["checks"]["codegen_set_element_metadata_uses_shared_helper"]
+        )
+        self.assertTrue(
+            summary["checks"]["codegen_list_dict_child_metadata_uses_shared_helpers"]
+        )
         self.assertTrue(summary["checks"]["recursive_child_accessor_is_centralized"])
-        self.assertTrue(summary["checks"]["recursive_child_accessor_external_indexing_removed"])
+        self.assertTrue(
+            summary["checks"]["recursive_child_accessor_external_indexing_removed"]
+        )
         self.assertEqual(summary["recursive_child_accessor_external_violations"], [])
-        self.assertTrue(summary["checks"]["mir_tuple_child_metadata_uses_shared_helper"])
-        self.assertTrue(summary["checks"]["mir_variant_member_metadata_uses_shared_helper"])
-        self.assertTrue(summary["checks"]["mir_ref_array_child_metadata_uses_shared_helpers"])
-        self.assertTrue(summary["checks"]["codegen_tuple_child_metadata_uses_shared_helper"])
-        self.assertTrue(summary["checks"]["codegen_variant_member_metadata_uses_shared_helper"])
-        self.assertTrue(summary["checks"]["codegen_ref_array_child_metadata_uses_shared_helpers"])
-        self.assertTrue(summary["checks"]["codegen_variant_member_value_type_uses_shared_helper"])
+        self.assertTrue(
+            summary["checks"]["mir_tuple_child_metadata_uses_shared_helper"]
+        )
+        self.assertTrue(
+            summary["checks"]["mir_variant_member_metadata_uses_shared_helper"]
+        )
+        self.assertTrue(
+            summary["checks"]["mir_ref_array_child_metadata_uses_shared_helpers"]
+        )
+        self.assertTrue(
+            summary["checks"]["codegen_tuple_child_metadata_uses_shared_helper"]
+        )
+        self.assertTrue(
+            summary["checks"]["codegen_variant_member_metadata_uses_shared_helper"]
+        )
+        self.assertTrue(
+            summary["checks"]["codegen_ref_array_child_metadata_uses_shared_helpers"]
+        )
+        self.assertTrue(
+            summary["checks"]["codegen_variant_member_value_type_uses_shared_helper"]
+        )
         self.assertTrue(summary["checks"]["codegen_owned_cleanup_uses_metadata_helper"])
-        self.assertTrue(summary["checks"]["codegen_set_element_type_uses_shared_helper"])
+        self.assertTrue(
+            summary["checks"]["codegen_set_element_type_uses_shared_helper"]
+        )
         self.assertTrue(summary["checks"]["codegen_dict_value_type_uses_shared_helper"])
-        self.assertTrue(summary["checks"]["codegen_list_element_type_uses_shared_helper"])
-        self.assertTrue(summary["checks"]["container_array_value_type_consumes_recursive_abi"])
-        self.assertTrue(summary["checks"]["codegen_tuple_projection_metadata_uses_shared_helper"])
+        self.assertTrue(
+            summary["checks"]["codegen_list_element_type_uses_shared_helper"]
+        )
+        self.assertTrue(
+            summary["checks"]["container_array_value_type_consumes_recursive_abi"]
+        )
+        self.assertTrue(
+            summary["checks"]["codegen_tuple_projection_metadata_uses_shared_helper"]
+        )
         self.assertEqual(
             summary["representative_shapes"]["deep"],
             "dict_value(tuple(dict_value(tuple(tuple(tuple(callable(clean)))))))",
@@ -3947,8 +4830,12 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             "tuple(variant(tuple(callable(clean)), list(callable(clean))))",
         )
 
-    def test_callable_storage_child_accessor_scanner_rejects_getattr_children_bypass(self):
-        source = Path("tools/compiler_runtime_optimization_gate.py").read_text(encoding="utf-8")
+    def test_callable_storage_child_accessor_scanner_rejects_getattr_children_bypass(
+        self,
+    ):
+        source = Path("tools/compiler_runtime_optimization_gate.py").read_text(
+            encoding="utf-8"
+        )
         self.assertIn(r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']", source)
 
     def test_gate_source_reader_tracks_public_codegen_families(self) -> None:
@@ -3957,9 +4844,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         type_source = read_gate_source(Path.cwd(), "cyc/codegen/types.py")
         memory_source = read_gate_source(Path.cwd(), "cyc/codegen/memory.py")
         cleanup_source = read_gate_source(Path.cwd(), "cyc/mir/cleanup.py")
-        gate_source = Path("tools/compiler_runtime_optimization_gate.py").read_text(
+        public_reader = Path("tools/_compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
+        runtime_reader = Path("tools/compiler_runtime_optimization_gate.py").read_text(
+            encoding="utf-8",
+        )
+        reader_source = public_reader + runtime_reader
 
         self.assertIn("def _llvm_type_for_mir_var(", type_source)
         self.assertIn("def _llvm_tuple_type_for_abi(", type_source)
@@ -3969,14 +4860,41 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn("consume_callable_environment_ownership()", memory_source)
         self.assertIn("def _emit_pending_destructors(", cleanup_source)
         self.assertNotIn("class CleanupLoweringContext", cleanup_source)
-        self.assertIn('glob("llvm_type_*.py")', gate_source)
-        self.assertIn('path.name != "llvm_type_contracts.py"', gate_source)
-        self.assertIn('glob("memory_*.py")', gate_source)
-        self.assertIn('glob("cleanup_*.py")', gate_source)
-        self.assertIn('path.name != "cleanup_contract.py"', gate_source)
-        self.assertNotIn("_llvm_type_codegen_", gate_source)
-        self.assertNotIn("_memory_codegen_", gate_source)
-        self.assertNotIn("_cleanup_lowering_", gate_source)
+        self.assertIn('"cyc/codegen/types.py": "llvm_type_*.py"', reader_source)
+        self.assertIn('path.name != "llvm_type_contracts.py"', reader_source)
+        self.assertIn('"cyc/codegen/memory.py": "memory_*.py"', reader_source)
+        self.assertIn('"cyc/mir/cleanup.py": "cleanup_*.py"', reader_source)
+        self.assertIn('path.name != "cleanup_contract.py"', reader_source)
+        self.assertNotIn("_llvm_type_codegen_", reader_source)
+        self.assertNotIn("_memory_codegen_", reader_source)
+        self.assertNotIn("_cleanup_lowering_", reader_source)
+
+    def test_gate_source_reader_tracks_new_public_responsibility_families(
+        self,
+    ) -> None:
+        """验证 gate 对本轮公开 MIR/codegen 职责采用单一权威清单。"""
+
+        expected_methods = {
+            "cyc/codegen/container_dict.py": "def _emit_dict_container_instr(",
+            "cyc/codegen/eh.py": "def _emit_invoke_terminator(",
+            "cyc/codegen/functions.py": "def _generate_function(",
+            "cyc/mir/expression_constructors.py": ("def _adjust_reference_base_addr("),
+            "cyc/mir/expr_utils.py": "def _mark_callable_result_storage_abi(",
+            "cyc/mir/expressions.py": "def _lower_binop_expr(",
+            "cyc/mir/variants.py": "def _emit_variant_method_dispatch(",
+        }
+        for relative_path, method in expected_methods.items():
+            with self.subTest(relative_path=relative_path):
+                self.assertIn(method, read_gate_source(Path.cwd(), relative_path))
+
+        runtime_reader = Path("tools/compiler_runtime_optimization_gate.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("return read_gate_source(root, relative_path)", runtime_reader)
+        self.assertNotIn("_constructor_expression_lowering_*.py", runtime_reader)
+        self.assertNotIn("_expression_helper_*.py", runtime_reader)
+        self.assertNotIn("_variant_lowering_*.py", runtime_reader)
+        self.assertNotIn("_expression_lowering_*.py", runtime_reader)
 
     def test_gate_source_reader_tracks_public_call_responsibilities(self) -> None:
         """验证 runtime gate 精确聚合公开 call 实现并排除静态契约。"""
@@ -4020,7 +4938,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn("def _lower_function(", function_source)
         self.assertIn("def _runtime_vref_requirement_method(", function_source)
         self.assertNotIn("class FunctionLoweringHost:", function_source)
-        self.assertIn('glob("function_*.py")', reader_source)
+        self.assertIn('"cyc/mir/functions.py": "function_*.py"', reader_source)
         self.assertNotIn("_function_lowering_*.py", reader_source)
         self.assertIn('"function_contract.py"', reader_source)
         self.assertIn('"function_host.py"', reader_source)
@@ -4157,7 +5075,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
                 self.assertFalse(summary["passed"])
                 self.assertFalse(summary["commands"]["callable_storage_abi"]["passed"])
-                self.assertIn(field, summary["commands"]["callable_storage_abi"]["error"])
+                self.assertIn(
+                    field, summary["commands"]["callable_storage_abi"]["error"]
+                )
 
     def test_callable_storage_abi_schema_rejects_future_unlisted_false_check(self):
         callable_summary = clean_callable_storage_abi_summary()
@@ -4211,7 +5131,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["callable_storage_abi"]["passed"])
-        self.assertIn("future_recursive_storage_check", summary["commands"]["callable_storage_abi"]["error"])
+        self.assertIn(
+            "future_recursive_storage_check",
+            summary["commands"]["callable_storage_abi"]["error"],
+        )
 
     def test_callable_storage_completion_matrix_reports_uncategorized_true_checks(self):
         callable_summary = clean_callable_storage_abi_summary()
@@ -4268,7 +5191,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             for item in summary["completion_assessment"]["remaining_track_evidence"]
         }
         dynamic_evidence = evidence_by_track["dynamic_dispatch_storage_abi"]
-        self.assertEqual(dynamic_evidence["stage_status"], "missing_or_failing_stage_evidence")
+        self.assertEqual(
+            dynamic_evidence["stage_status"], "missing_or_failing_stage_evidence"
+        )
         self.assertEqual(
             dynamic_evidence["evidence"]["matrix_uncategorized_checks"],
             ["future_recursive_storage_check"],
@@ -4276,15 +5201,23 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertFalse(dynamic_evidence["evidence"]["matrix_complete"])
         self.assertFalse(dynamic_evidence["full_track_complete"])
 
-    def test_combine_gate_summary_rejects_callable_storage_child_accessor_violation_schema(self):
+    def test_combine_gate_summary_rejects_callable_storage_child_accessor_violation_schema(
+        self,
+    ):
         for mutate, expected in (
             (
-                lambda callable_summary: callable_summary.pop("recursive_child_accessor_external_violations"),
+                lambda callable_summary: callable_summary.pop(
+                    "recursive_child_accessor_external_violations"
+                ),
                 "recursive_child_accessor_external_violations",
             ),
             (
                 lambda callable_summary: callable_summary.update(
-                    {"recursive_child_accessor_external_violations": ["cyc/codegen/variant.py"]}
+                    {
+                        "recursive_child_accessor_external_violations": [
+                            "cyc/codegen/variant.py"
+                        ]
+                    }
                 ),
                 "recursive child accessor external violations",
             ),
@@ -4340,90 +5273,274 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
                 self.assertFalse(summary["passed"])
                 self.assertFalse(summary["commands"]["callable_storage_abi"]["passed"])
-                self.assertIn(expected, summary["commands"]["callable_storage_abi"]["error"])
+                self.assertIn(
+                    expected, summary["commands"]["callable_storage_abi"]["error"]
+                )
 
     def test_destructor_policy_guard_checks_destructor_exception_boundary(self):
         summary = destructor_policy_guard_summary()
 
         self.assertTrue(summary["passed"], summary.get("errors"))
         self.assertTrue(summary["checks"]["allows_direct_raise"])
-        self.assertTrue(summary["checks"]["allows_direct_user_exception_constructor_raise"])
+        self.assertTrue(
+            summary["checks"]["allows_direct_user_exception_constructor_raise"]
+        )
         self.assertTrue(summary["checks"]["allows_direct_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_user_exception_constructor_helper_call"])
-        self.assertTrue(summary["checks"]["allows_staticmethod_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_nested_staticmethod_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_self_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_self_ref_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_branch_local_self_ref_alias_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_self_cref_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_nested_self_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_nested_self_ref_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_nested_self_cref_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_self_field_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_nested_self_field_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_local_constructor_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_nested_helper_local_constructor_method_exception_propagating_call"])
         self.assertTrue(
-            summary["checks"]["allows_nested_helper_local_constructor_field_method_exception_propagating_call"]
+            summary["checks"]["allows_user_exception_constructor_helper_call"]
         )
         self.assertTrue(
-            summary["checks"]["allows_nested_helper_local_constructor_field_alias_exception_propagating_call"]
+            summary["checks"]["allows_staticmethod_exception_propagating_call"]
         )
-        self.assertTrue(summary["checks"]["allows_local_constructor_field_method_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_local_constructor_field_alias_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_local_constructor_alias_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["allows_nested_helper_local_constructor_alias_exception_propagating_call"])
+        self.assertTrue(
+            summary["checks"]["allows_nested_staticmethod_exception_propagating_call"]
+        )
+        self.assertTrue(
+            summary["checks"]["allows_self_method_exception_propagating_call"]
+        )
+        self.assertTrue(
+            summary["checks"]["allows_self_ref_method_exception_propagating_call"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_branch_local_self_ref_alias_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["allows_self_cref_method_exception_propagating_call"]
+        )
+        self.assertTrue(
+            summary["checks"]["allows_nested_self_method_exception_propagating_call"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_nested_self_ref_method_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_nested_self_cref_method_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"]["allows_self_field_method_exception_propagating_call"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_nested_self_field_method_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_local_constructor_method_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_nested_helper_local_constructor_method_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_nested_helper_local_constructor_field_method_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_nested_helper_local_constructor_field_alias_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_local_constructor_field_method_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_local_constructor_field_alias_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_local_constructor_alias_exception_propagating_call"
+            ]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "allows_nested_helper_local_constructor_alias_exception_propagating_call"
+            ]
+        )
         self.assertTrue(summary["checks"]["allows_static_no_unwind_constructor"])
-        self.assertTrue(summary["checks"]["rejects_self_alias_exception_propagating_call"])
-        self.assertTrue(summary["checks"]["rejects_control_flow_invalidated_self_ref_alias"])
-        self.assertTrue(summary["checks"]["for_target_shadowing_invalidates_body_receiver_proofs"])
-        self.assertTrue(summary["checks"]["allows_outer_receiver_after_scoped_for_target"])
-        self.assertTrue(summary["checks"]["match_pattern_bindings_invalidate_receiver_proofs"])
-        self.assertTrue(summary["checks"]["match_pattern_bindings_clear_flow_receiver_proofs"])
+        self.assertTrue(
+            summary["checks"]["rejects_self_alias_exception_propagating_call"]
+        )
+        self.assertTrue(
+            summary["checks"]["rejects_control_flow_invalidated_self_ref_alias"]
+        )
+        self.assertTrue(
+            summary["checks"]["for_target_shadowing_invalidates_body_receiver_proofs"]
+        )
+        self.assertTrue(
+            summary["checks"]["allows_outer_receiver_after_scoped_for_target"]
+        )
+        self.assertTrue(
+            summary["checks"]["match_pattern_bindings_invalidate_receiver_proofs"]
+        )
+        self.assertTrue(
+            summary["checks"]["match_pattern_bindings_clear_flow_receiver_proofs"]
+        )
         self.assertTrue(summary["checks"]["rejects_for_target_shadowed_receiver"])
-        self.assertTrue(summary["checks"]["rejects_match_pattern_binding_shadowed_receiver"])
-        self.assertTrue(summary["checks"]["rejects_nested_helper_match_pattern_binding_shadowed_receiver"])
+        self.assertTrue(
+            summary["checks"]["rejects_match_pattern_binding_shadowed_receiver"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "rejects_nested_helper_match_pattern_binding_shadowed_receiver"
+            ]
+        )
         self.assertTrue(summary["checks"]["rejects_hidden_helper_restricted_boundary"])
-        self.assertTrue(summary["checks"]["rejects_hidden_try_finally_restricted_boundary"])
-        self.assertTrue(summary["checks"]["rejects_hidden_manual_del_restricted_boundary"])
-        self.assertTrue(summary["checks"]["rejects_hidden_staticmethod_restricted_boundary"])
-        self.assertTrue(summary["checks"]["rejects_hidden_nested_staticmethod_restricted_boundary"])
-        self.assertTrue(summary["checks"]["rejects_hidden_nested_self_method_restricted_boundary"])
-        self.assertTrue(summary["checks"]["rejects_hidden_self_field_method_restricted_boundary"])
-        self.assertTrue(summary["checks"]["rejects_cleanup_owning_nested_helper_local_constructor_field_alias"])
+        self.assertTrue(
+            summary["checks"]["rejects_hidden_try_finally_restricted_boundary"]
+        )
+        self.assertTrue(
+            summary["checks"]["rejects_hidden_manual_del_restricted_boundary"]
+        )
+        self.assertTrue(
+            summary["checks"]["rejects_hidden_staticmethod_restricted_boundary"]
+        )
+        self.assertTrue(
+            summary["checks"]["rejects_hidden_nested_staticmethod_restricted_boundary"]
+        )
+        self.assertTrue(
+            summary["checks"]["rejects_hidden_nested_self_method_restricted_boundary"]
+        )
+        self.assertTrue(
+            summary["checks"]["rejects_hidden_self_field_method_restricted_boundary"]
+        )
+        self.assertTrue(
+            summary["checks"][
+                "rejects_cleanup_owning_nested_helper_local_constructor_field_alias"
+            ]
+        )
         self.assertTrue(summary["checks"]["rejects_cleanup_owning_constructor"])
         self.assertTrue(summary["checks"]["clean_no_unwind_helper"])
         self.assertTrue(summary["direct_raise_ir"]["has_invoke_destructor"])
         self.assertTrue(summary["direct_raise_ir"]["has_no_legacy_state"])
         self.assertTrue(summary["direct_raise_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["direct_user_exception_constructor_raise_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["direct_user_exception_constructor_raise_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["direct_user_exception_constructor_raise_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["direct_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["direct_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["direct_exception_propagating_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["user_exception_constructor_helper_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["user_exception_constructor_helper_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["user_exception_constructor_helper_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["staticmethod_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["staticmethod_exception_propagating_call_ir"]["has_staticmethod_call"])
-        self.assertTrue(summary["staticmethod_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["staticmethod_exception_propagating_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["nested_staticmethod_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["nested_staticmethod_exception_propagating_call_ir"]["has_helper_call"])
-        self.assertTrue(summary["nested_staticmethod_exception_propagating_call_ir"]["has_nested_staticmethod_call"])
-        self.assertTrue(summary["nested_staticmethod_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["nested_staticmethod_exception_propagating_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["self_method_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["self_method_exception_propagating_call_ir"]["has_self_method_call"])
-        self.assertTrue(summary["self_method_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["self_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["self_ref_method_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["self_ref_method_exception_propagating_call_ir"]["has_self_ref_method_call"])
-        self.assertTrue(summary["self_ref_method_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["self_ref_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
         self.assertTrue(
-            summary["branch_local_self_ref_alias_exception_propagating_call_ir"]["has_invoke_destructor"]
+            summary["direct_user_exception_constructor_raise_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["direct_user_exception_constructor_raise_ir"]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary["direct_user_exception_constructor_raise_ir"][
+                "has_no_call_exc_flag"
+            ]
+        )
+        self.assertTrue(
+            summary["direct_exception_propagating_call_ir"]["has_invoke_destructor"]
+        )
+        self.assertTrue(
+            summary["direct_exception_propagating_call_ir"]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary["direct_exception_propagating_call_ir"]["has_no_call_exc_flag"]
+        )
+        self.assertTrue(
+            summary["user_exception_constructor_helper_call_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["user_exception_constructor_helper_call_ir"]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary["user_exception_constructor_helper_call_ir"]["has_no_call_exc_flag"]
+        )
+        self.assertTrue(
+            summary["staticmethod_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["staticmethod_exception_propagating_call_ir"][
+                "has_staticmethod_call"
+            ]
+        )
+        self.assertTrue(
+            summary["staticmethod_exception_propagating_call_ir"]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary["staticmethod_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_staticmethod_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_staticmethod_exception_propagating_call_ir"][
+                "has_helper_call"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_staticmethod_exception_propagating_call_ir"][
+                "has_nested_staticmethod_call"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_staticmethod_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_staticmethod_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
+        )
+        self.assertTrue(
+            summary["self_method_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["self_method_exception_propagating_call_ir"]["has_self_method_call"]
+        )
+        self.assertTrue(
+            summary["self_method_exception_propagating_call_ir"]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary["self_method_exception_propagating_call_ir"]["has_no_call_exc_flag"]
+        )
+        self.assertTrue(
+            summary["self_ref_method_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["self_ref_method_exception_propagating_call_ir"][
+                "has_self_ref_method_call"
+            ]
+        )
+        self.assertTrue(
+            summary["self_ref_method_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
+        )
+        self.assertTrue(
+            summary["self_ref_method_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
+        )
+        self.assertTrue(
+            summary["branch_local_self_ref_alias_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
         )
         self.assertTrue(
             summary["branch_local_self_ref_alias_exception_propagating_call_ir"][
@@ -4431,102 +5548,204 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             ]
         )
         self.assertTrue(
-            summary["branch_local_self_ref_alias_exception_propagating_call_ir"]["has_no_legacy_state"]
+            summary["branch_local_self_ref_alias_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
         )
         self.assertTrue(
-            summary["branch_local_self_ref_alias_exception_propagating_call_ir"]["has_no_call_exc_flag"]
+            summary["branch_local_self_ref_alias_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
         )
-        self.assertTrue(summary["nested_self_method_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["nested_self_method_exception_propagating_call_ir"]["has_self_method_call"])
-        self.assertTrue(summary["nested_self_method_exception_propagating_call_ir"]["has_nested_self_method_call"])
-        self.assertTrue(summary["nested_self_method_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["nested_self_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["self_field_method_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["self_field_method_exception_propagating_call_ir"]["has_self_field_method_call"])
-        self.assertTrue(summary["self_field_method_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["self_field_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
         self.assertTrue(
-            summary["nested_self_field_method_exception_propagating_call_ir"]["has_invoke_destructor"]
+            summary["nested_self_method_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
         )
-        self.assertTrue(summary["nested_self_field_method_exception_propagating_call_ir"]["has_self_method_call"])
+        self.assertTrue(
+            summary["nested_self_method_exception_propagating_call_ir"][
+                "has_self_method_call"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_self_method_exception_propagating_call_ir"][
+                "has_nested_self_method_call"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_self_method_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_self_method_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
+        )
+        self.assertTrue(
+            summary["self_field_method_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["self_field_method_exception_propagating_call_ir"][
+                "has_self_field_method_call"
+            ]
+        )
+        self.assertTrue(
+            summary["self_field_method_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
+        )
+        self.assertTrue(
+            summary["self_field_method_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_self_field_method_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["nested_self_field_method_exception_propagating_call_ir"][
+                "has_self_method_call"
+            ]
+        )
         self.assertTrue(
             summary["nested_self_field_method_exception_propagating_call_ir"][
                 "has_nested_self_field_method_call"
             ]
         )
-        self.assertTrue(summary["nested_self_field_method_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["nested_self_field_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["local_constructor_method_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["local_constructor_method_exception_propagating_call_ir"]["has_local_method_call"])
-        self.assertTrue(summary["local_constructor_method_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["local_constructor_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
         self.assertTrue(
-            summary["nested_helper_local_constructor_method_exception_propagating_call_ir"]["has_invoke_destructor"]
+            summary["nested_self_field_method_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_method_exception_propagating_call_ir"]["has_helper_call"]
+            summary["nested_self_field_method_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_method_exception_propagating_call_ir"]["has_local_method_call"]
-        )
-        self.assertTrue(
-            summary["nested_helper_local_constructor_method_exception_propagating_call_ir"]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary["nested_helper_local_constructor_method_exception_propagating_call_ir"]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary["nested_helper_local_constructor_field_method_exception_propagating_call_ir"][
+            summary["local_constructor_method_exception_propagating_call_ir"][
                 "has_invoke_destructor"
             ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_field_method_exception_propagating_call_ir"]["has_helper_call"]
+            summary["local_constructor_method_exception_propagating_call_ir"][
+                "has_local_method_call"
+            ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_field_method_exception_propagating_call_ir"][
+            summary["local_constructor_method_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
+        )
+        self.assertTrue(
+            summary["local_constructor_method_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_method_exception_propagating_call_ir"
+            ]["has_invoke_destructor"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_method_exception_propagating_call_ir"
+            ]["has_helper_call"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_method_exception_propagating_call_ir"
+            ]["has_local_method_call"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_method_exception_propagating_call_ir"
+            ]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_method_exception_propagating_call_ir"
+            ]["has_no_call_exc_flag"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
+            ]["has_invoke_destructor"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
+            ]["has_helper_call"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
+            ]["has_local_field_method_call"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
+            ]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
+            ]["has_no_call_exc_flag"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
+            ]["has_invoke_destructor"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
+            ]["has_helper_call"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
+            ]["has_local_field_alias_method_call"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
+            ]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
+            ]["has_no_call_exc_flag"]
+        )
+        self.assertTrue(
+            summary["local_constructor_field_method_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
+        )
+        self.assertTrue(
+            summary["local_constructor_field_method_exception_propagating_call_ir"][
                 "has_local_field_method_call"
             ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_field_method_exception_propagating_call_ir"][
+            summary["local_constructor_field_method_exception_propagating_call_ir"][
                 "has_no_legacy_state"
             ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_field_method_exception_propagating_call_ir"][
+            summary["local_constructor_field_method_exception_propagating_call_ir"][
                 "has_no_call_exc_flag"
             ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_field_alias_exception_propagating_call_ir"][
+            summary["local_constructor_field_alias_exception_propagating_call_ir"][
                 "has_invoke_destructor"
             ]
-        )
-        self.assertTrue(
-            summary["nested_helper_local_constructor_field_alias_exception_propagating_call_ir"]["has_helper_call"]
-        )
-        self.assertTrue(
-            summary["nested_helper_local_constructor_field_alias_exception_propagating_call_ir"][
-                "has_local_field_alias_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_helper_local_constructor_field_alias_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_helper_local_constructor_field_alias_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(summary["local_constructor_field_method_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["local_constructor_field_method_exception_propagating_call_ir"]["has_local_field_method_call"])
-        self.assertTrue(summary["local_constructor_field_method_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["local_constructor_field_method_exception_propagating_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(
-            summary["local_constructor_field_alias_exception_propagating_call_ir"]["has_invoke_destructor"]
         )
         self.assertTrue(
             summary["local_constructor_field_alias_exception_propagating_call_ir"][
@@ -4534,40 +5753,88 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             ]
         )
         self.assertTrue(
-            summary["local_constructor_field_alias_exception_propagating_call_ir"]["has_no_legacy_state"]
+            summary["local_constructor_field_alias_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
         )
         self.assertTrue(
-            summary["local_constructor_field_alias_exception_propagating_call_ir"]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(summary["local_constructor_alias_exception_propagating_call_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["local_constructor_alias_exception_propagating_call_ir"]["has_local_alias_method_call"])
-        self.assertTrue(summary["local_constructor_alias_exception_propagating_call_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["local_constructor_alias_exception_propagating_call_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(
-            summary["nested_helper_local_constructor_alias_exception_propagating_call_ir"]["has_invoke_destructor"]
+            summary["local_constructor_field_alias_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_alias_exception_propagating_call_ir"]["has_helper_call"]
+            summary["local_constructor_alias_exception_propagating_call_ir"][
+                "has_invoke_destructor"
+            ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_alias_exception_propagating_call_ir"][
+            summary["local_constructor_alias_exception_propagating_call_ir"][
                 "has_local_alias_method_call"
             ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_alias_exception_propagating_call_ir"]["has_no_legacy_state"]
+            summary["local_constructor_alias_exception_propagating_call_ir"][
+                "has_no_legacy_state"
+            ]
         )
         self.assertTrue(
-            summary["nested_helper_local_constructor_alias_exception_propagating_call_ir"]["has_no_call_exc_flag"]
+            summary["local_constructor_alias_exception_propagating_call_ir"][
+                "has_no_call_exc_flag"
+            ]
         )
-        self.assertTrue(summary["static_no_unwind_constructor_ir"]["has_constructor_call"])
-        self.assertTrue(summary["static_no_unwind_constructor_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["static_no_unwind_constructor_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(summary["active_unwind_double_exception_ir"]["has_cleanup_landing"])
-        self.assertTrue(summary["active_unwind_double_exception_ir"]["calls_destructor_without_invoke"])
-        self.assertTrue(summary["active_unwind_double_exception_ir"]["does_not_invoke_destructor_to_local_handler"])
-        self.assertTrue(summary["active_unwind_double_exception_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["active_unwind_double_exception_ir"]["has_no_call_exc_flag"])
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
+            ]["has_invoke_destructor"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
+            ]["has_helper_call"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
+            ]["has_local_alias_method_call"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
+            ]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary[
+                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
+            ]["has_no_call_exc_flag"]
+        )
+        self.assertTrue(
+            summary["static_no_unwind_constructor_ir"]["has_constructor_call"]
+        )
+        self.assertTrue(
+            summary["static_no_unwind_constructor_ir"]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary["static_no_unwind_constructor_ir"]["has_no_call_exc_flag"]
+        )
+        self.assertTrue(
+            summary["active_unwind_double_exception_ir"]["has_cleanup_landing"]
+        )
+        self.assertTrue(
+            summary["active_unwind_double_exception_ir"][
+                "calls_destructor_without_invoke"
+            ]
+        )
+        self.assertTrue(
+            summary["active_unwind_double_exception_ir"][
+                "does_not_invoke_destructor_to_local_handler"
+            ]
+        )
+        self.assertTrue(
+            summary["active_unwind_double_exception_ir"]["has_no_legacy_state"]
+        )
+        self.assertTrue(
+            summary["active_unwind_double_exception_ir"]["has_no_call_exc_flag"]
+        )
         self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_helper_call"])
         self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_legacy_state"])
         self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_call_exc_flag"])
@@ -4587,9 +5854,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 "future_destructor_policy_check",
             ),
             (
-                lambda destructor_summary: destructor_summary["clean_no_unwind_helper_ir"].update(
-                    {"future_destructor_ir_check": False}
-                ),
+                lambda destructor_summary: destructor_summary[
+                    "clean_no_unwind_helper_ir"
+                ].update({"future_destructor_ir_check": False}),
                 "future_destructor_ir_check",
             ),
         ):
@@ -4645,9 +5912,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
                 self.assertFalse(summary["passed"])
                 self.assertFalse(summary["commands"]["destructor_policy"]["passed"])
-                self.assertIn(expected, summary["commands"]["destructor_policy"]["error"])
+                self.assertIn(
+                    expected, summary["commands"]["destructor_policy"]["error"]
+                )
 
-    def test_combine_gate_summary_rejects_destructor_throwing_helper_call_failures(self):
+    def test_combine_gate_summary_rejects_destructor_throwing_helper_call_failures(
+        self,
+    ):
         destructor_summary = clean_destructor_policy_summary()
         destructor_summary["checks"]["allows_direct_exception_propagating_call"] = False
         destructor_summary["passed"] = True
@@ -4699,14 +5970,21 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["destructor_policy"]["passed"])
-        self.assertIn("allows_direct_exception_propagating_call", summary["commands"]["destructor_policy"]["error"])
+        self.assertIn(
+            "allows_direct_exception_propagating_call",
+            summary["commands"]["destructor_policy"]["error"],
+        )
 
     def test_combine_gate_summary_rejects_external_lifecycle_failures(self):
         cases = []
         external_summary = clean_external_lifecycle_summary()
-        external_summary["checks"]["unwind_scope_exit_runs_external_nested_cleanup"] = False
+        external_summary["checks"]["unwind_scope_exit_runs_external_nested_cleanup"] = (
+            False
+        )
         external_summary["passed"] = True
-        cases.append((external_summary, "unwind_scope_exit_runs_external_nested_cleanup"))
+        cases.append(
+            (external_summary, "unwind_scope_exit_runs_external_nested_cleanup")
+        )
 
         external_summary = clean_external_lifecycle_summary()
         external_summary["normal_array_scope_exit_ir"]["scope_frees_inner_list"] = False
@@ -4715,12 +5993,20 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         for external_summary, expected_error in cases:
             with self.subTest(expected_error=expected_error):
-                summary = self._combine_with_external_lifecycle_summary(external_summary)
+                summary = self._combine_with_external_lifecycle_summary(
+                    external_summary
+                )
 
                 self.assertFalse(summary["passed"])
                 self.assertFalse(summary["commands"]["external_lifecycle"]["passed"])
-                self.assertIn(expected_error, summary["commands"]["external_lifecycle"]["error"])
-                self.assertFalse(summary["completion_assessment"]["mainline_evidence"]["external_lifecycle_passed"])
+                self.assertIn(
+                    expected_error, summary["commands"]["external_lifecycle"]["error"]
+                )
+                self.assertFalse(
+                    summary["completion_assessment"]["mainline_evidence"][
+                        "external_lifecycle_passed"
+                    ]
+                )
 
     def test_external_lifecycle_schema_requires_every_fixture_check(self):
         baseline = clean_external_lifecycle_summary()
@@ -4731,14 +6017,18 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             external_summary["passed"] = True
 
             with self.subTest(check=field):
-                summary = self._combine_with_external_lifecycle_summary(external_summary)
+                summary = self._combine_with_external_lifecycle_summary(
+                    external_summary
+                )
 
                 self.assertFalse(summary["passed"])
                 self.assertFalse(summary["commands"]["external_lifecycle"]["passed"])
                 self.assertIn(field, summary["commands"]["external_lifecycle"]["error"])
 
         for summary_field, object_value in baseline.items():
-            if summary_field in {"checks", "errors"} or not isinstance(object_value, dict):
+            if summary_field in {"checks", "errors"} or not isinstance(
+                object_value, dict
+            ):
                 continue
             for field, value in object_value.items():
                 if value is not True:
@@ -4748,11 +6038,17 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 external_summary["passed"] = True
 
                 with self.subTest(summary_field=summary_field, field=field):
-                    summary = self._combine_with_external_lifecycle_summary(external_summary)
+                    summary = self._combine_with_external_lifecycle_summary(
+                        external_summary
+                    )
 
                     self.assertFalse(summary["passed"])
-                    self.assertFalse(summary["commands"]["external_lifecycle"]["passed"])
-                    self.assertIn(field, summary["commands"]["external_lifecycle"]["error"])
+                    self.assertFalse(
+                        summary["commands"]["external_lifecycle"]["passed"]
+                    )
+                    self.assertIn(
+                        field, summary["commands"]["external_lifecycle"]["error"]
+                    )
 
     def test_external_lifecycle_schema_rejects_future_unlisted_false_fields(self):
         external_summary = clean_external_lifecycle_summary()
@@ -4764,7 +6060,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["external_lifecycle"]["passed"])
-        self.assertIn("future_external_lifecycle_check", summary["commands"]["external_lifecycle"]["error"])
+        self.assertIn(
+            "future_external_lifecycle_check",
+            summary["commands"]["external_lifecycle"]["error"],
+        )
 
         external_summary = clean_external_lifecycle_summary()
         external_summary["normal_array_scope_exit_ir"]["future_array_ir_check"] = False
@@ -4774,7 +6073,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
         self.assertFalse(summary["passed"])
         self.assertFalse(summary["commands"]["external_lifecycle"]["passed"])
-        self.assertIn("future_array_ir_check", summary["commands"]["external_lifecycle"]["error"])
+        self.assertIn(
+            "future_array_ir_check", summary["commands"]["external_lifecycle"]["error"]
+        )
 
     def test_run_gate_combines_child_json_outputs(self):
         calls: list[list[str]] = []
@@ -4788,7 +6089,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     encoding="utf-8",
                 )
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -4797,7 +6100,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -4822,9 +6128,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             calls.append(command)
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -4838,7 +6148,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             (root / "cy").write_text("# fake driver\n", encoding="utf-8")
             (root / "tools").mkdir()
             with (
-                mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run),
+                mock.patch(
+                    "tools.compiler_runtime_optimization_gate.subprocess.run",
+                    side_effect=fake_run,
+                ),
                 mock.patch(
                     "tools.compiler_runtime_optimization_gate.external_lifecycle_guard_summary",
                     return_value=clean_external_lifecycle_summary(),
@@ -4859,7 +6172,11 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         external_guard.assert_called_once_with(root=root)
         self.assertTrue(summary["external_lifecycle"]["passed"])
         self.assertTrue(summary["commands"]["external_lifecycle"]["passed"])
-        self.assertTrue(summary["completion_assessment"]["mainline_evidence"]["external_lifecycle_passed"])
+        self.assertTrue(
+            summary["completion_assessment"]["mainline_evidence"][
+                "external_lifecycle_passed"
+            ]
+        )
         evidence_by_track = {
             item["track"]: item
             for item in summary["completion_assessment"]["remaining_track_evidence"]
@@ -4869,20 +6186,28 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             "mainline_sample_guarded",
         )
         self.assertTrue(
-            evidence_by_track["external_lifecycle_cleanup"]["evidence"]["external_lifecycle_gate_present"]
+            evidence_by_track["external_lifecycle_cleanup"]["evidence"][
+                "external_lifecycle_gate_present"
+            ]
         )
         self.assertTrue(
-            evidence_by_track["external_lifecycle_cleanup"]["evidence"]["external_lifecycle_gate_passed"]
+            evidence_by_track["external_lifecycle_cleanup"]["evidence"][
+                "external_lifecycle_gate_passed"
+            ]
         )
         self.assertGreater(
             evidence_by_track["external_lifecycle_cleanup"]["evidence"]["check_count"],
             0,
         )
         self.assertEqual(
-            evidence_by_track["external_lifecycle_cleanup"]["evidence"]["failing_checks"],
+            evidence_by_track["external_lifecycle_cleanup"]["evidence"][
+                "failing_checks"
+            ],
             [],
         )
-        external_matrix = evidence_by_track["external_lifecycle_cleanup"]["evidence"]["completion_matrix"]
+        external_matrix = evidence_by_track["external_lifecycle_cleanup"]["evidence"][
+            "completion_matrix"
+        ]
         self.assertEqual(
             sorted(external_matrix),
             [
@@ -4894,12 +6219,20 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 "unwind_scope_exit",
             ],
         )
-        self.assertTrue(all(category["passed"] for category in external_matrix.values()))
+        self.assertTrue(
+            all(category["passed"] for category in external_matrix.values())
+        )
         self.assertEqual(
-            evidence_by_track["external_lifecycle_cleanup"]["evidence"]["matrix_uncategorized_fields"],
+            evidence_by_track["external_lifecycle_cleanup"]["evidence"][
+                "matrix_uncategorized_fields"
+            ],
             [],
         )
-        self.assertTrue(evidence_by_track["external_lifecycle_cleanup"]["evidence"]["matrix_complete"])
+        self.assertTrue(
+            evidence_by_track["external_lifecycle_cleanup"]["evidence"][
+                "matrix_complete"
+            ]
+        )
         self.assertGreater(
             evidence_by_track["external_lifecycle_cleanup"]["completion_blocker_count"],
             0,
@@ -4909,18 +6242,22 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             evidence_by_track["external_lifecycle_cleanup"]["completion_blockers"][0],
         )
         self.assertTrue(
-            evidence_by_track["external_lifecycle_cleanup"]["completion_blocker_details"][0]["evidence"][
-                "matrix_complete"
-            ]
+            evidence_by_track["external_lifecycle_cleanup"][
+                "completion_blocker_details"
+            ][0]["evidence"]["matrix_complete"]
         )
         self.assertTrue(
-            evidence_by_track["external_lifecycle_cleanup"]["completion_blocker_details"][1]["evidence"][
-                "checks_all_true"
-            ]
+            evidence_by_track["external_lifecycle_cleanup"][
+                "completion_blocker_details"
+            ][1]["evidence"]["checks_all_true"]
         )
-        self.assertTrue(evidence_by_track["external_lifecycle_cleanup"]["full_track_complete"])
+        self.assertTrue(
+            evidence_by_track["external_lifecycle_cleanup"]["full_track_complete"]
+        )
         self.assertTrue(summary["completion_assessment"]["full_goal_complete"])
-        self.assertEqual(summary["completion_assessment"]["unproven_full_goal_requirements"], [])
+        self.assertEqual(
+            summary["completion_assessment"]["unproven_full_goal_requirements"], []
+        )
         self.assertTrue(
             all(
                 item["full_track_complete"]
@@ -4928,7 +6265,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
         )
 
-    def test_external_lifecycle_completion_matrix_reports_uncategorized_true_ir_fields(self):
+    def test_external_lifecycle_completion_matrix_reports_uncategorized_true_ir_fields(
+        self,
+    ):
         external_summary = clean_external_lifecycle_summary()
         external_summary["future_external_lifecycle_ir"] = {"future_check": True}
 
@@ -4940,7 +6279,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             for item in summary["completion_assessment"]["remaining_track_evidence"]
         }
         external_evidence = evidence_by_track["external_lifecycle_cleanup"]
-        self.assertEqual(external_evidence["stage_status"], "missing_or_failing_stage_evidence")
+        self.assertEqual(
+            external_evidence["stage_status"], "missing_or_failing_stage_evidence"
+        )
         self.assertEqual(
             external_evidence["evidence"]["matrix_uncategorized_fields"],
             ["future_external_lifecycle_ir"],
@@ -4957,7 +6298,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -4969,15 +6313,22 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("summary JSON was not written", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "summary JSON was not written",
+            summary["commands"]["exception_abi"]["error"],
+        )
 
     def test_run_gate_fails_when_exception_summary_lacks_passed_field(self):
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps({"cy_sources": {"totals": {}}}), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps({"cy_sources": {"totals": {}}}), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -4986,7 +6337,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -4998,19 +6352,28 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("missing boolean field: passed", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "missing boolean field: passed",
+            summary["commands"]["exception_abi"]["error"],
+        )
 
-    def test_run_gate_fails_when_exception_summary_reports_compiler_source_residuals(self):
+    def test_run_gate_fails_when_exception_summary_reports_compiler_source_residuals(
+        self,
+    ):
         exception_summary = clean_exception_summary()
         exception_summary["compiler_source"]["total"] = 1
-        exception_summary["compiler_source"]["by_category"] = {"central_abi_definition": 1}
+        exception_summary["compiler_source"]["by_category"] = {
+            "central_abi_definition": 1
+        }
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5019,7 +6382,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5031,7 +6397,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("compiler source residuals", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "compiler source residuals", summary["commands"]["exception_abi"]["error"]
+        )
         evidence = summary["completion_assessment"]["mainline_evidence"]
         self.assertFalse(evidence["exception_audit_clean"])
         self.assertFalse(evidence["exception_compiler_source_clean"])
@@ -5042,9 +6410,15 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             "total": 1,
             "by_api": {"hidden_exception_param_vars": 1},
             "removed_imports": list(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_IMPORTS),
-            "removed_function_defs": list(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS),
-            "removed_internal_symbols": list(REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS),
-            "centralized_eligibility_apis": list(REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS),
+            "removed_function_defs": list(
+                REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_FUNCTION_DEFS
+            ),
+            "removed_internal_symbols": list(
+                REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS
+            ),
+            "centralized_eligibility_apis": list(
+                REQUIRED_CENTRALIZED_LEGACY_EXCEPTION_ABI_ELIGIBILITY_APIS
+            ),
             "violations": [
                 {
                     "path": "cyc/mir/expression_calls.py",
@@ -5062,7 +6436,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5071,7 +6447,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5083,9 +6462,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("legacy API usage violations", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "legacy API usage violations", summary["commands"]["exception_abi"]["error"]
+        )
 
-    def test_run_gate_fails_when_exception_summary_omits_removed_legacy_api_inventory(self):
+    def test_run_gate_fails_when_exception_summary_omits_removed_legacy_api_inventory(
+        self,
+    ):
         for field, value, expected in (
             ("removed_imports", [], "removed legacy imports"),
             ("removed_function_defs", [], "removed legacy function defs"),
@@ -5099,9 +6482,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 def fake_run(command, *, cwd, text, capture_output, check):
                     summary_path = Path(command[command.index("--summary-json") + 1])
                     if "audit_exception_abi_residuals.py" in command[1]:
-                        summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+                        summary_path.write_text(
+                            json.dumps(exception_summary), encoding="utf-8"
+                        )
                     else:
-                        summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                        summary_path.write_text(
+                            json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                        )
 
                     class Result:
                         returncode = 0
@@ -5110,7 +6497,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
                     return Result()
 
-                with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+                with mock.patch(
+                    "tools.compiler_runtime_optimization_gate.subprocess.run",
+                    side_effect=fake_run,
+                ):
                     summary = run_gate(
                         root=Path("/repo"),
                         runs=3,
@@ -5124,7 +6514,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 self.assertFalse(summary["passed"])
                 self.assertIn(expected, summary["commands"]["exception_abi"]["error"])
 
-    def test_run_gate_fails_when_exception_summary_omits_legacy_callable_adapter_inventory(self):
+    def test_run_gate_fails_when_exception_summary_omits_legacy_callable_adapter_inventory(
+        self,
+    ):
         exception_summary = clean_exception_summary()
         exception_summary.pop("legacy_callable_adapter_inventory")
 
@@ -5133,7 +6525,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5142,7 +6536,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5154,9 +6551,14 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("legacy_callable_adapter_inventory", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "legacy_callable_adapter_inventory",
+            summary["commands"]["exception_abi"]["error"],
+        )
 
-    def test_run_gate_fails_when_legacy_callable_adapter_inventory_reports_retired_hits(self):
+    def test_run_gate_fails_when_legacy_callable_adapter_inventory_reports_retired_hits(
+        self,
+    ):
         exception_summary = clean_exception_summary()
         exception_summary["legacy_callable_adapter_inventory"]["total"] = 1
         exception_summary["legacy_callable_adapter_inventory"]["by_symbol"] = {
@@ -5168,7 +6570,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5177,7 +6581,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5205,7 +6612,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5214,7 +6623,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5226,29 +6638,41 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("unexpected allowed legacy boundary reasons", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "unexpected allowed legacy boundary reasons",
+            summary["commands"]["exception_abi"]["error"],
+        )
 
-    def test_run_gate_fails_when_user_exception_payload_escape_guard_is_missing_or_failing(self):
+    def test_run_gate_fails_when_user_exception_payload_escape_guard_is_missing_or_failing(
+        self,
+    ):
         for mutate, expected in (
             (
-                lambda exception_summary: exception_summary.pop("user_exception_payload_escape_guard"),
+                lambda exception_summary: exception_summary.pop(
+                    "user_exception_payload_escape_guard"
+                ),
                 "user_exception_payload_escape_guard",
             ),
             (
                 lambda exception_summary: (
-                    exception_summary["user_exception_payload_escape_guard"]["checks"].update(
-                        {"helper_call_arguments": False}
-                    ),
+                    exception_summary["user_exception_payload_escape_guard"][
+                        "checks"
+                    ].update({"helper_call_arguments": False}),
                     exception_summary["user_exception_payload_escape_guard"].update(
-                        {"passed": False, "missing_patterns": {"helper_call_arguments": ["node.kwargs"]}}
+                        {
+                            "passed": False,
+                            "missing_patterns": {
+                                "helper_call_arguments": ["node.kwargs"]
+                            },
+                        }
                     ),
                 ),
                 "incomplete user exception payload escape guard",
             ),
             (
-                lambda exception_summary: exception_summary["user_exception_payload_escape_guard"]["checks"].update(
-                    {"future_payload_escape_check": False}
-                ),
+                lambda exception_summary: exception_summary[
+                    "user_exception_payload_escape_guard"
+                ]["checks"].update({"future_payload_escape_check": False}),
                 "future_payload_escape_check",
             ),
         ):
@@ -5259,9 +6683,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 def fake_run(command, *, cwd, text, capture_output, check):
                     summary_path = Path(command[command.index("--summary-json") + 1])
                     if "audit_exception_abi_residuals.py" in command[1]:
-                        summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+                        summary_path.write_text(
+                            json.dumps(exception_summary), encoding="utf-8"
+                        )
                     else:
-                        summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                        summary_path.write_text(
+                            json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                        )
 
                     class Result:
                         returncode = 0
@@ -5270,7 +6698,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
                     return Result()
 
-                with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+                with mock.patch(
+                    "tools.compiler_runtime_optimization_gate.subprocess.run",
+                    side_effect=fake_run,
+                ):
                     summary = run_gate(
                         root=Path("/repo"),
                         runs=3,
@@ -5286,7 +6717,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
     def test_payload_completion_matrix_reports_uncategorized_true_checks(self):
         exception_summary = clean_exception_summary()
-        exception_summary["user_exception_payload_escape_guard"]["checks"]["future_payload_escape_check"] = True
+        exception_summary["user_exception_payload_escape_guard"]["checks"][
+            "future_payload_escape_check"
+        ] = True
 
         summary = combine_gate_summary(
             [
@@ -5339,7 +6772,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             for item in summary["completion_assessment"]["remaining_track_evidence"]
         }
         payload_evidence = evidence_by_track["exception_payload_ownership"]
-        self.assertEqual(payload_evidence["stage_status"], "missing_or_failing_stage_evidence")
+        self.assertEqual(
+            payload_evidence["stage_status"], "missing_or_failing_stage_evidence"
+        )
         self.assertEqual(
             payload_evidence["evidence"]["matrix_uncategorized_checks"],
             ["future_payload_escape_check"],
@@ -5402,7 +6837,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             for item in summary["completion_assessment"]["remaining_track_evidence"]
         }
         destructor_evidence = evidence_by_track["destructor_unwind_policy"]
-        self.assertEqual(destructor_evidence["stage_status"], "missing_or_failing_stage_evidence")
+        self.assertEqual(
+            destructor_evidence["stage_status"], "missing_or_failing_stage_evidence"
+        )
         self.assertEqual(
             destructor_evidence["evidence"]["matrix_uncategorized_checks"],
             ["future_destructor_policy_check"],
@@ -5410,7 +6847,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertFalse(destructor_evidence["evidence"]["matrix_complete"])
         self.assertFalse(destructor_evidence["full_track_complete"])
 
-    def test_run_gate_fails_when_exception_summary_reports_source_budget_violations(self):
+    def test_run_gate_fails_when_exception_summary_reports_source_budget_violations(
+        self,
+    ):
         exception_summary = clean_exception_summary()
         exception_summary["source_residual_budget_violations"] = [
             {"category": "central_abi_definition", "count": 1, "budget": 0}
@@ -5421,7 +6860,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5430,7 +6871,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5442,11 +6886,20 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("source residual budget violations", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "source residual budget violations",
+            summary["commands"]["exception_abi"]["error"],
+        )
 
-    def test_run_gate_fails_when_clean_exception_totals_have_fallback_reasons_or_markers(self):
+    def test_run_gate_fails_when_clean_exception_totals_have_fallback_reasons_or_markers(
+        self,
+    ):
         for field, value, expected in (
-            ("explicit_fallback_reasons", {"unsupported_body_or_dynamic_abi_boundary": 1}, "explicit fallback reasons"),
+            (
+                "explicit_fallback_reasons",
+                {"unsupported_body_or_dynamic_abi_boundary": 1},
+                "explicit fallback reasons",
+            ),
             ("legacy_marker_counts", {"call_exc_flag": 1}, "legacy marker counts"),
             (
                 "legacy_callable_storage_target_counts",
@@ -5461,9 +6914,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 def fake_run(command, *, cwd, text, capture_output, check):
                     summary_path = Path(command[command.index("--summary-json") + 1])
                     if "audit_exception_abi_residuals.py" in command[1]:
-                        summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
+                        summary_path.write_text(
+                            json.dumps(exception_summary), encoding="utf-8"
+                        )
                     else:
-                        summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                        summary_path.write_text(
+                            json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                        )
 
                     class Result:
                         returncode = 0
@@ -5472,7 +6929,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
                     return Result()
 
-                with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+                with mock.patch(
+                    "tools.compiler_runtime_optimization_gate.subprocess.run",
+                    side_effect=fake_run,
+                ):
                     summary = run_gate(
                         root=Path("/repo"),
                         runs=3,
@@ -5486,7 +6946,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                 self.assertFalse(summary["passed"])
                 self.assertIn(expected, summary["commands"]["exception_abi"]["error"])
 
-    def test_run_gate_fails_when_clean_exception_totals_have_legacy_callable_targets(self):
+    def test_run_gate_fails_when_clean_exception_totals_have_legacy_callable_targets(
+        self,
+    ):
         exception_summary = clean_exception_summary()
         exception_summary["cy_sources"]["totals"]["legacy_callable_storage_targets"] = 1
 
@@ -5495,7 +6957,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5504,7 +6968,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5516,7 +6983,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("legacy_callable_storage_targets=1", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "legacy_callable_storage_targets=1",
+            summary["commands"]["exception_abi"]["error"],
+        )
 
     def test_run_gate_fails_when_exception_totals_have_disabled_legacy_shims(self):
         exception_summary = clean_exception_summary()
@@ -5527,7 +6997,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5536,7 +7008,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5548,13 +7023,18 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("legacy_shim_disabled_functions=1", summary["commands"]["exception_abi"]["error"])
+        self.assertIn(
+            "legacy_shim_disabled_functions=1",
+            summary["commands"]["exception_abi"]["error"],
+        )
 
     def test_run_gate_fails_when_fibonacci_summary_lacks_ratio_passed_field(self):
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
                 summary_path.write_text(
                     json.dumps(
@@ -5573,7 +7053,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5585,23 +7068,50 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("missing boolean field: ratio.passed", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "missing boolean field: ratio.passed",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
     def test_combine_gate_summary_rejects_invalid_fibonacci_timing_evidence(self):
         cases = [
-            ("empty_cpp_samples", lambda summary: summary["cpp"].update({"samples": []}), "non-empty timing samples"),
-            ("wrong_cy_best", lambda summary: summary["cy"].update({"best_seconds": 0.5}), "best_seconds does not match"),
-            ("wrong_cpp_median", lambda summary: summary["cpp"].update({"median_seconds": 1.0}), "median_seconds does not match"),
+            (
+                "empty_cpp_samples",
+                lambda summary: summary["cpp"].update({"samples": []}),
+                "non-empty timing samples",
+            ),
+            (
+                "wrong_cy_best",
+                lambda summary: summary["cy"].update({"best_seconds": 0.5}),
+                "best_seconds does not match",
+            ),
+            (
+                "wrong_cpp_median",
+                lambda summary: summary["cpp"].update({"median_seconds": 1.0}),
+                "median_seconds does not match",
+            ),
             (
                 "mismatched_sample_counts",
-                lambda summary: summary["cy"].update({"samples": [0.97, 1.03], "median_seconds": 1.0}),
+                lambda summary: summary["cy"].update(
+                    {"samples": [0.97, 1.03], "median_seconds": 1.0}
+                ),
                 "sample counts must match",
             ),
-            ("wrong_ratio", lambda summary: summary["ratio"].update({"cy_best_over_cpp_best": 0.5}), "ratio does not match"),
-            ("passed_with_violation", lambda summary: summary["ratio"].update({"violation": "too slow"}), "passed ratio with a violation"),
+            (
+                "wrong_ratio",
+                lambda summary: summary["ratio"].update({"cy_best_over_cpp_best": 0.5}),
+                "ratio does not match",
+            ),
+            (
+                "passed_with_violation",
+                lambda summary: summary["ratio"].update({"violation": "too slow"}),
+                "passed ratio with a violation",
+            ),
             (
                 "failed_without_violation",
-                lambda summary: summary["ratio"].update({"passed": False, "violation": None}),
+                lambda summary: summary["ratio"].update(
+                    {"passed": False, "violation": None}
+                ),
                 "failed ratio without a violation",
             ),
         ]
@@ -5649,9 +7159,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(missing_ir_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(missing_ir_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5660,7 +7174,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5672,7 +7189,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("missing object field: guards.ir", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "missing object field: guards.ir", summary["commands"]["fibonacci"]["error"]
+        )
 
     def test_run_gate_fails_when_fibonacci_ir_guard_is_skipped(self):
         skipped_summary = clean_fibonacci_summary()
@@ -5686,7 +7205,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
                 summary_path.write_text(json.dumps(skipped_summary), encoding="utf-8")
 
@@ -5697,7 +7218,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5713,7 +7237,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
     def test_combine_gate_summary_rejects_fibonacci_hot_path_detail_failures(self):
         fibonacci_summary = clean_fibonacci_summary()
-        fibonacci_summary["guards"]["ir"]["checks"]["hot_path_checks"]["has_no_invoke"] = False
+        fibonacci_summary["guards"]["ir"]["checks"]["hot_path_checks"][
+            "has_no_invoke"
+        ] = False
         fibonacci_summary["guards"]["ir"]["checks"]["hot_path_checks"]["violations"] = [
             "fibonacci hot path still contains invoke"
         ]
@@ -5859,9 +7385,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(missing_o0_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(missing_o0_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5870,7 +7400,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5882,16 +7415,23 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("missing object field: guards.ir_o0", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "missing object field: guards.ir_o0",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
     def test_run_gate_fails_when_o0_inline_body_symbol_count_is_empty(self):
         empty_o0_summary = clean_fibonacci_summary()
-        empty_o0_summary["guards"]["ir_o0"]["checks"]["used_inline_primitive_symbol_count"] = 0
+        empty_o0_summary["guards"]["ir_o0"]["checks"][
+            "used_inline_primitive_symbol_count"
+        ] = 0
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
                 summary_path.write_text(json.dumps(empty_o0_summary), encoding="utf-8")
 
@@ -5902,7 +7442,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5914,18 +7457,26 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("positive used symbol count", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "positive used symbol count", summary["commands"]["fibonacci"]["error"]
+        )
 
     def test_run_gate_fails_when_o0_inline_body_required_attrs_missing(self):
         missing_attrs_summary = clean_fibonacci_summary()
-        missing_attrs_summary["guards"]["ir_o0"]["checks"]["used_inline_primitive_required_attrs"] = False
+        missing_attrs_summary["guards"]["ir_o0"]["checks"][
+            "used_inline_primitive_required_attrs"
+        ] = False
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(missing_attrs_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(missing_attrs_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5934,7 +7485,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5950,12 +7504,16 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
     def test_run_gate_fails_when_o0_inline_body_uses_invoke(self):
         invoke_summary = clean_fibonacci_summary()
-        invoke_summary["guards"]["ir_o0"]["checks"]["used_inline_primitive_no_invoke"] = False
+        invoke_summary["guards"]["ir_o0"]["checks"][
+            "used_inline_primitive_no_invoke"
+        ] = False
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
                 summary_path.write_text(json.dumps(invoke_summary), encoding="utf-8")
 
@@ -5966,7 +7524,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -5982,14 +7543,20 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
     def test_run_gate_fails_when_o0_inline_body_registry_symbol_count_is_empty(self):
         empty_registry_summary = clean_fibonacci_summary()
-        empty_registry_summary["guards"]["ir_o0"]["checks"]["inline_primitive_symbol_count"] = 0
+        empty_registry_summary["guards"]["ir_o0"]["checks"][
+            "inline_primitive_symbol_count"
+        ] = 0
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(empty_registry_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(empty_registry_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -5998,7 +7565,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6010,18 +7580,26 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("positive registry symbol count", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "positive registry symbol count", summary["commands"]["fibonacci"]["error"]
+        )
 
     def test_run_gate_fails_when_o0_inline_body_symbol_count_mismatches_names(self):
         mismatched_o0_summary = clean_fibonacci_summary()
-        mismatched_o0_summary["guards"]["ir_o0"]["checks"]["used_inline_primitive_symbol_count"] = 5
+        mismatched_o0_summary["guards"]["ir_o0"]["checks"][
+            "used_inline_primitive_symbol_count"
+        ] = 5
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(mismatched_o0_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(mismatched_o0_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6030,7 +7608,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6042,18 +7623,26 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("count does not match names", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "count does not match names", summary["commands"]["fibonacci"]["error"]
+        )
 
     def test_run_gate_fails_when_o0_inline_body_used_count_exceeds_registry_count(self):
         impossible_o0_summary = clean_fibonacci_summary()
-        impossible_o0_summary["guards"]["ir_o0"]["checks"]["inline_primitive_symbol_count"] = 3
+        impossible_o0_summary["guards"]["ir_o0"]["checks"][
+            "inline_primitive_symbol_count"
+        ] = 3
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(impossible_o0_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(impossible_o0_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6062,7 +7651,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6074,11 +7666,18 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("used symbol count exceeds registry symbol count", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "used symbol count exceeds registry symbol count",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
-    def test_run_gate_fails_when_o0_inline_body_symbol_names_are_not_sorted_unique(self):
+    def test_run_gate_fails_when_o0_inline_body_symbol_names_are_not_sorted_unique(
+        self,
+    ):
         unordered_o0_summary = clean_fibonacci_summary()
-        unordered_o0_summary["guards"]["ir_o0"]["checks"]["used_inline_primitive_symbols"] = [
+        unordered_o0_summary["guards"]["ir_o0"]["checks"][
+            "used_inline_primitive_symbols"
+        ] = [
             "_sub_int64_int64",
             "_sub_int64_int64",
             "_add_int64_int64",
@@ -6088,9 +7687,13 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(unordered_o0_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(unordered_o0_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6099,7 +7702,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6116,15 +7722,21 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
     def test_run_gate_fails_when_required_extra_ir_guard_is_missing(self):
         missing_extra_summary = clean_fibonacci_summary()
         missing_extra_summary["guards"]["ir_extra"] = [
-            guard for guard in missing_extra_summary["guards"]["ir_extra"] if guard["opt"] != "-O2"
+            guard
+            for guard in missing_extra_summary["guards"]["ir_extra"]
+            if guard["opt"] != "-O2"
         ]
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(missing_extra_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(missing_extra_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6133,7 +7745,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6145,23 +7760,32 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("missing required extra optimization levels: -O2", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "missing required extra optimization levels: -O2",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
     def test_run_gate_fails_when_extra_ir_guard_opt_is_duplicated(self):
         duplicated_extra_summary = clean_fibonacci_summary()
         duplicated_extra_summary["guards"]["ir_extra"].append(
             {
                 **duplicated_extra_summary["guards"]["ir_extra"][0],
-                "checks": dict(duplicated_extra_summary["guards"]["ir_extra"][0]["checks"]),
+                "checks": dict(
+                    duplicated_extra_summary["guards"]["ir_extra"][0]["checks"]
+                ),
             }
         )
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(duplicated_extra_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(duplicated_extra_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6170,7 +7794,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6182,7 +7809,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("extra guard optimization levels must be unique", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "extra guard optimization levels must be unique",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
     def test_run_gate_fails_when_extra_ir_guard_reports_unexpected_opt(self):
         unexpected_extra_summary = clean_fibonacci_summary()
@@ -6190,16 +7820,22 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             {
                 **unexpected_extra_summary["guards"]["ir_extra"][0],
                 "opt": "-Oz",
-                "checks": dict(unexpected_extra_summary["guards"]["ir_extra"][0]["checks"]),
+                "checks": dict(
+                    unexpected_extra_summary["guards"]["ir_extra"][0]["checks"]
+                ),
             }
         )
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(unexpected_extra_summary), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(unexpected_extra_summary), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6208,7 +7844,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6220,18 +7859,27 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("unexpected extra optimization levels: -Oz", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "unexpected extra optimization levels: -Oz",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
     def test_run_gate_fails_when_inline_primitive_module_check_is_missing(self):
         summary_without_module_check = clean_fibonacci_summary()
-        del summary_without_module_check["guards"]["ir"]["checks"]["inline_primitive_module"]
+        del summary_without_module_check["guards"]["ir"]["checks"][
+            "inline_primitive_module"
+        ]
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(summary_without_module_check), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(summary_without_module_check), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6240,7 +7888,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6252,18 +7903,27 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("inline primitive module residual check", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "inline primitive module residual check",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
     def test_run_gate_fails_when_inline_primitive_symbol_count_is_empty(self):
         summary_without_symbols = clean_fibonacci_summary()
-        summary_without_symbols["guards"]["ir"]["checks"]["inline_primitive_symbol_count"] = 0
+        summary_without_symbols["guards"]["ir"]["checks"][
+            "inline_primitive_symbol_count"
+        ] = 0
 
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
-                summary_path.write_text(json.dumps(summary_without_symbols), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(summary_without_symbols), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6272,7 +7932,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6284,7 +7947,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("positive symbol count", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "positive symbol count", summary["commands"]["fibonacci"]["error"]
+        )
 
     def test_run_gate_fails_when_native_guard_is_manually_skipped(self):
         skipped_summary = clean_fibonacci_summary()
@@ -6299,7 +7964,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         def fake_run(command, *, cwd, text, capture_output, check):
             summary_path = Path(command[command.index("--summary-json") + 1])
             if "audit_exception_abi_residuals.py" in command[1]:
-                summary_path.write_text(json.dumps(clean_exception_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_exception_summary()), encoding="utf-8"
+                )
             else:
                 summary_path.write_text(json.dumps(skipped_summary), encoding="utf-8")
 
@@ -6310,7 +7977,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,
@@ -6322,7 +7992,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             )
 
         self.assertFalse(summary["passed"])
-        self.assertIn("native guard may only be skipped", summary["commands"]["fibonacci"]["error"])
+        self.assertIn(
+            "native guard may only be skipped",
+            summary["commands"]["fibonacci"]["error"],
+        )
 
     def test_run_gate_fails_when_exception_summary_lacks_clean_totals(self):
         exception_summary = clean_exception_summary()
@@ -6334,7 +8007,9 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             if "audit_exception_abi_residuals.py" in command[1]:
                 summary_path.write_text(json.dumps(exception_summary), encoding="utf-8")
             else:
-                summary_path.write_text(json.dumps(clean_fibonacci_summary()), encoding="utf-8")
+                summary_path.write_text(
+                    json.dumps(clean_fibonacci_summary()), encoding="utf-8"
+                )
 
             class Result:
                 returncode = 0
@@ -6343,7 +8018,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
 
             return Result()
 
-        with mock.patch("tools.compiler_runtime_optimization_gate.subprocess.run", side_effect=fake_run):
+        with mock.patch(
+            "tools.compiler_runtime_optimization_gate.subprocess.run",
+            side_effect=fake_run,
+        ):
             summary = run_gate(
                 root=Path("/repo"),
                 runs=3,

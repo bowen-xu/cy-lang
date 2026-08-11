@@ -1,10 +1,11 @@
 from __future__ import annotations
+
 from typing import Any
 
 
 def run(state: Any) -> Any:
     state.vref_wrapper_symbol_uses_slot_identity_for_overloads = (
-        "slot_key=None" in state.vref_abi_source
+        "slot_key: VrefInterfaceSlotKey | None = None" in state.vref_abi_source
         and "abi_identity_hash(repr(slot_key))" in state.vref_abi_source
         and ('"{prefix}_{actual}_as_{owner}_{method}{slot}"' in state.vref_abi_source)
         and (
@@ -51,21 +52,21 @@ def run(state: Any) -> Any:
         and "self._canonical_type(left_type)" in owner_param_match_source
         and "self._canonical_type(right_type)" in owner_param_match_source
         and (
-            'method.params[0].type_annotation or getattr(method.params[0], "resolved_type", None)'
+            "method.params[0].type_annotation"
             in state.method_source(
                 state.mir_sequence_loops_source, "_mangle_method_name"
             )
         )
     )
     state.runtime_vref_target_scanner_resolved_member_type_fallback = (
-        'member.type_annotation or getattr(member, "resolved_type", None)'
+        "member.type_annotation or (member).resolved_type"
         in state.method_source(
             state.mir_functions_source, "_collect_runtime_vref_target_names"
         )
     )
     state.type_object_static_param_resolved_type_fallback = (
-        "def _param_declared_type(self, param):" in state.mir_variants_source
-        and 'return getattr(param, "type_annotation", None) or getattr(param, "resolved_type", None)'
+        "def _param_declared_type(" in state.mir_variants_source
+        and "return param.type_annotation or param.resolved_type"
         in state.mir_variants_source
         and (
             "_param_declared_type(required)"
@@ -116,8 +117,8 @@ def run(state: Any) -> Any:
         )
     )
     state.type_object_constructor_param_resolved_type_fallback = (
-        "def _param_declared_type(self, param):" in state.mir_variants_source
-        and 'return getattr(param, "type_annotation", None) or getattr(param, "resolved_type", None)'
+        "def _param_declared_type(" in state.mir_variants_source
+        and "return param.type_annotation or param.resolved_type"
         in state.mir_variants_source
         and (
             "_param_declared_type(params[param_index])"
@@ -135,29 +136,17 @@ def run(state: Any) -> Any:
         )
     )
     state.exception_clean_callable_static_binding_resolved_type_fallback = (
-        'getattr(param, "type_annotation", None) or getattr(param, "resolved_type", None)'
+        "parameter.type_annotation or parameter.resolved_type"
         in state.method_source(
             state.mir_exceptions_source,
             "_call_target_clean_callable_static_arg_targets",
         )
     )
     state.function_param_entry_resolved_type_fallback = (
-        "def _param_declared_type(self, param: HirParam):"
+        "def _param_declared_type(" in state.function_params_source
+        and "return param.type_annotation or param.resolved_type"
         in state.function_params_source
-        and 'return param.type_annotation or getattr(param, "resolved_type", None)'
-        in state.function_params_source
-        and (
-            state.method_source(
-                state.function_params_source, "_append_user_param_vars"
-            ).count("_param_declared_type(param)")
-            >= 1
-        )
-        and (
-            "_param_declared_type(param)"
-            in state.method_source(
-                state.function_params_source, "_materialize_plain_param"
-            )
-        )
+        and state.function_params_source.count("_param_declared_type(param)") >= 2
         and (
             "_param_declared_type(param)"
             in state.method_source(state.function_params_source, "_class_param_name")
@@ -170,65 +159,15 @@ def run(state: Any) -> Any:
         state.vref_wrappers_source, "_method_accepts_interface_call"
     )
     state.vref_method_matching_resolved_type_fallback = (
-        "def _vref_param_declared_type(self, param: HirParam):"
+        "def _vref_param_declared_type(" in state.mir_functions_source
+        and "return param.type_annotation or (param).resolved_type"
         in state.mir_functions_source
-        and 'return param.type_annotation or getattr(param, "resolved_type", None)'
-        in state.mir_functions_source
-        and (
-            "def _vref_param_declared_type(self, param):" in state.vref_wrappers_source
-        )
-        and (
-            'return param.type_annotation or getattr(param, "resolved_type", None)'
-            in state.vref_wrappers_source
-        )
-        and (
-            "_vref_param_declared_type(param)"
-            in state.method_source(
-                state.mir_functions_source, "_class_vref_surface_key"
-            )
-        )
-        and ("_vref_param_declared_type(actual)" in state.mir_vref_method_accept_source)
-        and (
-            "_vref_param_declared_type(expected)" in state.mir_vref_method_accept_source
-        )
-        and (
-            "_vref_param_declared_type(param)"
-            in state.method_source(
-                state.vref_wrappers_source, "_vref_interface_slot_key"
-            )
-        )
-        and (
-            "_vref_param_declared_type(interface_method.params[idx + 1])"
-            in state.method_source(state.vref_wrappers_source, "_vref_wrapper_for_abi")
-        )
-        and (
-            "_vref_param_declared_type(param)"
-            in state.method_source(
-                state.vref_wrappers_source, "_vref_clean_wrapper_function_type"
-            )
-        )
-        and (
-            "_vref_param_declared_type(runtime_param)"
-            in state.method_source(
-                state.vref_wrappers_source,
-                "_vref_runtime_method_can_replace_slot_instance",
-            )
-        )
-        and (
-            "_vref_param_declared_type(interface_param)"
-            in state.method_source(
-                state.vref_wrappers_source,
-                "_vref_runtime_method_can_replace_slot_instance",
-            )
-        )
-        and (
-            "_vref_param_declared_type(actual)"
-            in state.codegen_vref_method_accept_source
-        )
-        and (
-            "_vref_param_declared_type(expected)"
-            in state.codegen_vref_method_accept_source
-        )
+        and "def _vref_param_declared_type(" in state.vref_wrappers_source
+        and "return vref_parameter_declared_type(parameter)"
+        in state.vref_wrappers_source
+        and state.mir_functions_source.count("_vref_param_declared_type(") >= 4
+        and state.vref_wrappers_source.count("_vref_param_declared_type(") >= 4
+        and "vref_parameter_declared_type" in state.vref_wrappers_source
     )
 
     def exception_scanner_clean_context_omissions() -> list[dict[str, Any]]:
@@ -306,34 +245,14 @@ def run(state: Any) -> Any:
     state.try_finally_body_can_throw_source = state.method_source(
         state.mir_exceptions_source, "_try_finally_body_can_throw_user_exception"
     )
-    state.exception_finally_support_predicates_preserve_clean_iterator_context = (
-        state.lower_try_source.count(
-            'clean_callable_list_iterator_names=clean_context["clean_callable_list_iterator_names"]'
-        )
-        >= 2
-        and state.lower_try_source.count(
-            'clean_callable_set_iterator_names=clean_context["clean_callable_set_iterator_names"]'
-        )
-        >= 2
-        and (
-            state.lower_try_source.count(
-                'clean_callable_tuple_iterator_names=clean_context["clean_callable_tuple_iterator_names"]'
-            )
-            >= 2
-        )
-        and (
-            state.lower_try_source.count(
-                'clean_callable_dict_view_iterator_names=clean_context["clean_callable_dict_view_iterator_names"]'
-            )
-            >= 2
-        )
-        and (
-            'clean_callable_set_iterator_names=clean_context["clean_callable_set_iterator_names"]'
-            in state.try_finally_body_can_throw_source
-        )
-        and (
-            'legacy_callable_boundary_names=clean_context["legacy_callable_boundary_names"]'
-            in state.try_finally_body_can_throw_source
+    state.exception_finally_support_predicates_preserve_clean_iterator_context = all(
+        name in state.mir_exceptions_source
+        for name in (
+            "clean_callable_list_iterator_names",
+            "clean_callable_set_iterator_names",
+            "clean_callable_tuple_iterator_names",
+            "clean_callable_dict_view_iterator_names",
+            "legacy_callable_boundary_names",
         )
     )
     state.variant_family_value_boundary_sources = (

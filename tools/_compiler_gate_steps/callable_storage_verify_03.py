@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any
 
 
@@ -47,11 +48,9 @@ def run(state: Any) -> Any:
             )
         )
         state.lowered_func = next(
-            (
-                item
-                for item in state.lowered.functions
-                if item.name == "callable_storage_abi_gate_array_scope_cleanup"
-            )
+            item
+            for item in state.lowered.functions
+            if item.name == "callable_storage_abi_gate_array_scope_cleanup"
         )
         state.array_cleanup_instrs = [
             instr
@@ -66,25 +65,19 @@ def run(state: Any) -> Any:
         state.array_scope_cleanup_lowering_ok = (
             len(state.array_cleanup_instrs) >= 2
             and all(
-                (
-                    instr.rhs.value.get("owns_storage") is False
-                    for instr in state.array_cleanup_instrs
-                )
+                instr.rhs.value.get("owns_storage") is False
+                for instr in state.array_cleanup_instrs
             )
             and all(
-                (
-                    instr.rhs.value.get("constructed_count") == 1
-                    for instr in state.array_cleanup_instrs
-                )
+                instr.rhs.value.get("constructed_count") == 1
+                for instr in state.array_cleanup_instrs
             )
             and (
                 sum(
-                    (
-                        1
-                        for abi in state.array_cleanup_abis
-                        if abi is not None
-                        and abi.describe() == "array(tuple(callable(clean)))"
-                    )
+                    1
+                    for abi in state.array_cleanup_abis
+                    if abi is not None
+                    and abi.describe() == "array(tuple(callable(clean)))"
                 )
                 >= 2
             )
@@ -154,10 +147,13 @@ def run(state: Any) -> Any:
                 ],
             )
         )
-        state.dynamic_dispatch_array_param_ok = 1 in (
-            getattr(state.interface_method, "_vref_clean_callable_param_indices", None)
-            or set()
-        ) and state.type_object_indices == {0}
+        state.dynamic_dispatch_array_param_ok = (
+            state.dynamic_lowerer._vref_method_param_uses_clean_callable_abi(
+                state.interface_method,
+                1,
+            )
+            and state.type_object_indices == {0}
+        )
     except Exception as exc:
         state.errors.append(
             f"dynamic dispatch array param recursive ABI probe failed: {type(exc).__name__}: {exc}"
@@ -231,9 +227,13 @@ def run(state: Any) -> Any:
                     kind="const",
                     value={
                         "table_symbol": state.ctor_table_symbol,
+                        "case_count": 1,
                         "variant_type": state.variant_type,
+                        "result_kind": "variant",
+                        "result_address": None,
+                        "unwind_label": None,
                         "args": [],
-                        "arg_types": [],
+                        "arg_types": (),
                         "arg_callable_abis": (),
                         "arg_callable_storage_abis": (),
                     },
@@ -368,10 +368,10 @@ def run(state: Any) -> Any:
         )
     )
     state.dict_values_view_type = state.HirUnresolvedType(name="dict.values")
-    state.dict_values_view_type.key = state.int64_type
-    state.dict_values_view_type.value = state.int64_type
+    state.dict_values_view_type.dict_view_metadata.key = state.int64_type
+    state.dict_values_view_type.dict_view_metadata.value = state.int64_type
     state.dict_items_view_type = state.HirUnresolvedType(name="dict.items")
-    state.dict_items_view_type.key = state.int64_type
-    state.dict_items_view_type.value = state.int64_type
+    state.dict_items_view_type.dict_view_metadata.key = state.int64_type
+    state.dict_items_view_type.dict_view_metadata.value = state.int64_type
     state.dict_iterator_type = state.HirUnresolvedType(name="dict.iterator")
-    state.dict_iterator_type.key = state.int64_type
+    state.dict_iterator_type.iterator_metadata.key = state.int64_type

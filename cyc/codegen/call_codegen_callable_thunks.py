@@ -18,6 +18,7 @@ from cyc.codegen.call_codegen_contracts import (
     MirVar,
     abi_identity_hash,
     clean_callable_storage_abi_for_type,
+    is_variant_family_type,
     mir_var_hir_type,
     normalize_variant_family_type,
     required_destination,
@@ -355,7 +356,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         self,
         hir_type: HirType | None,
     ) -> HirVariantType | None:
-        if not isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if not is_variant_family_type(hir_type):
             return None
         return normalize_variant_family_type(hir_type, lambda typ: typ)
 
@@ -371,7 +372,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         return None
 
     def _callable_thunk_return_type_key(self, hir_type: HirType) -> str:
-        if isinstance(hir_type, (HirVariantType, HirUnionType)):
+        if is_variant_family_type(hir_type):
             hir_type = normalize_variant_family_type(hir_type, lambda typ: typ)
         return semantic_type_key(hir_type).stable_text()
 

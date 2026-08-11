@@ -60,7 +60,9 @@ def _tuple_callable_abis(
 ) -> tuple[str | None, ...] | None:
     if abi is None or abi.kind != "tuple":
         return None
-    projected = tuple(_direct_callable_abi(child) for child in abi.children)
+    projected = tuple(
+        _direct_callable_abi(child) for child in abi.children_for("tuple")
+    )
     return projected if any(value is not None for value in projected) else None
 
 
@@ -70,7 +72,7 @@ def _project_ref_return_callable_storage(
     inner = ref_abi.child("ref")
     if inner is None:
         return _RefReturnCallableProjection()
-    tuple_children = inner.children if inner.kind == "tuple" else ()
+    tuple_children = inner.children_for("tuple")
     tuple_list_elements = tuple(
         _direct_callable_abi(child.child("list")) if child is not None else None
         for child in tuple_children

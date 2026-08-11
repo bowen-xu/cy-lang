@@ -1,5 +1,26 @@
 from __future__ import annotations
+
 from typing import Any
+
+from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
+
+
+def _field_storage_metadata(
+    field_name: str, storage_abi: Any
+) -> ClassCallableFieldStorageMetadata:
+    """构造 class field fixture 使用的公开 callable ABI metadata。"""
+
+    return ClassCallableFieldStorageMetadata(
+        clean_field_names=frozenset(),
+        field_storage_abis={field_name: storage_abi},
+        tuple_field_abis={},
+        list_field_abis={},
+        nested_list_field_abis={},
+        list_tuple_field_abis={},
+        dict_field_abis={},
+        dict_list_field_abis={},
+        dict_tuple_field_abis={},
+    )
 
 
 def run(state: Any) -> Any:
@@ -108,11 +129,14 @@ def run(state: Any) -> Any:
         state.cls = state.HirClass(
             name="CallableStorageAbiGateBox", members=[state.field_decl]
         )
-        state.cls._direct_field_types = {"payload": state.variant_type}
-        state.cls._field_types = {"payload": state.variant_type}
-        state.cls._clean_callable_field_storage_abis = {
-            "payload": state.abis["variant"]
-        }
+        state.cls.direct_field_types = {"payload": state.variant_type}
+        state.cls.field_types = {"payload": state.variant_type}
+        state.layout_codegen._callable_abi_metadata.class_callable_field_storage[
+            state.cls.name
+        ] = _field_storage_metadata(
+            "payload",
+            state.abis["variant"],
+        )
         state.layout_codegen._hir_class_map = {
             **getattr(state.layout_codegen, "_hir_class_map", {}),
             state.cls.name: state.cls,
@@ -130,11 +154,14 @@ def run(state: Any) -> Any:
         state.cls = state.HirClass(
             name="CallableStorageAbiGateArrayBox", members=[state.field_decl]
         )
-        state.cls._direct_field_types = {"array_payload": state.array_tuple_type}
-        state.cls._field_types = {"array_payload": state.array_tuple_type}
-        state.cls._clean_callable_field_storage_abis = {
-            "array_payload": state.abis["array_tuple"]
-        }
+        state.cls.direct_field_types = {"array_payload": state.array_tuple_type}
+        state.cls.field_types = {"array_payload": state.array_tuple_type}
+        state.layout_codegen._callable_abi_metadata.class_callable_field_storage[
+            state.cls.name
+        ] = _field_storage_metadata(
+            "array_payload",
+            state.abis["array_tuple"],
+        )
         state.layout_codegen._hir_class_map = {
             **getattr(state.layout_codegen, "_hir_class_map", {}),
             state.cls.name: state.cls,
@@ -152,11 +179,14 @@ def run(state: Any) -> Any:
         state.base_cls = state.HirClass(
             name="CallableStorageAbiGateBase", members=[state.base_field]
         )
-        state.base_cls._direct_field_types = {"payload": state.variant_type}
-        state.base_cls._field_types = {"payload": state.variant_type}
-        state.base_cls._clean_callable_field_storage_abis = {
-            "payload": state.abis["variant"]
-        }
+        state.base_cls.direct_field_types = {"payload": state.variant_type}
+        state.base_cls.field_types = {"payload": state.variant_type}
+        state.layout_codegen._callable_abi_metadata.class_callable_field_storage[
+            state.base_cls.name
+        ] = _field_storage_metadata(
+            "payload",
+            state.abis["variant"],
+        )
         state.child_field = state.HirVarDecl(
             name="value", type_annotation=state.int64_type
         )
@@ -165,12 +195,11 @@ def run(state: Any) -> Any:
             name="CallableStorageAbiGateChild", members=[state.child_field]
         )
         state.child_cls.base_types = [state.HirUnresolvedType(name=state.base_cls.name)]
-        state.child_cls._direct_field_types = {"value": state.int64_type}
-        state.child_cls._field_types = {
+        state.child_cls.direct_field_types = {"value": state.int64_type}
+        state.child_cls.field_types = {
             "payload": state.variant_type,
             "value": state.int64_type,
         }
-        state.child_cls._clean_callable_field_storage_abis = {}
         state.layout_codegen._hir_class_map = {
             **getattr(state.layout_codegen, "_hir_class_map", {}),
             state.base_cls.name: state.base_cls,
@@ -196,10 +225,14 @@ def run(state: Any) -> Any:
         )
         state.func.captured_vars = [state.captured]
         state.func.captured_by_ref = []
-        state.layout_codegen._record_closure_capture_abi_metadata(
-            state.func, [state.source]
+        state.capture_metadata = state.layout_codegen._closure_capture_metadata(
+            state.func,
+            [state.source],
         )
-        state.layout_codegen._closure_capture_types(state.func)
+        state.layout_codegen._closure_capture_types(
+            state.func,
+            state.capture_metadata,
+        )
     state.closure_variant_abis = state.seen_layout_variant_abis[
         state.closure_variant_seen_offset :
     ]
@@ -231,13 +264,23 @@ def run(state: Any) -> Any:
         )
         state.func.captured_vars = [state.captured]
         state.func.captured_by_ref = []
-        state.layout_codegen._record_closure_capture_abi_metadata(
-            state.func, [state.source]
+        state.capture_metadata = state.layout_codegen._closure_capture_metadata(
+            state.func,
+            [state.source],
         )
-        state.capture_types = state.layout_codegen._closure_capture_types(state.func)
-        state.layout_codegen._closure_capture_copy_fn(state.func, state.capture_types)
+        state.capture_types = state.layout_codegen._closure_capture_types(
+            state.func,
+            state.capture_metadata,
+        )
+        state.layout_codegen._closure_capture_copy_fn(
+            state.func,
+            state.capture_types,
+            state.capture_metadata,
+        )
         state.layout_codegen._closure_capture_release_fn(
-            state.func, state.capture_types
+            state.func,
+            state.capture_types,
+            state.capture_metadata,
         )
     state.closure_copy_member_abis = state.seen_variant_copy_member_abis[
         state.closure_copy_seen_offset :
@@ -263,10 +306,14 @@ def run(state: Any) -> Any:
         )
         state.func.captured_vars = [state.captured]
         state.func.captured_by_ref = [state.captured]
-        state.layout_codegen._record_closure_capture_abi_metadata(
-            state.func, [state.source]
+        state.capture_metadata = state.layout_codegen._closure_capture_metadata(
+            state.func,
+            [state.source],
         )
-        state.layout_codegen._closure_capture_types(state.func)
+        state.layout_codegen._closure_capture_types(
+            state.func,
+            state.capture_metadata,
+        )
     state.closure_by_ref_variant_abis = state.seen_layout_variant_abis[
         state.closure_by_ref_seen_offset :
     ]

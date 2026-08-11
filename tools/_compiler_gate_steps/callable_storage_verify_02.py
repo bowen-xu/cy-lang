@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from typing import Any
 
 
@@ -88,8 +89,12 @@ def run(state: Any) -> Any:
     state.array_iterator_layout_type = state.HirUnresolvedType(
         name="array.iterator.storage"
     )
-    state.array_iterator_layout_type.inner = state.array_callable_type.inner
-    state.array_iterator_layout_type.size = state.array_callable_type.size
+    state.array_iterator_layout_type.iterator_metadata.inner = (
+        state.array_callable_type.inner
+    )
+    state.array_iterator_layout_type.iterator_metadata.array_size = (
+        state.array_callable_type.size
+    )
     state.array_iterator_layout_var = state.MirVar(
         name="%array_iterator_layout", type=state.array_iterator_layout_type
     )
@@ -128,8 +133,8 @@ def run(state: Any) -> Any:
             target="loop_item", iterable=state.loop_values_ref, body=[]
         )
         state.iter_type = state.HirUnresolvedType(name="array.iterator")
-        state.iter_type.inner = state.array_read_elem_type
-        state.iter_type.size = 2
+        state.iter_type.iterator_metadata.inner = state.array_read_elem_type
+        state.iter_type.iterator_metadata.array_size = 2
         state.saved_values_ref = state.HirNameRef(name="values")
         state.saved_values_ref.resolved_type = state.array_read_type
         state.iter_call = state.HirCall(
@@ -185,11 +190,9 @@ def run(state: Any) -> Any:
             state.HirModule(name="array_read_gate", declarations=[state.func])
         )
         state.lowered_func = next(
-            (
-                item
-                for item in state.lowered.functions
-                if item.name == "callable_storage_abi_gate_array_read"
-            )
+            item
+            for item in state.lowered.functions
+            if item.name == "callable_storage_abi_gate_array_read"
         )
         state.array_read_shapes = [
             instr.dest.callable_storage_abi.describe()
@@ -287,11 +290,9 @@ def run(state: Any) -> Any:
             )
         )
         state.lowered_func = next(
-            (
-                item
-                for item in state.lowered.functions
-                if item.name == "callable_storage_abi_gate_array_constructor_assignment"
-            )
+            item
+            for item in state.lowered.functions
+            if item.name == "callable_storage_abi_gate_array_constructor_assignment"
         )
         state.array_constructor_shapes = [
             instr.dest.callable_storage_abi.describe()

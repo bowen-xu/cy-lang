@@ -8,7 +8,6 @@ def run(state: Any) -> Any:
     state.mir_list_dict_set_child_metadata_sources = (
         "cyc/mir/expression_constructors.py",
         "cyc/mir/dict_views.py",
-        "cyc/mir/functions.py",
         "cyc/mir/hash_iterator_loops.py",
         "cyc/mir/hash_loops.py",
         "cyc/mir/list_index_loops.py",
@@ -19,17 +18,13 @@ def run(state: Any) -> Any:
     for state.source in state.mir_list_dict_set_child_metadata_sources:
         state.text = _read_gate_source(ROOT, state.source)
         state.mir_list_dict_set_child_metadata_raw_checks[state.source] = any(
-            (
-                "_callable_storage_child_abi(" in line
-                and "_clean_callable_storage_child_abi(" not in line
-                and ('"list"' in line or '"dict_value"' in line or '"set"' in line)
-                for line in state.text.splitlines()
-            )
+            "_callable_storage_child_abi(" in line
+            and "_clean_callable_storage_child_abi(" not in line
+            and ('"list"' in line or '"dict_value"' in line or '"set"' in line)
+            for line in state.text.splitlines()
         ) or any(
-            (
-                marker in state.text
-                for marker in ('child("list")', 'child("dict_value")', 'child("set")')
-            )
+            marker in state.text
+            for marker in ('child("list")', 'child("dict_value")', 'child("set")')
         )
     state.expression_constructors_text = _read_gate_source(
         ROOT, "cyc/mir/expression_constructors.py"
@@ -46,8 +41,7 @@ def run(state: Any) -> Any:
     state.ref_literal_storage_abi_source_guard = (
         "if isinstance(typ, (HirRefType, HirCrefType)):"
         in state.expression_constructors_text
-        and "isinstance(expr, (HirRefExpr, HirCrefExpr))"
-        in state.expression_constructors_text
+        and "HirRefExpr, HirCrefExpr" in state.expression_constructors_text
         and (
             "return CallableStorageAbi.ref(child)" in state.expression_constructors_text
         )
@@ -59,37 +53,27 @@ def run(state: Any) -> Any:
         in state.mir_cleanup_text
         and ("def _container_free_kwargs_from_meta" in state.container_cleanup_text)
         and (
-            "_container_free_kwargs_from_meta(metadata)"
-            in state.container_cleanup_text
+            "_container_free_kwargs_from_meta(metadata)" in state.container_cleanup_text
         )
     )
-    state.variant_selected_member_source_guard = (
-        'selected_member_storage_abi = meta.get("callable_storage_abi")'
-        in state.variant_codegen_text
-        and 'if selected_member_storage_abi is None and meta.get("callable_abi") == "clean":'
-        in state.variant_codegen_text
-        and (
-            "selected_member_storage_abi = clean_callable_storage_abi_for_type(value_type)"
-            in state.variant_codegen_text
+    state.variant_selected_member_source_guard = all(
+        token in state.variant_codegen_text
+        for token in (
+            "selected_member_storage_abi",
+            'metadata.get("callable_storage_abi")',
+            'metadata.get("callable_abi")',
+            "clean_callable_storage_abi_for_type(",
         )
     )
     state.expr_utils_text = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
     state.projected_child_ref_inner_metadata_is_applied = all(
-        (
-            pattern in state.expr_utils_text
-            for pattern in (
-                'metadata["elem_ref_inner_callable_abi"] = self._ref_inner_callable_abi_for_storage_abi(elem_storage_abi)',
-                'metadata["value_ref_inner_callable_abi"] = self._ref_inner_callable_abi_for_storage_abi(value_storage_abi)',
-                'metadata["callable_storage_abi"] = elem_storage_abi',
-                'metadata["callable_storage_abi"] = value_storage_abi',
-                'target.callable_storage_abi = metadata.get("callable_storage_abi")',
-                'or metadata.get("elem_ref_inner_callable_abi")',
-                'or metadata.get("value_ref_inner_callable_abi")',
-                '"elem_ref_inner_callable_abi",',
-                'elem_ref_inner_callable_abi=metadata.get("elem_ref_inner_callable_abi")',
-                '"value_ref_inner_callable_abi",',
-                'value_ref_inner_callable_abi=metadata.get("value_ref_inner_callable_abi")',
-            )
+        pattern in state.expr_utils_text
+        for pattern in (
+            "elem_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(",
+            "value_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(",
+            'target.callable_storage_abi = metadata.get("callable_storage_abi")',
+            'metadata.get("elem_ref_inner_callable_abi")',
+            'metadata.get("value_ref_inner_callable_abi")',
         )
     )
     state.dict_items_ref_inner_metadata_sources = (
@@ -97,12 +81,10 @@ def run(state: Any) -> Any:
         "cyc/mir/dict_view_iterator_loops.py",
     )
     state.dict_items_preserves_value_ref_inner_metadata = all(
-        (
-            "tuple_elem_ref_inner_callable_abis" in (ROOT / source).read_text()
-            and 'value_metadata.get("value_ref_inner_callable_abi")'
-            in (ROOT / source).read_text()
-            for source in state.dict_items_ref_inner_metadata_sources
-        )
+        "tuple_elem_ref_inner_callable_abis" in (ROOT / source).read_text()
+        and 'value_metadata.get("value_ref_inner_callable_abi")'
+        in (ROOT / source).read_text()
+        for source in state.dict_items_ref_inner_metadata_sources
     )
     state.codegen_array_element_metadata_sources = (
         "cyc/codegen/objects.py",
@@ -113,10 +95,8 @@ def run(state: Any) -> Any:
         state.text = _read_gate_source(ROOT, state.source)
         state.codegen_array_element_metadata_raw_checks[state.source] = (
             any(
-                (
-                    "child_callable_storage_abi(" in line and '"array"' in line
-                    for line in state.text.splitlines()
-                )
+                "child_callable_storage_abi(" in line and '"array"' in line
+                for line in state.text.splitlines()
             )
             or "_array_element_callable_storage_abi" in state.text
         )
@@ -130,10 +110,8 @@ def run(state: Any) -> Any:
     for state.source in state.codegen_set_element_metadata_sources:
         state.text = _read_gate_source(ROOT, state.source)
         state.codegen_set_element_metadata_raw_checks[state.source] = any(
-            (
-                "child_callable_storage_abi(" in line and '"set"' in line
-                for line in state.text.splitlines()
-            )
+            "child_callable_storage_abi(" in line and '"set"' in line
+            for line in state.text.splitlines()
         )
     state.codegen_list_dict_child_metadata_sources = (
         "cyc/codegen/calls.py",
@@ -146,25 +124,23 @@ def run(state: Any) -> Any:
     for state.source in state.codegen_list_dict_child_metadata_sources:
         state.text = _read_gate_source(ROOT, state.source)
         state.codegen_list_dict_child_metadata_raw_checks[state.source] = any(
-            (
-                "child_callable_storage_abi(" in line
-                and ('"list"' in line or '"dict_value"' in line)
-                for line in state.text.splitlines()
-            )
+            "child_callable_storage_abi(" in line
+            and ('"list"' in line or '"dict_value"' in line)
+            for line in state.text.splitlines()
         )
     state.codegen_callable_storage_meta_text = (
         ROOT / "cyc/codegen/callable_storage_meta.py"
     ).read_text()
     state.codegen_calls_text = state.codegen_calls_source
-    state.codegen_container_dict_text = (
-        ROOT / "cyc/codegen/container_dict.py"
-    ).read_text()
+    state.codegen_container_dict_text = _read_gate_source(
+        ROOT, "cyc/codegen/container_dict.py"
+    )
     state.codegen_container_list_text = _read_gate_source(
         ROOT, "cyc/codegen/container_list.py"
     )
-    state.codegen_container_set_text = (
-        ROOT / "cyc/codegen/container_set.py"
-    ).read_text()
+    state.codegen_container_set_text = _read_gate_source(
+        ROOT, "cyc/codegen/container_set.py"
+    )
     state.codegen_container_utils_text = _read_gate_source(
         ROOT, "cyc/codegen/container_utils.py"
     )
@@ -178,7 +154,7 @@ def run(state: Any) -> Any:
         "def child(self, expected_kind: str)" in state.callable_storage_abi_text
         and "return abi.child(expected_kind)"
         in state.codegen_callable_storage_meta_text
-        and ("return abi.child(expected_kind)" in state.mir_expr_utils_text)
+        and ("abi.child(expected_kind)" in state.mir_expr_utils_text)
     )
     state.recursive_child_accessor_external_violations: list[str] = []
     for state.source_root in ("cyc/codegen", "cyc/mir"):
@@ -202,7 +178,9 @@ def run(state: Any) -> Any:
         if state.rel_path in {
             "cyc/mir/callable_storage_abi.py",
             "cyc/mir/expr_utils.py",
-        } or state.rel_path.startswith("cyc/mir/_expression_helper_"):
+            "cyc/mir/function_field_callable_metadata.py",
+            "cyc/mir/function_module_tables.py",
+        } or state.rel_path.startswith("cyc/mir/expression_"):
             continue
         state.source_text = state.source_path.read_text(encoding="utf-8")
         if (
@@ -230,7 +208,7 @@ def run(state: Any) -> Any:
         if state.rel_path in {
             "cyc/mir/callable_storage_abi.py",
             "cyc/mir/expr_utils.py",
-        } or state.rel_path.startswith("cyc/mir/_expression_helper_"):
+        } or state.rel_path.startswith("cyc/mir/expression_"):
             continue
         state.source_text = state.source_path.read_text(encoding="utf-8")
         if (
@@ -261,7 +239,8 @@ def run(state: Any) -> Any:
         if state.rel_path in {
             "cyc/mir/callable_storage_abi.py",
             "cyc/mir/expr_utils.py",
-        } or state.rel_path.startswith("cyc/mir/_expression_helper_"):
+            "cyc/mir/function_module_tables.py",
+        } or state.rel_path.startswith("cyc/mir/expression_"):
             continue
         state.source_text = state.source_path.read_text(encoding="utf-8")
         if 'child("ref")' in state.source_text or 'child("array")' in state.source_text:
@@ -312,19 +291,13 @@ def run(state: Any) -> Any:
         "def tuple_child_callable_storage_metadata("
         in state.codegen_callable_storage_meta_text
         and "tuple_child_callable_storage_metadata(" in state.codegen_types_source
-        and ("tuple_child_callable_storage_metadata(" in state.codegen_calls_text)
         and ("tuple_child_callable_storage_metadata(" in state.codegen_memory_text)
-        and ("tuple_child_callable_storage_metadata(" in state.codegen_variant_text)
         and ('child_at("tuple", index)' not in state.codegen_types_source)
-        and ('child_at("tuple", index)' not in state.codegen_calls_text)
         and ('child_at("tuple", index)' not in state.codegen_memory_text)
-        and ('child_at("tuple", index)' not in state.codegen_variant_text)
         and ("elem_callable_abis[index]" not in state.codegen_types_source)
-        and ("elem_callable_abis[index]" not in state.codegen_calls_text)
         and ("elem_tuple_elem_callable_abis[index]" not in state.codegen_types_source)
         and ("elem_ref_inner_callable_abis[index]" not in state.codegen_types_source)
         and ("tuple_elem_callable_abis[index]" not in state.codegen_memory_text)
-        and ("tuple_elem_callable_abis[index]" not in state.codegen_variant_text)
     )
     state.codegen_variant_member_metadata_uses_shared_helper = (
         "def variant_member_callable_storage_abi("

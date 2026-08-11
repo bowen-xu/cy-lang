@@ -1,17 +1,18 @@
 from __future__ import annotations
+
 from typing import Any
 
 
 def run(state: Any) -> Any:
-    state.dict_iterator_type.value = state.int64_type
+    state.dict_iterator_type.iterator_metadata.value = state.int64_type
     state.dict_values_iterator_type = state.HirUnresolvedType(
         name="dict.values.iterator"
     )
-    state.dict_values_iterator_type.key = state.int64_type
-    state.dict_values_iterator_type.value = state.int64_type
+    state.dict_values_iterator_type.iterator_metadata.key = state.int64_type
+    state.dict_values_iterator_type.iterator_metadata.value = state.int64_type
     state.dict_items_iterator_type = state.HirUnresolvedType(name="dict.items.iterator")
-    state.dict_items_iterator_type.key = state.int64_type
-    state.dict_items_iterator_type.value = state.int64_type
+    state.dict_items_iterator_type.iterator_metadata.key = state.int64_type
+    state.dict_items_iterator_type.iterator_metadata.value = state.int64_type
     state.plain_dict_view_and_iterator_support_fast_path = (
         state.support_probe._type_supports_zero_cost_fast_path(
             state.dict_values_view_type
@@ -43,22 +44,15 @@ def run(state: Any) -> Any:
     state.function_ref_variant_signature_abis = state.seen_layout_variant_abis[
         state.function_ref_signature_seen_offset :
     ]
-    state.declare_function_source = "\n".join(
-        (
-            state.method_source(
-                state.codegen_functions_source, "_llvm_return_type_for_function"
-            ),
-            state.method_source(state.codegen_functions_source, "_declare_function"),
-        )
-    )
+    state.declare_function_source = state.codegen_functions_source
     state.function_ref_signature_uses_recursive_inner_storage_abi = (
         "return_ref_inner_callable_storage_abi" in state.declare_function_source
         and "ref_inner_callable_storage_abi" in state.declare_function_source
         and (
             "self._llvm_type_for_callable_storage_abi(" in state.declare_function_source
         )
-        and ("func.return_type.inner" in state.declare_function_source)
-        and ("param.type.inner" in state.declare_function_source)
+        and ("return_hir_type.inner" in state.declare_function_source)
+        and ("parameter_type.inner" in state.declare_function_source)
     )
     state.function_array_signature_seen_offset = len(state.seen_array_layout_abis)
     state.array_signature_type = state.HirArrayType(
@@ -104,19 +98,15 @@ def run(state: Any) -> Any:
             state.HirModule(name="array_return_gate", declarations=[state.return_func])
         )
         state.lowered_func = next(
-            (
-                item
-                for item in state.lowered.functions
-                if item.name == "callable_storage_abi_gate_array_return"
-            )
+            item
+            for item in state.lowered.functions
+            if item.name == "callable_storage_abi_gate_array_return"
         )
         state.array_copy_instr = next(
-            (
-                instr
-                for block in state.lowered_func.blocks.values()
-                for instr in block.instructions
-                if instr.opcode == state.Opcode.ARRAY_COPY
-            )
+            instr
+            for block in state.lowered_func.blocks.values()
+            for instr in block.instructions
+            if instr.opcode == state.Opcode.ARRAY_COPY
         )
         state.array_copy_abi = state.array_copy_instr.rhs.value.get(
             "callable_storage_abi"
@@ -202,15 +192,13 @@ def run(state: Any) -> Any:
                 state.HirModule(name=f"{func_name}_module", declarations=[func])
             )
             lowered_func = next(
-                (item for item in lowered.functions if item.name == func_name)
+                item for item in lowered.functions if item.name == func_name
             )
             copy_instr = next(
-                (
-                    instr
-                    for block in lowered_func.blocks.values()
-                    for instr in block.instructions
-                    if instr.opcode == opcode
-                )
+                instr
+                for block in lowered_func.blocks.values()
+                for instr in block.instructions
+                if instr.opcode == opcode
             )
             payload = (
                 copy_instr.rhs.value
