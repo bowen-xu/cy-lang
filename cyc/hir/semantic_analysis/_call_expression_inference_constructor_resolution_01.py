@@ -112,7 +112,7 @@ class _CallExpressionInferenceConstructorResolution01:
         return None
 
     def _class_type_object_needs_witness_table(self, cls: HirClass) -> bool:
-        if getattr(cls, "_is_hard_protocol", False):
+        if cls.is_hard_protocol:
             return True
         for member in getattr(cls, "members", []):
             if isinstance(member, HirAssociatedTypeDecl):
@@ -194,7 +194,7 @@ class _CallExpressionInferenceConstructorResolution01:
             result_members: list[HirType] = []
             cases: list[dict] = []
             for class_name, actual_cls in sorted(witness_classes.items()):
-                if getattr(actual_cls, "_is_hard_protocol", False):
+                if actual_cls.is_hard_protocol:
                     continue
                 if is_interface_only_class(actual_cls, witness_classes):
                     continue

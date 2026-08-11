@@ -2,8 +2,6 @@
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any
-
 from cyc.hir.metadata import HirProvenance
 
 __all__: list[str] = [
@@ -173,7 +171,7 @@ class HirTupleType(HirType):
 @dataclass
 class HirArrayType(HirType):
     inner: HirType
-    size: Any = None  # HirExpression | int | '...'
+    size: HirNode | int | str | None = None
 
     def __repr__(self):
         return f"array[{self.inner}, {self.size}]"

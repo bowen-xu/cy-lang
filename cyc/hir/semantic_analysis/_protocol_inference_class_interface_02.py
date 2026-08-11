@@ -141,7 +141,7 @@ class _ProtocolInferenceClassInterface02:
                 self._class_hard_requirement_methods_for_type(
                     self._class_interface_type_with_context_bindings(base_type, cls)
                 )
-                if getattr(base, "_is_hard_protocol", False)
+                if base.is_hard_protocol
                 else self._class_hard_protocol_requirements(base)
             )
             for method in base_requirements:
@@ -149,7 +149,7 @@ class _ProtocolInferenceClassInterface02:
                 if key not in seen:
                     seen.add(key)
                     requirements.append(method)
-        if getattr(cls, "_is_hard_protocol", False):
+        if cls.is_hard_protocol:
             for method in self._class_interface_requirement_methods(cls):
                 key = self._class_requirement_key(method)
                 if key not in seen:

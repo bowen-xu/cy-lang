@@ -30,7 +30,7 @@ class _CallExpressionInferenceMethodResolution02:
         target_type: HirType,
         target_cls: HirClass,
     ) -> HirFunction | None:
-        if getattr(target_cls, "_is_hard_protocol", False):
+        if target_cls.is_hard_protocol:
             requirements = self._class_hard_requirement_methods_for_type(target_type)
         else:
             requirements = [

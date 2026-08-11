@@ -264,4 +264,4 @@ class _CallCodegenCallableThunks01:
         if not any(isinstance(param, HirUnionType) for param in func_type.params):
             return None
         key = semantic_type_key(func_type).stable_text()
-        return getattr(hir_func, "_callable_union_dispatches", {}).get(key)
+        return hir_func.callable_union_dispatches.get(key)

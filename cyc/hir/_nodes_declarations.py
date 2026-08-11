@@ -16,6 +16,7 @@ from cyc.hir._nodes_types import (
     HirNode,
     HirType,
 )
+from cyc.hir.callable_dispatch import CallableUnionDispatch
 from cyc.hir.function_specialization import FunctionSpecializationMetadata
 from cyc.hir.symbol_identity import (
     FunctionCapability,
@@ -147,6 +148,15 @@ class HirFunction(HirNode):
         repr=False,
         compare=False,
     )
+    callable_union_dispatches: dict[
+        str,
+        CallableUnionDispatch[HirFunction, HirType],
+    ] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     specialization: FunctionSpecializationMetadata[HirFunction] = field(
         default_factory=lambda: FunctionSpecializationMetadata[HirFunction](),
         repr=False,
@@ -193,6 +203,12 @@ class HirClass(HirNode):
     decorators: list[str] = field(default_factory=list)
     decorator_calls: list[HirDecorator] = field(default_factory=list)
     scope: Any = None
+    is_hard_protocol: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     def __repr__(self):
         return f"Class({self.name})"

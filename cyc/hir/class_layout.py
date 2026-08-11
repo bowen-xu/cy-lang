@@ -80,7 +80,7 @@ def is_interface_only_class(
     _seen: set[str] | None = None,
 ) -> bool:
     """Return whether ``cls`` contributes only interface surface, not storage."""
-    if getattr(cls, "_is_hard_protocol", False):
+    if cls.is_hard_protocol:
         return True
     if direct_class_field_names(cls):
         return False

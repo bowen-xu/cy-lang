@@ -72,7 +72,7 @@ class _ProtocolInferenceClassInterface01:
         cls.base_types = nominal_bases
         cls.base_type = nominal_bases[0] if nominal_bases else None
         cls.protocol_impls = normalized_impls
-        cls._is_hard_protocol = hard_protocol_marker
+        cls.is_hard_protocol = hard_protocol_marker
         cls._protocol_impls_normalized = True
 
     def _class_interface_requirement_methods(self, cls) -> list[HirFunction]:
@@ -312,7 +312,7 @@ class _ProtocolInferenceClassInterface01:
         )
         if structural_interface_type is None:
             return False
-        if getattr(target_cls, "_is_hard_protocol", False):
+        if target_cls.is_hard_protocol:
             methods = self._class_hard_requirement_methods_for_type(structural_interface_type)
         else:
             methods = self._class_interface_methods_for_type(structural_interface_type)

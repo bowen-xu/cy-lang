@@ -1,15 +1,16 @@
-"""Type-check support 的 type_resolution 职责分片。"""
+"""解析 HIR 类型引用与嵌套类型结构。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+import copy
+from typing import cast, override
 
-from cyc.hir.semantic_analysis.type_checks import (
+from cyc.hir.nodes import (
     HirArrayType,
     HirAssociatedTypeRef,
     HirClass,
-    HirConstType,
     HirConstrainedProtocolType,
+    HirConstType,
     HirCrefType,
     HirDictType,
     HirFuncType,
@@ -18,6 +19,7 @@ from cyc.hir.semantic_analysis.type_checks import (
     HirListType,
     HirPrimitiveType,
     HirRefType,
+    HirScope,
     HirSetType,
     HirTupleType,
     HirType,
@@ -30,30 +32,39 @@ from cyc.hir.semantic_analysis.type_checks import (
     HirVariantType,
     HirVrefType,
     PrimitiveKind,
-    copy,
-    normalize_union_type,
-    normalize_variant_type,
 )
+from cyc.hir.semantic_analysis.type_check_host import TypeCheckMixinBase
+from cyc.hir.type_normalization import normalize_union_type, normalize_variant_type
+
+__all__: list[str] = ["TypeResolutionSupportMixin"]
 
 
-class _TypeCheckSupportTypeResolution:
-    """封装类型检查的 type_resolution 能力。"""
+class TypeResolutionSupportMixin(TypeCheckMixinBase):
+    """解析 primitive、alias、reference 与容器内部类型。"""
 
     def _is_slice_type(self, typ: HirType | None) -> bool:
         typ = self._resolve_type(typ) if typ is not None else None
         return isinstance(typ, HirUnresolvedType) and typ.name == "slice"
 
+    @override
     def _resolve_type(self, t: HirType) -> HirType:
-        """Resolve a type node to its concrete form."""
+        """把类型节点解析为当前语义环境中的具体类型。"""
         if isinstance(t, HirUnresolvedType):
             primitives = {
-                'int8': PrimitiveKind.INT8, 'int16': PrimitiveKind.INT16,
-                'int32': PrimitiveKind.INT32, 'int64': PrimitiveKind.INT64,
-                'uint8': PrimitiveKind.UINT8, 'uint16': PrimitiveKind.UINT16,
-                'uint32': PrimitiveKind.UINT32, 'uint64': PrimitiveKind.UINT64,
-                'float32': PrimitiveKind.FLOAT32, 'float64': PrimitiveKind.FLOAT64,
-                'bool': PrimitiveKind.BOOL, 'str': PrimitiveKind.STR,
-                'None': PrimitiveKind.NONETYPE, 'NoneType': PrimitiveKind.NONETYPE,
+                "int8": PrimitiveKind.INT8,
+                "int16": PrimitiveKind.INT16,
+                "int32": PrimitiveKind.INT32,
+                "int64": PrimitiveKind.INT64,
+                "uint8": PrimitiveKind.UINT8,
+                "uint16": PrimitiveKind.UINT16,
+                "uint32": PrimitiveKind.UINT32,
+                "uint64": PrimitiveKind.UINT64,
+                "float32": PrimitiveKind.FLOAT32,
+                "float64": PrimitiveKind.FLOAT64,
+                "bool": PrimitiveKind.BOOL,
+                "str": PrimitiveKind.STR,
+                "None": PrimitiveKind.NONETYPE,
+                "NoneType": PrimitiveKind.NONETYPE,
             }
             if t.name in primitives:
                 return HirPrimitiveType(kind=primitives[t.name])
@@ -63,10 +74,10 @@ class _TypeCheckSupportTypeResolution:
             scoped_type_alias = self._scoped_type_alias_target(t)
             if scoped_type_alias is not None:
                 return self._resolve_type_alias_target(t.name, scoped_type_alias)
-            class_alias = getattr(self, "_class_aliases", {}).get(t.name)
+            class_alias = self._class_aliases.get(t.name)
             if class_alias is not None:
                 return HirUnresolvedType(name=class_alias.name)
-            type_alias = getattr(self, "_type_aliases", {}).get(t.name)
+            type_alias = self._type_aliases.get(t.name)
             if type_alias is not None:
                 return self._resolve_type_alias_target(t.name, type_alias)
             return t
@@ -88,15 +99,11 @@ class _TypeCheckSupportTypeResolution:
             return t
         if isinstance(t, HirVrefType):
             t.inner = self._resolve_type(t.inner)
-            normalize_class_target = getattr(self, "_normalize_class_interface_target_type", None)
-            if normalize_class_target is not None:
-                t.inner = normalize_class_target(t.inner)
+            t.inner = self._normalize_class_interface_target_type(t.inner)
             if self._is_protocol_type(t.inner):
                 self._ensure_protocol_can_be_runtime_vref(t.inner)
             elif self._is_class_interface_type(t.inner):
-                ensure_class_target = getattr(self, "_ensure_class_interface_can_be_runtime_vref", None)
-                if ensure_class_target is not None:
-                    ensure_class_target(t.inner)
+                self._ensure_class_interface_can_be_runtime_vref(t.inner)
             return t
         if isinstance(t, HirUrefType):
             return t
@@ -139,7 +146,7 @@ class _TypeCheckSupportTypeResolution:
         return t
 
     def _scoped_class_alias_target(self, t: HirUnresolvedType) -> HirClass | None:
-        scope = t.scope
+        scope = cast(HirScope | None, t.scope)
         target = scope.lookup(t.name) if scope is not None else None
         if isinstance(target, HirVarDecl):
             alias = target.class_alias_target
@@ -148,7 +155,7 @@ class _TypeCheckSupportTypeResolution:
         return None
 
     def _scoped_type_alias_target(self, t: HirUnresolvedType) -> HirType | None:
-        scope = t.scope
+        scope = cast(HirScope | None, t.scope)
         target = scope.lookup(t.name) if scope is not None else None
         if isinstance(target, HirTypeAlias):
             return target.target_type
@@ -158,13 +165,15 @@ class _TypeCheckSupportTypeResolution:
                 return alias.target_type
         return None
 
-    def _resolve_type_alias_target(self, alias_name: str, target_type: HirType) -> HirType:
-        resolving = getattr(self, "_resolving_type_aliases", set())
-        if alias_name in resolving:
+    def _resolve_type_alias_target(
+        self,
+        alias_name: str,
+        target_type: HirType,
+    ) -> HirType:
+        if alias_name in self._resolving_type_aliases:
             raise self._type_error_cls(f"cyclic type alias involving {alias_name}")
-        resolving.add(alias_name)
-        self._resolving_type_aliases = resolving
+        self._resolving_type_aliases.add(alias_name)
         try:
             return self._resolve_type(copy.deepcopy(target_type))
         finally:
-            resolving.remove(alias_name)
+            self._resolving_type_aliases.remove(alias_name)

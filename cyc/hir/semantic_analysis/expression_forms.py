@@ -168,7 +168,7 @@ class ExpressionFormInferenceMixin:
                 self._infer_class(target_cls)
                 self._infer_class(source_cls)
                 has_interface_surface = bool(self._class_interface_methods_for_type(target_type))
-                if getattr(target_cls, "_is_hard_protocol", False):
+                if target_cls.is_hard_protocol:
                     missing = self._class_missing_associated_type_bindings_for_interface(target_type, source_cls)
                     missing.extend(
                         method.source_name or method.name

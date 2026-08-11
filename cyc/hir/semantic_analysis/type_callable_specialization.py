@@ -1,76 +1,97 @@
-"""Type-check support 的 callable_specialization 职责分片。"""
+"""实现 callable 类型的 HIR 特化与 union 分派准备。"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+import copy
+import itertools
+from typing import override
 
+from cyc.hir.callable_dispatch import CallableUnionDispatchCase
 from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.type_identity import semantic_type_key
-
-from cyc.hir.semantic_analysis.type_checks import (
-    HirFuncType,
+from cyc.hir.nodes import (
+    HirExpression,
     HirFunction,
+    HirFuncType,
     HirNameRef,
     HirType,
     HirUnionType,
     HirUnresolvedType,
     HirVarDecl,
-    copy,
-    itertools,
 )
+from cyc.hir.semantic_analysis.type_check_host import TypeCheckMixinBase
+from cyc.hir.type_identity import semantic_type_key
+
+__all__: list[str] = ["CallableSpecializationTypeCheckMixin"]
 
 
-class _TypeCheckSupportCallableSpecialization:
-    """封装类型检查的 callable_specialization 能力。"""
+class CallableSpecializationTypeCheckMixin(TypeCheckMixinBase):
+    """准备 callable 类型所需的函数特化与 union 分派。"""
 
-    def _prepare_callable_union_dispatch(self, declared: HirType, target: HirFunction) -> None:
+    @override
+    def _prepare_callable_union_dispatch(
+        self, declared: HirType, target: HirFunction
+    ) -> None:
         declared = self._resolve_type(declared)
         if not isinstance(declared, HirFuncType):
             return
-        union_positions = [
-            (index, self._resolve_type(param_type))
-            for index, param_type in enumerate(declared.params)
-            if isinstance(self._resolve_type(param_type), HirUnionType)
-        ]
+        union_positions: list[tuple[int, HirUnionType]] = []
+        for index, param_type in enumerate(declared.params):
+            resolved_param_type = self._resolve_type(param_type)
+            if isinstance(resolved_param_type, HirUnionType):
+                union_positions.append((index, resolved_param_type))
         if not union_positions:
             return
         self._ensure_function_inferred(target)
         params = [
-            param for param in self._callable_params(target)
+            param
+            for param in self._callable_params(target)
             if not param.is_args and not param.is_kwargs
         ]
         callable_param_count = len(declared.params)
         if len(params) < callable_param_count:
             raise self._type_error_cls(f"Cannot assign {target.name} to {declared}")
 
-        cases = []
+        cases: list[CallableUnionDispatchCase[HirFunction, HirType]] = []
         member_lists = [union_type.members for _, union_type in union_positions]
-        for combo_indices in itertools.product(*(range(len(members)) for members in member_lists)):
-            combo = tuple(member_lists[position][member_index] for position, member_index in enumerate(combo_indices))
+        for combo_indices in itertools.product(
+            *(range(len(members)) for members in member_lists)
+        ):
+            combo = tuple(
+                member_lists[position][member_index]
+                for position, member_index in enumerate(combo_indices)
+            )
             concrete_types = dict(zip((index for index, _ in union_positions), combo))
             for index, member_type in concrete_types.items():
-                self._check_assignable(params[index].type_annotation or HirUnresolvedType(name="?"), member_type)
+                parameter_type = params[index].type_annotation or HirUnresolvedType(
+                    name="?"
+                )
+                self._check_assignable(parameter_type, member_type)
             instance = self._callable_union_instance(target, concrete_types)
-            cases.append({
-                "tags": tuple(combo_indices),
-                "types": tuple(combo),
-                "function": instance,
-            })
+            cases.append(
+                {
+                    "tags": tuple(combo_indices),
+                    "types": tuple(combo),
+                    "function": instance,
+                }
+            )
         dispatch_key = semantic_type_key(declared).stable_text()
-        dispatches = getattr(target, "_callable_union_dispatches", {})
-        dispatches[dispatch_key] = {
+        target.callable_union_dispatches[dispatch_key] = {
             "type": declared,
             "positions": tuple(index for index, _ in union_positions),
             "cases": cases,
         }
-        target._callable_union_dispatches = dispatches
 
-    def _specialize_function_value_for_callable_type(self, target: HirFunction, declared: HirType) -> HirFunction:
+    def _specialize_function_value_for_callable_type(
+        self,
+        target: HirFunction,
+        declared: HirType,
+    ) -> HirFunction:
         declared = self._resolve_type(declared)
         if not isinstance(declared, HirFuncType):
             return target
         params = [
-            param for param in self._callable_params(target)
+            param
+            for param in self._callable_params(target)
             if not param.is_args and not param.is_kwargs
         ]
         if len(params) != len(declared.params):
@@ -78,17 +99,30 @@ class _TypeCheckSupportCallableSpecialization:
         concrete_types: dict[str, HirType] = {}
         for param, declared_param in zip(params, declared.params):
             if param.type_annotation is None:
-                concrete_types[param.name] = self._callable_runtime_param_type(declared_param)
+                concrete_types[param.name] = self._callable_runtime_param_type(
+                    declared_param
+                )
         if not concrete_types:
             return target
         return self._callable_duck_instance(target, concrete_types)
 
-    def _callable_duck_instance(self, target: HirFunction, concrete_types: dict[str, HirType]) -> HirFunction:
+    @override
+    def _callable_duck_instance(
+        self,
+        target: HirFunction,
+        concrete_types: dict[str, HirType],
+    ) -> HirFunction:
         if not concrete_types:
             return target
-        key_parts = "_".join(f"{name}_{self._type_key(typ)}" for name, typ in sorted(concrete_types.items()))
+        key_parts = "_".join(
+            f"{name}_{self._type_key(typ)}"
+            for name, typ in sorted(concrete_types.items())
+        )
         name = f"{target.name}__duck_{key_parts}"
-        existing = next((item for item in getattr(self, "_mono_instances", []) if item.name == name), None)
+        existing = next(
+            (item for item in self._mono_instances if item.name == name),
+            None,
+        )
         if existing is not None:
             return existing
         instance = copy.deepcopy(target)
@@ -108,12 +142,23 @@ class _TypeCheckSupportCallableSpecialization:
         self._mono_instances.append(instance)
         return instance
 
-    def _callable_union_instance(self, target: HirFunction, concrete_types: dict[int, HirType]) -> HirFunction:
+    @override
+    def _callable_union_instance(
+        self,
+        target: HirFunction,
+        concrete_types: dict[int, HirType],
+    ) -> HirFunction:
         if not concrete_types:
             return target
-        key_parts = "_".join(f"p{index}_{self._type_key(typ)}" for index, typ in sorted(concrete_types.items()))
+        key_parts = "_".join(
+            f"p{index}_{self._type_key(typ)}"
+            for index, typ in sorted(concrete_types.items())
+        )
         name = f"{target.name}__callable_union_{key_parts}"
-        existing = next((item for item in getattr(self, "_mono_instances", []) if item.name == name), None)
+        existing = next(
+            (item for item in self._mono_instances if item.name == name),
+            None,
+        )
         if existing is not None:
             return existing
         instance = copy.deepcopy(target)
@@ -134,7 +179,8 @@ class _TypeCheckSupportCallableSpecialization:
         self._mono_instances.append(instance)
         return instance
 
-    def _function_value_target(self, value) -> HirFunction | None:
+    @override
+    def _function_value_target(self, value: HirExpression) -> HirFunction | None:
         target = value.function_value_target
         if isinstance(target, HirFunction):
             return target

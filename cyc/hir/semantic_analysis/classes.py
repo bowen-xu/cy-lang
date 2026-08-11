@@ -117,7 +117,7 @@ class ClassInferenceMixin:
                 raise self._type_error_cls(f"class {cls.name} defines duplicate associated type {member.name}")
             local_associated_types.add(member.name)
             if member.type_annotation is None:
-                if getattr(cls, "_is_hard_protocol", False) or is_interface_only_class(cls, self._classes):
+                if cls.is_hard_protocol or is_interface_only_class(cls, self._classes):
                     continue
                 raise self._type_error_cls(f"class {cls.name} associated type {member.name} must define a concrete type")
             resolved = self._resolve_type(member.type_annotation)
@@ -200,10 +200,10 @@ class ClassInferenceMixin:
         return self._substitute_associated_types(typ, bindings)
 
     def _validate_hard_protocol_class(self, cls: HirClass, base_classes: list[HirClass]) -> None:
-        if not getattr(cls, "_is_hard_protocol", False):
+        if not cls.is_hard_protocol:
             return
         for base_cls in base_classes:
-            if not getattr(base_cls, "_is_hard_protocol", False):
+            if not base_cls.is_hard_protocol:
                 raise self._type_error_cls(
                     f"hard protocol class {cls.name} cannot inherit non-protocol base {base_cls.name}"
                 )

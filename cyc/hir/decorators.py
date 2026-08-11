@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Protocol
+
+
+class _NamedDecorator(Protocol):
+    """声明 decorator registry 查询所需的最小名称能力。"""
+
+    name: str
 
 
 class DecoratorSemanticError(Exception):
@@ -30,15 +37,25 @@ class DecoratorHandler:
                 f"@{self.name} decorator is not supported on {target} {display_name}"
             )
         if not self.allow_arguments and decorator.has_arguments():
-            raise DecoratorSemanticError(f"@{self.name} decorator does not accept arguments")
-        if not self.allow_arguments and target != "import" and getattr(decorator, "called", False):
-            raise DecoratorSemanticError(f"@{self.name} decorator does not accept arguments")
+            raise DecoratorSemanticError(
+                f"@{self.name} decorator does not accept arguments"
+            )
+        if (
+            not self.allow_arguments
+            and target != "import"
+            and getattr(decorator, "called", False)
+        ):
+            raise DecoratorSemanticError(
+                f"@{self.name} decorator does not accept arguments"
+            )
 
 
 DECORATOR_HANDLERS: dict[str, DecoratorHandler] = {
     "overload": DecoratorHandler(
         name="overload",
-        targets=frozenset({"import", "module function", "class method", "local function"}),
+        targets=frozenset(
+            {"import", "module function", "class method", "local function"}
+        ),
         function_binding_mode="append",
         import_binding_mode="append",
         import_functions_only=True,
@@ -64,7 +81,7 @@ DECORATOR_HANDLERS: dict[str, DecoratorHandler] = {
 }
 
 
-def decorators_strip_implicit_self(decorators: Iterable) -> bool:
+def decorators_strip_implicit_self(decorators: Iterable[_NamedDecorator]) -> bool:
     for decorator in decorators:
         handler = DECORATOR_HANDLERS.get(decorator.name)
         if handler is not None and handler.strips_implicit_self:
@@ -80,7 +97,7 @@ def decorators_mark_const_method(decorators: Iterable) -> bool:
     return False
 
 
-def decorators_mark_staticmethod(decorators: Iterable) -> bool:
+def decorators_mark_staticmethod(decorators: Iterable[_NamedDecorator]) -> bool:
     return decorators_strip_implicit_self(decorators)
 
 
@@ -112,7 +129,10 @@ def import_decorator_binding_mode(decorators: Iterable) -> str:
 
 
 def import_decorators_require_functions(decorators: Iterable) -> bool:
-    return any(handler.import_functions_only for handler in _import_decorator_handlers(decorators))
+    return any(
+        handler.import_functions_only
+        for handler in _import_decorator_handlers(decorators)
+    )
 
 
 def import_decorators_allow_namespace(decorators: Iterable) -> bool:
@@ -136,9 +156,13 @@ def _import_decorator_handlers(decorators: Iterable) -> list[DecoratorHandler]:
     for decorator in decorators:
         handler = DECORATOR_HANDLERS.get(decorator.name)
         if handler is None:
-            raise DecoratorSemanticError(f"Unsupported import decorator @{decorator.name}")
+            raise DecoratorSemanticError(
+                f"Unsupported import decorator @{decorator.name}"
+            )
         if "import" not in handler.targets or handler.import_binding_mode is None:
-            raise DecoratorSemanticError(f"Unsupported import decorator @{decorator.name}")
+            raise DecoratorSemanticError(
+                f"Unsupported import decorator @{decorator.name}"
+            )
         try:
             handler.validate(decorator, target="import", display_name="")
         except DecoratorSemanticError as err:
@@ -152,17 +176,23 @@ def _import_decorator_handlers(decorators: Iterable) -> list[DecoratorHandler]:
 
     if len({handler.name for handler in handlers}) > 1:
         names = ", ".join(f"@{handler.name}" for handler in handlers)
-        raise DecoratorSemanticError(f"Import decorator composition is not defined for {names}")
+        raise DecoratorSemanticError(
+            f"Import decorator composition is not defined for {names}"
+        )
     _validate_decorator_conflicts(handlers, target="import", display_name="")
     return handlers
 
 
-def validate_decorators(decorators: Iterable, *, target: str, display_name: str) -> None:
+def validate_decorators(
+    decorators: Iterable, *, target: str, display_name: str
+) -> None:
     handlers: list[DecoratorHandler] = []
     for decorator in decorators:
         handler = DECORATOR_HANDLERS.get(decorator.name)
         if handler is None:
-            raise DecoratorSemanticError(f"Unsupported {target} decorator @{decorator.name}")
+            raise DecoratorSemanticError(
+                f"Unsupported {target} decorator @{decorator.name}"
+            )
         handler.validate(decorator, target=target, display_name=display_name)
         handlers.append(handler)
     _validate_decorator_conflicts(handlers, target=target, display_name=display_name)
