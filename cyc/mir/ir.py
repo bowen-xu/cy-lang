@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any, Literal
+from typing import Literal
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
@@ -32,11 +32,34 @@ COMPILER_INTRINSICS = (
     frozenset({"range", "alloc", "dealloc"}) | BUILTIN_EXCEPTIONS | GROUNDED_FUNCTIONS
 )
 
+__all__: list[str] = [
+    "COMPILER_INTRINSICS",
+    "GROUNDED_FUNCTIONS",
+    "PRIMITIVE_METHODS",
+    "CleanupOwnershipKind",
+    "MirBasicBlock",
+    "MirFunction",
+    "MirGlobalVar",
+    "MirInstr",
+    "MirInstruction",
+    "MirModule",
+    "MirOperand",
+    "MirTerminator",
+    "MirTypeObjectConstructorEntry",
+    "MirTypeObjectConstructorTable",
+    "MirTypeObjectStaticWitnessEntry",
+    "MirTypeObjectStaticWitnessTable",
+    "MirVar",
+    "Opcode",
+]
+
 
 # -- opcodes ------------------------------------------------------------------
 
 
 class Opcode(Enum):
+    """定义 MIR lowering 与 LLVM codegen 之间的稳定操作码。"""
+
     # These opcodes are the contract between MIR lowering and LLVM codegen.
     # When adding a user-visible feature, prefer carrying resolved HIR metadata
     # into a specific opcode payload over making codegen rediscover semantics.
@@ -162,7 +185,7 @@ class MirVar:
     """表示 MIR 虚拟寄存器或栈槽，并持有值所有权状态。"""
 
     name: str
-    type: Any = None  # LLVM type (filled during codegen)
+    type: object | None = None  # HIR type during MIR; LLVM handle at codegen boundary
     type_hint: str | None = None  # Class name for struct types
     callable_abi: str | None = (
         None  # "clean" for zero-cost callable values; None keeps legacy ABI
@@ -281,7 +304,7 @@ class MirVar:
     vref_abi: str | None = (
         None  # "clean" when vref dynamic dispatch may use clean slots
     )
-    vref_actual_type: Any = None
+    vref_actual_type: object | None = None
     _address_value: bool = field(default=False, init=False, repr=False, compare=False)
     _callable_env_owned: bool = field(
         default=False, init=False, repr=False, compare=False
@@ -457,8 +480,8 @@ class MirOperand:
     """An instruction operand."""
 
     kind: str  # 'var', 'const', 'global'
-    value: Any
-    type: Any = None
+    value: object
+    type: object | None = None
 
 
 class MirInstruction:
@@ -521,8 +544,8 @@ class MirFunction:
     exception_lowering_mode: ExceptionLoweringMode | None = None
     explicit_exception_abi_reason: ExceptionAbiFallbackReason | None = None
     personality: str | None = None
-    eh_regions: list[Any] = field(default_factory=list)
-    landing_blocks: dict[str, Any] = field(default_factory=dict)
+    eh_regions: list[object] = field(default_factory=list)
+    landing_blocks: dict[str, object] = field(default_factory=dict)
     is_method: bool = False
     binds_receiver: bool = False
     entry_block: MirBasicBlock | None = None
@@ -532,6 +555,8 @@ class MirFunction:
     is_external_declaration: bool = False
 
     def new_block(self, label: str) -> MirBasicBlock:
+        """创建具有稳定唯一标签的基本块并登记到当前函数。"""
+
         if label in self.blocks:
             base = label
             idx = 1
@@ -543,6 +568,8 @@ class MirFunction:
         return bb
 
     def new_var(self, prefix: str = "t") -> MirVar:
+        """创建并登记一个具有稳定序号的 MIR 虚拟变量。"""
+
         v = MirVar(name=f"%{prefix}{len(self.locals)}")
         self.locals.append(v)
         return v
@@ -554,9 +581,9 @@ class MirGlobalVar:
 
     name: str
     symbol: str
-    type: Any = None
+    type: object | None = None
     callable_abi: str | None = None
-    callable_storage_abi: Any = None
+    callable_storage_abi: CallableStorageAbi | None = None
     tuple_elem_callable_abis: tuple[str | None, ...] | None = None
     is_external_declaration: bool = False
 

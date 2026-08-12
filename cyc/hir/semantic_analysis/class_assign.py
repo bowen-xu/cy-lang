@@ -10,11 +10,17 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirNameRef,
+    HirSubscript,
     HirType,
     HirUnresolvedType,
     HirVarDecl,
 )
-from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads, resolve_call_overload
+from cyc.hir.semantic_analysis.call_resolution import (
+    lookup_method_overloads,
+    resolve_call_overload,
+)
+
+__all__: list[str] = ["ClassAssignInferenceMixin"]
 
 
 class ClassAssignInferenceMixin:
@@ -55,7 +61,10 @@ class ClassAssignInferenceMixin:
         decl.class_assign_arguments = fake_call.args
 
     def _resolve_class_assignment(self, stmt: HirAssign) -> None:
-        if getattr(stmt.target, "resolved_setitem", None) is not None:
+        if (
+            isinstance(stmt.target, HirSubscript)
+            and stmt.target.resolved_setitem is not None
+        ):
             return
 
         target_type = self._assignment_target_type(stmt.target)
@@ -72,7 +81,9 @@ class ClassAssignInferenceMixin:
         if overloads is None:
             return
 
-        fake_call = HirCall(callee=HirNameRef(name="__assign__"), args=[stmt.value], kwargs={})
+        fake_call = HirCall(
+            callee=HirNameRef(name="__assign__"), args=[stmt.value], kwargs={}
+        )
         fake_call.args[0].resolved_type = stmt.value.resolved_type
         assign_func = resolve_call_overload(
             overloads,
@@ -92,7 +103,7 @@ class ClassAssignInferenceMixin:
             resolved = target.resolved_def
             if isinstance(resolved, HirVarDecl):
                 return resolved.resolved_type
-        return getattr(target, "resolved_type", None)
+        return target.resolved_type
 
     def _resolve_class_value_param_assign(self, func: HirFunction) -> None:
         for param in func.params:

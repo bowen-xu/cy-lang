@@ -42,7 +42,9 @@ class VariableLoweringMixin:
                         alloc = self._module_global_for_decl(target)
                 if alloc:
                     if self._emit_class_assign_for_decl(decl, alloc):
-                        self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
+                        self._invalidate_match_narrowing_for_var_redefinition(
+                            decl, alloc
+                        )
                         return
                     alloc_type = self._canonical_type(mir_hir_type(alloc))
                     if (
@@ -64,26 +66,35 @@ class VariableLoweringMixin:
                     )
                     target_initialized_flag = None
                     if not decl.is_variant_union_initial_write:
-                        target_initialized_flag = self._emit_registered_cleanup_before_store(decl.name)
+                        target_initialized_flag = (
+                            self._emit_registered_cleanup_before_store(decl.name)
+                        )
                     self._sync_assignment_callable_storage_metadata(alloc, val)
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.STORE,
-                        lhs=MirOperand(kind='var', value=val),
-                        rhs=MirOperand(kind='var', value=alloc),
-                    ))
+                    self._current_block.instructions.append(
+                        MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind="var", value=val),
+                            rhs=MirOperand(kind="var", value=alloc),
+                        )
+                    )
                     self._mark_cleanup_owner_reinitialized(decl.name)
-                    self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
+                    self._store_class_cleanup_initialized_flag(
+                        target_initialized_flag, True
+                    )
                     self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
             return
-        
+
         # Check if constructor call
         direct_ctor_call = self._direct_constructor_call(decl.initializer)
-        is_ctor = direct_ctor_call is not None and self._constructor_class_for_call(direct_ctor_call) is not None
-        
+        is_ctor = (
+            direct_ctor_call is not None
+            and self._constructor_class_for_call(direct_ctor_call) is not None
+        )
+
         if is_ctor:
             self._lower_ctor_var_decl(decl, direct_ctor_call)
             return
-        
+
         decl_type = decl.resolved_type or decl.type_annotation
         if (
             decl.function_alias_target is not None
@@ -100,24 +111,34 @@ class VariableLoweringMixin:
 
         storage_type = self._dict_view_storage_type(decl_type)
         struct_hint = self._class_name_from_type(storage_type)
-        alloc_var = MirVar(name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint)
-        declared_storage_abi = self._callable_storage_abi_for_clean_signature(storage_type)
+        alloc_var = MirVar(
+            name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint
+        )
+        declared_storage_abi = self._callable_storage_abi_for_clean_signature(
+            storage_type
+        )
         if declared_storage_abi is not None:
             self._apply_projected_callable_storage_metadata(
                 alloc_var,
                 storage_type,
                 {"callable_storage_abi": declared_storage_abi},
             )
-        if isinstance(self._canonical_type(decl_type), HirTupleType) and isinstance(decl.initializer, HirTupleLiteral):
+        if isinstance(self._canonical_type(decl_type), HirTupleType) and isinstance(
+            decl.initializer, HirTupleLiteral
+        ):
             alloc_var.tuple_elem_callable_abis = self._tuple_literal_callable_abis(
                 decl.initializer,
                 self._canonical_type(decl_type),
             )
             alloc_var.tuple_elem_list_elem_callable_abis = (
-                self._tuple_type_list_elem_callable_abis_for_clean_signature(self._canonical_type(decl_type))
+                self._tuple_type_list_elem_callable_abis_for_clean_signature(
+                    self._canonical_type(decl_type)
+                )
             )
             alloc_var.tuple_elem_tuple_elem_callable_abis = (
-                self._tuple_type_tuple_elem_callable_abis_for_clean_signature(self._canonical_type(decl_type))
+                self._tuple_type_tuple_elem_callable_abis_for_clean_signature(
+                    self._canonical_type(decl_type)
+                )
             )
             if (
                 alloc_var.tuple_elem_list_elem_callable_abis is not None
@@ -133,36 +154,48 @@ class VariableLoweringMixin:
                 alloc_var.tuple_elem_callable_abis
                 or self._tuple_initializer_source_callable_abis(decl.initializer)
             )
-        tuple_iter_callable_abis = self._tuple_iterator_decl_callable_abis(decl, decl_type)
+        tuple_iter_callable_abis = self._tuple_iterator_decl_callable_abis(
+            decl, decl_type
+        )
         if tuple_iter_callable_abis is not None:
             alloc_var.tuple_elem_callable_abis = tuple_iter_callable_abis
-        force_legacy_callable_storage = (
-            isinstance(self._canonical_type(decl_type), HirFuncType)
-            and self._callable_decl_has_later_legacy_redefinition(decl)
-        )
+        force_legacy_callable_storage = isinstance(
+            self._canonical_type(decl_type), HirFuncType
+        ) and self._callable_decl_has_later_legacy_redefinition(decl)
         if isinstance(self._canonical_type(decl_type), HirFuncType):
-            if force_legacy_callable_storage or self._expr_is_legacy_callable_boundary_source(decl.initializer):
+            if (
+                force_legacy_callable_storage
+                or self._expr_is_legacy_callable_boundary_source(decl.initializer)
+            ):
                 alloc_var.legacy_callable_boundary = True
             initializer_target = (
-                decl.initializer.resolved_def
-                if decl.initializer is not None
-                else None
+                decl.initializer.resolved_def if decl.initializer is not None else None
             )
             callable_target = (
                 initializer_target
                 if isinstance(initializer_target, HirFunction)
                 else None
             )
-            if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(callable_target):
+            if (
+                not force_legacy_callable_storage
+                and self._callable_target_can_use_clean_abi(callable_target)
+            ):
                 alloc_var.callable_abi = "clean"
         mf.locals.append(alloc_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ALLOCA, dest=alloc_var,
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ALLOCA,
+                dest=alloc_var,
+            )
+        )
         self._var_map[decl.name] = alloc_var
-        
-        if decl.initializer and self._is_dict_view_type(self._canonical_type(decl_type)):
-            self._init_dict_view_storage(decl.initializer, alloc_var, self._canonical_type(decl_type))
+
+        if decl.initializer and self._is_dict_view_type(
+            self._canonical_type(decl_type)
+        ):
+            self._init_dict_view_storage(
+                decl.initializer, alloc_var, self._canonical_type(decl_type)
+            )
             self._register_owned_dict_view(decl.name, decl_type)
             return
 
@@ -173,7 +206,9 @@ class VariableLoweringMixin:
                         CleanupEntry("class", decl.name, struct_hint)
                     )
                 return
-            if isinstance(decl_type, HirCrefType) and isinstance(decl.initializer, HirNameRef):
+            if isinstance(decl_type, HirCrefType) and isinstance(
+                decl.initializer, HirNameRef
+            ):
                 bound = self._var_map.get(decl.initializer.name)
                 if bound is not None:
                     val, val_type = bound, decl_type
@@ -210,7 +245,9 @@ class VariableLoweringMixin:
             if alloc_var.type is None:
                 alloc_var.type = val_type
             if (
-                isinstance(self._canonical_type(decl_type or alloc_var.type), HirFuncType)
+                isinstance(
+                    self._canonical_type(decl_type or alloc_var.type), HirFuncType
+                )
                 and val.callable_abi == "clean"
                 and not force_legacy_callable_storage
             ):
@@ -222,11 +259,13 @@ class VariableLoweringMixin:
                 force_legacy_slot=force_legacy_callable_storage,
             )
             self._copy_callable_storage_abi_preserving_existing(alloc_var, val)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=val),
-                rhs=MirOperand(kind='var', value=alloc_var),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=val),
+                    rhs=MirOperand(kind="var", value=alloc_var),
+                )
+            )
             self._register_owned_container(decl.name, decl_type)
             self._register_owned_array(decl.name, decl_type)
             self._register_owned_variant(decl.name, decl_type)
@@ -236,9 +275,7 @@ class VariableLoweringMixin:
             self._register_owned_dict_view(decl.name, decl_type)
             self._register_owned_type_object_result(decl.name, decl_type)
             if struct_hint and not self._is_ref_like_type(decl_type):
-                self._cleanup_vars.append(
-                    CleanupEntry("class", decl.name, struct_hint)
-                )
+                self._cleanup_vars.append(CleanupEntry("class", decl.name, struct_hint))
 
     def _callable_decl_has_later_legacy_redefinition(
         self,
@@ -375,7 +412,9 @@ class VariableLoweringMixin:
     def _lower_runtime_function_alias_decl(self, decl: HirVarDecl) -> None:
         decl_type = decl.resolved_type
         alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
-        force_legacy_callable_storage = self._callable_decl_has_later_legacy_redefinition(decl)
+        force_legacy_callable_storage = (
+            self._callable_decl_has_later_legacy_redefinition(decl)
+        )
         target = decl.function_alias_target
         if not isinstance(target, HirFunction):
             raise TypeError("function alias declaration requires a resolved function")
@@ -383,17 +422,23 @@ class VariableLoweringMixin:
             target
         ):
             alloc_var.legacy_callable_boundary = True
-        if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(
-            target
+        if (
+            not force_legacy_callable_storage
+            and self._callable_target_can_use_clean_abi(target)
         ):
             alloc_var.callable_abi = "clean"
         self._current_func.locals.append(alloc_var)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
+        )
         self._var_map[decl.name] = alloc_var
 
         value = self._current_func.new_var("function_ptr")
         value.type = decl_type
-        if not force_legacy_callable_storage and self._callable_target_can_use_clean_abi(target):
+        if (
+            not force_legacy_callable_storage
+            and self._callable_target_can_use_clean_abi(target)
+        ):
             value.callable_abi = "clean"
         elif alloc_var.legacy_callable_boundary:
             value.legacy_callable_boundary = True
@@ -407,28 +452,42 @@ class VariableLoweringMixin:
                 else:
                     captured_var, _ = self._lower_expr(captured_expr)
                 captured_args.append(captured_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CALL,
-            dest=value,
-            lhs=MirOperand(kind="const", value="_closure_value" if captured_args else "_function_ptr"),
-            rhs=MirOperand(kind="const", value=[
-                self._lowered_function_name(target),
-                target,
-                *captured_args,
-            ] if captured_args else [self._lowered_function_name(target), target]),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CALL,
+                dest=value,
+                lhs=MirOperand(
+                    kind="const",
+                    value="_closure_value" if captured_args else "_function_ptr",
+                ),
+                rhs=MirOperand(
+                    kind="const",
+                    value=[
+                        self._lowered_function_name(target),
+                        target,
+                        *captured_args,
+                    ]
+                    if captured_args
+                    else [self._lowered_function_name(target), target],
+                ),
+            )
+        )
         value.mark_callable_environment_owned(bool(captured_args))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=value),
-            rhs=MirOperand(kind="var", value=alloc_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(kind="var", value=alloc_var),
+            )
+        )
         self._register_owned_callable(decl.name, decl_type)
 
     def _is_ref_like_type(self, typ: HirType | None) -> bool:
         return isinstance(typ, (HirRefType, HirCrefType, HirUrefType, HirVrefType))
 
-    def _invalidate_match_narrowing_for_var_redefinition(self, decl: HirVarDecl, alloc: MirVar) -> None:
+    def _invalidate_match_narrowing_for_var_redefinition(
+        self, decl: HirVarDecl, alloc: MirVar
+    ) -> None:
         self._match_narrowing_stack.append({f"name:{decl.name}": alloc})
 
     def _lower_ctor_var_decl(self, decl: HirVarDecl, call: HirCall) -> None:
@@ -439,9 +498,12 @@ class VariableLoweringMixin:
 
         alloc_var = MirVar(name=f"%{decl.name}_addr", type_hint=class_name)
         mf.locals.append(alloc_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ALLOCA, dest=alloc_var,
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ALLOCA,
+                dest=alloc_var,
+            )
+        )
         self._var_map[decl.name] = alloc_var
 
         ctor = self._resolved_constructor_for_call(call)
@@ -452,6 +514,4 @@ class VariableLoweringMixin:
             args=self._lower_constructor_arg_exprs(ctor, call),
         )
         if self._current_block.terminator is None:
-            self._cleanup_vars.append(
-                CleanupEntry("class", decl.name, class_name)
-            )
+            self._cleanup_vars.append(CleanupEntry("class", decl.name, class_name))

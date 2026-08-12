@@ -5,11 +5,13 @@ from __future__ import annotations
 from cyc.hir.nodes import HirFor, HirPrimitiveType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, Opcode
 
+__all__: list[str] = ["RangeLoopLoweringMixin"]
+
 
 class RangeLoopLoweringMixin:
     """Lower `for x in range(...)` loops."""
 
-    def _lower_for_range(self, stmt: HirFor):
+    def _lower_for_range(self, stmt: HirFor) -> None:
         """Optimized range-based for loop."""
         mf = self._current_func
         args = stmt.iterable.args
@@ -38,10 +40,13 @@ class RangeLoopLoweringMixin:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         old_binding, alloc = self._bind_loop_target(loop_var, int64_type)
 
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=start_val),
-            rhs=MirOperand(kind='var', value=alloc)))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=start_val),
+                rhs=MirOperand(kind="var", value=alloc),
+            )
+        )
 
         cond_block = mf.new_block("for_cond")
         body_block = mf.new_block("for_body")
@@ -50,17 +55,24 @@ class RangeLoopLoweringMixin:
         self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))
 
         self._current_block.terminator = MirInstr(
-            opcode=Opcode.BR, lhs=MirOperand(kind='const', value=cond_block.label))
+            opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label)
+        )
 
         self._current_block = cond_block
         load_v = mf.new_var("load")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD, dest=load_v, lhs=MirOperand(kind='var', value=alloc)))
-        cond_i1 = self._emit_range_condition(load_v, end_val, step_val, args[2] if len(args) >= 3 else None)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD, dest=load_v, lhs=MirOperand(kind="var", value=alloc)
+            )
+        )
+        cond_i1 = self._emit_range_condition(
+            load_v, end_val, step_val, args[2] if len(args) >= 3 else None
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
-            lhs=MirOperand(kind='var', value=cond_i1),
-            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)))
+            lhs=MirOperand(kind="var", value=cond_i1),
+            rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
+        )
 
         self._current_block = body_block
         self._enter_scope()
@@ -70,24 +82,37 @@ class RangeLoopLoweringMixin:
 
         if self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(
-                opcode=Opcode.BR, lhs=MirOperand(kind='const', value=step_block.label))
+                opcode=Opcode.BR, lhs=MirOperand(kind="const", value=step_block.label)
+            )
 
         self._current_block = step_block
         load2 = mf.new_var("load")
         load2.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD, dest=load2, lhs=MirOperand(kind='var', value=alloc)))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD, dest=load2, lhs=MirOperand(kind="var", value=alloc)
+            )
+        )
         inc_v = mf.new_var("inc")
         inc_v.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD, dest=inc_v,
-            lhs=MirOperand(kind='var', value=load2),
-            rhs=MirOperand(kind='var', value=step_val)))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE, lhs=MirOperand(kind='var', value=inc_v),
-            rhs=MirOperand(kind='var', value=alloc)))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=inc_v,
+                lhs=MirOperand(kind="var", value=load2),
+                rhs=MirOperand(kind="var", value=step_val),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=inc_v),
+                rhs=MirOperand(kind="var", value=alloc),
+            )
+        )
         self._current_block.terminator = MirInstr(
-            opcode=Opcode.BR, lhs=MirOperand(kind='const', value=cond_block.label))
+            opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label)
+        )
 
         self._current_block = merge_block
         self._loop_stack.pop()

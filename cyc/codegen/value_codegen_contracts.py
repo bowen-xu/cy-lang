@@ -9,6 +9,7 @@ __all__: list[str] = [
     "constant_payload",
     "integer_type_width",
     "ir_value_type",
+    "literal_struct_elements",
     "optional_ir_value_name",
     "optional_ir_value_type",
     "optional_pointer_pointee",
@@ -51,6 +52,10 @@ class _IRPointerTypeLike(Protocol):
 
 class _IRIntegerTypeLike(Protocol):
     width: int
+
+
+class _IRLiteralStructTypeLike(Protocol):
+    elements: tuple[object, ...]
 
 
 def ir_value_type(value: object) -> object:
@@ -96,3 +101,9 @@ def integer_type_width(typ: object) -> int:
     """返回已经由 backend capability 确认为 integer type 的位宽。"""
 
     return cast(_IRIntegerTypeLike, typ).width
+
+
+def literal_struct_elements(typ: object) -> tuple[object, ...]:
+    """返回已经由 provider 确认为 literal struct 的字段类型。"""
+
+    return tuple(cast(_IRLiteralStructTypeLike, typ).elements)

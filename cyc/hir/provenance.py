@@ -16,3 +16,4 @@ class HirProvenance:
     class_member_order: int | None = None
     builtin_module: str | None = None
     imported_dependency: bool = False
+    imported_public_name: str | None = None

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from cyc.hir.nodes import (
     HirArrayType,
     HirBinOp,
@@ -11,26 +9,31 @@ from cyc.hir.nodes import (
     HirListType,
     HirSetType,
     HirTupleType,
+    HirType,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["MembershipExpressionLoweringMixin"]
 
 
 class MembershipExpressionLoweringMixin:
     """Lower membership operators by dispatching to container-specific helpers."""
 
-    def _lower_membership_expr(self, expr: HirBinOp) -> tuple[MirVar, Any]:
+    def _lower_membership_expr(self, expr: HirBinOp) -> tuple[MirVar, HirType]:
         result = self._lower_positive_membership_expr(expr)
         if expr.op not in ("notin", "not in"):
             return result, expr.resolved_type
 
         negated = self._current_func.new_var("not_contains")
         negated.type = expr.resolved_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=negated,
-            lhs=MirOperand(kind="var", value=result),
-            rhs=MirOperand(kind="const", value=0),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=negated,
+                lhs=MirOperand(kind="var", value=result),
+                rhs=MirOperand(kind="const", value=0),
+            )
+        )
         return negated, expr.resolved_type
 
     def _lower_positive_membership_expr(self, expr: HirBinOp) -> MirVar:
@@ -46,6 +49,10 @@ class MembershipExpressionLoweringMixin:
         if isinstance(container_type, HirTupleType):
             return self._lower_tuple_membership(expr.right, expr.left, container_type)
         if isinstance(container_type, (HirDictType, HirSetType)):
-            return self._lower_hash_container_contains(expr.right, expr.left, container_type, expr.resolved_type)
+            return self._lower_hash_container_contains(
+                expr.right, expr.left, container_type, expr.resolved_type
+            )
 
-        raise NotImplementedError(f"membership lowering not implemented for {container_type}")
+        raise NotImplementedError(
+            f"membership lowering not implemented for {container_type}"
+        )

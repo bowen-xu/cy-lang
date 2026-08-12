@@ -9,10 +9,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
 
 from cyc.eh_abi import EH_PERSONALITY_SYMBOL
-from cyc.hir.nodes import HirPrimitiveType, HirUrefType, PrimitiveKind
+from cyc.hir.nodes import HirPrimitiveType, HirType, HirUrefType, PrimitiveKind
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
@@ -23,6 +22,33 @@ from cyc.mir.ir import (
 )
 
 DEFAULT_EH_PERSONALITY = EH_PERSONALITY_SYMBOL
+
+__all__: list[str] = [
+    "DEFAULT_EH_PERSONALITY",
+    "MirBeginCatchInstr",
+    "MirBuildStrValueInstr",
+    "MirCatchClause",
+    "MirCatchCleanupLayout",
+    "MirCatchDispatchTerminator",
+    "MirCatchLandingSequence",
+    "MirCaughtExceptionField",
+    "MirCaughtExceptionFieldInstr",
+    "MirCleanupAction",
+    "MirCleanupKind",
+    "MirEHRegion",
+    "MirEndCatchInstr",
+    "MirInvokeTerminator",
+    "MirIteratorNextEHLayout",
+    "MirLandingPad",
+    "MirResumeTerminator",
+    "MirRethrowTerminator",
+    "MirThrowTerminator",
+    "MirTryCatchLayout",
+    "build_catch_cleanup_layout",
+    "build_catch_landing_sequence",
+    "build_iterator_next_eh_layout",
+    "build_try_catch_layout",
+]
 
 
 class MirCleanupKind(Enum):
@@ -40,7 +66,7 @@ class MirCleanupAction:
 
     kind: MirCleanupKind
     target: MirVar | str | None = None
-    type: Any = None
+    type: HirType | None = None
     label: str | None = None
 
 
@@ -55,6 +81,8 @@ class MirCatchClause:
 
     @property
     def catches_all(self) -> bool:
+        """报告该 catch 是否接受所有异常类型。"""
+
         return self.type_name is None and self.type_id is None
 
 
@@ -69,6 +97,8 @@ class MirLandingPad:
     resume_label: str | None = None
 
     def catches_type(self, type_name: str | None, type_id: int | None = None) -> bool:
+        """报告 landing pad 是否包含匹配的 catch 子句。"""
+
         for clause in self.catches:
             if clause.catches_all:
                 return True
@@ -90,6 +120,8 @@ class MirEHRegion:
 
     @property
     def landing_label(self) -> str:
+        """返回当前区域 landing pad 的基本块标签。"""
+
         return self.landing_pad.label
 
 
@@ -98,11 +130,11 @@ class MirInvokeTerminator(MirTerminator):
     """Terminator form for a call that may unwind in zero-cost EH mode."""
 
     callee: MirOperand
-    args: tuple[Any, ...]
+    args: tuple[MirVar, ...]
     normal_label: str
     unwind_label: str
     dest: MirVar | None = None
-    return_type: Any = None
+    return_type: HirType | None = None
 
 
 @dataclass(frozen=True)
@@ -140,6 +172,8 @@ class MirCatchDispatchTerminator(MirTerminator):
 
     @property
     def catch_all_label(self) -> str | None:
+        """返回 catch-all 分支标签；不存在时返回 ``None``。"""
+
         for clause in self.catches:
             if clause.catches_all:
                 return clause.target_label
@@ -147,9 +181,13 @@ class MirCatchDispatchTerminator(MirTerminator):
 
     @property
     def default_label(self) -> str:
+        """返回 catch dispatch 的默认目标标签。"""
+
         return self.catch_all_label or self.unmatched_label
 
     def exact_type_cases(self) -> tuple[tuple[int, str], ...]:
+        """返回具有稳定异常类型标识的精确分支表。"""
+
         return tuple(
             (clause.type_id, clause.target_label)
             for clause in self.catches

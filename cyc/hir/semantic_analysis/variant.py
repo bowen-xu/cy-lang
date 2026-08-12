@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Callable, Type
+from collections.abc import Callable
 
+from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import (
-    HirExpression,
-    HirArrayType,
     HirArrayConsExpr,
+    HirArrayType,
     HirCall,
-    HirCrefExpr,
     HirConstType,
+    HirCrefExpr,
     HirCrefType,
     HirDictLiteral,
     HirDictType,
-    HirFuncType,
+    HirExpression,
     HirFunction,
+    HirFuncType,
     HirIListType,
     HirListLiteral,
     HirListType,
@@ -25,23 +26,24 @@ from cyc.hir.nodes import (
     HirRefType,
     HirSetLiteral,
     HirSetType,
-    HirType,
-    HirTypeObjectType,
     HirTupleLiteral,
     HirTupleType,
-    HirUnresolvedType,
+    HirType,
+    HirTypeObjectType,
     HirUnionType,
+    HirUnresolvedType,
     HirVariantConsExpr,
     HirVariantType,
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.semantic_analysis.call_resolution import (
     lookup_method_overloads,
     resolve_call_overload,
 )
 from cyc.hir.type_normalization import normalize_variant_type
+
+__all__: list[str] = ["VariantTypeSupportMixin"]
 
 
 class VariantTypeSupportMixin:
@@ -54,7 +56,7 @@ class VariantTypeSupportMixin:
     _resolve_type: Callable[[HirType], HirType]
     _check_assignable: Callable[[HirType, HirType], None]
     _infer_expr: Callable[[HirExpression], None]
-    _type_error_cls: Type[Exception] = TypeError
+    _type_error_cls: type[Exception] = TypeError
 
     def _is_variant_target(self, typ: HirType) -> bool:
         typ = self._resolve_type(typ)
@@ -181,14 +183,11 @@ class VariantTypeSupportMixin:
             for member in variant_type.members
         ):
             return value
-        coerce = getattr(self, "_coerce_type_object_value", None)
-        if coerce is None:
-            return value
         for member in variant_type.members:
             member_type = self._resolve_type(member)
             if not isinstance(member_type, HirTypeObjectType):
                 continue
-            coerced = coerce(value, member_type)
+            coerced = self._coerce_type_object_value(value, member_type)
             if coerced is not value:
                 value = coerced
             if isinstance(self._resolve_type(value.resolved_type), HirTypeObjectType):
@@ -252,9 +251,11 @@ class VariantTypeSupportMixin:
             ]
             expr.element_type = expected_type.inner
             actual_type = self._resolve_type(expr.resolved_type)
-            if isinstance(actual_type, HirArrayType):
-                if self._resolve_array_size(expected_type.size) == "...":
-                    expected_type.size = actual_type.size
+            if (
+                isinstance(actual_type, HirArrayType)
+                and self._resolve_array_size(expected_type.size) == "..."
+            ):
+                expected_type.size = actual_type.size
             expr.resolved_type = expected_type
             return expr
         if isinstance(expr, HirRefExpr) and isinstance(expected_type, HirRefType):
@@ -347,20 +348,16 @@ class VariantTypeSupportMixin:
                     expr.callee.name,
                     self._classes,
                     predicate=lambda func: (
-                        decorators_mark_staticmethod(
-                            getattr(func, "decorator_calls", [])
-                        )
-                        and not getattr(func, "is_ellipsis_body", False)
+                        decorators_mark_staticmethod(func.decorator_calls)
+                        and not func.is_ellipsis_body
                     ),
                 )
                 if method_overloads is None:
                     method = cls.method_definitions.get(expr.callee.name)
                     if (
                         method is None
-                        or not decorators_mark_staticmethod(
-                            getattr(method, "decorator_calls", [])
-                        )
-                        or getattr(method, "is_ellipsis_body", False)
+                        or not decorators_mark_staticmethod(method.decorator_calls)
+                        or method.is_ellipsis_body
                     ):
                         raise self._type_error_cls(
                             f"variant member {member_type} has no static method {expr.callee.name}"
@@ -376,13 +373,8 @@ class VariantTypeSupportMixin:
                     )
                 self._coerce_call_args(call, method)
                 self._check_call_kwargs(method, call)
-                check_closed = getattr(
-                    self, "_check_interface_call_args_closed_abi", None
-                )
-                if check_closed is not None and getattr(
-                    method, "is_interface_abi", False
-                ):
-                    check_closed(call, method)
+                if method.is_interface_abi:
+                    self._check_interface_call_args_closed_abi(call, method)
                 method_return = (
                     self._resolve_type(method.return_type)
                     if method.return_type

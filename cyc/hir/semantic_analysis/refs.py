@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Type
+from collections.abc import Callable
 
 from cyc.features.exceptions import exception_record_field, is_exception_record_type
 from cyc.hir.nodes import (
@@ -38,7 +38,8 @@ class CrefTypeSupportMixin:
     _infer_expr: Callable[[HirExpression], None]
     _resolve_type: Callable[[HirType | None], HirType | None]
     _is_none_type: Callable[[HirType], bool]
-    _type_error_cls: Type[Exception] = TypeError
+    _type_error_cls: type[Exception] = TypeError
+    _classes: dict[str, HirClass]
 
     def _value_type(self, typ: HirType | None) -> HirType | None:
         typ = self._resolve_type(typ)
@@ -107,9 +108,8 @@ class CrefTypeSupportMixin:
                 )
             if self._is_readonly_expr(target.obj):
                 raise self._type_error_cls("Cannot assign through cref")
-        if isinstance(target, HirSubscript):
-            if self._is_readonly_expr(target.obj):
-                raise self._type_error_cls("Cannot assign through cref")
+        if isinstance(target, HirSubscript) and self._is_readonly_expr(target.obj):
+            raise self._type_error_cls("Cannot assign through cref")
 
     def _is_readonly_expr(self, expr: HirExpression) -> bool:
         if (
@@ -144,7 +144,7 @@ class CrefTypeSupportMixin:
         if isinstance(expr, (HirNameRef, HirAttr, HirSubscript)):
             return True
         if isinstance(expr, HirCall) and not expr.args:
-            return isinstance(getattr(expr, "resolved_type", None), HirRefType)
+            return isinstance(expr.resolved_type, HirRefType)
         return False
 
     def _normalize_lvalue_candidate(self, expr: HirExpression) -> HirExpression:
@@ -152,7 +152,7 @@ class CrefTypeSupportMixin:
             fallback = expr.subscript_fallback
             if fallback is not None:
                 return fallback
-            target = getattr(expr, "resolved_def", None)
+            target = expr.resolved_def
             if not isinstance(target, HirClass):
                 self._infer_expr(expr)
                 return expr.subscript_fallback or expr
@@ -177,15 +177,17 @@ class CrefTypeSupportMixin:
             return False
         return not self._except_binding_has_object_field(except_decl, expr.name)
 
-    def _except_binding_has_object_field(self, except_decl, field_name: str) -> bool:
-        typ = self._resolve_type(getattr(except_decl, "resolved_type", None))
+    def _except_binding_has_object_field(
+        self,
+        except_decl: HirVarDecl,
+        field_name: str,
+    ) -> bool:
+        typ = self._resolve_type(except_decl.resolved_type)
         if typ is None:
-            typ = self._resolve_type(getattr(except_decl, "type_annotation", None))
+            typ = self._resolve_type(except_decl.type_annotation)
         if isinstance(typ, (HirRefType, HirCrefType)):
             typ = self._resolve_type(typ.inner)
-        if isinstance(typ, HirUnresolvedType) and typ.name in getattr(
-            self, "_classes", {}
-        ):
+        if isinstance(typ, HirUnresolvedType) and typ.name in self._classes:
             field_types = self._classes[typ.name].field_types
             return field_name in field_types
         return False
@@ -194,5 +196,5 @@ class CrefTypeSupportMixin:
         if exception_record_field(expr.name) is None:
             return False
         self._infer_expr(expr.obj)
-        obj_type = self._resolve_type(getattr(expr.obj, "resolved_type", None))
+        obj_type = self._resolve_type(expr.obj.resolved_type)
         return is_exception_record_type(obj_type)

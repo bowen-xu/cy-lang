@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from cyc.hir.decorators import (
@@ -11,14 +12,46 @@ from cyc.hir.decorators import (
     import_decorator_display_name,
     import_decorators_allow_namespace,
     import_decorators_require_functions,
+)
+from cyc.hir.decorators import (
     validate_import_decorators as validate_import_decorator_registry,
 )
-from cyc.hir.nodes import HirFunction, HirModule, HirResolvedImport
+from cyc.hir.nodes import (
+    HirAssociatedTypeDecl,
+    HirClass,
+    HirDecorator,
+    HirFunction,
+    HirImport,
+    HirModule,
+    HirNode,
+    HirProtocol,
+    HirResolvedImport,
+    HirTypeAlias,
+    HirVarDecl,
+)
 from cyc.hir.symbol_identity import set_function_source_name
+
+__all__: list[str] = [
+    "ImportSelectionError",
+    "ImportSemantics",
+    "clone_imported_decl",
+    "decl_public_name",
+    "find_exported_decl",
+    "import_decorator_calls",
+    "import_decorator_semantics",
+    "import_mode",
+    "insert_imported_modules",
+    "is_builtin_decl",
+    "is_exportable_decl",
+    "is_overload_import",
+    "iter_exported_decls",
+    "select_imports",
+    "validate_import_decorators",
+]
 
 
 class ImportSelectionError(Exception):
-    pass
+    """表示 import 选择或 decorator 语义不合法。"""
 
 
 @dataclass(frozen=True)
@@ -31,13 +64,19 @@ class ImportSemantics:
     allow_namespace_import: bool = True
 
 
-def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirResolvedImport]]:
+def select_imports(
+    imported: HirModule,
+    imp: HirImport,
+) -> tuple[list[HirModule], list[HirResolvedImport]]:
     """
-    它不负责找文件，而是负责把一个已经加载好的 `HirModule` 按 import 语义选成当前模块可见的绑定。
+    它不负责找文件，而是负责把一个已经加载好的 `HirModule`
+    按 import 语义选成当前模块可见的绑定。
 
     它处理三类 import：
-    - `import module`: 生成 namespace import。当前模块得到一个 `HirModule` 形式的 namespace 符号。
-    - `from module import name`: 查找被导入模块的导出声明，生成 `HirResolvedImport`：
+    - `import module`: 生成 namespace import。当前模块得到一个
+      `HirModule` 形式的 namespace 符号。
+    - `from module import name`: 查找被导入模块的导出声明，生成
+      `HirResolvedImport`：
         ```
         HirResolvedImport(local_name, imported_module, source_name, mode)
         ```
@@ -48,7 +87,9 @@ def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirR
     @overload
     from other import choose
     ```
-    `@overload` 会让 import 的 binding mode 变成 `"append"`，普通 import 则是 `"replace"`。此外，当前 `@overload import` 要求导入目标是函数，并且不允许 namespace import。
+    `@overload` 会让 import 的 binding mode 变成 `"append"`，普通
+    import 则是 `"replace"`。此外，当前 `@overload import` 要求导入目标是函数，
+    并且不允许 namespace import。
     """
     semantics = import_decorator_semantics(imp)
 
@@ -56,13 +97,21 @@ def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirR
     names: list[HirResolvedImport] = []
 
     if imp.is_wildcard:
-        for public_name, _ in iter_exported_decls(imported, functions_only=semantics.functions_only):
-            names.append(HirResolvedImport(public_name, imported, public_name, semantics.binding_mode))
+        for public_name, _ in iter_exported_decls(
+            imported, functions_only=semantics.functions_only
+        ):
+            names.append(
+                HirResolvedImport(
+                    public_name, imported, public_name, semantics.binding_mode
+                )
+            )
         return modules, names
 
-    if not imp.names or getattr(imp, "is_namespace_import", False):
+    if not imp.names or imp.is_namespace_import:
         if not semantics.allow_namespace_import:
-            raise ImportSelectionError(f"@{semantics.name} import module does not import any functions")
+            raise ImportSelectionError(
+                f"@{semantics.name} import module does not import any functions"
+            )
         modules.append(_namespace_import(imported, imp))
         return modules, names
 
@@ -70,22 +119,34 @@ def select_imports(imported: HirModule, imp) -> tuple[list[HirModule], list[HirR
         local_name = alias or name
         decl = find_exported_decl(imported, name)
         if decl is None:
-            raise ImportSelectionError(f"Module {imported.name} has no exported symbol {name}")
+            raise ImportSelectionError(
+                f"Module {imported.name} has no exported symbol {name}"
+            )
         if semantics.functions_only and not isinstance(decl, HirFunction):
-            raise ImportSelectionError(f"@{semantics.name} from {imported.name} import {name} requires a function symbol")
-        names.append(HirResolvedImport(local_name, imported, name, semantics.binding_mode))
+            raise ImportSelectionError(
+                f"@{semantics.name} from {imported.name} import {name} requires a function symbol"
+            )
+        names.append(
+            HirResolvedImport(local_name, imported, name, semantics.binding_mode)
+        )
     return modules, names
 
 
-def is_overload_import(imp) -> bool:
+def is_overload_import(imp: HirImport) -> bool:
+    """报告 import 是否使用追加重载的绑定模式。"""
+
     return import_decorator_semantics(imp).binding_mode == "append"
 
 
-def validate_import_decorators(imp) -> None:
-    import_decorator_semantics(imp)
+def validate_import_decorators(imp: HirImport) -> None:
+    """校验 import decorator 组合是否合法。"""
+
+    _ = import_decorator_semantics(imp)
 
 
-def import_decorator_semantics(imp) -> ImportSemantics:
+def import_decorator_semantics(imp: HirImport) -> ImportSemantics:
+    """将 import decorator 归一化为稳定的选择语义。"""
+
     decorators = import_decorator_calls(imp)
     try:
         validate_import_decorator_registry(decorators)
@@ -99,26 +160,27 @@ def import_decorator_semantics(imp) -> ImportSemantics:
     )
 
 
-def import_decorator_calls(imp):
-    calls = getattr(imp, "decorator_calls", None)
-    if calls:
-        return calls
-    return [_LegacyDecorator(name) for name in getattr(imp, "decorators", [])]
+def import_decorator_calls(imp: HirImport) -> list[HirDecorator]:
+    """返回 import 的结构化 decorator 调用。"""
+
+    if imp.decorator_calls:
+        return imp.decorator_calls
+    return [HirDecorator(name=name) for name in imp.decorators]
 
 
-class _LegacyDecorator:
-    def __init__(self, name: str):
-        self.name = name
+def import_mode(imp: HirImport) -> str:
+    """返回 import 在当前作用域中的绑定模式。"""
 
-    def has_arguments(self) -> bool:
-        return False
-
-
-def import_mode(imp) -> str:
     return import_decorator_semantics(imp).binding_mode
 
 
-def iter_exported_decls(imported: HirModule, *, functions_only: bool = False):
+def iter_exported_decls(
+    imported: HirModule,
+    *,
+    functions_only: bool = False,
+) -> Iterator[tuple[str, HirNode]]:
+    """按源码顺序遍历模块可导出的声明。"""
+
     for decl in imported.declarations:
         public_name = decl_public_name(decl)
         if not public_name or public_name.startswith("_"):
@@ -130,14 +192,20 @@ def iter_exported_decls(imported: HirModule, *, functions_only: bool = False):
         yield public_name, decl
 
 
-def find_exported_decl(imported: HirModule, name: str):
+def find_exported_decl(imported: HirModule, name: str) -> HirNode | None:
+    """按公开名称查找模块导出声明。"""
+
     for public_name, decl in iter_exported_decls(imported):
         if public_name == name:
             return decl
     return None
 
 
-def insert_imported_modules(hir_module: HirModule, imported_modules: list[HirModule]) -> None:
+def insert_imported_modules(
+    hir_module: HirModule, imported_modules: list[HirModule]
+) -> None:
+    """把 namespace import 插入模块声明与执行体的稳定位置。"""
+
     if not imported_modules:
         return
 
@@ -148,31 +216,56 @@ def insert_imported_modules(hir_module: HirModule, imported_modules: list[HirMod
     hir_module.body[body_insert_at:body_insert_at] = imported_modules
 
 
-def is_exportable_decl(decl) -> bool:
+def is_exportable_decl(decl: HirNode) -> bool:
+    """报告声明是否允许通过普通 import 导出。"""
+
     return not _is_imported_entry_point(decl) and not is_builtin_decl(decl)
 
 
-def is_builtin_decl(decl) -> bool:
+def is_builtin_decl(decl: HirNode) -> bool:
+    """报告声明是否来自内建模块。"""
+
     return decl.provenance.builtin_module is not None
 
 
-def decl_public_name(decl) -> str | None:
-    if hasattr(decl, "source_name"):
-        return decl.source_name or decl.name
-    return getattr(decl, "name", None)
+def decl_public_name(decl: HirNode) -> str | None:
+    """返回声明对 import 系统公开的稳定源码名称。"""
+
+    if decl.provenance.imported_public_name is not None:
+        return decl.provenance.imported_public_name
+    if isinstance(decl, HirFunction):
+        return decl.source_name
+    if isinstance(
+        decl,
+        (
+            HirAssociatedTypeDecl,
+            HirClass,
+            HirModule,
+            HirProtocol,
+            HirTypeAlias,
+            HirVarDecl,
+        ),
+    ):
+        return decl.name
+    return None
 
 
-def clone_imported_decl(decl, local_name: str | None = None):
+def clone_imported_decl(
+    decl: HirNode,
+    local_name: str | None = None,
+) -> HirNode:
+    """深拷贝导入声明并记录其依赖来源与公开别名。"""
+
     cloned = copy.deepcopy(decl)
-    cloned._imported = True
+    cloned.provenance.imported_dependency = True
     if local_name and isinstance(cloned, HirFunction):
         set_function_source_name(cloned, local_name)
-    elif local_name and hasattr(cloned, "name"):
-        cloned.source_name = local_name
+    elif local_name:
+        cloned.provenance.imported_public_name = local_name
     return cloned
 
 
-def _namespace_import(imported: HirModule, imp) -> HirModule:
+def _namespace_import(imported: HirModule, imp: HirImport) -> HirModule:
     module_alias = imp.names[0][1] if imp.names and imp.names[0][1] else imp.module
     namespace = copy.deepcopy(imported)
     namespace.name = module_alias
@@ -180,15 +273,15 @@ def _namespace_import(imported: HirModule, imp) -> HirModule:
         clone_imported_decl(decl)
         for _public_name, decl in iter_exported_decls(imported)
     ]
-    namespace._imported = True
+    namespace.provenance.imported_dependency = True
     return namespace
 
 
-def _is_imported_entry_point(decl) -> bool:
-    return getattr(decl, "name", None) == "main"
+def _is_imported_entry_point(decl: HirNode) -> bool:
+    return isinstance(decl, HirFunction) and decl.name == "main"
 
 
-def _first_non_builtin_index(decls: list) -> int:
+def _first_non_builtin_index(decls: Sequence[HirNode]) -> int:
     index = 0
     while index < len(decls) and is_builtin_decl(decls[index]):
         index += 1

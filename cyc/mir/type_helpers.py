@@ -56,23 +56,33 @@ class MirTypeHelperMixin:
         if isinstance(expected, (HirRefType, HirCrefType, HirVrefType)):
             expected = self._canonical_type(expected.inner)
         if isinstance(expected, HirVariantType):
-            return any(self._type_matches(actual, member) for member in expected.members)
+            return any(
+                self._type_matches(actual, member) for member in expected.members
+            )
         if isinstance(actual, HirTupleType) and isinstance(expected, HirTupleType):
             if len(actual.elements) != len(expected.elements):
                 return False
             return all(
                 self._types_match(actual_element, expected_element)
-                for actual_element, expected_element in zip(actual.elements, expected.elements)
+                for actual_element, expected_element in zip(
+                    actual.elements, expected.elements
+                )
             )
-        if isinstance(actual, HirPrimitiveType) and isinstance(expected, HirPrimitiveType):
+        if isinstance(actual, HirPrimitiveType) and isinstance(
+            expected, HirPrimitiveType
+        ):
             return actual.kind == expected.kind
         if self._is_runtime_protocol_type(expected):
             return self._type_satisfies_runtime_protocol(actual, expected)
         if self._is_runtime_class_interface_type(expected):
-            class_interface_result = self._type_satisfies_runtime_class_interface(actual, expected)
+            class_interface_result = self._type_satisfies_runtime_class_interface(
+                actual, expected
+            )
             if class_interface_result is not None:
                 return class_interface_result
-        if isinstance(actual, HirUnresolvedType) and isinstance(expected, HirUnresolvedType):
+        if isinstance(actual, HirUnresolvedType) and isinstance(
+            expected, HirUnresolvedType
+        ):
             if actual.name == expected.name:
                 return True
             return self._is_subclass_name(actual.name, expected.name)
@@ -81,7 +91,7 @@ class MirTypeHelperMixin:
     def _canonical_type(self, typ: HirType | None) -> HirType | None:
         if typ is None:
             return None
-        if isinstance(typ, HirUnresolvedType) and typ.name in ('None', 'NoneType'):
+        if isinstance(typ, HirUnresolvedType) and typ.name in ("None", "NoneType"):
             return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         if self._is_list_iterator_type(typ):
             metadata = self._iterator_type_metadata(typ)
@@ -210,8 +220,12 @@ class MirTypeHelperMixin:
             return self._protocol_has_member(protocol_name, member_name)
         if self._is_runtime_class_interface_type(typ):
             target_key = self._protocol_runtime_key(typ)
-            methods = self._vref_class_interface_methods_for_target_name(target_key or protocol_name)
-            return any((method.source_name or method.name) == member_name for method in methods)
+            methods = self._vref_class_interface_methods_for_target_name(
+                target_key or protocol_name
+            )
+            return any(
+                (method.source_name or method.name) == member_name for method in methods
+            )
         if isinstance(typ, HirUnresolvedType):
             return self._class_has_member(typ.name, member_name)
         return False
@@ -267,7 +281,9 @@ class MirTypeHelperMixin:
             return list(protocol.runtime_class_names_by_key.get(key, []))
         return list(protocol.runtime_class_names)
 
-    def _type_satisfies_runtime_protocol(self, actual: HirType | None, protocol_type: HirType) -> bool:
+    def _type_satisfies_runtime_protocol(
+        self, actual: HirType | None, protocol_type: HirType
+    ) -> bool:
         actual = self._canonical_type(actual)
         if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
             actual = self._canonical_type(actual.inner)
@@ -292,7 +308,9 @@ class MirTypeHelperMixin:
         class_name = self._protocol_type_name(typ)
         return class_name in self._classes
 
-    def _runtime_class_interface_class_names(self, interface_type: HirType | None) -> list[str]:
+    def _runtime_class_interface_class_names(
+        self, interface_type: HirType | None
+    ) -> list[str]:
         class_name = self._protocol_type_name(interface_type)
         cls = self._classes.get(class_name)
         if cls is None:
@@ -302,7 +320,9 @@ class MirTypeHelperMixin:
             return list(cls.runtime_class_names_by_key.get(key, []))
         return list(cls.runtime_class_names)
 
-    def _type_satisfies_runtime_class_interface(self, actual: HirType | None, interface_type: HirType) -> bool | None:
+    def _type_satisfies_runtime_class_interface(
+        self, actual: HirType | None, interface_type: HirType
+    ) -> bool | None:
         actual = self._canonical_type(actual)
         if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
             actual = self._canonical_type(actual.inner)
@@ -312,7 +332,9 @@ class MirTypeHelperMixin:
         if class_name not in self._classes:
             return None
         if actual.name == class_name or self._is_subclass_name(actual.name, class_name):
-            return self._class_interface_explicit_bindings_match_actual(actual.name, interface_type)
+            return self._class_interface_explicit_bindings_match_actual(
+                actual.name, interface_type
+            )
         if not self._is_runtime_class_interface_type(interface_type):
             return None
         runtime_names = self._runtime_class_interface_class_names(interface_type)
@@ -325,7 +347,9 @@ class MirTypeHelperMixin:
                 return False
         return None
 
-    def _class_interface_explicit_bindings_match_actual(self, actual_name: str, interface_type: HirType) -> bool:
+    def _class_interface_explicit_bindings_match_actual(
+        self, actual_name: str, interface_type: HirType
+    ) -> bool:
         interface_type = self._canonical_type(interface_type)
         if not isinstance(interface_type, HirConstrainedProtocolType):
             return True
@@ -347,7 +371,7 @@ class MirTypeHelperMixin:
     def _type_id(self, typ: HirType | None) -> int:
         """Stable compile-time type id for the current static type model."""
         if typ is None:
-            name = 'unknown'
+            name = "unknown"
         elif isinstance(typ, HirPrimitiveType):
             name = typ.kind.name.lower()
         elif isinstance(typ, HirUnresolvedType):
@@ -358,7 +382,7 @@ class MirTypeHelperMixin:
         for ch in name:
             result ^= ord(ch)
             result *= 1099511628211
-            result &= 0x7fffffffffffffff
+            result &= 0x7FFFFFFFFFFFFFFF
         return result
 
     def _runtime_type_id(self, typ: HirType | None) -> int:
@@ -368,11 +392,15 @@ class MirTypeHelperMixin:
             return self._type_id(self._canonical_type(typ.inner))
         return self._type_id(typ)
 
-    def _variant_member_index(self, variant_type: HirVariantType, target_type: HirType) -> int | None:
+    def _variant_member_index(
+        self, variant_type: HirVariantType, target_type: HirType
+    ) -> int | None:
         indexes = self._variant_member_indexes(variant_type, target_type)
         return indexes[0] if indexes else None
 
-    def _variant_member_indexes(self, variant_type: HirVariantType, target_type: HirType) -> list[int]:
+    def _variant_member_indexes(
+        self, variant_type: HirVariantType, target_type: HirType
+    ) -> list[int]:
         target_type = self._canonical_type(target_type)
         indexes: list[int] = []
         for index, member in enumerate(variant_type.members):
@@ -419,7 +447,6 @@ class MirTypeHelperMixin:
     def _array_iterator_size(self, typ: HirType) -> int:
         return self._array_size(self._array_iterator_array_type(typ))
 
-
     def _is_dict_iterator_type(self, typ: HirType | None) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "dict.iterator"
 
@@ -430,7 +457,10 @@ class MirTypeHelperMixin:
         return self._is_dict_iterator_type(typ) or self._is_set_iterator_type(typ)
 
     def _is_dict_view_iterator_type(self, typ: HirType | None) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name in {"dict.values.iterator", "dict.items.iterator"}
+        return isinstance(typ, HirUnresolvedType) and typ.name in {
+            "dict.values.iterator",
+            "dict.items.iterator",
+        }
 
     def _is_tuple_iterator_type(self, typ: HirType | None) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "tuple.iterator"
@@ -486,23 +516,23 @@ class MirTypeHelperMixin:
     ) -> GroundedFunction | None:
         method_name = self._get_operator_method(expr.op)
         if method_name not in {
-            '__add__',
-            '__sub__',
-            '__mul__',
-            '__truncdiv__',
-            '__div__',
-            '__mod__',
-            '__and__',
-            '__or__',
-            '__xor__',
-            '__lshift__',
-            '__rshift__',
-            '__eq__',
-            '__ne__',
-            '__lt__',
-            '__le__',
-            '__gt__',
-            '__ge__',
+            "__add__",
+            "__sub__",
+            "__mul__",
+            "__truncdiv__",
+            "__div__",
+            "__mod__",
+            "__and__",
+            "__or__",
+            "__xor__",
+            "__lshift__",
+            "__rshift__",
+            "__eq__",
+            "__ne__",
+            "__lt__",
+            "__le__",
+            "__gt__",
+            "__ge__",
         }:
             return None
         left_type = self._primitive_type_name(expr.left.resolved_type)
@@ -515,7 +545,9 @@ class MirTypeHelperMixin:
             return None
         if left_type == "str" or right_type == "str":
             return None
-        target = self._grounding.primitive_method_function(left_type, method_name, (right_type,))
+        target = self._grounding.primitive_method_function(
+            left_type, method_name, (right_type,)
+        )
         if target is False or target is None:
             return None
         return target
@@ -535,7 +567,9 @@ class MirTypeHelperMixin:
             return None
         if method_name == "__invert__" and operand_type.startswith("float"):
             return None
-        target = self._grounding.primitive_method_function(operand_type, method_name, ())
+        target = self._grounding.primitive_method_function(
+            operand_type, method_name, ()
+        )
         if target is False or target is None:
             return None
         return target

@@ -5,6 +5,7 @@ from __future__ import annotations
 from cyc.hir.nodes import (
     HirCrefType,
     HirFor,
+    HirFunction,
     HirPrimitiveType,
     HirRefType,
     HirType,
@@ -21,9 +22,19 @@ __all__: list[str] = ["SequenceLoopLoweringMixin"]
 class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
     """Lower 使用 `__len__`/`__getitem__` 的 sequence protocol 循环。"""
 
-    def _lower_for_sequence_protocol(self, stmt: HirFor, iterable_type):
+    def _lower_for_sequence_protocol(
+        self,
+        stmt: HirFor,
+        iterable_type: HirType,
+    ) -> None:
+        del iterable_type
         len_method = stmt.loop_dispatch.sequence_len_function
         getitem_method = stmt.loop_dispatch.sequence_getitem_function
+        if not isinstance(len_method, HirFunction) or not isinstance(
+            getitem_method,
+            HirFunction,
+        ):
+            raise TypeError("sequence protocol loop is missing resolved methods")
         receiver = stmt.loop_dispatch.cref_receiver or stmt.iterable
         obj_var, _ = self._lower_expr(receiver)
         len_var = self._emit_sequence_protocol_len(obj_var, len_method)
@@ -40,11 +51,21 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             ),
         )
 
-    def _lower_for_enumerate_sequence_protocol(self, stmt: HirFor, iterable_type):
+    def _lower_for_enumerate_sequence_protocol(
+        self,
+        stmt: HirFor,
+        iterable_type: HirType,
+    ) -> None:
+        del iterable_type
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(sequence protocol) expects two targets")
         len_method = stmt.loop_dispatch.sequence_len_function
         getitem_method = stmt.loop_dispatch.sequence_getitem_function
+        if not isinstance(len_method, HirFunction) or not isinstance(
+            getitem_method,
+            HirFunction,
+        ):
+            raise TypeError("sequence protocol loop is missing resolved methods")
         receiver = stmt.loop_dispatch.cref_receiver or stmt.iterable.args[0]
         obj_var, _ = self._lower_expr(receiver)
         len_var = self._emit_sequence_protocol_len(obj_var, len_method)
@@ -66,9 +87,9 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         stmt: HirFor,
         obj_var: MirVar,
         len_var: MirVar,
-        getitem_method,
+        getitem_method: HirFunction,
         target_specs: list[tuple[str, HirType, str]],
-    ):
+    ) -> None:
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         old_bindings: list[tuple[str, MirVar | None]] = []
@@ -202,14 +223,22 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 
-    def _emit_sequence_protocol_len(self, obj_var: MirVar, len_method) -> MirVar:
+    def _emit_sequence_protocol_len(
+        self,
+        obj_var: MirVar,
+        len_method: HirFunction,
+    ) -> MirVar:
         result = self._current_func.new_var("seq_len")
         result.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._emit_sequence_protocol_method_call(obj_var, len_method, [], result)
         return result
 
     def _emit_sequence_protocol_getitem(
-        self, obj_var: MirVar, idx_var: MirVar, getitem_method, value_type: HirType
+        self,
+        obj_var: MirVar,
+        idx_var: MirVar,
+        getitem_method: HirFunction,
+        value_type: HirType,
     ) -> MirVar:
         raw_type = (
             self._canonical_type(getitem_method.return_type)
@@ -235,7 +264,10 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         return result
 
     def _emit_sequence_protocol_getitem_addr(
-        self, obj_var: MirVar, idx_var: MirVar, getitem_method
+        self,
+        obj_var: MirVar,
+        idx_var: MirVar,
+        getitem_method: HirFunction,
     ) -> MirVar | None:
         raw_type = (
             self._canonical_type(getitem_method.return_type)
@@ -251,7 +283,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         return result
 
-    def _sequence_protocol_item_type(self, getitem_method) -> HirType:
+    def _sequence_protocol_item_type(self, getitem_method: HirFunction) -> HirType:
         raw_type = (
             self._canonical_type(getitem_method.return_type)
             if getitem_method.return_type
@@ -262,7 +294,11 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         return raw_type
 
     def _emit_sequence_protocol_method_call(
-        self, obj_var: MirVar, method, args: list[MirVar], result: MirVar
+        self,
+        obj_var: MirVar,
+        method: HirFunction,
+        args: list[MirVar],
+        result: MirVar,
     ) -> None:
         if isinstance(self._canonical_type(obj_var.type), HirVrefType):
             if self._sequence_vref_call_uses_clean_abi(method):
@@ -283,11 +319,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                     )
                 )
                 return
-            name = (
-                getattr(method, "source_name", None)
-                or getattr(method, "name", None)
-                or "vref sequence method"
-            )
+            name = method.source_name or method.name or "vref sequence method"
             raise TypeError(
                 f"{name}: unsupported legacy vref sequence protocol call; use clean vref ABI"
             )
@@ -301,18 +333,16 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),
         )
 
-    def _sequence_vref_call_uses_clean_abi(self, method) -> bool:
+    def _sequence_vref_call_uses_clean_abi(self, method: HirFunction) -> bool:
         if not self._current_function_can_use_clean_dynamic_dispatch():
             return False
-        if not self._uses_zero_cost_exceptions():
-            return False
-        return method is not None
+        return self._uses_zero_cost_exceptions()
 
-    def _mangle_method_name(self, method) -> str:
+    def _mangle_method_name(self, method: HirFunction) -> str:
         owner_cls_name = method.symbol_identity.owner_name
         if owner_cls_name is None and method.params:
-            self_type = method.params[0].type_annotation or getattr(
-                method.params[0], "resolved_type", None
+            self_type = (
+                method.params[0].type_annotation or method.params[0].resolved_type
             )
             if isinstance(self_type, HirUnresolvedType):
                 owner_cls_name = self_type.name

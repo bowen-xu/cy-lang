@@ -12,7 +12,11 @@ from cyc.hir.nodes import (
     HirUnaryOp,
     HirVarDecl,
 )
-from cyc.hir.semantic_analysis.const_eval import ConstEvalError, ConstEvaluator, eval_const_expr
+from cyc.hir.semantic_analysis.const_eval import (
+    ConstEvalError,
+    ConstEvaluator,
+    eval_const_expr,
+)
 
 
 class ConstExpressionEvaluationTests(unittest.TestCase):
@@ -35,7 +39,8 @@ class ConstExpressionEvaluationTests(unittest.TestCase):
         reference = HirNameRef("base", resolved_def=declaration)
 
         self.assertEqual(eval_const_expr(reference), 7)
-        self.assertEqual(declaration._const_value, 7)
+        self.assertEqual(declaration.const_value, 7)
+        self.assertTrue(declaration.has_const_value)
 
     def test_rejects_runtime_name_reference(self) -> None:
         declaration = HirVarDecl("value", initializer=HirLiteral(1, "int"))
@@ -65,14 +70,16 @@ class ConstEvaluatorTraversalTests(unittest.TestCase):
             initializer=HirLiteral(13, "int"),
             is_const=True,
         )
-        function = HirFunction("use_const", body=[local_const, HirReturn(HirLiteral(0, "int"))])
+        function = HirFunction(
+            "use_const", body=[local_const, HirReturn(HirLiteral(0, "int"))]
+        )
         module = HirModule("consts", declarations=[module_const, function])
 
         result = ConstEvaluator().evaluate(module)
 
         self.assertIs(result, module)
-        self.assertEqual(module_const._const_value, 11)
-        self.assertEqual(local_const._const_value, 13)
+        self.assertEqual(module_const.const_value, 11)
+        self.assertEqual(local_const.const_value, 13)
 
 
 if __name__ == "__main__":

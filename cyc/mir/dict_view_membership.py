@@ -2,35 +2,48 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirExpression, HirPrimitiveType, PrimitiveKind
+from cyc.hir.nodes import HirExpression, HirPrimitiveType, HirType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["DictViewMembershipLoweringMixin"]
 
 
 class DictViewMembershipLoweringMixin:
     """Lower membership over borrowed dict views without runtime view objects."""
 
-    def _lower_dict_view_membership(self, expr: HirExpression, needle_expr: HirExpression) -> MirVar:
+    def _lower_dict_view_membership(
+        self, expr: HirExpression, needle_expr: HirExpression
+    ) -> MirVar:
         view_type = self._canonical_type(expr.resolved_type)
         if not self._is_dict_view_type(view_type):
-            raise NotImplementedError(f"membership lowering not implemented for {view_type}")
+            raise NotImplementedError(
+                f"membership lowering not implemented for {view_type}"
+            )
         if view_type.name == "dict.values":
             needle_var, _ = self._lower_expr(needle_expr)
             return self._lower_dict_values_membership(expr, needle_var)
         if view_type.name == "dict.items":
             return self._lower_dict_items_membership(expr, needle_expr)
-        raise NotImplementedError(f"membership lowering not implemented for {view_type}")
+        raise NotImplementedError(
+            f"membership lowering not implemented for {view_type}"
+        )
 
-    def _lower_dict_values_membership(self, expr: HirExpression, needle_var: MirVar) -> MirVar:
+    def _lower_dict_values_membership(
+        self, expr: HirExpression, needle_var: MirVar
+    ) -> MirVar:
         view_type = self._canonical_type(expr.resolved_type)
         if not self._is_dict_view_type(view_type) or view_type.name != "dict.values":
-            raise NotImplementedError(f"membership lowering not implemented for {view_type}")
+            raise NotImplementedError(
+                f"membership lowering not implemented for {view_type}"
+            )
 
-        mf = self._current_func
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         dict_var = self._lower_dict_view_source(expr)
 
-        result_alloc = self._alloc_initialized_slot("dict_values_contains_addr", bool_type)
+        result_alloc = self._alloc_initialized_slot(
+            "dict_values_contains_addr", bool_type
+        )
         idx_alloc = self._alloc_initialized_slot("dict_values_idx_addr", int64_type)
         len_var = self._lower_dict_values_len(dict_var)
 
@@ -40,43 +53,64 @@ class DictViewMembershipLoweringMixin:
             lhs=MirOperand(kind="const", value=blocks["cond"].label),
         )
 
-        idx_val = self._lower_dict_values_membership_cond(idx_alloc, len_var, bool_type, blocks)
-        self._lower_dict_values_membership_body(expr, dict_var, idx_val, needle_var, bool_type, blocks)
+        idx_val = self._lower_dict_values_membership_cond(
+            idx_alloc, len_var, bool_type, blocks
+        )
+        self._lower_dict_values_membership_body(
+            expr, dict_var, idx_val, needle_var, bool_type, blocks
+        )
         self._lower_dict_values_membership_found(result_alloc, bool_type, blocks)
         self._lower_dict_view_step(blocks["step"], idx_alloc, blocks["cond"].label)
 
         self._current_block = blocks["merge"]
         return self._load_dict_values_membership_result(result_alloc, bool_type)
 
-    def _lower_dict_items_membership(self, expr: HirExpression, needle_expr: HirExpression) -> MirVar:
+    def _lower_dict_items_membership(
+        self, expr: HirExpression, needle_expr: HirExpression
+    ) -> MirVar:
         view_type = self._canonical_type(expr.resolved_type)
         if not self._is_dict_view_type(view_type) or view_type.name != "dict.items":
-            raise NotImplementedError(f"membership lowering not implemented for {view_type}")
+            raise NotImplementedError(
+                f"membership lowering not implemented for {view_type}"
+            )
 
         key_type = self._dict_view_key_type(view_type)
         value_type = self._dict_view_value_type(view_type)
         needle_var = self._lower_dict_items_membership_tuple_addr(needle_expr)
-        needle_key = self._tuple_elem_addr(needle_var, key_type, 0, "dict_items_needle_key_addr")
-        needle_value = self._tuple_elem_addr(needle_var, value_type, 1, "dict_items_needle_value_addr")
-        key_var = self._load_view_membership_operand(needle_key, key_type, "dict_items_needle_key")
-        value_var = self._load_view_membership_operand(needle_value, value_type, "dict_items_needle_value")
+        needle_key = self._tuple_elem_addr(
+            needle_var, key_type, 0, "dict_items_needle_key_addr"
+        )
+        needle_value = self._tuple_elem_addr(
+            needle_var, value_type, 1, "dict_items_needle_value_addr"
+        )
+        key_var = self._load_view_membership_operand(
+            needle_key, key_type, "dict_items_needle_key"
+        )
+        value_var = self._load_view_membership_operand(
+            needle_value, value_type, "dict_items_needle_value"
+        )
 
         return self._lower_dict_items_membership_scan(expr, key_var, value_var)
 
-    def _lower_dict_items_membership_tuple_addr(self, needle_expr: HirExpression) -> MirVar:
+    def _lower_dict_items_membership_tuple_addr(
+        self, needle_expr: HirExpression
+    ) -> MirVar:
         if self._is_lowerable_lvalue_expr(needle_expr):
             return self._lower_lvalue_addr(needle_expr)
         needle_var, _ = self._lower_expr(needle_expr)
         return needle_var
 
-    def _lower_dict_items_membership_scan(self, expr: HirExpression, needle_key: MirVar, needle_value: MirVar) -> MirVar:
+    def _lower_dict_items_membership_scan(
+        self, expr: HirExpression, needle_key: MirVar, needle_value: MirVar
+    ) -> MirVar:
         view_type = self._canonical_type(expr.resolved_type)
-        mf = self._current_func
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         dict_var = self._lower_dict_view_source(expr)
 
-        result_alloc = self._alloc_initialized_slot("dict_items_contains_addr", bool_type)
+        result_alloc = self._alloc_initialized_slot(
+            "dict_items_contains_addr", bool_type
+        )
         idx_alloc = self._alloc_initialized_slot("dict_items_idx_addr", int64_type)
         len_var = self._lower_dict_view_len(dict_var, "dict_items_len")
 
@@ -86,34 +120,46 @@ class DictViewMembershipLoweringMixin:
             lhs=MirOperand(kind="const", value=blocks["cond"].label),
         )
 
-        idx_val = self._lower_dict_view_membership_cond(idx_alloc, len_var, bool_type, blocks, "dict_items")
-        self._lower_dict_items_membership_body(view_type, dict_var, idx_val, needle_key, needle_value, bool_type, blocks)
+        idx_val = self._lower_dict_view_membership_cond(
+            idx_alloc, len_var, bool_type, blocks, "dict_items"
+        )
+        self._lower_dict_items_membership_body(
+            view_type, dict_var, idx_val, needle_key, needle_value, bool_type, blocks
+        )
         self._lower_dict_view_membership_found(result_alloc, bool_type, blocks)
         self._lower_dict_view_step(blocks["step"], idx_alloc, blocks["cond"].label)
 
         self._current_block = blocks["merge"]
-        return self._load_dict_view_membership_result(result_alloc, bool_type, "dict_items_contains")
+        return self._load_dict_view_membership_result(
+            result_alloc, bool_type, "dict_items_contains"
+        )
 
-    def _alloc_initialized_slot(self, name: str, typ) -> MirVar:
+    def _alloc_initialized_slot(self, name: str, typ: HirType) -> MirVar:
         slot = self._current_func.new_var(name)
         slot.type = typ
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=slot)
+        )
         zero = self._zero_value(self._current_func, typ)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=zero),
-            rhs=MirOperand(kind="var", value=slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=slot),
+            )
+        )
         return slot
 
     def _lower_dict_view_len(self, dict_var: MirVar, name: str) -> MirVar:
         len_var = self._current_func.new_var(name)
         len_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.DICT_LEN,
-            dest=len_var,
-            lhs=MirOperand(kind="var", value=dict_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.DICT_LEN,
+                dest=len_var,
+                lhs=MirOperand(kind="var", value=dict_var),
+            )
+        )
         return len_var
 
     def _lower_dict_values_len(self, dict_var: MirVar) -> MirVar:
@@ -136,7 +182,7 @@ class DictViewMembershipLoweringMixin:
         self,
         idx_alloc: MirVar,
         len_var: MirVar,
-        bool_type,
+        bool_type: HirPrimitiveType,
         blocks: dict[str, object],
         prefix: str,
     ) -> MirVar:
@@ -146,28 +192,42 @@ class DictViewMembershipLoweringMixin:
 
         idx_val = mf.new_var(f"{prefix}_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=idx_val,
-            lhs=MirOperand(kind="var", value=idx_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=idx_val,
+                lhs=MirOperand(kind="var", value=idx_alloc),
+            )
+        )
         has_next = mf.new_var(f"{prefix}_has_next")
         has_next.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_LT,
-            dest=has_next,
-            lhs=MirOperand(kind="var", value=idx_val),
-            rhs=MirOperand(kind="var", value=len_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_LT,
+                dest=has_next,
+                lhs=MirOperand(kind="var", value=idx_val),
+                rhs=MirOperand(kind="var", value=len_var),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=has_next),
-            rhs=MirOperand(kind="const", value=(blocks["body"].label, blocks["merge"].label)),
+            rhs=MirOperand(
+                kind="const", value=(blocks["body"].label, blocks["merge"].label)
+            ),
         )
         return idx_val
 
-    def _lower_dict_values_membership_cond(self, idx_alloc: MirVar, len_var: MirVar, bool_type, blocks: dict[str, object]) -> MirVar:
-        return self._lower_dict_view_membership_cond(idx_alloc, len_var, bool_type, blocks, "dict_values")
+    def _lower_dict_values_membership_cond(
+        self,
+        idx_alloc: MirVar,
+        len_var: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: dict[str, object],
+    ) -> MirVar:
+        return self._lower_dict_view_membership_cond(
+            idx_alloc, len_var, bool_type, blocks, "dict_values"
+        )
 
     def _lower_dict_values_membership_body(
         self,
@@ -175,7 +235,7 @@ class DictViewMembershipLoweringMixin:
         dict_var: MirVar,
         idx_val: MirVar,
         needle_var: MirVar,
-        bool_type,
+        bool_type: HirPrimitiveType,
         blocks: dict[str, object],
     ) -> None:
         view_type = self._canonical_type(expr.resolved_type)
@@ -186,26 +246,30 @@ class DictViewMembershipLoweringMixin:
         value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)
         matches = mf.new_var("dict_values_match")
         matches.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=matches,
-            lhs=MirOperand(kind="var", value=value_var),
-            rhs=MirOperand(kind="var", value=needle_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=matches,
+                lhs=MirOperand(kind="var", value=value_var),
+                rhs=MirOperand(kind="var", value=needle_var),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=matches),
-            rhs=MirOperand(kind="const", value=(blocks["found"].label, blocks["step"].label)),
+            rhs=MirOperand(
+                kind="const", value=(blocks["found"].label, blocks["step"].label)
+            ),
         )
 
     def _lower_dict_items_membership_body(
         self,
-        view_type,
+        view_type: HirType,
         dict_var: MirVar,
         idx_val: MirVar,
         needle_key: MirVar,
         needle_value: MirVar,
-        bool_type,
+        bool_type: HirPrimitiveType,
         blocks: dict[str, object],
     ) -> None:
         key_type = self._dict_view_key_type(view_type)
@@ -216,79 +280,121 @@ class DictViewMembershipLoweringMixin:
         key_var = self._lower_dict_view_key(dict_var, key_type, idx_val)
         key_matches = mf.new_var("dict_items_key_match")
         key_matches.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=key_matches,
-            lhs=MirOperand(kind="var", value=key_var),
-            rhs=MirOperand(kind="var", value=needle_key),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=key_matches,
+                lhs=MirOperand(kind="var", value=key_var),
+                rhs=MirOperand(kind="var", value=needle_key),
+            )
+        )
 
         value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)
         value_matches = mf.new_var("dict_items_value_match")
         value_matches.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=value_matches,
-            lhs=MirOperand(kind="var", value=value_var),
-            rhs=MirOperand(kind="var", value=needle_value),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=value_matches,
+                lhs=MirOperand(kind="var", value=value_var),
+                rhs=MirOperand(kind="var", value=needle_value),
+            )
+        )
 
         item_matches = mf.new_var("dict_items_match")
         item_matches.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.AND,
-            dest=item_matches,
-            lhs=MirOperand(kind="var", value=key_matches),
-            rhs=MirOperand(kind="var", value=value_matches),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.AND,
+                dest=item_matches,
+                lhs=MirOperand(kind="var", value=key_matches),
+                rhs=MirOperand(kind="var", value=value_matches),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=item_matches),
-            rhs=MirOperand(kind="const", value=(blocks["found"].label, blocks["step"].label)),
+            rhs=MirOperand(
+                kind="const", value=(blocks["found"].label, blocks["step"].label)
+            ),
         )
 
-    def _lower_dict_view_membership_found(self, result_alloc: MirVar, bool_type, blocks: dict[str, object]) -> None:
+    def _lower_dict_view_membership_found(
+        self,
+        result_alloc: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: dict[str, object],
+    ) -> None:
         true_var = self._current_func.new_var("true")
         true_var.type = bool_type
         self._current_block = blocks["found"]
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=true_var,
-            lhs=MirOperand(kind="const", value=1, type=bool_type),
-            rhs=MirOperand(kind="const", value=0, type=bool_type),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=true_var),
-            rhs=MirOperand(kind="var", value=result_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=true_var,
+                lhs=MirOperand(kind="const", value=1, type=bool_type),
+                rhs=MirOperand(kind="const", value=0, type=bool_type),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=true_var),
+                rhs=MirOperand(kind="var", value=result_alloc),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=blocks["merge"].label),
         )
 
-    def _lower_dict_values_membership_found(self, result_alloc: MirVar, bool_type, blocks: dict[str, object]) -> None:
+    def _lower_dict_values_membership_found(
+        self,
+        result_alloc: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: dict[str, object],
+    ) -> None:
         self._lower_dict_view_membership_found(result_alloc, bool_type, blocks)
 
-    def _load_dict_view_membership_result(self, result_alloc: MirVar, bool_type, name: str) -> MirVar:
+    def _load_dict_view_membership_result(
+        self,
+        result_alloc: MirVar,
+        bool_type: HirPrimitiveType,
+        name: str,
+    ) -> MirVar:
         result = self._current_func.new_var(name)
         result.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=result,
-            lhs=MirOperand(kind="var", value=result_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=result,
+                lhs=MirOperand(kind="var", value=result_alloc),
+            )
+        )
         return result
 
-    def _load_dict_values_membership_result(self, result_alloc: MirVar, bool_type) -> MirVar:
-        return self._load_dict_view_membership_result(result_alloc, bool_type, "dict_values_contains")
+    def _load_dict_values_membership_result(
+        self,
+        result_alloc: MirVar,
+        bool_type: HirPrimitiveType,
+    ) -> MirVar:
+        return self._load_dict_view_membership_result(
+            result_alloc, bool_type, "dict_values_contains"
+        )
 
-    def _load_view_membership_operand(self, addr: MirVar, typ, name: str) -> MirVar:
+    def _load_view_membership_operand(
+        self,
+        addr: MirVar,
+        typ: HirType,
+        name: str,
+    ) -> MirVar:
         value = self._current_func.new_var(name)
         value.type = typ
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=value,
-            lhs=MirOperand(kind="var", value=addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value,
+                lhs=MirOperand(kind="var", value=addr),
+            )
+        )
         return value

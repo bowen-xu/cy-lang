@@ -2,22 +2,38 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirExpression, HirListType, HirPrimitiveType, PrimitiveKind
+from cyc.hir.nodes import (
+    HirExpression,
+    HirListType,
+    HirPrimitiveType,
+    HirType,
+    PrimitiveKind,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["ListMembershipLoweringMixin"]
 
 
 class ListMembershipLoweringMixin:
     """Lower ``value in list`` as an index scan over the list runtime."""
 
-    def _lower_list_membership(self, list_expr: HirExpression, needle_expr: HirExpression, list_type: HirListType) -> MirVar:
-        mf = self._current_func
+    def _lower_list_membership(
+        self,
+        list_expr: HirExpression,
+        needle_expr: HirExpression,
+        list_type: HirListType,
+    ) -> MirVar:
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         list_var, _ = self._lower_expr(list_expr)
         needle_var, _ = self._lower_expr(needle_expr)
 
-        result_alloc = self._alloc_zeroed_membership_slot("list_contains_addr", bool_type)
-        idx_alloc = self._alloc_zeroed_membership_slot("list_contains_idx_addr", int64_type)
+        result_alloc = self._alloc_zeroed_membership_slot(
+            "list_contains_addr", bool_type
+        )
+        idx_alloc = self._alloc_zeroed_membership_slot(
+            "list_contains_idx_addr", int64_type
+        )
         len_var = self._lower_list_membership_len(list_var)
 
         blocks = self._new_list_membership_blocks()
@@ -26,34 +42,44 @@ class ListMembershipLoweringMixin:
             lhs=MirOperand(kind="const", value=blocks["cond"].label),
         )
 
-        idx_val = self._lower_list_membership_cond(idx_alloc, len_var, bool_type, blocks)
-        self._lower_list_membership_body(list_var, list_type, idx_val, needle_var, bool_type, blocks)
+        idx_val = self._lower_list_membership_cond(
+            idx_alloc, len_var, bool_type, blocks
+        )
+        self._lower_list_membership_body(
+            list_var, list_type, idx_val, needle_var, bool_type, blocks
+        )
         self._lower_list_membership_found(result_alloc, bool_type, blocks)
         self._lower_list_membership_step(idx_alloc, blocks["cond"].label, blocks)
 
         self._current_block = blocks["merge"]
         return self._load_list_membership_result(result_alloc, bool_type)
 
-    def _alloc_zeroed_membership_slot(self, name: str, typ) -> MirVar:
+    def _alloc_zeroed_membership_slot(self, name: str, typ: HirType) -> MirVar:
         slot = self._current_func.new_var(name)
         slot.type = typ
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=slot)
+        )
         zero = self._zero_value(self._current_func, typ)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=zero),
-            rhs=MirOperand(kind="var", value=slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=slot),
+            )
+        )
         return slot
 
     def _lower_list_membership_len(self, list_var: MirVar) -> MirVar:
         len_var = self._current_func.new_var("list_contains_len")
         len_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LIST_LEN,
-            dest=len_var,
-            lhs=MirOperand(kind="var", value=list_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LIST_LEN,
+                dest=len_var,
+                lhs=MirOperand(kind="var", value=list_var),
+            )
+        )
         return len_var
 
     def _new_list_membership_blocks(self) -> dict[str, object]:
@@ -66,30 +92,42 @@ class ListMembershipLoweringMixin:
             "merge": mf.new_block("list_contains_merge"),
         }
 
-    def _lower_list_membership_cond(self, idx_alloc: MirVar, len_var: MirVar, bool_type, blocks: dict[str, object]) -> MirVar:
+    def _lower_list_membership_cond(
+        self,
+        idx_alloc: MirVar,
+        len_var: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: dict[str, object],
+    ) -> MirVar:
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block = blocks["cond"]
 
         idx_val = mf.new_var("list_contains_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=idx_val,
-            lhs=MirOperand(kind="var", value=idx_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=idx_val,
+                lhs=MirOperand(kind="var", value=idx_alloc),
+            )
+        )
         has_next = mf.new_var("list_contains_has_next")
         has_next.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_LT,
-            dest=has_next,
-            lhs=MirOperand(kind="var", value=idx_val),
-            rhs=MirOperand(kind="var", value=len_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_LT,
+                dest=has_next,
+                lhs=MirOperand(kind="var", value=idx_val),
+                rhs=MirOperand(kind="var", value=len_var),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=has_next),
-            rhs=MirOperand(kind="const", value=(blocks["body"].label, blocks["merge"].label)),
+            rhs=MirOperand(
+                kind="const", value=(blocks["body"].label, blocks["merge"].label)
+            ),
         )
         return idx_val
 
@@ -99,106 +137,142 @@ class ListMembershipLoweringMixin:
         list_type: HirListType,
         idx_val: MirVar,
         needle_var: MirVar,
-        bool_type,
+        bool_type: HirPrimitiveType,
         blocks: dict[str, object],
     ) -> None:
         mf = self._current_func
         self._current_block = blocks["body"]
         elem_addr = mf.new_var("list_contains_elem_addr")
         elem_addr.type = list_type.inner
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LIST_GET_ADDR,
-            dest=elem_addr,
-            lhs=MirOperand(kind="var", value=list_var),
-            rhs=MirOperand(kind="const", value={
-                "elem_type": list_type.inner,
-                "index": idx_val,
-            }),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LIST_GET_ADDR,
+                dest=elem_addr,
+                lhs=MirOperand(kind="var", value=list_var),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "elem_type": list_type.inner,
+                        "index": idx_val,
+                    },
+                ),
+            )
+        )
         elem_var = mf.new_var("list_contains_elem")
         elem_var.type = list_type.inner
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=elem_var,
-            lhs=MirOperand(kind="var", value=elem_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=elem_var,
+                lhs=MirOperand(kind="var", value=elem_addr),
+            )
+        )
         matches = mf.new_var("list_contains_match")
         matches.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=matches,
-            lhs=MirOperand(kind="var", value=elem_var),
-            rhs=MirOperand(kind="var", value=needle_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=matches,
+                lhs=MirOperand(kind="var", value=elem_var),
+                rhs=MirOperand(kind="var", value=needle_var),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=matches),
-            rhs=MirOperand(kind="const", value=(blocks["found"].label, blocks["step"].label)),
+            rhs=MirOperand(
+                kind="const", value=(blocks["found"].label, blocks["step"].label)
+            ),
         )
 
-    def _lower_list_membership_found(self, result_alloc: MirVar, bool_type, blocks: dict[str, object]) -> None:
+    def _lower_list_membership_found(
+        self,
+        result_alloc: MirVar,
+        bool_type: HirPrimitiveType,
+        blocks: dict[str, object],
+    ) -> None:
         self._current_block = blocks["found"]
         true_var = self._current_func.new_var("true")
         true_var.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=true_var,
-            lhs=MirOperand(kind="const", value=1, type=bool_type),
-            rhs=MirOperand(kind="const", value=0, type=bool_type),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=true_var),
-            rhs=MirOperand(kind="var", value=result_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=true_var,
+                lhs=MirOperand(kind="const", value=1, type=bool_type),
+                rhs=MirOperand(kind="const", value=0, type=bool_type),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=true_var),
+                rhs=MirOperand(kind="var", value=result_alloc),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=blocks["merge"].label),
         )
 
-    def _lower_list_membership_step(self, idx_alloc: MirVar, cond_label: str, blocks: dict[str, object]) -> None:
+    def _lower_list_membership_step(
+        self, idx_alloc: MirVar, cond_label: str, blocks: dict[str, object]
+    ) -> None:
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self._current_block = blocks["step"]
         step_idx = mf.new_var("list_contains_idx")
         step_idx.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=step_idx,
-            lhs=MirOperand(kind="var", value=idx_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=step_idx,
+                lhs=MirOperand(kind="var", value=idx_alloc),
+            )
+        )
         one = mf.new_var("one")
         one.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=one,
-            lhs=MirOperand(kind="const", value=1, type=int64_type),
-            rhs=MirOperand(kind="const", value=0, type=int64_type),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=one,
+                lhs=MirOperand(kind="const", value=1, type=int64_type),
+                rhs=MirOperand(kind="const", value=0, type=int64_type),
+            )
+        )
         next_idx = mf.new_var("list_contains_next_idx")
         next_idx.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=next_idx,
-            lhs=MirOperand(kind="var", value=step_idx),
-            rhs=MirOperand(kind="var", value=one),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=next_idx),
-            rhs=MirOperand(kind="var", value=idx_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=next_idx,
+                lhs=MirOperand(kind="var", value=step_idx),
+                rhs=MirOperand(kind="var", value=one),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=next_idx),
+                rhs=MirOperand(kind="var", value=idx_alloc),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_label),
         )
 
-    def _load_list_membership_result(self, result_alloc: MirVar, bool_type) -> MirVar:
+    def _load_list_membership_result(
+        self,
+        result_alloc: MirVar,
+        bool_type: HirPrimitiveType,
+    ) -> MirVar:
         result = self._current_func.new_var("list_contains")
         result.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=result,
-            lhs=MirOperand(kind="var", value=result_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=result,
+                lhs=MirOperand(kind="var", value=result_alloc),
+            )
+        )
         return result

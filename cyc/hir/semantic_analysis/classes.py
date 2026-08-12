@@ -12,14 +12,15 @@ from cyc.hir.class_layout import (
     ordered_class_field_types,
 )
 from cyc.hir.nodes import (
-    HirAssociatedTypeDecl,
     HirAssign,
+    HirAssociatedTypeDecl,
     HirAttr,
     HirClass,
     HirConstrainedProtocolType,
     HirExpression,
     HirFunction,
     HirNameRef,
+    HirParam,
     HirPass,
     HirType,
     HirTypeAlias,
@@ -28,11 +29,13 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_identity import semantic_types_equal
 
+__all__: list[str] = ["ClassInferenceMixin"]
+
 
 class ClassInferenceMixin:
     """Infer class metadata shared by field access and method resolution."""
 
-    def _infer_class(self, cls: HirClass):
+    def _infer_class(self, cls: HirClass) -> None:
         """Infer field types from ``__init__`` overloads and record methods."""
         if cls.generic_params and not cls.is_generic_class_instance:
             self._inferred_classes.add(id(cls))
@@ -47,14 +50,13 @@ class ClassInferenceMixin:
         self._current_class = cls
         fields: dict[str, HirType] = {}
         methods: dict[str, HirFunction] = {}
-        functions = [member for member in cls.members if isinstance(member, HirFunction)]
+        functions = [
+            member for member in cls.members if isinstance(member, HirFunction)
+        ]
         for member in functions:
             methods[member.source_name or member.name] = member
 
-        cls.base_types = [
-            self._resolve_type(base_type)
-            for base_type in cls.base_types
-        ]
+        cls.base_types = [self._resolve_type(base_type) for base_type in cls.base_types]
         cls.base_type = cls.base_types[0] if cls.base_types else None
         base_classes = [
             self._classes[base_type.name]
@@ -67,7 +69,9 @@ class ClassInferenceMixin:
         ]
         for base_cls in base_classes:
             if id(base_cls) in self._inferring_classes:
-                raise self._type_error_cls(f"class inheritance cycle involving {base_cls.name}")
+                raise self._type_error_cls(
+                    f"class inheritance cycle involving {base_cls.name}"
+                )
             self._infer_class(base_cls)
         self._validate_hard_protocol_class(cls, base_classes)
         self._check_multiple_base_field_conflicts(cls, base_classes)
@@ -76,7 +80,8 @@ class ClassInferenceMixin:
         local_concrete_associated_types = {
             member.name
             for member in cls.members
-            if isinstance(member, HirAssociatedTypeDecl) and member.type_annotation is not None
+            if isinstance(member, HirAssociatedTypeDecl)
+            and member.type_annotation is not None
         }
         associated_types = {}
         base_default_conflicts: set[str] = set()
@@ -88,7 +93,10 @@ class ClassInferenceMixin:
                     self._resolve_type(typ),
                 ):
                     if name not in local_concrete_associated_types:
-                        raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts between base classes")
+                        raise self._type_error_cls(
+                            f"class {cls.name} associated type {name} conflicts "
+                            "between base classes"
+                        )
                     base_default_conflicts.add(name)
                     continue
                 associated_types[name] = typ
@@ -106,26 +114,34 @@ class ClassInferenceMixin:
             }
             for name, typ in base_type.associated_types.items():
                 if name not in allowed:
-                    raise self._type_error_cls(f"class {base_cls.name} has no associated type {name}")
+                    raise self._type_error_cls(
+                        f"class {base_cls.name} has no associated type {name}"
+                    )
                 resolved = self._resolve_type(typ)
                 previous = associated_types.get(name)
                 if previous is not None and not semantic_types_equal(
                     self._resolve_type(previous),
                     resolved,
                 ):
-                    raise self._type_error_cls(f"class {cls.name} associated type {name} conflicts with inherited binding")
+                    raise self._type_error_cls(
+                        f"class {cls.name} associated type {name} conflicts with inherited binding"
+                    )
                 associated_types[name] = resolved
         local_associated_types: set[str] = set()
         for member in cls.members:
             if not isinstance(member, HirAssociatedTypeDecl):
                 continue
             if member.name in local_associated_types:
-                raise self._type_error_cls(f"class {cls.name} defines duplicate associated type {member.name}")
+                raise self._type_error_cls(
+                    f"class {cls.name} defines duplicate associated type {member.name}"
+                )
             local_associated_types.add(member.name)
             if member.type_annotation is None:
                 if cls.is_hard_protocol or is_interface_only_class(cls, self._classes):
                     continue
-                raise self._type_error_cls(f"class {cls.name} associated type {member.name} must define a concrete type")
+                raise self._type_error_cls(
+                    f"class {cls.name} associated type {member.name} must define a concrete type"
+                )
             resolved = self._resolve_type(member.type_annotation)
             previous = associated_types.get(member.name)
             if (
@@ -133,7 +149,10 @@ class ClassInferenceMixin:
                 and member.name not in base_default_conflicts
                 and not semantic_types_equal(self._resolve_type(previous), resolved)
             ):
-                raise self._type_error_cls(f"class {cls.name} associated type {member.name} conflicts with inherited binding")
+                raise self._type_error_cls(
+                    f"class {cls.name} associated type {member.name} conflicts "
+                    "with inherited binding"
+                )
             associated_types[member.name] = resolved
             member.type_annotation = resolved
 
@@ -148,7 +167,9 @@ class ClassInferenceMixin:
         for member in init_members:
             self._infer_function(member)
             self._collect_init_field_types(member, fields, inherited_field_types)
-        self._collect_external_field_types(cls, fields, inherited_field_types, external_field_types)
+        self._collect_external_field_types(
+            cls, fields, inherited_field_types, external_field_types
+        )
 
         cls.direct_field_types = fields
         cls.field_types = ordered_class_field_types(cls, self._classes)
@@ -164,7 +185,9 @@ class ClassInferenceMixin:
         self._inferring_classes.discard(id(cls))
         self._inferred_classes.add(id(cls))
 
-    def _close_concrete_class_method_associated_types(self, cls: HirClass, bindings: dict[str, HirType]) -> None:
+    def _close_concrete_class_method_associated_types(
+        self, cls: HirClass, bindings: dict[str, HirType]
+    ) -> None:
         if not bindings:
             return
         associated_names = set(bindings)
@@ -205,43 +228,64 @@ class ClassInferenceMixin:
             return typ
         return self._substitute_associated_types(typ, bindings)
 
-    def _validate_hard_protocol_class(self, cls: HirClass, base_classes: list[HirClass]) -> None:
+    def _validate_hard_protocol_class(
+        self, cls: HirClass, base_classes: list[HirClass]
+    ) -> None:
         if not cls.is_hard_protocol:
             return
         for base_cls in base_classes:
             if not base_cls.is_hard_protocol:
                 raise self._type_error_cls(
-                    f"hard protocol class {cls.name} cannot inherit non-protocol base {base_cls.name}"
+                    f"hard protocol class {cls.name} cannot inherit non-protocol "
+                    f"base {base_cls.name}"
                 )
         for member in cls.members:
             if isinstance(member, (HirAssociatedTypeDecl, HirPass)):
                 continue
             if isinstance(member, HirTypeAlias):
-                raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare type alias {member.name}")
+                raise self._type_error_cls(
+                    f"hard protocol class {cls.name} cannot declare type alias {member.name}"
+                )
             if isinstance(member, HirVarDecl):
-                raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare field {member.name}")
+                raise self._type_error_cls(
+                    f"hard protocol class {cls.name} cannot declare field {member.name}"
+                )
             if not isinstance(member, HirFunction):
                 member_name = type(member).__name__
-                raise self._type_error_cls(f"hard protocol class {cls.name} cannot declare member {member_name}")
+                raise self._type_error_cls(
+                    f"hard protocol class {cls.name} cannot declare member {member_name}"
+                )
             source_name = member.source_name or member.name
             if not member.is_interface_abi:
-                raise self._type_error_cls(f"hard protocol class {cls.name} method {source_name} must be marked @interface")
+                raise self._type_error_cls(
+                    f"hard protocol class {cls.name} method {source_name} must be marked @interface"
+                )
             if not member.is_ellipsis_body:
-                raise self._type_error_cls(f"hard protocol class {cls.name} cannot define default method {source_name}")
+                raise self._type_error_cls(
+                    f"hard protocol class {cls.name} cannot define default method {source_name}"
+                )
 
-    def _validate_interface_signature_defaults(self, cls: HirClass, method: HirFunction) -> None:
+    def _validate_interface_signature_defaults(
+        self, cls: HirClass, method: HirFunction
+    ) -> None:
         for param in method.params:
             if param.default is None or param.name == "self":
                 continue
             if param.type_annotation is None:
                 continue
             self._infer_expr(param.default)
-            param_type = self._interface_signature_default_param_type(cls, param.type_annotation)
+            param_type = self._interface_signature_default_param_type(
+                cls, param.type_annotation
+            )
             if param_type is None:
                 continue
             self._validate_interface_default_against_type(param, param_type)
 
-    def _validate_interface_default_against_type(self, param, param_type: HirType) -> None:
+    def _validate_interface_default_against_type(
+        self,
+        param: HirParam,
+        param_type: HirType,
+    ) -> None:
         if param.default is None:
             return
         self._infer_expr(param.default)
@@ -253,7 +297,9 @@ class ClassInferenceMixin:
         param.default = self._coerce_argument_expr(param.default, param_type)
         self._check_assignable(param_type, param.default.resolved_type)
 
-    def _validate_closed_interface_signature_defaults(self, method: HirFunction) -> None:
+    def _validate_closed_interface_signature_defaults(
+        self, method: HirFunction
+    ) -> None:
         for param in method.params:
             if param.default is None or param.name == "self":
                 continue
@@ -262,34 +308,48 @@ class ClassInferenceMixin:
             param_type = self._resolve_type(param.type_annotation)
             protocol_type = param_type if self._is_protocol_type(param_type) else None
             if protocol_type is not None:
-                param_type = self._resolve_type(self._protocol_storage_type(protocol_type))
+                param_type = self._resolve_type(
+                    self._protocol_storage_type(protocol_type)
+                )
             self._validate_interface_default_against_type(param, param_type)
 
-    def _interface_signature_default_param_type(self, cls: HirClass, typ: HirType) -> HirType | None:
+    def _interface_signature_default_param_type(
+        self, cls: HirClass, typ: HirType
+    ) -> HirType | None:
         typ = self._resolve_type(typ)
-        associated_names = {decl.name for decl in self._class_associated_type_decls(cls)}
+        associated_names = {
+            decl.name for decl in self._class_associated_type_decls(cls)
+        }
         mentioned = self._type_unresolved_associated_names(typ, associated_names)
         mentioned.update(self._type_associated_type_ref_names(typ))
         if not mentioned:
             return typ
-        bindings = cls.associated_type_bindings or self._class_associated_type_defaults(cls)
+        bindings = cls.associated_type_bindings or self._class_associated_type_defaults(
+            cls
+        )
         if not mentioned <= set(bindings):
             return None
         return self._substitute_associated_types(copy.deepcopy(typ), bindings)
 
-    def _inherited_field_types(self, base_classes: list[HirClass]) -> dict[str, HirType]:
+    def _inherited_field_types(
+        self, base_classes: list[HirClass]
+    ) -> dict[str, HirType]:
         fields: dict[str, HirType] = {}
         for base_cls in base_classes:
             fields.update(ordered_class_field_types(base_cls, self._classes))
         return fields
 
-    def _check_multiple_base_field_conflicts(self, cls: HirClass, base_classes: list[HirClass]) -> None:
+    def _check_multiple_base_field_conflicts(
+        self, cls: HirClass, base_classes: list[HirClass]
+    ) -> None:
         if len(base_classes) < 2:
             return
         seen_direct_bases: set[str] = set()
         for base_cls in base_classes:
             if base_cls.name in seen_direct_bases:
-                raise self._type_error_cls(f"class {cls.name} cannot inherit base class {base_cls.name} more than once")
+                raise self._type_error_cls(
+                    f"class {cls.name} cannot inherit base class {base_cls.name} more than once"
+                )
             seen_direct_bases.add(base_cls.name)
 
         owner_by_ancestor: dict[str, str] = {}
@@ -301,31 +361,44 @@ class ClassInferenceMixin:
                 previous = owner_by_ancestor.get(ancestor.name)
                 if previous is not None and previous != base_cls.name:
                     if ancestor.name in {previous, base_cls.name}:
-                        repeated_owner = previous if previous == ancestor.name else base_cls.name
-                        nested_owner = base_cls.name if repeated_owner == previous else previous
+                        repeated_owner = (
+                            previous if previous == ancestor.name else base_cls.name
+                        )
+                        nested_owner = (
+                            base_cls.name if repeated_owner == previous else previous
+                        )
                         raise self._type_error_cls(
-                            f"class {cls.name} cannot inherit base class {repeated_owner} directly and through {nested_owner}"
+                            f"class {cls.name} cannot inherit base class "
+                            f"{repeated_owner} directly and through {nested_owner}"
                         )
                     raise self._type_error_cls(
-                        f"class {cls.name} cannot inherit shared ancestor {ancestor.name} through both {previous} and {base_cls.name}"
+                        f"class {cls.name} cannot inherit shared ancestor "
+                        f"{ancestor.name} through both {previous} and {base_cls.name}"
                     )
                 owner_by_ancestor[ancestor.name] = base_cls.name
             for name in ordered_class_field_names(base_cls, self._classes):
                 previous = owner_by_field.get(name)
                 if previous is not None and previous != base_cls.name:
                     raise self._type_error_cls(
-                        f"class {cls.name} inherits field {name} from both {previous} and {base_cls.name}"
+                        f"class {cls.name} inherits field {name} from both "
+                        f"{previous} and {base_cls.name}"
                     )
                 owner_by_field[name] = base_cls.name
 
-    def _collect_declared_field_types(self, cls: HirClass, fields: dict[str, HirType]) -> None:
+    def _collect_declared_field_types(
+        self, cls: HirClass, fields: dict[str, HirType]
+    ) -> None:
         for member in cls.members:
             if not isinstance(member, HirVarDecl):
                 continue
             if member.name in fields:
-                raise self._type_error_cls(f"class {cls.name} defines duplicate field {member.name}")
+                raise self._type_error_cls(
+                    f"class {cls.name} defines duplicate field {member.name}"
+                )
             if member.type_annotation is None:
-                raise self._type_error_cls(f"class {cls.name} field {member.name} must define a type")
+                raise self._type_error_cls(
+                    f"class {cls.name} field {member.name} must define a type"
+                )
             member.type_annotation = self._protocol_storage_type(
                 self._storage_type_context(member.type_annotation)
             )
@@ -342,7 +415,11 @@ class ClassInferenceMixin:
             if not isinstance(stmt, HirAssign):
                 continue
             target = stmt.target
-            if isinstance(target, HirAttr) and isinstance(target.obj, HirNameRef) and target.obj.name == "self":
+            if (
+                isinstance(target, HirAttr)
+                and isinstance(target.obj, HirNameRef)
+                and target.obj.name == "self"
+            ):
                 assigned_type = self._init_field_assignment_type(target, stmt.value)
                 if assigned_type is None:
                     continue
@@ -391,7 +468,9 @@ class ClassInferenceMixin:
             return value_type
         return None
 
-    def _record_external_class_field(self, cls: HirClass, name: str, typ: HirType) -> HirType:
+    def _record_external_class_field(
+        self, cls: HirClass, name: str, typ: HirType
+    ) -> HirType:
         existing = cls.field_types.get(name)
         if existing is not None:
             self._check_assignable(existing, typ)
@@ -413,6 +492,4 @@ class ClassInferenceMixin:
             cls.field_types = ordered_class_field_types(cls, self._classes)
 
     def _is_unknown_type(self, typ: HirType | None) -> bool:
-        return typ is None or (
-            isinstance(typ, HirUnresolvedType) and typ.name == "?"
-        )
+        return typ is None or (isinstance(typ, HirUnresolvedType) and typ.name == "?")

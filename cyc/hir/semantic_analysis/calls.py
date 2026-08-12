@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import (
-    HirAttr,
     HirArrayType,
+    HirAttr,
     HirCall,
     HirClass,
     HirConstType,
     HirCrefType,
     HirDictType,
     HirExpression,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirGenericParam,
     HirIListType,
     HirListLiteral,
@@ -24,8 +24,8 @@ from cyc.hir.nodes import (
     HirRefExpr,
     HirRefType,
     HirSetType,
-    HirType,
     HirTupleType,
+    HirType,
     HirUnresolvedType,
     HirVariantConsExpr,
     HirVariantType,
@@ -39,6 +39,8 @@ from cyc.hir.semantic_analysis.call_resolution import (
 )
 from cyc.hir.semantic_analysis.generic_calls import GenericCallInferenceMixin
 from cyc.hir.semantic_analysis.inference_state import InferenceStateResetMixin
+
+__all__: list[str] = ["CallInferenceMixin"]
 
 
 class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
@@ -155,7 +157,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             )
         return cls.method_definitions.get(method_name)
 
-    def _check_call_kwargs(self, func: HirFunction, call: HirCall):
+    def _check_call_kwargs(self, func: HirFunction, call: HirCall) -> None:
         if not call.kwargs:
             return
         params = {
@@ -179,7 +181,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
 
     def _coerce_call_args(
         self, call: HirCall, func: HirFunction, *, skip_self: bool = False
-    ):
+    ) -> None:
         param_offset = (
             1 if skip_self and func.params and func.params[0].name == "self" else 0
         )
@@ -200,7 +202,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         *,
         skip_self: bool = False,
         closed_interface: bool = False,
-    ):
+    ) -> None:
         param_offset = (
             1 if skip_self and func.params and func.params[0].name == "self" else 0
         )
@@ -263,7 +265,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
 
         unexpected = set(call.kwargs) - used_kwargs
         if unexpected:
-            name = sorted(unexpected)[0]
+            name = min(unexpected)
             if name not in {param.name for param in params}:
                 raise self._type_error_cls(
                     f"Unknown keyword argument {name} for {func.name}"
@@ -306,10 +308,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             if not p.is_args and not p.is_kwargs
         ]
         for index, (param, arg) in enumerate(zip(params, call.args)):
-            if (
-                param.type_annotation is None
-                or arg.resolved_type is None
-            ):
+            if param.type_annotation is None or arg.resolved_type is None:
                 continue
             expected = self._resolve_type(param.type_annotation)
             actual = self._resolve_type(arg.resolved_type)
@@ -317,7 +316,8 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
             if reason is not None:
                 source_name = func.source_name or func.name
                 raise self._type_error_cls(
-                    f"{self._interface_callable_label(func)} {source_name} parameter {param.name} has closed ABI type {expected}; "
+                    f"{self._interface_callable_label(func)} {source_name} "
+                    f"parameter {param.name} has closed ABI type {expected}; "
                     f"cannot pass {actual}: {reason}"
                 )
             if isinstance(expected, HirVariantType) and (
@@ -409,10 +409,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         )
 
     def _interface_callable_label(self, func: HirFunction | None) -> str:
-        if (
-            func is not None
-            and func.interface_context == "module function"
-        ):
+        if func is not None and func.interface_context == "module function":
             return "Interface function"
         return "Interface method"
 
@@ -462,9 +459,15 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
         if isinstance(actual, HirConstType):
             return self._closed_interface_value_mismatch(expected, actual.inner)
         if isinstance(expected, HirUnresolvedType) and expected.name in self._classes:
-            if isinstance(actual, HirUnresolvedType) and actual.name in self._classes:
-                if expected.name != actual.name:
-                    return "by-value class interface parameters require exact class storage; use vref/ref/cref or variant for derived values"
+            if (
+                isinstance(actual, HirUnresolvedType)
+                and actual.name in self._classes
+                and expected.name != actual.name
+            ):
+                return (
+                    "by-value class interface parameters require exact class storage; "
+                    "use vref/ref/cref or variant for derived values"
+                )
             return None
         if isinstance(expected, (HirRefType, HirCrefType, HirVrefType, HirFuncType)):
             return None
@@ -519,16 +522,17 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
                     continue
                 if self._closed_interface_value_mismatch(member, actual) is None:
                     return None
-            return "variant interface parameters require the selected member to have exact closed storage"
+            return (
+                "variant interface parameters require the selected member to have "
+                "exact closed storage"
+            )
         return None
 
     def _callable_params(
         self, func: HirFunction, *, param_offset: int = 0
     ) -> list[HirParam]:
         params = func.params[param_offset:]
-        captured_names = [
-            captured.name for captured in func.captured_vars
-        ]
+        captured_names = [captured.name for captured in func.captured_vars]
         strip_count = 0
         while (
             strip_count < len(params)
@@ -549,8 +553,7 @@ class CallInferenceMixin(GenericCallInferenceMixin, InferenceStateResetMixin):
     ) -> HirExpression:
         if param.type_annotation and arg.resolved_type:
             param_type = self._resolve_type(
-                param.surface_type_annotation
-                or param.type_annotation
+                param.surface_type_annotation or param.type_annotation
             )
             generic_params = (
                 generic_params

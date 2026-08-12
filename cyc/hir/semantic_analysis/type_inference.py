@@ -55,9 +55,13 @@ from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
 from cyc.hir.semantic_analysis.variables import VariableInferenceMixin
 from cyc.hir.semantic_analysis.variant import VariantTypeSupportMixin
 
+__all__: list[str] = ["TypeInferError", "TypeInferrer"]
+
 
 class TypeInferError(CandidateMismatch):
-    def __init__(self, msg: str):
+    """表示 HIR 类型推断或约束检查失败。"""
+
+    def __init__(self, msg: str) -> None:
         super().__init__(f"Type error: {msg}")
 
 
@@ -85,25 +89,25 @@ class TypeInferrer(
     TypeCheckSupportMixin,
 ):
     """Infers types for all expressions and validates type constraints.
-    
+
     Walks the HIR in post-order, computing types bottom-up.
     Also performs definite assignment analysis.
     """
-    
+
     # Type promotion for binary ops (simplified)
     _BINOP_RESULT: ClassVar[dict[tuple[str, str], PrimitiveKind]] = {
-        ('int64', 'int64'): PrimitiveKind.INT64,
-        ('int64', 'float64'): PrimitiveKind.FLOAT64,
-        ('float64', 'int64'): PrimitiveKind.FLOAT64,
-        ('float64', 'float64'): PrimitiveKind.FLOAT64,
-        ('bool', 'bool'): PrimitiveKind.BOOL,
-        ('str', 'str'): PrimitiveKind.STR,
+        ("int64", "int64"): PrimitiveKind.INT64,
+        ("int64", "float64"): PrimitiveKind.FLOAT64,
+        ("float64", "int64"): PrimitiveKind.FLOAT64,
+        ("float64", "float64"): PrimitiveKind.FLOAT64,
+        ("bool", "bool"): PrimitiveKind.BOOL,
+        ("str", "str"): PrimitiveKind.STR,
     }
-    
+
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
     _type_error_cls: ClassVar[type[TypeInferError]] = TypeInferError
-    
-    def __init__(self):
+
+    def __init__(self) -> None:
         self._assigned: set[str] = set()  # definitely assigned variables
         self._deleted_refs: set[str] = set()  # definitely deleted ref variables
         self._destructor_local_constructor_receivers: set[str] = set()
@@ -111,7 +115,9 @@ class TypeInferrer(
         self._allow_builtin_exception_constructor_call: bool = False
         self._allow_destructor_exception_constructor_call: bool = False
         self._generic_class_instances: dict[GenericClassInstanceKey, HirClass] = {}
-        self._mono_instances: list[HirFunction] = []  # monomorphized functions to register
+        self._mono_instances: list[
+            HirFunction
+        ] = []  # monomorphized functions to register
         self._current_return_type: HirType | None = None
         self._current_return_constraint_type: HirType | None = None
         self._current_return_closed_abi = False
@@ -138,8 +144,8 @@ class TypeInferrer(
         self._except_depth = 0
         self._match_narrowing_stack: list[dict[str, HirType]] = []
         self._unpack_temp_counter: int = 0
-    
-    def infer(self, module: HirModule):
+
+    def infer(self, module: HirModule) -> HirModule:
         """
         名称解析之后，`TypeInferrer().infer(hir_module)` 进行类型推断。
         这一步依赖名称解析结果。例如函数调用必须先知道 callee 可能对应哪个函数或 overload set，才能根据参数类型决定具体候选和返回类型。
@@ -194,12 +200,19 @@ class TypeInferrer(
         while index < len(self._mono_instances):
             func = self._mono_instances[index]
             self._infer_function(func)
-            if func.name not in [d.name for d in module.declarations if hasattr(d, 'name')]:
+            if func.name not in [
+                d.name
+                for d in module.declarations
+                if isinstance(
+                    d,
+                    (HirClass, HirFunction, HirProtocol, HirTypeAlias, HirVarDecl),
+                )
+            ]:
                 module.declarations.append(func)
             index += 1
         return module
-    
-    def _infer_decl(self, node: HirNode):
+
+    def _infer_decl(self, node: HirNode) -> None:
         if isinstance(node, HirFunction):
             self._infer_function(node)
         elif isinstance(node, HirClass):
@@ -217,7 +230,7 @@ class TypeInferrer(
             for decl in module.declarations
             if isinstance(decl, HirClass)
         }
-        scope = getattr(module, "scope", None)
+        scope = module.scope
         if scope is not None:
             for name, decl in scope.symbols.items():
                 if isinstance(decl, HirClass):
@@ -230,7 +243,7 @@ class TypeInferrer(
             for decl in module.declarations
             if isinstance(decl, HirProtocol)
         }
-        scope = getattr(module, "scope", None)
+        scope = module.scope
         if scope is not None:
             for name, decl in scope.symbols.items():
                 if isinstance(decl, HirProtocol):
@@ -238,7 +251,7 @@ class TypeInferrer(
         return bindings
 
     def _collect_type_alias_bindings(self, module: HirModule) -> dict[str, HirType]:
-        scope = getattr(module, "scope", None)
+        scope = module.scope
         if scope is None:
             return {
                 decl.name: decl.target_type
@@ -253,14 +266,18 @@ class TypeInferrer(
 
     def _resolve_type_alias(self, alias: HirTypeAlias) -> None:
         if alias.name in self._classes or alias.name in self._protocols:
-            raise self._type_error_cls(f"type alias {alias.name} redefines an existing type")
+            raise self._type_error_cls(
+                f"type alias {alias.name} redefines an existing type"
+            )
         if self._type_contains_ilist(alias.target_type):
-            raise self._type_error_cls("ilist[T] is only valid as a callable parameter type")
+            raise self._type_error_cls(
+                "ilist[T] is only valid as a callable parameter type"
+            )
         alias.declared_target_type = copy.deepcopy(alias.target_type)
         self._attach_type_alias_constructor_metadata(alias)
         alias.target_type = self._storage_type_context(alias.target_type)
         if alias.provenance.origin_module_name is not None:
-            getattr(self, "_type_aliases", {})[alias.name] = alias.target_type
+            self._type_aliases[alias.name] = alias.target_type
         alias.resolved_type = self._resolve_type(alias.target_type)
 
     def _attach_type_alias_constructor_metadata(self, alias: HirTypeAlias) -> None:
@@ -270,7 +287,7 @@ class TypeInferrer(
         template = alias.generic_class_template
         if isinstance(template, HirClass):
             return
-        scope = getattr(declared_type, "scope", None)
+        scope = declared_type.scope
         target = scope.lookup(declared_type.name) if scope is not None else None
         if not isinstance(target, HirClass):
             target = self._classes.get(declared_type.name)
@@ -283,20 +300,34 @@ class TypeInferrer(
         if isinstance(typ, HirIListType):
             return True
         if isinstance(typ, HirGenericClassType):
-            return any(self._type_contains_ilist(type_arg) for type_arg in typ.type_args)
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType, HirListType, HirSetType)):
+            return any(
+                self._type_contains_ilist(type_arg) for type_arg in typ.type_args
+            )
+        if isinstance(
+            typ,
+            (
+                HirRefType,
+                HirCrefType,
+                HirVrefType,
+                HirConstType,
+                HirTypeObjectType,
+                HirListType,
+                HirSetType,
+            ),
+        ):
             return self._type_contains_ilist(typ.inner)
         if isinstance(typ, HirDictType):
-            return self._type_contains_ilist(typ.key) or self._type_contains_ilist(typ.value)
+            return self._type_contains_ilist(typ.key) or self._type_contains_ilist(
+                typ.value
+            )
         if isinstance(typ, HirTupleType):
             return any(self._type_contains_ilist(element) for element in typ.elements)
         if isinstance(typ, HirArrayType):
             return self._type_contains_ilist(typ.inner)
         if isinstance(typ, HirFuncType):
-            return (
-                any(self._type_contains_ilist(param) for param in typ.params)
-                or self._type_contains_ilist(typ.return_type)
-            )
+            return any(
+                self._type_contains_ilist(param) for param in typ.params
+            ) or self._type_contains_ilist(typ.return_type)
         if isinstance(typ, (HirVariantType, HirUnionType)):
             return any(self._type_contains_ilist(member) for member in typ.members)
         return False

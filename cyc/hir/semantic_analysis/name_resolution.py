@@ -1,16 +1,26 @@
 """Name resolution entry point."""
 
 from cyc.hir.nodes import HirClass, HirModule, HirProtocol, HirScope
-from cyc.hir.semantic_analysis.name_resolution_bodies import BodyNameResolutionMixin
 from cyc.hir.semantic_analysis.name_resolution_bindings import TopLevelNameBindingMixin
-from cyc.hir.semantic_analysis.name_resolution_captures import CaptureNameResolutionMixin
-from cyc.hir.semantic_analysis.name_resolution_exprs import ExpressionNameResolutionMixin
+from cyc.hir.semantic_analysis.name_resolution_bodies import BodyNameResolutionMixin
+from cyc.hir.semantic_analysis.name_resolution_captures import (
+    CaptureNameResolutionMixin,
+)
+from cyc.hir.semantic_analysis.name_resolution_exprs import (
+    ExpressionNameResolutionMixin,
+)
 from cyc.hir.semantic_analysis.name_resolution_flow import FlowNameResolutionMixin
-from cyc.hir.semantic_analysis.name_resolution_statements import StatementNameResolutionMixin
+from cyc.hir.semantic_analysis.name_resolution_statements import (
+    StatementNameResolutionMixin,
+)
+
+__all__: list[str] = ["NameResolutionError", "NameResolver"]
 
 
 class NameResolutionError(Exception):
-    def __init__(self, msg: str):
+    """表示 HIR 名称绑定失败。"""
+
+    def __init__(self, msg: str) -> None:
         super().__init__(f"Name resolution error: {msg}")
 
 
@@ -23,12 +33,17 @@ class NameResolver(
     TopLevelNameBindingMixin,
 ):
     """Resolves name references to their definitions.
-    
+
     Walks the HIR tree, building scope chains and linking
     HirNameRef nodes to their corresponding declarations.
     """
-    
-    def resolve(self, module: HirModule):
+
+    def prepare_signature_scope(self, module: HirModule) -> None:
+        """预处理 import 解析所需的函数重载签名。"""
+
+        self._prepare_overload_metadata(module)
+
+    def resolve(self, module: HirModule) -> HirModule:
         """
         import 解析完成后，`load_semantic_hir` 才运行完整的 `NameResolver().resolve(hir_module)`。
 
@@ -42,30 +57,39 @@ class NameResolver(
         import 绑定进入作用域的关键逻辑在 `name_resolution_bindings.py`：
         - namespace import 会把 `HirModule` 放入当前作用域。
         - `from module import name` 会根据 `HirResolvedImport.mode` 走 replace 或 append。
-        - 函数 import 会生成延迟 materialize 的 import binding，真正 lookup overload 时再 clone/export overload set。
+        - 函数 import 会生成延迟 materialize 的 import binding，真正 lookup overload
+          时再 clone/export overload set。
 
         这个设计让“普通 import 覆盖当前可见函数集”和“`@overload import` 追加候选”走同一套 binding 机制。
         """
         self._prepare_overload_metadata(module)
-        global_scope = getattr(module, "_global_scope", None)
+        global_scope = module.global_scope
         if global_scope is None:
             global_scope = self._build_global_scope()
-            module._global_scope = global_scope
+            module.global_scope = global_scope
         module.scope = HirScope(parent=global_scope)
         self._current_scope = module.scope
         self._module_scope = module.scope
         self._current_function = None
-        self._classes = {decl.name: decl for decl in module.declarations if isinstance(decl, HirClass)}
-        self._protocols = {decl.name: decl for decl in module.declarations if isinstance(decl, HirProtocol)}
-        
+        self._classes = {
+            decl.name: decl
+            for decl in module.declarations
+            if isinstance(decl, HirClass)
+        }
+        self._protocols = {
+            decl.name: decl
+            for decl in module.declarations
+            if isinstance(decl, HirProtocol)
+        }
+
         # Pass 1: declare top-level imports and declarations in source order.
-        for decl in getattr(module, "body", module.declarations):
+        for decl in module.body or module.declarations:
             self._declare_top_level(module, decl)
-        
+
         # Pass 2: resolve function/class bodies
         for decl in module.declarations:
             self._resolve_decl_body(decl)
-        
+
         return module
 
     def _name_error(self, msg: str) -> NameResolutionError:

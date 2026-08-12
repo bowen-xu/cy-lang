@@ -7,32 +7,41 @@ from cyc.mir.exception_abi import (
     EXCEPTION_OBJECT_FIELDS,
     ExceptionObjectSlots,
     ExceptionObjectValues,
-    exception_object_value_field,
     exception_object_values,
 )
+from cyc.mir.exception_lowering_contract import ExceptionLoweringStateSlots
+from cyc.mir.exception_state_ops_host import ExplicitExceptionOpsHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+__all__: list[str] = ["ExplicitExceptionOpsMixin"]
 
-class ExplicitExceptionOpsMixin:
+
+class ExplicitExceptionOpsMixin(ExplicitExceptionOpsHost):
     """Shared load/store operations for explicit exception state slots."""
 
-    def _bind_exception_object_field_slots(self, object_addr: MirVar, slots) -> None:
+    def _bind_exception_object_field_slots(
+        self,
+        object_addr: MirVar,
+        slots: ExceptionObjectSlots,
+    ) -> None:
         slot_by_name = slots.as_meta()
         for field in EXCEPTION_OBJECT_FIELDS:
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.GEP,
-                dest=slot_by_name[field.name],
-                lhs=MirOperand(kind="var", value=object_addr),
-                rhs=MirOperand(kind="const", value=field.index),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.GEP,
+                    dest=slot_by_name[field.name],
+                    lhs=MirOperand(kind="var", value=object_addr),
+                    rhs=MirOperand(kind="const", value=field.index),
+                )
+            )
 
-    def _clear_exception_state(self, exc_state) -> None:
+    def _clear_exception_state(self, exc_state: ExceptionLoweringStateSlots) -> None:
         self._store_inactive_exception_state(exc_state)
 
     def _copy_exception_state(
         self,
-        source,
-        target,
+        source: ExceptionLoweringStateSlots,
+        target: ExceptionLoweringStateSlots,
         name: str,
         *,
         flag_name: str = "exc_on",
@@ -46,7 +55,7 @@ class ExplicitExceptionOpsMixin:
     def _copy_exception_object_slots_to_state(
         self,
         source: ExceptionObjectSlots,
-        target,
+        target: ExceptionLoweringStateSlots,
         name: str,
         *,
         flag_name: str = "exc_on",
@@ -65,18 +74,28 @@ class ExplicitExceptionOpsMixin:
 
     def _load_exception_values_from_state(
         self,
-        source,
+        source: ExceptionLoweringStateSlots,
         name: str,
     ) -> ExceptionObjectValues:
-        return self._load_exception_object_values(self._exception_state_object_slots(source), name)
+        return self._load_exception_object_values(
+            self._exception_state_object_slots(source), name
+        )
 
-    def _load_exception_state_flag(self, source, name: str) -> MirVar:
+    def _load_exception_state_flag(
+        self, source: ExceptionLoweringStateSlots, name: str
+    ) -> MirVar:
         return self._load_int64(source.flag, name)
 
-    def _load_exception_state_payload(self, source, name: str) -> MirVar:
-        return self._load_payload(self._exception_state_value_slot(source, "payload"), name)
+    def _load_exception_state_payload(
+        self, source: ExceptionLoweringStateSlots, name: str
+    ) -> MirVar:
+        return self._load_payload(
+            self._exception_state_value_slot(source, "payload"), name
+        )
 
-    def _exception_state_object_slots(self, source) -> ExceptionObjectSlots:
+    def _exception_state_object_slots(
+        self, source: ExceptionLoweringStateSlots
+    ) -> ExceptionObjectSlots:
         return ExceptionObjectSlots(
             object=source.object,
             type_id=source.type_id,
@@ -85,7 +104,11 @@ class ExplicitExceptionOpsMixin:
             payload_class_name=source.payload_class_name,
         )
 
-    def _exception_state_value_slot(self, source, field_name: str) -> MirVar:
+    def _exception_state_value_slot(
+        self,
+        source: ExceptionLoweringStateSlots,
+        field_name: str,
+    ) -> MirVar:
         if field_name == "type_id":
             return source.type_id
         if field_name == "message":
@@ -94,8 +117,10 @@ class ExplicitExceptionOpsMixin:
             return source.payload
         raise KeyError(f"Unknown exception state value field {field_name}")
 
-    def _exception_state_propagates_to_caller(self, source) -> bool:
-        return bool(getattr(source, "propagates_to_caller", False))
+    def _exception_state_propagates_to_caller(
+        self, source: ExceptionLoweringStateSlots
+    ) -> bool:
+        return source.propagates_to_caller
 
     def _load_exception_object_values(
         self,
@@ -128,7 +153,7 @@ class ExplicitExceptionOpsMixin:
 
     def _store_exception_values(
         self,
-        target,
+        target: ExceptionLoweringStateSlots,
         values: ExceptionObjectValues,
         *,
         flag_name: str = "exc_on",
@@ -141,7 +166,7 @@ class ExplicitExceptionOpsMixin:
 
     def _store_builtin_exception_state(
         self,
-        target,
+        target: ExceptionLoweringStateSlots,
         exception_name: str,
         message_value: MirVar | None,
     ) -> None:
@@ -157,7 +182,7 @@ class ExplicitExceptionOpsMixin:
 
     def _store_user_exception_object_state(
         self,
-        target,
+        target: ExceptionLoweringStateSlots,
         class_name: str,
         payload_value: MirVar,
     ) -> None:
@@ -173,7 +198,7 @@ class ExplicitExceptionOpsMixin:
 
     def _store_active_exception_state(
         self,
-        target,
+        target: ExceptionLoweringStateSlots,
         values: ExceptionObjectValues,
         *,
         flag_name: str = "exc_on",
@@ -187,7 +212,7 @@ class ExplicitExceptionOpsMixin:
             type_name=type_name,
             message_name=message_name,
         )
-        target.payload_class_name = exception_object_value_field(values, "payload_class_name")
+        target.payload_class_name = values.payload_class_name
 
     def _store_active_exception_object(
         self,
@@ -197,9 +222,9 @@ class ExplicitExceptionOpsMixin:
         type_name: str = "exc_type_value",
         message_name: str = "exc_message_empty",
     ) -> None:
-        type_id_value = exception_object_value_field(values, "type_id")
-        message_value = exception_object_value_field(values, "message")
-        payload_value = exception_object_value_field(values, "payload")
+        type_id_value = values.type_id
+        message_value = values.message
+        payload_value = values.payload
         if isinstance(type_id_value, MirVar):
             self._store_var_int64(target.type_id, type_id_value)
         else:
@@ -215,7 +240,7 @@ class ExplicitExceptionOpsMixin:
 
     def _store_inactive_exception_state(
         self,
-        target,
+        target: ExceptionLoweringStateSlots,
         *,
         flag_name: str = "exc_off",
         type_name: str = "exc_type_none",
@@ -243,9 +268,13 @@ class ExplicitExceptionOpsMixin:
     def _store_null_payload(self, payload_slot: MirVar) -> None:
         null_payload = self._current_func.new_var("exc_payload_null")
         null_payload.type = HirUrefType()
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ZERO, dest=null_payload))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=null_payload),
-            rhs=MirOperand(kind="var", value=payload_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ZERO, dest=null_payload)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=null_payload),
+                rhs=MirOperand(kind="var", value=payload_slot),
+            )
+        )

@@ -1,5 +1,7 @@
 """Operator overload inference for class values."""
 
+from typing import ClassVar
+
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
     HirBinOp,
@@ -13,11 +15,13 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 
+__all__: list[str] = ["OperatorInferenceMixin"]
+
 
 class OperatorInferenceMixin:
     """Resolve binary operators implemented by class special methods."""
 
-    _OPERATOR_METHODS = {
+    _OPERATOR_METHODS: ClassVar[dict[str, str]] = {
         "+": "__add__",
         "-": "__sub__",
         "*": "__mul__",
@@ -49,7 +53,9 @@ class OperatorInferenceMixin:
 
         overloads = lookup_method_overloads(cls, method_name, self._classes)
         if overloads is None:
-            raise self._type_error_cls(f"Class {cls.name} does not define {method_name} for operator {expr.op}")
+            raise self._type_error_cls(
+                f"Class {cls.name} does not define {method_name} for operator {expr.op}"
+            )
 
         selected = overloads.resolve(
             [expr.right.resolved_type],
@@ -59,7 +65,9 @@ class OperatorInferenceMixin:
             skip_self=True,
         )
         if selected is None:
-            raise self._type_error_cls(f"No overload of {cls.name}.{method_name} matches operator {expr.op}")
+            raise self._type_error_cls(
+                f"No overload of {cls.name}.{method_name} matches operator {expr.op}"
+            )
 
         if self._operator_overload_has_closed_class_params(selected, [expr.right]):
             selected.specialization.mark_instance(
@@ -81,22 +89,44 @@ class OperatorInferenceMixin:
 
         expr.resolved_operator_function = selected
         expr.operator_arguments = self._complete_operator_args(expr, selected)
-        result_type = self._resolve_type(selected.return_type) if selected.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        result_type = (
+            self._resolve_type(selected.return_type)
+            if selected.return_type
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
         if expr.op in ("==", "!=", "<", "<=", ">", ">="):
-            self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.BOOL), result_type)
+            self._check_assignable(
+                HirPrimitiveType(kind=PrimitiveKind.BOOL), result_type
+            )
         return selected
 
-    def _complete_operator_args(self, expr: HirBinOp, func: HirFunction) -> list[HirExpression]:
+    def _complete_operator_args(
+        self, expr: HirBinOp, func: HirFunction
+    ) -> list[HirExpression]:
         param_offset = 1 if func.params and func.params[0].name == "self" else 0
-        params = [p for p in self._callable_params(func, param_offset=param_offset) if not p.is_args and not p.is_kwargs]
+        params = [
+            p
+            for p in self._callable_params(func, param_offset=param_offset)
+            if not p.is_args and not p.is_kwargs
+        ]
         if not params:
-            raise self._type_error_cls(f"Operator method {func.name} must accept an operand")
+            raise self._type_error_cls(
+                f"Operator method {func.name} must accept an operand"
+            )
 
-        completed = [self._coerce_argument_for_param(expr.right, params[0], generic_params=func.generic_params)]
+        completed = [
+            self._coerce_argument_for_param(
+                expr.right, params[0], generic_params=func.generic_params
+            )
+        ]
         for param in params[1:]:
             if param.default is None:
                 break
-            completed.append(self._coerce_argument_for_param(param.default, param, generic_params=func.generic_params))
+            completed.append(
+                self._coerce_argument_for_param(
+                    param.default, param, generic_params=func.generic_params
+                )
+            )
         return completed
 
     def _operator_overload_has_closed_class_params(
@@ -111,8 +141,14 @@ class OperatorInferenceMixin:
         cloning it as a class-constraint instance only creates a duplicate symbol
         and can deep-copy the surrounding class graph.
         """
-        params = func.params[1:] if func.params and func.params[0].name == "self" else func.params
-        params = [param for param in params if not param.is_args and not param.is_kwargs]
+        params = (
+            func.params[1:]
+            if func.params and func.params[0].name == "self"
+            else func.params
+        )
+        params = [
+            param for param in params if not param.is_args and not param.is_kwargs
+        ]
         found_closed_class_param = False
         for param, arg in zip(params, args):
             if param.type_annotation is None:
@@ -122,11 +158,11 @@ class OperatorInferenceMixin:
                 if self._class_interface_target_has_surface(annotation):
                     return False
                 continue
-            if annotation.name not in getattr(self, "_classes", {}):
+            if annotation.name not in self._classes:
                 continue
-            if getattr(arg, "resolved_type", None) is None:
+            if arg.resolved_type is None:
                 self._infer_expr(arg)
-            arg_type = self._resolve_type(getattr(arg, "resolved_type", None))
+            arg_type = self._resolve_type(arg.resolved_type)
             if not isinstance(arg_type, HirUnresolvedType):
                 return False
             if arg_type.name != annotation.name:

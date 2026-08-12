@@ -82,6 +82,17 @@ class FlowInferenceContext(Protocol):
         body: list[HirStatement],
     ) -> bool: ...
 
+    def _binop_type(
+        self: FlowInferenceContext,
+        expr: HirExpression,
+    ) -> HirType: ...
+
+    def _check_assignable(
+        self: FlowInferenceContext,
+        expected: HirType | None,
+        actual: HirType | None,
+    ) -> None: ...
+
     def _check_except_exception_type(
         self: FlowInferenceContext,
         exc_type: str,
@@ -149,6 +160,11 @@ class FlowInferenceContext(Protocol):
     ) -> None: ...
 
     def _flow_snapshot(self: FlowInferenceContext) -> FlowState: ...
+
+    def _destructor_bound_names_in_match_case(
+        self: FlowInferenceContext,
+        case: HirMatchCase,
+    ) -> set[str]: ...
 
     def _if_can_fallthrough(
         self: FlowInferenceContext,
@@ -302,7 +318,10 @@ class FlowInferenceContext(Protocol):
         stmt: HirIf,
     ) -> list[list[HirStatement]]: ...
 
-    def _resolve_type(self: FlowInferenceContext, typ: HirType) -> HirType: ...
+    def _resolve_type(
+        self: FlowInferenceContext,
+        typ: HirType | None,
+    ) -> HirType | None: ...
 
     def _static_isinstance_bool(
         self: FlowInferenceContext,

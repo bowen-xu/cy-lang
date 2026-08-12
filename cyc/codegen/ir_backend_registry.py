@@ -12,6 +12,14 @@ import os
 
 from cyc.codegen.ir_backend_provider import IRBackendProvider
 
+__all__: list[str] = [
+    "PRODUCER_BACKEND_ENV",
+    "create_default_ir_backend_provider",
+    "default_ir_backend_provider_cache_key",
+    "ir_backend_provider_capabilities",
+    "selected_ir_backend_provider_name",
+]
+
 
 PRODUCER_BACKEND_ENV = "CY_LLJIT_PRODUCER_BACKEND"
 _DEFAULT_BACKEND = "native"
@@ -21,7 +29,10 @@ _NATIVE_BACKEND_NAMES = frozenset({"native", "cpp", "c++"})
 def selected_ir_backend_provider_name() -> str:
     """Return the configured default producer backend name."""
 
-    return os.environ.get(PRODUCER_BACKEND_ENV, _DEFAULT_BACKEND).strip().lower() or _DEFAULT_BACKEND
+    return (
+        os.environ.get(PRODUCER_BACKEND_ENV, _DEFAULT_BACKEND).strip().lower()
+        or _DEFAULT_BACKEND
+    )
 
 
 def default_ir_backend_provider_cache_key() -> str:
@@ -30,9 +41,7 @@ def default_ir_backend_provider_cache_key() -> str:
     name = selected_ir_backend_provider_name()
     if name in _NATIVE_BACKEND_NAMES:
         return "native-ir-provider"
-    raise ValueError(
-        f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'native'"
-    )
+    raise ValueError(f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'native'")
 
 
 def ir_backend_provider_capabilities() -> dict[str, object]:
@@ -64,10 +73,10 @@ def create_default_ir_backend_provider() -> IRBackendProvider:
 
     name = selected_ir_backend_provider_name()
     if name in _NATIVE_BACKEND_NAMES:
-        from cyc.codegen.native_ir_provider import create_default_ir_backend_provider as create_native_provider
+        from cyc.codegen.native_ir_provider import (
+            create_default_ir_backend_provider as create_native_provider,
+        )
 
         return create_native_provider()
 
-    raise ValueError(
-        f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'native'"
-    )
+    raise ValueError(f"unsupported {PRODUCER_BACKEND_ENV}={name!r}; expected 'native'")

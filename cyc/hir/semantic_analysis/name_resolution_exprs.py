@@ -29,6 +29,7 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirNameRef,
     HirNewExpr,
+    HirNode,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
@@ -39,6 +40,7 @@ from cyc.hir.nodes import (
     HirTernary,
     HirTupleLiteral,
     HirTupleType,
+    HirType,
     HirTypeExpr,
     HirTypeObjectType,
     HirUnaryOp,
@@ -51,6 +53,8 @@ from cyc.hir.nodes import (
     HirVrefExpr,
     HirVrefType,
 )
+
+__all__: list[str] = ["ExpressionNameResolutionMixin"]
 
 
 class ExpressionNameResolutionMixin:
@@ -83,7 +87,7 @@ class ExpressionNameResolutionMixin:
             return
         self._resolve_expr(target)
 
-    def _resolve_expr(self, expr: HirExpression):
+    def _resolve_expr(self, expr: HirExpression) -> None:
         expr.scope = self._current_scope
         if isinstance(expr, HirNameRef):
             target = self._current_scope.lookup(expr.name)
@@ -108,17 +112,9 @@ class ExpressionNameResolutionMixin:
                 self._resolve_expr(arg)
             for arg in expr.kw_unpack_args:
                 self._resolve_expr(arg)
-        elif isinstance(expr, HirStarArg):
+        elif isinstance(expr, (HirStarArg, HirKwStarArg)):
             self._resolve_expr(expr.value)
-        elif isinstance(expr, HirKwStarArg):
-            self._resolve_expr(expr.value)
-        elif isinstance(expr, HirTupleLiteral):
-            for element in expr.elements:
-                self._resolve_expr(element)
-        elif isinstance(expr, HirListLiteral):
-            for element in expr.elements:
-                self._resolve_expr(element)
-        elif isinstance(expr, HirSetLiteral):
+        elif isinstance(expr, (HirTupleLiteral, HirListLiteral, HirSetLiteral)):
             for element in expr.elements:
                 self._resolve_expr(element)
         elif isinstance(expr, HirDictLiteral):
@@ -168,9 +164,7 @@ class ExpressionNameResolutionMixin:
             self._resolve_expr(expr.obj)
         elif isinstance(expr, HirVarDecl):
             self._resolve_var_decl(expr)
-        elif isinstance(expr, HirRefExpr):
-            self._resolve_expr(expr.target)
-        elif isinstance(expr, HirCrefExpr):
+        elif isinstance(expr, (HirRefExpr, HirCrefExpr)):
             self._resolve_expr(expr.target)
         elif isinstance(expr, HirCrefLoadExpr):
             self._resolve_expr(expr.source)
@@ -193,14 +187,12 @@ class ExpressionNameResolutionMixin:
                 self._resolve_expr(arg)
             for arg in expr.kw_unpack_args:
                 self._resolve_expr(arg)
-        elif isinstance(expr, HirIsinstance):
-            self._resolve_expr(expr.expr)
-        elif isinstance(expr, HirTypeExpr):
+        elif isinstance(expr, (HirIsinstance, HirTypeExpr)):
             self._resolve_expr(expr.expr)
         elif isinstance(expr, HirHasattr):
             self._resolve_expr(expr.obj)
 
-    def _resolve_type_exprs(self, typ) -> None:
+    def _resolve_type_exprs(self, typ: HirType | None) -> None:
         if typ is None:
             return
         typ.scope = self._current_scope
@@ -209,7 +201,9 @@ class ExpressionNameResolutionMixin:
         if isinstance(typ, HirGenericClassType):
             for type_arg in typ.type_args:
                 self._resolve_type_exprs(type_arg)
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType)):
+        if isinstance(
+            typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType)
+        ):
             self._resolve_type_exprs(typ.inner)
         elif isinstance(typ, HirAssociatedTypeRef):
             return
@@ -233,6 +227,6 @@ class ExpressionNameResolutionMixin:
             for member in typ.members:
                 self._resolve_type_exprs(member)
 
-    def _resolve_array_size_expr(self, size) -> None:
+    def _resolve_array_size_expr(self, size: HirNode | int | str | None) -> None:
         if isinstance(size, HirExpression):
             self._resolve_expr(size)

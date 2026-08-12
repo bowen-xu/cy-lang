@@ -1,43 +1,94 @@
-"""HIR module loading, builtin injection, and import resolution.
+"""HIR 模块加载、builtin 注入与 import 解析。
 
-Reading guide: this module is the front-end orchestrator under
-``compile_file()``. It turns a file into semantic HIR by building raw HIR,
-injecting builtins/entry declarations, resolving imports, then running the
-first resolver/inference/const-eval cycle.
+本模块是 ``compile_file()`` 下方的前端编排层：把源文件构建为初始 HIR，
+注入 builtin 和入口声明，递归解析 imports，再执行首轮名称绑定、类型推导
+与
+常量求值。
 """
 
 from __future__ import annotations
 
 import copy
 import os
+from contextlib import AbstractContextManager
+from typing import Protocol
 
-from cyc.grammar.lexer import parse
+from cyc.grammar.lexer import LexerError, ParseError, parse
 from cyc.hir.builder import HirBuilder
+from cyc.hir.module_dependencies import (
+    append_resolved_import_dependencies,
+    loading_module_refs,
+)
+from cyc.hir.module_imports import (
+    ImportSelectionError,
+    insert_imported_modules,
+    select_imports,
+)
 from cyc.hir.nodes import (
     HirClass,
     HirFunction,
     HirLiteral,
     HirModule,
+    HirNode,
+    HirPrimitiveType,
     HirScope,
     HirTypeAlias,
     HirVarDecl,
-    HirPrimitiveType,
     PrimitiveKind,
 )
-from cyc.hir.module_dependencies import append_resolved_import_dependencies, loading_module_refs
-from cyc.hir.module_imports import ImportSelectionError, insert_imported_modules, select_imports
-from cyc.hir.semantic_analysis import NameResolutionError, NameResolver, TypeInferrer, TypeInferError
+from cyc.hir.semantic_analysis import (
+    NameResolutionError,
+    NameResolver,
+    TypeInferError,
+    TypeInferrer,
+)
 from cyc.hir.semantic_analysis.const_eval import ConstEvalError, ConstEvaluator
 from cyc.profiler import NULL_COMPILER_PROFILER
 
+__all__: list[str] = [
+    "BUILTINS_DIR",
+    "ModuleLoadError",
+    "compile_builtins",
+    "find_module",
+    "inject_builtins",
+    "load_semantic_hir",
+]
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT_ROOT = os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+)
 BUILTINS_DIR = os.path.join(PROJECT_ROOT, "builtins")
-BUILTINS_HIR: dict[str, list] = {}
+BUILTINS_HIR: dict[str, list[HirNode]] = {}
+
+
+class _CompilerProfiler(Protocol):
+    """声明模块加载编排依赖的 profiler 能力。"""
+
+    def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
+        """建立带元数据的阶段计时上下文。"""
+
+        ...
+
+    def event(self, name: str, **meta: object) -> None:
+        """记录一个编译事件。"""
+
+        ...
+
+    def snapshot(
+        self,
+        name: str,
+        obj: object,
+        *,
+        kind: str,
+        meta: dict[str, object] | None = None,
+    ) -> None:
+        """记录一个阶段产物快照。"""
+
+        ...
 
 
 class ModuleLoadError(Exception):
-    pass
+    """表示模块加载或前端语义编排失败。"""
 
 
 def compile_builtins() -> None:
@@ -56,15 +107,17 @@ def compile_builtins() -> None:
         if name in BUILTINS_HIR:
             continue
 
-        with open(filepath, "r") as f:
+        with open(filepath, encoding="utf-8") as f:
             source = f.read()
         try:
             cst = parse(source)
-        except Exception:
+        except (LexerError, ParseError):
             continue
 
         builder = HirBuilder(name)
         hir_module = builder.visit(cst)
+        if not isinstance(hir_module, HirModule):
+            continue
         try:
             hir_module = NameResolver().resolve(hir_module)
         except NameResolutionError:
@@ -81,6 +134,8 @@ def compile_builtins() -> None:
 
 
 def inject_builtins(hir_module: HirModule) -> None:
+    """把预编译 builtin 声明复制到目标模块。"""
+
     if not BUILTINS_HIR:
         compile_builtins()
     builtins = []
@@ -97,23 +152,44 @@ def load_semantic_hir(
     filepath: str,
     *,
     search_paths: list[str] | None = None,
-    compiled: dict | None = None,
+    compiled: dict[str, object] | None = None,
     include_entry_declarations: bool = True,
     module_name_override: str | None = None,
     typeflow_return_bootstrap: bool = False,
     typeflow_return_bootstrap_strict: bool = False,
-    profiler=None,
+    profiler: _CompilerProfiler | None = None,
 ) -> HirModule:
-    """Build HIR, inject builtins/imports, then run resolver and type inference.
+    """把 Cy 源文件及其 import 依赖加载为完成基础语义分析的 HIR 模块。
+
+    前端主线如下：
+
+    ``源码 → ANTLR CST → 初始 HIR → builtin/import/入口声明 → 名称绑定
+    → 类型推导 → 常量求值 → semantic HirModule``
+
+    返回的模块已具备后续 post-inference pass 和 MIR lowering 所需的
+    基础语义信息；本函数不执行常规单态化、MIR lowering 或 LLVM codegen。
+
     Args:
-        filepath: 要加载的 .cy 文件路径。函数内部会转成绝对路径参与缓存 key。
-        search_paths: import 搜索路径。默认是当前文件所在目录和当前工作目录。后续 find_module() 会在这些路径以及 builtins/ 目录里查找模块。
-        compiled: 编译过程共享缓存。这个 dict 同时缓存 HIR 和 LLVM IR 等结果。load_semantic_hir 使用的 key 形如：hir:{abs_path}:{include_entry_declarations}:{module_name}。这里把 include_entry_declarations 和 module_name 放进 key 是必要的，因为同一个文件作为入口模块和作为 import 模块时，语义上不完全一样。
-        include_entry_declarations: 表示当前模块是否按“程序入口模块”处理。
-            - True：入口模块，注入 __name__ = "__main__"。
-            - False：被 import 的模块，注入 __name__ = module_name。
-        import 递归加载时会传 False，避免被 import 模块表现得像主程序。
-        module_name_override: 覆盖模块名。普通入口文件默认用文件名去掉 .cy；import 模块则使用 import 语句里的模块名，例如 pkg.math。
+        filepath: 待加载的 Cy 源文件路径；绝对路径会参与 HIR cache key。
+        search_paths: import 搜索路径；默认使用源文件目录与当前目录，并补充
+            ``builtins/``。
+        compiled: 编译过程共享缓存；当前同时保存 HIR、LLVM IR 等
+            不同阶段产物。
+        include_entry_declarations: 是否按入口模块处理。入口模块注入
+            ``__name__ = "__main__"``；import 模块使用其模块名。
+        module_name_override: 覆盖默认文件名模块名；递归 import 时用于保留
+            ``pkg.math`` 等完整名称。
+        typeflow_return_bootstrap: 是否在正式类型推导前用 TypeFlow 补全可证明的
+            缺失返回类型。
+        typeflow_return_bootstrap_strict: TypeFlow bootstrap 失败时是否立即终止加载。
+        profiler: 接收模块加载阶段、事件与 HIR 快照的编译 profiler。
+
+    Returns:
+        完成 import 解析、名称绑定、类型推导与常量求值的 ``HirModule``。
+
+    Raises:
+        ModuleLoadError: import、名称绑定、类型推导、常量求值或
+            初始化循环检查失败。
     """
     profiler = profiler or NULL_COMPILER_PROFILER
     if compiled is None:
@@ -122,50 +198,58 @@ def load_semantic_hir(
         search_paths = [os.path.dirname(os.path.abspath(filepath)), "."]
 
     abs_path = os.path.abspath(filepath)
-    module_name = module_name_override or os.path.splitext(os.path.basename(filepath))[0]
+    module_name = (
+        module_name_override or os.path.splitext(os.path.basename(filepath))[0]
+    )
     cache_key = (
         f"hir:{abs_path}:{include_entry_declarations}:{module_name}:"
         f"typeflow_return_bootstrap={typeflow_return_bootstrap}:"
         f"typeflow_return_bootstrap_strict={typeflow_return_bootstrap_strict}"
     )
-    if cache_key in compiled:
+    cached_module = compiled.get(cache_key)
+    if isinstance(cached_module, HirModule):
         profiler.event("hir.cache_hit", module=module_name, cache_key=cache_key)
-        return compiled[cache_key]
+        return cached_module
     profiler.event("hir.cache_miss", module=module_name, cache_key=cache_key)
 
     # Reading checkpoint: from here to _build_hir() is raw CST -> HIR. Everything
     # after this point progressively adds semantic context used by later phases.
     # 生成初始 HirModule
     hir_module, builder = _build_hir(filepath, module_name, profiler=profiler)
-    hir_module._source_path = abs_path
-    hir_module._include_entry_declarations = include_entry_declarations
-    profiler.snapshot("hir.after_build", hir_module, kind="hir", meta={"module": module_name})
-    # HIR 生成后打上来源信息，后续 import 依赖分析、全局初始化、代码生成等都需要这些信息。注意这个时候还没有做 import 解析，所以模块里所有声明的来源都是当前模块。
+    hir_module.source_path = abs_path
+    hir_module.include_entry_declarations = include_entry_declarations
+    profiler.snapshot(
+        "hir.after_build", hir_module, kind="hir", meta={"module": module_name}
+    )
+    # 在 builtin 和 import 声明进入模块前，记录当前源文件声明的原始模块
+    # 归属与顺序；后续复制或插入其他模块时仍可识别其来源。
     with profiler.stage("hir.tag_origin", module=module_name):
         _tag_module_origin(hir_module)
     if os.path.abspath(filepath).startswith(os.path.abspath(BUILTINS_DIR) + os.sep):
-        # builtin 模块直接互相注入，避免后续 import 解析时 builtin 模块之间循环依赖导致找不到模块。
+        # builtin 模块直接互相注入，避免循环依赖导致找不到模块。
         with profiler.stage("builtins.compile", module=module_name):
             compile_builtins()
     else:
-        # 非 builtin 模块需要注入 builtin 声明。builtin 模块之间不互相注入，避免循环依赖。
+        # 非 builtin 模块注入 builtin 声明；builtin 模块之间不互相注入。
         with profiler.stage("builtins.inject", module=module_name):
             inject_builtins(hir_module)
 
-    # 注入 __name__ 和 lambda 辅助函数等声明。这个时候还没有做 import 解析，所以这些声明的来源都是当前模块。
+    # 注入 __name__ 和 lambda 辅助函数；此时来源均为当前模块。
     runtime_name = "__main__" if include_entry_declarations else module_name
     with profiler.stage("entry.inject", module=module_name, runtime_name=runtime_name):
         _inject_entry_declarations(hir_module, module_name, runtime_name, builder)
 
-    # 预声明当前模块的签名级别作用域，供后续 import 解析使用。这个时候还没有做 import 解析，所以作用域里只有当前模块的声明。
+    # 预声明签名级别作用域，供 import 解析使用；此时只含当前模块声明。
     with profiler.stage("signature.predeclare", module=module_name):
         _predeclare_signature_scope(hir_module)
 
-    # 先缓存并标记 `_loading`。这样做有两个目的：1. 如果 import 图里再次请求同一个模块，可以直接拿到当前正在构建的 `HirModule`，而不是无限递归。 2. 后续可以通过 `_loading` 判断某个全局初始化是否依赖正在加载的模块，从而发现初始化循环。
+    # 先缓存并标记加载状态，使 import 环能复用当前模块并检测初始化循环。
     compiled[cache_key] = hir_module
-    hir_module._loading = True
-    # import 解析。这个时候才真正开始解析 import 依赖，所以 import 相关的来源、作用域、依赖关系等都会被正确处理。
-    with profiler.stage("imports.resolve", module=module_name, import_count=len(hir_module.imports)):
+    hir_module.is_loading = True
+    # 此处开始解析 import 依赖，并补齐来源、作用域和依赖关系。
+    with profiler.stage(
+        "imports.resolve", module=module_name, import_count=len(hir_module.imports)
+    ):
         _resolve_imports(
             hir_module,
             search_paths,
@@ -174,18 +258,27 @@ def load_semantic_hir(
             typeflow_return_bootstrap=typeflow_return_bootstrap,
             typeflow_return_bootstrap_strict=typeflow_return_bootstrap_strict,
         )
-    profiler.snapshot("hir.after_imports", hir_module, kind="hir", meta={"module": module_name})
+    profiler.snapshot(
+        "hir.after_imports", hir_module, kind="hir", meta={"module": module_name}
+    )
     try:
-        # NameResolver 运行。这个时候才真正开始做 name resolution，所以各种名字绑定、作用域链接、重载解析等都会被正确处理。
+        # 执行名称绑定、作用域链接和重载解析。
         with profiler.stage("name_resolution", module=module_name):
             hir_module = NameResolver().resolve(hir_module)
-        profiler.snapshot("hir.after_name_resolution", hir_module, kind="hir", meta={"module": module_name})
+        profiler.snapshot(
+            "hir.after_name_resolution",
+            hir_module,
+            kind="hir",
+            meta={"module": module_name},
+        )
     except NameResolutionError as e:
         compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Name resolution error in {filepath}: {e}") from e
 
     try:
-        # TypeInferrer 运行。这个时候才真正开始做 type inference，所以各种类型推断、单态化、类型检查等都会被正确处理。
+        # TypeInferrer 依据已绑定的名字完成类型推断、调用与 overload
+        # 决议和类型检查；泛型单态化不在这里执行，而是在 compile_file 的
+        # post-inference 阶段消费本轮推导结果。
         if typeflow_return_bootstrap:
             with profiler.stage("typeflow.return_bootstrap", module=module_name):
                 _apply_typeflow_return_bootstrap(
@@ -194,32 +287,41 @@ def load_semantic_hir(
                 )
         with profiler.stage("type_inference", module=module_name):
             hir_module = TypeInferrer().infer(hir_module)
-        profiler.snapshot("hir.after_type_inference", hir_module, kind="hir", meta={"module": module_name})
+        profiler.snapshot(
+            "hir.after_type_inference",
+            hir_module,
+            kind="hir",
+            meta={"module": module_name},
+        )
     except TypeInferError as e:
         compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Type error in {filepath}: {e}") from e
 
     try:
-        # ConstEvaluator 运行。这个时候才真正开始做 const evaluation，所以各种编译期常量求值、常量传播等都会被正确处理。
+        # 执行编译期常量求值与传播。
         with profiler.stage("const_eval", module=module_name):
             hir_module = ConstEvaluator().evaluate(hir_module)
-        profiler.snapshot("hir.after_const_eval", hir_module, kind="hir", meta={"module": module_name})
+        profiler.snapshot(
+            "hir.after_const_eval", hir_module, kind="hir", meta={"module": module_name}
+        )
     except ConstEvalError as e:
         compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Const eval error in {filepath}: {e}") from e
-    # 最后检查全局初始化循环。这个时候所有 import 依赖、名字绑定、类型信息、常量值等都已经准备好了，所以可以准确判断全局初始化是否存在循环依赖。
+    # import、名称绑定、类型和常量均就绪后，检查全局初始化循环。
     with profiler.stage("global_init_cycle_check", module=module_name):
         _check_global_initialization_cycles(hir_module)
-    # 最后把 import 依赖关系挂回模块，供后续代码生成使用。这个时候所有 import 依赖、名字绑定、类型信息、常量值等都已经准备好了，所以可以准确分析和附加 import 依赖。
+    # 把最终 import 依赖关系挂回模块，供后续代码生成使用。
     with profiler.stage("import_dependencies.attach", module=module_name):
         append_resolved_import_dependencies(hir_module)
 
-    hir_module._loading = False
+    hir_module.is_loading = False
     compiled[cache_key] = hir_module
     return hir_module
 
 
 def find_module(name: str, search_paths: list[str]) -> str | None:
+    """在 import 搜索路径与 builtin 目录中查找 Cy 模块。"""
+
     parts = name.split(".")
     for path in [*search_paths, BUILTINS_DIR]:
         candidate = os.path.join(path, f"{name}.cy")
@@ -235,7 +337,12 @@ def find_module(name: str, search_paths: list[str]) -> str | None:
     return None
 
 
-def _build_hir(filepath: str, module_name: str | None = None, *, profiler=None):
+def _build_hir(
+    filepath: str,
+    module_name: str | None = None,
+    *,
+    profiler: _CompilerProfiler | None = None,
+) -> tuple[HirModule, HirBuilder]:
     """
     调用 parse() 得到 ANTLR CST，然后用 HirBuilder 把 CST 转成 HIR。
 
@@ -251,17 +358,33 @@ def _build_hir(filepath: str, module_name: str | None = None, *, profiler=None):
     ```
     """
     profiler = profiler or NULL_COMPILER_PROFILER
-    with profiler.stage("source.read", path=os.path.abspath(filepath)):
-        with open(filepath, "r") as f:
-            source = f.read()
+    with (
+        profiler.stage("source.read", path=os.path.abspath(filepath)),
+        open(filepath, encoding="utf-8") as source_file,
+    ):
+        source = source_file.read()
     module_name = module_name or os.path.splitext(os.path.basename(filepath))[0]
     try:
-        with profiler.stage("parse.cst", module=module_name, source_bytes=len(source.encode("utf-8"))):
+        with profiler.stage(
+            "parse.cst", module=module_name, source_bytes=len(source.encode("utf-8"))
+        ):
             cst = parse(source)
         builder = HirBuilder(module_name)
         with profiler.stage("hir.build", module=module_name):
-            return builder.visit(cst), builder
-    except Exception as e:
+            module = builder.visit(cst)
+            if not isinstance(module, HirModule):
+                raise ModuleLoadError(
+                    f"Builder did not produce HirModule for {filepath}"
+                )
+            return module, builder
+    except (
+        LexerError,
+        ParseError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        IndexError,
+    ) as e:
         raise ModuleLoadError(f"Parse error in {filepath}: {e}") from e
 
 
@@ -283,7 +406,8 @@ def _inject_entry_declarations(
     - 入口文件里的 __name__ 是 "__main__"。
     - 被 import 的模块里的 __name__ 是它自己的模块名。
 
-    这让 Cy 能表达类似“当前模块是不是入口模块”的语义，同时避免 import 模块被误当作主程序。
+    这让 Cy 能表达“当前模块是不是入口模块”的语义，同时避免 import 模块
+    被误当作主程序。
     """
     name_decl = HirVarDecl(
         name="__name__",
@@ -295,12 +419,11 @@ def _inject_entry_declarations(
     name_decl.provenance.module_order = len(hir_module.body)
     hir_module.declarations.append(name_decl)
     hir_module.body.append(name_decl)
-    if hasattr(builder, "_lambdas"):
-        for lam in builder._lambdas:
-            lam.provenance.origin_module_name = module_name
-            lam.provenance.module_order = len(hir_module.body)
-            hir_module.declarations.append(lam)
-            hir_module.body.append(lam)
+    for lam in builder.lambda_functions:
+        lam.provenance.origin_module_name = module_name
+        lam.provenance.module_order = len(hir_module.body)
+        hir_module.declarations.append(lam)
+        hir_module.body.append(lam)
 
 
 def _tag_module_origin(hir_module: HirModule) -> None:
@@ -309,7 +432,8 @@ def _tag_module_origin(hir_module: HirModule) -> None:
     - origin_module_name
     - module_order
     - 类成员还会有 class_member_order
-    这些信息后面会用于 import 依赖、全局初始化、代码生成命名等场景。它的核心作用是保留“这个声明原本属于哪个模块、在模块里是什么顺序”。
+    这些信息用于 import 依赖、全局初始化和代码生成命名。核心作用是保留
+    “声明原本属于哪个模块、在模块里是什么顺序”。
     """
     for index, decl in enumerate(hir_module.body):
         decl.provenance.origin_module_name = hir_module.name
@@ -345,16 +469,18 @@ def _predeclare_signature_scope(hir_module: HirModule) -> None:
     resolver._prepare_overload_metadata(hir_module)
     ```
 
-    这一步会处理重复函数名和 `@overload` 函数的内部命名，例如把同一个源码名下的多个候选改成 `name__ov1`、`name__ov2` 之类，同时保留 `source_name` 作为源码层面的名字。
+    这一步处理重复函数名和 `@overload` 函数的内部命名，例如把同名候选改成
+    `name__ov1`、`name__ov2`，同时保留源码层的 `source_name`。
 
     为什么要在 import 前预声明？
 
-    因为 import 可能形成递归关系。假设 `a.cy` import `b.cy`，`b.cy` 又 import `a.cy`。当 `b` 需要引用 `a` 的导出符号时，`a` 还没有完整解析完，但至少应该已经有一份“签名级别”的作用域可供 import 选择和 overload 绑定使用。
+    import 可能形成递归关系。例如 `a.cy` import `b.cy`，`b.cy` 又 import
+    `a.cy`。当 `b` 引用 `a` 的导出符号时，`a` 尚未完整解析，但至少应有
+    “签名级别”的作用域供 import 选择和 overload 绑定使用。
 
     """
     resolver = NameResolver()
-    resolver._skip_decorator_validation = True
-    resolver._prepare_overload_metadata(hir_module)
+    resolver.prepare_signature_scope(hir_module)
     scope = HirScope(parent=None)
     hir_module.scope = scope
     for decl in hir_module.declarations:
@@ -371,18 +497,16 @@ def _predeclare_signature_scope(hir_module: HirModule) -> None:
                     source_name = member.source_name or member.name
                     cls_scope.add_definition(member)
                     cls_scope.define(source_name, member)
-        elif isinstance(decl, HirTypeAlias):
-            scope.define(decl.name, decl)
-        elif isinstance(decl, HirVarDecl):
+        elif isinstance(decl, (HirTypeAlias, HirVarDecl)):
             scope.define(decl.name, decl)
 
 
 def _resolve_imports(
     hir_module: HirModule,
     search_paths: list[str],
-    compiled: dict,
+    compiled: dict[str, object],
     *,
-    profiler=None,
+    profiler: _CompilerProfiler | None = None,
     typeflow_return_bootstrap: bool = False,
     typeflow_return_bootstrap_strict: bool = False,
 ) -> None:
@@ -440,11 +564,17 @@ def _resolve_imports(
         imported_modules.extend(modules)
         hir_module.imports.remove(imp)
     hir_module.module_metadata.resolved_import_modules = tuple(resolved_import_modules)
-    with profiler.stage("imports.insert_modules", module=hir_module.name, module_count=len(imported_modules)):
+    with profiler.stage(
+        "imports.insert_modules",
+        module=hir_module.name,
+        module_count=len(imported_modules),
+    ):
         insert_imported_modules(hir_module, imported_modules)
 
 
-def _apply_typeflow_return_bootstrap(hir_module: HirModule, *, strict: bool = False) -> None:
+def _apply_typeflow_return_bootstrap(
+    hir_module: HirModule, *, strict: bool = False
+) -> None:
     from typeflow.cy_bridge import apply_cy_typeflow_missing_return_type_bootstrap
 
     _attach_typeflow_bootstrap_report_modules(hir_module)
@@ -483,7 +613,7 @@ def _attach_typeflow_bootstrap_report_modules(hir_module: HirModule) -> None:
 
 def _check_global_initialization_cycles(hir_module: HirModule) -> None:
     """
-    这一步检查当前模块的全局变量初始化表达式是否引用了仍处于 `_loading=True` 的模块。
+    这一步检查全局变量初始化表达式是否引用了仍在加载的模块。
 
     它会跳过：
     - builtin 声明。
@@ -495,16 +625,18 @@ def _check_global_initialization_cycles(hir_module: HirModule) -> None:
     ```
     Initialization cycle: global variable x depends on module m while it is still loading
     ```
-    这个检查比普通 import 循环更具体。import 循环本身不一定错误，但“加载阶段需要求值的全局初始化循环”会导致语义不清或运行顺序不可定义，因此要拒绝。
+    import 循环本身不一定错误，但加载阶段需要求值的全局初始化循环会导致
+    语义不清或运行顺序不可定义，因此必须拒绝。
     """
     for decl in hir_module.declarations:
         if decl.provenance.builtin_module is not None:
             continue
-        if getattr(decl, "_imported", False) or decl.provenance.imported_dependency:
+        if decl.provenance.imported_dependency:
             continue
         if not isinstance(decl, HirVarDecl) or decl.initializer is None:
             continue
         for module_name in loading_module_refs(decl.initializer):
             raise ModuleLoadError(
-                f"Initialization cycle: global variable {decl.name} depends on module {module_name} while it is still loading"
+                f"Initialization cycle: global variable {decl.name} depends on "
+                f"module {module_name} while it is still loading"
             )

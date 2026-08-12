@@ -283,6 +283,18 @@ class HirCall(HirExpression):
         repr=False,
         compare=False,
     )
+    alloc_element_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    dealloc_reference_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:

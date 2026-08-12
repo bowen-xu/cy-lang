@@ -5,6 +5,8 @@ from __future__ import annotations
 from cyc.hir.nodes import HirBinOp, HirFunction, HirPrimitiveType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+__all__: list[str] = ["SequenceMembershipLoweringMixin"]
+
 
 class SequenceMembershipLoweringMixin:
     """Lower ``value in obj`` for ``__len__``/``__getitem__`` sequence objects."""
@@ -24,13 +26,17 @@ class SequenceMembershipLoweringMixin:
 
         result_slot = mf.new_var("seq_contains_addr")
         result_slot.type = bool_type
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=result_slot))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=result_slot)
+        )
         zero_bool = self._zero_value(mf, bool_type)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=zero_bool),
-            rhs=MirOperand(kind="var", value=result_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero_bool),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
 
         receiver_expr = expr.membership_dispatch.cref_receiver or expr.right
         obj_var, _ = self._lower_expr(receiver_expr)
@@ -39,13 +45,17 @@ class SequenceMembershipLoweringMixin:
 
         idx_slot = mf.new_var("seq_contains_idx_addr")
         idx_slot.type = int64_type
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_slot))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=idx_slot)
+        )
         zero = self._zero_value(mf, int64_type)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=zero),
-            rhs=MirOperand(kind="var", value=idx_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=idx_slot),
+            )
+        )
 
         cond_block = mf.new_block("seq_contains_cond")
         body_block = mf.new_block("seq_contains_body")
@@ -53,18 +63,22 @@ class SequenceMembershipLoweringMixin:
         match_block = mf.new_block("seq_contains_match")
         done_block = mf.new_block("seq_contains_done")
 
-        self._current_block.terminator = MirInstr(opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label)
+        )
 
         self._current_block = cond_block
         idx_val = self._load_int64(idx_slot, "seq_contains_idx")
         has_next = mf.new_var("seq_contains_has_next")
         has_next.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_LT,
-            dest=has_next,
-            lhs=MirOperand(kind="var", value=idx_val),
-            rhs=MirOperand(kind="var", value=len_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_LT,
+                dest=has_next,
+                lhs=MirOperand(kind="var", value=idx_val),
+                rhs=MirOperand(kind="var", value=len_var),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=has_next),
@@ -73,15 +87,19 @@ class SequenceMembershipLoweringMixin:
 
         self._current_block = body_block
         item_type = self._sequence_protocol_item_type(getitem_method)
-        item_var = self._emit_sequence_protocol_getitem(obj_var, idx_val, getitem_method, item_type)
+        item_var = self._emit_sequence_protocol_getitem(
+            obj_var, idx_val, getitem_method, item_type
+        )
         matches = mf.new_var("seq_contains_match")
         matches.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_EQ,
-            dest=matches,
-            lhs=MirOperand(kind="var", value=item_var),
-            rhs=MirOperand(kind="var", value=needle_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_EQ,
+                dest=matches,
+                lhs=MirOperand(kind="var", value=item_var),
+                rhs=MirOperand(kind="var", value=needle_var),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=matches),
@@ -91,29 +109,39 @@ class SequenceMembershipLoweringMixin:
         self._current_block = match_block
         one_bool = mf.new_var("seq_contains_true")
         one_bool.type = bool_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=one_bool,
-            lhs=MirOperand(kind="const", value=1, type=bool_type),
-            rhs=MirOperand(kind="const", value=0, type=bool_type),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=one_bool),
-            rhs=MirOperand(kind="var", value=result_slot),
-        ))
-        self._current_block.terminator = MirInstr(opcode=Opcode.BR, lhs=MirOperand(kind="const", value=done_block.label))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=one_bool,
+                lhs=MirOperand(kind="const", value=1, type=bool_type),
+                rhs=MirOperand(kind="const", value=0, type=bool_type),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=one_bool),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR, lhs=MirOperand(kind="const", value=done_block.label)
+        )
 
         self._current_block = step_block
         self._increment_int64_slot(idx_slot, "seq_contains_idx")
-        self._current_block.terminator = MirInstr(opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label))
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label)
+        )
 
         self._current_block = done_block
         result = mf.new_var("seq_contains")
         result.type = expr.resolved_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=result,
-            lhs=MirOperand(kind="var", value=result_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=result,
+                lhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
         return result

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirModule,
     HirNameRef,
-    HirTupleType,
+    HirNode,
     HirVarDecl,
 )
 from cyc.hir.traversal import walk_hir
@@ -21,7 +22,10 @@ from cyc.mir.eh import (
     MirLandingPad,
     MirResumeTerminator,
 )
-from cyc.mir.ir import MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.expression_contract import ExpressionLoweringResult
+from cyc.mir.ir import MirBasicBlock, MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["GlobalVariableLoweringMixin"]
 
 
 class GlobalVariableLoweringMixin:
@@ -140,7 +144,7 @@ class GlobalVariableLoweringMixin:
     def _collect_external_module_global_decls(
         self, hir_module: HirModule
     ) -> list[HirVarDecl]:
-        if not getattr(self, "_externalize_imported_dependencies", False):
+        if not self._externalize_imported_dependencies:
             return []
         seen: set[tuple[str, str]] = {
             self._global_key(decl) for decl in self._module_global_decls
@@ -176,10 +180,10 @@ class GlobalVariableLoweringMixin:
         )
         return result
 
-    def _is_lowerable_module_global(self, decl) -> bool:
+    def _is_lowerable_module_global(self, decl: HirNode) -> bool:
         if not isinstance(decl, HirVarDecl):
             return False
-        if not getattr(decl, "is_global", False):
+        if not decl.is_global:
             return False
         if decl.provenance.builtin_module is not None:
             return False
@@ -189,11 +193,9 @@ class GlobalVariableLoweringMixin:
             return False
         if decl.class_alias_target is not None:
             return False
-        if decl.type_alias_target is not None:
-            return False
-        return True
+        return decl.type_alias_target is None
 
-    def _iter_lowered_functions(self, hir_module: HirModule):
+    def _iter_lowered_functions(self, hir_module: HirModule) -> Iterator[HirFunction]:
         for decl in hir_module.declarations:
             if isinstance(decl, HirFunction):
                 if self._should_externalize_imported_dependency(decl):
@@ -232,7 +234,7 @@ class GlobalVariableLoweringMixin:
 
     def _emit_module_global_initializers(self) -> None:
         self._global_init_stack = []
-        for decl in getattr(self, "_module_global_decls", []):
+        for decl in self._module_global_decls:
             if decl.initializer is None:
                 continue
             target = self._global_var_map.get(self._global_key(decl))
@@ -283,7 +285,7 @@ class GlobalVariableLoweringMixin:
     ) -> list[MirVar]:
         if (
             self._uses_zero_cost_exceptions()
-            and getattr(self, "_global_init_stack", None)
+            and self._global_init_stack
             and any(isinstance(node, HirCall) for node in walk_hir(list(init.args)))
         ):
             with self._module_global_cleanup_eh_region(
@@ -292,10 +294,12 @@ class GlobalVariableLoweringMixin:
                 return self._lower_constructor_arg_exprs(ctor, init)
         return self._lower_constructor_arg_exprs(ctor, init)
 
-    def _lower_module_global_initializer_expr(self, decl: HirVarDecl):
+    def _lower_module_global_initializer_expr(
+        self, decl: HirVarDecl
+    ) -> ExpressionLoweringResult:
         if (
             self._uses_zero_cost_exceptions()
-            and getattr(self, "_global_init_stack", None)
+            and self._global_init_stack
             and any(isinstance(node, HirCall) for node in walk_hir([decl.initializer]))
         ):
             with self._module_global_cleanup_eh_region("module_global_init_cleanup"):
@@ -303,7 +307,7 @@ class GlobalVariableLoweringMixin:
         return self._lower_expr(decl.initializer)
 
     def _emit_module_global_finalizers(self) -> None:
-        for decl in reversed(getattr(self, "_module_global_decls", [])):
+        for decl in reversed(self._module_global_decls):
             target = self._global_var_map.get(self._global_key(decl))
             if target is None:
                 continue
@@ -328,7 +332,7 @@ class GlobalVariableLoweringMixin:
         self._global_init_stack.append((target, decl_type))
 
     def _emit_module_global_init_rollback(self) -> None:
-        if not getattr(self, "_global_init_stack", None):
+        if not self._global_init_stack:
             return
         for target, decl_type in reversed(self._global_init_stack):
             class_name = self._class_name_from_type(decl_type)
@@ -337,7 +341,7 @@ class GlobalVariableLoweringMixin:
             else:
                 self._emit_destructor_for_address(target, decl_type)
 
-    def _build_zero_cost_module_global_ctor_cleanup_landing(self):
+    def _build_zero_cost_module_global_ctor_cleanup_landing(self) -> MirBasicBlock:
         cleanup_block = self._current_func.new_block(
             "module_global_ctor_cleanup_landing"
         )
@@ -356,7 +360,7 @@ class GlobalVariableLoweringMixin:
         return cleanup_block
 
     @contextmanager
-    def _module_global_cleanup_eh_region(self, name: str):
+    def _module_global_cleanup_eh_region(self, name: str) -> Iterator[None]:
         landing = self._build_zero_cost_module_global_ctor_cleanup_landing()
         landing_pad = self._current_func.landing_blocks[landing.label]
         region = MirEHRegion(name=name, landing_pad=landing_pad)
@@ -367,7 +371,7 @@ class GlobalVariableLoweringMixin:
         return self._global_var_map.get(self._global_key(decl))
 
     def _module_global_for_name(self, name: str) -> MirVar | None:
-        current_module = getattr(self, "_current_function_origin_module", None)
+        current_module = self._current_function_origin_module
         return self._global_var_map.get(
             (current_module, name)
         ) or self._global_var_map.get((None, name))
@@ -378,12 +382,12 @@ class GlobalVariableLoweringMixin:
     def _global_origin_name(self, decl: HirVarDecl, fallback: str) -> str:
         return decl.provenance.origin_module_name or fallback
 
-    def _walk_global_refs(self, nodes) -> list[HirVarDecl]:
+    def _walk_global_refs(self, nodes: Iterable[HirNode]) -> list[HirVarDecl]:
         refs: list[HirVarDecl] = []
         for node in walk_hir(nodes):
             if not isinstance(node, HirNameRef):
                 continue
-            target = getattr(node, "resolved_def", None)
-            if isinstance(target, HirVarDecl) and getattr(target, "is_global", False):
+            target = node.resolved_def
+            if isinstance(target, HirVarDecl) and target.is_global:
                 refs.append(target)
         return refs

@@ -12,11 +12,15 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+__all__: list[str] = ["DictViewIteratorLoweringMixin"]
+
 
 class DictViewIteratorLoweringMixin:
     """Lower loops over `iter(dict.values())` and `iter(dict.items())`."""
 
-    def _lower_for_dict_view_iterator(self, stmt: HirFor, iterator_type: HirType):
+    def _lower_for_dict_view_iterator(
+        self, stmt: HirFor, iterator_type: HirType
+    ) -> None:
         metadata = self._iterator_type_metadata(iterator_type)
         if iterator_type.name == "dict.items.iterator" and len(stmt.targets) == 2:
             target_specs = [
@@ -37,7 +41,9 @@ class DictViewIteratorLoweringMixin:
             target_specs,
         )
 
-    def _lower_for_enumerate_dict_view_iterator(self, stmt: HirFor, iterator_type: HirType):
+    def _lower_for_enumerate_dict_view_iterator(
+        self, stmt: HirFor, iterator_type: HirType
+    ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError(f"enumerate({iterator_type.name}) expects two targets")
         iter_var, _ = self._lower_expr(stmt.iterable.args[0])
@@ -48,7 +54,11 @@ class DictViewIteratorLoweringMixin:
             iter_var,
             [
                 (stmt.targets[0], int64_type, "index"),
-                (stmt.targets[1], self._dict_view_iterator_value_type(iterator_type), "value"),
+                (
+                    stmt.targets[1],
+                    self._dict_view_iterator_value_type(iterator_type),
+                    "value",
+                ),
             ],
         )
 
@@ -68,15 +78,21 @@ class DictViewIteratorLoweringMixin:
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
-        dict_callable_storage_abi = getattr(iter_var, "callable_storage_abi", None)
-        value_metadata = self._project_dict_value_callable_metadata(iter_var, dict_callable_storage_abi)
+        dict_callable_storage_abi = iter_var.callable_storage_abi
+        value_metadata = self._project_dict_value_callable_metadata(
+            iter_var, dict_callable_storage_abi
+        )
         value_callable_abi = value_metadata["value_callable_abi"]
         value_list_elem_callable_abi = value_metadata["value_list_elem_callable_abi"]
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
-            if self._dict_view_iterator_target_uses_clean_callable_value(iterator_type, target_type, source):
+            if self._dict_view_iterator_target_uses_clean_callable_value(
+                iterator_type, target_type, source
+            ):
                 alloc.callable_abi = value_callable_abi
-            if self._dict_view_iterator_target_uses_clean_callable_list_value(iterator_type, target_type, source):
+            if self._dict_view_iterator_target_uses_clean_callable_list_value(
+                iterator_type, target_type, source
+            ):
                 self._apply_dict_value_callable_metadata(
                     alloc,
                     target_type,
@@ -99,13 +115,17 @@ class DictViewIteratorLoweringMixin:
         if any(source == "index" for _, _, source in target_specs):
             loop_index_alloc = mf.new_var("dict_view_iter_enum_idx_addr")
             loop_index_alloc.type = int64_type
-            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc))
+            self._current_block.instructions.append(
+                MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc)
+            )
             zero = self._zero_value(mf, int64_type)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=zero),
-                rhs=MirOperand(kind='var', value=loop_index_alloc),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=zero),
+                    rhs=MirOperand(kind="var", value=loop_index_alloc),
+                )
+            )
 
         cond_block = mf.new_block("for_dict_view_iter_cond")
         body_block = mf.new_block("for_dict_view_iter_body")
@@ -115,7 +135,7 @@ class DictViewIteratorLoweringMixin:
 
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=cond_block.label),
+            lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
         self._current_block = cond_block
@@ -123,38 +143,46 @@ class DictViewIteratorLoweringMixin:
         dict_var = mf.new_var("dict_view_iter_dict")
         dict_var.type = self._dict_view_iterator_dict_type(iterator_type)
         self._copy_callable_storage_abi(dict_var, iter_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=dict_var,
-            lhs=MirOperand(kind='var', value=dict_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=dict_var,
+                lhs=MirOperand(kind="var", value=dict_addr),
+            )
+        )
         idx_addr = self._dict_view_iterator_index_slot(iter_var)
         idx_val = mf.new_var("dict_view_iter_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=idx_val,
-            lhs=MirOperand(kind='var', value=idx_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=idx_val,
+                lhs=MirOperand(kind="var", value=idx_addr),
+            )
+        )
         len_var = mf.new_var("dict_view_iter_len")
         len_var.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.DICT_LEN,
-            dest=len_var,
-            lhs=MirOperand(kind='var', value=dict_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.DICT_LEN,
+                dest=len_var,
+                lhs=MirOperand(kind="var", value=dict_var),
+            )
+        )
         cond_val = mf.new_var("dict_view_iter_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_LT,
-            dest=cond_val,
-            lhs=MirOperand(kind='var', value=idx_val),
-            rhs=MirOperand(kind='var', value=len_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_LT,
+                dest=cond_val,
+                lhs=MirOperand(kind="var", value=idx_val),
+                rhs=MirOperand(kind="var", value=len_var),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
-            lhs=MirOperand(kind='var', value=cond_val),
-            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+            lhs=MirOperand(kind="var", value=cond_val),
+            rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
 
         self._current_block = body_block
@@ -162,35 +190,47 @@ class DictViewIteratorLoweringMixin:
             enum_idx = self._load_int64(loop_index_alloc, "dict_view_iter_enum_idx")
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.STORE,
-                        lhs=MirOperand(kind='var', value=enum_idx),
-                        rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                    ))
+                    self._current_block.instructions.append(
+                        MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind="var", value=enum_idx),
+                            rhs=MirOperand(
+                                kind="var", value=target_allocs[target_name]
+                            ),
+                        )
+                    )
 
         value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)
         yielded_var = value_var
         if iterator_type.name == "dict.items.iterator":
             key_var = self._lower_dict_view_key(dict_var, key_type, idx_val)
-            yielded_var = self._lower_dict_view_item_tuple(key_var, value_var, key_type, value_type, yielded_type)
+            yielded_var = self._lower_dict_view_item_tuple(
+                key_var, value_var, key_type, value_type, yielded_type
+            )
 
         self._increment_int64_slot(idx_addr, "dict_view_iter_idx")
         for target_name, _, source in target_specs:
             if source == "key":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=key_var),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=key_var),
+                        rhs=MirOperand(kind="var", value=target_allocs[target_name]),
+                    )
+                )
                 continue
             if source == "dict_value":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=value_var),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=value_var),
+                        rhs=MirOperand(kind="var", value=target_allocs[target_name]),
+                    )
+                )
                 continue
-        self._store_loop_value_targets(target_specs, target_allocs, yielded_var, yielded_type)
+        self._store_loop_value_targets(
+            target_specs, target_allocs, yielded_var, yielded_type
+        )
 
         self._enter_scope()
         for s in stmt.body:
@@ -199,7 +239,7 @@ class DictViewIteratorLoweringMixin:
         if self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR,
-                lhs=MirOperand(kind='const', value=step_block.label),
+                lhs=MirOperand(kind="const", value=step_block.label),
             )
 
         self._current_block = step_block
@@ -207,7 +247,7 @@ class DictViewIteratorLoweringMixin:
             self._increment_int64_slot(loop_index_alloc, "dict_view_iter_enum_idx")
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=cond_block.label),
+            lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
         self._current_block = merge_block
@@ -219,34 +259,40 @@ class DictViewIteratorLoweringMixin:
         slot = self._current_func.new_var("dict_view_iter_dict_slot")
         slot.type = None
         self._copy_callable_storage_abi(slot, iter_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=slot,
-            lhs=MirOperand(kind='var', value=iter_var),
-            rhs=MirOperand(kind='const', value=0),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=iter_var),
+                rhs=MirOperand(kind="const", value=0),
+            )
+        )
         return slot
 
     def _dict_view_iterator_index_slot(self, iter_var: MirVar) -> MirVar:
         slot = self._current_func.new_var("dict_view_iter_index_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=slot,
-            lhs=MirOperand(kind='var', value=iter_var),
-            rhs=MirOperand(kind='const', value=1),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=iter_var),
+                rhs=MirOperand(kind="const", value=1),
+            )
+        )
         return slot
 
     def _dict_view_iterator_owned_slot(self, iter_var: MirVar) -> MirVar:
         slot = self._current_func.new_var("dict_view_iter_owned_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=slot,
-            lhs=MirOperand(kind='var', value=iter_var),
-            rhs=MirOperand(kind='const', value=2),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=iter_var),
+                rhs=MirOperand(kind="const", value=2),
+            )
+        )
         return slot
 
     def _dict_view_iterator_dict_type(self, iterator_type: HirType) -> HirType:
@@ -255,7 +301,9 @@ class DictViewIteratorLoweringMixin:
         metadata = self._iterator_type_metadata(iterator_type)
         return HirDictType(key=metadata.key, value=metadata.value)
 
-    def _dict_view_iterator_storage_type(self, iterator_type: HirType) -> HirUnresolvedType:
+    def _dict_view_iterator_storage_type(
+        self, iterator_type: HirType
+    ) -> HirUnresolvedType:
         storage_type = HirUnresolvedType(name=f"{iterator_type.name}.storage")
         metadata = self._iterator_type_metadata(iterator_type)
         storage_type.iterator_metadata.key = metadata.key
@@ -268,14 +316,26 @@ class DictViewIteratorLoweringMixin:
         target_type: HirType,
         source: str,
     ) -> bool:
-        if getattr(iterator_type, "name", None) == "dict.values.iterator" and source == "value":
-            return self._dict_value_callable_abi_for_clean_signature(
-                self._dict_view_iterator_dict_type(iterator_type)
-            ) == "clean"
-        if getattr(iterator_type, "name", None) == "dict.items.iterator" and source == "dict_value":
-            return self._dict_value_callable_abi_for_clean_signature(
-                self._dict_view_iterator_dict_type(iterator_type)
-            ) == "clean"
+        if (
+            iterator_type.name == "dict.values.iterator"
+            and source == "value"
+        ):
+            return (
+                self._dict_value_callable_abi_for_clean_signature(
+                    self._dict_view_iterator_dict_type(iterator_type)
+                )
+                == "clean"
+            )
+        if (
+            iterator_type.name == "dict.items.iterator"
+            and source == "dict_value"
+        ):
+            return (
+                self._dict_value_callable_abi_for_clean_signature(
+                    self._dict_view_iterator_dict_type(iterator_type)
+                )
+                == "clean"
+            )
         return False
 
     def _dict_view_iterator_target_uses_clean_callable_list_value(
@@ -284,12 +344,24 @@ class DictViewIteratorLoweringMixin:
         target_type: HirType,
         source: str,
     ) -> bool:
-        if getattr(iterator_type, "name", None) == "dict.values.iterator" and source == "value":
-            return self._dict_value_list_elem_callable_abi_for_clean_signature(
-                self._dict_view_iterator_dict_type(iterator_type)
-            ) == "clean"
-        if getattr(iterator_type, "name", None) == "dict.items.iterator" and source == "dict_value":
-            return self._dict_value_list_elem_callable_abi_for_clean_signature(
-                self._dict_view_iterator_dict_type(iterator_type)
-            ) == "clean"
+        if (
+            iterator_type.name == "dict.values.iterator"
+            and source == "value"
+        ):
+            return (
+                self._dict_value_list_elem_callable_abi_for_clean_signature(
+                    self._dict_view_iterator_dict_type(iterator_type)
+                )
+                == "clean"
+            )
+        if (
+            iterator_type.name == "dict.items.iterator"
+            and source == "dict_value"
+        ):
+            return (
+                self._dict_value_list_elem_callable_abi_for_clean_signature(
+                    self._dict_view_iterator_dict_type(iterator_type)
+                )
+                == "clean"
+            )
         return False

@@ -13,84 +13,114 @@ from cyc.hir.nodes import (
     HirRefType,
     HirSetType,
     HirTupleType,
+    HirType,
     HirUnresolvedType,
     PrimitiveKind,
 )
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+__all__: list[str] = ["BuiltinCallLoweringMixin"]
+
 
 class BuiltinCallLoweringMixin:
     """Lower built-in free functions with MIR-level special forms."""
 
-    def _lower_builtin_call_expr(self, expr: HirCall, callee_name: str):
-        if callee_name == 'len':
+    def _lower_builtin_call_expr(
+        self,
+        expr: HirCall,
+        callee_name: str,
+    ) -> tuple[MirVar, HirType | None] | None:
+        if callee_name == "len":
             return self._lower_len_call(expr)
-        if callee_name == 'iter':
+        if callee_name == "iter":
             return self._lower_iter_call(expr)
-        if callee_name == 'alloc':
+        if callee_name == "alloc":
             return self._lower_alloc_call(expr)
-        if callee_name == 'dealloc':
+        if callee_name == "dealloc":
             return self._lower_dealloc_call(expr)
         return None
 
-    def _lower_alloc_call(self, expr: HirCall):
+    def _lower_alloc_call(self, expr: HirCall) -> tuple[MirVar, HirType | None]:
         count_var, _ = self._lower_expr(expr.args[1])
         v = self._current_func.new_var("raw_alloc")
         v.type = expr.resolved_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.RAW_ALLOC,
-            dest=v,
-            lhs=MirOperand(kind="var", value=count_var),
-            rhs=MirOperand(kind="const", value=getattr(expr, "_alloc_element_type", None)),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.RAW_ALLOC,
+                dest=v,
+                lhs=MirOperand(kind="var", value=count_var),
+                rhs=MirOperand(kind="const", value=expr.alloc_element_type),
+            )
+        )
         return v, expr.resolved_type
 
-    def _lower_dealloc_call(self, expr: HirCall):
+    def _lower_dealloc_call(self, expr: HirCall) -> tuple[MirVar, HirType | None]:
         ptr_var, _ = self._lower_expr(expr.args[0])
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.RAW_DEALLOC,
-            lhs=MirOperand(kind="var", value=ptr_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.RAW_DEALLOC,
+                lhs=MirOperand(kind="var", value=ptr_var),
+            )
+        )
         v = self._current_func.new_var("raw_dealloc")
         v.type = expr.resolved_type
         return v, expr.resolved_type
 
-    def _lower_len_call(self, expr: HirCall):
+    def _lower_len_call(self, expr: HirCall) -> tuple[MirVar, HirType | None]:
         v = self._current_func.new_var("list_len")
         v.type = expr.resolved_type
         arg_type = self._canonical_type(expr.args[0].resolved_type)
         if isinstance(arg_type, HirArrayType):
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.ADD,
-                dest=v,
-                lhs=MirOperand(kind='const', value=self._array_size(arg_type), type=expr.resolved_type),
-                rhs=MirOperand(kind='const', value=0, type=expr.resolved_type),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.ADD,
+                    dest=v,
+                    lhs=MirOperand(
+                        kind="const",
+                        value=self._array_size(arg_type),
+                        type=expr.resolved_type,
+                    ),
+                    rhs=MirOperand(kind="const", value=0, type=expr.resolved_type),
+                )
+            )
             return v, expr.resolved_type
         if isinstance(arg_type, HirTupleType):
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.ADD,
-                dest=v,
-                lhs=MirOperand(kind='const', value=len(arg_type.elements), type=expr.resolved_type),
-                rhs=MirOperand(kind='const', value=0, type=expr.resolved_type),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.ADD,
+                    dest=v,
+                    lhs=MirOperand(
+                        kind="const",
+                        value=len(arg_type.elements),
+                        type=expr.resolved_type,
+                    ),
+                    rhs=MirOperand(kind="const", value=0, type=expr.resolved_type),
+                )
+            )
             return v, expr.resolved_type
-        if isinstance(arg_type, HirPrimitiveType) and arg_type.kind == PrimitiveKind.STR:
+        if (
+            isinstance(arg_type, HirPrimitiveType)
+            and arg_type.kind == PrimitiveKind.STR
+        ):
             obj_var, _ = self._lower_expr(expr.args[0])
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STR_LEN,
-                dest=v,
-                lhs=MirOperand(kind='var', value=obj_var),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STR_LEN,
+                    dest=v,
+                    lhs=MirOperand(kind="var", value=obj_var),
+                )
+            )
             return v, expr.resolved_type
         if self._is_dict_view_type(arg_type):
             dict_var = self._lower_dict_view_source(expr.args[0])
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.DICT_LEN,
-                dest=v,
-                lhs=MirOperand(kind='var', value=dict_var),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.DICT_LEN,
+                    dest=v,
+                    lhs=MirOperand(kind="var", value=dict_var),
+                )
+            )
             return v, expr.resolved_type
         if isinstance(expr.resolved_func, HirFunction):
             receiver = expr.cref_protocol_receiver or expr.args[0]
@@ -100,48 +130,58 @@ class BuiltinCallLoweringMixin:
             return v, expr.resolved_type
         obj_var, _ = self._lower_expr(expr.args[0])
         if isinstance(arg_type, HirDictType):
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.DICT_LEN,
-                dest=v,
-                lhs=MirOperand(kind='var', value=obj_var),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.DICT_LEN,
+                    dest=v,
+                    lhs=MirOperand(kind="var", value=obj_var),
+                )
+            )
             return v, expr.resolved_type
         if isinstance(arg_type, HirSetType):
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.SET_LEN,
-                dest=v,
-                lhs=MirOperand(kind='var', value=obj_var),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.SET_LEN,
+                    dest=v,
+                    lhs=MirOperand(kind="var", value=obj_var),
+                )
+            )
             return v, expr.resolved_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LIST_LEN,
-            dest=v,
-            lhs=MirOperand(kind='var', value=obj_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LIST_LEN,
+                dest=v,
+                lhs=MirOperand(kind="var", value=obj_var),
+            )
+        )
         return v, expr.resolved_type
 
-    def _lower_iter_call(self, expr: HirCall):
+    def _lower_iter_call(self, expr: HirCall) -> tuple[MirVar, HirType | None]:
         iter_method = (
-            expr.resolved_func
-            if isinstance(expr.resolved_func, HirFunction)
-            else None
+            expr.resolved_func if isinstance(expr.resolved_func, HirFunction) else None
         )
         if iter_method is None and self._is_tuple_iterator_type(expr.resolved_type):
             return self._lower_tuple_iter_call(expr)
         if iter_method is None and self._is_dict_view_iterator_type(expr.resolved_type):
             owns_source = False
             if isinstance(expr.args[0], HirCall):
-                owns_source = self._iterator_source_is_owned(self._dict_view_source_expr(expr.args[0]))
+                owns_source = self._iterator_source_is_owned(
+                    self._dict_view_source_expr(expr.args[0])
+                )
             obj_var = self._lower_dict_view_source(expr.args[0])
             return self._lower_dict_view_iter_call(expr, obj_var, owns_source)
         receiver = expr.cref_protocol_receiver or expr.args[0]
         obj_var, _ = self._lower_expr(receiver)
         if iter_method is None and self._is_list_iterator_type(expr.resolved_type):
-            return self._lower_list_iter_call(expr, obj_var, self._iterator_source_is_owned(expr.args[0]))
+            return self._lower_list_iter_call(
+                expr, obj_var, self._iterator_source_is_owned(expr.args[0])
+            )
         if iter_method is None and self._is_array_iterator_type(expr.resolved_type):
             return self._lower_array_iter_call(expr)
         if iter_method is None and self._is_hash_iterator_type(expr.resolved_type):
-            return self._lower_hash_iter_call(expr, obj_var, self._iterator_source_is_owned(expr.args[0]))
+            return self._lower_hash_iter_call(
+                expr, obj_var, self._iterator_source_is_owned(expr.args[0])
+            )
         if iter_method is None:
             raise NotImplementedError("unresolved iter(...) protocol call")
         v = self._current_func.new_var("iter")
@@ -149,43 +189,61 @@ class BuiltinCallLoweringMixin:
         self._emit_sequence_protocol_method_call(obj_var, iter_method, [], v)
         return v, expr.resolved_type
 
-    def _lower_list_iter_call(self, expr: HirCall, obj_var, owns_source: bool = False):
+    def _lower_list_iter_call(
+        self,
+        expr: HirCall,
+        obj_var: MirVar,
+        owns_source: bool = False,
+    ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("list_iter")
         iterator_var.type = self._list_iterator_storage_type(expr.resolved_type)
         self._copy_callable_storage_abi(iterator_var, obj_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ALLOCA,
-            dest=iterator_var,
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ALLOCA,
+                dest=iterator_var,
+            )
+        )
 
         list_slot = self._list_iterator_list_slot(iterator_var, expr.resolved_type)
         self._copy_callable_storage_abi(list_slot, obj_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=obj_var),
-            rhs=MirOperand(kind='var', value=list_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=obj_var),
+                rhs=MirOperand(kind="var", value=list_slot),
+            )
+        )
 
         index_slot = self._list_iterator_index_slot(iterator_var, expr.resolved_type)
-        zero = self._zero_value(self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=zero),
-            rhs=MirOperand(kind='var', value=index_slot),
-        ))
+        zero = self._zero_value(
+            self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=index_slot),
+            )
+        )
         self._store_iterator_owned_flag(
             self._list_iterator_owned_slot(iterator_var, expr.resolved_type),
             owns_source,
         )
         return iterator_var, expr.resolved_type
 
-    def _lower_tuple_iter_call(self, expr: HirCall):
+    def _lower_tuple_iter_call(
+        self,
+        expr: HirCall,
+    ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("tuple_iter")
         iterator_var.type = self._tuple_iterator_storage_type(expr.resolved_type)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ALLOCA,
-            dest=iterator_var,
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ALLOCA,
+                dest=iterator_var,
+            )
+        )
 
         tuple_expr = expr.args[0]
         if self._is_lowerable_lvalue_expr(tuple_expr):
@@ -201,38 +259,54 @@ class BuiltinCallLoweringMixin:
         self._copy_callable_storage_abi(iterator_var, tuple_var)
         tuple_slot = self._tuple_iterator_tuple_slot(iterator_var, expr.resolved_type)
         self._copy_callable_storage_abi(tuple_slot, tuple_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=tuple_var),
-            rhs=MirOperand(kind='var', value=tuple_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=tuple_var),
+                rhs=MirOperand(kind="var", value=tuple_slot),
+            )
+        )
 
         index_slot = self._tuple_iterator_index_slot(iterator_var)
-        zero = self._zero_value(self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=zero),
-            rhs=MirOperand(kind='var', value=index_slot),
-        ))
+        zero = self._zero_value(
+            self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=index_slot),
+            )
+        )
         return iterator_var, expr.resolved_type
 
-    def _list_iterator_storage_type(self, iterator_type):
+    def _list_iterator_storage_type(
+        self,
+        iterator_type: HirType,
+    ) -> HirUnresolvedType:
         storage_type = HirUnresolvedType(name="list.iterator.storage")
         storage_type.iterator_metadata.inner = self._list_iterator_value_type(
             iterator_type
         )
         return storage_type
 
-    def _lower_array_iter_call(self, expr: HirCall):
+    def _lower_array_iter_call(
+        self,
+        expr: HirCall,
+    ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("array_iter")
         iterator_var.type = self._array_iterator_storage_type(expr.resolved_type)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ALLOCA,
-            dest=iterator_var,
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ALLOCA,
+                dest=iterator_var,
+            )
+        )
 
         array_expr = expr.args[0]
-        if self._is_lowerable_lvalue_expr(array_expr) or self._is_ref_array_iterator_source_expr(array_expr):
+        if self._is_lowerable_lvalue_expr(
+            array_expr
+        ) or self._is_ref_array_iterator_source_expr(array_expr):
             array_var = self._lower_lvalue_addr(array_expr)
         else:
             array_var, _ = self._lower_expr(array_expr)
@@ -242,42 +316,57 @@ class BuiltinCallLoweringMixin:
                 "array_iter_source",
             )
         array_type = self._array_iterator_array_type(expr.resolved_type)
-        self._apply_array_iterator_source_callable_storage_abi(iterator_var, array_var, array_type)
+        self._apply_array_iterator_source_callable_storage_abi(
+            iterator_var, array_var, array_type
+        )
 
         array_slot = self._array_iterator_array_slot(iterator_var, expr.resolved_type)
-        self._apply_array_iterator_source_callable_storage_abi(array_slot, array_var, array_type)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=array_var),
-            rhs=MirOperand(kind='var', value=array_slot),
-        ))
+        self._apply_array_iterator_source_callable_storage_abi(
+            array_slot, array_var, array_type
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=array_var),
+                rhs=MirOperand(kind="var", value=array_slot),
+            )
+        )
 
         index_slot = self._array_iterator_index_slot(iterator_var)
-        zero = self._zero_value(self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=zero),
-            rhs=MirOperand(kind='var', value=index_slot),
-        ))
+        zero = self._zero_value(
+            self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=index_slot),
+            )
+        )
         return iterator_var, expr.resolved_type
 
     def _is_ref_array_iterator_source_expr(self, expr: HirExpression) -> bool:
         if not isinstance(expr, HirCall) or expr.args or expr.kwargs:
             return False
-        callee_type = self._canonical_type(getattr(expr.callee, "resolved_type", None))
-        result_type = self._canonical_type(getattr(expr, "resolved_type", None))
-        return (
-            isinstance(callee_type, (HirRefType, HirCrefType))
-            and isinstance(result_type, HirArrayType)
+        callee_type = self._canonical_type(expr.callee.resolved_type)
+        result_type = self._canonical_type(expr.resolved_type)
+        return isinstance(callee_type, (HirRefType, HirCrefType)) and isinstance(
+            result_type, HirArrayType
         )
 
-    def _apply_array_iterator_source_callable_storage_abi(self, target: MirVar, source: MirVar, array_type) -> None:
-        source_type = self._canonical_type(getattr(source, "type", None))
-        ref_inner_abi = getattr(source, "ref_inner_callable_storage_abi", None)
+    def _apply_array_iterator_source_callable_storage_abi(
+        self,
+        target: MirVar,
+        source: MirVar,
+        array_type: HirArrayType,
+    ) -> None:
+        source_type = self._canonical_type(source.type)
+        ref_inner_abi = source.ref_inner_callable_storage_abi
         callable_storage_abi = (
             ref_inner_abi
-            if isinstance(source_type, (HirRefType, HirCrefType)) and ref_inner_abi is not None
-            else getattr(source, "callable_storage_abi", None) or ref_inner_abi
+            if isinstance(source_type, (HirRefType, HirCrefType))
+            and ref_inner_abi is not None
+            else source.callable_storage_abi or ref_inner_abi
         )
         if callable_storage_abi is None:
             self._copy_callable_storage_abi(target, source)
@@ -289,7 +378,10 @@ class BuiltinCallLoweringMixin:
             project_callable_storage_fields_for_abi(callable_storage_abi),
         )
 
-    def _array_iterator_storage_type(self, iterator_type):
+    def _array_iterator_storage_type(
+        self,
+        iterator_type: HirType,
+    ) -> HirUnresolvedType:
         storage_type = HirUnresolvedType(name="array.iterator.storage")
         storage_type.iterator_metadata.inner = self._array_iterator_value_type(
             iterator_type
@@ -299,65 +391,90 @@ class BuiltinCallLoweringMixin:
         )
         return storage_type
 
-    def _materialize_iterator_rvalue_source(self, value_var: MirVar, source_type, name: str) -> MirVar:
+    def _materialize_iterator_rvalue_source(
+        self,
+        value_var: MirVar,
+        source_type: HirType,
+        name: str,
+    ) -> MirVar:
         if self._is_pointer_like_mir_var(value_var):
             return value_var
         slot = self._current_func.new_var(name)
         slot.type = source_type
         self._copy_callable_storage_abi(slot, value_var)
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=slot))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=value_var),
-            rhs=MirOperand(kind="var", value=slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=slot)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=value_var),
+                rhs=MirOperand(kind="var", value=slot),
+            )
+        )
         return slot
 
     def _is_pointer_like_mir_var(self, value_var: MirVar) -> bool:
         return (
             value_var.is_address_value
-            or isinstance(getattr(value_var, "type", None), HirRefType)
-            or getattr(value_var, "type_hint", None) is not None
+            or isinstance(value_var.type, HirRefType)
+            or value_var.type_hint is not None
         )
 
-    def _lower_hash_iter_call(self, expr: HirCall, obj_var, owns_source: bool = False):
+    def _lower_hash_iter_call(
+        self,
+        expr: HirCall,
+        obj_var: MirVar,
+        owns_source: bool = False,
+    ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("hash_iter")
         iterator_var.type = self._hash_iterator_storage_type(expr.resolved_type)
         self._copy_callable_storage_abi(iterator_var, obj_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ALLOCA,
-            dest=iterator_var,
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ALLOCA,
+                dest=iterator_var,
+            )
+        )
 
         spec = self._hash_iterator_spec(expr.resolved_type)
-        collection_slot = self._hash_iterator_collection_slot(iterator_var, expr.resolved_type, spec)
+        collection_slot = self._hash_iterator_collection_slot(
+            iterator_var, expr.resolved_type, spec
+        )
         self._copy_callable_storage_abi(collection_slot, obj_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=obj_var),
-            rhs=MirOperand(kind='var', value=collection_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=obj_var),
+                rhs=MirOperand(kind="var", value=collection_slot),
+            )
+        )
 
         index_slot = self._hash_iterator_index_slot(iterator_var, spec)
-        zero = self._zero_value(self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=zero),
-            rhs=MirOperand(kind='var', value=index_slot),
-        ))
+        zero = self._zero_value(
+            self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=index_slot),
+            )
+        )
         self._store_iterator_owned_flag(
             self._hash_iterator_owned_slot(iterator_var, spec),
             owns_source,
         )
         return iterator_var, expr.resolved_type
 
-    def _hash_iterator_storage_type(self, iterator_type):
+    def _hash_iterator_storage_type(
+        self,
+        iterator_type: HirUnresolvedType,
+    ) -> HirUnresolvedType:
         storage_type = HirUnresolvedType(name=f"{iterator_type.name}.storage")
         if self._is_dict_iterator_type(iterator_type):
             storage_type.iterator_metadata.key = iterator_type.iterator_metadata.key
-            storage_type.iterator_metadata.value = (
-                iterator_type.iterator_metadata.value
-            )
+            storage_type.iterator_metadata.value = iterator_type.iterator_metadata.value
         elif self._is_set_iterator_type(iterator_type):
             storage_type.iterator_metadata.inner = self._set_iterator_value_type(
                 iterator_type
@@ -366,30 +483,43 @@ class BuiltinCallLoweringMixin:
             raise TypeError(f"Unsupported hash iterator type {iterator_type}")
         return storage_type
 
-    def _lower_dict_view_iter_call(self, expr: HirCall, obj_var, owns_source: bool = False):
+    def _lower_dict_view_iter_call(
+        self,
+        expr: HirCall,
+        obj_var: MirVar,
+        owns_source: bool = False,
+    ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("dict_view_iter")
         iterator_var.type = self._dict_view_iterator_storage_type(expr.resolved_type)
         self._copy_callable_storage_abi(iterator_var, obj_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ALLOCA,
-            dest=iterator_var,
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ALLOCA,
+                dest=iterator_var,
+            )
+        )
 
         dict_slot = self._dict_view_iterator_dict_slot(iterator_var)
         self._copy_callable_storage_abi(dict_slot, obj_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=obj_var),
-            rhs=MirOperand(kind='var', value=dict_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=obj_var),
+                rhs=MirOperand(kind="var", value=dict_slot),
+            )
+        )
 
         index_slot = self._dict_view_iterator_index_slot(iterator_var)
-        zero = self._zero_value(self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=zero),
-            rhs=MirOperand(kind='var', value=index_slot),
-        ))
+        zero = self._zero_value(
+            self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=index_slot),
+            )
+        )
         self._store_iterator_owned_flag(
             self._dict_view_iterator_owned_slot(iterator_var),
             owns_source,
@@ -403,14 +533,20 @@ class BuiltinCallLoweringMixin:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         flag = self._current_func.new_var("iter_owned")
         flag.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=flag,
-            lhs=MirOperand(kind="const", value=1 if owns_source else 0, type=int64_type),
-            rhs=MirOperand(kind="const", value=0, type=int64_type),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind="var", value=flag),
-            rhs=MirOperand(kind="var", value=owned_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=flag,
+                lhs=MirOperand(
+                    kind="const", value=1 if owns_source else 0, type=int64_type
+                ),
+                rhs=MirOperand(kind="const", value=0, type=int64_type),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=flag),
+                rhs=MirOperand(kind="var", value=owned_slot),
+            )
+        )

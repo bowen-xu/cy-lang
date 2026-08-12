@@ -11,6 +11,8 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_identity import semantic_types_equal
 
+__all__: list[str] = ["TupleTypeSupportMixin"]
+
 
 class TupleTypeSupportMixin:
     """Shared tuple value/lvalue type helpers."""

@@ -14,21 +14,29 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+__all__: list[str] = ["HashIteratorLoopLoweringMixin"]
+
 
 class HashIteratorLoopLoweringMixin:
     """Lower loops over `iter(dict[K, V])` and `iter(set[T])` state objects."""
 
-    def _lower_for_hash_iterator(self, stmt: HirFor, iterator_type: HirType):
+    def _lower_for_hash_iterator(self, stmt: HirFor, iterator_type: HirType) -> None:
         iter_var, _ = self._lower_expr(stmt.iterable)
         value_type = self._hash_iterator_value_type(iterator_type)
         self._lower_hash_iterator_loop(
             stmt=stmt,
             iterator_type=iterator_type,
             iter_var=iter_var,
-            target_specs=self._loop_value_target_specs(stmt.targets, value_type, "for over hash iterator expects one target or tuple-arity targets"),
+            target_specs=self._loop_value_target_specs(
+                stmt.targets,
+                value_type,
+                "for over hash iterator expects one target or tuple-arity targets",
+            ),
         )
 
-    def _lower_for_enumerate_hash_iterator(self, stmt: HirFor, iterator_type: HirType):
+    def _lower_for_enumerate_hash_iterator(
+        self, stmt: HirFor, iterator_type: HirType
+    ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(hash iterator) expects two targets")
         iter_var, _ = self._lower_expr(stmt.iterable.args[0])
@@ -66,13 +74,17 @@ class HashIteratorLoopLoweringMixin:
         if any(source == "index" for _, _, source in target_specs):
             loop_index_alloc = mf.new_var(f"{spec.prefix}_iter_enum_idx_addr")
             loop_index_alloc.type = int64_type
-            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc))
+            self._current_block.instructions.append(
+                MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc)
+            )
             zero = self._zero_value(mf, int64_type)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=zero),
-                rhs=MirOperand(kind='var', value=loop_index_alloc),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=zero),
+                    rhs=MirOperand(kind="var", value=loop_index_alloc),
+                )
+            )
 
         cond_block = mf.new_block(f"for_{spec.prefix}_iter_cond")
         body_block = mf.new_block(f"for_{spec.prefix}_iter_body")
@@ -82,77 +94,104 @@ class HashIteratorLoopLoweringMixin:
 
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=cond_block.label),
+            lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
         self._current_block = cond_block
-        collection_addr = self._hash_iterator_collection_slot(iter_var, iterator_type, spec)
-        collection_callable_storage_abi = getattr(iter_var, "callable_storage_abi", None)
+        collection_addr = self._hash_iterator_collection_slot(
+            iter_var, iterator_type, spec
+        )
+        collection_callable_storage_abi = iter_var.callable_storage_abi
         collection_var = mf.new_var(f"{spec.prefix}_iter_collection")
         collection_var.type = spec.collection_type
-        if spec.addr_opcode == Opcode.SET_ELEM_ADDR and collection_callable_storage_abi is None:
-            collection_callable_storage_abi = self._callable_storage_abi_for_clean_signature(spec.collection_type)
+        if (
+            spec.addr_opcode == Opcode.SET_ELEM_ADDR
+            and collection_callable_storage_abi is None
+        ):
+            collection_callable_storage_abi = (
+                self._callable_storage_abi_for_clean_signature(spec.collection_type)
+            )
         collection_var.callable_storage_abi = collection_callable_storage_abi
         elem_metadata = (
-            self._project_set_element_callable_metadata(iter_var, collection_callable_storage_abi)
+            self._project_set_element_callable_metadata(
+                iter_var, collection_callable_storage_abi
+            )
             if spec.addr_opcode == Opcode.SET_ELEM_ADDR
             else {}
         )
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=collection_var,
-            lhs=MirOperand(kind='var', value=collection_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=collection_var,
+                lhs=MirOperand(kind="var", value=collection_addr),
+            )
+        )
         idx_addr = self._hash_iterator_index_slot(iter_var, spec)
         idx_val = mf.new_var(f"{spec.prefix}_iter_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=idx_val,
-            lhs=MirOperand(kind='var', value=idx_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=idx_val,
+                lhs=MirOperand(kind="var", value=idx_addr),
+            )
+        )
         len_var = mf.new_var(f"{spec.prefix}_iter_len")
         len_var.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=spec.len_opcode,
-            dest=len_var,
-            lhs=MirOperand(kind='var', value=collection_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=spec.len_opcode,
+                dest=len_var,
+                lhs=MirOperand(kind="var", value=collection_var),
+            )
+        )
         cond_val = mf.new_var(f"{spec.prefix}_iter_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_LT,
-            dest=cond_val,
-            lhs=MirOperand(kind='var', value=idx_val),
-            rhs=MirOperand(kind='var', value=len_var),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_LT,
+                dest=cond_val,
+                lhs=MirOperand(kind="var", value=idx_val),
+                rhs=MirOperand(kind="var", value=len_var),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
-            lhs=MirOperand(kind='var', value=cond_val),
-            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+            lhs=MirOperand(kind="var", value=cond_val),
+            rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
 
         self._current_block = body_block
         if loop_index_alloc is not None:
-            enum_idx = self._load_int64(loop_index_alloc, f"{spec.prefix}_iter_enum_idx")
+            enum_idx = self._load_int64(
+                loop_index_alloc, f"{spec.prefix}_iter_enum_idx"
+            )
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.STORE,
-                        lhs=MirOperand(kind='var', value=enum_idx),
-                        rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                    ))
+                    self._current_block.instructions.append(
+                        MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind="var", value=enum_idx),
+                            rhs=MirOperand(
+                                kind="var", value=target_allocs[target_name]
+                            ),
+                        )
+                    )
 
         value_addr = mf.new_var(f"{spec.prefix}_iter_addr")
         value_addr.type = spec.value_type
         value_callable_storage_abi = (
-            self._set_element_callable_storage_abi(iter_var, collection_callable_storage_abi)
+            self._set_element_callable_storage_abi(
+                iter_var, collection_callable_storage_abi
+            )
             if spec.addr_opcode == Opcode.SET_ELEM_ADDR
             else None
         )
         value_addr.callable_storage_abi = value_callable_storage_abi
         if spec.addr_opcode == Opcode.SET_ELEM_ADDR:
-            self._apply_list_element_callable_metadata(value_addr, spec.value_type, **elem_metadata)
+            self._apply_list_element_callable_metadata(
+                value_addr, spec.value_type, **elem_metadata
+            )
         addr_meta = {
             spec.addr_meta_key: spec.value_type,
             "index": idx_val,
@@ -160,24 +199,32 @@ class HashIteratorLoopLoweringMixin:
         if collection_callable_storage_abi is not None:
             addr_meta.update(elem_metadata)
             addr_meta["callable_storage_abi"] = collection_callable_storage_abi
-        self._current_block.instructions.append(MirInstr(
-            opcode=spec.addr_opcode,
-            dest=value_addr,
-            lhs=MirOperand(kind='var', value=collection_var),
-            rhs=MirOperand(kind='const', value=addr_meta),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=spec.addr_opcode,
+                dest=value_addr,
+                lhs=MirOperand(kind="var", value=collection_var),
+                rhs=MirOperand(kind="const", value=addr_meta),
+            )
+        )
         value_var = mf.new_var(f"{spec.prefix}_iter_value")
         value_var.type = spec.value_type
         value_var.callable_storage_abi = value_callable_storage_abi
         if spec.addr_opcode == Opcode.SET_ELEM_ADDR:
-            self._apply_list_element_callable_metadata(value_var, spec.value_type, **elem_metadata)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=value_var,
-            lhs=MirOperand(kind='var', value=value_addr),
-        ))
+            self._apply_list_element_callable_metadata(
+                value_var, spec.value_type, **elem_metadata
+            )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=value_var,
+                lhs=MirOperand(kind="var", value=value_addr),
+            )
+        )
         self._increment_int64_slot(idx_addr, f"{spec.prefix}_iter_idx")
-        self._store_loop_value_targets(target_specs, target_allocs, value_var, spec.value_type)
+        self._store_loop_value_targets(
+            target_specs, target_allocs, value_var, spec.value_type
+        )
 
         self._enter_scope()
         for s in stmt.body:
@@ -186,7 +233,7 @@ class HashIteratorLoopLoweringMixin:
         if self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR,
-                lhs=MirOperand(kind='const', value=step_block.label),
+                lhs=MirOperand(kind="const", value=step_block.label),
             )
 
         self._current_block = step_block
@@ -194,7 +241,7 @@ class HashIteratorLoopLoweringMixin:
             self._increment_int64_slot(loop_index_alloc, f"{spec.prefix}_iter_enum_idx")
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=cond_block.label),
+            lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
         self._current_block = merge_block
@@ -202,40 +249,59 @@ class HashIteratorLoopLoweringMixin:
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 
-    def _hash_iterator_collection_slot(self, iter_var: MirVar, iterator_type: HirType, spec) -> MirVar:
+    def _hash_iterator_collection_slot(
+        self,
+        iter_var: MirVar,
+        iterator_type: HirType,
+        spec: _HashIteratorSpec,
+    ) -> MirVar:
         slot = self._current_func.new_var(f"{spec.prefix}_iter_collection_slot")
         slot.type = spec.collection_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=slot,
-            lhs=MirOperand(kind='var', value=iter_var),
-            rhs=MirOperand(kind='const', value=0),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=iter_var),
+                rhs=MirOperand(kind="const", value=0),
+            )
+        )
         return slot
 
-    def _hash_iterator_index_slot(self, iter_var: MirVar, spec) -> MirVar:
+    def _hash_iterator_index_slot(
+        self,
+        iter_var: MirVar,
+        spec: _HashIteratorSpec,
+    ) -> MirVar:
         slot = self._current_func.new_var(f"{spec.prefix}_iter_index_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=slot,
-            lhs=MirOperand(kind='var', value=iter_var),
-            rhs=MirOperand(kind='const', value=1),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=iter_var),
+                rhs=MirOperand(kind="const", value=1),
+            )
+        )
         return slot
 
-    def _hash_iterator_owned_slot(self, iter_var: MirVar, spec) -> MirVar:
+    def _hash_iterator_owned_slot(
+        self,
+        iter_var: MirVar,
+        spec: _HashIteratorSpec,
+    ) -> MirVar:
         slot = self._current_func.new_var(f"{spec.prefix}_iter_owned_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=slot,
-            lhs=MirOperand(kind='var', value=iter_var),
-            rhs=MirOperand(kind='const', value=2),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=iter_var),
+                rhs=MirOperand(kind="const", value=2),
+            )
+        )
         return slot
 
-    def _hash_iterator_spec(self, iterator_type: HirType):
+    def _hash_iterator_spec(self, iterator_type: HirType) -> _HashIteratorSpec:
         if self._is_dict_iterator_type(iterator_type):
             value_type = self._dict_iterator_value_type(iterator_type)
             return _HashIteratorSpec(

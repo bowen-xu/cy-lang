@@ -17,7 +17,7 @@ __all__: list[str] = ["ClassTypeCodegenMixin"]
 class ClassTypeCodegenMixin:
     """Declare LLVM class struct layouts from HIR class metadata."""
 
-    def _declare_class_type(self, cls):
+    def _declare_class_type(self, cls: HirClass) -> None:
         """Declare LLVM struct type for a class. Also handles inheritance."""
         field_names = self._ordered_class_field_names(cls)
         field_types_by_name = ordered_class_field_types(cls, self._hir_class_map)
@@ -91,12 +91,9 @@ class ClassTypeCodegenMixin:
                 return metadata
         return None
 
-    def _ordered_class_field_types(self, cls):
+    def _ordered_class_field_types(self, cls: HirClass) -> list[HirType | None]:
         field_types = ordered_class_field_types(cls, self._hir_class_map)
-        return [
-            field_types.get(name)
-            for name in self._ordered_class_field_names(cls)
-        ]
+        return [field_types.get(name) for name in self._ordered_class_field_names(cls)]
 
-    def _ordered_class_field_names(self, cls) -> list[str]:
+    def _ordered_class_field_names(self, cls: HirClass) -> list[str]:
         return ordered_class_field_names(cls, self._hir_class_map)

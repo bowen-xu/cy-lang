@@ -2,40 +2,60 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirPrimitiveType, HirRefType, HirCrefType, HirUnresolvedType, PrimitiveKind
-from cyc.mir.ir import Opcode
+from cyc.codegen.value_codegen_contracts import (
+    integer_type_width,
+    ir_value_type,
+    literal_struct_elements,
+)
+from cyc.hir.nodes import (
+    HirCrefType,
+    HirPrimitiveType,
+    HirRefType,
+    HirType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["NumericCodegenMixin"]
 
 
 class NumericCodegenMixin:
     """Emit scalar arithmetic and comparison instructions for ``LLVMCodeGen``."""
 
-    _ARITHMETIC_OPS = {
-        Opcode.ZERO,
-        Opcode.ADD,
-        Opcode.SUB,
-        Opcode.MUL,
-        Opcode.DIV,
-        Opcode.IDIV,
-        Opcode.MOD,
-        Opcode.NEG,
-    }
-    _COMPARE_OPS = {
-        Opcode.CMP_EQ,
-        Opcode.CMP_NE,
-        Opcode.CMP_LT,
-        Opcode.CMP_LE,
-        Opcode.CMP_GT,
-        Opcode.CMP_GE,
-    }
-    _BITWISE_OPS = {
-        Opcode.AND,
-        Opcode.OR,
-        Opcode.XOR,
-        Opcode.SHL,
-        Opcode.SHR,
-    }
+    _ARITHMETIC_OPS = frozenset(
+        {
+            Opcode.ZERO,
+            Opcode.ADD,
+            Opcode.SUB,
+            Opcode.MUL,
+            Opcode.DIV,
+            Opcode.IDIV,
+            Opcode.MOD,
+            Opcode.NEG,
+        }
+    )
+    _COMPARE_OPS = frozenset(
+        {
+            Opcode.CMP_EQ,
+            Opcode.CMP_NE,
+            Opcode.CMP_LT,
+            Opcode.CMP_LE,
+            Opcode.CMP_GT,
+            Opcode.CMP_GE,
+        }
+    )
+    _BITWISE_OPS = frozenset(
+        {
+            Opcode.AND,
+            Opcode.OR,
+            Opcode.XOR,
+            Opcode.SHL,
+            Opcode.SHR,
+        }
+    )
 
-    def _emit_numeric_instr(self, instr) -> bool:
+    def _emit_numeric_instr(self, instr: MirInstr) -> bool:
         if instr.opcode in self._ARITHMETIC_OPS:
             self._emit_arithmetic_instr(instr)
             return True
@@ -47,7 +67,7 @@ class NumericCodegenMixin:
             return True
         return False
 
-    def _emit_arithmetic_instr(self, instr) -> None:
+    def _emit_arithmetic_instr(self, instr: MirInstr) -> None:
         builder = self._builder
         name = instr.dest.name.strip("%")
 
@@ -60,22 +80,37 @@ class NumericCodegenMixin:
         if instr.opcode == Opcode.ADD:
             left = self._get_operand(instr.lhs)
             right = self._get_operand(instr.rhs)
-            if self._is_str_operand(instr.lhs, left) and self._is_str_operand(instr.rhs, right):
+            if self._is_str_operand(instr.lhs, left) and self._is_str_operand(
+                instr.rhs, right
+            ):
                 result = self._emit_str_concat(left, right, name)
                 self._bind_mir_var(instr.dest, result)
                 return
-            if instr.lhs and instr.rhs and instr.lhs.kind == "const" and instr.rhs.kind == "const":
-                result = self._make_const(instr.lhs.value + instr.rhs.value, instr.dest.type)
+            if (
+                instr.lhs
+                and instr.rhs
+                and instr.lhs.kind == "const"
+                and instr.rhs.kind == "const"
+            ):
+                result = self._make_const(
+                    instr.lhs.value + instr.rhs.value, instr.dest.type
+                )
             else:
                 left, right = self._coerce_numeric_pair(left, right)
-                result = builder.fadd(left, right, name=name) if self._is_float(left) or self._is_float(right) else builder.add(left, right, name=name)
+                result = (
+                    builder.fadd(left, right, name=name)
+                    if self._is_float(left) or self._is_float(right)
+                    else builder.add(left, right, name=name)
+                )
             self._record_numeric_result(instr, result, mark_unsigned=True)
             return
 
         if instr.opcode == Opcode.NEG:
             operand = self._get_operand(instr.lhs)
             if self._is_float(operand):
-                result = builder.fsub(self._const(operand.type, 0.0), operand, name=name)
+                result = builder.fsub(
+                    self._const(operand.type, 0.0), operand, name=name
+                )
             else:
                 result = builder.sub(self._const(operand.type, 0), operand, name=name)
             self._record_numeric_result(instr, result, mark_unsigned=True)
@@ -86,12 +121,22 @@ class NumericCodegenMixin:
         left, right = self._coerce_numeric_pair(left, right)
 
         if instr.opcode == Opcode.SUB:
-            result = builder.fsub(left, right, name=name) if self._is_float(left) or self._is_float(right) else builder.sub(left, right, name=name)
+            result = (
+                builder.fsub(left, right, name=name)
+                if self._is_float(left) or self._is_float(right)
+                else builder.sub(left, right, name=name)
+            )
         elif instr.opcode == Opcode.MUL:
-            result = builder.fmul(left, right, name=name) if self._is_float(left) or self._is_float(right) else builder.mul(left, right, name=name)
+            result = (
+                builder.fmul(left, right, name=name)
+                if self._is_float(left) or self._is_float(right)
+                else builder.mul(left, right, name=name)
+            )
         elif instr.opcode == Opcode.DIV:
             if self._division_result_is_float(instr):
-                left, right = self._coerce_division_pair_to_result_type(left, right, instr.dest.type)
+                left, right = self._coerce_division_pair_to_result_type(
+                    left, right, instr.dest.type
+                )
                 result = builder.fdiv(left, right, name=name)
             elif self._is_float(left) or self._is_float(right):
                 result = builder.fdiv(left, right, name=name)
@@ -100,25 +145,37 @@ class NumericCodegenMixin:
             else:
                 result = builder.sdiv(left, right, name=name)
         elif instr.opcode == Opcode.IDIV:
-            result = builder.udiv(left, right, name=name) if self._is_unsigned(left) else builder.sdiv(left, right, name=name)
+            result = (
+                builder.udiv(left, right, name=name)
+                if self._is_unsigned(left)
+                else builder.sdiv(left, right, name=name)
+            )
         elif instr.opcode == Opcode.MOD:
-            result = builder.urem(left, right, name=name) if self._is_unsigned(left) else builder.srem(left, right, name=name)
+            result = (
+                builder.urem(left, right, name=name)
+                if self._is_unsigned(left)
+                else builder.srem(left, right, name=name)
+            )
         else:
             raise NotImplementedError(f"Unsupported arithmetic opcode: {instr.opcode}")
 
         self._record_numeric_result(instr, result, mark_unsigned=True)
 
-    def _emit_compare_instr(self, instr) -> None:
+    def _emit_compare_instr(self, instr: MirInstr) -> None:
         left = self._get_operand(instr.lhs)
         right = self._get_operand(instr.rhs)
         name = instr.dest.name.strip("%")
 
         if self._compare_uses_class_equality(instr):
-            result = self._emit_class_compare(left, right, self._mir_operand_hir_type(instr.lhs), name, instr.opcode)
+            result = self._emit_class_compare(
+                left, right, self._mir_operand_hir_type(instr.lhs), name, instr.opcode
+            )
             self._bind_mir_var(instr.dest, result)
             return
 
-        if self._is_str_operand(instr.lhs, left) and self._is_str_operand(instr.rhs, right):
+        if self._is_str_operand(instr.lhs, left) and self._is_str_operand(
+            instr.rhs, right
+        ):
             result = self._emit_str_compare(left, right, instr.opcode, name)
             self._bind_mir_var(instr.dest, result)
             return
@@ -127,54 +184,80 @@ class NumericCodegenMixin:
             left, right = self._coerce_pointer_compare_pair(left, right)
             if instr.opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
                 raise TypeError("pointer values support only == and !=")
-            result = self._icmp_unsigned(self._compare_predicate(instr.opcode), left, right, name=name)
+            result = self._icmp_unsigned(
+                self._compare_predicate(instr.opcode), left, right, name=name
+            )
             self._bind_mir_var(instr.dest, result)
             return
 
         left, right = self._coerce_numeric_pair(left, right)
 
         if self._is_float(left) or self._is_float(right):
-            result = self._fcmp_ordered(self._compare_predicate(instr.opcode), left, right, name=name)
-        elif instr.opcode in {Opcode.CMP_LT, Opcode.CMP_LE, Opcode.CMP_GT, Opcode.CMP_GE} and self._is_unsigned(left):
-            result = self._icmp_unsigned(self._compare_predicate(instr.opcode), left, right, name=name)
+            result = self._fcmp_ordered(
+                self._compare_predicate(instr.opcode), left, right, name=name
+            )
+        elif instr.opcode in {
+            Opcode.CMP_LT,
+            Opcode.CMP_LE,
+            Opcode.CMP_GT,
+            Opcode.CMP_GE,
+        } and self._is_unsigned(left):
+            result = self._icmp_unsigned(
+                self._compare_predicate(instr.opcode), left, right, name=name
+            )
         else:
-            result = self._icmp_signed(self._compare_predicate(instr.opcode), left, right, name=name)
+            result = self._icmp_signed(
+                self._compare_predicate(instr.opcode), left, right, name=name
+            )
 
         self._bind_mir_var(instr.dest, result)
 
-    def _is_str_operand(self, operand, value) -> bool:
+    def _is_str_operand(self, operand: MirOperand | None, value: object) -> bool:
         hir_type = self._mir_operand_hir_type(operand)
         if hir_type is not None:
             return self._is_str_hir_type(hir_type)
         return self._is_str_llvm_value(value)
 
-    def _is_str_hir_type(self, hir_type) -> bool:
-        return isinstance(hir_type, HirPrimitiveType) and hir_type.kind == PrimitiveKind.STR
+    def _is_str_hir_type(self, hir_type: HirType | None) -> bool:
+        return (
+            isinstance(hir_type, HirPrimitiveType)
+            and hir_type.kind == PrimitiveKind.STR
+        )
 
-    def _is_str_llvm_value(self, value) -> bool:
-        typ = getattr(value, "type", None)
+    def _is_str_llvm_value(self, value: object) -> bool:
+        typ = ir_value_type(value)
         if not self._is_literal_struct_type(typ):
             return False
         try:
-            elements = tuple(typ.elements)
+            elements = literal_struct_elements(typ)
         except AttributeError:
             return self._llvm_types_equivalent(typ, self._str_type)
         if len(elements) != 2:
             return False
-        return self._is_pointer_type(elements[0]) and self._is_int_type(elements[1]) and getattr(elements[1], "width", None) == 64
+        return (
+            self._is_pointer_type(elements[0])
+            and self._is_int_type(elements[1])
+            and integer_type_width(elements[1]) == 64
+        )
 
-    def _coerce_pointer_compare_pair(self, lhs, rhs):
-        if self._is_pointer_type(lhs.type) and self._is_int_type(rhs.type):
-            return lhs, self._null(lhs.type)
-        if self._is_pointer_type(rhs.type) and self._is_int_type(lhs.type):
-            return self._null(rhs.type), rhs
-        if lhs.type == rhs.type:
+    def _coerce_pointer_compare_pair(
+        self, lhs: object, rhs: object
+    ) -> tuple[object, object]:
+        lhs_type = ir_value_type(lhs)
+        rhs_type = ir_value_type(rhs)
+        if self._is_pointer_type(lhs_type) and self._is_int_type(rhs_type):
+            return lhs, self._null(lhs_type)
+        if self._is_pointer_type(rhs_type) and self._is_int_type(lhs_type):
+            return self._null(rhs_type), rhs
+        if lhs_type == rhs_type:
             return lhs, rhs
-        if self._is_pointer_type(lhs.type) and self._is_pointer_type(rhs.type):
-            return lhs, self._bitcast(rhs, lhs.type)
-        raise TypeError(f"Cannot compare pointer value {lhs.type} with {rhs.type}")
+        if self._is_pointer_type(lhs_type) and self._is_pointer_type(rhs_type):
+            return lhs, self._bitcast(rhs, lhs_type)
+        raise TypeError(f"Cannot compare pointer value {lhs_type} with {rhs_type}")
 
-    def _emit_str_compare(self, left, right, opcode: Opcode, name: str):
+    def _emit_str_compare(
+        self, left: object, right: object, opcode: Opcode, name: str
+    ) -> object:
         if opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
             raise TypeError("str supports only == and !=")
         eq = self._emit_str_equal(left, right, f"{name}_eq")
@@ -182,7 +265,7 @@ class NumericCodegenMixin:
             return eq
         return self._not_(eq, name=name)
 
-    def _compare_uses_class_equality(self, instr) -> bool:
+    def _compare_uses_class_equality(self, instr: MirInstr) -> bool:
         if instr.opcode not in {Opcode.CMP_EQ, Opcode.CMP_NE}:
             return False
         left_type = self._mir_operand_hir_type(instr.lhs)
@@ -191,36 +274,62 @@ class NumericCodegenMixin:
         right_name = self._class_name_for_hir_type(right_type)
         return left_name is not None and left_name == right_name
 
-    def _mir_operand_hir_type(self, operand) -> object | None:
-        if operand is None or getattr(operand, "kind", None) != "var":
-            return getattr(operand, "type", None)
-        value = getattr(operand, "value", None)
-        return getattr(value, "type", None)
+    def _mir_operand_hir_type(self, operand: MirOperand | None) -> HirType | None:
+        if operand is None:
+            return None
+        if operand.kind != "var":
+            return operand.type if isinstance(operand.type, HirType) else None
+        value = operand.value
+        return (
+            value.type
+            if isinstance(value, MirVar) and isinstance(value.type, HirType)
+            else None
+        )
 
-    def _class_name_for_hir_type(self, hir_type) -> str | None:
+    def _class_name_for_hir_type(self, hir_type: HirType | None) -> str | None:
         if isinstance(hir_type, (HirRefType, HirCrefType)):
             return None
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in getattr(self, "_hir_class_map", {}):
+        if (
+            isinstance(hir_type, HirUnresolvedType)
+            and hir_type.name in self._hir_class_map
+        ):
             return hir_type.name
         return None
 
-    def _emit_class_compare(self, left, right, hir_type, name: str, opcode: Opcode):
+    def _emit_class_compare(
+        self,
+        left: object,
+        right: object,
+        hir_type: HirType | None,
+        name: str,
+        opcode: Opcode,
+    ) -> object:
         class_name = self._class_name_for_hir_type(hir_type)
         if class_name is None:
-            raise TypeError(f"Cannot compare class values without a class type: {hir_type}")
+            raise TypeError(
+                f"Cannot compare class values without a class type: {hir_type}"
+            )
         eq_fn = self._eq_wrapper_for_class(class_name)
         left_raw = self._emit_temp_ptr(left, self._llvm_type(hir_type), f"{name}_left")
-        right_raw = self._emit_temp_ptr(right, self._llvm_type(hir_type), f"{name}_right")
+        right_raw = self._emit_temp_ptr(
+            right, self._llvm_type(hir_type), f"{name}_right"
+        )
         eq_i64 = self._call(eq_fn, [left_raw, right_raw], name=f"{name}_eq")
-        eq = self._icmp_unsigned("!=", eq_i64, self._const_i64(0), name=f"{name}_eq_bool")
+        eq = self._icmp_unsigned(
+            "!=", eq_i64, self._const_i64(0), name=f"{name}_eq_bool"
+        )
         if opcode == Opcode.CMP_EQ:
             return eq
         return self._not_(eq, name=name)
 
-    def _emit_str_concat(self, left, right, name: str):
-        left_ptr = self._str_data_ptr(self._extract_value(left, 0, name=f"{name}_left_ptr"), f"{name}_left")
+    def _emit_str_concat(self, left: object, right: object, name: str) -> object:
+        left_ptr = self._str_data_ptr(
+            self._extract_value(left, 0, name=f"{name}_left_ptr"), f"{name}_left"
+        )
         left_len = self._extract_value(left, 1, name=f"{name}_left_len")
-        right_ptr = self._str_data_ptr(self._extract_value(right, 0, name=f"{name}_right_ptr"), f"{name}_right")
+        right_ptr = self._str_data_ptr(
+            self._extract_value(right, 0, name=f"{name}_right_ptr"), f"{name}_right"
+        )
         right_len = self._extract_value(right, 1, name=f"{name}_right_len")
         total_len = self._add(left_len, right_len, name=f"{name}_len")
         raw = self._call(
@@ -236,7 +345,9 @@ class NumericCodegenMixin:
         result = self._insert_value(result, raw, 0, name=f"{name}_value_ptr")
         return self._insert_value(result, total_len, 1, name=name)
 
-    def _emit_str_copy_loop(self, dest_ptr, src_ptr, length, name: str) -> None:
+    def _emit_str_copy_loop(
+        self, dest_ptr: object, src_ptr: object, length: object, name: str
+    ) -> None:
         func = self._current_function()
         start_block = self._current_block()
         cond_block = self._append_basic_block(func, f"{name}_copy_cond")
@@ -261,10 +372,14 @@ class NumericCodegenMixin:
 
         self._position_at_end(done_block)
 
-    def _emit_str_equal(self, left, right, name: str):
-        left_ptr = self._str_data_ptr(self._extract_value(left, 0, name=f"{name}_left_ptr"), f"{name}_left")
+    def _emit_str_equal(self, left: object, right: object, name: str) -> object:
+        left_ptr = self._str_data_ptr(
+            self._extract_value(left, 0, name=f"{name}_left_ptr"), f"{name}_left"
+        )
         left_len = self._extract_value(left, 1, name=f"{name}_left_len")
-        right_ptr = self._str_data_ptr(self._extract_value(right, 0, name=f"{name}_right_ptr"), f"{name}_right")
+        right_ptr = self._str_data_ptr(
+            self._extract_value(right, 0, name=f"{name}_right_ptr"), f"{name}_right"
+        )
         right_len = self._extract_value(right, 1, name=f"{name}_right_len")
         len_eq = self._icmp_signed("==", left_len, right_len, name=f"{name}_len_eq")
 
@@ -288,7 +403,9 @@ class NumericCodegenMixin:
         right_char_ptr = self._gep(right_ptr, [idx], name=f"{name}_right_char_ptr")
         left_char = self._load(left_char_ptr, name=f"{name}_left_char")
         right_char = self._load(right_char_ptr, name=f"{name}_right_char")
-        char_eq = self._icmp_unsigned("==", left_char, right_char, name=f"{name}_char_eq")
+        char_eq = self._icmp_unsigned(
+            "==", left_char, right_char, name=f"{name}_char_eq"
+        )
         next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
         idx.add_incoming(next_idx, body_block)
         self._cbranch(char_eq, loop_block, mismatch_block)
@@ -307,10 +424,10 @@ class NumericCodegenMixin:
         result.add_incoming(self._const_i1(True), equal_incoming)
         return result
 
-    def _str_data_ptr(self, value, name: str):
+    def _str_data_ptr(self, value: object, name: str) -> object:
         return self._bitcast(value, self._ptr_to(self._int8), name=f"{name}_bytes")
 
-    def _emit_bitwise_instr(self, instr) -> None:
+    def _emit_bitwise_instr(self, instr: MirInstr) -> None:
         left = self._get_operand(instr.lhs)
         right = self._get_operand(instr.rhs)
         name = instr.dest.name.strip("%")
@@ -331,29 +448,51 @@ class NumericCodegenMixin:
             result = self._shl(left, right, name=name)
             mark_unsigned = True
         elif instr.opcode == Opcode.SHR:
-            result = self._lshr(left, right, name=name) if self._is_unsigned(left) else self._ashr(left, right, name=name)
+            result = (
+                self._lshr(left, right, name=name)
+                if self._is_unsigned(left)
+                else self._ashr(left, right, name=name)
+            )
             mark_unsigned = True
         else:
             raise NotImplementedError(f"Unsupported bitwise opcode: {instr.opcode}")
 
         self._record_numeric_result(instr, result, mark_unsigned=mark_unsigned)
 
-    def _record_numeric_result(self, instr, result, *, mark_unsigned: bool) -> None:
+    def _record_numeric_result(
+        self, instr: MirInstr, result: object, *, mark_unsigned: bool
+    ) -> None:
         self._bind_mir_var(instr.dest, result)
         if mark_unsigned:
             self._mark_unsigned(result, instr.dest.type)
 
-    def _coerce_numeric_pair(self, lhs, rhs):
+    def _coerce_numeric_pair(self, lhs: object, rhs: object) -> tuple[object, object]:
         """Coerce numeric operands to compatible LLVM types for arithmetic/cmp."""
         if self._is_float(lhs) or self._is_float(rhs):
-            target_type = self._double if self._is_float64_type(lhs.type) or self._is_float64_type(rhs.type) else self._float
+            target_type = (
+                self._double
+                if self._is_float64_type(lhs.type) or self._is_float64_type(rhs.type)
+                else self._float
+            )
             if self._is_int_type(lhs.type):
-                lhs = self._uitofp(lhs, target_type) if self._is_unsigned(lhs) else self._sitofp(lhs, target_type)
+                lhs = (
+                    self._uitofp(lhs, target_type)
+                    if self._is_unsigned(lhs)
+                    else self._sitofp(lhs, target_type)
+                )
             if self._is_int_type(rhs.type):
-                rhs = self._uitofp(rhs, target_type) if self._is_unsigned(rhs) else self._sitofp(rhs, target_type)
+                rhs = (
+                    self._uitofp(rhs, target_type)
+                    if self._is_unsigned(rhs)
+                    else self._sitofp(rhs, target_type)
+                )
             return lhs, rhs
 
-        if self._is_int_type(lhs.type) and self._is_int_type(rhs.type) and lhs.type.width != rhs.type.width:
+        if (
+            self._is_int_type(lhs.type)
+            and self._is_int_type(rhs.type)
+            and lhs.type.width != rhs.type.width
+        ):
             target_width = max(lhs.type.width, rhs.type.width)
             target_type = self._int_type(target_width)
             if lhs.type.width < target_width:
@@ -378,13 +517,15 @@ class NumericCodegenMixin:
                     self._mark_llvm_unsigned(rhs)
         return lhs, rhs
 
-    def _is_float(self, value) -> bool:
-        return self._is_float_type(value.type)
+    def _is_float(self, value: object) -> bool:
+        return self._is_float_type(ir_value_type(value))
 
-    def _division_result_is_float(self, instr) -> bool:
+    def _division_result_is_float(self, instr: MirInstr) -> bool:
         return self._is_float_type(self._llvm_type(instr.dest.type))
 
-    def _coerce_division_pair_to_result_type(self, lhs, rhs, hir_type):
+    def _coerce_division_pair_to_result_type(
+        self, lhs: object, rhs: object, hir_type: HirType | None
+    ) -> tuple[object, object]:
         target_type = self._llvm_type(hir_type)
         if not self._is_float_type(target_type):
             return lhs, rhs

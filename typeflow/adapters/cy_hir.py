@@ -174,7 +174,9 @@ CY_HIR_CALL_ARGUMENT_NODES = frozenset(
 CY_HIR_METADATA_NODES = frozenset(
     {
         "HirDecorator",
+        "HirDictViewTypeMetadata",
         "HirExpression",
+        "HirIteratorTypeMetadata",
         "HirNode",
         "HirScope",
         "HirStatement",

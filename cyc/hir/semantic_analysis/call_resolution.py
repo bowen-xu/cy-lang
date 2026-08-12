@@ -2,15 +2,33 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from cyc.hir.class_layout import class_linearization
-from cyc.hir.nodes import HirCall, HirClass, HirFunction, HirModule, HirNode, HirType, HirUnresolvedType
+from cyc.hir.module_imports import decl_public_name
+from cyc.hir.nodes import (
+    HirCall,
+    HirClass,
+    HirExpression,
+    HirFunction,
+    HirModule,
+    HirNode,
+    HirType,
+)
 from cyc.hir.overloader import Overloads
-
 
 TypeResolver = Callable[[HirType], HirType]
 AssignableChecker = Callable[[HirType, HirType], None]
+
+__all__: list[str] = [
+    "AssignableChecker",
+    "TypeResolver",
+    "call_arg_types",
+    "class_hierarchy",
+    "lookup_method_overloads",
+    "lookup_module_decl",
+    "resolve_call_overload",
+]
 
 
 def resolve_call_overload(
@@ -23,6 +41,8 @@ def resolve_call_overload(
     skip_self: bool = False,
     error_type: type[Exception] = ValueError,
 ) -> HirFunction:
+    """解析调用参数并选择唯一匹配的重载函数。"""
+
     arg_types, kwarg_types = call_arg_types(expr)
     selected = overloads.resolve(
         arg_types,
@@ -39,10 +59,19 @@ def resolve_call_overload(
 
 
 def call_arg_types(expr: HirCall) -> tuple[list[HirType], dict[str, HirType]]:
+    """返回调用的位置参数与关键字参数类型。"""
+
     return (
-        [arg.resolved_type for arg in expr.args],
-        {kw: arg.resolved_type for kw, arg in expr.kwargs.items()},
+        [_resolved_arg_type(arg) for arg in expr.args],
+        {kw: _resolved_arg_type(arg) for kw, arg in expr.kwargs.items()},
     )
+
+
+def _resolved_arg_type(arg: HirExpression) -> HirType:
+    resolved_type = arg.resolved_type
+    if resolved_type is None:
+        raise TypeError(f"call argument type was not inferred: {arg!r}")
+    return resolved_type
 
 
 def lookup_method_overloads(
@@ -51,13 +80,17 @@ def lookup_method_overloads(
     classes: dict[str, HirClass],
     predicate: Callable[[HirFunction], bool] | None = None,
 ) -> Overloads | None:
+    """按类线性化顺序收集满足条件的方法重载。"""
+
     funcs: list[HirFunction] = []
     for current in reversed(class_hierarchy(cls, classes)):
         if not current.scope:
             continue
         local = current.scope.overloads.get(name)
         if local is not None:
-            funcs.extend(func for func in local.funcs if predicate is None or predicate(func))
+            funcs.extend(
+                func for func in local.funcs if predicate is None or predicate(func)
+            )
     if not funcs:
         return None
 
@@ -67,15 +100,20 @@ def lookup_method_overloads(
     return overloads
 
 
-def class_hierarchy(cls: HirClass | None, classes: dict[str, HirClass]) -> list[HirClass]:
+def class_hierarchy(
+    cls: HirClass | None, classes: dict[str, HirClass]
+) -> list[HirClass]:
+    """返回从基类到当前类的稳定线性化序列。"""
+
     if cls is None:
         return []
     return list(reversed(class_linearization(cls, classes)))
 
 
 def lookup_module_decl(module: HirModule, name: str) -> HirNode | None:
+    """按公开源码名称查找模块顶层声明。"""
+
     for decl in module.declarations:
-        public_name = getattr(decl, "source_name", None) or getattr(decl, "name", None)
-        if public_name == name:
+        if decl_public_name(decl) == name:
             return decl
     return None

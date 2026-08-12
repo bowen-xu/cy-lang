@@ -141,6 +141,18 @@ class HirVarDecl(HirStatement, HirExpression):
         repr=False,
         compare=False,
     )
+    const_value: int | float | str | bool | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    has_const_value: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:
@@ -214,6 +226,12 @@ class HirIf(HirStatement):
         default_factory=list
     )
     else_body: list[HirStatement] | None = None
+    is_elif_clause: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:

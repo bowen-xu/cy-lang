@@ -27,6 +27,8 @@ from cyc.mir.range_loops import RangeLoopLoweringMixin
 from cyc.mir.sequence_loops import SequenceLoopLoweringMixin
 from cyc.mir.tuple_iterator_loops import TupleIteratorLoweringMixin
 
+__all__: list[str] = ["LoopLoweringMixin"]
+
 
 class LoopLoweringMixin(
     HashLoopLoweringMixin,
@@ -43,7 +45,7 @@ class LoopLoweringMixin(
 ):
     """Lower range and built-in iterable for-loops to MIR control flow."""
 
-    def _lower_for(self, stmt: HirFor):
+    def _lower_for(self, stmt: HirFor) -> None:
         """Lower for loop. Uses range intrinsic or iterator protocol."""
         self._for_depth += 1
         try:
@@ -63,26 +65,24 @@ class LoopLoweringMixin(
         return (
             isinstance(stmt.iterable, HirCall)
             and isinstance(stmt.iterable.callee, HirNameRef)
-            and stmt.iterable.callee.name == 'range'
+            and stmt.iterable.callee.name == "range"
             and len(stmt.iterable.args) >= 1
         )
 
     def _has_sequence_protocol_lowering(self, stmt: HirFor) -> bool:
-        return (
-            isinstance(stmt.loop_dispatch.sequence_len_function, HirFunction)
-            and isinstance(
-                stmt.loop_dispatch.sequence_getitem_function,
-                HirFunction,
-            )
+        return isinstance(
+            stmt.loop_dispatch.sequence_len_function, HirFunction
+        ) and isinstance(
+            stmt.loop_dispatch.sequence_getitem_function,
+            HirFunction,
         )
 
     def _has_iterator_protocol_lowering(self, stmt: HirFor) -> bool:
-        return (
-            isinstance(stmt.loop_dispatch.iterator_iter_function, HirFunction)
-            and isinstance(stmt.loop_dispatch.iterator_next_function, HirFunction)
-        )
+        return isinstance(
+            stmt.loop_dispatch.iterator_iter_function, HirFunction
+        ) and isinstance(stmt.loop_dispatch.iterator_next_function, HirFunction)
 
-    def _lower_for_enumerate(self, stmt: HirFor, source_type: HirType):
+    def _lower_for_enumerate(self, stmt: HirFor, source_type: HirType) -> None:
         if isinstance(source_type, HirListType):
             self._lower_for_enumerate_list(stmt, source_type)
         elif self._is_list_iterator_type(source_type):
@@ -112,7 +112,7 @@ class LoopLoweringMixin(
         else:
             self._lower_for_general(stmt)
 
-    def _lower_for_iterable(self, stmt: HirFor, iterable_type: HirType):
+    def _lower_for_iterable(self, stmt: HirFor, iterable_type: HirType) -> None:
         if isinstance(iterable_type, HirListType):
             self._lower_for_list(stmt, iterable_type)
         elif self._is_list_iterator_type(iterable_type):
@@ -142,7 +142,11 @@ class LoopLoweringMixin(
         else:
             self._lower_for_general(stmt)
 
-    def _bind_loop_target(self, name: str, typ=None) -> tuple[MirVar | None, MirVar]:
+    def _bind_loop_target(
+        self,
+        name: str,
+        typ: HirType | None = None,
+    ) -> tuple[MirVar | None, MirVar]:
         """Create a stack slot for a for-loop target and remember any shadowed binding."""
         old_binding = self._var_map.get(name)
         if old_binding is None:
@@ -151,25 +155,33 @@ class LoopLoweringMixin(
         else:
             alloc = self._current_func.new_var(f"{name}_addr")
             alloc.type = typ
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        )
         self._var_map[name] = alloc
         return old_binding, alloc
 
-    def _restore_loop_target(self, name: str, old_binding: MirVar | None):
+    def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None:
         if old_binding is None:
             self._var_map.pop(name, None)
         else:
             self._var_map[name] = old_binding
 
-    def _loop_value_target_specs(self, targets: list[str], value_type: HirType, error_message: str) -> list[tuple[str, HirType, str]]:
+    def _loop_value_target_specs(
+        self, targets: list[str], value_type: HirType, error_message: str
+    ) -> list[tuple[str, HirType, str]]:
         value_type = self._canonical_type(value_type)
         if len(targets) == 1:
             return [(targets[0], value_type, "value")]
-        if not isinstance(value_type, HirTupleType) or len(targets) != len(value_type.elements):
+        if not isinstance(value_type, HirTupleType) or len(targets) != len(
+            value_type.elements
+        ):
             raise TypeError(error_message)
         return [
             (target, element_type, f"tuple_item:{index}")
-            for index, (target, element_type) in enumerate(zip(targets, value_type.elements))
+            for index, (target, element_type) in enumerate(
+                zip(targets, value_type.elements)
+            )
         ]
 
     def _store_loop_value_targets(
@@ -184,57 +196,71 @@ class LoopLoweringMixin(
         for target_name, _, source in target_specs:
             if source == "value":
                 self._copy_callable_storage_abi(target_allocs[target_name], value_var)
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=value_var),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=value_var),
+                        rhs=MirOperand(kind="var", value=target_allocs[target_name]),
+                    )
+                )
                 continue
             if not source.startswith("tuple_item:"):
                 continue
             if not isinstance(value_type, HirTupleType):
-                raise TypeError(f"Cannot unpack loop value of non-tuple type {value_type}")
+                raise TypeError(
+                    f"Cannot unpack loop value of non-tuple type {value_type}"
+                )
             if tuple_ptr is None:
                 tuple_ptr = self._current_func.new_var("loop_tuple_value_addr")
                 tuple_ptr.type = value_type
                 self._copy_callable_storage_abi(tuple_ptr, value_var)
-                self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=tuple_ptr))
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=value_var),
-                    rhs=MirOperand(kind='var', value=tuple_ptr),
-                ))
+                self._current_block.instructions.append(
+                    MirInstr(opcode=Opcode.ALLOCA, dest=tuple_ptr)
+                )
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=value_var),
+                        rhs=MirOperand(kind="var", value=tuple_ptr),
+                    )
+                )
             index = int(source.split(":", 1)[1])
             element_type = value_type.elements[index]
-            elem_addr = self._tuple_elem_addr(tuple_ptr, element_type, index, "loop_tuple_elem_addr")
+            elem_addr = self._tuple_elem_addr(
+                tuple_ptr, element_type, index, "loop_tuple_elem_addr"
+            )
             elem_var = self._current_func.new_var("loop_tuple_elem")
             elem_var.type = element_type
             self._copy_callable_storage_abi(elem_var, elem_addr)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.LOAD,
-                dest=elem_var,
-                lhs=MirOperand(kind='var', value=elem_addr),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=elem_var,
+                    lhs=MirOperand(kind="var", value=elem_addr),
+                )
+            )
             self._copy_callable_storage_abi(target_allocs[target_name], elem_var)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=elem_var),
-                rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=elem_var),
+                    rhs=MirOperand(kind="var", value=target_allocs[target_name]),
+                )
+            )
 
-    def _enumerate_source_type(self, stmt: HirFor):
+    def _enumerate_source_type(self, stmt: HirFor) -> HirType | None:
         if not (
             isinstance(stmt.iterable, HirCall)
             and isinstance(stmt.iterable.callee, HirNameRef)
-            and stmt.iterable.callee.name == 'enumerate'
+            and stmt.iterable.callee.name == "enumerate"
             and len(stmt.iterable.args) == 1
             and not stmt.iterable.kwargs
         ):
             return None
         return self._canonical_type(stmt.iterable.args[0].resolved_type)
 
-    def _lower_for_general(self, stmt: HirFor):
+    def _lower_for_general(self, stmt: HirFor) -> None:
         raise TypeError(
-            "for currently supports range, list, array, tuple, dict, set, dict views, sequence protocol objects, "
-            "and iterator protocol objects"
+            "for currently supports range, list, array, tuple, dict, set, "
+            "dict views, sequence protocol objects, and iterator protocol objects"
         )

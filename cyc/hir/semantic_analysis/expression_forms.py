@@ -6,6 +6,7 @@ from cyc.features.exceptions import (
     exception_record_field_type,
     is_exception_record_type,
 )
+from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
@@ -18,8 +19,8 @@ from cyc.hir.nodes import (
     HirDictLiteral,
     HirDictType,
     HirExpression,
-    HirFuncType,
     HirFunction,
+    HirFuncType,
     HirListLiteral,
     HirListType,
     HirLiteral,
@@ -46,7 +47,6 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.semantic_analysis.call_resolution import (
     lookup_module_decl,
 )
@@ -57,7 +57,7 @@ __all__: list[str] = ["ExpressionFormInferenceMixin"]
 class ExpressionFormInferenceMixin:
     """Infer concrete expression forms used by the main expression dispatcher."""
 
-    def _infer_ref_expr(self, expr: HirRefExpr):
+    def _infer_ref_expr(self, expr: HirRefExpr) -> None:
         expr.target = self._normalize_lvalue_candidate(expr.target)
         if not self._is_lvalue_expr(expr.target):
             raise self._type_error_cls("ref(...) target must be an addressable lvalue")
@@ -83,7 +83,7 @@ class ExpressionFormInferenceMixin:
             inner=expr.target.resolved_type or HirUnresolvedType(name="?")
         )
 
-    def _infer_cref_expr(self, expr: HirCrefExpr):
+    def _infer_cref_expr(self, expr: HirCrefExpr) -> None:
         expr.target = self._normalize_lvalue_candidate(expr.target)
         if not self._is_lvalue_expr(expr.target):
             raise self._type_error_cls("cref(...) target must be an addressable lvalue")
@@ -154,7 +154,7 @@ class ExpressionFormInferenceMixin:
         expr.resolved_type = self._sequence_item_type(getitem.return_type)
         return True
 
-    def _infer_cref_load_expr(self, expr: HirCrefLoadExpr):
+    def _infer_cref_load_expr(self, expr: HirCrefLoadExpr) -> None:
         self._infer_expr(expr.source)
         source_type = self._resolve_type(expr.source.resolved_type)
         if not isinstance(source_type, HirCrefType):
@@ -164,7 +164,7 @@ class ExpressionFormInferenceMixin:
         expr.resolved_type = source_type.inner
         expr.is_readonly = True
 
-    def _infer_vref_expr(self, expr: HirVrefExpr):
+    def _infer_vref_expr(self, expr: HirVrefExpr) -> None:
         self._infer_expr(expr.target)
         target_type = self._resolve_type(expr.target_type)
         target_type = self._normalize_class_interface_target_type(target_type)
@@ -227,7 +227,8 @@ class ExpressionFormInferenceMixin:
                     if missing:
                         names = ", ".join(missing)
                         raise self._type_error_cls(
-                            f"{source_resolved.name} does not implement hard interface requirement(s) {names}"
+                            f"{source_resolved.name} does not implement hard "
+                            f"interface requirement(s) {names}"
                         )
                 elif has_interface_surface:
                     self._class_missing_interface_methods_for_type(
@@ -242,7 +243,9 @@ class ExpressionFormInferenceMixin:
         expr.resolved_type = HirVrefType(inner=target_type)
 
     def _vref_target_is_interface_type_object_constructor(
-        self, expr: HirVrefExpr, target_type
+        self,
+        expr: HirVrefExpr,
+        target_type: HirType | None,
     ) -> bool:
         target = expr.target
         if not isinstance(target, HirCall):
@@ -261,7 +264,7 @@ class ExpressionFormInferenceMixin:
             return True
         return False
 
-    def _infer_unsafe_cast_expr(self, expr: HirUnsafeCastExpr):
+    def _infer_unsafe_cast_expr(self, expr: HirUnsafeCastExpr) -> None:
         self._infer_expr(expr.value)
         expr.target_type = self._resolve_type(expr.target_type)
         if not isinstance(expr.target_type, HirRefType):
@@ -273,7 +276,7 @@ class ExpressionFormInferenceMixin:
             )
         expr.resolved_type = expr.target_type
 
-    def _infer_attr_expr(self, expr: HirAttr):
+    def _infer_attr_expr(self, expr: HirAttr) -> None:
         self._infer_expr(expr.obj)
         if isinstance(expr.obj, HirNameRef) and isinstance(
             expr.obj.resolved_def, HirModule
@@ -336,15 +339,17 @@ class ExpressionFormInferenceMixin:
     ) -> dict[str, HirType]:
         if obj_type.class_field_types:
             return obj_type.class_field_types
-        cls = getattr(obj_type, "resolved_def", None)
-        if not isinstance(cls, HirClass):
-            cls = self._classes.get(obj_type.name)
+        cls = self._classes.get(obj_type.name)
         if isinstance(cls, HirClass):
             self._infer_class(cls)
             return cls.field_types
         return {}
 
-    def _slice_field_type(self, obj_type: HirType, field_name: str):
+    def _slice_field_type(
+        self,
+        obj_type: HirType | None,
+        field_name: str,
+    ) -> HirType | None:
         if not self._is_slice_type(obj_type):
             return None
         if field_name in {"start", "stop", "step"}:
@@ -355,21 +360,21 @@ class ExpressionFormInferenceMixin:
 
     def _exception_record_field_type(
         self, obj_type: HirUnresolvedType, field_name: str
-    ):
+    ) -> HirType | None:
         if not is_exception_record_type(obj_type):
             return None
         return exception_record_field_type(field_name)
 
-    def _match_narrowed_expr_type(self, expr: HirExpression):
+    def _match_narrowed_expr_type(self, expr: HirExpression) -> HirType | None:
         key = match_expr_key(expr)
         if key is None:
             return None
-        for mapping in reversed(getattr(self, "_match_narrowing_stack", [])):
+        for mapping in reversed(self._match_narrowing_stack):
             if key in mapping:
                 return mapping[key]
         return None
 
-    def _infer_subscript_expr(self, expr: HirSubscript):
+    def _infer_subscript_expr(self, expr: HirSubscript) -> None:
         self._infer_expr(expr.obj)
         self._infer_expr(expr.index)
         narrowed_type = self._match_narrowed_expr_type(expr)
@@ -437,7 +442,8 @@ class ExpressionFormInferenceMixin:
                     )
         elif isinstance(obj_type, HirSetType):
             raise self._type_error_cls(
-                "set[T] does not support subscript access; use 'value in set' or set.contains(value)"
+                "set[T] does not support subscript access; use 'value in set' "
+                "or set.contains(value)"
             )
         elif isinstance(obj_type, HirDictType):
             self._check_hashable_runtime_type(obj_type.key, "dict key")
@@ -452,13 +458,17 @@ class ExpressionFormInferenceMixin:
                 if isinstance(resolved_definition, HirVarDecl)
                 else None
             )
-            if isinstance(param_decl, HirParam) and getattr(
-                param_decl, "is_kwargs", False
+            if (
+                isinstance(param_decl, HirParam)
+                and param_decl.is_kwargs
+                and (
+                    not isinstance(expr.index, HirLiteral)
+                    or expr.index.kind != "str"
+                )
             ):
-                if not isinstance(expr.index, HirLiteral) or expr.index.kind != "str":
-                    raise self._type_error_cls(
-                        "**kwargs currently supports only string literal key access"
-                    )
+                raise self._type_error_cls(
+                    "**kwargs currently supports only string literal key access"
+                )
         elif (
             isinstance(obj_type, HirTupleType)
             and isinstance(idx, HirLiteral)
@@ -489,7 +499,7 @@ class ExpressionFormInferenceMixin:
                     f"{obj_type} does not support subscript access"
                 )
 
-    def _infer_array_cons_expr(self, expr: HirArrayConsExpr):
+    def _infer_array_cons_expr(self, expr: HirArrayConsExpr) -> None:
         element_type = self._resolve_type(expr.element_type)
         for element in expr.elements:
             self._infer_expr(element)
@@ -509,7 +519,7 @@ class ExpressionFormInferenceMixin:
         expr.element_type = element_type
         expr.resolved_type = HirArrayType(inner=element_type, size=size)
 
-    def _infer_variant_cons_expr(self, expr: HirVariantConsExpr):
+    def _infer_variant_cons_expr(self, expr: HirVariantConsExpr) -> None:
         self._infer_expr(expr.value)
         variant_type = self._resolve_type(expr.variant_type)
         if not isinstance(variant_type, HirVariantType):
@@ -528,7 +538,7 @@ class ExpressionFormInferenceMixin:
         expr.resolved_type = variant_type
         self._coerce_selected_ref_like_variant_member(expr)
 
-    def _infer_list_literal(self, expr: HirListLiteral):
+    def _infer_list_literal(self, expr: HirListLiteral) -> None:
         elem_type = None
         for element in expr.elements:
             self._infer_expr(element)
@@ -537,14 +547,14 @@ class ExpressionFormInferenceMixin:
                 self._check_assignable(elem_type, element.resolved_type)
         expr.resolved_type = HirListType(inner=elem_type or HirUnresolvedType(name="?"))
 
-    def _infer_tuple_literal(self, expr: HirTupleLiteral):
+    def _infer_tuple_literal(self, expr: HirTupleLiteral) -> None:
         element_types = []
         for element in expr.elements:
             self._infer_expr(element)
             element_types.append(element.resolved_type or HirUnresolvedType(name="?"))
         expr.resolved_type = HirTupleType(elements=element_types)
 
-    def _infer_dict_literal(self, expr: HirDictLiteral):
+    def _infer_dict_literal(self, expr: HirDictLiteral) -> None:
         key_type = None
         value_type = None
         for key, value in expr.entries:
@@ -562,7 +572,7 @@ class ExpressionFormInferenceMixin:
         )
         self._check_hashable_runtime_type(expr.resolved_type.key, "dict key")
 
-    def _infer_set_literal(self, expr: HirSetLiteral):
+    def _infer_set_literal(self, expr: HirSetLiteral) -> None:
         elem_type = None
         for element in expr.elements:
             self._infer_expr(element)

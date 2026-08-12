@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssociatedTypeRef,
@@ -19,13 +22,15 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirTypeObjectType,
-    HirUrefType,
     HirUnionType,
     HirUnresolvedType,
+    HirUrefType,
     HirVariantType,
     HirVrefType,
     PrimitiveKind,
 )
+
+__all__: list[str] = ["TypeBuilderMixin"]
 
 
 PRIMITIVE_TYPES = {
@@ -49,41 +54,56 @@ PRIMITIVE_TYPES = {
 class TypeBuilderMixin:
     """Build HIR type nodes from ANTLR type-expression contexts."""
 
-    def _visit_type(self, ctx) -> HirType:
+    def _visit_type(
+        self,
+        ctx: CyParser.Type_exprContext
+        | CyParser.Type_alias_type_exprContext
+        | CyParser.Type_termContext
+        | CyParser.Type_alias_type_termContext
+        | None,
+    ) -> HirType:
         """Visit a type_expr or type_term context and return HirType."""
         if ctx is None:
             return HirUnresolvedType(name="?")
 
-        if hasattr(ctx, "type_alias_type_term"):
+        if isinstance(ctx, CyParser.Type_alias_type_exprContext):
             terms = ctx.type_alias_type_term()
             if isinstance(terms, list):
                 first = self._visit_type_term(terms[0])
             else:
                 first = self._visit_type_term(terms)
-            extra_terms = ctx.type_term() if hasattr(ctx, "type_term") else []
+            extra_terms = ctx.type_term()
             if extra_terms and not isinstance(extra_terms, list):
                 extra_terms = [extra_terms]
             if extra_terms:
-                return HirUnionType(members=[first] + [self._visit_type_term(term) for term in extra_terms])
+                return HirUnionType(
+                    members=[first]
+                    + [self._visit_type_term(term) for term in extra_terms]
+                )
             return first
 
-        if hasattr(ctx, "type_term"):
+        if isinstance(ctx, CyParser.Type_exprContext):
             terms = ctx.type_term()
             if isinstance(terms, list) and len(terms) > 1:
-                return HirUnionType(members=[self._visit_type_term(term) for term in terms])
+                return HirUnionType(
+                    members=[self._visit_type_term(term) for term in terms]
+                )
             if isinstance(terms, list):
                 return self._visit_type_term(terms[0])
             return self._visit_type_term(terms)
 
         return self._visit_type_term(ctx)
 
-    def _visit_type_term(self, ctx) -> HirType:
+    def _visit_type_term(
+        self,
+        ctx: CyParser.Type_termContext | CyParser.Type_alias_type_termContext | None,
+    ) -> HirType:
         """Visit a single type_term context."""
         if ctx is None:
             return HirUnresolvedType(name="?")
 
         text = ctx.getText()
-        type_exprs = ctx.type_expr() if hasattr(ctx, "type_expr") else []
+        type_exprs = ctx.type_expr()
         if type_exprs and not isinstance(type_exprs, list):
             type_exprs = [type_exprs]
 
@@ -125,19 +145,28 @@ class TypeBuilderMixin:
         if text.startswith("callable["):
             return HirFuncType(
                 params=[self._visit_type(t) for t in type_exprs[:-1]],
-                return_type=self._visit_type(type_exprs[-1]) if type_exprs else HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+                return_type=self._visit_type(type_exprs[-1])
+                if type_exprs
+                else HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
             )
 
-        if hasattr(ctx, "type_primary") and ctx.type_primary():
+        if isinstance(ctx, CyParser.Type_termContext) and ctx.type_primary():
             return self._visit_type_primary(ctx.type_primary())
-        if hasattr(ctx, "type_alias_type_primary") and ctx.type_alias_type_primary():
+        if (
+            isinstance(ctx, CyParser.Type_alias_type_termContext)
+            and ctx.type_alias_type_primary()
+        ):
             return self._visit_type_primary(ctx.type_alias_type_primary())
 
         return self._visit_type_name(text)
 
-    def _visit_array_type_term(self, ctx, type_exprs) -> HirArrayType:
+    def _visit_array_type_term(
+        self,
+        ctx: CyParser.Type_termContext | CyParser.Type_alias_type_termContext,
+        type_exprs: Sequence[CyParser.Type_exprContext],
+    ) -> HirArrayType:
         size = "..."
-        exprs = ctx.expr() if hasattr(ctx, "expr") else []
+        exprs = ctx.expr()
         if exprs and not isinstance(exprs, list):
             exprs = [exprs]
         if exprs:
@@ -153,9 +182,12 @@ class TypeBuilderMixin:
             return HirAssociatedTypeRef(protocol_name=owner, name=associated)
         return HirUnresolvedType(name=name)
 
-    def _visit_type_primary(self, ctx) -> HirType:
+    def _visit_type_primary(
+        self,
+        ctx: CyParser.Type_primaryContext | CyParser.Type_alias_type_primaryContext,
+    ) -> HirType:
         text = ctx.getText()
-        constraints = ctx.associated_type_constraint() if hasattr(ctx, "associated_type_constraint") else []
+        constraints = ctx.associated_type_constraint()
         if constraints and not isinstance(constraints, list):
             constraints = [constraints]
         if constraints:
@@ -167,7 +199,7 @@ class TypeBuilderMixin:
                     for item in constraints
                 },
             )
-        type_args = ctx.type_expr() if hasattr(ctx, "type_expr") else []
+        type_args = ctx.type_expr()
         if type_args and not isinstance(type_args, list):
             type_args = [type_args]
         if type_args:

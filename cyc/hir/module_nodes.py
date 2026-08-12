@@ -63,6 +63,20 @@ class HirModule(HirNode):
     declarations: list[HirNode] = field(default_factory=list)
     body: list[HirNode] = field(default_factory=list)
     scope: HirScope | None = None
+    global_scope: HirScope | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    source_path: str | None = field(default=None, init=False, repr=False, compare=False)
+    include_entry_declarations: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    is_loading: bool = field(default=False, init=False, repr=False, compare=False)
     module_metadata: HirModuleMetadata[HirModule] = field(
         default_factory=HirModuleMetadata,
         init=False,

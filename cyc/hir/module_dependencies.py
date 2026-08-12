@@ -3,35 +3,46 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Iterable, Iterator
 
 from cyc.hir.nodes import (
+    HirArrayType,
     HirCall,
     HirClass,
+    HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
     HirDictType,
     HirFunction,
     HirFuncType,
+    HirGenericClassType,
     HirIListType,
     HirImport,
     HirListType,
     HirModule,
     HirNameRef,
+    HirNode,
     HirRefType,
     HirSetType,
     HirTupleType,
+    HirType,
     HirTypeObjectType,
     HirUnionType,
     HirUnresolvedType,
     HirVarDecl,
     HirVariantType,
-    HirVrefType,
-    HirArrayType,
-    HirConstrainedProtocolType,
-    HirGenericClassType,
     HirVrefExpr,
+    HirVrefType,
 )
 from cyc.hir.traversal import walk_hir
+
+__all__: list[str] = [
+    "append_resolved_import_dependencies",
+    "loading_module_refs",
+    "walk_resolved_calls",
+    "walk_resolved_classes",
+    "walk_resolved_globals",
+]
 
 
 def append_resolved_import_dependencies(hir_module: HirModule) -> None:
@@ -75,8 +86,6 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
         for resolved in walk_resolved_calls(
             _dependency_roots(hir_module, modules_by_name)
         ):
-            if not isinstance(resolved, HirFunction):
-                continue
             if resolved.is_local_function:
                 continue
             if id(resolved) in existing:
@@ -101,16 +110,18 @@ def _dependency_modules_by_name(hir_module: HirModule) -> dict[str, HirModule]:
         if not isinstance(decl, HirImport):
             continue
         for namespace in decl.import_metadata.resolved_modules:
-            modules[getattr(namespace, "name", "")] = namespace
+            modules[namespace.name] = namespace
         for import_info in decl.import_metadata.resolved_imports:
-            imported = getattr(import_info, "imported_module", None)
-            if isinstance(imported, HirModule):
-                modules[imported.name] = imported
+            imported = import_info.imported_module
+            modules[imported.name] = imported
     return {name: module for name, module in modules.items() if name}
 
 
-def _dependency_roots(hir_module: HirModule, modules_by_name: dict[str, HirModule]):
-    roots = []
+def _dependency_roots(
+    hir_module: HirModule,
+    modules_by_name: dict[str, HirModule],
+) -> list[HirNode]:
+    roots: list[HirNode] = []
     for decl in hir_module.declarations:
         if isinstance(decl, HirFunction):
             roots.extend(decl.body)
@@ -130,8 +141,11 @@ def _dependency_roots(hir_module: HirModule, modules_by_name: dict[str, HirModul
     return roots
 
 
-def _referenced_global_initializers(nodes, modules_by_name: dict[str, HirModule]):
-    roots = []
+def _referenced_global_initializers(
+    nodes: Iterable[HirNode],
+    modules_by_name: dict[str, HirModule],
+) -> list[HirNode]:
+    roots: list[HirNode] = []
     seen: set[int] = set()
     for global_decl in walk_resolved_globals(nodes):
         if id(global_decl) in seen:
@@ -144,23 +158,24 @@ def _referenced_global_initializers(nodes, modules_by_name: dict[str, HirModule]
 
 
 def _global_decl_type_class_refs(
-    global_decl: HirVarDecl, modules_by_name: dict[str, HirModule]
-):
-    refs = []
+    global_decl: HirVarDecl,
+    modules_by_name: dict[str, HirModule],
+) -> list[HirNameRef]:
+    refs: list[HirNameRef] = []
     for typ in (global_decl.resolved_type, global_decl.type_annotation):
         refs.extend(_type_class_refs(typ, global_decl, modules_by_name))
     return refs
 
 
 def _type_class_refs(
-    typ, origin_decl: HirVarDecl | None, modules_by_name: dict[str, HirModule]
-):
+    typ: HirType | None,
+    origin_decl: HirVarDecl | None,
+    modules_by_name: dict[str, HirModule],
+) -> list[HirNameRef]:
     if typ is None:
         return []
     if isinstance(typ, HirUnresolvedType):
-        resolved = getattr(typ, "resolved_def", None)
-        if not isinstance(resolved, HirClass):
-            resolved = _class_from_origin_module(typ.name, origin_decl, modules_by_name)
+        resolved = _class_from_origin_module(typ.name, origin_decl, modules_by_name)
         if not isinstance(resolved, HirClass):
             resolved = _class_from_any_module(typ.name, modules_by_name)
         if not isinstance(resolved, HirClass):
@@ -200,21 +215,23 @@ def _type_class_refs(
             typ.key, origin_decl, modules_by_name
         ) + _type_class_refs(typ.value, origin_decl, modules_by_name)
     if isinstance(typ, HirTupleType):
-        refs = []
+        tuple_refs: list[HirNameRef] = []
         for element in typ.elements:
-            refs.extend(_type_class_refs(element, origin_decl, modules_by_name))
-        return refs
+            tuple_refs.extend(_type_class_refs(element, origin_decl, modules_by_name))
+        return tuple_refs
     if isinstance(typ, (HirVariantType, HirUnionType)):
-        refs = []
+        member_refs: list[HirNameRef] = []
         for member in typ.members:
-            refs.extend(_type_class_refs(member, origin_decl, modules_by_name))
-        return refs
+            member_refs.extend(_type_class_refs(member, origin_decl, modules_by_name))
+        return member_refs
     if isinstance(typ, HirFuncType):
-        refs = []
+        function_refs: list[HirNameRef] = []
         for param in typ.params:
-            refs.extend(_type_class_refs(param, origin_decl, modules_by_name))
-        refs.extend(_type_class_refs(typ.return_type, origin_decl, modules_by_name))
-        return refs
+            function_refs.extend(_type_class_refs(param, origin_decl, modules_by_name))
+        function_refs.extend(
+            _type_class_refs(typ.return_type, origin_decl, modules_by_name)
+        )
+        return function_refs
     return []
 
 
@@ -226,6 +243,8 @@ def _class_from_origin_module(
     if origin_decl is None:
         return None
     module_name = origin_decl.provenance.origin_module_name
+    if module_name is None:
+        return None
     module = modules_by_name.get(module_name)
     if module is None:
         return None
@@ -249,25 +268,31 @@ def _class_from_module(name: str, module: HirModule) -> HirClass | None:
     return None
 
 
-def walk_resolved_globals(nodes):
+def walk_resolved_globals(nodes: Iterable[HirNode]) -> Iterator[HirVarDecl]:
+    """遍历名称绑定指向的全局变量声明。"""
+
     for node in walk_hir(nodes):
         if not isinstance(node, HirNameRef):
             continue
-        target = getattr(node, "resolved_def", None)
-        if isinstance(target, HirVarDecl) and getattr(target, "is_global", False):
+        target = node.resolved_def
+        if isinstance(target, HirVarDecl) and target.is_global:
             yield target
 
 
-def loading_module_refs(node):
+def loading_module_refs(node: HirNode) -> Iterator[str]:
+    """遍历表达式引用的正在加载模块名称。"""
+
     for child in walk_hir([node]):
         if not isinstance(child, HirNameRef):
             continue
-        resolved = getattr(child, "resolved_def", None)
-        if isinstance(resolved, HirModule) and getattr(resolved, "_loading", False):
+        resolved = child.resolved_def
+        if isinstance(resolved, HirModule) and resolved.is_loading:
             yield resolved.name
 
 
-def walk_resolved_calls(nodes):
+def walk_resolved_calls(nodes: Iterable[HirNode]) -> Iterator[HirFunction]:
+    """遍历调用节点已经解析的所有静态函数目标。"""
+
     for node in walk_hir(nodes):
         if not isinstance(node, HirCall):
             continue
@@ -287,15 +312,18 @@ def walk_resolved_calls(nodes):
                 yield case.constructor
 
 
-def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
+def walk_resolved_classes(
+    nodes: Iterable[HirNode],
+    modules_by_name: dict[str, HirModule],
+) -> Iterator[HirClass]:
+    """遍历表达式、类型对象和 vref 引用的类声明。"""
+
     for node in walk_hir(nodes):
-        if isinstance(node, HirNameRef) and isinstance(
-            getattr(node, "resolved_def", None), HirClass
-        ):
+        if isinstance(node, HirNameRef) and isinstance(node.resolved_def, HirClass):
             yield node.resolved_def
         if isinstance(node, HirVrefExpr):
             for ref in _type_class_refs(node.target_type, None, modules_by_name):
-                if isinstance(getattr(ref, "resolved_def", None), HirClass):
+                if isinstance(ref.resolved_def, HirClass):
                     yield ref.resolved_def
         if isinstance(node, HirCall):
             for (
@@ -304,10 +332,6 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
             ) in node.runtime_dispatch.type_object_static_method_cases:
                 class_name = None
                 if isinstance(actual_type, HirUnresolvedType):
-                    resolved = getattr(actual_type, "resolved_def", None)
-                    if isinstance(resolved, HirClass):
-                        yield resolved
-                        continue
                     class_name = actual_type.name
                 if class_name is None and isinstance(method, HirFunction):
                     class_name = method.symbol_identity.owner_name
@@ -317,7 +341,11 @@ def walk_resolved_classes(nodes, modules_by_name: dict[str, HirModule]):
                         if isinstance(method, HirFunction)
                         else None
                     )
-                    module = modules_by_name.get(module_name)
+                    module = (
+                        modules_by_name.get(module_name)
+                        if module_name is not None
+                        else None
+                    )
                     found = (
                         _class_from_module(class_name, module)
                         if module is not None

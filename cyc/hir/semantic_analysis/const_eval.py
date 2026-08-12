@@ -85,6 +85,8 @@ class _ConstExprEvaluator:
     """递归计算单个常量表达式，并缓存 const 名称引用。"""
 
     def eval(self, expr: HirExpression) -> _ConstValue:
+        """递归计算表达式并复用声明上的显式常量缓存。"""
+
         if isinstance(expr, HirLiteral):
             return expr.value
         if isinstance(expr, HirBinOp):
@@ -112,12 +114,13 @@ class _ConstExprEvaluator:
         declaration = expr.resolved_def
         if not isinstance(declaration, HirVarDecl) or not declaration.is_const:
             raise ConstEvalError(f"Cannot evaluate non-const reference: {expr.name}")
-        if hasattr(declaration, "_const_value"):
-            return declaration._const_value
+        if declaration.has_const_value:
+            return declaration.const_value
         if declaration.initializer is None:
             raise ConstEvalError(f"Cannot evaluate non-const reference: {expr.name}")
         value = self.eval(declaration.initializer)
-        declaration._const_value = value
+        declaration.const_value = value
+        declaration.has_const_value = True
         return value
 
 
@@ -127,8 +130,9 @@ class ConstEvaluator:
     def evaluate(self, module: HirModule) -> HirModule:
         """计算模块内的常量声明。
 
-        初次语义加载和单态化后的修复阶段都会调用本方法。重复调用会复用名称引用上的
-        ``_const_value``，并保持传入模块对象不变。
+        本 pass 假定常量表达式已经完成名称绑定。对于没有发生 HIR 改写的模块，
+        重复调用只会重新计算相同的初始化表达式，并复用名称引用目标上的
+        显式常量缓存；传入的模块对象不会被替换。
 
         Args:
             module: 已完成名称绑定和类型推导的 HIR 模块。
@@ -142,8 +146,13 @@ class ConstEvaluator:
         return module
 
     def _eval_decl(self, node: HirNode) -> None:
-        if isinstance(node, HirVarDecl) and node.is_const and node.initializer is not None:
-            node._const_value = eval_const_expr(node.initializer)
+        if (
+            isinstance(node, HirVarDecl)
+            and node.is_const
+            and node.initializer is not None
+        ):
+            node.const_value = eval_const_expr(node.initializer)
+            node.has_const_value = True
         elif isinstance(node, HirFunction):
             for stmt in node.body:
                 self._eval_stmt(stmt)
@@ -154,7 +163,8 @@ class ConstEvaluator:
     def _eval_stmt(self, stmt: HirStatement) -> None:
         if isinstance(stmt, HirVarDecl) and stmt.is_const:
             if stmt.initializer is not None:
-                stmt._const_value = eval_const_expr(stmt.initializer)
+                stmt.const_value = eval_const_expr(stmt.initializer)
+                stmt.has_const_value = True
             return
         if isinstance(stmt, HirIf):
             for nested in stmt.then_body:

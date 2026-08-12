@@ -17,33 +17,38 @@ from cyc.hir.nodes import (
     HirHasattr,
     HirIf,
     HirIsinstance,
+    HirKwStarArg,
     HirListLiteral,
     HirMatch,
+    HirMatchCase,
     HirNewExpr,
+    HirNode,
     HirRaise,
     HirReturn,
     HirSetLiteral,
     HirSlice,
     HirStarArg,
-    HirKwStarArg,
     HirSubscript,
     HirTernary,
     HirTry,
     HirTupleLiteral,
-    HirTypeExpr,
     HirType,
     HirTypeAlias,
+    HirTypeExpr,
     HirUnaryOp,
     HirVarDecl,
     HirVariantConsExpr,
     HirWhile,
 )
+from cyc.hir.traversal import direct_hir_children
+
+__all__: list[str] = ["InferenceStateResetMixin"]
 
 
 class InferenceStateResetMixin:
     """Clear cached type/call inference fields before reinference."""
 
-    def _clear_inference_state(self, node):
+    def _clear_inference_state(self, node: HirNode | list[HirNode] | None) -> None:
         if isinstance(node, list):
             for item in node:
                 self._clear_inference_state(item)
@@ -115,9 +120,7 @@ class InferenceStateResetMixin:
             self._clear_inference_state(node.operand)
         elif isinstance(node, HirAttr):
             self._clear_inference_state(node.obj)
-        elif isinstance(node, HirIsinstance):
-            self._clear_inference_state(node.expr)
-        elif isinstance(node, HirTypeExpr):
+        elif isinstance(node, (HirIsinstance, HirTypeExpr)):
             self._clear_inference_state(node.expr)
         elif isinstance(node, HirHasattr):
             self._clear_inference_state(node.obj)
@@ -139,9 +142,7 @@ class InferenceStateResetMixin:
         elif isinstance(node, HirVariantConsExpr):
             node.selected_index = None
             self._clear_inference_state(node.value)
-        elif isinstance(node, HirStarArg):
-            self._clear_inference_state(node.value)
-        elif isinstance(node, HirKwStarArg):
+        elif isinstance(node, (HirStarArg, HirKwStarArg)):
             self._clear_inference_state(node.value)
         elif isinstance(node, HirNewExpr):
             self._clear_inference_state(node.placement)
@@ -159,28 +160,22 @@ class InferenceStateResetMixin:
                 self._clear_inference_state(key)
                 self._clear_inference_state(value)
 
-    def _clear_type_inference_state(self, typ) -> None:
+    def _clear_type_inference_state(self, typ: HirType | HirExpression) -> None:
         if isinstance(typ, HirExpression):
             self._clear_inference_state(typ)
             return
         if not isinstance(typ, HirType):
             return
-        for value in getattr(typ, "__dict__", {}).values():
-            if isinstance(value, HirExpression):
-                self._clear_inference_state(value)
-            elif isinstance(value, HirType):
-                self._clear_type_inference_state(value)
-            elif isinstance(value, (list, tuple)):
-                for item in value:
-                    self._clear_type_inference_state(item)
-            elif isinstance(value, dict):
-                for item in value.values():
-                    self._clear_type_inference_state(item)
+        for child in direct_hir_children(typ):
+            if isinstance(child, HirType):
+                self._clear_type_inference_state(child)
+            elif isinstance(child, HirExpression):
+                self._clear_inference_state(child)
 
-    def _clear_match_pattern_inference_state(self, case) -> None:
+    def _clear_match_pattern_inference_state(self, case: HirMatchCase) -> None:
         if case.pattern_expr is not None:
             self._clear_inference_state(case.pattern_expr)
-        for element in getattr(case, "pattern_elements", []):
+        for element in case.pattern_elements:
             self._clear_match_pattern_inference_state(element)
-        for field in getattr(case, "pattern_fields", []):
+        for field in case.pattern_fields:
             self._clear_match_pattern_inference_state(field)

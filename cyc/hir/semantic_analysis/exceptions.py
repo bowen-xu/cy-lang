@@ -36,7 +36,7 @@ class ExceptionInferenceMixin:
                 "__del__ cannot raise exceptions in the current exception ABI"
             )
         if stmt.expr is None:
-            if not getattr(self, "_except_depth", 0):
+            if not self._except_depth:
                 raise self._type_error_cls("bare raise is only valid inside except")
             return
         prev_allow_builtin_exception_ctor = (
@@ -74,7 +74,9 @@ class ExceptionInferenceMixin:
         if self._is_user_exception_object_raise(stmt):
             return
         raise self._type_error_cls(
-            "raise currently supports built-in exceptions, exception classes/constructors, exception object refs/values, ExceptionRecord values, or except bindings"
+            "raise currently supports built-in exceptions, exception "
+            "classes/constructors, exception object refs/values, ExceptionRecord "
+            "values, or except bindings"
         )
 
     def _is_builtin_exception_constructor(

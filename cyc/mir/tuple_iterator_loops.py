@@ -7,16 +7,19 @@ from cyc.hir.nodes import (
     HirFuncType,
     HirPrimitiveType,
     HirRefType,
+    HirTupleType,
     HirType,
     PrimitiveKind,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+
+__all__: list[str] = ["TupleIteratorLoweringMixin"]
 
 
 class TupleIteratorLoweringMixin:
     """Lower loops over `iter(tuple[...])` state objects."""
 
-    def _lower_for_tuple_iterator(self, stmt: HirFor, iterator_type: HirType):
+    def _lower_for_tuple_iterator(self, stmt: HirFor, iterator_type: HirType) -> None:
         if len(stmt.targets) != 1:
             raise TypeError("for over tuple iterator expects one target")
         iter_var, _ = self._lower_expr(stmt.iterable)
@@ -24,10 +27,18 @@ class TupleIteratorLoweringMixin:
             stmt,
             iterator_type,
             iter_var,
-            [(stmt.targets[0], self._tuple_iterator_value_type(iterator_type), "value")],
+            [
+                (
+                    stmt.targets[0],
+                    self._tuple_iterator_value_type(iterator_type),
+                    "value",
+                )
+            ],
         )
 
-    def _lower_for_enumerate_tuple_iterator(self, stmt: HirFor, iterator_type: HirType):
+    def _lower_for_enumerate_tuple_iterator(
+        self, stmt: HirFor, iterator_type: HirType
+    ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(tuple iterator) expects two targets")
         iter_var, _ = self._lower_expr(stmt.iterable.args[0])
@@ -38,7 +49,11 @@ class TupleIteratorLoweringMixin:
             iter_var,
             [
                 (stmt.targets[0], int64_type, "index"),
-                (stmt.targets[1], self._tuple_iterator_value_type(iterator_type), "value"),
+                (
+                    stmt.targets[1],
+                    self._tuple_iterator_value_type(iterator_type),
+                    "value",
+                ),
             ],
         )
 
@@ -60,7 +75,12 @@ class TupleIteratorLoweringMixin:
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)
-            if self._tuple_iterator_target_callable_abi(iter_var, tuple_type, target_type) == "clean":
+            if (
+                self._tuple_iterator_target_callable_abi(
+                    iter_var, tuple_type, target_type
+                )
+                == "clean"
+            ):
                 alloc.callable_abi = "clean"
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
@@ -69,17 +89,24 @@ class TupleIteratorLoweringMixin:
         if any(source == "index" for _, _, source in target_specs):
             loop_index_alloc = mf.new_var("tuple_iter_enum_idx_addr")
             loop_index_alloc.type = int64_type
-            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc))
+            self._current_block.instructions.append(
+                MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc)
+            )
             zero = self._zero_value(mf, int64_type)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind='var', value=zero),
-                rhs=MirOperand(kind='var', value=loop_index_alloc),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=zero),
+                    rhs=MirOperand(kind="var", value=loop_index_alloc),
+                )
+            )
 
         cond_block = mf.new_block("for_tuple_iter_cond")
         merge_block = mf.new_block("for_tuple_iter_merge")
-        dispatch_blocks = [mf.new_block(f"for_tuple_iter_case{idx}") for idx, _ in enumerate(tuple_type.elements)]
+        dispatch_blocks = [
+            mf.new_block(f"for_tuple_iter_case{idx}")
+            for idx, _ in enumerate(tuple_type.elements)
+        ]
         trap_block = mf.new_block("for_tuple_iter_oob")
         step_block = mf.new_block("for_tuple_iter_step")
         loop_info = self._loop_info(merge_block.label, step_block.label)
@@ -87,7 +114,7 @@ class TupleIteratorLoweringMixin:
 
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=cond_block.label),
+            lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
         self._current_block = cond_block
@@ -95,39 +122,49 @@ class TupleIteratorLoweringMixin:
         tuple_var = mf.new_var("tuple_iter_tuple")
         tuple_var.type = tuple_type
         self._copy_callable_storage_abi(tuple_var, iter_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=tuple_var,
-            lhs=MirOperand(kind='var', value=tuple_slot),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=tuple_var,
+                lhs=MirOperand(kind="var", value=tuple_slot),
+            )
+        )
         idx_addr = self._tuple_iterator_index_slot(iter_var)
         idx_val = mf.new_var("tuple_iter_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=idx_val,
-            lhs=MirOperand(kind='var', value=idx_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=idx_val,
+                lhs=MirOperand(kind="var", value=idx_addr),
+            )
+        )
 
         cond_val = mf.new_var("tuple_iter_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_LT,
-            dest=cond_val,
-            lhs=MirOperand(kind='var', value=idx_val),
-            rhs=MirOperand(kind='const', value=len(tuple_type.elements), type=int64_type),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_LT,
+                dest=cond_val,
+                lhs=MirOperand(kind="var", value=idx_val),
+                rhs=MirOperand(
+                    kind="const", value=len(tuple_type.elements), type=int64_type
+                ),
+            )
+        )
         done_block = mf.new_block("for_tuple_iter_done")
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
-            lhs=MirOperand(kind='var', value=cond_val),
-            rhs=MirOperand(kind='const', value=(dispatch_blocks[0].label, done_block.label)),
+            lhs=MirOperand(kind="var", value=cond_val),
+            rhs=MirOperand(
+                kind="const", value=(dispatch_blocks[0].label, done_block.label)
+            ),
         )
 
         self._current_block = done_block
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=merge_block.label),
+            lhs=MirOperand(kind="const", value=merge_block.label),
         )
 
         self._lower_tuple_iterator_cases(
@@ -149,7 +186,7 @@ class TupleIteratorLoweringMixin:
             self._increment_int64_slot(loop_index_alloc, "tuple_iter_enum_idx")
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=cond_block.label),
+            lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
         self._current_block = trap_block
@@ -163,34 +200,42 @@ class TupleIteratorLoweringMixin:
     def _lower_tuple_iterator_cases(
         self,
         stmt: HirFor,
-        tuple_type,
+        tuple_type: HirTupleType,
         tuple_var: MirVar,
         idx_val: MirVar,
         idx_addr: MirVar,
         loop_index_alloc: MirVar | None,
-        dispatch_blocks: list,
-        trap_block,
-        step_block,
+        dispatch_blocks: list[MirBasicBlock],
+        trap_block: MirBasicBlock,
+        step_block: MirBasicBlock,
         target_specs: list[tuple[str, HirType, str]],
         target_allocs: dict[str, MirVar],
     ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         for idx, elem_type in enumerate(tuple_type.elements):
             self._current_block = dispatch_blocks[idx]
-            next_dispatch = dispatch_blocks[idx + 1] if idx + 1 < len(dispatch_blocks) else trap_block
+            next_dispatch = (
+                dispatch_blocks[idx + 1]
+                if idx + 1 < len(dispatch_blocks)
+                else trap_block
+            )
             is_match = self._current_func.new_var("tuple_iter_is_index")
             is_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
             case_body = self._current_func.new_block(f"for_tuple_iter_body{idx}")
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.CMP_EQ,
-                dest=is_match,
-                lhs=MirOperand(kind='var', value=idx_val),
-                rhs=MirOperand(kind='const', value=idx, type=int64_type),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.CMP_EQ,
+                    dest=is_match,
+                    lhs=MirOperand(kind="var", value=idx_val),
+                    rhs=MirOperand(kind="const", value=idx, type=int64_type),
+                )
+            )
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR_COND,
-                lhs=MirOperand(kind='var', value=is_match),
-                rhs=MirOperand(kind='const', value=(case_body.label, next_dispatch.label)),
+                lhs=MirOperand(kind="var", value=is_match),
+                rhs=MirOperand(
+                    kind="const", value=(case_body.label, next_dispatch.label)
+                ),
             )
 
             self._current_block = case_body
@@ -210,13 +255,13 @@ class TupleIteratorLoweringMixin:
     def _lower_tuple_iterator_body(
         self,
         stmt: HirFor,
-        tuple_type,
+        tuple_type: HirTupleType,
         tuple_var: MirVar,
         index: int,
         elem_type: HirType,
         idx_addr: MirVar,
         loop_index_alloc: MirVar | None,
-        step_block,
+        step_block: MirBasicBlock,
         target_specs: list[tuple[str, HirType, str]],
         target_allocs: dict[str, MirVar],
     ) -> None:
@@ -224,32 +269,46 @@ class TupleIteratorLoweringMixin:
             enum_idx = self._load_int64(loop_index_alloc, "tuple_iter_enum_idx")
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.STORE,
-                        lhs=MirOperand(kind='var', value=enum_idx),
-                        rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                    ))
+                    self._current_block.instructions.append(
+                        MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind="var", value=enum_idx),
+                            rhs=MirOperand(
+                                kind="var", value=target_allocs[target_name]
+                            ),
+                        )
+                    )
 
-        elem_addr = self._tuple_elem_addr(tuple_var, elem_type, index, "tuple_iter_elem")
+        elem_addr = self._tuple_elem_addr(
+            tuple_var, elem_type, index, "tuple_iter_elem"
+        )
         elem_val = self._current_func.new_var("tuple_iter_value")
         elem_val.type = elem_type
         self._copy_callable_storage_abi(elem_val, elem_addr)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=elem_val,
-            lhs=MirOperand(kind='var', value=elem_addr),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=elem_val,
+                lhs=MirOperand(kind="var", value=elem_addr),
+            )
+        )
         self._increment_int64_slot(idx_addr, "tuple_iter_idx")
         for target_name, _, source in target_specs:
             if source == "value":
-                value_to_store = self._coerce_tuple_iter_value(elem_val, elem_type, target_allocs[target_name].type)
+                value_to_store = self._coerce_tuple_iter_value(
+                    elem_val, elem_type, target_allocs[target_name].type
+                )
                 if value_to_store is elem_val:
-                    self._copy_callable_storage_abi(target_allocs[target_name], elem_val)
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=value_to_store),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+                    self._copy_callable_storage_abi(
+                        target_allocs[target_name], elem_val
+                    )
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=value_to_store),
+                        rhs=MirOperand(kind="var", value=target_allocs[target_name]),
+                    )
+                )
 
         self._enter_scope()
         for s in stmt.body:
@@ -258,50 +317,65 @@ class TupleIteratorLoweringMixin:
         if self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR,
-                lhs=MirOperand(kind='const', value=step_block.label),
+                lhs=MirOperand(kind="const", value=step_block.label),
             )
 
-    def _tuple_iterator_tuple_slot(self, iter_var: MirVar, iterator_type: HirType) -> MirVar:
+    def _tuple_iterator_tuple_slot(
+        self, iter_var: MirVar, iterator_type: HirType
+    ) -> MirVar:
         slot = self._current_func.new_var("tuple_iter_tuple_slot")
         slot.type = HirRefType(inner=self._tuple_iterator_tuple_type(iterator_type))
         self._copy_callable_storage_abi(slot, iter_var)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=slot,
-            lhs=MirOperand(kind='var', value=iter_var),
-            rhs=MirOperand(kind='const', value=0),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=iter_var),
+                rhs=MirOperand(kind="const", value=0),
+            )
+        )
         return slot
 
     def _tuple_iterator_index_slot(self, iter_var: MirVar) -> MirVar:
         slot = self._current_func.new_var("tuple_iter_index_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=slot,
-            lhs=MirOperand(kind='var', value=iter_var),
-            rhs=MirOperand(kind='const', value=1),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=slot,
+                lhs=MirOperand(kind="var", value=iter_var),
+                rhs=MirOperand(kind="const", value=1),
+            )
+        )
         return slot
 
     def _tuple_iterator_storage_type(self, iterator_type: HirType) -> HirType:
         from cyc.hir.nodes import HirUnresolvedType
 
         storage_type = HirUnresolvedType(name="tuple.iterator.storage")
-        storage_type.iterator_metadata.elements = (
-            self._iterator_type_metadata(iterator_type).elements
-        )
-        storage_type.iterator_metadata.value_type = (
-            self._tuple_iterator_value_type(iterator_type)
+        storage_type.iterator_metadata.elements = self._iterator_type_metadata(
+            iterator_type
+        ).elements
+        storage_type.iterator_metadata.value_type = self._tuple_iterator_value_type(
+            iterator_type
         )
         return storage_type
 
-    def _tuple_iterator_target_callable_abi(self, iter_var: MirVar, tuple_type, target_type: HirType | None) -> str | None:
+    def _tuple_iterator_target_callable_abi(
+        self,
+        iter_var: MirVar,
+        tuple_type: HirTupleType,
+        target_type: HirType | None,
+    ) -> str | None:
         if not isinstance(self._canonical_type(target_type), HirFuncType):
             return None
-        elem_callable_abis = getattr(iter_var, "tuple_elem_callable_abis", None)
-        if elem_callable_abis is None or len(elem_callable_abis) < len(tuple_type.elements):
+        elem_callable_abis = iter_var.tuple_elem_callable_abis
+        if elem_callable_abis is None or len(elem_callable_abis) < len(
+            tuple_type.elements
+        ):
             return None
-        if all(abi == "clean" for abi in elem_callable_abis[:len(tuple_type.elements)]):
+        if all(
+            abi == "clean" for abi in elem_callable_abis[: len(tuple_type.elements)]
+        ):
             return "clean"
         return None

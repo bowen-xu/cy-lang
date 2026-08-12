@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from cyc.codegen.callable_storage_meta import projected_list_element_fields
+from cyc.codegen.container_runtime_contracts import ContainerIRValueLike, ir_value_type
+from cyc.hir.nodes import HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+
+__all__: list[str] = ["ContainerSliceCleanupCodegenMixin"]
 
 
 class ContainerSliceCleanupCodegenMixin:
@@ -11,51 +15,68 @@ class ContainerSliceCleanupCodegenMixin:
 
     def _emit_list_slice_replaced_dtors(
         self,
-        list_ptr,
-        start,
-        stop,
-        step,
-        has_start,
-        has_stop,
-        elem_hir_type,
+        list_ptr: object,
+        start: object,
+        stop: object,
+        step: object,
+        has_start: object,
+        has_stop: object,
+        elem_hir_type: HirType,
         *,
         elem_callable_abi: str | None = None,
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         projected = projected_list_element_fields(callable_storage_abi)
         elem_callable_abi = projected.get("elem_callable_abi") or elem_callable_abi
-        elem_list_elem_callable_abi = projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+        elem_list_elem_callable_abi = (
+            projected.get("elem_list_elem_callable_abi") or elem_list_elem_callable_abi
+        )
         elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_callable_abis") or elem_tuple_elem_callable_abis
+            projected.get("elem_tuple_elem_callable_abis")
+            or elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_list_elem_callable_abis = (
-            projected.get("elem_tuple_elem_list_elem_callable_abis") or elem_tuple_elem_list_elem_callable_abis
+            projected.get("elem_tuple_elem_list_elem_callable_abis")
+            or elem_tuple_elem_list_elem_callable_abis
         )
         elem_tuple_elem_tuple_elem_callable_abis = (
-            projected.get("elem_tuple_elem_tuple_elem_callable_abis") or elem_tuple_elem_tuple_elem_callable_abis
+            projected.get("elem_tuple_elem_tuple_elem_callable_abis")
+            or elem_tuple_elem_tuple_elem_callable_abis
         )
         elem_tuple_elem_dict_value_callable_abis = (
-            projected.get("elem_tuple_elem_dict_value_callable_abis") or elem_tuple_elem_dict_value_callable_abis
+            projected.get("elem_tuple_elem_dict_value_callable_abis")
+            or elem_tuple_elem_dict_value_callable_abis
         )
         elem_dict_value_callable_abi = (
-            projected.get("elem_dict_value_callable_abi") or elem_dict_value_callable_abi
+            projected.get("elem_dict_value_callable_abi")
+            or elem_dict_value_callable_abi
         )
         elem_dict_value_list_elem_callable_abi = (
-            projected.get("elem_dict_value_list_elem_callable_abi") or elem_dict_value_list_elem_callable_abi
+            projected.get("elem_dict_value_list_elem_callable_abi")
+            or elem_dict_value_list_elem_callable_abi
         )
         elem_dict_value_tuple_elem_callable_abis = (
-            projected.get("elem_dict_value_tuple_elem_callable_abis") or elem_dict_value_tuple_elem_callable_abis
+            projected.get("elem_dict_value_tuple_elem_callable_abis")
+            or elem_dict_value_tuple_elem_callable_abis
         )
         elem_dict_value_tuple_elem_list_elem_callable_abis = (
             projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis")
@@ -72,7 +93,9 @@ class ContainerSliceCleanupCodegenMixin:
         dtor = self._cleanup_fn_for_type(
             elem_hir_type,
             callable_storage_abi=callable_storage_abi,
-            callable_abi=elem_list_elem_callable_abi if hasattr(elem_hir_type, "inner") else elem_callable_abi,
+            callable_abi=elem_list_elem_callable_abi
+            if self._type_name(elem_hir_type) in {"list", "array"}
+            else elem_callable_abi,
             tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
             tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
             tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
@@ -80,9 +103,15 @@ class ContainerSliceCleanupCodegenMixin:
             dict_value_callable_abi=elem_dict_value_callable_abi,
             dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
             dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
-            dict_value_tuple_elem_list_elem_callable_abis=elem_dict_value_tuple_elem_list_elem_callable_abis,
-            dict_value_tuple_elem_tuple_elem_callable_abis=elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            dict_value_tuple_elem_dict_value_callable_abis=elem_dict_value_tuple_elem_dict_value_callable_abis,
+            dict_value_tuple_elem_list_elem_callable_abis=(
+                elem_dict_value_tuple_elem_list_elem_callable_abis
+            ),
+            dict_value_tuple_elem_tuple_elem_callable_abis=(
+                elem_dict_value_tuple_elem_tuple_elem_callable_abis
+            ),
+            dict_value_tuple_elem_dict_value_callable_abis=(
+                elem_dict_value_tuple_elem_dict_value_callable_abis
+            ),
         )
         if dtor is None:
             return
@@ -101,17 +130,29 @@ class ContainerSliceCleanupCodegenMixin:
         )
         zero = self._const_i64(0)
         one = self._const_i64(1)
-        is_step_one = self._icmp_signed("==", step, one, name="list_slice_dtor_step_is_one")
+        is_step_one = self._icmp_signed(
+            "==", step, one, name="list_slice_dtor_step_is_one"
+        )
         current_func = self._current_function()
-        contiguous_block = self._append_basic_block(current_func, "list_slice_dtor_contiguous")
-        stepped_block = self._append_basic_block(current_func, "list_slice_dtor_stepped")
+        contiguous_block = self._append_basic_block(
+            current_func, "list_slice_dtor_contiguous"
+        )
+        stepped_block = self._append_basic_block(
+            current_func, "list_slice_dtor_stepped"
+        )
         done_block = self._append_basic_block(current_func, "list_slice_dtor_done")
         self._cbranch(is_step_one, contiguous_block, stepped_block)
 
         self._position_at_end(contiguous_block)
-        start_gt_stop = self._icmp_signed(">", norm_start, norm_stop, name="list_slice_dtor_start_gt_stop")
-        contiguous_start = self._select(start_gt_stop, norm_stop, norm_start, name="list_slice_dtor_contig_start")
-        contiguous_stop = self._select(start_gt_stop, norm_start, norm_stop, name="list_slice_dtor_contig_stop")
+        start_gt_stop = self._icmp_signed(
+            ">", norm_start, norm_stop, name="list_slice_dtor_start_gt_stop"
+        )
+        contiguous_start = self._select(
+            start_gt_stop, norm_stop, norm_start, name="list_slice_dtor_contig_start"
+        )
+        contiguous_stop = self._select(
+            start_gt_stop, norm_start, norm_stop, name="list_slice_dtor_contig_stop"
+        )
         self._emit_slice_dtor_index_loop(
             list_ptr,
             contiguous_start,
@@ -126,10 +167,14 @@ class ContainerSliceCleanupCodegenMixin:
             self._branch(done_block)
 
         self._position_at_end(stepped_block)
-        is_step_positive = self._icmp_signed(">", step, zero, name="list_slice_dtor_step_positive")
+        is_step_positive = self._icmp_signed(
+            ">", step, zero, name="list_slice_dtor_step_positive"
+        )
         pos_block = self._append_basic_block(current_func, "list_slice_dtor_pos")
         neg_block = self._append_basic_block(current_func, "list_slice_dtor_neg")
-        step_done_block = self._append_basic_block(current_func, "list_slice_dtor_step_done")
+        step_done_block = self._append_basic_block(
+            current_func, "list_slice_dtor_step_done"
+        )
         self._cbranch(is_step_positive, pos_block, neg_block)
 
         self._position_at_end(pos_block)
@@ -168,53 +213,75 @@ class ContainerSliceCleanupCodegenMixin:
 
     def _emit_normalized_slice_bounds(
         self,
-        length,
-        start,
-        stop,
-        step,
-        has_start,
-        has_stop,
+        length: object,
+        start: object,
+        stop: object,
+        step: object,
+        has_start: object,
+        has_stop: object,
         name: str,
-    ):
+    ) -> tuple[ContainerIRValueLike, ContainerIRValueLike]:
         zero = self._const_i64(0)
         one = self._const_i64(1)
         neg_one = self._const_i64(-1)
         step_positive = self._icmp_signed(">", step, zero, name=f"{name}_step_positive")
-        default_start = self._select(step_positive, zero, self._sub(length, one), name=f"{name}_default_start")
-        default_stop = self._select(step_positive, length, neg_one, name=f"{name}_default_stop")
+        default_start = self._select(
+            step_positive, zero, self._sub(length, one), name=f"{name}_default_start"
+        )
+        default_stop = self._select(
+            step_positive, length, neg_one, name=f"{name}_default_stop"
+        )
         has_start_flag = self._slice_presence_flag(has_start, f"{name}_has_start")
         has_stop_flag = self._slice_presence_flag(has_stop, f"{name}_has_stop")
-        norm_start = self._select(has_start_flag, start, default_start, name=f"{name}_norm_start")
-        norm_stop = self._select(has_stop_flag, stop, default_stop, name=f"{name}_norm_stop")
-        start_negative = self._icmp_signed("<", norm_start, zero, name=f"{name}_start_negative")
-        norm_start = self._select(start_negative, self._add(norm_start, length), norm_start, name=f"{name}_start_adj")
-        stop_negative = self._icmp_signed("<", norm_stop, zero, name=f"{name}_stop_negative")
+        norm_start = self._select(
+            has_start_flag, start, default_start, name=f"{name}_norm_start"
+        )
+        norm_stop = self._select(
+            has_stop_flag, stop, default_stop, name=f"{name}_norm_stop"
+        )
+        start_negative = self._icmp_signed(
+            "<", norm_start, zero, name=f"{name}_start_negative"
+        )
+        norm_start = self._select(
+            start_negative,
+            self._add(norm_start, length),
+            norm_start,
+            name=f"{name}_start_adj",
+        )
+        stop_negative = self._icmp_signed(
+            "<", norm_stop, zero, name=f"{name}_stop_negative"
+        )
         norm_stop = self._select(
             self._and_(has_stop_flag, stop_negative),
             self._add(norm_stop, length),
             norm_stop,
             name=f"{name}_stop_adj",
         )
-        norm_start = self._clamp_slice_bound(norm_start, zero, length, neg_one, step_positive, name + "_start")
-        norm_stop = self._clamp_slice_bound(norm_stop, zero, length, neg_one, step_positive, name + "_stop")
+        norm_start = self._clamp_slice_bound(
+            norm_start, zero, length, neg_one, step_positive, name + "_start"
+        )
+        norm_stop = self._clamp_slice_bound(
+            norm_stop, zero, length, neg_one, step_positive, name + "_stop"
+        )
         return norm_start, norm_stop
 
-    def _slice_presence_flag(self, value, name: str):
+    def _slice_presence_flag(self, value: object, name: str) -> ContainerIRValueLike:
         if isinstance(value, bool):
             return self._const_i1(value)
-        if value.type == self._int1:
+        value_type = ir_value_type(value)
+        if value_type == self._int1:
             return value
-        return self._icmp_unsigned("!=", value, self._const(value.type, 0), name=name)
+        return self._icmp_unsigned("!=", value, self._const(value_type, 0), name=name)
 
     def _clamp_slice_bound(
         self,
-        value,
-        zero,
-        length,
-        neg_one,
-        step_positive,
+        value: object,
+        zero: object,
+        length: object,
+        neg_one: object,
+        step_positive: object,
         name: str,
-    ):
+    ) -> ContainerIRValueLike:
         pos_lower = zero
         pos_upper = length
         neg_lower = neg_one
@@ -228,13 +295,13 @@ class ContainerSliceCleanupCodegenMixin:
 
     def _emit_slice_dtor_index_loop(
         self,
-        list_ptr,
-        start,
-        stop,
-        step,
-        get_fn,
-        dtor,
-        elem_type,
+        list_ptr: object,
+        start: object,
+        stop: object,
+        step: object,
+        get_fn: object,
+        dtor: object,
+        elem_type: object,
         name: str,
         *,
         compare_op: str = "<",

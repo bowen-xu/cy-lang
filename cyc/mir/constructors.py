@@ -15,6 +15,8 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.ir import MirOperand, MirVar
 
+__all__: list[str] = ["ConstructorCallLoweringMixin"]
+
 
 class ConstructorCallLoweringMixin:
     """Resolve and emit ``__init__`` calls from value and heap construction."""
@@ -32,7 +34,7 @@ class ConstructorCallLoweringMixin:
         return call if isinstance(call, HirCall) else None
 
     def _resolved_constructor_for_call(self, call: HirCall) -> HirFunction | None:
-        ctor = getattr(call, "resolved_ctor", None)
+        ctor = call.resolved_ctor
         if isinstance(ctor, HirFunction):
             return ctor
         if not isinstance(call.callee, HirNameRef):
@@ -68,7 +70,7 @@ class ConstructorCallLoweringMixin:
         ):
             target = target.class_alias_target
         if isinstance(target, HirVarDecl):
-            target_type = getattr(target, "resolved_type", None)
+            target_type = target.resolved_type
             if isinstance(target_type, HirTypeObjectType):
                 inner = target_type.inner
                 if isinstance(inner, HirUnresolvedType):
@@ -90,8 +92,8 @@ class ConstructorCallLoweringMixin:
         args = list(call.args)
         if ctor is not None:
             args = self._complete_call_args(ctor, args, call.kwargs, skip_self=True)
-        params = list(getattr(ctor, "params", [])) if ctor is not None else []
-        param_offset = 1 if params and getattr(params[0], "name", None) == "self" else 0
+        params = list(ctor.params) if ctor is not None else []
+        param_offset = 1 if params and params[0].name == "self" else 0
         allow_clean_callable = (
             ctor is None or self._function_supports_zero_cost_fast_path(ctor)
         )
@@ -100,9 +102,9 @@ class ConstructorCallLoweringMixin:
             param_index = index + param_offset
             expected_type = (
                 params[param_index].type_annotation
-                or getattr(params[param_index], "resolved_type", None)
+                or params[param_index].resolved_type
                 if param_index < len(params)
-                else getattr(arg, "resolved_type", None)
+                else arg.resolved_type
             )
             arg_var, _ = self._lower_expr_with_callable_abi_context(
                 arg,
@@ -126,9 +128,9 @@ class ConstructorCallLoweringMixin:
                 raise TypeError(f"{class_name} has no constructor accepting arguments")
             return
         if self._constructor_call_needs_owned_arg_cleanup():
-            params = list(getattr(ctor, "params", [])) if ctor is not None else []
+            params = list(ctor.params)
             param_offset = (
-                1 if params and getattr(params[0], "name", None) == "self" else 0
+                1 if params and params[0].name == "self" else 0
             )
             args = self._materialize_owned_call_args(
                 args,

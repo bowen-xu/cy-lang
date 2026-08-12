@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from cyc.eh_abi import (
     EH_BEGIN_CATCH_SYMBOL,
     EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL,
@@ -19,14 +21,21 @@ from cyc.vref_abi import (
     TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL,
 )
 
+__all__: list[str] = ["ExternDeclCodegenMixin"]
+
 
 class ExternDeclCodegenMixin:
     """Declare C/runtime functions used by generated LLVM IR."""
 
-    def _declare_runtime_function(self, name: str, ret_type, arg_types=()):
+    def _declare_runtime_function(
+        self,
+        name: str,
+        ret_type: object,
+        arg_types: Sequence[object] = (),
+    ) -> object:
         return self._create_function(name, ret_type, arg_types)
 
-    def _llvm_type_name(self, name: str):
+    def _llvm_type_name(self, name: str) -> object:
         mapping = {
             "int8": self._int8,
             "uint8": self._int8,
@@ -64,7 +73,9 @@ class ExternDeclCodegenMixin:
 
     def _declare_memory_externs(self) -> None:
         i8_ptr = self._ptr_to(self._int8)
-        self._declare_runtime_function("malloc", self._ptr_to(self._int64), [self._int64])
+        self._declare_runtime_function(
+            "malloc", self._ptr_to(self._int64), [self._int64]
+        )
         self._declare_runtime_function("cy_alloc", i8_ptr, [self._int64, self._int64])
         self._declare_runtime_function("cy_dealloc", self._void, [i8_ptr])
         self._declare_runtime_function(
@@ -96,7 +107,15 @@ class ExternDeclCodegenMixin:
         self._declare_runtime_function(
             "cy_list_set_slice",
             self._void,
-            [i8_ptr, self._int64, self._int64, self._int64, self._int64, self._int64, i8_ptr],
+            [
+                i8_ptr,
+                self._int64,
+                self._int64,
+                self._int64,
+                self._int64,
+                self._int64,
+                i8_ptr,
+            ],
         )
 
     def _declare_dict_externs(self) -> None:
@@ -110,11 +129,17 @@ class ExternDeclCodegenMixin:
             [self._int64, self._int64, self._int64, hash_fn, eq_fn, dtor_fn],
         )
         self._declare_runtime_function("cy_dict_free", self._void, [i8_ptr])
-        self._declare_runtime_function("cy_dict_set", self._void, [i8_ptr, i8_ptr, i8_ptr])
+        self._declare_runtime_function(
+            "cy_dict_set", self._void, [i8_ptr, i8_ptr, i8_ptr]
+        )
         self._declare_runtime_function("cy_dict_get_ref", i8_ptr, [i8_ptr, i8_ptr])
         self._declare_runtime_function("cy_dict_key_ref", i8_ptr, [i8_ptr, self._int64])
-        self._declare_runtime_function("cy_dict_value_ref", i8_ptr, [i8_ptr, self._int64])
-        self._declare_runtime_function("cy_dict_contains", self._int64, [i8_ptr, i8_ptr])
+        self._declare_runtime_function(
+            "cy_dict_value_ref", i8_ptr, [i8_ptr, self._int64]
+        )
+        self._declare_runtime_function(
+            "cy_dict_contains", self._int64, [i8_ptr, i8_ptr]
+        )
         self._declare_runtime_function("cy_dict_remove", self._int64, [i8_ptr, i8_ptr])
         self._declare_runtime_function("cy_dict_len", self._int64, [i8_ptr])
 
@@ -141,7 +166,15 @@ class ExternDeclCodegenMixin:
         self._declare_runtime_function(EH_RETHROW_SYMBOL, self._void, [i8_ptr])
         self._declare_runtime_function(EH_BEGIN_CATCH_SYMBOL, i8_ptr, [i8_ptr])
         self._declare_runtime_function(EH_END_CATCH_SYMBOL, self._void)
-        self._declare_runtime_function(EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL, self._int64, [i8_ptr])
-        self._declare_runtime_function(EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL, i8_ptr, [i8_ptr])
-        self._declare_runtime_function(EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL, self._int64, [i8_ptr])
-        self._declare_runtime_function(EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL, i8_ptr, [i8_ptr])
+        self._declare_runtime_function(
+            EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL, self._int64, [i8_ptr]
+        )
+        self._declare_runtime_function(
+            EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL, i8_ptr, [i8_ptr]
+        )
+        self._declare_runtime_function(
+            EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL, self._int64, [i8_ptr]
+        )
+        self._declare_runtime_function(
+            EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL, i8_ptr, [i8_ptr]
+        )

@@ -5,6 +5,8 @@ from __future__ import annotations
 from cyc.hir.nodes import HirFuncType, HirTupleType
 from cyc.mir.ir import MirGlobalVar
 
+__all__: list[str] = ["GlobalCodegenMixin"]
+
 
 class GlobalCodegenMixin:
     """Declare and expose module-level storage slots to function codegen."""
@@ -21,36 +23,40 @@ class GlobalCodegenMixin:
         if isinstance(global_var.type, HirFuncType):
             if not self._callable_metadata_uses_clean_abi(
                 callable_abi=global_var.callable_abi,
-                callable_storage_abi=getattr(global_var, "callable_storage_abi", None),
+                callable_storage_abi=global_var.callable_storage_abi,
             ):
-                self._reject_legacy_callable_value_generation("global callable declaration")
+                self._reject_legacy_callable_value_generation(
+                    "global callable declaration"
+                )
             llvm_type = self._llvm_clean_callable_type(global_var.type)
-        elif getattr(global_var, "callable_storage_abi", None) is not None:
+        elif global_var.callable_storage_abi is not None:
             llvm_type = self._llvm_type_for_callable_storage_abi(
                 global_var.type,
-                getattr(global_var, "callable_storage_abi", None),
+                global_var.callable_storage_abi,
             )
-        elif (
-            isinstance(global_var.type, HirTupleType)
-            and (
-                getattr(global_var, "tuple_elem_callable_abis", None) is not None
-                or getattr(getattr(global_var, "callable_storage_abi", None), "kind", None) == "tuple"
+        elif isinstance(global_var.type, HirTupleType) and (
+            global_var.tuple_elem_callable_abis is not None
+            or (
+                global_var.callable_storage_abi is not None
+                and global_var.callable_storage_abi.kind == "tuple"
             )
         ):
-            storage_abi = getattr(global_var, "callable_storage_abi", None)
+            storage_abi = global_var.callable_storage_abi
             llvm_type = self._llvm_tuple_type_for_abi(
                 global_var.type,
                 callable_storage_abi=(
                     storage_abi
-                    if getattr(storage_abi, "kind", None) == "tuple"
+                    if storage_abi is not None and storage_abi.kind == "tuple"
                     else None
                 ),
-                elem_callable_abis=getattr(global_var, "tuple_elem_callable_abis", None),
+                elem_callable_abis=global_var.tuple_elem_callable_abis,
             )
         else:
             llvm_type = self._llvm_type(global_var.type)
         if self._is_void_type(llvm_type):
-            raise TypeError(f"Cannot declare global variable {global_var.name} with void type")
+            raise TypeError(
+                f"Cannot declare global variable {global_var.name} with void type"
+            )
         storage = self._global_variable(name, llvm_type)
         if global_var.is_external_declaration:
             self._set_linkage(storage, "external")
@@ -63,8 +69,10 @@ class GlobalCodegenMixin:
         self._global_var_cache = {}
         for global_var in global_vars:
             self._declare_global_var(global_var)
-            self._global_var_cache[global_var.symbol] = self._var_cache[global_var.symbol]
+            self._global_var_cache[global_var.symbol] = self._var_cache[
+                global_var.symbol
+            ]
 
     def _seed_function_globals(self) -> None:
-        for name, value in getattr(self, "_global_var_cache", {}).items():
+        for name, value in self._global_var_cache.items():
             self._var_cache[name] = value

@@ -16,8 +16,10 @@ from cyc.hir.nodes import (
     HirIf,
     HirListLiteral,
     HirMatch,
+    HirMatchCase,
     HirNameRef,
     HirNewExpr,
+    HirNode,
     HirRaise,
     HirRefExpr,
     HirReturn,
@@ -35,22 +37,29 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 
+__all__: list[str] = ["CaptureNameResolutionMixin"]
+
 
 class CaptureNameResolutionMixin:
     """Collect outer variable captures for directly callable local functions."""
 
-    def _collect_captures(self, func: HirFunction):
+    def _collect_captures(self, func: HirFunction) -> None:
         """Scan function body for nested functions and capture outer refs."""
         for stmt in func.body:
             if isinstance(stmt, HirFunction):
                 self._find_outer_refs(stmt, func)
 
-    def _find_outer_refs(self, nested: HirFunction, enclosing: HirFunction):
+    def _find_outer_refs(self, nested: HirFunction, enclosing: HirFunction) -> None:
         """Find references to outer scope variables in a nested function."""
         for stmt in nested.body:
             self._scan_for_outer(stmt, nested, enclosing)
 
-    def _scan_for_outer(self, node, nested_func, enclosing_func):
+    def _scan_for_outer(
+        self,
+        node: HirNode,
+        nested_func: HirFunction,
+        enclosing_func: HirFunction,
+    ) -> None:
         """Scan a node for outer variable references."""
         if isinstance(node, HirReturn):
             if node.value:
@@ -141,9 +150,7 @@ class CaptureNameResolutionMixin:
             self._scan_for_outer(node.source, nested_func, enclosing_func)
         elif isinstance(node, HirVrefExpr):
             self._scan_for_outer(node.target, nested_func, enclosing_func)
-        elif isinstance(node, HirVariantConsExpr):
-            self._scan_for_outer(node.value, nested_func, enclosing_func)
-        elif isinstance(node, HirUnsafeCastExpr):
+        elif isinstance(node, (HirVariantConsExpr, HirUnsafeCastExpr)):
             self._scan_for_outer(node.value, nested_func, enclosing_func)
         elif isinstance(node, HirNewExpr):
             if node.placement is not None:
@@ -162,12 +169,17 @@ class CaptureNameResolutionMixin:
         elif isinstance(node, HirFunction):
             self._find_outer_refs(node, enclosing_func)
 
-    def _scan_match_pattern_for_outer(self, case, nested_func, enclosing_func) -> None:
+    def _scan_match_pattern_for_outer(
+        self,
+        case: HirMatchCase,
+        nested_func: HirFunction,
+        enclosing_func: HirFunction,
+    ) -> None:
         if case.pattern_expr is not None:
             self._scan_for_outer(case.pattern_expr, nested_func, enclosing_func)
-        for element in getattr(case, "pattern_elements", []):
+        for element in case.pattern_elements:
             self._scan_match_pattern_for_outer(element, nested_func, enclosing_func)
-        for field in getattr(case, "pattern_fields", []):
+        for field in case.pattern_fields:
             self._scan_match_pattern_for_outer(field, nested_func, enclosing_func)
 
     def _capture_if_outer_var(self, node: HirNameRef, nested_func: HirFunction) -> None:
@@ -180,18 +192,28 @@ class CaptureNameResolutionMixin:
         is_local = False
         if nested_func.scope and definition.name in nested_func.scope.symbols:
             is_local = nested_func.scope.symbols[definition.name] is definition
-        if definition in getattr(nested_func, "captured_by_ref", []):
+        if definition in nested_func.captured_by_ref:
             is_local = False
         if not is_local and definition not in nested_func.captured_vars:
             nested_func.captured_vars.append(definition)
 
-    def _capture_ref_target_if_outer_var(self, target, nested_func: HirFunction) -> None:
+    def _capture_ref_target_if_outer_var(
+        self,
+        target: HirNode,
+        nested_func: HirFunction,
+    ) -> None:
         if not isinstance(target, HirNameRef):
             return
         before = len(nested_func.captured_vars)
         self._capture_if_outer_var(target, nested_func)
-        if len(nested_func.captured_vars) == before and target.resolved_def not in nested_func.captured_vars:
+        if (
+            len(nested_func.captured_vars) == before
+            and target.resolved_def not in nested_func.captured_vars
+        ):
             return
         definition = target.resolved_def
-        if isinstance(definition, HirVarDecl) and definition not in nested_func.captured_by_ref:
+        if (
+            isinstance(definition, HirVarDecl)
+            and definition not in nested_func.captured_by_ref
+        ):
             nested_func.captured_by_ref.append(definition)

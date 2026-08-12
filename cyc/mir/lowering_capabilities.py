@@ -2,35 +2,38 @@
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Protocol, runtime_checkable
 
 __all__: list[str] = [
+    "MirLoweringCapabilities",
     "MirLoweringCapabilityError",
     "validate_mir_lowering_capabilities",
 ]
 
 
-_REQUIRED_CAPABILITIES: Final[tuple[str, ...]] = (
-    "_active_zero_cost_catch_cleanup_label",
-    "_active_zero_cost_region_handles_scope_cleanup",
-    "_assignment_targets_with_resolved_setitem",
-    "_callable_storage_abi_for_clean_signature",
-    "_call_has_runtime_kwargs_unpack",
-    "_canonical_type",
-    "_complete_call_args",
-    "_cleanup_range_has_effect",
-    "_expr_is_legacy_callable_boundary_source",
-    "_expr_lowers_to_clean_callable",
-    "_function_is_unsupported_exception_abi_boundary",
-    "_function_exception_effect_summary",
-    "_function_supports_zero_cost_fast_path",
-    "_lowered_function_name",
-    "_type_needs_cleanup",
-    "_type_object_constructor_call_needs_owned_arg_cleanup",
-    "_uses_zero_cost_exceptions",
-    "_zero_cost_function_needs_cleanup",
-    "_zero_cost_remaining_cleanup_unwind_label",
-)
+@runtime_checkable
+class MirLoweringCapabilities(Protocol):
+    """声明 MIR 组合根必须提供的安全关键能力。"""
+
+    def _active_zero_cost_catch_cleanup_label(self) -> object: ...
+    def _active_zero_cost_region_handles_scope_cleanup(self) -> object: ...
+    def _assignment_targets_with_resolved_setitem(self) -> object: ...
+    def _callable_storage_abi_for_clean_signature(self) -> object: ...
+    def _call_has_runtime_kwargs_unpack(self) -> object: ...
+    def _canonical_type(self) -> object: ...
+    def _complete_call_args(self) -> object: ...
+    def _cleanup_range_has_effect(self) -> object: ...
+    def _expr_is_legacy_callable_boundary_source(self) -> object: ...
+    def _expr_lowers_to_clean_callable(self) -> object: ...
+    def _function_is_unsupported_exception_abi_boundary(self) -> object: ...
+    def _function_exception_effect_summary(self) -> object: ...
+    def _function_supports_zero_cost_fast_path(self) -> object: ...
+    def _lowered_function_name(self) -> object: ...
+    def _type_needs_cleanup(self) -> object: ...
+    def _type_object_constructor_call_needs_owned_arg_cleanup(self) -> object: ...
+    def _uses_zero_cost_exceptions(self) -> object: ...
+    def _zero_cost_function_needs_cleanup(self) -> object: ...
+    def _zero_cost_remaining_cleanup_unwind_label(self) -> object: ...
 
 
 class MirLoweringCapabilityError(RuntimeError):
@@ -40,13 +43,9 @@ class MirLoweringCapabilityError(RuntimeError):
 def validate_mir_lowering_capabilities(lowerer: object) -> None:
     """在 lowering 启动前验证所有安全关键 capability 均可调用。"""
 
-    missing = tuple(
-        name
-        for name in _REQUIRED_CAPABILITIES
-        if not callable(getattr(lowerer, name, None))
-    )
-    if missing:
-        names = ", ".join(missing)
-        raise MirLoweringCapabilityError(
-            f"MIR lowerer is missing required capabilities: {names}"
+    if not isinstance(lowerer, MirLoweringCapabilities):
+        message = (
+            "MIR lowerer is missing one or more required safety capabilities, "
+            + "including _canonical_type"
         )
+        raise MirLoweringCapabilityError(message)

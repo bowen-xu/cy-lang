@@ -4,57 +4,78 @@ from __future__ import annotations
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 
+__all__: list[str] = [
+    "GLOBAL_BUILTIN_CLASSES",
+    "GLOBAL_BUILTIN_FUNCTIONS",
+    "GLOBAL_BUILTIN_LITERALS",
+    "GLOBAL_BUILTIN_NAMES",
+    "GLOBAL_BUILTIN_TYPES",
+    "builtin_semantic_type",
+]
 
-GLOBAL_BUILTIN_FUNCTIONS = frozenset({
-    "print",
-    "isinstance",
-    "hasattr",
-    "len",
-    "alloc",
-    "dealloc",
-})
 
-GLOBAL_BUILTIN_CLASSES = frozenset({
-    "range",
-    "Protocol",
-    *BUILTIN_EXCEPTIONS,
-})
+GLOBAL_BUILTIN_FUNCTIONS = frozenset(
+    {
+        "print",
+        "isinstance",
+        "hasattr",
+        "len",
+        "alloc",
+        "dealloc",
+    }
+)
 
-GLOBAL_BUILTIN_TYPES = frozenset({
-    "type",
-    "int8",
-    "int16",
-    "int32",
-    "int64",
-    "uint8",
-    "uint16",
-    "uint32",
-    "uint64",
-    "float32",
-    "float64",
-    "bool",
-    "str",
-    "list",
-    "dict",
-    "set",
-    "tuple",
-    "variant",
-    "NoneType",
-})
+GLOBAL_BUILTIN_CLASSES = frozenset(
+    {
+        "range",
+        "Protocol",
+        *BUILTIN_EXCEPTIONS,
+    }
+)
 
-GLOBAL_BUILTIN_LITERALS = frozenset({
-    "None",
-})
+GLOBAL_BUILTIN_TYPES = frozenset(
+    {
+        "type",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "float32",
+        "float64",
+        "bool",
+        "str",
+        "list",
+        "dict",
+        "set",
+        "tuple",
+        "variant",
+        "NoneType",
+    }
+)
 
-GLOBAL_BUILTIN_NAMES = frozenset({
-    *GLOBAL_BUILTIN_FUNCTIONS,
-    *GLOBAL_BUILTIN_CLASSES,
-    *GLOBAL_BUILTIN_TYPES,
-    *GLOBAL_BUILTIN_LITERALS,
-})
+GLOBAL_BUILTIN_LITERALS = frozenset(
+    {
+        "None",
+    }
+)
+
+GLOBAL_BUILTIN_NAMES = frozenset(
+    {
+        *GLOBAL_BUILTIN_FUNCTIONS,
+        *GLOBAL_BUILTIN_CLASSES,
+        *GLOBAL_BUILTIN_TYPES,
+        *GLOBAL_BUILTIN_LITERALS,
+    }
+)
 
 
 def builtin_semantic_type(name: str) -> str | None:
+    """返回全局内建名称在语义高亮中的类别。"""
+
     if name in GLOBAL_BUILTIN_FUNCTIONS:
         return "function"
     if name in GLOBAL_BUILTIN_CLASSES:

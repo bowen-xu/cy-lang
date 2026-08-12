@@ -7,9 +7,9 @@ then pass their local paths to this tool.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Sequence
 
 Range = tuple[int, int]
 NamedRange = tuple[int, int, str]
@@ -40,7 +40,9 @@ class GraphemeBreakTestCase:
     comment: str = ""
 
 
-def parse_property_ranges(text: str, wanted_properties: Iterable[str]) -> dict[str, list[Range]]:
+def parse_property_ranges(
+    text: str, wanted_properties: Iterable[str]
+) -> dict[str, list[Range]]:
     wanted = set(wanted_properties)
     ranges: dict[str, list[Range]] = {prop: [] for prop in wanted}
     for raw_line in text.splitlines():
@@ -103,7 +105,9 @@ def parse_grapheme_break_tests(text: str) -> list[GraphemeBreakTestCase]:
                 expecting_codepoint = True
                 continue
             if not expecting_codepoint:
-                raise ValueError(f"unexpected codepoint token on line {line_number}: {token}")
+                raise ValueError(
+                    f"unexpected codepoint token on line {line_number}: {token}"
+                )
             codepoints.append(int(token, 16))
             expecting_codepoint = False
         if boundaries < 2:
@@ -135,7 +139,9 @@ def validate_grapheme_break_tests(
     return failures
 
 
-def grapheme_cluster_count(codepoints: Sequence[int], tables: dict[str, list[Range]]) -> int:
+def grapheme_cluster_count(
+    codepoints: Sequence[int], tables: dict[str, list[Range]]
+) -> int:
     """Count extended grapheme clusters using the generated UAX #29 tables."""
 
     count = 0
@@ -156,14 +162,24 @@ def grapheme_cluster_count(codepoints: Sequence[int], tables: dict[str, list[Ran
         if starts_cluster:
             count += 1
         ri_run = _next_ri_run(current, starts_cluster, ri_run)
-        cluster_ep = bool(current["extended_pictographic"]) if starts_cluster else cluster_ep or bool(current["extended_pictographic"])
+        cluster_ep = (
+            bool(current["extended_pictographic"])
+            if starts_cluster
+            else cluster_ep or bool(current["extended_pictographic"])
+        )
         prev_zwj_ep = current["gcb"] == "ZWJ" and cluster_ep
         incb_state = _next_incb_state(current, starts_cluster, incb_state)
         previous = current
     return count
 
 
-def _has_grapheme_break(previous: dict[str, object], current: dict[str, object], ri_run: int, ep_before_zwj: bool, incb_state: int) -> bool:
+def _has_grapheme_break(
+    previous: dict[str, object],
+    current: dict[str, object],
+    ri_run: int,
+    ep_before_zwj: bool,
+    incb_state: int,
+) -> bool:
     prev_gcb = previous["gcb"]
     curr_gcb = current["gcb"]
 
@@ -187,12 +203,12 @@ def _has_grapheme_break(previous: dict[str, object], current: dict[str, object],
         return False
     if incb_state == 2 and current["incb"] == "Consonant":
         return False
-    if curr_gcb == "Regional_Indicator" and ri_run % 2 == 1:
-        return False
-    return True
+    return not (curr_gcb == "Regional_Indicator" and ri_run % 2 == 1)
 
 
-def _grapheme_property(codepoint: int, tables: dict[str, list[Range]]) -> dict[str, object]:
+def _grapheme_property(
+    codepoint: int, tables: dict[str, list[Range]]
+) -> dict[str, object]:
     gcb = "Other"
     if _in_ranges(codepoint, tables.get("GRAPHEME_CR_RANGES", ())):
         gcb = "CR"
@@ -225,11 +241,15 @@ def _grapheme_property(codepoint: int, tables: dict[str, list[Range]]) -> dict[s
         "codepoint": codepoint,
         "gcb": gcb,
         "incb": incb,
-        "extended_pictographic": _in_ranges(codepoint, tables.get("EXTENDED_PICTOGRAPHIC_RANGES", ())),
+        "extended_pictographic": _in_ranges(
+            codepoint, tables.get("EXTENDED_PICTOGRAPHIC_RANGES", ())
+        ),
     }
 
 
-def _hangul_grapheme_property(codepoint: int, tables: dict[str, list[Range]]) -> str | None:
+def _hangul_grapheme_property(
+    codepoint: int, tables: dict[str, list[Range]]
+) -> str | None:
     if _in_ranges(codepoint, tables.get("GRAPHEME_HANGUL_L_RANGES", ())):
         return "L"
     if _in_ranges(codepoint, tables.get("GRAPHEME_HANGUL_V_RANGES", ())):
@@ -241,13 +261,17 @@ def _hangul_grapheme_property(codepoint: int, tables: dict[str, list[Range]]) ->
     return None
 
 
-def _next_ri_run(current: dict[str, object], starts_cluster: bool, previous_ri_run: int) -> int:
+def _next_ri_run(
+    current: dict[str, object], starts_cluster: bool, previous_ri_run: int
+) -> int:
     if current["gcb"] == "Regional_Indicator":
         return 1 if starts_cluster else previous_ri_run + 1
     return 0
 
 
-def _next_incb_state(current: dict[str, object], starts_cluster: bool, previous_state: int) -> int:
+def _next_incb_state(
+    current: dict[str, object], starts_cluster: bool, previous_state: int
+) -> int:
     incb = current["incb"]
     if starts_cluster:
         return 1 if incb == "Consonant" else 0
@@ -312,7 +336,9 @@ def collect_grapheme_tables(
         "GRAPHEME_CONTROL_RANGES": merge_ranges(gcb.get("Control", ())),
         "GRAPHEME_EXTEND_RANGES": merge_ranges(extend_ranges),
         "GRAPHEME_PREPEND_RANGES": merge_ranges(prepend_ranges),
-        "GRAPHEME_REGIONAL_INDICATOR_RANGES": merge_ranges(gcb.get("Regional_Indicator", ())),
+        "GRAPHEME_REGIONAL_INDICATOR_RANGES": merge_ranges(
+            gcb.get("Regional_Indicator", ())
+        ),
         "GRAPHEME_HANGUL_L_RANGES": merge_ranges(gcb.get("L", ())),
         "GRAPHEME_HANGUL_V_RANGES": merge_ranges(gcb.get("V", ())),
         "GRAPHEME_HANGUL_T_RANGES": merge_ranges(gcb.get("T", ())),
@@ -335,14 +361,7 @@ def _range_label(prefix: str, low: int, high: int) -> str:
 
 
 def format_python_module(tables: dict[str, list[Range]]) -> str:
-    parts = [
-        '"""Generated Unicode property ranges used by first-stage grapheme segmentation."""',
-        "",
-        "from __future__ import annotations",
-        "",
-        "",
-    ]
-    for const_name, prefix in (
+    constant_specs = (
         ("GRAPHEME_CR_RANGES", "grapheme_cr"),
         ("GRAPHEME_LF_RANGES", "grapheme_lf"),
         ("GRAPHEME_CONTROL_RANGES", "grapheme_control"),
@@ -357,8 +376,24 @@ def format_python_module(tables: dict[str, list[Range]]) -> str:
         ("GRAPHEME_INCB_EXTEND_RANGES", "grapheme_incb_extend"),
         ("GRAPHEME_INCB_LINKER_RANGES", "grapheme_incb_linker"),
         ("EXTENDED_PICTOGRAPHIC_RANGES", "extended_pictographic"),
-    ):
-        parts.append(_format_constant(const_name, named_ranges(tables.get(const_name, []), prefix)))
+    )
+    parts = [
+        '"""Generated Unicode property ranges used by first-stage grapheme segmentation."""',
+        "",
+        "from __future__ import annotations",
+        "",
+        "__all__: list[str] = [",
+        *(f'    "{name}",' for name, _ in constant_specs),
+        "]",
+        "",
+        "",
+    ]
+    for const_name, prefix in constant_specs:
+        parts.append(
+            _format_constant(
+                const_name, named_ranges(tables.get(const_name, []), prefix)
+            )
+        )
         parts.append("")
         parts.append("")
     return "\n".join(parts).rstrip() + "\n"
@@ -379,20 +414,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--derived-core-properties", type=Path)
     parser.add_argument("--grapheme-break-test", type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--check", action="store_true", help="fail if output differs instead of rewriting it")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="fail if output differs instead of rewriting it",
+    )
     args = parser.parse_args(argv)
 
     tables = collect_grapheme_tables(
         args.grapheme_break_property.read_text(),
         args.emoji_data.read_text(),
-        args.derived_core_properties.read_text() if args.derived_core_properties else "",
+        args.derived_core_properties.read_text()
+        if args.derived_core_properties
+        else "",
     )
     if args.grapheme_break_test is not None:
         cases = parse_grapheme_break_tests(args.grapheme_break_test.read_text())
         failures = validate_grapheme_break_tests(tables, cases)
         if failures:
             sample = "\n".join(failures[:20])
-            extra = "" if len(failures) <= 20 else f"\n... {len(failures) - 20} more failures"
+            extra = (
+                ""
+                if len(failures) <= 20
+                else f"\n... {len(failures) - 20} more failures"
+            )
             raise SystemExit(f"GraphemeBreakTest validation failed:\n{sample}{extra}")
 
     module_text = format_python_module(tables)

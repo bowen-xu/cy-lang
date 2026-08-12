@@ -14,13 +14,13 @@ class ExceptionAbiContextMixin:
     """封装异常 ABI 策略查询，避免调用方直接读取 MIR metadata。"""
 
     def _mir_function_uses_zero_cost_exception_abi(self, func: MirFunction) -> bool:
-        mode = getattr(func, "exception_lowering_mode", ExceptionLoweringMode.ZERO_COST)
+        mode = func.exception_lowering_mode
         if mode is None:
             mode = ExceptionLoweringMode.ZERO_COST
         return mode == ExceptionLoweringMode.ZERO_COST
 
     def _current_function_uses_zero_cost_exception_abi(self) -> bool:
-        current_func = getattr(self, "_current_func", None)
+        current_func = self._current_func
         return (
             current_func is not None
             and self._mir_function_uses_zero_cost_exception_abi(current_func)
@@ -41,7 +41,7 @@ class ExceptionAbiContextMixin:
         return not self._is_legacy_callable_storage_target_name(lowered_name)
 
     def _is_legacy_callable_storage_target_name(self, lowered_name: str) -> bool:
-        return lowered_name in getattr(self, "_legacy_callable_storage_target_names", set())
+        return lowered_name in self._legacy_callable_storage_target_names
 
     def _is_legacy_callable_storage_target(self, func: HirFunction) -> bool:
         lowered_name = self._lowered_function_name(func)
@@ -73,7 +73,9 @@ class CleanVrefInvokeMixin(ExceptionAbiContextMixin):
         active_unwind_label = self._active_zero_cost_call_unwind_label()
         cleanup_unwind_label = None
         if active_unwind_label is None and self._zero_cost_function_needs_cleanup():
-            cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(force=True)
+            cleanup_unwind_label = self._zero_cost_function_cleanup_unwind_label(
+                force=True
+            )
         unwind_label = active_unwind_label or cleanup_unwind_label
         if unwind_label is None:
             return False

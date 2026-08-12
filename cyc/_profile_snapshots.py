@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any, Protocol
@@ -51,7 +51,10 @@ def build_snapshot(
     data["meta"] = _json_safe(meta)
     return data
 
-def _base_snapshot(*, kind: str, stage: str, module: dict[str, Any] | None = None) -> dict[str, Any]:
+
+def _base_snapshot(
+    *, kind: str, stage: str, module: dict[str, Any] | None = None
+) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": kind,
@@ -64,11 +67,12 @@ def _base_snapshot(*, kind: str, stage: str, module: dict[str, Any] | None = Non
         "artifacts": [],
     }
 
+
 def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
     module = {
         "name": getattr(hir_module, "name", None),
-        "path": getattr(hir_module, "_source_path", None),
-        "is_entry": getattr(hir_module, "_include_entry_declarations", None),
+        "path": getattr(hir_module, "source_path", None),
+        "is_entry": getattr(hir_module, "include_entry_declarations", None),
     }
     data = _base_snapshot(kind="hir", stage=name, module=module)
     declarations = list(getattr(hir_module, "declarations", []) or [])
@@ -86,7 +90,9 @@ def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
         if node.get("name"):
             by_name.setdefault(node["name"], []).append(node["id"])
         if node.get("parent_id"):
-            edges.append({"from": node["parent_id"], "to": node["id"], "kind": "contains"})
+            edges.append(
+                {"from": node["parent_id"], "to": node["id"], "kind": "contains"}
+            )
 
     if getattr(hir_module, "scope", None) is not None:
         scope_node, scope_edges = _hir_scope_summary(hir_module, hir_module.scope)
@@ -97,8 +103,12 @@ def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
         "declaration_count": len(declarations),
         "body_count": len(body),
         "import_count": len(imports),
-        "scope_symbol_count": len(getattr(getattr(hir_module, "scope", None), "symbols", {}) or {}),
-        "scope_overload_count": len(getattr(getattr(hir_module, "scope", None), "overloads", {}) or {}),
+        "scope_symbol_count": len(
+            getattr(getattr(hir_module, "scope", None), "symbols", {}) or {}
+        ),
+        "scope_overload_count": len(
+            getattr(getattr(hir_module, "scope", None), "overloads", {}) or {}
+        ),
     }
     data["nodes"] = nodes
     data["edges"] = edges
@@ -107,12 +117,19 @@ def _snapshot_hir(name: str, hir_module: Any, *, level: str) -> dict[str, Any]:
         data["full"] = _json_safe(hir_module, max_depth=5)
     return data
 
+
 def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
     module_name = getattr(hir_module, "name", "module")
     provenance = decl.provenance
     origin = provenance.origin_module_name or module_name
-    module_order = provenance.module_order if provenance.module_order is not None else index
-    name = getattr(decl, "source_name", None) or getattr(decl, "name", None) or f"decl_{index}"
+    module_order = (
+        provenance.module_order if provenance.module_order is not None else index
+    )
+    name = (
+        getattr(decl, "source_name", None)
+        or getattr(decl, "name", None)
+        or f"decl_{index}"
+    )
     kind = _hir_decl_kind(decl)
     node = {
         "id": f"hir:{module_name}:decl:{origin}:{name}:{module_order}",
@@ -121,7 +138,10 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
         "internal_name": getattr(decl, "name", None),
         "origin_module": origin,
         "module_order": module_order,
-        "type": _type_text(getattr(decl, "resolved_type", None) or getattr(decl, "type_annotation", None)),
+        "type": _type_text(
+            getattr(decl, "resolved_type", None)
+            or getattr(decl, "type_annotation", None)
+        ),
         "decorators": _simple_names(getattr(decl, "decorators", []) or []),
         "generic_params": _json_safe(getattr(decl, "generic_params", []) or []),
     }
@@ -129,7 +149,10 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
         node["params"] = [
             {
                 "name": getattr(param, "name", None),
-                "type": _type_text(getattr(param, "resolved_type", None) or getattr(param, "type_annotation", None)),
+                "type": _type_text(
+                    getattr(param, "resolved_type", None)
+                    or getattr(param, "type_annotation", None)
+                ),
             }
             for param in getattr(decl, "params", []) or []
         ]
@@ -152,7 +175,10 @@ def _hir_decl_node(hir_module: Any, decl: Any, index: int) -> dict[str, Any]:
         node["resolved_imports"] = _simple_names(import_metadata.resolved_imports)
     return node
 
-def _hir_scope_summary(hir_module: Any, scope: Any) -> tuple[dict[str, Any], list[dict[str, str]]]:
+
+def _hir_scope_summary(
+    hir_module: Any, scope: Any
+) -> tuple[dict[str, Any], list[dict[str, str]]]:
     module_name = getattr(hir_module, "name", "module")
     scope_id = f"hir:{module_name}:scope:module"
     symbols = getattr(scope, "symbols", {}) or {}
@@ -161,22 +187,36 @@ def _hir_scope_summary(hir_module: Any, scope: Any) -> tuple[dict[str, Any], lis
         "id": scope_id,
         "kind": "scope",
         "name": "module",
-        "symbols": sorted(str(name) for name in symbols.keys()),
+        "symbols": sorted(str(name) for name in symbols),
         "overloads": {
             str(name): _overload_count(candidates)
-            for name, candidates in sorted(overloads.items(), key=lambda item: str(item[0]))
+            for name, candidates in sorted(
+                overloads.items(), key=lambda item: str(item[0])
+            )
         },
         "overload_kinds": {
             str(name): getattr(candidates, "kind", None)
-            for name, candidates in sorted(overloads.items(), key=lambda item: str(item[0]))
+            for name, candidates in sorted(
+                overloads.items(), key=lambda item: str(item[0])
+            )
         },
     }
     edges = []
     for name, target in symbols.items():
-        target_name = getattr(target, "source_name", None) or getattr(target, "name", None)
+        target_name = getattr(target, "source_name", None) or getattr(
+            target, "name", None
+        )
         if target_name:
-            edges.append({"from": scope_id, "to": str(target_name), "kind": "binds", "label": str(name)})
+            edges.append(
+                {
+                    "from": scope_id,
+                    "to": str(target_name),
+                    "kind": "binds",
+                    "label": str(name),
+                }
+            )
     return node, edges
+
 
 def _overload_count(value: Any) -> int:
     funcs = getattr(value, "funcs", None)
@@ -186,6 +226,7 @@ def _overload_count(value: Any) -> int:
         return len(value or [])
     except TypeError:
         return 1
+
 
 def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
     module = {"name": getattr(mir_module, "name", None)}
@@ -201,12 +242,11 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
         func_id = f"mir:{mir_module.name}:func:{func.name}"
         blocks = getattr(func, "blocks", {}) or {}
         exception_mode = getattr(func, "exception_lowering_mode", None)
-        uses_legacy_exception_state = (
-            getattr(exception_mode, "name", None) == "LEGACY_STATE"
-            and any(
-                getattr(param, "name", None) == "%__cy_legacy_exc_state"
-                for param in getattr(func, "params", []) or []
-            )
+        uses_legacy_exception_state = getattr(
+            exception_mode, "name", None
+        ) == "LEGACY_STATE" and any(
+            getattr(param, "name", None) == "%__cy_legacy_exc_state"
+            for param in getattr(func, "params", []) or []
         )
         nodes.append(
             {
@@ -228,7 +268,9 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
             block_id = f"{func_id}:block:{block_label}"
             instructions = list(getattr(block, "instructions", []) or [])
             terminator = getattr(block, "terminator", None)
-            instruction_count += len(instructions) + (1 if terminator is not None else 0)
+            instruction_count += len(instructions) + (
+                1 if terminator is not None else 0
+            )
             nodes.append(
                 {
                     "id": block_id,
@@ -242,11 +284,19 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
             )
             edges.append({"from": func_id, "to": block_id, "kind": "contains"})
             for pred in getattr(block, "predecessors", []) or []:
-                edges.append({"from": f"{func_id}:block:{pred}", "to": block_id, "kind": "cfg"})
+                edges.append(
+                    {"from": f"{func_id}:block:{pred}", "to": block_id, "kind": "cfg"}
+                )
             if level == "full":
                 for idx, instr in enumerate(instructions):
                     instr_id = f"{block_id}:instr:{idx}"
-                    nodes.append({"id": instr_id, "kind": "instruction", **_mir_instr_summary(instr)})
+                    nodes.append(
+                        {
+                            "id": instr_id,
+                            "kind": "instruction",
+                            **_mir_instr_summary(instr),
+                        }
+                    )
                     edges.append({"from": block_id, "to": instr_id, "kind": "contains"})
     data["summary"] = {
         "function_count": len(functions),
@@ -260,26 +310,40 @@ def _snapshot_mir(name: str, mir_module: Any, *, level: str) -> dict[str, Any]:
     data["indexes"] = {
         "by_kind": {
             "function": [node["id"] for node in nodes if node["kind"] == "function"],
-            "basic_block": [node["id"] for node in nodes if node["kind"] == "basic_block"],
+            "basic_block": [
+                node["id"] for node in nodes if node["kind"] == "basic_block"
+            ],
         }
     }
     return data
+
 
 def _mir_instr_summary(instr: Any) -> dict[str, Any] | None:
     if instr is None:
         return None
     return {
-        "opcode": getattr(getattr(instr, "opcode", None), "name", _type_text(getattr(instr, "opcode", None))),
+        "opcode": getattr(
+            getattr(instr, "opcode", None),
+            "name",
+            _type_text(getattr(instr, "opcode", None)),
+        ),
         "dest": _mir_var_name(getattr(instr, "dest", None)),
         "lhs": _mir_operand_summary(getattr(instr, "lhs", None)),
         "rhs": _mir_operand_summary(getattr(instr, "rhs", None)),
     }
 
-def _snapshot_llvm_ir(name: str, ir: str, *, profiler: _SnapshotArtifactWriter) -> dict[str, Any]:
+
+def _snapshot_llvm_ir(
+    name: str, ir: str, *, profiler: _SnapshotArtifactWriter
+) -> dict[str, Any]:
     artifact = profiler.artifact(name, ir, suffix=".ll", meta={"kind": "llvm-ir"})
     data = _base_snapshot(kind="llvm-ir", stage=name)
-    functions = re.findall(r'^\s*define\b[^\n@]*@"?([^"(\s]+)"?\(', ir, flags=re.MULTILINE)
-    declares = re.findall(r'^\s*declare\b[^\n@]*@"?([^"(\s]+)"?\(', ir, flags=re.MULTILINE)
+    functions = re.findall(
+        r'^\s*define\b[^\n@]*@"?([^"(\s]+)"?\(', ir, flags=re.MULTILINE
+    )
+    declares = re.findall(
+        r'^\s*declare\b[^\n@]*@"?([^"(\s]+)"?\(', ir, flags=re.MULTILINE
+    )
     data["summary"] = {
         "line_count": ir.count("\n") + 1,
         "byte_count": len(ir.encode("utf-8")),
@@ -290,10 +354,14 @@ def _snapshot_llvm_ir(name: str, ir: str, *, profiler: _SnapshotArtifactWriter) 
         "landingpad_count": len(re.findall(r"\blandingpad\b", ir)),
         "personality_count": len(re.findall(r"\bpersonality\b", ir)),
     }
-    data["nodes"] = [{"id": f"llvm:function:{name}", "kind": "function", "name": name} for name in functions]
+    data["nodes"] = [
+        {"id": f"llvm:function:{name}", "kind": "function", "name": name}
+        for name in functions
+    ]
     data["indexes"] = {"functions": functions, "declarations": declares}
     data["artifacts"] = [artifact]
     return data
+
 
 def _hir_decl_kind(obj: Any) -> str:
     name = type(obj).__name__
@@ -311,6 +379,7 @@ def _hir_decl_kind(obj: Any) -> str:
         return "import"
     return name.removeprefix("Hir").lower()
 
+
 def _simple_names(values: list[Any]) -> list[str]:
     result = []
     for value in values:
@@ -319,6 +388,7 @@ def _simple_names(values: list[Any]) -> list[str]:
             name = _type_text(value)
         result.append(name)
     return result
+
 
 def _type_text(value: Any) -> str | None:
     if value is None:
@@ -329,16 +399,18 @@ def _type_text(value: Any) -> str | None:
         return str(value.name).lower()
     try:
         text = str(value)
-    except Exception:
+    except (TypeError, ValueError, AttributeError):
         text = type(value).__name__
     if re.search(r"<.* object at 0x[0-9a-fA-F]+>", text):
         return type(value).__name__
     return text
 
+
 def _mir_var_name(value: Any) -> str | None:
     if value is None:
         return None
     return getattr(value, "name", None) or _type_text(value)
+
 
 def _mir_operand_summary(value: Any) -> dict[str, Any] | None:
     if value is None:
@@ -348,6 +420,7 @@ def _mir_operand_summary(value: Any) -> dict[str, Any] | None:
         "value": _json_safe(getattr(value, "value", None), max_depth=2),
         "type": _type_text(getattr(value, "type", None)),
     }
+
 
 def _json_safe(value: Any, *, max_depth: int = 4, _seen: set[int] | None = None) -> Any:
     if _seen is None:
@@ -368,7 +441,10 @@ def _json_safe(value: Any, *, max_depth: int = 4, _seen: set[int] | None = None)
             for key, item in value.items()
         }
     if isinstance(value, (list, tuple, set, frozenset)):
-        return [_json_safe(item, max_depth=max_depth - 1, _seen=_seen) for item in list(value)]
+        return [
+            _json_safe(item, max_depth=max_depth - 1, _seen=_seen)
+            for item in list(value)
+        ]
     if isinstance(value, Enum):
         return str(value.name).lower()
     object_id = id(value)
@@ -384,25 +460,35 @@ def _json_safe(value: Any, *, max_depth: int = 4, _seen: set[int] | None = None)
                 item = getattr(value, field.name, None)
                 if callable(item):
                     continue
-                result[field.name] = _json_safe(item, max_depth=max_depth - 1, _seen=_seen)
+                result[field.name] = _json_safe(
+                    item, max_depth=max_depth - 1, _seen=_seen
+                )
             return result
         text = _type_text(value)
         return {"type": type(value).__name__, "text": text}
     finally:
         _seen.discard(object_id)
 
+
 def _write_json(path: Path, data: dict[str, Any]) -> None:
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
 
 def _file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+
 def _relpath(path: Path, root: Path) -> str:
     return os.path.relpath(path, root)
+
 
 def _safe_name(value: str) -> str:
     clean = re.sub(r"[^A-Za-z0-9_.-]+", "-", value).strip("-")
     return clean or "snapshot"
 
+
 def _now_iso() -> str:
-    return datetime.now().isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")

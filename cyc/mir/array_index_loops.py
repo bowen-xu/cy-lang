@@ -5,21 +5,31 @@ from __future__ import annotations
 from cyc.hir.nodes import HirArrayType, HirFor, HirPrimitiveType, HirType, PrimitiveKind
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
+__all__: list[str] = ["ArrayIndexLoopLoweringMixin"]
+
 
 class ArrayIndexLoopLoweringMixin:
     """Lower array iteration to fixed-size index loops."""
 
-    def _lower_for_array(self, stmt: HirFor, array_type: HirArrayType):
+    def _lower_for_array(self, stmt: HirFor, array_type: HirArrayType) -> None:
         """Lower `for x in array[T, N]` to a fixed-size index loop."""
         array_var = self._lower_lvalue_addr(stmt.iterable)
         self._lower_array_index_loop(
             stmt,
             array_type,
             array_var,
-            self._loop_value_target_specs(stmt.targets, array_type.inner, "for over array expects one target or tuple-arity targets"),
+            self._loop_value_target_specs(
+                stmt.targets,
+                array_type.inner,
+                "for over array expects one target or tuple-arity targets",
+            ),
         )
 
-    def _lower_for_enumerate_array(self, stmt: HirFor, array_type: HirArrayType):
+    def _lower_for_enumerate_array(
+        self,
+        stmt: HirFor,
+        array_type: HirArrayType,
+    ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(array) expects two targets")
         array_var = self._lower_lvalue_addr(stmt.iterable.args[0])
@@ -40,7 +50,7 @@ class ArrayIndexLoopLoweringMixin:
         array_type: HirArrayType,
         array_var: MirVar,
         target_specs: list[tuple[str, HirType, str]],
-    ):
+    ) -> None:
         """Lower array iteration to a fixed-size index loop."""
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -53,13 +63,17 @@ class ArrayIndexLoopLoweringMixin:
             target_allocs[target_name] = alloc
         idx_alloc = mf.new_var("array_idx_addr")
         idx_alloc.type = int64_type
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))
+        self._current_block.instructions.append(
+            MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc)
+        )
         zero = self._zero_value(mf, int64_type)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=zero),
-            rhs=MirOperand(kind='var', value=idx_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=zero),
+                rhs=MirOperand(kind="var", value=idx_alloc),
+            )
+        )
 
         cond_block = mf.new_block("for_array_cond")
         body_block = mf.new_block("for_array_body")
@@ -69,39 +83,47 @@ class ArrayIndexLoopLoweringMixin:
 
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=cond_block.label),
+            lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
         self._current_block = cond_block
         idx_val = mf.new_var("array_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=idx_val,
-            lhs=MirOperand(kind='var', value=idx_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=idx_val,
+                lhs=MirOperand(kind="var", value=idx_alloc),
+            )
+        )
         cond_val = mf.new_var("array_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.CMP_LT,
-            dest=cond_val,
-            lhs=MirOperand(kind='var', value=idx_val),
-            rhs=MirOperand(kind='const', value=self._array_size(array_type), type=int64_type),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CMP_LT,
+                dest=cond_val,
+                lhs=MirOperand(kind="var", value=idx_val),
+                rhs=MirOperand(
+                    kind="const", value=self._array_size(array_type), type=int64_type
+                ),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
-            lhs=MirOperand(kind='var', value=cond_val),
-            rhs=MirOperand(kind='const', value=(body_block.label, merge_block.label)),
+            lhs=MirOperand(kind="var", value=cond_val),
+            rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
 
         self._current_block = body_block
         for target_name, _, source in target_specs:
             if source == "index":
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind='var', value=idx_val),
-                    rhs=MirOperand(kind='var', value=target_allocs[target_name]),
-                ))
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=idx_val),
+                        rhs=MirOperand(kind="var", value=target_allocs[target_name]),
+                    )
+                )
         elem_addr = mf.new_var("array_iter_elem")
         elem_addr.type = array_type.inner
         self._apply_array_element_callable_storage_metadata(
@@ -109,12 +131,14 @@ class ArrayIndexLoopLoweringMixin:
             array_type.inner,
             array_var,
         )
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.GEP,
-            dest=elem_addr,
-            lhs=MirOperand(kind='var', value=array_var),
-            rhs=MirOperand(kind='var', value=idx_val),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=elem_addr,
+                lhs=MirOperand(kind="var", value=array_var),
+                rhs=MirOperand(kind="var", value=idx_val),
+            )
+        )
         elem_val = mf.new_var("array_iter_value")
         elem_val.type = array_type.inner
         self._apply_array_element_callable_storage_metadata(
@@ -122,12 +146,16 @@ class ArrayIndexLoopLoweringMixin:
             array_type.inner,
             array_var,
         )
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=elem_val,
-            lhs=MirOperand(kind='var', value=elem_addr),
-        ))
-        self._store_loop_value_targets(target_specs, target_allocs, elem_val, array_type.inner)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=elem_val,
+                lhs=MirOperand(kind="var", value=elem_addr),
+            )
+        )
+        self._store_loop_value_targets(
+            target_specs, target_allocs, elem_val, array_type.inner
+        )
 
         self._enter_scope()
         for s in stmt.body:
@@ -136,41 +164,49 @@ class ArrayIndexLoopLoweringMixin:
         if self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR,
-                lhs=MirOperand(kind='const', value=step_block.label),
+                lhs=MirOperand(kind="const", value=step_block.label),
             )
 
         self._current_block = step_block
         step_idx = mf.new_var("array_idx")
         step_idx.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.LOAD,
-            dest=step_idx,
-            lhs=MirOperand(kind='var', value=idx_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=step_idx,
+                lhs=MirOperand(kind="var", value=idx_alloc),
+            )
+        )
         one = mf.new_var("one")
         one.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=one,
-            lhs=MirOperand(kind='const', value=1, type=int64_type),
-            rhs=MirOperand(kind='const', value=0, type=int64_type),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=one,
+                lhs=MirOperand(kind="const", value=1, type=int64_type),
+                rhs=MirOperand(kind="const", value=0, type=int64_type),
+            )
+        )
         next_idx = mf.new_var("array_next_idx")
         next_idx.type = int64_type
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.ADD,
-            dest=next_idx,
-            lhs=MirOperand(kind='var', value=step_idx),
-            rhs=MirOperand(kind='var', value=one),
-        ))
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.STORE,
-            lhs=MirOperand(kind='var', value=next_idx),
-            rhs=MirOperand(kind='var', value=idx_alloc),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=next_idx,
+                lhs=MirOperand(kind="var", value=step_idx),
+                rhs=MirOperand(kind="var", value=one),
+            )
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=next_idx),
+                rhs=MirOperand(kind="var", value=idx_alloc),
+            )
+        )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
-            lhs=MirOperand(kind='const', value=cond_block.label),
+            lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
         self._current_block = merge_block

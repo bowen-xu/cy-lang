@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirCrefLoadExpr,
+    HirExpression,
     HirFor,
     HirFunction,
     HirPrimitiveType,
@@ -18,7 +19,7 @@ from cyc.mir.eh import (
     build_iterator_next_eh_layout,
 )
 from cyc.mir.exception_context import CleanVrefInvokeMixin
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["IteratorLoopLoweringMixin"]
 
@@ -26,7 +27,9 @@ __all__: list[str] = ["IteratorLoopLoweringMixin"]
 class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     """Lower 使用 `__iter__`/`__next__` 且以 StopIteration 结束的循环。"""
 
-    def _lower_for_iterator_protocol(self, stmt: HirFor, iterable_type: HirType) -> None:
+    def _lower_for_iterator_protocol(
+        self, stmt: HirFor, iterable_type: HirType
+    ) -> None:
         iter_method, next_method = self._resolved_iterator_methods(stmt)
         iter_obj = self._lower_iterator_object(stmt.iterable, iter_method)
         value_type = self._iterator_next_value_type(next_method)
@@ -34,10 +37,16 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             stmt,
             iter_obj,
             next_method,
-            self._loop_value_target_specs(stmt.targets, value_type, "for over iterator protocol expects one target or tuple-arity targets"),
+            self._loop_value_target_specs(
+                stmt.targets,
+                value_type,
+                "for over iterator protocol expects one target or tuple-arity targets",
+            ),
         )
 
-    def _lower_for_enumerate_iterator_protocol(self, stmt: HirFor, source_type: HirType) -> None:
+    def _lower_for_enumerate_iterator_protocol(
+        self, stmt: HirFor, source_type: HirType
+    ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(iterator protocol) expects two targets")
         iter_method, next_method = self._resolved_iterator_methods(stmt)
@@ -67,16 +76,24 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             raise TypeError("iterator protocol loop is missing resolved methods")
         return iter_method, next_method
 
-    def _lower_iterator_object(self, iterable_expr, iter_method) -> MirVar:
+    def _lower_iterator_object(
+        self,
+        iterable_expr: HirExpression,
+        iter_method: HirFunction,
+    ) -> MirVar:
         self._reject_unsupported_iterator_protocol_helper(iter_method, "__iter__")
         obj_var = self._lower_iterator_receiver(iterable_expr)
         result = self._current_func.new_var("iter_obj")
         result.type = iter_method.return_type
-        self._emit_iterator_method_call(obj_var, iter_method, [], result, check_after=True)
+        self._emit_iterator_method_call(
+            obj_var, iter_method, [], result, check_after=True
+        )
         return result
 
-    def _lower_iterator_receiver(self, iterable_expr) -> MirVar:
-        if isinstance(iterable_expr, HirCrefLoadExpr) and self._is_class_value_type(iterable_expr.resolved_type):
+    def _lower_iterator_receiver(self, iterable_expr: HirExpression) -> MirVar:
+        if isinstance(iterable_expr, HirCrefLoadExpr) and self._is_class_value_type(
+            iterable_expr.resolved_type
+        ):
             ref_var, _ = self._lower_expr(iterable_expr.source)
             return ref_var
         obj_var, _ = self._lower_expr(iterable_expr)
@@ -90,7 +107,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         self,
         stmt: HirFor,
         iter_obj: MirVar,
-        next_method,
+        next_method: HirFunction,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
         self._reject_unsupported_iterator_protocol_helper(next_method, "__next__")
@@ -107,13 +124,17 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         if any(source == "index" for _, _, source in target_specs):
             idx_alloc = mf.new_var("iter_idx_addr")
             idx_alloc.type = int64_type
-            self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))
+            self._current_block.instructions.append(
+                MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc)
+            )
             zero = self._zero_value(mf, int64_type)
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=zero),
-                rhs=MirOperand(kind="var", value=idx_alloc),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=zero),
+                    rhs=MirOperand(kind="var", value=idx_alloc),
+                )
+            )
 
         loop_block = mf.new_block("for_iter_next")
         body_block = mf.new_block("for_iter_body")
@@ -129,11 +150,14 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         value_var = self._current_func.new_var("iter_next")
         value_var.type = self._iterator_next_value_type(next_method)
         if self._iterator_next_uses_zero_cost(iter_obj, next_method):
-            self._emit_zero_cost_iterator_next(iter_obj, next_method, value_var, body_block, merge_block)
+            self._emit_zero_cost_iterator_next(
+                iter_obj, next_method, value_var, body_block, merge_block
+            )
         else:
-            name = getattr(next_method, "source_name", None) or getattr(next_method, "name", None) or "__next__"
+            name = next_method.source_name or next_method.name or "__next__"
             raise TypeError(
-                f"{name}: unsupported legacy iterator protocol __next__; use zero-cost iterator EH layout"
+                f"{name}: unsupported legacy iterator protocol __next__; "
+                "use zero-cost iterator EH layout"
             )
 
         self._current_block = body_block
@@ -141,11 +165,15 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             idx_val = self._load_int64(idx_alloc, "iter_idx")
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(MirInstr(
-                        opcode=Opcode.STORE,
-                        lhs=MirOperand(kind="var", value=idx_val),
-                        rhs=MirOperand(kind="var", value=target_allocs[target_name]),
-                    ))
+                    self._current_block.instructions.append(
+                        MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind="var", value=idx_val),
+                            rhs=MirOperand(
+                                kind="var", value=target_allocs[target_name]
+                            ),
+                        )
+                    )
         self._store_loop_value_targets(
             target_specs,
             target_allocs,
@@ -167,25 +195,31 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             idx_val = self._load_int64(idx_alloc, "iter_idx")
             one = self._current_func.new_var("one")
             one.type = int64_type
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.ADD,
-                dest=one,
-                lhs=MirOperand(kind="const", value=1, type=int64_type),
-                rhs=MirOperand(kind="const", value=0, type=int64_type),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.ADD,
+                    dest=one,
+                    lhs=MirOperand(kind="const", value=1, type=int64_type),
+                    rhs=MirOperand(kind="const", value=0, type=int64_type),
+                )
+            )
             next_idx = self._current_func.new_var("iter_next_idx")
             next_idx.type = int64_type
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.ADD,
-                dest=next_idx,
-                lhs=MirOperand(kind="var", value=idx_val),
-                rhs=MirOperand(kind="var", value=one),
-            ))
-            self._current_block.instructions.append(MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=next_idx),
-                rhs=MirOperand(kind="var", value=idx_alloc),
-            ))
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.ADD,
+                    dest=next_idx,
+                    lhs=MirOperand(kind="var", value=idx_val),
+                    rhs=MirOperand(kind="var", value=one),
+                )
+            )
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=next_idx),
+                    rhs=MirOperand(kind="var", value=idx_alloc),
+                )
+            )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=loop_block.label),
@@ -196,15 +230,24 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 
-    def _reject_unsupported_iterator_protocol_helper(self, method, role: str) -> None:
-        if method is None:
-            return
+    def _reject_unsupported_iterator_protocol_helper(
+        self,
+        method: HirFunction,
+        role: str,
+    ) -> None:
         if not self._function_is_unsupported_exception_abi_boundary(method):
             return
-        name = getattr(method, "source_name", None) or getattr(method, "name", None) or role
-        raise TypeError(f"{name}: unsupported zero-cost iterator protocol {role} boundary")
+        name = method.source_name or method.name or role
+        raise TypeError(
+            f"{name}: unsupported zero-cost iterator protocol {role} boundary"
+        )
 
-    def _iterator_next_uses_zero_cost(self, iter_obj: MirVar, next_method) -> bool:
+    def _iterator_next_uses_zero_cost(
+        self,
+        iter_obj: MirVar,
+        next_method: HirFunction,
+    ) -> bool:
+        del iter_obj, next_method
         if not self._uses_zero_cost_exceptions():
             return False
         return self._current_function_uses_zero_cost_exception_abi()
@@ -212,10 +255,10 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     def _emit_zero_cost_iterator_next(
         self,
         iter_obj: MirVar,
-        next_method,
+        next_method: HirFunction,
         value_var: MirVar,
-        body_block,
-        merge_block,
+        body_block: MirBasicBlock,
+        merge_block: MirBasicBlock,
     ) -> None:
         mf = self._current_func
         layout = build_iterator_next_eh_layout(
@@ -225,7 +268,9 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         unmatched_unwind = self._active_zero_cost_unwind_label()
         if unmatched_unwind is not None:
-            unmatched_unwind = self._zero_cost_scope_cleanup_rethrow_unwind_label(unmatched_unwind)
+            unmatched_unwind = self._zero_cost_scope_cleanup_rethrow_unwind_label(
+                unmatched_unwind
+            )
         elif self._zero_cost_function_needs_cleanup():
             unmatched_unwind = self._zero_cost_function_cleanup_unwind_label(force=True)
         with self._zero_cost_eh_region(layout.region):
@@ -257,7 +302,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     def _emit_zero_cost_iterator_next_call(
         self,
         iter_obj: MirVar,
-        next_method,
+        next_method: HirFunction,
         value_var: MirVar,
         *,
         unwind_label: str,
@@ -283,7 +328,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     def _emit_zero_cost_vref_iterator_next_call(
         self,
         iter_obj: MirVar,
-        next_method,
+        next_method: HirFunction,
         value_var: MirVar,
         *,
         unwind_label: str,
@@ -291,24 +336,31 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         target_type = self._canonical_type(iter_obj.type).inner
         raw_obj = self._current_func.new_var("vref_obj")
         raw_obj.type = HirUrefType()
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.VREF_CALL,
-            dest=raw_obj,
-            lhs=MirOperand(kind="var", value=iter_obj),
-            rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.VREF_CALL,
+                dest=raw_obj,
+                lhs=MirOperand(kind="var", value=iter_obj),
+                rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
+            )
+        )
         fn_var = self._current_func.new_var("vref_fn")
-        self._current_block.instructions.append(MirInstr(
-            opcode=Opcode.VREF_CALL,
-            dest=fn_var,
-            lhs=MirOperand(kind="var", value=iter_obj),
-            rhs=MirOperand(kind="const", value={
-                "extract_method_ptr": True,
-                "method": next_method,
-                "target_type": target_type,
-                "vref_abi": "clean",
-            }),
-        ))
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.VREF_CALL,
+                dest=fn_var,
+                lhs=MirOperand(kind="var", value=iter_obj),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "extract_method_ptr": True,
+                        "method": next_method,
+                        "target_type": target_type,
+                        "vref_abi": "clean",
+                    },
+                ),
+            )
+        )
         self._emit_zero_cost_invoke_call(
             callee=MirOperand(kind="var", value=fn_var),
             args=[raw_obj],
@@ -320,7 +372,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     def _emit_iterator_method_call(
         self,
         obj_var: MirVar,
-        method,
+        method: HirFunction,
         args: list[MirVar],
         result: MirVar,
         *,
@@ -330,19 +382,24 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             if self._iterator_vref_call_uses_clean_abi(method):
                 if self._emit_clean_vref_method_invoke(obj_var, method, args, result):
                     return
-                self._current_block.instructions.append(MirInstr(
-                    opcode=Opcode.VREF_CALL,
-                    dest=result,
-                    lhs=MirOperand(kind="var", value=obj_var),
-                    rhs=MirOperand(kind="const", value={
-                        "method": method,
-                        "args": args,
-                        "target_type": self._canonical_type(obj_var.type).inner,
-                        "vref_abi": "clean",
-                    }),
-                ))
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.VREF_CALL,
+                        dest=result,
+                        lhs=MirOperand(kind="var", value=obj_var),
+                        rhs=MirOperand(
+                            kind="const",
+                            value={
+                                "method": method,
+                                "args": args,
+                                "target_type": self._canonical_type(obj_var.type).inner,
+                                "vref_abi": "clean",
+                            },
+                        ),
+                    )
+                )
                 return
-            name = getattr(method, "source_name", None) or getattr(method, "name", None) or "vref iterator method"
+            name = method.source_name or method.name or "vref iterator method"
             raise TypeError(
                 f"{name}: unsupported legacy vref iterator protocol call; use clean vref ABI"
             )
@@ -357,9 +414,10 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                 set(),
             ).may_unwind
         ):
-            name = getattr(method, "source_name", None) or getattr(method, "name", None) or mangled
+            name = method.source_name or method.name or mangled
             raise TypeError(
-                f"{name}: unsupported clean iterator protocol helper in legacy exception ABI function"
+                f"{name}: unsupported clean iterator protocol helper in legacy "
+                "exception ABI function"
             )
         self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
@@ -369,17 +427,19 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),
         )
 
-    def _iterator_vref_call_uses_clean_abi(self, method) -> bool:
+    def _iterator_vref_call_uses_clean_abi(self, method: HirFunction) -> bool:
         if not self._current_function_can_use_clean_dynamic_dispatch():
             return False
-        if not self._uses_zero_cost_exceptions():
-            return False
-        return method is not None
+        return self._uses_zero_cost_exceptions()
 
-    def _iterator_next_value_type(self, next_method):
-        return self._canonical_type(next_method.return_type) if next_method.return_type else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+    def _iterator_next_value_type(self, next_method: HirFunction) -> HirType:
+        return (
+            self._canonical_type(next_method.return_type)
+            if next_method.return_type
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
 
-    def _is_vref_type(self, typ) -> bool:
+    def _is_vref_type(self, typ: HirType | None) -> bool:
         from cyc.hir.nodes import HirVrefType
 
         return isinstance(self._canonical_type(typ), HirVrefType)

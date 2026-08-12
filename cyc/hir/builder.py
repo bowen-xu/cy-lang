@@ -10,6 +10,11 @@ rules from ``Cy.g4`` into HIR declarations/expressions. Semantic meaning is
 completed later by ``NameResolver`` and ``TypeInferrer``.
 """
 
+from typing import Protocol, cast
+
+from antlr4 import ParserRuleContext
+from antlr4.tree.Tree import TerminalNode
+
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.grammar.antlr.CyVisitor import CyVisitor as CyVisitorBase
 from cyc.hir.builder_expressions import ExpressionBuilderMixin
@@ -17,21 +22,67 @@ from cyc.hir.builder_statements import StatementBuilderMixin
 from cyc.hir.builder_types import TypeBuilderMixin
 from cyc.hir.decorators import decorators_mark_interface, decorators_strip_implicit_self
 from cyc.hir.nodes import (
-    HirModule, HirImport, HirFunction, HirClass, HirParam,
-    HirType, HirUnresolvedType,
-    HirStatement,
-    HirVarDecl,
-    HirTypeAlias,
-    HirPrimitiveType,
-    HirTupleType,
-    HirGenericParam,
-    HirDecorator,
     HirAssociatedTypeDecl,
+    HirClass,
+    HirDecorator,
+    HirFunction,
+    HirGenericParam,
+    HirImport,
+    HirModule,
+    HirNode,
+    HirParam,
+    HirPrimitiveType,
+    HirStatement,
+    HirTupleType,
+    HirType,
+    HirTypeAlias,
+    HirUnresolvedType,
+    HirVarDecl,
     PrimitiveKind,
 )
 
+__all__: list[str] = ["HirBuilder"]
 
-class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin, CyVisitorBase):
+
+class _NameContext(Protocol):
+    """声明可提供 NAME token 的 ANTLR context。"""
+
+    def NAME(self) -> TerminalNode | list[TerminalNode] | None:
+        """返回当前规则的名称 token。"""
+
+        ...
+
+
+class _ExpressionContext(Protocol):
+    """声明可提供 expression 子规则的 ANTLR context。"""
+
+    def expr(self) -> ParserRuleContext | list[ParserRuleContext] | None:
+        """返回当前规则的 expression 子节点。"""
+
+        ...
+
+
+class _BlockContext(Protocol):
+    """声明可提供 block 子规则的 ANTLR context。"""
+
+    def block(self) -> ParserRuleContext | list[ParserRuleContext] | None:
+        """返回当前规则的 block 子节点。"""
+
+        ...
+
+
+class _DecoratorContext(Protocol):
+    """声明可提供 decorator 子规则的 ANTLR context。"""
+
+    def decorator(self) -> list[CyParser.DecoratorContext]:
+        """返回当前规则的 decorator 子节点。"""
+
+        ...
+
+
+class HirBuilder(
+    ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin, CyVisitorBase
+):
     """Visit parse tree and build HIR.
 
     Most expression/type/statement details live in the mixins. This class owns
@@ -39,57 +90,71 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     and synthetic ``main`` creation for top-level executable statements.
     """
 
-    def __init__(self, module_name: str = "main"):
+    def __init__(self, module_name: str = "main") -> None:
         self.module_name = module_name
         self._lambda_counter = 0
-        safe_module = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in module_name)
+        self._lambdas: list[HirFunction] = []
+        safe_module = "".join(
+            ch if ch.isalnum() or ch == "_" else "_" for ch in module_name
+        )
         self._lambda_prefix = f"__lambda_{safe_module}"
+
+    @property
+    def lambda_functions(self) -> tuple[HirFunction, ...]:
+        """返回构建期间生成的 lambda 辅助函数。"""
+
+        return tuple(self._lambdas)
 
     # ============================================================
     # Helpers — ANTLR4 Python3 v4.13+ uses list-returning getters
     # ============================================================
-    
-    def _name(self, ctx, index: int = 0):
+
+    def _name(self, ctx: ParserRuleContext, index: int = 0) -> TerminalNode | None:
         """Get NAME at index from context. Returns None if out of range."""
-        if hasattr(ctx, 'NAME'):
-            names = ctx.NAME()
-            if isinstance(names, list):
-                return names[index] if index < len(names) else None
-            # Single TerminalNode
-            return names if index == 0 else None
-        return None
-    
-    def _name_text(self, ctx, index: int = 0) -> str:
+        try:
+            names = cast(_NameContext, ctx).NAME()
+        except AttributeError:
+            return None
+        if isinstance(names, list):
+            return names[index] if index < len(names) else None
+        return names if index == 0 else None
+
+    def _name_text(self, ctx: ParserRuleContext, index: int = 0) -> str:
         token = self._name(ctx, index)
         return token.getText() if token else "?"
-    
-    def _names(self, ctx) -> list:
+
+    def _names(self, ctx: ParserRuleContext) -> list[TerminalNode]:
         """Get all NAME tokens."""
-        if hasattr(ctx, 'NAME'):
-            result = ctx.NAME()
-            return result if isinstance(result, list) else []
-        return []
-    
-    def _expr_list(self, ctx) -> list:
+        try:
+            result = cast(_NameContext, ctx).NAME()
+        except AttributeError:
+            return []
+        return result if isinstance(result, list) else []
+
+    def _expr_list(self, ctx: ParserRuleContext) -> list[ParserRuleContext]:
         """Get list of expr() contexts."""
-        if hasattr(ctx, 'expr'):
-            result = ctx.expr()
-            return result if isinstance(result, list) else []
-        return []
-    
-    def _expr(self, ctx, index: int = 0):
+        try:
+            result = cast(_ExpressionContext, ctx).expr()
+        except AttributeError:
+            return []
+        return result if isinstance(result, list) else []
+
+    def _expr(self, ctx: ParserRuleContext, index: int = 0) -> ParserRuleContext | None:
         """Get expr at index."""
         exprs = self._expr_list(ctx)
         return exprs[index] if index < len(exprs) else None
-    
-    def _block_list(self, ctx) -> list:
+
+    def _block_list(self, ctx: ParserRuleContext) -> list[ParserRuleContext]:
         """Get list of block() contexts."""
-        if hasattr(ctx, 'block'):
-            result = ctx.block()
-            return result if isinstance(result, list) else []
-        return []
-    
-    def _block(self, ctx, index: int = 0):
+        try:
+            result = cast(_BlockContext, ctx).block()
+        except AttributeError:
+            return []
+        return result if isinstance(result, list) else []
+
+    def _block(
+        self, ctx: ParserRuleContext, index: int = 0
+    ) -> ParserRuleContext | None:
         blocks = self._block_list(ctx)
         return blocks[index] if index < len(blocks) else None
 
@@ -98,6 +163,8 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     # ============================================================
 
     def visitModule(self, ctx: CyParser.ModuleContext) -> HirModule:
+        """把模块 CST 转换为顶层 HIR 声明与合成入口函数。"""
+
         # Top-level executable statements are normalized into a synthetic main.
         # That keeps later phases focused on functions, not raw module bodies.
         module = HirModule(name=self.module_name)
@@ -111,20 +178,29 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
                         raise ValueError("Module declarations cannot appear after main")
                     module.imports.append(node)
                     module.body.append(node)
-                elif isinstance(node, HirStatement) and not isinstance(node, (HirVarDecl, HirTypeAlias)):
+                elif isinstance(node, HirStatement) and not isinstance(
+                    node, (HirVarDecl, HirTypeAlias)
+                ):
                     if seen_main:
-                        raise ValueError("Top-level executable statements cannot appear with main")
+                        raise ValueError(
+                            "Top-level executable statements cannot appear with main"
+                        )
                     top_level_body.append(node)
                 else:
                     is_main = isinstance(node, HirFunction) and node.name == "main"
                     if top_level_body:
-                        raise ValueError("Module declarations cannot appear after top-level executable statements")
+                        raise ValueError(
+                            "Module declarations cannot appear after top-level "
+                            "executable statements"
+                        )
                     if is_main:
                         if seen_main:
                             raise ValueError("Module can define main only once")
                         seen_main = True
                     elif seen_main:
                         raise ValueError("Module declarations cannot appear after main")
+                    if not isinstance(node, HirNode):
+                        raise TypeError(f"top-level visitor returned {node!r}")
                     module.declarations.append(node)
                     module.body.append(node)
         if top_level_body:
@@ -133,7 +209,7 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
                 return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
                 body=top_level_body,
             )
-            main._synthetic_top_level_main = True
+            main.is_synthetic_top_level_main = True
             module.declarations.append(main)
             module.body.append(main)
         return module
@@ -142,10 +218,19 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     # Top-level statements
     # ============================================================
 
-    def visitTop_level_stmt(self, ctx: CyParser.Top_level_stmtContext):
+    def visitTop_level_stmt(
+        self,
+        ctx: CyParser.Top_level_stmtContext,
+    ) -> HirNode | None:
+        """分派一条顶层声明或可执行语句。"""
+
         return self.visitChildren(ctx)
 
-    def visitDecorated_top_level_stmt(self, ctx: CyParser.Decorated_top_level_stmtContext):
+    def visitDecorated_top_level_stmt(
+        self, ctx: CyParser.Decorated_top_level_stmtContext
+    ) -> HirNode | None:
+        """构造带 decorator 的顶层 import 或函数声明。"""
+
         decorator_calls = self._decorator_calls(ctx)
         decorators = [d.name for d in decorator_calls]
         target = ctx.decorated_top_level_target()
@@ -156,9 +241,16 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         return None
 
     def visitImport_stmt(self, ctx: CyParser.Import_stmtContext) -> HirImport:
+        """构造不带 decorator 的 import 声明。"""
+
         return self._visit_import_like(ctx, [], [])
 
-    def visitTop_level_var_decl(self, ctx):
+    def visitTop_level_var_decl(
+        self,
+        ctx: CyParser.Top_level_var_declContext,
+    ) -> HirVarDecl:
+        """构造模块顶层变量声明。"""
+
         name = ctx.NAME().getText()
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
         init = self.visit(ctx.expr()) if ctx.expr() else None
@@ -166,34 +258,57 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             init = self._build_typed_direct_init(type_ann, ctx.arglist())
         return self._build_var_decl(name, type_ann, init)
 
-    def visitTop_level_type_alias_decl(self, ctx):
-        name = ctx.NAME().getText()
-        return HirTypeAlias(name=name, target_type=self._visit_type(ctx.type_alias_type_expr()))
+    def visitTop_level_type_alias_decl(
+        self,
+        ctx: CyParser.Top_level_type_alias_declContext,
+    ) -> HirTypeAlias:
+        """构造模块顶层类型别名声明。"""
 
-    def _decorator_names(self, ctx) -> list[str]:
+        name = ctx.NAME().getText()
+        return HirTypeAlias(
+            name=name, target_type=self._visit_type(ctx.type_alias_type_expr())
+        )
+
+    def _decorator_names(self, ctx: ParserRuleContext) -> list[str]:
         return [d.name for d in self._decorator_calls(ctx)]
 
-    def _decorator_calls(self, ctx) -> list[HirDecorator]:
-        decorators = []
-        if hasattr(ctx, "decorator"):
-            for d in ctx.decorator():
-                arglist_ctx = d.arglist()
-                arglist = self._visit_arglist(arglist_ctx) if arglist_ctx is not None else None
-                called = d.LPAREN() is not None
-                if arglist is not None:
-                    self._reject_kw_unpack(arglist, "decorator")
-                    args, kwargs = arglist
-                else:
-                    args, kwargs = [], {}
-                decorators.append(HirDecorator(d.decorator_name().getText(), args, kwargs, called=called))
+    def _decorator_calls(self, ctx: ParserRuleContext) -> list[HirDecorator]:
+        decorators: list[HirDecorator] = []
+        try:
+            decorator_contexts = cast(_DecoratorContext, ctx).decorator()
+        except AttributeError:
+            decorator_contexts = []
+        for d in decorator_contexts:
+            arglist_ctx = d.arglist()
+            arglist = (
+                self._visit_arglist(arglist_ctx) if arglist_ctx is not None else None
+            )
+            called = d.LPAREN() is not None
+            if arglist is not None:
+                self._reject_kw_unpack(arglist, "decorator")
+                args, kwargs = arglist
+            else:
+                args, kwargs = [], {}
+            decorators.append(
+                HirDecorator(d.decorator_name().getText(), args, kwargs, called=called)
+            )
         return decorators
 
-    def _visit_import_like(self, ctx, decorators: list[str], decorator_calls: list[HirDecorator]) -> HirImport:
+    def _visit_import_like(
+        self,
+        ctx: CyParser.Import_stmtContext | CyParser.Decorated_top_level_targetContext,
+        decorators: list[str],
+        decorator_calls: list[HirDecorator],
+    ) -> HirImport:
         module_path = ctx.dotted_name().getText()
         # import math (no from)
         if ctx.FROM() is None:
-            names_raw = ctx.NAME() if hasattr(ctx, 'NAME') else None
-            alias = names_raw[1].getText() if isinstance(names_raw, list) and len(names_raw) > 1 else None
+            names_raw = cast(_NameContext, ctx).NAME()
+            alias = (
+                names_raw[1].getText()
+                if isinstance(names_raw, list) and len(names_raw) > 1
+                else None
+            )
             return HirImport(
                 module=module_path,
                 names=[(module_path, alias)],
@@ -203,7 +318,7 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             )
         # from math import x, y or from math import *
         items_ctx = ctx.import_items()
-        if items_ctx and hasattr(items_ctx, 'getText') and items_ctx.getText() == '*':
+        if items_ctx and items_ctx.getText() == "*":
             return HirImport(
                 module=module_path,
                 is_wildcard=True,
@@ -217,12 +332,12 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             while index < len(children):
                 child = children[index]
                 text = child.getText()
-                if text == ',':
+                if text == ",":
                     index += 1
                     continue
                 name = text
                 alias = None
-                if index + 2 < len(children) and children[index + 1].getText() == 'as':
+                if index + 2 < len(children) and children[index + 1].getText() == "as":
                     alias = children[index + 2].getText()
                     index += 3
                 else:
@@ -240,29 +355,47 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     # ============================================================
 
     def visitFunc_def(self, ctx: CyParser.Func_defContext) -> HirFunction:
-        decorator_calls = self._decorator_calls(ctx)
-        return self._visit_function_like(ctx, [d.name for d in decorator_calls], decorator_calls)
+        """构造函数声明及其 decorator、泛型和参数。"""
 
-    def _visit_params(self, ctx) -> list[HirParam]:
+        decorator_calls = self._decorator_calls(ctx)
+        return self._visit_function_like(
+            ctx, [d.name for d in decorator_calls], decorator_calls
+        )
+
+    def _visit_params(self, ctx: CyParser.ParamsContext | None) -> list[HirParam]:
         params = []
         if ctx:
             for child in ctx.getChildren():
                 ctype = type(child).__name__
-                if ctype == 'ParamContext':
+                if ctype == "ParamContext":
                     params.append(self._visit_param(child))
-                elif ctype == 'Pos_restContext':
+                elif ctype == "Pos_restContext":
                     rest_name = child.NAME().getText()
-                    type_ann = self._visit_type(child.type_expr()) if child.type_expr() else None
-                    params.append(HirParam(name=rest_name, type_annotation=type_ann, is_args=True))
-                elif ctype == 'Kw_restContext':
+                    type_ann = (
+                        self._visit_type(child.type_expr())
+                        if child.type_expr()
+                        else None
+                    )
+                    params.append(
+                        HirParam(name=rest_name, type_annotation=type_ann, is_args=True)
+                    )
+                elif ctype == "Kw_restContext":
                     rest_name = child.NAME().getText()
-                    type_ann = self._visit_type(child.type_expr()) if child.type_expr() else None
-                    params.append(HirParam(name=rest_name, type_annotation=type_ann, is_kwargs=True))
+                    type_ann = (
+                        self._visit_type(child.type_expr())
+                        if child.type_expr()
+                        else None
+                    )
+                    params.append(
+                        HirParam(
+                            name=rest_name, type_annotation=type_ann, is_kwargs=True
+                        )
+                    )
         return params
 
     def _visit_function_like(
         self,
-        ctx,
+        ctx: CyParser.Func_defContext | CyParser.Decorated_top_level_targetContext,
         decorators: list[str],
         decorator_calls: list[HirDecorator] | None = None,
     ) -> HirFunction:
@@ -272,22 +405,26 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         gp = ctx.generic_params()
         if gp:
             generics = self._visit_generic_params(gp)
-        
+
         params = self._visit_params(ctx.params())
-        
-        if decorators_strip_implicit_self(decorator_calls or []) and params and params[0].name == 'self':
+
+        if (
+            decorators_strip_implicit_self(decorator_calls or [])
+            and params
+            and params[0].name == "self"
+        ):
             params = params[1:]
-        
+
         ret_type = None
         rt = ctx.return_type()
         if rt:
             ret_type = self._visit_return_type(rt)
-        
+
         block_ctx = ctx.block()
         is_ellipsis_body = block_ctx is None
         is_interface_abi = decorators_mark_interface(decorator_calls or [])
         body = self._visit_block(block_ctx) if block_ctx is not None else []
-        
+
         return HirFunction(
             name=name,
             generic_params=generics,
@@ -301,13 +438,15 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             is_interface_abi=is_interface_abi,
         )
 
-    def _visit_generic_params(self, ctx) -> list[HirGenericParam]:
+    def _visit_generic_params(
+        self, ctx: CyParser.Generic_paramsContext
+    ) -> list[HirGenericParam]:
         result = []
         for gc in ctx.generic_param():
             name = gc.NAME().getText()
             constraint = None
             default = None
-            types = gc.type_expr() if hasattr(gc, 'type_expr') else []
+            types = gc.type_expr()
             if isinstance(types, list):
                 marker = gc.getChild(1).getText() if gc.getChildCount() > 1 else None
                 if marker == ":" and len(types) >= 1:
@@ -316,11 +455,13 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
                     default = self._visit_type(types[1])
                 elif marker == "=" and len(types) >= 1:
                     default = self._visit_type(types[0])
-            result.append(HirGenericParam(name=name, constraint=constraint, default=default))
+            result.append(
+                HirGenericParam(name=name, constraint=constraint, default=default)
+            )
         return result
 
     def _visit_param(self, ctx: CyParser.ParamContext) -> HirParam:
-        name = ctx.NAME().getText() if ctx.NAME() else 'self'
+        name = ctx.NAME().getText() if ctx.NAME() else "self"
         type_ann = None
         default = None
         if ctx.type_expr():
@@ -329,8 +470,8 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             default = self.visit(ctx.expr())
         return HirParam(name=name, type_annotation=type_ann, default=default)
 
-    def _visit_return_type(self, ctx) -> HirType:
-        types = ctx.type_expr() if hasattr(ctx, 'type_expr') else []
+    def _visit_return_type(self, ctx: CyParser.Return_typeContext) -> HirType:
+        types = ctx.type_expr()
         if isinstance(types, list):
             if not types:
                 return HirUnresolvedType(name="NoneType")
@@ -343,8 +484,10 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
     # Classes
     # ============================================================
 
-    def _visit_associated_type_member(self, ctx) -> HirAssociatedTypeDecl | None:
-        decl_ctx = ctx.associated_type_decl() if hasattr(ctx, "associated_type_decl") else ctx
+    def _visit_associated_type_member(
+        self, ctx: CyParser.Class_memberContext
+    ) -> HirAssociatedTypeDecl | None:
+        decl_ctx = ctx.associated_type_decl()
         if decl_ctx is None:
             return None
         type_expr = decl_ctx.type_expr()
@@ -354,6 +497,8 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
         )
 
     def visitClass_def(self, ctx: CyParser.Class_defContext) -> HirClass:
+        """构造类声明、继承类型与成员列表。"""
+
         name = self._name_text(ctx, 0)
         decorator_calls = self._decorator_calls(ctx)
         decorators = [d.name for d in decorator_calls]
@@ -376,7 +521,9 @@ class HirBuilder(ExpressionBuilderMixin, StatementBuilderMixin, TypeBuilderMixin
             decorator_calls=decorator_calls,
         )
 
-    def _visit_class_block(self, ctx) -> list:
+    def _visit_class_block(
+        self, ctx: CyParser.Class_blockContext | None
+    ) -> list[HirNode]:
         if not ctx:
             return []
         members = []
