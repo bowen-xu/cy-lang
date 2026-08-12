@@ -13,10 +13,11 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-07-28
-- 当前阶段：Review 基线已建立，准备进入 R0
+- 最近更新：2026-07-30
+- 当前阶段：准备执行 R0 的第一条纵向切片
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
-- 工作原则：先确认行为契约，再判断实现问题；先做窄而完整的修改，再扩展 review 范围。
+- 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
+  先做窄而完整的纵向追踪，再扩展 review 范围。
 
 ## 2. 维护约定
 
@@ -29,6 +30,9 @@
 5. 修改后记录提交、行为保持依据和验证结果。
 6. 新增或修改例子时更新“例子程序索引”，说明它展示或回归保护的语言行为。
 7. 工作项结束后填写结论和后续动作，再将路线中的状态同步更新。
+8. Review 中发现缺失或过宽的 type hint、`Any` 传播、动态字段和未建模数据结构时，必须记录
+   精确位置、类型信息丢失的起点、下游影响和建议的数据边界；不能只在对话中指出。能够由
+   Pyright 准确推导的普通局部变量不机械登记，除非其推导已被上游 `Any` 污染。
 
 记录只保留对后续工作有复用价值的信息。一次性的命令输出、完整日志和大段 IR 不直接粘贴进来；
 应记录结论，并指向稳定的测试、文件或产物。
@@ -51,6 +55,13 @@
 ## 3. Review 总路线
 
 Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶段修复，避免在下游 emitter 中添加补丁。
+
+具体执行顺序：
+
+1. 先画清外部入口、编译主线、阶段输入输出、错误边界和运行/构建分叉，不从大型局部实现开始。
+2. 以一个最小可运行程序为纵向切片，从 CLI 一直追踪到 LLVM IR 与 LLJIT，确认真实控制流和数据流。
+3. 再逐阶段进入语法、HIR 语义、MIR、LLVM codegen、运行时等局部，优先检查核心语义与 ABI 边界。
+4. 最后检查缓存、Profiler、Web、工具脚本和文档等外围设施，避免外围问题遮蔽编译器主线。
 
 | 阶段 | 范围 | Review 重点 | 状态 |
 |---|---|---|---|
@@ -78,14 +89,19 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 
 | 字段 | 内容 |
 |---|---|
-| 编号 | CR-000 |
-| 状态 | 已完成 |
-| 目标 | 建立编译器 review 与例子工作的持久记录机制 |
-| 范围 | 根 `AGENTS.md` 与本文件 |
-| 入口文件 | `AGENTS.md`、`.codex/review/compiler-review.md` |
-| 已读资料 | 根 `AGENTS.md`、完整项目代码阅读结果 |
-| 预期验证 | Markdown 结构检查、链接目标检查、Git diff 与精确提交检查 |
-| 完成条件 | 后续任务能从根 `AGENTS.md` 定位本文件，并按统一格式继续维护 |
+| 编号 | CR-001 |
+| 状态 | 进行中 |
+| 目标 | 建立编译器主干的真实阶段图，Review 各阶段契约及编排边界 |
+| 范围 | CLI 请求至 LLVM IR，再到 `run` / `build` 分叉；暂不深入单个语言特性的局部实现 |
+| 入口文件 | `cyc/main.py`、`cyc/compiler.py`、`cyc/hir/modules.py`、`cyc/mir/lower.py`、`cyc/codegen/llvm_gen.py`、`cyc/support.py` |
+| 已读资料 | `.codex/design/architecture.md`、`.codex/design/compiler-pipeline.md`、`.codex/design/code-reading-order.md`、入口源码及直接测试索引 |
+| 预期验证 | 用 `examples/hello.cy` 对照 `ir` 与 `run` 路径；运行入口、模块加载和编译编排的窄测试 |
+| 完成条件 | 记录阶段输入输出、所有权、不变量、缓存键、错误转换和运行/构建分叉；所有发现均有源码或测试证据 |
+
+当前产物：
+
+- [`compile-file-flow.md`](compile-file-flow.md)：`compile_file()` 主流程、错误出口、数据形态、不变量和
+  后续 Review 分段。
 
 ## 5. Review 笔记
 
@@ -122,11 +138,122 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 5. native provider 的 pointee、calling convention 和返回 ABI metadata。
 6. JIT/build support symbol 与 bitcode/archive 的组合。
 
+### 2026-07-30：R0 编排边界——重复常量求值与单态化语义修复
+
+`load_semantic_hir()` 已在名称绑定和首轮类型推导后运行 `ConstEvaluator`。返回
+`compile_file()` 后，到 `_run_post_inference_hir_passes()` 再次调用 `ConstEvaluator` 之前，
+唯一操作是附加 TypeFlow report universe；表达式、声明、名称绑定和类型信息都没有变化。
+
+第二次调用当前没有必要性证据：
+
+- `Monomorphizer` 在它之后才运行，而且实现中不读取 `_const_value`，因此第二次求值不是
+  单态化的前置条件。
+- `ConstEvaluator` 对未变化 HIR 重新遍历同一批声明；模块级和局部 const 的初始化表达式
+  与首轮完全相同。
+- Git 历史显示 `_run_post_inference_hir_passes()` 中的求值先存在，后来
+  `load_semantic_hir()` 新增首轮求值时没有删除旧调用，符合演化遗留特征。
+- 跳过第二次调用后，`hello.cy`、overload、default、泛型约束示例，以及同时包含局部 const
+  与泛型实例化的最小探针均生成逐字相同的 LLVM IR。
+
+真正必要的语义修复发生在单态化之后。单态化依赖首轮已经解析的调用目标和参数类型来生成
+具体函数实例；其中变参实例会改写函数体，并显式清除表达式的 `resolved_type` 和名称引用的
+`resolved_def`。因此必须在单态化后重新运行 `NameResolver` 和 `TypeInferrer`，使新 HIR
+恢复 MIR lowering 所需的名称与类型信息。
+
+当前单态化不会生成全新的 const 语义：普通泛型实例深拷贝已经求值的模板，变参改写也没有
+合法途径把运行时参数变成 const 初始化值。若未来单态化开始生成或实质改写 const 初始化表达式，
+则应在“单态化 → 名称绑定 → 类型推导”之后追加常量求值，而不是保留当前位于单态化之前的重复调用。
+
+### 2026-07-30：`load_semantic_hir()` 类型边界清单
+
+`load_semantic_hir()` 的若干类型问题此前只被宽泛归入 CR-003 和 CR-005，没有形成可逐项核对的
+函数级清单。现登记为 CR-007，并保留与原问题的关联：
+
+| 位置 | 当前类型状态 | 影响 | 关联 |
+|---|---|---|---|
+| `load_semantic_hir(compiled: dict | None)` | `dict` 缺少 key/value 类型，而且实际混存 loading HIR、ready HIR、LLVM IR 等产物 | `compiled[cache_key]` 静态上不是可证明的 `HirModule`；缓存类型与生命周期状态均不可检查 | CR-003、CR-007 |
+| `load_semantic_hir(profiler=None)` | 参数和局部 `profiler` 均退化为 `Any` | `stage()`、`event()`、`snapshot()` 的参数和返回协议不受检查，错误可沿整个函数传播 | CR-005、CR-007 |
+| `_build_hir(..., profiler=None)` | 缺少返回类型，`profiler` 也无类型 | 调用处解包出的 `hir_module` 与 `builder` 失去静态契约，后续字段写入和 helper 调用无法获得完整检查 | CR-007 |
+| `_resolve_imports(compiled: dict, profiler=None)` | 递归加载边界继续接收宽泛 cache 和 `Any` profiler | import 递归把同一类型缺口传播到整个模块图，而不只影响入口模块 | CR-003、CR-005、CR-007 |
+| `BUILTINS_HIR: dict[str, list]` | value 只标到裸 `list`，builtin declaration 元素类型缺失 | `inject_builtins()` 中深拷贝和合并声明列表时无法验证元素契约 | CR-007 |
+| `hir_module._source_path`、`_include_entry_declarations`、`_loading` | 构造后动态写入，未由 `HirModule` 或显式 metadata/cache entry 声明 | module identity 与 loading lifecycle 既缺类型又缺所有权模型；不能只靠补字段注解解决 | CR-003、CR-007 |
+
+`abs_path`、`module_name`、`cache_key`、`runtime_name` 等局部值可以从有类型输入和标准库调用准确推导，
+本身不要求机械添加显式注解。修复重点应放在函数边界和数据结构：typed compilation context/cache、
+显式 module load state、完整 profiler protocol，以及 `_build_hir()` 的准确 tuple 返回类型。
+
+### 2026-07-30：`_tag_module_origin()` 注释因果关系
+
+原注释以“尚未进行 import 解析”解释“所有声明来源都是当前模块”，混淆了调用时机与 pass 目的。
+`_tag_module_origin()` 的实际职责是在 builtin 和 imported declarations 进入模块前，主动固定当前
+源文件声明的原始模块归属及顺序，使这些声明后续被导入、复制或作为依赖插入其他模块时仍能保留
+provenance。已按这一数据流修正注释，不改变调用顺序或行为。
+
+### 2026-07-28：`compile_file()` 算法流程基线
+
+`compile_file()` 的职责终点是已优化并通过 residual check 的 LLVM IR 字符串，不包含 support linking、
+LLJIT 执行或构建产物生成。主干阶段为：输入规范化与缓存查询 → semantic HIR →
+post-inference HIR → 可选 TypeFlow gate → MIR lowering → LLVM codegen → 优化与 residual check →
+写入 LLVM 缓存。详细流程及各阶段 Review 边界见 [`compile-file-flow.md`](compile-file-flow.md)。
+
+### 2026-07-28：R0 编排边界——MIR lowering 配置
+
+`externalize_imported_dependencies` 是一次 MIR lowering 期间不变的编译策略，决定 imported function、class、
+module global 和 ABI symbol 是在当前模块中定义还是只生成外部声明。当前 `compile_file()` 在构造
+`MirLowerer` 后直接写入未声明的私有字段 `_externalize_imported_dependencies`，多个 lowering mixin 再通过
+`getattr(self, "_externalize_imported_dependencies", False)` 读取。
+
+这不是单纯缺少字段 type hint，而是调用边界没有显式表达稳定配置：
+
+- `MirLowerer()` 自身无法说明该策略，调用方可以漏设。
+- `getattr(..., False)` 会把漏设静默解释为另一种链接行为。
+- 编译编排层直接修改 lowerer 私有状态，破坏对象的构造不变量。
+- 该字段与 `lower_module()` 内派生的 `_module_name` 不同：前者来自调用方配置，后者来自输入模块。
+
+建议先以带类型的构造参数表达该策略，并在所有 consumer 中直接读取；当前只有一个外部 lowering 配置，
+无需提前引入配置容器。若后续出现多项同生命周期策略，再提取不可变 `MirLoweringOptions`。
+
+### 2026-07-28：R0 编排层动态状态与 metadata 审计
+
+审计范围为 `cyc/compiler.py` 及其直接依赖的 HIR module metadata、模块缓存、profiler、MIR lowerer 和
+IR backend provider 边界。
+
+| 位置 | 当前做法 | 判断 | 建议边界 |
+|---|---|---|---|
+| `item.module_metadata.typeflow_report_modules` | 字段已在 `HirModuleMetadata` 中显式声明 | 类型定义正确，但数据归属不正确 | report universe 应由当前入口的可达 import 图或显式 TypeFlow 上下文产生，不应从整个共享 cache 收集并写回所有缓存模块 |
+| `hir_module._typeflow_return_gate_result` | 运行时创建字段，仓库内没有读取方 | 无效的动态状态 | 若只用于 profiler，直接使用局部 `result`；若后续确需跨阶段消费，再加入显式 metadata |
+| `compiled: dict` | 同一字典混存 loading HIR、ready HIR 和 LLVM IR | 类型和生命周期未建模 | 以 compilation context/cache 对象分开 HIR、LLVM 与 module loading state |
+| `HirModule._source_path`、`_include_entry_declarations`、`_loading` | loader 在构造后动态写字段 | module identity 与 loader lifecycle 混入 HIR 节点 | 稳定 identity 放显式 metadata；`loading` 放 cache entry/load session |
+| `_CompilerProfiler` 与 `profiler=None` | protocol 缺少实际调用的 `snapshot()`，多个入口退化为 `Any` | 类型契约不完整 | 建立共享完整 profiler protocol，所有编排入口使用同一显式类型 |
+| class/protocol 与 provider 检测 | 使用 `hasattr()` / `getattr()` 绕开已有 HIR 类型和 provider protocol | 静态契约被主动弱化 | 对 HIR 使用 `isinstance()` 和准确返回类型；对 provider 使用声明的 `cache_key()` 契约 |
+
+其中 `typeflow_report_modules` 有实际行为风险。`_attach_typeflow_report_modules()` 遍历混合 `compiled.values()`，
+会把缓存中所有 `HirModule` 放进 report universe，而不是只收集入口模块可达的 imports。共享 cache 先后编译
+不相关入口时，TypeFlow `audit` / `enforce` / `apply` 可能分析无关函数；同时把入口相关上下文写回共享模块，
+后一次编译会覆盖前一次上下文。当前测试只覆盖单一入口及其 imports，未覆盖共享 cache 中的不相关入口。
+最小构造验证中，cache 同时包含 `entry_a` 与不可达的 `unrelated_b` 时，入口的 report universe 实际得到
+`["entry_a", "unrelated_b"]`。
+
+建议修复顺序：
+
+1. 先为 TypeFlow report universe 增加“不相关缓存模块不得进入分析”的回归测试，并修正上下文归属。
+2. 再引入明确的 compilation context/cache，分离模块加载状态、HIR cache 与 LLVM cache。
+3. 在该边界上修复 `MirLowerer` 构造配置和 HIR module identity 字段。
+4. 最后收紧 profiler、HIR declaration 和 IR provider 的类型契约，删除无消费方的动态字段。
+
 ## 6. 问题与决策日志
 
 | 编号 | 日期 | 严重性 | 区域 | 摘要 | 状态 | 决策或后续动作 |
 |---|---|---|---|---|---|---|
 | CR-000 | 2026-07-28 | P3 | 协作流程 | 缺少统一的编译器 review 与例子工作记录入口 | 已完成 | 建立本文件，并由根 `AGENTS.md` 强制导航 |
+| CR-001 | 2026-07-28 | P2 | MIR 编排 | imported dependency externalization 通过未声明私有字段注入并静默兜底 | 待处理 | 改为 `MirLowerer` 的显式 typed 构造配置；测试改走公开构造边界 |
+| CR-002 | 2026-07-28 | P1 | TypeFlow 编排 | report universe 来自整个共享 cache 并写回共享 HIR，可能污染分析范围 | 待处理 | 先补不相关入口共享 cache 回归测试，再改为入口可达图或显式分析上下文 |
+| CR-003 | 2026-07-28 | P2 | HIR/缓存 | 混合 `compiled` 字典和 HIR 动态字段承载 cache 类型与 module loading 生命周期 | 待处理 | 建模 compilation context、typed cache entry 与 module identity |
+| CR-004 | 2026-07-28 | P2 | TypeFlow 编排 | `_typeflow_return_gate_result` 动态写入且没有消费方 | 待处理 | 删除无效字段写入；如未来需要则加入显式 metadata |
+| CR-005 | 2026-07-28 | P2 | 类型边界 | profiler protocol 不完整，HIR/provider 检测使用 `hasattr`/`getattr` 弱化既有类型契约 | 待处理 | 补全共享 protocol，并用准确领域类型和 provider contract |
+| CR-006 | 2026-07-30 | P3 | HIR 编排 | `load_semantic_hir()` 后、单态化前重复运行未变化 HIR 的常量求值 | 待处理 | 当前证据表明可删除第二次调用；实现修改时补充“仅首轮调用一次”的编排测试，并保留 const + 单态化行为探针 |
+| CR-007 | 2026-07-30 | P2 | HIR 模块加载 | `load_semantic_hir()` 及直接 helper 的类型边界不完整，宽泛 cache、untyped profiler 和无返回类型 helper 传播 `Any` | 待处理 | 按函数级清单收紧签名；结构性问题分别通过 typed cache/load state、module metadata 和共享 profiler protocol 解决 |
+| CR-008 | 2026-07-30 | P3 | HIR provenance | `_tag_module_origin()` 注释把调用时机错误表述为 provenance 标记的因果依据 | 已完成 | 改为说明在外部声明进入前固定当前源码声明的原始归属，供后续 import、复制和依赖插入保留来源 |
 
 新增问题时使用下一个连续编号。若问题转化为代码修改，应在同一行补充对应测试和提交。
 
@@ -135,6 +262,9 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 | 日期 | 工作项 | 修改边界 | 行为保持依据 | 验证 | 提交 |
 |---|---|---|---|---|---|
 | 2026-07-28 | CR-000 | 仅协作文档 | 不修改编译器、运行时、语言或 ABI | `git diff --check`；导航目标存在；精确审阅暂存区 | 见创建本文件的 `docs(review)` 提交 |
+| 2026-07-30 | CR-001 | `cyc/compiler.py` 主线/helper 与 `load_semantic_hir()` 的中文阅读注释 | 仅修改 docstring 和注释，不改变语句、调用顺序或数据流 | `compileall`；`git diff --check`；`unittest` 6 项通过（环境未安装 `pytest`） | 未提交 |
+| 2026-07-30 | CR-006 | 复核重复常量求值并修正单态化阶段注释 | 只修改注释、docstring 和 review 记录；重复调用仍保留 | 常量求值与单态化 `unittest` 8 项通过；5 个探针跳过第二次求值后 LLVM IR 逐字相同；`compileall` 与 `git diff --check` 通过 | 未提交 |
+| 2026-07-30 | CR-008 | 修正 `_tag_module_origin()` 的中文注释 | 仅修改注释与 review 记录 | `git diff --check` | 未提交 |
 
 ## 8. 例子程序规划与索引
 
@@ -160,5 +290,9 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 
 ## 9. 下一步
 
-1. 从 R0 开始 review `cyc/main.py`、`cyc/compiler.py`、模块加载入口及其直接测试。
-2. 为 R0 选定第一个可运行例子，建立代码 review 与例子程序之间的双向索引。
+1. 用 `examples/hello.cy` 建立 R0 的第一条纵向切片。
+2. 先略读 `cyc/main.py` 识别 `run`、`ir`、`build` 三个外部模式，不在依赖产物细节中展开。
+3. 以 `cyc/compiler.py::compile_file()` 为核心，逐项记录 HIR load、post-inference、TypeFlow gate、MIR lowering、
+   LLVM codegen、优化和 residual check 的阶段契约。
+4. 回看 `cyc/hir/modules.py` 的加载/缓存边界，再向后核对 `cyc/support.py` 中 JIT 与构建分叉。
+5. 对照直接测试确认实际行为；只有在证据闭合后才登记问题或提出修改。

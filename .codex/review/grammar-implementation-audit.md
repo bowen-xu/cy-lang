@@ -76,7 +76,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 | 设计节 | 状态 | 实现性质 | 结论与主要限制 |
 |---|---|---|---|
-| 3.1 变量、声明与常量 | 部分实现 | 结构化+迁移态 | 作用域、声明、赋值、类型检查和 definite-assignment 主路径存在；常量求值仅覆盖字面量、名称、二元/一元表达式等纯子集，并通过动态 `_const_value` 附着结果。完整编译期解释器尚不存在。 |
+| 3.1 变量、声明与常量 | 部分实现 | 结构化 | 作用域、声明、赋值、类型检查和 definite-assignment 主路径存在；常量求值仅覆盖字面量、名称、二元/一元表达式等纯子集，结果通过 `HirVarDecl.const_value/has_const_value` 显式缓存。完整编译期解释器尚不存在。 |
 
 `cyc/hir/semantic_analysis/const_eval.py` 是保守的有限 evaluator，这与“常量表达式第一阶段”相符，但设计文档需要明确可求值表达式集合，避免把语法可写误解为均可编译期执行。
 
@@ -193,7 +193,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 ### 4.2 尚未收敛的边界
 
-1. **常量值仍动态挂载。** `_const_value` 应成为声明节点或专用 semantic-result 表中的显式字段。
+1. **常量值边界已经显式化。** 常量缓存已进入 `HirVarDecl.const_value/has_const_value`，常量求值不再动态注入私有属性；剩余限制是 evaluator 支持的表达式集合仍较保守。
 2. **异常 zero-cost EH 已模块化，但仍需要组合矩阵持续覆盖。** 当前主路径和回归测试通过；下一步应扩展 `try/except/else/finally`、payload ownership、cleanup override 与 rethrow 的组合 fixture。
 3. **容器实现高度专项化。** 这不是临时 fallback，但会造成复制/销毁/异常 cleanup 逻辑分散；任何 ABI 修改必须成组验证。
 4. **模块与跨对象 ABI 仍是第一阶段。** package namespace、artifact identity、interface/type-object 跨对象布局是明确缺口。
@@ -222,8 +222,9 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 | 第 9 章完整示例提取后调用 `compile_file` | 成功生成 LLVM IR。 |
 | `conda run --no-capture-output -n cylang ./cy run examples/hello.cy` | 通过；输出 `Hello, Cy!`。 |
 | `conda run --no-capture-output -n cylang python -m compileall -q cyc typeflow tools` | 通过；2026-08-12 重构后复核。 |
-| `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；511 modules / 1,877 edges / SCC 0 / forbidden stage edges 0。 |
-| `conda run -n cylang python tools/audit_python_coding_standard.py --json` | 通过；0 violations，1,579 个历史 baseline findings。 |
+| `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；514 modules / 1,895 edges / SCC 0 / forbidden stage edges 0。 |
+| `conda run -n cylang python tools/audit_python_coding_standard.py --no-policy --json` | 通过；514 个目标模块、0 findings。历史记录中的 1,579 个 baseline findings 已全部清零。 |
+| `conda run -n cylang python tools/audit_python_coding_standard.py --json` | 通过；0 findings、0 violations。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.unit.test_callable_storage_abi tests.unit.test_codegen_eh tests.unit.test_native_ir_provider tests.unit.test_native_ir_provider_structure tests.unit.test_compiler_ir_backend_provider tests.unit.test_jit_backend tests.unit.test_lljit_loader tests.unit.test_build_backend` | 通过；1,171 个测试，覆盖 callable/EH/native provider/JIT/LLJIT loader/build backend。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.integration.test_container_integration tests.integration.test_vref_integration tests.integration.test_lljit_backend_integration` | 通过；349 个测试。 |
 | `PYTHONPATH=lljit/src conda run --no-capture-output -n cylang python -m unittest discover -s lljit/tests -q` | 通过；242 个 LLJIT 子模块测试。 |
@@ -232,8 +233,12 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 | 公开 codegen family 结构测试与 typed constructor fixture | 通过；79 个结构/行为测试、154 个 subtests，另有 type-object owned-result 点名回归。 |
 | `tests.unit.test_exception_abi_residual_audit` | 通过；47 个测试；exception ABI residual 为 0，payload escape guard 24 个职责证据全部命中。 |
 | destructor/numeric source boundary 定向 gate | 通过；2 个此前失败的 source-reader 用例均已恢复。 |
+| 常量/TypeFlow/callable/codegen EH 合并回归 | 通过；1,267 个测试、53 个 subtests。 |
+| sequence/vref/exception 合并 integration | 通过；551 个测试、39 个 subtests。 |
+| `tests/unit/test_cy_lljit_backend_audit.py` | 通过；59 个测试。 |
+| `PYTHONPATH=lljit/src ... unittest discover -s lljit/tests` | 通过；242 个测试。 |
 
-2026-08-12 重构后补充了 dependency/coding gate、完整 integration、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归。完整 unit 首轮证明剩余失败属于审计 reader 与 fixture 漂移，随后按用户确认的批次策略只复跑相关失败文件；这里不把“定向已绿”误写成“完整 unit 已二次全绿”。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
+2026-08-12 重构后补充了 dependency/coding gate、完整 integration、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归。最终规范收口又统一复跑常量、TypeFlow、callable、codegen EH、sequence、vref、exception 与 LLJIT 边界，均为全绿。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
 
 ### 5.2 验证限制
 
@@ -257,7 +262,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 - **完整或基本完整**：基础类型、数值/布尔/字符串主路径、列表/元组/字典/集合主路径、直接联合、条件与循环、返回、基础类生命周期、运算符重载、入口语义、异常 zero-cost EH 主路径。
 - **部分实现且需明确标注**：多继承、接口/`vref` 跨对象 ABI、一等类型跨产物身份、通用切片、模块/package、TypeFlow 高阶关系。
-- **仍需持续审计的迁移风险**：常量值动态属性、容器/类值按类型重复 lowering、异常和 ABI 组合形状的测试矩阵覆盖。
+- **仍需持续审计的迁移风险**：容器/类值按类型重复 lowering、异常和 ABI 组合形状的测试矩阵覆盖；常量缓存已完成显式字段迁移。
 - **未实现或尚未形成纵向能力**：语言级并发/异步、完整 package namespace、跨对象未知布局的 interface/type-object ABI、完整 TypeFlow 高阶与生命周期关系。
 
 因此，下一阶段工作的重点不应继续扩张 ANTLR 表面，而应把已经能工作的特化路径收敛成显式阶段契约，并让设计文档准确地区分“目标语义”“当前支持子集”和“迁移历史”。
