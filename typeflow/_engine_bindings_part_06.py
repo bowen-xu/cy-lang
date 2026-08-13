@@ -21,6 +21,7 @@ from typeflow._engine_model import (
     parse_type,
     type_members_from_storage_type,
 )
+from typeflow.lvalue_analysis import lvalue_owner_expression_from_target
 
 
 class _EngineBindingsPart06:
@@ -225,7 +226,7 @@ class _EngineBindingsPart06:
             raise TypeFlowError("reference target is not statically known")
         kind = target[0]
         if kind == "field" and len(target) == 3 and isinstance(target[2], str):
-            owner_expr = self._lvalue_owner_expr_from_target(target[1])
+            owner_expr = lvalue_owner_expression_from_target(target[1])
             if owner_expr is not None:
                 owner_value = self.infer_expr(owner_expr, env)
                 previous = self._possible_value_field(owner_value, target[2], env)
@@ -242,7 +243,7 @@ class _EngineBindingsPart06:
                 return current
             raise TypeFlowError("reference target is not statically known")
         if kind == "index" and len(target) == 3:
-            owner_expr = self._lvalue_owner_expr_from_target(target[1])
+            owner_expr = lvalue_owner_expression_from_target(target[1])
             index_value = AbstractValue.of_type(literal_type(target[2]), const_value=target[2], origin="summary lvalue index")
             if owner_expr is not None:
                 if preserve_existing_possible:
@@ -254,7 +255,7 @@ class _EngineBindingsPart06:
                 return self._clear_value_index_lvalue_target(target[1], value, env)
             return self._assign_value_index_lvalue_target(target[1], index_value, value, env)
         if kind == "index_dynamic" and len(target) in {2, 3}:
-            owner_expr = self._lvalue_owner_expr_from_target(target[1])
+            owner_expr = lvalue_owner_expression_from_target(target[1])
             if owner_expr is None:
                 return self._clear_value_index_lvalue_target(target[1], value, env)
             root_name = self._field_assignment_root_name(owner_expr)
@@ -270,7 +271,7 @@ class _EngineBindingsPart06:
             return None
         kind = target[0]
         if kind == "field" and len(target) == 3 and isinstance(target[2], str):
-            owner_expr = self._lvalue_owner_expr_from_target(target[1])
+            owner_expr = lvalue_owner_expression_from_target(target[1])
             if owner_expr is not None:
                 receiver = self.infer_expr(owner_expr, env)
                 return self._field_access_with_value(FieldAccess(owner_expr, target[2]), receiver, env)
@@ -280,7 +281,7 @@ class _EngineBindingsPart06:
             storage_type = self._field_storage_type(owner_value, target[2])
             return self._lookup_value_field(owner_value, target[2], env, storage_type)
         if kind == "index" and len(target) == 3:
-            owner_expr = self._lvalue_owner_expr_from_target(target[1])
+            owner_expr = lvalue_owner_expression_from_target(target[1])
             index_value = AbstractValue.of_type(literal_type(target[2]), const_value=target[2], origin="summary lvalue index")
             if owner_expr is not None:
                 receiver = self.infer_expr(owner_expr, env)
@@ -290,33 +291,6 @@ class _EngineBindingsPart06:
                 return None
             return self._index_access_with_values(IndexAccess(Literal(None), Literal(target[2])), owner_value, index_value)
         return None
-
-    def _lvalue_owner_expr_from_target(self, owner: object) -> Expr | None:
-        if isinstance(owner, str):
-            return Name(owner)
-        if not isinstance(owner, tuple) or not owner:
-            return None
-        kind = owner[0]
-        if kind == "field" and len(owner) == 3 and isinstance(owner[2], str):
-            receiver = self._lvalue_owner_expr_from_target(owner[1])
-            return FieldAccess(receiver, owner[2]) if receiver is not None else None
-        if kind == "index" and len(owner) == 3:
-            receiver = self._lvalue_owner_expr_from_target(owner[1])
-            return IndexAccess(receiver, Literal(owner[2])) if receiver is not None else None
-        if kind == "index_dynamic" and len(owner) == 3:
-            receiver = self._lvalue_owner_expr_from_target(owner[1])
-            index_expr = self._lvalue_index_expr_from_target_marker(owner[2])
-            return IndexAccess(receiver, index_expr) if receiver is not None and index_expr is not None else None
-        return None
-
-    def _lvalue_index_expr_from_target_marker(self, marker: object) -> Expr | None:
-        if isinstance(marker, Expr):
-            return marker
-        try:
-            hash(marker)
-        except TypeError:
-            return None
-        return Literal(marker)
 
     def _lvalue_owner_value_from_target(self, owner: object, env: TypeEnv) -> AbstractValue | None:
         if not isinstance(owner, tuple) or not owner:

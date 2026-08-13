@@ -21,6 +21,7 @@ from typeflow._engine_model import (
     replace,
     type_members_from_storage_type,
 )
+from typeflow.lvalue_analysis import lvalue_expression_root_name
 
 
 class _EngineValuesPart07:
@@ -44,9 +45,10 @@ class _EngineValuesPart07:
         if kind not in {"ref", "cref", "vref", "uref"}:
             raise TypeFlowError(f"unknown reference kind '{kind}'")
         target_type = self._resolve_annotation(expr.target_type) if expr.target_type is not None else None
-        if target_type is not None:
-            if not (kind == "vref" and self._vref_interface_target_allows_runtime_value(target_type, binding.value)):
-                self._check_assignable(target_type, binding.value)
+        if target_type is not None and not (
+            kind == "vref" and self._vref_interface_target_allows_runtime_value(target_type, binding.value)
+        ):
+            self._check_assignable(target_type, binding.value)
         storage_target = target_type or binding.storage_type or binding.value.type_set.to_storage_type()
         storage = "uref" if kind == "uref" else f"{kind}[{storage_target}]"
         if kind == "vref":
@@ -99,7 +101,7 @@ class _EngineValuesPart07:
     ) -> AbstractValue:
         if not isinstance(expr.target, FieldAccess):
             raise TypeFlowError("field reference target requires a named receiver")
-        receiver_name = self._lvalue_expr_root_name(expr.target.receiver)
+        receiver_name = lvalue_expression_root_name(expr.target.receiver)
         lvalue_owner = self._lvalue_owner_target_for_expr(expr.target.receiver, env)
         return self._infer_field_ref_of_with_lvalue(expr, receiver_value, receiver_name, lvalue_owner, env)
 
@@ -158,7 +160,7 @@ class _EngineValuesPart07:
         if not isinstance(expr.target, IndexAccess):
             raise TypeFlowError("indexed reference target requires a named receiver")
         receiver_expr = expr.target.receiver
-        receiver_name = self._lvalue_expr_root_name(receiver_expr)
+        receiver_name = lvalue_expression_root_name(receiver_expr)
         lvalue_owner = self._lvalue_owner_target_for_expr(receiver_expr, env)
         return self._infer_index_ref_of_with_lvalue(expr, receiver, index, receiver_name, lvalue_owner, env)
 
@@ -231,9 +233,10 @@ class _EngineValuesPart07:
         if kind not in {"ref", "cref", "vref", "uref"}:
             raise TypeFlowError(f"unknown reference kind '{kind}'")
         resolved_target = self._resolve_annotation(target_type) if target_type is not None else None
-        if resolved_target is not None:
-            if not (kind == "vref" and self._vref_interface_target_allows_runtime_value(resolved_target, actual_value)):
-                self._check_assignable(resolved_target, actual_value)
+        if resolved_target is not None and not (
+            kind == "vref" and self._vref_interface_target_allows_runtime_value(resolved_target, actual_value)
+        ):
+            self._check_assignable(resolved_target, actual_value)
         storage = "uref" if kind == "uref" else f"{kind}[{resolved_target or actual_value.type_set.to_storage_type()}]"
         if kind == "vref":
             self._validate_vref_annotation(storage)
@@ -286,10 +289,7 @@ class _EngineValuesPart07:
         interface_name, _ = self._interface_constraint(target_name)
         if self._lookup_interface_by_name(interface_name) is not None:
             return self._class_satisfies_interface(class_def, target_name, class_name=str(runtime_type))
-        soft_interface = self._lookup_soft_interface_class_by_name(target_name)
-        if soft_interface is not None:
-            return True
-        return False
+        return self._lookup_soft_interface_class_by_name(target_name) is not None
 
     def _index_lvalue_target(
         self,

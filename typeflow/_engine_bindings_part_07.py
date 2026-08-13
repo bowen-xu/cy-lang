@@ -28,6 +28,7 @@ from typeflow._engine_model import (
     replace,
     type_members_from_storage_type,
 )
+from typeflow.lvalue_analysis import lvalue_expression_root_name
 
 
 class _EngineBindingsPart07:
@@ -205,7 +206,7 @@ class _EngineBindingsPart07:
             self._record_param_escape(stmt.value.name)
             current = current.mark_value_escaped(stmt.value.name)
         else:
-            root_name = self._lvalue_expr_root_name(stmt.value)
+            root_name = lvalue_expression_root_name(stmt.value)
             if root_name is not None:
                 self._record_param_escape(root_name)
         return value, self._escape_value(value, current)

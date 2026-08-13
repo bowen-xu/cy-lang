@@ -16,6 +16,10 @@ from typeflow._engine_model import (
     StarArg,
     TypeEnv,
 )
+from typeflow.lvalue_analysis import (
+    is_potential_lvalue_expression,
+    lvalue_owner_expression_from_target,
+)
 
 
 class _EngineExpressionPart03:
@@ -35,9 +39,9 @@ class _EngineExpressionPart03:
         else:
             expected_elements = self._expected_tuple_element_annotations(expected, len(elements)) if expected is not None else None
         for index, element in enumerate(elements):
-            if self._is_potential_lvalue_expr(element):
+            if is_potential_lvalue_expression(element):
                 value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(element, current)
-                stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
+                stable_expr = lvalue_owner_expression_from_target(lvalue_target)
                 values.append(value)
                 exprs.append(stable_expr or element)
                 continue

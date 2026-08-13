@@ -26,6 +26,7 @@ from typeflow._engine_model import (
     literal_type,
     replace,
 )
+from typeflow.lvalue_analysis import lvalue_expression_root_name
 
 
 class _EngineBindingsPart02:
@@ -77,16 +78,7 @@ class _EngineBindingsPart02:
             raise
 
     def _field_assignment_root_name(self, receiver: Expr) -> str | None:
-        return self._lvalue_expr_root_name(receiver)
-
-    def _lvalue_expr_root_name(self, expr: Expr) -> str | None:
-        if isinstance(expr, Name):
-            return expr.name
-        if isinstance(expr, FieldAccess):
-            return self._lvalue_expr_root_name(expr.receiver)
-        if isinstance(expr, IndexAccess):
-            return self._lvalue_expr_root_name(expr.receiver)
-        return None
+        return lvalue_expression_root_name(receiver)
 
     def _field_path_expr(self, root: Expr, field_path: tuple[str, ...]) -> Expr:
         current = root

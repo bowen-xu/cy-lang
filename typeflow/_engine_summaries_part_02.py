@@ -20,6 +20,7 @@ from typeflow._engine_model import (
     TypeSet,
     replace,
 )
+from typeflow.lvalue_analysis import lvalue_expression_root_name
 
 
 class _EngineSummariesPart02:
@@ -36,7 +37,7 @@ class _EngineSummariesPart02:
         for index in sorted(effects.mutates_params):
             if index >= len(args):
                 continue
-            root_name = self._lvalue_expr_root_name(arg_exprs[index])
+            root_name = lvalue_expression_root_name(arg_exprs[index])
             if root_name is not None:
                 self._record_param_mutation(root_name)
             current = self._apply_ref_argument_mutation(args[index], current)
@@ -59,7 +60,7 @@ class _EngineSummariesPart02:
                 self._record_param_escape(arg_exprs[index].name)
                 current = current.mark_value_escaped(arg_exprs[index].name)
             else:
-                root_name = self._lvalue_expr_root_name(arg_exprs[index])
+                root_name = lvalue_expression_root_name(arg_exprs[index])
                 if root_name is not None:
                     self._record_param_escape(root_name)
             current = self._escape_value(args[index], current)

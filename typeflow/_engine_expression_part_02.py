@@ -42,6 +42,10 @@ from typeflow._engine_model import (
     UnsafeCast,
     VariantCons,
 )
+from typeflow.lvalue_analysis import (
+    is_potential_lvalue_expression,
+    lvalue_owner_expression_from_target,
+)
 
 
 class _EngineExpressionPart02:
@@ -355,9 +359,9 @@ class _EngineExpressionPart02:
             expanded = self._expand_star_arg(value)
             env = self._apply_iterable_consumption_effects(arg_expr.value, value, env)
             return expanded, self._star_arg_source_exprs(arg_expr.value, len(expanded)), env
-        if self._is_potential_lvalue_expr(arg_expr):
+        if is_potential_lvalue_expression(arg_expr):
             value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(arg_expr, env)
-            stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
+            stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             return [value], [stable_expr or arg_expr], env
         value, env = (
             self._infer_expr_for_statement_with_expected(arg_expr, env, expected)

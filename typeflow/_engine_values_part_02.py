@@ -20,6 +20,7 @@ from typeflow._engine_model import (
     parse_type,
     replace,
 )
+from typeflow.lvalue_analysis import is_potential_lvalue_expression
 
 
 class _EngineValuesPart02:
@@ -36,7 +37,7 @@ class _EngineValuesPart02:
             return None
         if param_type.kind != TypeKind.CREF or not param_type.args:
             return None
-        if not self._is_potential_lvalue_expr(arg_expr):
+        if not is_potential_lvalue_expression(arg_expr):
             return None
         target_type = None if self._callable_type_contains_generic(param_type.args[0]) else str(param_type.args[0])
         try:

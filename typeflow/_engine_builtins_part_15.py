@@ -14,6 +14,7 @@ from typeflow._engine_model import (
     TypeFlowError,
     TypeKind,
 )
+from typeflow.lvalue_analysis import lvalue_expression_root_name
 
 
 class _EngineBuiltinsPart15:
@@ -213,7 +214,7 @@ class _EngineBuiltinsPart15:
                 self._record_param_escape(arg_expr.name)
                 current = current.mark_value_escaped(arg_expr.name)
             else:
-                root_name = self._lvalue_expr_root_name(arg_expr)
+                root_name = lvalue_expression_root_name(arg_expr)
                 if root_name is not None:
                     self._record_param_escape(root_name)
             current = self._escape_value(arg, current)
@@ -238,7 +239,7 @@ class _EngineBuiltinsPart15:
             return env
         current = TypeEnv.unreachable()
         for class_name in class_names:
-            expr = NewObject(class_name, tuple(), tuple(), tuple())
+            expr = NewObject(class_name, (), (), ())
             receiver = self._infer_new_object_with_values(
                 expr,
                 args,

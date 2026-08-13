@@ -28,6 +28,10 @@ from typeflow._engine_model import (
     replace,
     type_members_from_storage_type,
 )
+from typeflow.lvalue_analysis import (
+    is_potential_lvalue_expression,
+    lvalue_owner_expression_from_target,
+)
 
 
 class _EngineExpressionPart10:
@@ -60,9 +64,9 @@ class _EngineExpressionPart10:
         env: TypeEnv,
         expected: str | None = None,
     ) -> tuple[str, AbstractValue, Expr, TypeEnv]:
-        if self._is_potential_lvalue_expr(value_expr):
+        if is_potential_lvalue_expression(value_expr):
             value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(value_expr, env)
-            stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
+            stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             return name, value, stable_expr or value_expr, env
         value, env = (
             self._infer_expr_for_statement_with_expected(value_expr, env, expected)
@@ -337,9 +341,9 @@ class _EngineExpressionPart10:
         literal_exprs: dict[str, Expr] = {}
         for key_expr, value_expr in source_expr.entries:
             key_value, current = self._infer_expr_for_statement(key_expr, current)
-            if self._is_potential_lvalue_expr(value_expr):
+            if is_potential_lvalue_expression(value_expr):
                 value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(value_expr, current)
-                stable_expr = self._lvalue_owner_expr_from_target(lvalue_target)
+                stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             else:
                 expected = (
                     keyword_expected.get(key_value.const_value)

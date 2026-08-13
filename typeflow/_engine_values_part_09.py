@@ -20,6 +20,7 @@ from typeflow._engine_model import (
     TypeSet,
     parse_type,
 )
+from typeflow.lvalue_analysis import lvalue_expression_root_name
 
 
 class _EngineValuesPart09:
@@ -148,14 +149,13 @@ class _EngineValuesPart09:
 
     def _assign_placement_new_target(self, expr: PlacementNew, value: AbstractValue, env: TypeEnv) -> TypeEnv:
         placement_value = self.infer_expr(expr.placement, env)
-        root_name = self._lvalue_expr_root_name(expr.placement)
+        root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
         return self._assign_placement_target_value(expr.placement, placement_value, root_name, lvalue_target, value, env)
 
     def _placement_new_ref_value(self, expr: PlacementNew, env: TypeEnv) -> AbstractValue:
-        class_name = self._resolve_import_alias_name(expr.class_name)
         placement_value = self.infer_expr(expr.placement, env)
-        root_name = self._lvalue_expr_root_name(expr.placement)
+        root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
         return self._placement_new_ref_value_from_target(expr, placement_value, root_name, lvalue_target, env)
 
@@ -278,14 +278,13 @@ class _EngineValuesPart09:
 
     def _assign_placement_array_target(self, expr: PlacementArray, value: AbstractValue, env: TypeEnv) -> TypeEnv:
         placement_value = self.infer_expr(expr.placement, env)
-        root_name = self._lvalue_expr_root_name(expr.placement)
+        root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
         return self._assign_placement_target_value(expr.placement, placement_value, root_name, lvalue_target, value, env)
 
     def _placement_array_ref_value(self, expr: PlacementArray, value: AbstractValue, env: TypeEnv) -> AbstractValue:
-        array_type = value.storage_type or value.type_set.to_storage_type()
         placement_value = self.infer_expr(expr.placement, env)
-        root_name = self._lvalue_expr_root_name(expr.placement)
+        root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = self._lvalue_owner_target_for_expr(expr.placement, env)
         return self._placement_array_ref_value_from_target(expr, value, placement_value, root_name, lvalue_target, env)
 

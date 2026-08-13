@@ -10,12 +10,9 @@ from typeflow._engine_model import (
     AbstractValue,
     EffectSet,
     Expr,
-    FieldAccess,
     FunctionDef,
     FunctionKey,
     FunctionParam,
-    IndexAccess,
-    Name,
     RefOf,
     SliceExpr,
     TypeEnv,
@@ -27,6 +24,7 @@ from typeflow._engine_model import (
     replace,
     type_members_from_storage_type,
 )
+from typeflow.lvalue_analysis import is_potential_lvalue_expression
 
 
 class _EngineTypesPart04:
@@ -258,7 +256,7 @@ class _EngineTypesPart04:
         target_type = self._cref_param_target_annotation(function, param.annotation)
         if target_type is _NOT_CREF_PARAM:
             return None
-        if not self._is_potential_lvalue_expr(arg_expr):
+        if not is_potential_lvalue_expression(arg_expr):
             return None
         try:
             bound = self._infer_ref_of(
@@ -287,15 +285,6 @@ class _EngineTypesPart04:
         if type_params and self._type_contains_generic(pattern.args[0], type_params):
             return None
         return pattern.args[0]
-
-    def _is_potential_lvalue_expr(self, expr: Expr) -> bool:
-        if isinstance(expr, Name):
-            return True
-        if isinstance(expr, FieldAccess):
-            return self._is_potential_lvalue_expr(expr.receiver)
-        if isinstance(expr, IndexAccess):
-            return self._is_potential_lvalue_expr(expr.receiver)
-        return False
 
     def _narrow_args_for_params(
         self,
