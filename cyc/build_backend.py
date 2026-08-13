@@ -78,7 +78,7 @@ def _check_final_artifact_linker_capabilities(
     profiler = profiler or NULL_COMPILER_PROFILER
     try:
         lljit = load_lljit()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
         report = CyBuildLinkCapabilityReport(
             available=False,
             backend="lljit",

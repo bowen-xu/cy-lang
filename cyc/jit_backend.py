@@ -97,7 +97,7 @@ def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None)
     profiler = profiler or NULL_COMPILER_PROFILER
     try:
         module = load_lljit()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
         return _emit_capability_event(
             profiler,
             CyJITCapabilityReport(
@@ -130,7 +130,7 @@ def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None)
 
     try:
         runtime_symbols = bool(module.cy_support_runtime_symbols())
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
         return _emit_capability_event(
             profiler,
             CyJITCapabilityReport(
@@ -161,7 +161,7 @@ def check_lljit_backend_capabilities(*, require_eh: bool = False, profiler=None)
 
     try:
         runtime_info = module.cy_support_runtime_info()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
         return _emit_capability_event(
             profiler,
             CyJITCapabilityReport(
@@ -275,7 +275,7 @@ def probe_cy_eh_support(*, profiler=None) -> CyJITEHReport:
         try:
             lljit = _load_lljit()
             report = lljit.probe_cy_eh_support()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - 外部 EH 探测必须返回结构化不可用结果。
             return CyJITEHReport(
                 supported=False,
                 jitlink=False,

@@ -6,7 +6,7 @@ import os
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -108,7 +108,7 @@ class CompilerProfiler:
         self.artifacts: list[dict[str, Any]] = []
 
         module = _safe_name(Path(filepath).stem or "module")
-        run_name = f"{datetime.now().strftime('%Y-%m-%dT%H-%M-%S')}-{os.getpid()}-{module}"
+        run_name = f"{datetime.now(UTC).strftime('%Y-%m-%dT%H-%M-%S')}-{os.getpid()}-{module}"
         self.run_dir = Path(config.output_dir).expanduser().resolve() / "runs" / run_name
         self.snapshots_dir = self.run_dir / "snapshots"
         self.artifacts_dir = self.run_dir / "artifacts"

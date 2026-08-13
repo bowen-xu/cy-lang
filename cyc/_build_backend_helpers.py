@@ -89,7 +89,7 @@ def _support_runtime_archive_status(lljit) -> tuple[tuple[str, ...], dict[str, o
 
     try:
         artifacts = _cy_support_runtime_link_artifacts(lljit)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - 外部 LLJIT capability 探测必须 fail closed。
         return (
             ("cy_support_runtime_archive",),
             {
