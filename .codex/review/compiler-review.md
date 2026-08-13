@@ -312,6 +312,7 @@ IR backend provider 边界。
 | 2026-08-14 | CR-009 lvalue 形状闭包 | 将 4 个左值语法/target 查询 helper 迁为纯分析模块，替换 29 个跨 owner 调用点 | 保留既有 target tuple 编码与恢复结果；不改类型、引用、placement 或 ownership 状态 | Ruff；BasedPyright 0/0；compileall；5 个精准/结构测试；完整 TypeFlow 2,148 passed / 383 subtests passed | `6868591e` |
 | 2026-08-14 | CR-009 TypeKey 结构闭包 | 将 4 个类型树递归 capability 迁为纯分析模块，consumer 显式传入 registry leaf predicate | 保留命名 type param、callable registry、invariant variance 和 storage sum 判定语义 | Ruff；BasedPyright 0/0；compileall；6 个精准/结构测试；完整 TypeFlow 2,148 passed / 383 subtests passed | `3afed828` |
 | 2026-08-14 | PRE-008 destructor gate 闭包 | 8 个 destructor workspace 改为显式依赖延迟 compiler/probe contract，删除 facade 对 compiler 入口和异常类型的动态注入；补齐 `compile_file()` cache/profiler 类型边界 | Cy 探针、允许/拒绝诊断和 zero-cost LLVM IR 断言不变；仅收窄预期基础设施失败，编程错误继续上浮 | 生产目标 Ruff；probe contract BasedPyright 0/0；compileall；2 个精准测试、8 个结构子测试 | 待提交 |
+| 2026-08-14 | PRE-008 callable gate 闭包 | callable prepare/workspace/verify 显式依赖 source/compiler/probe contract；局部化 23 个覆盖共享 state 的循环变量，清除 family 的 F821/BLE001/B020 | 保留全部 callable storage metadata、ref/cref/container/variant/vref、copy/cleanup 和 LLVM fixture 断言；完整 callable guard 结果不变 | family Ruff；probe contract BasedPyright 0/0；compileall；完整 callable guard；AST 结构门禁 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

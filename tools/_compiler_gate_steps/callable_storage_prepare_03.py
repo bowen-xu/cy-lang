@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools._compiler_gate_sources import read_gate_source
+from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
+
 
 def run(state: Any) -> Any:
     state.vref_wrapper_symbol_uses_slot_identity_for_overloads = (
@@ -171,7 +174,7 @@ def run(state: Any) -> Any:
     )
 
     def exception_scanner_clean_context_omissions() -> list[dict[str, Any]]:
-        text = _read_gate_source(ROOT, "cyc/mir/exceptions.py")
+        text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/exceptions.py")
         call_names = (
             "_stmt_calls_explicit_exception_abi_function(",
             "_expr_calls_explicit_exception_abi_function(",
@@ -264,11 +267,11 @@ def run(state: Any) -> Any:
         "cyc/codegen/callable_storage_meta.py",
     )
     state.variant_family_value_boundary_raw_checks: dict[str, bool] = {}
-    for state.source in state.variant_family_value_boundary_sources:
-        state.text = _read_gate_source(ROOT, state.source)
-        state.variant_family_value_boundary_raw_checks[state.source] = (
-            "(HirVariantType, HirUnionType)" in state.text
-            or "(HirUnionType, HirVariantType)" in state.text
+    for source_name in state.variant_family_value_boundary_sources:
+        source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
+        state.variant_family_value_boundary_raw_checks[source_name] = (
+            "(HirVariantType, HirUnionType)" in source_text
+            or "(HirUnionType, HirVariantType)" in source_text
         )
     state.variant_family_mir_ownership_sources = (
         "cyc/mir/callable_storage_abi.py",
@@ -279,33 +282,33 @@ def run(state: Any) -> Any:
         "cyc/mir/lvalues.py",
     )
     state.variant_family_mir_ownership_raw_checks: dict[str, bool] = {}
-    for state.source in state.variant_family_mir_ownership_sources:
-        state.text = _read_gate_source(ROOT, state.source)
-        state.variant_family_mir_ownership_raw_checks[state.source] = (
-            "(HirVariantType, HirUnionType)" in state.text
-            or "(HirUnionType, HirVariantType)" in state.text
-            or "isinstance(param_type, HirVariantType)" in state.text
+    for source_name in state.variant_family_mir_ownership_sources:
+        source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
+        state.variant_family_mir_ownership_raw_checks[source_name] = (
+            "(HirVariantType, HirUnionType)" in source_text
+            or "(HirUnionType, HirVariantType)" in source_text
+            or "isinstance(param_type, HirVariantType)" in source_text
         )
     state.variant_family_core_helper_raw_checks = {
         "cyc/mir/type_helpers.py": "HirUnionType"
-        in (ROOT / "cyc/mir/type_helpers.py").read_text()
-        or "normalize_variant_type" in (ROOT / "cyc/mir/type_helpers.py").read_text(),
+        in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text()
+        or "normalize_variant_type" in (COMPILER_GATE_ROOT / "cyc/mir/type_helpers.py").read_text(),
         "cyc/mir/exceptions.py": "isinstance(typ, HirVariantType)"
-        in _read_gate_source(ROOT, "cyc/mir/exceptions.py"),
+        in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/exceptions.py"),
         "cyc/codegen/vref_wrappers.py": "(HirUnionType, HirVariantType)"
-        in _read_gate_source(ROOT, "cyc/codegen/vref_wrappers.py")
+        in read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/vref_wrappers.py")
         or "(HirVariantType, HirUnionType)"
-        in _read_gate_source(ROOT, "cyc/codegen/vref_wrappers.py"),
+        in read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/vref_wrappers.py"),
         "cyc/mir/control_flow.py": "HirUnionType"
-        in (ROOT / "cyc/mir/control_flow.py").read_text()
+        in (COMPILER_GATE_ROOT / "cyc/mir/control_flow.py").read_text()
         or "(HirVrefType, HirVariantType, HirUnionType)"
-        in (ROOT / "cyc/mir/control_flow.py").read_text(),
+        in (COMPILER_GATE_ROOT / "cyc/mir/control_flow.py").read_text(),
         "cyc/mir/functions.py": "(HirUnionType, HirVariantType)"
-        in _read_gate_source(ROOT, "cyc/mir/functions.py")
+        in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/functions.py")
         or "(HirVariantType, HirUnionType)"
-        in _read_gate_source(ROOT, "cyc/mir/functions.py")
+        in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/functions.py")
         or "elif isinstance(typ, HirVariantType)"
-        in _read_gate_source(ROOT, "cyc/mir/functions.py"),
+        in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/functions.py"),
     }
     state.array_element_metadata_sources = (
         "cyc/mir/array_iterator_loops.py",
@@ -316,9 +319,9 @@ def run(state: Any) -> Any:
         "cyc/mir/expression_constructors.py",
     )
     state.array_element_metadata_raw_checks: dict[str, bool] = {}
-    for state.source in state.array_element_metadata_sources:
-        state.text = _read_gate_source(ROOT, state.source)
-        state.array_element_metadata_raw_checks[state.source] = (
-            "_callable_storage_child_abi(array" in state.text
-            or "elem_metadata = project_callable_storage_fields_for_abi" in state.text
+    for source_name in state.array_element_metadata_sources:
+        source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
+        state.array_element_metadata_raw_checks[source_name] = (
+            "_callable_storage_child_abi(array" in source_text
+            or "elem_metadata = project_callable_storage_fields_for_abi" in source_text
         )

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     state.representative_shapes: dict[str, str] = {}
@@ -56,11 +58,11 @@ def run(state: Any) -> Any:
     )
     if state.tuple_value_abi is None:
         state.errors.append("tuple value callable storage ABI was not inferred")
-    for state.name, state.abi in state.abis.items():
-        if state.abi is None:
-            state.errors.append(f"{state.name} callable storage ABI was not inferred")
+    for abi_name, abi in state.abis.items():
+        if abi is None:
+            state.errors.append(f"{abi_name} callable storage ABI was not inferred")
         else:
-            state.representative_shapes[state.name] = state.abi.describe()
+            state.representative_shapes[abi_name] = abi.describe()
     state.ref_literal_storage_abi_matches_recursive_model = False
     state.projected_child_ref_inner_storage_metadata_is_applied = False
     state.projected_tuple_array_ref_inner_storage_metadata_is_applied = False
@@ -196,7 +198,7 @@ def run(state: Any) -> Any:
                 == "dict_value(dict_value(callable(clean)))"
             )
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"ref literal recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )
@@ -236,7 +238,7 @@ def run(state: Any) -> Any:
             and state.iterator_abi.describe() == "list(callable(clean))"
             and (state.iterator_meta.get("elem_callable_abi") == "clean")
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"iterator cleanup recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )

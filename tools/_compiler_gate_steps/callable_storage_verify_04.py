@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     state.dict_iterator_type.iterator_metadata.value = state.int64_type
@@ -170,7 +172,7 @@ def run(state: Any) -> Any:
             state.lowering_consumes_return_abi
             and "array(tuple(callable(clean)))" in state.array_return_abis
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"array return value-boundary recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )
@@ -178,7 +180,7 @@ def run(state: Any) -> Any:
     try:
 
         def return_copy_abi_description(
-            return_type, opcode: Opcode, func_name: str
+            return_type, opcode, func_name: str
         ) -> tuple[str | None, str | None]:
             value_ref = state.HirNameRef(name="value")
             value_ref.resolved_type = return_type
@@ -272,7 +274,7 @@ def run(state: Any) -> Any:
                 )
             )
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"return copy value-boundary recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )
@@ -334,7 +336,7 @@ def run(state: Any) -> Any:
         state.array_cleanup_ok = (
             state.array_cleanup_abis.count("tuple(callable(clean))") >= 2
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"array cleanup recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )

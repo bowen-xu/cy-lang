@@ -25,28 +25,26 @@ def run(state: Any) -> Any:
         state.list_arg = state.MirVar(name="%array_list", type=state.list_tuple_type)
         state.dict_arg = state.MirVar(name="%array_dict", type=state.dict_tuple_type)
         state.set_arg = state.MirVar(name="%array_set", type=state.set_tuple_type)
-        for state.arg in (state.list_arg, state.dict_arg, state.set_arg):
-            state.layout_codegen._bind_mir_var(state.arg, state.container_ptr)
-        for state.index, state.arg in enumerate(
+        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+            state.layout_codegen._bind_mir_var(arg, state.container_ptr)
+        for index, arg in enumerate(
             (state.variant_arg, state.list_arg, state.dict_arg, state.set_arg)
         ):
-            state.array_type = state.HirArrayType(inner=state.arg.type, size=1)
-            state.array_abi = state.clean_callable_storage_abi_for_type(
-                state.array_type
-            )
-            state.array_dest = state.MirVar(
-                name=f"%array_initializer_dest_{state.index}", type=state.array_type
+            array_type = state.HirArrayType(inner=arg.type, size=1)
+            array_abi = state.clean_callable_storage_abi_for_type(array_type)
+            array_dest = state.MirVar(
+                name=f"%array_initializer_dest_{index}", type=array_type
             )
             state.layout_codegen._emit_new_array(
                 state.MirInstr(
                     opcode=state.Opcode.NEW_ARRAY,
-                    dest=state.array_dest,
+                    dest=array_dest,
                     rhs=state.MirOperand(
                         kind="const",
                         value={
-                            "array_type": state.array_type,
-                            "callable_storage_abi": state.array_abi,
-                            "values": [state.arg],
+                            "array_type": array_type,
+                            "callable_storage_abi": array_abi,
+                            "values": [arg],
                             "skip_elem_ctor": True,
                         },
                     ),
@@ -98,9 +96,9 @@ def run(state: Any) -> Any:
             name="%variant_new_set", type=state.set_tuple_type
         )
         state.set_source.callable_storage_abi = state.abis["set_tuple"]
-        for state.source in (state.list_source, state.dict_source, state.set_source):
-            state.layout_codegen._bind_mir_var(state.source, state.container_ptr)
-        for state.index, (state.source, state.source_abi) in enumerate(
+        for source in (state.list_source, state.dict_source, state.set_source):
+            state.layout_codegen._bind_mir_var(source, state.container_ptr)
+        for index, (source, source_abi) in enumerate(
             (
                 (state.variant_source, state.abis["variant"]),
                 (state.list_source, state.abis["list_tuple"]),
@@ -108,24 +106,24 @@ def run(state: Any) -> Any:
                 (state.set_source, state.abis["set_tuple"]),
             )
         ):
-            state.target_variant_type = state.HirVariantType(
-                members=[state.source.type, state.int64_type]
+            target_variant_type = state.HirVariantType(
+                members=[source.type, state.int64_type]
             )
-            state.dest = state.MirVar(
-                name=f"%variant_new_dest_{state.index}", type=state.target_variant_type
+            dest = state.MirVar(
+                name=f"%variant_new_dest_{index}", type=target_variant_type
             )
             state.layout_codegen._emit_variant_new(
                 state.MirInstr(
                     opcode=state.Opcode.VARIANT_NEW,
-                    dest=state.dest,
-                    lhs=state.MirOperand(kind="var", value=state.source),
+                    dest=dest,
+                    lhs=state.MirOperand(kind="var", value=source),
                     rhs=state.MirOperand(
                         kind="const",
                         value={
-                            "variant_type": state.target_variant_type,
+                            "variant_type": target_variant_type,
                             "selected_index": 0,
-                            "value_type": state.source.type,
-                            "callable_storage_abi": state.source_abi,
+                            "value_type": source.type,
+                            "callable_storage_abi": source_abi,
                         },
                     ),
                 )
@@ -222,48 +220,44 @@ def run(state: Any) -> Any:
                 rhs=state.MirOperand(kind="var", value=state.variant_target),
             )
         )
-        for state.label, state.source_type, state.source_abi in (
+        for label, source_type, source_abi in (
             ("list", state.list_tuple_type, state.abis["list_tuple"]),
             ("dict", state.dict_tuple_type, state.abis["dict_tuple"]),
             ("set", state.set_tuple_type, state.abis["set_tuple"]),
             ("array", state.array_tuple_type, state.abis["array_tuple"]),
         ):
-            state.source = state.MirVar(
-                name=f"%store_{state.label}", type=state.source_type
-            )
-            state.source.callable_storage_abi = state.source_abi
-            state.target = state.MirVar(
-                name=f"%store_{state.label}_target", type=state.source_type
-            )
-            state.source_value = (
+            source = state.MirVar(name=f"%store_{label}", type=source_type)
+            source.callable_storage_abi = source_abi
+            target = state.MirVar(name=f"%store_{label}_target", type=source_type)
+            source_value = (
                 state.ll.create_constant(
                     state.layout_codegen._llvm_type_for_callable_storage_abi(
-                        state.source_type, state.source_abi
+                        source_type, source_abi
                     ),
                     None,
                 )
-                if isinstance(state.source_type, state.HirArrayType)
+                if isinstance(source_type, state.HirArrayType)
                 else state.container_ptr
             )
-            state.target_type = (
+            target_type = (
                 state.layout_codegen._llvm_type_for_callable_storage_abi(
-                    state.source_type, state.source_abi
+                    source_type, source_abi
                 )
-                if isinstance(state.source_type, state.HirArrayType)
+                if isinstance(source_type, state.HirArrayType)
                 else state.ll.create_pointer_type(state.layout_codegen._int8)
             )
-            state.layout_codegen._bind_mir_var(state.source, state.source_value)
+            state.layout_codegen._bind_mir_var(source, source_value)
             state.layout_codegen._bind_mir_var(
-                state.target,
+                target,
                 state.layout_codegen._builder.alloca(
-                    state.target_type, name=f"store_{state.label}_target"
+                    target_type, name=f"store_{label}_target"
                 ),
             )
             state.layout_codegen._emit_memory_instr(
                 state.MirInstr(
                     opcode=state.Opcode.STORE,
-                    lhs=state.MirOperand(kind="var", value=state.source),
-                    rhs=state.MirOperand(kind="var", value=state.target),
+                    lhs=state.MirOperand(kind="var", value=source),
+                    rhs=state.MirOperand(kind="var", value=target),
                 )
             )
         state.layout_codegen._builder.ret_void()
@@ -353,10 +347,10 @@ def run(state: Any) -> Any:
             )
         )
         for (
-            state.label,
-            state.source_type,
-            state.target_abi,
-            state.target_llvm_type,
+            label,
+            source_type,
+            target_abi,
+            target_llvm_type,
         ) in (
             (
                 "list",
@@ -385,30 +379,30 @@ def run(state: Any) -> Any:
                 ),
             ),
         ):
-            state.source = state.MirVar(
-                name=f"%store_target_{state.label}_source", type=state.source_type
+            source = state.MirVar(
+                name=f"%store_target_{label}_source", type=source_type
             )
-            state.target = state.MirVar(
-                name=f"%store_target_{state.label}_target", type=state.source_type
+            target = state.MirVar(
+                name=f"%store_target_{label}_target", type=source_type
             )
-            state.target.callable_storage_abi = state.target_abi
-            state.source_value = (
-                state.ll.create_constant(state.target_llvm_type, None)
-                if isinstance(state.source_type, state.HirArrayType)
+            target.callable_storage_abi = target_abi
+            source_value = (
+                state.ll.create_constant(target_llvm_type, None)
+                if isinstance(source_type, state.HirArrayType)
                 else state.container_ptr
             )
-            state.layout_codegen._bind_mir_var(state.source, state.source_value)
+            state.layout_codegen._bind_mir_var(source, source_value)
             state.layout_codegen._bind_mir_var(
-                state.target,
+                target,
                 state.layout_codegen._builder.alloca(
-                    state.target_llvm_type, name=f"store_target_{state.label}_target"
+                    target_llvm_type, name=f"store_target_{label}_target"
                 ),
             )
             state.layout_codegen._emit_memory_instr(
                 state.MirInstr(
                     opcode=state.Opcode.STORE,
-                    lhs=state.MirOperand(kind="var", value=state.source),
-                    rhs=state.MirOperand(kind="var", value=state.target),
+                    lhs=state.MirOperand(kind="var", value=source),
+                    rhs=state.MirOperand(kind="var", value=target),
                 )
             )
         state.layout_codegen._builder.ret_void()

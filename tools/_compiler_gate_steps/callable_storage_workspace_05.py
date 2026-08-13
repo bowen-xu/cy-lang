@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     try:
@@ -12,7 +14,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_cref_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic cref callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -24,7 +26,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_tuple_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -36,7 +38,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_ref_tuple_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic ref tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -48,7 +50,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_cref_tuple_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic cref tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -60,7 +62,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_array_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic array callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -72,7 +74,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_ref_array_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic ref array callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -84,7 +86,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_cref_array_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic cref array callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )

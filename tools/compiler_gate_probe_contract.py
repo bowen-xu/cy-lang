@@ -31,6 +31,7 @@ class _CompileGateFile(Protocol):
         *,
         search_paths: list[str],
         compiled: dict[str, object],
+        opt_level: str | int | None = 0,
     ) -> str: ...
 
 
@@ -48,6 +49,7 @@ def compile_gate_file(
     *,
     search_paths: list[str],
     compiled: dict[str, object],
+    opt_level: str | int | None = 0,
 ) -> str:
     """通过编译器公开入口编译单个 gate 探针。"""
 
@@ -55,7 +57,12 @@ def compile_gate_file(
     from cyc.compiler import compile_file as compiler_compile_file
 
     compile_file = cast(_CompileGateFile, compiler_compile_file)
-    return compile_file(filepath, search_paths=search_paths, compiled=compiled)
+    return compile_file(
+        filepath,
+        search_paths=search_paths,
+        compiled=compiled,
+        opt_level=opt_level,
+    )
 
 
 def compiler_gate_probe_errors() -> tuple[type[Exception], ...]:

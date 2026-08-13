@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     try:
@@ -11,7 +13,7 @@ def run(state: Any) -> Any:
             target=state.type_object_constructor_ref_array_callable_param_ir_checks,
             detail_name="type_object_constructor_ref_array_callable_param",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object constructor ref array callable param guard failed: {type(exc).__name__}: {exc}"
         )
@@ -22,7 +24,7 @@ def run(state: Any) -> Any:
             target=state.type_object_constructor_cref_array_callable_param_ir_checks,
             detail_name="type_object_constructor_cref_array_callable_param",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object constructor cref array callable param guard failed: {type(exc).__name__}: {exc}"
         )
@@ -32,7 +34,7 @@ def run(state: Any) -> Any:
             "\n                def add20(x: int64) -> int64:\n                    return x + 20\n\n                def add1(x: int64) -> int64:\n                    return x + 1\n\n                class Speaker:\n                    @interface\n                    def speak(self) -> int64: ...\n\n                class Dog:\n                    funcs: ref[list[callable[[int64], int64]]]\n                    mapping: cref[dict[int64, callable[[int64], int64]]]\n\n                    def __init__(self, funcs: ref[list[callable[[int64], int64]]], mapping: cref[dict[int64, callable[[int64], int64]]]):\n                        self.funcs = funcs\n                        self.mapping = mapping\n\n                    def get_funcs(self) -> ref[list[callable[[int64], int64]]]:\n                        return self.funcs\n\n                    @const\n                    def get_mapping(self) -> cref[dict[int64, callable[[int64], int64]]]:\n                        return self.mapping\n\n                    def speak(self) -> int64:\n                        funcs = self.get_funcs()\n                        mapping = self.get_mapping()\n                        return funcs()[0](20) + mapping()[1](1)\n\n                def make_and_speak(t: type[Speaker]) -> int64:\n                    funcs = [add20]\n                    mapping = {1: add1}\n                    value = t(ref(funcs), cref(mapping))\n                    if isinstance(value, Dog):\n                        return value.speak()\n                    return 0\n\n                def main() -> int64:\n                    t: type[Speaker] = Dog\n                    return make_and_speak(t)\n                ",
             target=state.type_object_constructor_ref_container_callable_param_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object constructor ref container callable param guard failed: {type(exc).__name__}: {exc}"
         )
@@ -43,7 +45,7 @@ def run(state: Any) -> Any:
             target=state.type_object_constructor_cref_container_callable_param_ir_checks,
             detail_name="type_object_constructor_cref_container_callable_param",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object constructor cref container callable param guard failed: {type(exc).__name__}: {exc}"
         )
@@ -55,7 +57,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -67,7 +69,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_ref_callable_return_immediate_call_ir_checks,
             dispatch_kind="vref_dynamic",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic ref callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )

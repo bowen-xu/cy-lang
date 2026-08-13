@@ -31,8 +31,8 @@ def run(state: Any) -> Any:
         state.set_arg.callable_storage_abi = state.abis["set_tuple"]
         state.array_arg = state.MirVar(name="%call_array", type=state.array_tuple_type)
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
-        for state.arg in (state.list_arg, state.dict_arg, state.set_arg):
-            state.layout_codegen._bind_mir_var(state.arg, state.container_ptr)
+        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+            state.layout_codegen._bind_mir_var(arg, state.container_ptr)
         state.layout_codegen._bind_mir_var(
             state.array_arg,
             state.ll.create_constant(
@@ -115,8 +115,8 @@ def run(state: Any) -> Any:
             name="%invoke_array", type=state.array_tuple_type
         )
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
-        for state.arg in (state.list_arg, state.dict_arg, state.set_arg):
-            state.layout_codegen._bind_mir_var(state.arg, state.container_ptr)
+        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+            state.layout_codegen._bind_mir_var(arg, state.container_ptr)
         state.layout_codegen._bind_mir_var(
             state.array_arg,
             state.ll.create_constant(
@@ -132,9 +132,9 @@ def run(state: Any) -> Any:
                 state.variant_type, state.abis["variant"]
             ),
         )
-        for state.arg in (state.list_arg, state.dict_arg, state.set_arg):
+        for arg in (state.list_arg, state.dict_arg, state.set_arg):
             state.layout_codegen._get_invoke_arg(
-                state.arg,
+                arg,
                 target_type=state.ll.create_pointer_type(state.layout_codegen._int8),
             )
         state.layout_codegen._get_invoke_arg(
@@ -191,8 +191,8 @@ def run(state: Any) -> Any:
             name="%vref_call_array", type=state.array_tuple_type
         )
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
-        for state.arg in (state.list_arg, state.dict_arg, state.set_arg):
-            state.layout_codegen._bind_mir_var(state.arg, state.container_ptr)
+        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+            state.layout_codegen._bind_mir_var(arg, state.container_ptr)
         state.layout_codegen._bind_mir_var(
             state.array_arg,
             state.ll.create_constant(
@@ -316,8 +316,8 @@ def run(state: Any) -> Any:
             name="%type_object_array", type=state.array_tuple_type
         )
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
-        for state.arg in (state.list_arg, state.dict_arg, state.set_arg):
-            state.layout_codegen._bind_mir_var(state.arg, state.container_ptr)
+        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+            state.layout_codegen._bind_mir_var(arg, state.container_ptr)
         state.layout_codegen._bind_mir_var(
             state.array_arg,
             state.ll.create_constant(
@@ -327,14 +327,14 @@ def run(state: Any) -> Any:
                 None,
             ),
         )
-        for state.arg in (
+        for arg in (
             state.variant_arg,
             state.list_arg,
             state.dict_arg,
             state.set_arg,
             state.array_arg,
         ):
-            state.layout_codegen._type_object_dispatch_arg_value(state.arg)
+            state.layout_codegen._type_object_dispatch_arg_value(arg)
         state.layout_codegen._builder.ret_void()
     state.type_object_arg_variant_member_abis = state.seen_variant_copy_member_abis[
         state.type_object_arg_variant_seen_offset :
@@ -383,8 +383,8 @@ def run(state: Any) -> Any:
             name="%object_array", type=state.array_tuple_type
         )
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
-        for state.arg in (state.list_arg, state.dict_arg, state.set_arg):
-            state.layout_codegen._bind_mir_var(state.arg, state.container_ptr)
+        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+            state.layout_codegen._bind_mir_var(arg, state.container_ptr)
         state.layout_codegen._bind_mir_var(
             state.array_arg,
             state.ll.create_constant(
@@ -394,14 +394,14 @@ def run(state: Any) -> Any:
                 None,
             ),
         )
-        for state.arg in (
+        for arg in (
             state.variant_arg,
             state.list_arg,
             state.dict_arg,
             state.set_arg,
             state.array_arg,
         ):
-            state.layout_codegen._object_lifecycle_arg_value(state.arg)
+            state.layout_codegen._object_lifecycle_arg_value(arg)
         state.layout_codegen._builder.ret_void()
     state.object_lifecycle_arg_variant_member_abis = (
         state.seen_variant_copy_member_abis[

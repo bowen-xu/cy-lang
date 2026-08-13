@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     if "cy_alloc" not in state.layout_codegen._llvm_module.globals:
@@ -229,7 +231,7 @@ def run(state: Any) -> Any:
             and state.array_iterator_shapes.count("array(tuple(callable(clean)))") >= 2
             and (state.array_read_target_shapes.count("tuple(callable(clean))") >= 3)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"array read lowering recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )
@@ -327,7 +329,7 @@ def run(state: Any) -> Any:
             and state.array_mutation_addr_shapes.count("tuple(callable(clean))") >= 2
             and (state.array_mutation_store_shapes.count("tuple(callable(clean))") >= 2)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"array constructor/assignment recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     try:
@@ -11,7 +13,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_container_callable_return_immediate_call_ir_checks,
             detail_name="vref_dynamic_container_callable_return_immediate_call",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic container callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -23,7 +25,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_ref_container_callable_return_immediate_call_ir_checks,
             detail_name="vref_dynamic_ref_container_callable_return_immediate_call",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic ref container callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -35,7 +37,7 @@ def run(state: Any) -> Any:
             target=state.vref_dynamic_cref_container_callable_return_immediate_call_ir_checks,
             detail_name="vref_dynamic_cref_container_callable_return_immediate_call",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic cref container callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -47,7 +49,7 @@ def run(state: Any) -> Any:
             target=state.variant_method_callable_return_immediate_call_ir_checks,
             dispatch_kind="variant_method",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"variant method callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -59,7 +61,7 @@ def run(state: Any) -> Any:
             target=state.variant_method_ref_callable_return_immediate_call_ir_checks,
             dispatch_kind="variant_method",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"variant method ref callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -71,7 +73,7 @@ def run(state: Any) -> Any:
             target=state.variant_method_cref_callable_return_immediate_call_ir_checks,
             dispatch_kind="variant_method",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"variant method cref callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )

@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import re
+import textwrap
+from pathlib import Path
 from typing import Any
+
+from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT, compile_gate_file
+from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
 
 
 def run(state: Any) -> Any:
@@ -117,8 +122,8 @@ def run(state: Any) -> Any:
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-        ir = state.compile_file(
-            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        ir = compile_gate_file(
+            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
         )
         run_ir = _llvm_function_ir(ir, "run")
         linked = state.link_support_into_module(ir)
@@ -155,8 +160,8 @@ def run(state: Any) -> Any:
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-        ir = state.compile_file(
-            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        ir = compile_gate_file(
+            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
         )
         run_ir = _llvm_function_ir(ir, "run")
         linked = state.link_support_into_module(ir)
@@ -188,8 +193,8 @@ def run(state: Any) -> Any:
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-        ir = state.compile_file(
-            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        ir = compile_gate_file(
+            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
         )
         run_ir = _llvm_function_ir(ir, "run")
         linked = state.link_support_into_module(ir)
@@ -223,8 +228,8 @@ def run(state: Any) -> Any:
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-        ir = state.compile_file(
-            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        ir = compile_gate_file(
+            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
         )
         run_ir = _llvm_function_ir(ir, "run")
         linked = state.link_support_into_module(ir)
@@ -277,8 +282,8 @@ def run(state: Any) -> Any:
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-        ir = state.compile_file(
-            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        ir = compile_gate_file(
+            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
         )
         make_ir = _llvm_function_ir(ir, "make_and_speak")
         speak_ir = _llvm_function_ir(ir, "Dog__speak")
@@ -315,8 +320,8 @@ def run(state: Any) -> Any:
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-        ir = state.compile_file(
-            str(path), search_paths=[str(case_dir), str(ROOT)], compiled={}, opt_level=0
+        ir = compile_gate_file(
+            str(path), search_paths=[str(case_dir), str(COMPILER_GATE_ROOT)], compiled={}, opt_level=0
         )
         make_ir = _llvm_function_ir(ir, "make")
         speak_ir = _llvm_function_ir(ir, "Dog__speak")

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     try:
@@ -11,7 +13,7 @@ def run(state: Any) -> Any:
             callable_arg=41,
             target=state.vref_dynamic_return_isinstance_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic return isinstance narrowing guard failed: {type(exc).__name__}: {exc}"
         )
@@ -22,7 +24,7 @@ def run(state: Any) -> Any:
             callable_arg=40,
             target=state.vref_dynamic_return_not_isinstance_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic return not-isinstance narrowing guard failed: {type(exc).__name__}: {exc}"
         )
@@ -33,7 +35,7 @@ def run(state: Any) -> Any:
             callable_arg=40,
             target=state.vref_dynamic_return_match_binding_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"vref dynamic return match binding guard failed: {type(exc).__name__}: {exc}"
         )
@@ -44,7 +46,7 @@ def run(state: Any) -> Any:
             callable_arg=41,
             target=state.variant_method_return_isinstance_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"variant method return isinstance binding guard failed: {type(exc).__name__}: {exc}"
         )
@@ -55,7 +57,7 @@ def run(state: Any) -> Any:
             callable_arg=40,
             target=state.variant_method_return_match_binding_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"variant method return match binding guard failed: {type(exc).__name__}: {exc}"
         )

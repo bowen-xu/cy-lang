@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools._compiler_gate_sources import read_gate_source
+from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
+
 
 def run(state: Any) -> Any:
     from tools import codegen_ir_helpers as ll
@@ -115,60 +118,57 @@ def run(state: Any) -> Any:
     state.TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION = (
         TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION
     )
-    from cyc.compiler import compile_file
-
-    state.compile_file = compile_file
     from cyc.support import jit_execute, link_support_into_module
 
     state.jit_execute = jit_execute
     state.link_support_into_module = link_support_into_module
-    state.codegen_types_source = _read_gate_source(ROOT, "cyc/codegen/types.py")
-    state.codegen_functions_source = _read_gate_source(
-        ROOT,
+    state.codegen_types_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/types.py")
+    state.codegen_functions_source = read_gate_source(
+        COMPILER_GATE_ROOT,
         "cyc/codegen/functions.py",
     )
-    state.codegen_calls_source = _read_gate_source(ROOT, "cyc/codegen/calls.py")
-    state.codegen_eh_source = _read_gate_source(ROOT, "cyc/codegen/eh.py")
-    state.codegen_memory_source = _read_gate_source(ROOT, "cyc/codegen/memory.py")
-    state.codegen_container_list_source = _read_gate_source(
-        ROOT, "cyc/codegen/container_list.py"
+    state.codegen_calls_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/calls.py")
+    state.codegen_eh_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/eh.py")
+    state.codegen_memory_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py")
+    state.codegen_container_list_source = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/container_list.py"
     )
-    state.codegen_container_cleanup_source = _read_gate_source(
-        ROOT, "cyc/codegen/container_cleanup.py"
+    state.codegen_container_cleanup_source = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"
     )
-    state.mir_call_builtins_source = (ROOT / "cyc/mir/call_builtins.py").read_text(
+    state.mir_call_builtins_source = (COMPILER_GATE_ROOT / "cyc/mir/call_builtins.py").read_text(
         encoding="utf-8"
     )
-    state.mir_functions_source = _read_gate_source(ROOT, "cyc/mir/functions.py")
-    state.mir_constructors_source = (ROOT / "cyc/mir/constructors.py").read_text(
+    state.mir_functions_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/functions.py")
+    state.mir_constructors_source = (COMPILER_GATE_ROOT / "cyc/mir/constructors.py").read_text(
         encoding="utf-8"
     )
-    state.mir_call_attr_source = _read_gate_source(ROOT, "cyc/mir/call_attr.py")
+    state.mir_call_attr_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/call_attr.py")
     state.mir_attr_vref_source = (
-        ROOT / "cyc/mir/attribute_call_vref_primitive.py"
+        COMPILER_GATE_ROOT / "cyc/mir/attribute_call_vref_primitive.py"
     ).read_text(encoding="utf-8")
-    state.mir_expressions_source = _read_gate_source(ROOT, "cyc/mir/expressions.py")
-    state.mir_expr_utils_source = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
-    state.mir_variables_source = (ROOT / "cyc/mir/variables.py").read_text(
+    state.mir_expressions_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expressions.py")
+    state.mir_expr_utils_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
+    state.mir_variables_source = (COMPILER_GATE_ROOT / "cyc/mir/variables.py").read_text(
         encoding="utf-8"
     )
-    state.mir_lifetimes_source = (ROOT / "cyc/mir/lifetimes.py").read_text(
+    state.mir_lifetimes_source = (COMPILER_GATE_ROOT / "cyc/mir/lifetimes.py").read_text(
         encoding="utf-8"
     )
-    state.mir_sequence_loops_source = (ROOT / "cyc/mir/sequence_loops.py").read_text(
+    state.mir_sequence_loops_source = (COMPILER_GATE_ROOT / "cyc/mir/sequence_loops.py").read_text(
         encoding="utf-8"
     )
-    state.mir_variants_source = _read_gate_source(ROOT, "cyc/mir/variants.py")
-    state.mir_exceptions_source = _read_gate_source(ROOT, "cyc/mir/exceptions.py")
-    state.expression_calls_source = (ROOT / "cyc/mir/expression_calls.py").read_text(
+    state.mir_variants_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/variants.py")
+    state.mir_exceptions_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/exceptions.py")
+    state.expression_calls_source = (COMPILER_GATE_ROOT / "cyc/mir/expression_calls.py").read_text(
         encoding="utf-8"
     )
-    state.function_params_source = (ROOT / "cyc/mir/function_params.py").read_text(
+    state.function_params_source = (COMPILER_GATE_ROOT / "cyc/mir/function_params.py").read_text(
         encoding="utf-8"
     )
-    state.vref_tables_source = _read_gate_source(ROOT, "cyc/codegen/vref_tables.py")
-    state.vref_wrappers_source = _read_gate_source(ROOT, "cyc/codegen/vref_wrappers.py")
-    state.vref_abi_source = (ROOT / "cyc/vref_abi.py").read_text(encoding="utf-8")
+    state.vref_tables_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/vref_tables.py")
+    state.vref_wrappers_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/vref_wrappers.py")
+    state.vref_abi_source = (COMPILER_GATE_ROOT / "cyc/vref_abi.py").read_text(encoding="utf-8")
 
     def method_source(source: str, name: str) -> str:
         start = source.find(f"    def {name}(")
@@ -242,7 +242,7 @@ def run(state: Any) -> Any:
     )
     state.codegen_clean_false_inventory_source = "\n".join(
         source_path.read_text(encoding="utf-8")
-        for source_path in sorted((ROOT / "cyc/codegen").rglob("*.py"))
+        for source_path in sorted((COMPILER_GATE_ROOT / "cyc/codegen").rglob("*.py"))
     )
     state.vref_legacy_callable_rejection_source = state.method_source(
         state.vref_wrappers_source, "_legacy_callable_type_for_clean_vref_rejection"
@@ -287,7 +287,7 @@ def run(state: Any) -> Any:
         state.codegen_types_source, "_llvm_type_for_mir_var"
     )
     state.global_var_decl_source = state.method_source(
-        (ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8"),
+        (COMPILER_GATE_ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8"),
         "_declare_global_var",
     )
     state.legacy_callable_layout_clean_false_uses_are_isolated = (
@@ -322,23 +322,23 @@ def run(state: Any) -> Any:
             "_callable_metadata_uses_clean_abi(" in source
             for source in (
                 state.codegen_calls_source,
-                _read_gate_source(ROOT, "cyc/codegen/container_utils.py"),
-                _read_gate_source(ROOT, "cyc/codegen/container_cleanup.py"),
-                _read_gate_source(ROOT, "cyc/codegen/variant.py"),
-                _read_gate_source(ROOT, "cyc/codegen/memory.py"),
-                _read_gate_source(ROOT, "cyc/codegen/container_list.py"),
-                _read_gate_source(ROOT, "cyc/codegen/container_set.py"),
-                (ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8"),
+                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_utils.py"),
+                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"),
+                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py"),
+                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py"),
+                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_list.py"),
+                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_set.py"),
+                (COMPILER_GATE_ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8"),
             )
         )
         and (
             'clean=global_var.callable_abi == "clean"'
-            not in (ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8")
+            not in (COMPILER_GATE_ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8")
         )
     )
     state.type_object_dispatch_param_consumes_recursive_storage_abi = (
         "arg_callable_storage_abis"
-        in (ROOT / "cyc/mir/ir.py").read_text(encoding="utf-8")
+        in (COMPILER_GATE_ROOT / "cyc/mir/ir.py").read_text(encoding="utf-8")
         and "def _type_object_clean_callable_storage_abis_for_args("
         in state.mir_variants_source
         and ("arg_callable_storage_abis = (" in state.mir_variants_source)

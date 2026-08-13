@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     try:
@@ -11,7 +13,7 @@ def run(state: Any) -> Any:
             target=state.variant_method_container_callable_return_immediate_call_ir_checks,
             detail_name="variant_method_container_callable_return_immediate_call",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"variant method container callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -23,7 +25,7 @@ def run(state: Any) -> Any:
             target=state.variant_method_ref_container_callable_return_immediate_call_ir_checks,
             detail_name="variant_method_ref_container_callable_return_immediate_call",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"variant method ref container callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -35,7 +37,7 @@ def run(state: Any) -> Any:
             target=state.variant_method_cref_container_callable_return_immediate_call_ir_checks,
             detail_name="variant_method_cref_container_callable_return_immediate_call",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"variant method cref container callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -46,7 +48,7 @@ def run(state: Any) -> Any:
             callable_arg=41,
             target=state.type_object_static_return_isinstance_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static return isinstance narrowing guard failed: {type(exc).__name__}: {exc}"
         )
@@ -57,7 +59,7 @@ def run(state: Any) -> Any:
             callable_arg=40,
             target=state.type_object_static_return_not_isinstance_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static return not-isinstance narrowing guard failed: {type(exc).__name__}: {exc}"
         )
@@ -68,7 +70,7 @@ def run(state: Any) -> Any:
             callable_arg=41,
             target=state.type_object_static_return_match_binding_ir_checks,
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static return match binding guard failed: {type(exc).__name__}: {exc}"
         )

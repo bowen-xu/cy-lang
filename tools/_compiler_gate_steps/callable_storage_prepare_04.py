@@ -3,6 +3,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from tools._compiler_gate_sources import read_gate_source
+from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
+
 
 def run(state: Any) -> Any:
     state.mir_list_dict_set_child_metadata_sources = (
@@ -15,25 +18,25 @@ def run(state: Any) -> Any:
         "cyc/mir/lvalues.py",
     )
     state.mir_list_dict_set_child_metadata_raw_checks: dict[str, bool] = {}
-    for state.source in state.mir_list_dict_set_child_metadata_sources:
-        state.text = _read_gate_source(ROOT, state.source)
-        state.mir_list_dict_set_child_metadata_raw_checks[state.source] = any(
+    for source_name in state.mir_list_dict_set_child_metadata_sources:
+        source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
+        state.mir_list_dict_set_child_metadata_raw_checks[source_name] = any(
             "_callable_storage_child_abi(" in line
             and "_clean_callable_storage_child_abi(" not in line
             and ('"list"' in line or '"dict_value"' in line or '"set"' in line)
-            for line in state.text.splitlines()
+            for line in source_text.splitlines()
         ) or any(
-            marker in state.text
+            marker in source_text
             for marker in ('child("list")', 'child("dict_value")', 'child("set")')
         )
-    state.expression_constructors_text = _read_gate_source(
-        ROOT, "cyc/mir/expression_constructors.py"
+    state.expression_constructors_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/mir/expression_constructors.py"
     )
-    state.mir_cleanup_text = _read_gate_source(ROOT, "cyc/mir/cleanup.py")
-    state.container_cleanup_text = _read_gate_source(
-        ROOT, "cyc/codegen/container_cleanup.py"
+    state.mir_cleanup_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/cleanup.py")
+    state.container_cleanup_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"
     )
-    state.variant_codegen_text = _read_gate_source(ROOT, "cyc/codegen/variant.py")
+    state.variant_codegen_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py")
     state.mir_literal_set_child_metadata_raw_shape_check = (
         'set_callable_storage_abi.kind == "set"' in state.expression_constructors_text
         or "set_callable_storage_abi.children" in state.expression_constructors_text
@@ -65,7 +68,7 @@ def run(state: Any) -> Any:
             "clean_callable_storage_abi_for_type(",
         )
     )
-    state.expr_utils_text = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
+    state.expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
     state.projected_child_ref_inner_metadata_is_applied = all(
         pattern in state.expr_utils_text
         for pattern in (
@@ -81,9 +84,9 @@ def run(state: Any) -> Any:
         "cyc/mir/dict_view_iterator_loops.py",
     )
     state.dict_items_preserves_value_ref_inner_metadata = all(
-        "tuple_elem_ref_inner_callable_abis" in (ROOT / source).read_text()
+        "tuple_elem_ref_inner_callable_abis" in (COMPILER_GATE_ROOT / source).read_text()
         and 'value_metadata.get("value_ref_inner_callable_abi")'
-        in (ROOT / source).read_text()
+        in (COMPILER_GATE_ROOT / source).read_text()
         for source in state.dict_items_ref_inner_metadata_sources
     )
     state.codegen_array_element_metadata_sources = (
@@ -91,14 +94,14 @@ def run(state: Any) -> Any:
         "cyc/codegen/container_list.py",
     )
     state.codegen_array_element_metadata_raw_checks: dict[str, bool] = {}
-    for state.source in state.codegen_array_element_metadata_sources:
-        state.text = _read_gate_source(ROOT, state.source)
-        state.codegen_array_element_metadata_raw_checks[state.source] = (
+    for source_name in state.codegen_array_element_metadata_sources:
+        source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
+        state.codegen_array_element_metadata_raw_checks[source_name] = (
             any(
                 "child_callable_storage_abi(" in line and '"array"' in line
-                for line in state.text.splitlines()
+                for line in source_text.splitlines()
             )
-            or "_array_element_callable_storage_abi" in state.text
+            or "_array_element_callable_storage_abi" in source_text
         )
     state.codegen_set_element_metadata_sources = (
         "cyc/codegen/calls.py",
@@ -107,11 +110,11 @@ def run(state: Any) -> Any:
         "cyc/codegen/memory.py",
     )
     state.codegen_set_element_metadata_raw_checks: dict[str, bool] = {}
-    for state.source in state.codegen_set_element_metadata_sources:
-        state.text = _read_gate_source(ROOT, state.source)
-        state.codegen_set_element_metadata_raw_checks[state.source] = any(
+    for source_name in state.codegen_set_element_metadata_sources:
+        source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
+        state.codegen_set_element_metadata_raw_checks[source_name] = any(
             "child_callable_storage_abi(" in line and '"set"' in line
-            for line in state.text.splitlines()
+            for line in source_text.splitlines()
         )
     state.codegen_list_dict_child_metadata_sources = (
         "cyc/codegen/calls.py",
@@ -121,35 +124,35 @@ def run(state: Any) -> Any:
         "cyc/codegen/memory.py",
     )
     state.codegen_list_dict_child_metadata_raw_checks: dict[str, bool] = {}
-    for state.source in state.codegen_list_dict_child_metadata_sources:
-        state.text = _read_gate_source(ROOT, state.source)
-        state.codegen_list_dict_child_metadata_raw_checks[state.source] = any(
+    for source_name in state.codegen_list_dict_child_metadata_sources:
+        source_text = read_gate_source(COMPILER_GATE_ROOT, source_name)
+        state.codegen_list_dict_child_metadata_raw_checks[source_name] = any(
             "child_callable_storage_abi(" in line
             and ('"list"' in line or '"dict_value"' in line)
-            for line in state.text.splitlines()
+            for line in source_text.splitlines()
         )
     state.codegen_callable_storage_meta_text = (
-        ROOT / "cyc/codegen/callable_storage_meta.py"
+        COMPILER_GATE_ROOT / "cyc/codegen/callable_storage_meta.py"
     ).read_text()
     state.codegen_calls_text = state.codegen_calls_source
-    state.codegen_container_dict_text = _read_gate_source(
-        ROOT, "cyc/codegen/container_dict.py"
+    state.codegen_container_dict_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/container_dict.py"
     )
-    state.codegen_container_list_text = _read_gate_source(
-        ROOT, "cyc/codegen/container_list.py"
+    state.codegen_container_list_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/container_list.py"
     )
-    state.codegen_container_set_text = _read_gate_source(
-        ROOT, "cyc/codegen/container_set.py"
+    state.codegen_container_set_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/container_set.py"
     )
-    state.codegen_container_utils_text = _read_gate_source(
-        ROOT, "cyc/codegen/container_utils.py"
+    state.codegen_container_utils_text = read_gate_source(
+        COMPILER_GATE_ROOT, "cyc/codegen/container_utils.py"
     )
-    state.codegen_memory_text = _read_gate_source(ROOT, "cyc/codegen/memory.py")
-    state.codegen_variant_text = _read_gate_source(ROOT, "cyc/codegen/variant.py")
+    state.codegen_memory_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py")
+    state.codegen_variant_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py")
     state.callable_storage_abi_text = (
-        ROOT / "cyc/mir/callable_storage_abi.py"
+        COMPILER_GATE_ROOT / "cyc/mir/callable_storage_abi.py"
     ).read_text()
-    state.mir_expr_utils_text = _read_gate_source(ROOT, "cyc/mir/expr_utils.py")
+    state.mir_expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
     state.recursive_child_accessor_is_centralized = (
         "def child(self, expected_kind: str)" in state.callable_storage_abi_text
         and "return abi.child(expected_kind)"
@@ -157,37 +160,37 @@ def run(state: Any) -> Any:
         and ("abi.child(expected_kind)" in state.mir_expr_utils_text)
     )
     state.recursive_child_accessor_external_violations: list[str] = []
-    for state.source_root in ("cyc/codegen", "cyc/mir"):
-        for state.source_path in sorted((ROOT / state.source_root).rglob("*.py")):
-            state.rel_path = state.source_path.relative_to(ROOT).as_posix()
-            if state.rel_path == "cyc/mir/callable_storage_abi.py":
+    for source_root in ("cyc/codegen", "cyc/mir"):
+        for source_path in sorted((COMPILER_GATE_ROOT / source_root).rglob("*.py")):
+            relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
+            if relative_path == "cyc/mir/callable_storage_abi.py":
                 continue
             if re.search(
                 "\\.children\\b|getattr\\([^)]*,\\s*[\\\"']children[\\\"']",
-                state.source_path.read_text(encoding="utf-8"),
+                source_path.read_text(encoding="utf-8"),
             ):
                 state.recursive_child_accessor_external_violations.append(
-                    state.rel_path
+                    relative_path
                 )
     state.recursive_child_accessor_external_indexing_removed = (
         not state.recursive_child_accessor_external_violations
     )
     state.mir_tuple_child_direct_access_violations: list[str] = []
-    for state.source_path in sorted((ROOT / "cyc/mir").rglob("*.py")):
-        state.rel_path = state.source_path.relative_to(ROOT).as_posix()
-        if state.rel_path in {
+    for source_path in sorted((COMPILER_GATE_ROOT / "cyc/mir").rglob("*.py")):
+        relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
+        if relative_path in {
             "cyc/mir/callable_storage_abi.py",
             "cyc/mir/expr_utils.py",
             "cyc/mir/function_field_callable_metadata.py",
             "cyc/mir/function_module_tables.py",
-        } or state.rel_path.startswith("cyc/mir/expression_"):
+        } or relative_path.startswith("cyc/mir/expression_"):
             continue
-        state.source_text = state.source_path.read_text(encoding="utf-8")
+        source_text = source_path.read_text(encoding="utf-8")
         if (
-            'child_at("tuple"' in state.source_text
-            or 'children_for("tuple")' in state.source_text
+            'child_at("tuple"' in source_text
+            or 'children_for("tuple")' in source_text
         ):
-            state.mir_tuple_child_direct_access_violations.append(state.rel_path)
+            state.mir_tuple_child_direct_access_violations.append(relative_path)
     state.mir_tuple_child_metadata_uses_shared_helper = (
         "def _tuple_child_callable_storage_abi(" in state.mir_expr_utils_text
         and "def _tuple_child_callable_storage_abis(" in state.mir_expr_utils_text
@@ -199,30 +202,30 @@ def run(state: Any) -> Any:
         and (not state.mir_tuple_child_direct_access_violations)
         and (
             "def _tuple_child_callable_storage_abi("
-            not in _read_gate_source(ROOT, "cyc/mir/expression_constructors.py")
+            not in read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expression_constructors.py")
         )
     )
     state.mir_variant_member_direct_access_violations: list[str] = []
-    for state.source_path in sorted((ROOT / "cyc/mir").rglob("*.py")):
-        state.rel_path = state.source_path.relative_to(ROOT).as_posix()
-        if state.rel_path in {
+    for source_path in sorted((COMPILER_GATE_ROOT / "cyc/mir").rglob("*.py")):
+        relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
+        if relative_path in {
             "cyc/mir/callable_storage_abi.py",
             "cyc/mir/expr_utils.py",
-        } or state.rel_path.startswith("cyc/mir/expression_"):
+        } or relative_path.startswith("cyc/mir/expression_"):
             continue
-        state.source_text = state.source_path.read_text(encoding="utf-8")
+        source_text = source_path.read_text(encoding="utf-8")
         if (
-            'child_at("variant"' in state.source_text
-            or 'children_for("variant")' in state.source_text
+            'child_at("variant"' in source_text
+            or 'children_for("variant")' in source_text
         ):
-            state.mir_variant_member_direct_access_violations.append(state.rel_path)
+            state.mir_variant_member_direct_access_violations.append(relative_path)
     state.codegen_variant_member_direct_access_violations: list[str] = []
-    for state.source_path in sorted((ROOT / "cyc/codegen").rglob("*.py")):
-        state.rel_path = state.source_path.relative_to(ROOT).as_posix()
-        if state.rel_path == "cyc/codegen/callable_storage_meta.py":
+    for source_path in sorted((COMPILER_GATE_ROOT / "cyc/codegen").rglob("*.py")):
+        relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
+        if relative_path == "cyc/codegen/callable_storage_meta.py":
             continue
-        if 'child_at("variant"' in state.source_path.read_text(encoding="utf-8"):
-            state.codegen_variant_member_direct_access_violations.append(state.rel_path)
+        if 'child_at("variant"' in source_path.read_text(encoding="utf-8"):
+            state.codegen_variant_member_direct_access_violations.append(relative_path)
     state.mir_variant_member_metadata_uses_shared_helper = (
         "def _variant_member_callable_storage_abi(" in state.mir_expr_utils_text
         and "def _variant_member_callable_storage_abis(" in state.mir_expr_utils_text
@@ -234,17 +237,17 @@ def run(state: Any) -> Any:
         and (not state.mir_variant_member_direct_access_violations)
     )
     state.mir_ref_array_child_direct_access_violations: list[str] = []
-    for state.source_path in sorted((ROOT / "cyc/mir").rglob("*.py")):
-        state.rel_path = state.source_path.relative_to(ROOT).as_posix()
-        if state.rel_path in {
+    for source_path in sorted((COMPILER_GATE_ROOT / "cyc/mir").rglob("*.py")):
+        relative_path = source_path.relative_to(COMPILER_GATE_ROOT).as_posix()
+        if relative_path in {
             "cyc/mir/callable_storage_abi.py",
             "cyc/mir/expr_utils.py",
             "cyc/mir/function_module_tables.py",
-        } or state.rel_path.startswith("cyc/mir/expression_"):
+        } or relative_path.startswith("cyc/mir/expression_"):
             continue
-        state.source_text = state.source_path.read_text(encoding="utf-8")
-        if 'child("ref")' in state.source_text or 'child("array")' in state.source_text:
-            state.mir_ref_array_child_direct_access_violations.append(state.rel_path)
+        source_text = source_path.read_text(encoding="utf-8")
+        if 'child("ref")' in source_text or 'child("array")' in source_text:
+            state.mir_ref_array_child_direct_access_violations.append(relative_path)
     state.mir_ref_array_child_metadata_uses_shared_helpers = (
         "def _ref_inner_callable_storage_abi(" in state.mir_expr_utils_text
         and "def _array_element_callable_storage_abi(" in state.mir_expr_utils_text

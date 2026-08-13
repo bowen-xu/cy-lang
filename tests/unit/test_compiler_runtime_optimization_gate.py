@@ -8082,6 +8082,46 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     )
                 )
 
+    def test_callable_storage_steps_do_not_depend_on_facade_globals(self) -> None:
+        steps_dir = Path(__file__).resolve().parents[2] / "tools/_compiler_gate_steps"
+        for step_path in sorted(steps_dir.glob("callable_storage_*.py")):
+            with self.subTest(step=step_path.name):
+                tree = ast.parse(step_path.read_text(encoding="utf-8"))
+                self.assertFalse(
+                    any(
+                        isinstance(node, ast.ExceptHandler)
+                        and isinstance(node.type, ast.Name)
+                        and node.type.id == "Exception"
+                        for node in ast.walk(tree)
+                    )
+                )
+                self.assertFalse(
+                    any(
+                        isinstance(node, ast.Attribute)
+                        and isinstance(node.value, ast.Name)
+                        and node.value.id == "state"
+                        and node.attr == "compile_file"
+                        for node in ast.walk(tree)
+                    )
+                )
+                self.assertFalse(
+                    any(
+                        isinstance(node, ast.Name)
+                        and isinstance(node.ctx, ast.Load)
+                        and node.id in {"ROOT", "_read_gate_source"}
+                        for node in ast.walk(tree)
+                    )
+                )
+                self.assertFalse(
+                    any(
+                        isinstance(node, (ast.For, ast.comprehension))
+                        and isinstance(node.target, ast.Attribute)
+                        and isinstance(node.target.value, ast.Name)
+                        and node.target.value.id == "state"
+                        for node in ast.walk(tree)
+                    )
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

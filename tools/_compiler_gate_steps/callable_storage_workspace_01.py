@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
+
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 
 def run(state: Any) -> Any:
@@ -13,7 +16,7 @@ def run(state: Any) -> Any:
             target=state.type_object_static_callable_return_immediate_call_ir_checks,
             dispatch_kind="type_object_static",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -25,7 +28,7 @@ def run(state: Any) -> Any:
             target=state.type_object_static_ref_callable_return_immediate_call_ir_checks,
             dispatch_kind="type_object_static",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static ref callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -37,7 +40,7 @@ def run(state: Any) -> Any:
             target=state.type_object_static_cref_callable_return_immediate_call_ir_checks,
             dispatch_kind="type_object_static",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static cref callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -49,7 +52,7 @@ def run(state: Any) -> Any:
             target=state.type_object_static_tuple_callable_return_immediate_call_ir_checks,
             dispatch_kind="type_object_static",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -62,7 +65,7 @@ def run(state: Any) -> Any:
             target=state.type_object_static_ref_tuple_callable_return_immediate_call_ir_checks,
             dispatch_kind="type_object_static",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static ref tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -75,7 +78,7 @@ def run(state: Any) -> Any:
             target=state.type_object_static_cref_tuple_callable_return_immediate_call_ir_checks,
             dispatch_kind="type_object_static",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static cref tuple callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )
@@ -87,7 +90,7 @@ def run(state: Any) -> Any:
             target=state.type_object_static_array_callable_return_immediate_call_ir_checks,
             dispatch_kind="type_object_static",
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"type-object static array callable return immediate call guard failed: {type(exc).__name__}: {exc}"
         )

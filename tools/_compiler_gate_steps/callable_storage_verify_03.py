@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
 
 def run(state: Any) -> Any:
     try:
@@ -82,7 +84,7 @@ def run(state: Any) -> Any:
                 >= 2
             )
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"array scope cleanup recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )
@@ -154,7 +156,7 @@ def run(state: Any) -> Any:
             )
             and state.type_object_indices == {0}
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"dynamic dispatch array param recursive ABI probe failed: {type(exc).__name__}: {exc}"
         )
