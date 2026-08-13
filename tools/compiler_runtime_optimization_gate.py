@@ -24,6 +24,24 @@ from tools import _compiler_gate_primitive_support as _primitive_support
 from tools import _compiler_gate_primitives as _primitives
 from tools import _compiler_gate_schema_runtime as _schema_runtime
 from tools._compiler_gate_sources import read_gate_source
+from tools.compiler_gate_probe_contract import (
+    llvm_function_has_no_arg_signature as _llvm_function_has_no_arg_signature,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_function_ir as _llvm_function_ir,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_call as _llvm_ir_has_call,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_invoke as _llvm_ir_has_invoke,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_call_exc_flag as _llvm_ir_has_no_call_exc_flag,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
+)
 
 _CALLABLE_STORAGE_CHILD_ACCESSOR_PATTERN = (
     r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']"
@@ -149,54 +167,6 @@ def destructor_policy_guard_summary() -> dict[str, Any]:
         )
     _run_compiler_gate_steps(state, ())
     return _run_compiler_gate_step(state, "destructor_policy_finish")
-
-
-def _llvm_function_ir(ir: str, name: str) -> str:
-    start = 0
-    while True:
-        define_start = ir.find("define ", start)
-        if define_start == -1:
-            return ""
-        line_end = ir.find("\n", define_start)
-        if line_end == -1:
-            line_end = len(ir)
-        header = ir[define_start:line_end]
-        if f'@"{name}"' in header or f"@{name}" in header:
-            next_define = ir.find("\ndefine ", line_end)
-            return (
-                ir[define_start:] if next_define == -1 else ir[define_start:next_define]
-            )
-        start = line_end + 1
-
-
-def _llvm_ir_has_call(ir: str, return_type: str, name: str) -> bool:
-    return f'call {return_type} @"{name}"' in ir or f"call {return_type} @{name}" in ir
-
-
-def _llvm_ir_has_invoke(ir: str, return_type: str, name: str) -> bool:
-    return (
-        f'invoke {return_type} @"{name}"' in ir or f"invoke {return_type} @{name}" in ir
-    )
-
-
-def _llvm_function_has_no_arg_signature(
-    function_ir: str, return_type: str, name: str
-) -> bool:
-    if not function_ir:
-        return False
-    header = function_ir.splitlines()[0]
-    return (
-        f'define {return_type} @"{name}"()' in header
-        or f"define {return_type} @{name}()" in header
-    )
-
-
-def _llvm_ir_has_no_legacy_state(*irs: str) -> bool:
-    return all("__cy_legacy_exc_state" not in ir for ir in irs)
-
-
-def _llvm_ir_has_no_call_exc_flag(*irs: str) -> bool:
-    return all("call_exc_flag" not in ir for ir in irs)
 
 
 def external_lifecycle_guard_summary(*, root: Path = ROOT) -> dict[str, Any]:

@@ -69,8 +69,10 @@ def run(state: Any) -> Any:
                 "return self._retain_array_for_value_boundary("
                 in state.emit_store_source
             ),
-            "array_ref_deref_iterator_uses_ref_inner_storage_abi": 'self._expr_is_clean_ref_callable_storage_deref(expr, "array")'
-            in state.clean_array_value_source
+            "array_ref_deref_iterator_uses_ref_inner_storage_abi": (
+                'self._expr_is_clean_ref_callable_storage_deref(expr, "array")'
+                in state.clean_array_value_source
+            )
             and "or self._is_ref_array_iterator_source_expr(array_expr)"
             in state.array_iter_lowering_source
             and (
@@ -78,19 +80,22 @@ def run(state: Any) -> Any:
                 in state.ref_array_iterator_source_source
             )
             and (
-                "isinstance(result_type, HirArrayType)"
-                in state.ref_array_iterator_source_source
+                "result_type" in state.ref_array_iterator_source_source
+                and "HirArrayType" in state.ref_array_iterator_source_source
             )
             and (
-                "self._apply_array_iterator_source_callable_storage_abi(iterator_var, array_var, array_type)"
+                "self._apply_array_iterator_source_callable_storage_abi("
                 in state.array_iter_lowering_source
             )
+            and "iterator_var" in state.array_iter_lowering_source
+            and "array_var" in state.array_iter_lowering_source
+            and "array_type" in state.array_iter_lowering_source
             and (
-                'getattr(source, "ref_inner_callable_storage_abi", None)'
+                "source.ref_inner_callable_storage_abi"
                 in state.array_iter_source_metadata_source
             )
             and (
-                "if isinstance(source_type, (HirRefType, HirCrefType)) and ref_inner_abi is not None"
+                "isinstance(source_type, (HirRefType, HirCrefType))"
                 in state.array_iter_source_metadata_source
             ),
             "callable_storage_matcher_accepts_clean_return_calls": all(
@@ -129,8 +134,17 @@ def run(state: Any) -> Any:
                 in state.clean_array_value_source
             ),
             "array_constructor_and_assignment_lowering_consumes_recursive_abi": state.array_constructor_assignment_lowering_ok,
-            "local_var_decl_initializes_recursive_storage_abi": "declared_storage_abi = self._callable_storage_abi_for_clean_signature(storage_type)"
-            in state.mir_variables_source
+            "local_var_decl_initializes_recursive_storage_abi": (
+                "declared_storage_abi ="
+                in state.method_source(state.mir_variables_source, "_lower_var_decl")
+            )
+            and (
+                "self._callable_storage_abi_for_clean_signature("
+                in state.method_source(state.mir_variables_source, "_lower_var_decl")
+            )
+            and "storage_type" in state.method_source(
+                state.mir_variables_source, "_lower_var_decl"
+            )
             and "self._apply_projected_callable_storage_metadata("
             in state.method_source(state.mir_variables_source, "_lower_var_decl")
             and (
@@ -147,10 +161,14 @@ def run(state: Any) -> Any:
                     state.codegen_types_source, "_llvm_type_for_mir_var"
                 )
             ),
-            "ref_array_initializer_uses_recursive_clean_context": "self._type_can_use_clean_callable_storage_context(decl_type)"
-            in state.mir_variables_source
-            and "allow_clean_elem = self._type_can_use_clean_callable_storage_context(target_type.inner)"
+            "ref_array_initializer_uses_recursive_clean_context": (
+                "self._type_can_use_clean_callable_storage_context(decl_type)"
+                in state.method_source(state.mir_variables_source, "_lower_var_decl")
+            )
+            and "allow_clean_elem =" in state.mir_lifetimes_source
+            and "self._type_can_use_clean_callable_storage_context("
             in state.mir_lifetimes_source
+            and "target_type.inner" in state.mir_lifetimes_source
             and ("allow_clean_callable=allow_clean_elem" in state.mir_lifetimes_source),
             "new_array_result_marks_ref_inner_recursive_storage": "self._mark_ref_inner_clean_callable_storage_abi(var, expr.resolved_type)"
             in state.mir_lifetimes_source

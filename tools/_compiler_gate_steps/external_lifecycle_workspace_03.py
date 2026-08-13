@@ -2,6 +2,22 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import (
+    compiler_gate_probe_errors,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_function_ir as _llvm_function_ir,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_invoke as _llvm_ir_has_invoke,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_call_exc_flag as _llvm_ir_has_no_call_exc_flag,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
+)
+
 
 def run(state: Any) -> Any:
     try:
@@ -14,7 +30,7 @@ def run(state: Any) -> Any:
         state.checks["dependency_module_global_rollback_runs_under_source_imports"] = (
             state.dep_rollback_rc is not None and state.dep_rollback_rc != 0
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle dependency module-global rollback executable failed: {type(exc).__name__}: {exc}"
         )
@@ -34,7 +50,7 @@ def run(state: Any) -> Any:
         state.checks["normal_ir_has_no_call_exc_flag"] = _llvm_ir_has_no_call_exc_flag(
             state.normal_ir
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal IR failed: {type(exc).__name__}: {exc}"
         )
@@ -60,7 +76,7 @@ def run(state: Any) -> Any:
         state.checks["unwind_ir_has_no_call_exc_flag"] = _llvm_ir_has_no_call_exc_flag(
             state.unwind_ir
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind IR failed: {type(exc).__name__}: {exc}"
         )
@@ -84,7 +100,7 @@ def run(state: Any) -> Any:
         state.checks["normal_dict_list_ir_has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.normal_dict_list_ir)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal dict-list IR failed: {type(exc).__name__}: {exc}"
         )
@@ -114,7 +130,7 @@ def run(state: Any) -> Any:
         state.checks["unwind_dict_list_ir_has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.unwind_dict_list_ir)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind dict-list IR failed: {type(exc).__name__}: {exc}"
         )
@@ -144,7 +160,7 @@ def run(state: Any) -> Any:
         state.checks["normal_dict_list_parameter_ir_has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.normal_dict_list_param_ir)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal dict-list by-value parameter IR failed: {type(exc).__name__}: {exc}"
         )
@@ -183,7 +199,7 @@ def run(state: Any) -> Any:
         state.checks["unwind_dict_list_parameter_ir_has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.unwind_dict_list_param_ir)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind dict-list by-value parameter IR failed: {type(exc).__name__}: {exc}"
         )
@@ -213,7 +229,7 @@ def run(state: Any) -> Any:
         state.checks["normal_list_tuple_parameter_ir_has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.normal_list_tuple_param_ir)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal list-tuple by-value parameter IR failed: {type(exc).__name__}: {exc}"
         )
@@ -252,7 +268,7 @@ def run(state: Any) -> Any:
         state.checks["unwind_list_tuple_parameter_ir_has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.unwind_list_tuple_param_ir)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind list-tuple by-value parameter IR failed: {type(exc).__name__}: {exc}"
         )
@@ -276,7 +292,7 @@ def run(state: Any) -> Any:
         state.checks["normal_list_tuple_ir_has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.normal_list_tuple_ir)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle normal list-tuple IR failed: {type(exc).__name__}: {exc}"
         )
@@ -306,7 +322,7 @@ def run(state: Any) -> Any:
         state.checks["unwind_list_tuple_ir_has_no_call_exc_flag"] = (
             _llvm_ir_has_no_call_exc_flag(state.unwind_list_tuple_ir)
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle unwind list-tuple IR failed: {type(exc).__name__}: {exc}"
         )

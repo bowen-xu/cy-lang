@@ -2,6 +2,25 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools.compiler_gate_probe_contract import (
+    compiler_gate_probe_errors,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_function_has_no_arg_signature as _llvm_function_has_no_arg_signature,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_call as _llvm_ir_has_call,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_invoke as _llvm_ir_has_invoke,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_call_exc_flag as _llvm_ir_has_no_call_exc_flag,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
+)
+
 
 def run(state: Any) -> Any:
     try:
@@ -44,7 +63,7 @@ def run(state: Any) -> Any:
         state.checks[
             "dependency_module_global_dict_list_lifecycle_ir_has_no_call_exc_flag"
         ] = _llvm_ir_has_no_call_exc_flag(state.dict_list_ir)
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle dependency module-global dict-list lifecycle IR failed: {type(exc).__name__}: {exc}"
         )
@@ -94,7 +113,7 @@ def run(state: Any) -> Any:
         state.checks[
             "dependency_module_global_dict_list_rollback_ir_has_no_call_exc_flag"
         ] = _llvm_ir_has_no_call_exc_flag(state.dict_list_rollback_ir)
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle dependency module-global dict-list rollback IR failed: {type(exc).__name__}: {exc}"
         )
@@ -137,7 +156,7 @@ def run(state: Any) -> Any:
         state.checks[
             "dependency_module_global_variant_list_lifecycle_ir_has_no_call_exc_flag"
         ] = _llvm_ir_has_no_call_exc_flag(state.variant_list_ir)
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle dependency module-global variant-list lifecycle IR failed: {type(exc).__name__}: {exc}"
         )
@@ -190,7 +209,7 @@ def run(state: Any) -> Any:
         state.checks[
             "dependency_module_global_variant_list_rollback_ir_has_no_call_exc_flag"
         ] = _llvm_ir_has_no_call_exc_flag(state.variant_list_rollback_ir)
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle dependency module-global variant-list rollback IR failed: {type(exc).__name__}: {exc}"
         )
@@ -228,7 +247,7 @@ def run(state: Any) -> Any:
         state.checks[
             "dependency_module_global_array_list_lifecycle_ir_has_no_call_exc_flag"
         ] = _llvm_ir_has_no_call_exc_flag(state.array_list_ir)
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle dependency module-global array-list lifecycle IR failed: {type(exc).__name__}: {exc}"
         )
@@ -272,7 +291,7 @@ def run(state: Any) -> Any:
         state.checks[
             "dependency_module_global_array_list_rollback_ir_has_no_call_exc_flag"
         ] = _llvm_ir_has_no_call_exc_flag(state.array_list_rollback_ir)
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"external lifecycle dependency module-global array-list rollback IR failed: {type(exc).__name__}: {exc}"
         )

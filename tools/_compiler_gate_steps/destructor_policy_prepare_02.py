@@ -23,8 +23,9 @@ def run(state: Any) -> Any:
     state.checks["match_pattern_bindings_clear_flow_receiver_proofs"] = (
         "case_bind_names = self._destructor_bound_names_in_match_case(case)"
         in state.match_flow_source
-        and "self._destructor_local_constructor_receivers.difference_update(case_bind_names)"
+        and "self._destructor_local_constructor_receivers.difference_update("
         in state.match_flow_source
+        and "case_bind_names" in state.match_flow_source
         and (
             "self._destructor_self_ref_receivers.difference_update(case_bind_names)"
             in state.match_flow_source

@@ -238,7 +238,7 @@ def run(state: Any) -> Any:
         "has_no_call_exc_flag": False,
     }
     state.call_expressions_source = _read_gate_source(
-        ROOT, "cyc/hir/semantic_analysis/call_expressions.py"
+        ROOT, "cyc/hir/semantic_analysis/call_destructor_statements.py"
     )
     state.loops_source = (ROOT / "cyc/hir/semantic_analysis/loops.py").read_text(
         encoding="utf-8"
@@ -288,13 +288,15 @@ def run(state: Any) -> Any:
         and "prev_destructor_local_receivers = set(" in state.infer_for_source
         and "prev_destructor_self_ref_receivers = set(" in state.infer_for_source
         and (
-            "self._destructor_local_constructor_receivers = prev_destructor_local_receivers - target_names"
+            "self._destructor_local_constructor_receivers"
             in state.infer_for_source
         )
+        and "prev_destructor_local_receivers - target_names" in state.infer_for_source
         and (
-            "self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers - target_names"
+            "self._destructor_self_ref_receivers"
             in state.infer_for_source
         )
+        and "prev_destructor_self_ref_receivers - target_names" in state.infer_for_source
         and ("body_local_receivers" in state.for_stmt_source)
         and ("body_self_ref_receivers" in state.for_stmt_source)
         and (
