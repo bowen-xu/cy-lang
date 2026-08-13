@@ -103,6 +103,21 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 - [`compile-file-flow.md`](compile-file-flow.md)：`compile_file()` 主流程、错误出口、数据形态、不变量和
   后续 Review 分段。
 
+### PRR-001：TypeFlow 真实职责闭包审计
+
+| 字段 | 内容 |
+|---|---|
+| 状态 | 进行中 |
+| 目标 | 为 PRE-008 建立基于 AST 的方法调用图和 Tarjan SCC 证据，避免按编号分片机械重构 |
+| 范围 | `typeflow/_engine_*_part_*.py` 与 `typeflow/engine.py` 的实例方法及 `self` 调用 |
+| 已读资料 | Python 编程规范、重构规范、TypeFlow engine composition root、domain 值对象与单元/gate 测试 |
+| 预期验证 | 合成调用图单元测试、当前 TypeFlow inventory、Ruff、BasedPyright、compileall |
+| 完成条件 | 稳定报告方法节点、调用边、非平凡 SCC、跨职责边与未解析 capability，并据此选择首个迁移闭包 |
+
+当前 inventory：1,373 个 engine 方法、4,495 条静态 `self` 调用边、2,187 条跨职责边和 39 个非平凡
+递归 SCC。另有 3 个同名 capability 无法唯一解析，分别位于 builtin sequence、summary binding effect
+和 external summary 边界；迁移这些闭包前必须先建立显式 contract，不能按名字任取一个实现。
+
 ## 5. Review 笔记
 
 ### 2026-07-28：全项目阅读基线
@@ -254,6 +269,7 @@ IR backend provider 边界。
 | CR-006 | 2026-07-30 | P3 | HIR 编排 | `load_semantic_hir()` 后、单态化前重复运行未变化 HIR 的常量求值 | 待处理 | 当前证据表明可删除第二次调用；实现修改时补充“仅首轮调用一次”的编排测试，并保留 const + 单态化行为探针 |
 | CR-007 | 2026-07-30 | P2 | HIR 模块加载 | `load_semantic_hir()` 及直接 helper 的类型边界不完整，宽泛 cache、untyped profiler 和无返回类型 helper 传播 `Any` | 待处理 | 按函数级清单收紧签名；结构性问题分别通过 typed cache/load state、module metadata 和共享 profiler protocol 解决 |
 | CR-008 | 2026-07-30 | P3 | HIR provenance | `_tag_module_origin()` 注释把调用时机错误表述为 provenance 标记的因果依据 | 已完成 | 改为说明在外部声明进入前固定当前源码声明的原始归属，供后续 import、复制和依赖插入保留来源 |
+| CR-009 | 2026-08-14 | P2 | TypeFlow 结构 | `TypeFlowEngine` 由 100+ 编号 mixin 组成，分片通过开放式 `self` 和 facade 转口共享依赖，F401/F821 无法作为普通 lint 安全删除 | 进行中 | 先建立方法调用图与 Tarjan SCC inventory，再按真实递归闭包迁为显式 session/capability contract |
 
 新增问题时使用下一个连续编号。若问题转化为代码修改，应在同一行补充对应测试和提交。
 
