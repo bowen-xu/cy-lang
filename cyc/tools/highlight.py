@@ -478,7 +478,7 @@ def main() -> int:
         result = analyze_source(source, filename, files)
         sys.stdout.write(json.dumps(result, ensure_ascii=False))
         return 0
-    except Exception as exc:  # pragma: no cover - defensive CLI boundary
+    except Exception as exc:  # noqa: BLE001  # pragma: no cover - CLI 必须返回可解析结果。
         sys.stdout.write(json.dumps({
             "status": "partial",
             "tokens": [],

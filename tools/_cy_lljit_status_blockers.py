@@ -23,7 +23,7 @@ def _producer_backend_capability_dict() -> dict[str, Any]:
         from cyc.codegen.ir_backend_registry import ir_backend_provider_capabilities
 
         return dict(ir_backend_provider_capabilities())
-    except Exception as exc:
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
         return {
             "available": False,
             "backend": None,

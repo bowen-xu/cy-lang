@@ -82,7 +82,8 @@ def audit_cy_file_exception_abi_catching_error(
 ) -> CyFileExceptionAbiAudit:
     try:
         return audit_cy_file_exception_abi(path, root=root, search_paths=search_paths)
-    except Exception as exc:
+    # 批量审计必须把任意单文件编译失败记录到摘要，不能中止其余输入。
+    except Exception as exc:  # noqa: BLE001
         return CyFileExceptionAbiAudit(
             path=path,
             total_functions=0,

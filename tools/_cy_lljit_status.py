@@ -273,7 +273,7 @@ def _runtime_backend_capability_dict() -> dict[str, Any]:
                 "message",
             ),
         )
-    except Exception as exc:
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
         return {
             "available": False,
             "runtime_symbols": False,
@@ -318,7 +318,7 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, Any]:
         )
         data["planned_args"] = list(planned_args)
         return data
-    except Exception as exc:
+    except (ImportError, OSError, RuntimeError, ValueError) as exc:
         data = {
             "available": False,
             "backend": "lljit",
@@ -353,7 +353,7 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, Any]:
                     "diagnostic_hint",
                 ),
             ))
-        except Exception as capability_exc:
+        except (ImportError, OSError, RuntimeError, ValueError) as capability_exc:
             data["capability_probe_error"] = (
                 f"{type(capability_exc).__name__}: {capability_exc}"
             )
