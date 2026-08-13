@@ -175,7 +175,8 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 
 当前仍有 207 个 `_part_NN.py` / `_NN.py` 文件：TypeFlow 149 个、tools 58 个。编号本身不是错误，但大量文件名只表达切片顺序，没有表达职责。
 
-- [ ] 先对 TypeFlow 做 AST 调用图和 Tarjan 分析，识别真实递归闭包：抽象域、表达式推导、refinement、binding、summary、StopIteration、builtins、CFG、reporting。
+- [x] 已对 TypeFlow engine 建立 AST 方法调用图和 Tarjan 分析：当前为 1,373 个方法、4,495 条
+  `self` 调用边、2,187 条跨职责边和 39 个非平凡递归 SCC；最大 SCC 含 744 个方法。
 - [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
 - [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。
