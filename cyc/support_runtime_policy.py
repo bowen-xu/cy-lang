@@ -379,8 +379,7 @@ def _validate_bitcode_fragment_artifact(spec: BitcodeFragmentSpec) -> None:
 
 def _looks_like_native_runtime_symbol(name: str) -> bool:
     return (
-        name.startswith("cy_")
-        or name.startswith("__cy_typeinfo_")
+        name.startswith(("cy_", "__cy_typeinfo_"))
         or name == ZERO_COST_EH_PERSONALITY_SYMBOL
         or name in NATIVE_RUNTIME_EXACT_SYMBOLS
     )
@@ -388,7 +387,7 @@ def _looks_like_native_runtime_symbol(name: str) -> bool:
 
 def _looks_like_compiler_generated_abi_symbol(name: str) -> bool:
     return (
-        name.startswith("__cy_type_object_")
-        or name.startswith("__cy_vref_")
-        or name.startswith("__cy_interface_abi_")
+        name.startswith(
+            ("__cy_type_object_", "__cy_vref_", "__cy_interface_abi_")
+        )
     )

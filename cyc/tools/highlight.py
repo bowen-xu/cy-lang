@@ -61,7 +61,7 @@ class CollectingErrorListener(ErrorListener):
         super().__init__()
         self.errors: list[HighlightError] = []
 
-    def syntaxError(self, recognizer, offendingSymbol, line, column, msg, e):  # noqa: N802, ANN001
+    def syntaxError(self, recognizer, offendingSymbol, line, column, msg, e):
         self.errors.append(HighlightError(line=line, column=column, message=str(msg)))
 
 
@@ -138,10 +138,8 @@ def _name_tokens(node: Any) -> list[Token]:
 
 def _module_names_for_path(path: str) -> set[str]:
     normalized = path.replace("\\", "/").strip("/")
-    if normalized.startswith("web/examples/"):
-        normalized = normalized[len("web/examples/"):]
-    if normalized.endswith(".cy"):
-        normalized = normalized[:-3]
+    normalized = normalized.removeprefix("web/examples/")
+    normalized = normalized.removesuffix(".cy")
 
     parts = [part for part in normalized.split("/") if part]
     names: set[str] = set()
@@ -228,23 +226,23 @@ class SymbolDeclarationListener(CyListener):
         payload = _token_payload(token, token_type, modifiers)
         self.tokens[(payload.line, payload.column, payload.text)] = payload
 
-    def enterClass_def(self, ctx: CyParser.Class_defContext) -> None:  # noqa: N802
+    def enterClass_def(self, ctx: CyParser.Class_defContext) -> None:
         self._add_declaration(ctx, "class", "class")
 
-    def enterFunc_def(self, ctx: CyParser.Func_defContext) -> None:  # noqa: N802
+    def enterFunc_def(self, ctx: CyParser.Func_defContext) -> None:
         self._add_declaration(ctx, "function", "function")
 
-    def enterDecorated_top_level_target(self, ctx: CyParser.Decorated_top_level_targetContext) -> None:  # noqa: N802
+    def enterDecorated_top_level_target(self, ctx: CyParser.Decorated_top_level_targetContext) -> None:
         if ctx.DEF() is not None:
             self._add_declaration(ctx, "function", "function")
 
-    def enterTop_level_type_alias_decl(self, ctx: CyParser.Top_level_type_alias_declContext) -> None:  # noqa: N802
+    def enterTop_level_type_alias_decl(self, ctx: CyParser.Top_level_type_alias_declContext) -> None:
         self._add_declaration(ctx, "typeAlias", "type")
 
-    def enterType_alias_decl(self, ctx: CyParser.Type_alias_declContext) -> None:  # noqa: N802
+    def enterType_alias_decl(self, ctx: CyParser.Type_alias_declContext) -> None:
         self._add_declaration(ctx, "typeAlias", "type")
 
-    def enterAssociated_type_decl(self, ctx: CyParser.Associated_type_declContext) -> None:  # noqa: N802
+    def enterAssociated_type_decl(self, ctx: CyParser.Associated_type_declContext) -> None:
         self._add_declaration(ctx, "associatedType", "typeParameter")
 
 
@@ -370,7 +368,7 @@ class SymbolUseListener(CyListener):
         if alias_token is not None:
             self._add_module_token(alias_token)
 
-    def enterImport_stmt(self, ctx: CyParser.Import_stmtContext) -> None:  # noqa: N802
+    def enterImport_stmt(self, ctx: CyParser.Import_stmtContext) -> None:
         self._handle_import(
             ctx.dotted_name(),
             ctx.import_items(),
@@ -378,7 +376,7 @@ class SymbolUseListener(CyListener):
             alias_node=ctx.NAME(),
         )
 
-    def enterDecorated_top_level_target(self, ctx: CyParser.Decorated_top_level_targetContext) -> None:  # noqa: N802
+    def enterDecorated_top_level_target(self, ctx: CyParser.Decorated_top_level_targetContext) -> None:
         if ctx.FROM() is not None or ctx.IMPORT() is not None:
             self._handle_import(
                 ctx.dotted_name(),
@@ -387,53 +385,53 @@ class SymbolUseListener(CyListener):
                 alias_node=ctx.NAME(),
             )
 
-    def enterType_primary(self, ctx: CyParser.Type_primaryContext) -> None:  # noqa: N802
+    def enterType_primary(self, ctx: CyParser.Type_primaryContext) -> None:
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
-    def enterType_alias_type_primary(self, ctx: CyParser.Type_alias_type_primaryContext) -> None:  # noqa: N802
+    def enterType_alias_type_primary(self, ctx: CyParser.Type_alias_type_primaryContext) -> None:
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
-    def enterClass_match_pattern(self, ctx: CyParser.Class_match_patternContext) -> None:  # noqa: N802
+    def enterClass_match_pattern(self, ctx: CyParser.Class_match_patternContext) -> None:
         token = getattr(ctx, "type_name", None)
         self._add_symbol_use(token)
         self._add_builtin_use(token, {"class", "type"})
 
-    def enterDecorator_name(self, ctx: CyParser.Decorator_nameContext) -> None:  # noqa: N802
+    def enterDecorator_name(self, ctx: CyParser.Decorator_nameContext) -> None:
         token = _first_terminal_token(ctx)
         self._add_decorator_token(token)
         self._add_symbol_use(token)
 
-    def enterExcept_clause(self, ctx: CyParser.Except_clauseContext) -> None:  # noqa: N802
+    def enterExcept_clause(self, ctx: CyParser.Except_clauseContext) -> None:
         names = _name_tokens(ctx)
         self._add_builtin_use(names[0] if names else None, {"class"})
 
-    def enterSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> None:  # noqa: N802
+    def enterSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> None:
         if not ctx.children or ctx.children[0].getText() != "raise":
             return
         expr = ctx.expr() if hasattr(ctx, "expr") else None
         self._add_builtin_use(_first_name_token(expr), {"class"})
 
-    def enterTop_level_simple_stmt(self, ctx: CyParser.Top_level_simple_stmtContext) -> None:  # noqa: N802
+    def enterTop_level_simple_stmt(self, ctx: CyParser.Top_level_simple_stmtContext) -> None:
         if not ctx.children or ctx.children[0].getText() != "raise":
             return
         expr = ctx.expr() if hasattr(ctx, "expr") else None
         self._add_builtin_use(_first_name_token(expr), {"class"})
 
-    def enterAtom(self, ctx: CyParser.AtomContext) -> None:  # noqa: N802
+    def enterAtom(self, ctx: CyParser.AtomContext) -> None:
         # Constructor calls, generic constructors, and explicit name expressions share NAME terminals.
         # Only names found in the parser-derived symbol table are highlighted.
         self._add_first_name_use(ctx)
 
-    def enterNameExpr(self, ctx: CyParser.NameExprContext) -> None:  # noqa: N802
+    def enterNameExpr(self, ctx: CyParser.NameExprContext) -> None:
         self._add_first_name_use(ctx)
 
-    def enterGenericClassConsExpr(self, ctx: CyParser.GenericClassConsExprContext) -> None:  # noqa: N802
+    def enterGenericClassConsExpr(self, ctx: CyParser.GenericClassConsExprContext) -> None:
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
-    def enterGenericClassTypeObjectExpr(self, ctx: CyParser.GenericClassTypeObjectExprContext) -> None:  # noqa: N802
+    def enterGenericClassTypeObjectExpr(self, ctx: CyParser.GenericClassTypeObjectExprContext) -> None:
         self._add_first_name_use(ctx, allow_builtin_types={"class", "type"})
 
-    def enterPrimary(self, ctx: CyParser.PrimaryContext) -> None:  # noqa: N802
+    def enterPrimary(self, ctx: CyParser.PrimaryContext) -> None:
         atom = ctx.atom()
         if atom is None:
             return

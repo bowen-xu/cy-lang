@@ -107,7 +107,7 @@ def _dependency_source_artifacts(
         digest.update(b"\0")
         digest.update(dependency_ir.encode("utf-8"))
         digest.update(b"\0")
-        digest.update(f"O{opt_level}".encode("utf-8"))
+        digest.update(f"O{opt_level}".encode())
         artifact_dir = os.path.join(_cy_cache_root(), "dependency-objects", digest.hexdigest())
         os.makedirs(artifact_dir, exist_ok=True)
         object_path = os.path.join(artifact_dir, f"{module_name}.o")
