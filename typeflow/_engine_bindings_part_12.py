@@ -4,175 +4,20 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_helpers import (
-    _kwstar_value,
-)
 from typeflow._engine_model import (
     AbstractValue,
-    ArrayLiteral,
-    BinOp,
-    Call,
-    ClassPatternMatch,
-    ConditionalExpr,
-    Deref,
-    DictLiteral,
     Expr,
-    FieldAccess,
-    HasAttr,
-    IndexAccess,
     Invoke,
-    IsInstance,
-    Iterable,
-    KwStarArg,
-    LambdaExpr,
-    ListLiteral,
-    LiteralPatternMatch,
-    LocalFunctionExpr,
-    MatchPattern,
-    MethodCall,
-    Move,
-    Name,
-    NewObject,
-    RefOf,
-    SetLiteral,
-    SliceExpr,
-    StarArg,
-    TupleLiteral,
-    TuplePatternMatch,
     TypeEnv,
     TypeFlowError,
-    TypeIs,
     TypeKey,
     TypeKind,
-    TypeOf,
     TypeSet,
-    UnaryOp,
-    UnsafeCast,
-    VariantCons,
 )
 
 
 class _EngineBindingsPart12:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
-
-    def _free_names_in_expr(self, expr: Expr, *, bound: set[str], globals_: set[str]) -> set[str]:
-        if isinstance(expr, Name):
-            return {expr.name} if expr.name not in bound and expr.name not in globals_ else set()
-        if isinstance(expr, Move):
-            return self._free_names_in_expr(expr.target, bound=bound, globals_=globals_)
-        if isinstance(expr, LambdaExpr):
-            nested_bound = set(bound) | {param.name for param in expr.params}
-            return self._free_names_in_stmts(expr.body, bound=nested_bound, globals_=set(globals_))
-        if isinstance(expr, LocalFunctionExpr):
-            nested_bound = set(bound) | {expr.name} | {param.name for param in expr.params}
-            return self._free_names_in_stmts(expr.body, bound=nested_bound, globals_=set(globals_))
-        if isinstance(expr, (ListLiteral, SetLiteral, TupleLiteral)):
-            return set().union(*(self._free_names_in_expr(item, bound=bound, globals_=globals_) for item in expr.elements))
-        if isinstance(expr, ArrayLiteral):
-            return set().union(*(self._free_names_in_expr(item, bound=bound, globals_=globals_) for item in expr.elements))
-        if isinstance(expr, DictLiteral):
-            free: set[str] = set()
-            for key, value in expr.entries:
-                free.update(self._free_names_in_expr(key, bound=bound, globals_=globals_))
-                free.update(self._free_names_in_expr(value, bound=bound, globals_=globals_))
-            return free
-        if isinstance(expr, (IsInstance, TypeOf, TypeIs, HasAttr)):
-            return self._free_names_in_expr(expr.expr, bound=bound, globals_=globals_)
-        if isinstance(expr, VariantCons):
-            return self._free_names_in_expr(expr.value, bound=bound, globals_=globals_)
-        if isinstance(expr, UnsafeCast):
-            return self._free_names_in_expr(expr.value, bound=bound, globals_=globals_)
-        if isinstance(expr, BinOp):
-            return self._free_names_in_expr(expr.left, bound=bound, globals_=globals_) | self._free_names_in_expr(expr.right, bound=bound, globals_=globals_)
-        if isinstance(expr, UnaryOp):
-            return self._free_names_in_expr(expr.operand, bound=bound, globals_=globals_)
-        if isinstance(expr, ConditionalExpr):
-            return (
-                self._free_names_in_expr(expr.condition, bound=bound, globals_=globals_)
-                | self._free_names_in_expr(expr.true_expr, bound=bound, globals_=globals_)
-                | self._free_names_in_expr(expr.false_expr, bound=bound, globals_=globals_)
-            )
-        if isinstance(expr, Call):
-            return self._free_names_in_call_parts(expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_)
-        if isinstance(expr, StarArg):
-            return self._free_names_in_expr(expr.value, bound=bound, globals_=globals_)
-        if isinstance(expr, KwStarArg):
-            return self._free_names_in_expr(expr.value, bound=bound, globals_=globals_)
-        if isinstance(expr, Invoke):
-            return self._free_names_in_expr(expr.callable_expr, bound=bound, globals_=globals_) | self._free_names_in_call_parts(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                bound=bound,
-                globals_=globals_,
-            )
-        if isinstance(expr, NewObject):
-            return self._free_names_in_call_parts(expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_)
-        if isinstance(expr, FieldAccess):
-            return self._free_names_in_expr(expr.receiver, bound=bound, globals_=globals_)
-        if isinstance(expr, MethodCall):
-            return self._free_names_in_expr(expr.receiver, bound=bound, globals_=globals_) | self._free_names_in_call_parts(
-                expr.args, expr.kwargs, expr.kwarg_unpacks, bound=bound, globals_=globals_
-            )
-        if isinstance(expr, IndexAccess):
-            return self._free_names_in_expr(expr.receiver, bound=bound, globals_=globals_) | self._free_names_in_expr(expr.index, bound=bound, globals_=globals_)
-        if isinstance(expr, SliceExpr):
-            parts = [part for part in (expr.start, expr.stop, expr.step) if part is not None]
-            return set().union(*(self._free_names_in_expr(part, bound=bound, globals_=globals_) for part in parts))
-        if isinstance(expr, RefOf):
-            return self._free_names_in_expr(expr.target, bound=bound, globals_=globals_)
-        if isinstance(expr, Deref):
-            return self._free_names_in_expr(expr.ref, bound=bound, globals_=globals_)
-        if isinstance(expr, TuplePatternMatch):
-            return self._free_names_in_expr(expr.subject, bound=bound, globals_=globals_) | self._free_names_in_match_patterns(
-                expr.elements,
-                bound=bound,
-                globals_=globals_,
-            )
-        if isinstance(expr, ClassPatternMatch):
-            return self._free_names_in_expr(expr.subject, bound=bound, globals_=globals_) | self._free_names_in_match_patterns(
-                (expr.pattern,),
-                bound=bound,
-                globals_=globals_,
-            )
-        if isinstance(expr, LiteralPatternMatch):
-            return self._free_names_in_expr(expr.subject, bound=bound, globals_=globals_) | self._free_names_in_expr(expr.literal, bound=bound, globals_=globals_)
-        return set()
-
-    def _free_names_in_match_patterns(self, patterns: Iterable[MatchPattern], *, bound: set[str], globals_: set[str]) -> set[str]:
-        free: set[str] = set()
-        for pattern in patterns:
-            if pattern.kind == "literal" and pattern.literal is not None:
-                free.update(self._free_names_in_expr(pattern.literal, bound=bound, globals_=globals_))
-            if pattern.elements:
-                free.update(self._free_names_in_match_patterns(pattern.elements, bound=bound, globals_=globals_))
-            if pattern.fields:
-                free.update(
-                    self._free_names_in_match_patterns(
-                        (field_pattern for _, field_pattern in pattern.fields),
-                        bound=bound,
-                        globals_=globals_,
-                    )
-                )
-        return free
-
-    def _free_names_in_call_parts(
-        self,
-        args: tuple[Expr, ...],
-        kwargs: tuple[tuple[str, Expr], ...],
-        kwarg_unpacks: tuple[Expr, ...],
-        *,
-        bound: set[str],
-        globals_: set[str],
-    ) -> set[str]:
-        free: set[str] = set()
-        for arg in args:
-            free.update(self._free_names_in_expr(arg, bound=bound, globals_=globals_))
-        for _, value in kwargs:
-            free.update(self._free_names_in_expr(value, bound=bound, globals_=globals_))
-        for value in kwarg_unpacks:
-            free.update(self._free_names_in_expr(_kwstar_value(value), bound=bound, globals_=globals_))
-        return free
 
     def _infer_invoke(self, expr: Invoke, env: TypeEnv) -> AbstractValue:
         callable_value = self.infer_expr(expr.callable_expr, env)

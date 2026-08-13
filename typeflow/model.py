@@ -8,7 +8,10 @@ on the current semantic-analysis implementation.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, TypeAlias
+from typing import TYPE_CHECKING, Any, TypeAlias
+
+if TYPE_CHECKING:
+    from typeflow.functions import FunctionParam
 
 
 class Expr:
@@ -184,7 +187,7 @@ class KwStarArg(Expr):
 
 @dataclass(frozen=True)
 class LambdaExpr(Expr):
-    params: tuple[Any, ...]
+    params: tuple[FunctionParam, ...]
     body: tuple[Stmt, ...]
     return_annotation: str | None = None
 
@@ -192,7 +195,7 @@ class LambdaExpr(Expr):
 @dataclass(frozen=True)
 class LocalFunctionExpr(Expr):
     name: str
-    params: tuple[Any, ...]
+    params: tuple[FunctionParam, ...]
     body: tuple[Stmt, ...]
     return_annotation: str | None = None
     site_key: object | None = None

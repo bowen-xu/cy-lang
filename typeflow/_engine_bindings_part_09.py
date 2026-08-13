@@ -21,6 +21,10 @@ from typeflow._engine_model import (
     TypeKind,
     replace,
 )
+from typeflow.free_name_analysis import (
+    bound_names_after_statement,
+    free_names_in_statements,
+)
 
 
 class _EngineBindingsPart09:
@@ -178,11 +182,11 @@ class _EngineBindingsPart09:
 
     def _lambda_capture_names(self, expr: LambdaExpr) -> frozenset[str]:
         bound = {param.name for param in expr.params}
-        return frozenset(self._free_names_in_stmts(expr.body, bound=bound, globals_=set()))
+        return free_names_in_statements(expr.body, bound=bound)
 
     def _local_function_capture_names(self, expr: LocalFunctionExpr) -> frozenset[str]:
         bound = {expr.name, *(param.name for param in expr.params)}
-        return frozenset(self._free_names_in_stmts(expr.body, bound=bound, globals_=set()))
+        return free_names_in_statements(expr.body, bound=bound)
 
     def _lambda_local_capture_targets(
         self,
@@ -237,5 +241,5 @@ class _EngineBindingsPart09:
                     globals_=current_globals,
                 )
             )
-            current_bound.update(self._stmt_bound_names(stmt))
+            current_bound.update(bound_names_after_statement(stmt))
         return frozenset(targets)
