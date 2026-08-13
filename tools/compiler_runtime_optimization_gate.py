@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import importlib
-import json
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -24,24 +22,13 @@ from tools import _compiler_gate_primitive_support as _primitive_support
 from tools import _compiler_gate_primitives as _primitives
 from tools import _compiler_gate_schema_runtime as _schema_runtime
 from tools._compiler_gate_sources import read_gate_source
-from tools.compiler_gate_probe_contract import (
-    llvm_function_has_no_arg_signature as _llvm_function_has_no_arg_signature,
-)
-from tools.compiler_gate_probe_contract import (
-    llvm_function_ir as _llvm_function_ir,
-)
-from tools.compiler_gate_probe_contract import (
-    llvm_ir_has_call as _llvm_ir_has_call,
-)
-from tools.compiler_gate_probe_contract import (
-    llvm_ir_has_invoke as _llvm_ir_has_invoke,
-)
-from tools.compiler_gate_probe_contract import (
-    llvm_ir_has_no_call_exc_flag as _llvm_ir_has_no_call_exc_flag,
-)
-from tools.compiler_gate_probe_contract import (
-    llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
-)
+
+GateCommandResult = _schema_runtime.GateCommandResult
+_run_command = _schema_runtime._run_command
+build_exception_audit_command = _schema_runtime.build_exception_audit_command
+build_fibonacci_command = _schema_runtime.build_fibonacci_command
+combine_gate_summary = _combine.combine_gate_summary
+primitive_support_guard_summary = _primitive_support.primitive_support_guard_summary
 
 _CALLABLE_STORAGE_CHILD_ACCESSOR_PATTERN = (
     r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']"
@@ -62,15 +49,9 @@ for _implementation in (
 
 
 def _compiler_gate_step_module(name: str) -> ModuleType:
-    """Load one phased guard implementation and expose gate-level helpers."""
+    """Load one phased guard implementation with explicit module dependencies."""
 
-    module = importlib.import_module(f"tools._compiler_gate_steps.{name}")
-    # Step modules intentionally depend on this stable facade so existing test
-    # patches and source-reading helpers remain effective after decomposition.
-    for global_name, value in tuple(globals().items()):
-        if global_name not in {"run", "state"} and not global_name.startswith("__"):
-            setattr(module, global_name, value)
-    return module
+    return importlib.import_module(f"tools._compiler_gate_steps.{name}")
 
 
 def _run_compiler_gate_step(state: SimpleNamespace, name: str) -> Any:

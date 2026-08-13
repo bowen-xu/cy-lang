@@ -1,21 +1,24 @@
 from __future__ import annotations
 
+import textwrap
 from functools import partial
 from typing import Any
 
+from tools._compiler_gate_sources import read_gate_source
+from tools.compiler_gate_probe_contract import compile_gate_file_with_provider
+
 
 def run(state: Any) -> Any:
-    from cyc.compiler import compile_file
     from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
     # 本 gate 的声明、call、resume 等检查锁定 legacy typed-pointer IR 形状。
     # 显式注入测试 Adapter，避免生产 native opaque-pointer backend 改变审计语义。
     state.compile_file = partial(
-        compile_file,
+        compile_gate_file_with_provider,
         ir_backend_provider=create_test_ir_backend_provider(),
     )
-    state.mir_functions_source = _read_gate_source(state.root, "cyc/mir/functions.py")
-    state.codegen_container_cleanup_source = _read_gate_source(
+    state.mir_functions_source = read_gate_source(state.root, "cyc/mir/functions.py")
+    state.codegen_container_cleanup_source = read_gate_source(
         state.root, "cyc/codegen/container_cleanup.py"
     )
     state.codegen_llvm_gen_source = (state.root / "cyc/codegen/llvm_gen.py").read_text(

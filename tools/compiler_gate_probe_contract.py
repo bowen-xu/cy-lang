@@ -6,10 +6,13 @@ import subprocess
 from pathlib import Path
 from typing import Protocol, cast
 
+from cyc.codegen.ir_backend_provider import IRBackendProvider
+
 __all__: list[str] = [
     "COMPILER_GATE_ROOT",
     "compile_error_type",
     "compile_gate_file",
+    "compile_gate_file_with_provider",
     "compiler_gate_probe_errors",
     "llvm_function_has_no_arg_signature",
     "llvm_function_ir",
@@ -61,6 +64,27 @@ def compile_gate_file(
         filepath,
         search_paths=search_paths,
         compiled=compiled,
+        opt_level=opt_level,
+    )
+
+
+def compile_gate_file_with_provider(
+    filepath: str,
+    *,
+    search_paths: list[str],
+    compiled: dict[str, object],
+    ir_backend_provider: IRBackendProvider,
+    opt_level: str | int | None = 0,
+) -> str:
+    """通过指定测试后端编译单个 gate 探针。"""
+
+    from cyc.compiler import compile_file as compiler_compile_file
+
+    return compiler_compile_file(
+        filepath,
+        search_paths=search_paths,
+        compiled=compiled,
+        ir_backend_provider=ir_backend_provider,
         opt_level=opt_level,
     )
 

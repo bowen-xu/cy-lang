@@ -8122,6 +8122,37 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     )
                 )
 
+    def test_compiler_gate_steps_use_explicit_module_dependencies(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        facade_tree = ast.parse(
+            (root / "tools/compiler_runtime_optimization_gate.py").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertFalse(
+            any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "setattr"
+                and node.args
+                and isinstance(node.args[0], ast.Name)
+                and node.args[0].id == "module"
+                for node in ast.walk(facade_tree)
+            )
+        )
+        steps_dir = root / "tools/_compiler_gate_steps"
+        for step_path in sorted(steps_dir.glob("external_lifecycle_*.py")):
+            with self.subTest(step=step_path.name):
+                tree = ast.parse(step_path.read_text(encoding="utf-8"))
+                self.assertFalse(
+                    any(
+                        isinstance(node, ast.Name)
+                        and isinstance(node.ctx, ast.Load)
+                        and node.id in {"ROOT", "_read_gate_source"}
+                        for node in ast.walk(tree)
+                    )
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
