@@ -11,7 +11,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         return "primitive_support summary JSON must report a positive inline primitive symbol count"
     support_sources = summary.get("runtime_support_sources")
     if not isinstance(support_sources, list) or not all(
-        (isinstance(source, str) for source in support_sources)
+        isinstance(source, str) for source in support_sources
     ):
         return "primitive_support summary JSON is missing runtime support source names"
     if not support_sources:
@@ -27,7 +27,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         return "primitive_support summary JSON reports inline primitives with runtime support sources"
     native_exports = summary.get("native_runtime_inline_primitive_exports")
     if not isinstance(native_exports, list) or not all(
-        (isinstance(symbol, str) for symbol in native_exports)
+        isinstance(symbol, str) for symbol in native_exports
     ):
         return "primitive_support summary JSON is missing native runtime inline primitive exports"
     if native_exports != sorted(set(native_exports)):
@@ -78,7 +78,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         )
     lookup_errors = lookup_index.get("errors")
     if not isinstance(lookup_errors, list) or not all(
-        (isinstance(error, str) for error in lookup_errors)
+        isinstance(error, str) for error in lookup_errors
     ):
         return "primitive_support primitive grounding lookup index summary is missing string array field: errors"
     if lookup_errors:
@@ -114,7 +114,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         for field in ("expected_targets", "actual_targets"):
             targets = function_summary.get(field)
             if not isinstance(targets, list) or not all(
-                (isinstance(target, str) for target in targets)
+                isinstance(target, str) for target in targets
             ):
                 return f"primitive_support MIR grounding summary checked function entry is missing string array field: {function_name}.{field}"
             if targets != sorted(set(targets)):
@@ -144,7 +144,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         )
     mir_grounding_errors = mir_grounding.get("errors")
     if not isinstance(mir_grounding_errors, list) or not all(
-        (isinstance(error, str) for error in mir_grounding_errors)
+        isinstance(error, str) for error in mir_grounding_errors
     ):
         return "primitive_support MIR grounding summary is missing string array field: errors"
     if mir_grounding_errors:
@@ -161,7 +161,7 @@ def validate(summary: dict[str, Any]) -> str | None:
     ):
         values = o0_inline_body.get(field)
         if not isinstance(values, list) or not all(
-            (isinstance(value, str) for value in values)
+            isinstance(value, str) for value in values
         ):
             return f"primitive_support O0 inline body summary is missing string array field: {field}"
         if values != sorted(set(values)):
@@ -203,7 +203,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         return "primitive_support O0 inline body registry symbol count must match top-level symbol count"
     o0_errors = o0_inline_body.get("errors")
     if not isinstance(o0_errors, list) or not all(
-        (isinstance(error, str) for error in o0_errors)
+        isinstance(error, str) for error in o0_errors
     ):
         return "primitive_support O0 inline body summary is missing string array field: errors"
     if o0_errors:
@@ -256,7 +256,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         )
     residual_errors = optimized_residual.get("errors")
     if not isinstance(residual_errors, list) or not all(
-        (isinstance(error, str) for error in residual_errors)
+        isinstance(error, str) for error in residual_errors
     ):
         return "primitive_support optimized residual summary is missing string array field: errors"
     if residual_errors:
@@ -293,7 +293,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         )
     conversion_errors = conversion_ir.get("errors")
     if not isinstance(conversion_errors, list) or not all(
-        (isinstance(error, str) for error in conversion_errors)
+        isinstance(error, str) for error in conversion_errors
     ):
         return "primitive_support primitive conversion IR summary is missing string array field: errors"
     if conversion_errors:
@@ -336,14 +336,14 @@ def validate(summary: dict[str, Any]) -> str | None:
         )
     fallback_errors = fallback_guard.get("errors")
     if not isinstance(fallback_errors, list) or not all(
-        (isinstance(error, str) for error in fallback_errors)
+        isinstance(error, str) for error in fallback_errors
     ):
         return "primitive_support numeric opcode fallback guard summary is missing string array field: errors"
     if fallback_errors:
         return "primitive_support numeric opcode fallback guard summary reports errors"
     generation_errors = summary.get("primitive_registry_generation_errors")
     if not isinstance(generation_errors, list) or not all(
-        (isinstance(error, str) for error in generation_errors)
+        isinstance(error, str) for error in generation_errors
     ):
         return "primitive_support summary JSON is missing array field: primitive_registry_generation_errors"
     if generation_errors:

@@ -203,14 +203,14 @@ def validate(summary: dict[str, Any]) -> str | None:
         "recursive_child_accessor_external_violations"
     )
     if not isinstance(child_accessor_violations, list) or not all(
-        (isinstance(item, str) for item in child_accessor_violations)
+        isinstance(item, str) for item in child_accessor_violations
     ):
         return "callable_storage_abi summary JSON is missing string array field: recursive_child_accessor_external_violations"
     if child_accessor_violations:
         return "callable_storage_abi summary JSON reports recursive child accessor external violations"
     errors = summary.get("errors")
     if not isinstance(errors, list) or not all(
-        (isinstance(error, str) for error in errors)
+        isinstance(error, str) for error in errors
     ):
         return "callable_storage_abi summary JSON is missing array field: errors"
     if errors:

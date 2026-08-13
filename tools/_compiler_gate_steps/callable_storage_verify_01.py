@@ -223,11 +223,9 @@ def run(state: Any) -> Any:
         state.lowerer._var_map = {"it": state.iterator_slot}
         state.lowerer._emit_iterator_free("it", state.list_iterator_type)
         state.iterator_free = next(
-            (
-                instr
-                for instr in state.cleanup_block.instructions
-                if instr.opcode == state.Opcode.ITERATOR_FREE
-            )
+            instr
+            for instr in state.cleanup_block.instructions
+            if instr.opcode == state.Opcode.ITERATOR_FREE
         )
         state.iterator_meta = (
             state.iterator_free.rhs.value if state.iterator_free.rhs is not None else {}
@@ -268,11 +266,9 @@ def run(state: Any) -> Any:
         {"callable_storage_abi": state.tuple_ref_callable_abi},
     )
     state.all_representative_abis_present = all(
-        (
-            abi is not None and abi.has_clean_callable()
-            for abi in state.abis.values()
-            if abi is not None
-        )
+        abi is not None and abi.has_clean_callable()
+        for abi in state.abis.values()
+        if abi is not None
     ) and len(state.representative_shapes) == len(state.abis)
     state.seen_layout_variant_abis: list[str | None] = []
     state.seen_layout_variant_member_abis: list[tuple[str | None, ...] | None] = []
@@ -294,7 +290,7 @@ def run(state: Any) -> Any:
         if member_abis is None:
             return None
         return tuple(
-            (abi.describe() if abi is not None else None for abi in member_abis)
+            abi.describe() if abi is not None else None for abi in member_abis
         )
 
     state.describe_member_abis = describe_member_abis

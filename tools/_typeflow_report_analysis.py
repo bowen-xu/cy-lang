@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import multiprocessing
 import queue
-from typing import Iterable
+from collections.abc import Iterable
 
 from tools._typeflow_report_core import (
     ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS,

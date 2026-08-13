@@ -33,10 +33,8 @@ def run(state: Any) -> Any:
             )
             >= 3,
             "codegen_tuple_projection_metadata_uses_shared_helper": not any(
-                (
-                    pattern in state.codegen_callable_storage_meta_text
-                    for pattern in state.tuple_projection_direct_patterns
-                )
+                pattern in state.codegen_callable_storage_meta_text
+                for pattern in state.tuple_projection_direct_patterns
             ),
             "type_object_constructor_result_consumes_recursive_abi": "variant(tuple(callable(clean)), list(callable(clean)))"
             in state.constructor_result_variant_abis,

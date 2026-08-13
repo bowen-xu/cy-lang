@@ -40,7 +40,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         return "exception_abi summary JSON reports legacy API usage violations"
     removed_imports = legacy_api_usage.get("removed_imports")
     if not isinstance(removed_imports, list) or not all(
-        (isinstance(item, str) for item in removed_imports)
+        isinstance(item, str) for item in removed_imports
     ):
         return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.removed_imports"
     missing_removed_imports = sorted(
@@ -53,7 +53,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         )
     removed_function_defs = legacy_api_usage.get("removed_function_defs")
     if not isinstance(removed_function_defs, list) or not all(
-        (isinstance(item, str) for item in removed_function_defs)
+        isinstance(item, str) for item in removed_function_defs
     ):
         return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.removed_function_defs"
     missing_removed_defs = sorted(
@@ -67,7 +67,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         )
     removed_internal_symbols = legacy_api_usage.get("removed_internal_symbols")
     if not isinstance(removed_internal_symbols, list) or not all(
-        (isinstance(item, str) for item in removed_internal_symbols)
+        isinstance(item, str) for item in removed_internal_symbols
     ):
         return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.removed_internal_symbols"
     missing_removed_internal = sorted(
@@ -81,7 +81,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         )
     centralized_eligibility_apis = legacy_api_usage.get("centralized_eligibility_apis")
     if not isinstance(centralized_eligibility_apis, list) or not all(
-        (isinstance(item, str) for item in centralized_eligibility_apis)
+        isinstance(item, str) for item in centralized_eligibility_apis
     ):
         return "exception_abi summary JSON is missing string array field: legacy_exception_abi_api_usage.centralized_eligibility_apis"
     missing_eligibility_apis = sorted(
@@ -98,7 +98,7 @@ def validate(summary: dict[str, Any]) -> str | None:
         return "exception_abi summary JSON is missing object field: legacy_callable_adapter_inventory"
     adapter_allowed_symbols = legacy_callable_adapter_inventory.get("allowed_symbols")
     if not isinstance(adapter_allowed_symbols, list) or not all(
-        (isinstance(item, str) for item in adapter_allowed_symbols)
+        isinstance(item, str) for item in adapter_allowed_symbols
     ):
         return "exception_abi summary JSON is missing string array field: legacy_callable_adapter_inventory.allowed_symbols"
     missing_allowed_adapter_symbols = sorted(
@@ -163,7 +163,7 @@ def validate(summary: dict[str, Any]) -> str | None:
     allowed_reasons = boundary_policy.get("allowed_reasons")
     expected_reasons = sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS)
     if not isinstance(allowed_reasons, list) or not all(
-        (isinstance(reason, str) for reason in allowed_reasons)
+        isinstance(reason, str) for reason in allowed_reasons
     ):
         return "exception_abi summary JSON is missing string array field: legacy_exception_abi_boundary_policy.allowed_reasons"
     if allowed_reasons != expected_reasons:
@@ -217,11 +217,9 @@ def validate(summary: dict[str, Any]) -> str | None:
             + ", ".join(missing_payload_checks)
         )
     failing_payload_checks = sorted(
-        (
-            name
-            for name in required_payload_checks
-            if payload_checks.get(name) is not True
-        )
+        name
+        for name in required_payload_checks
+        if payload_checks.get(name) is not True
     )
     if failing_payload_checks:
         return (

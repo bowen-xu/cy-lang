@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import ast
 from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Iterable, Iterator, Mapping
+from typing import Final
 
 __all__: list[str] = [
     "AdhocAuditBaseline",

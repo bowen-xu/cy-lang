@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from typing import Sequence
+from collections.abc import Sequence
 
 from ._typeflow_gate_models import (
     TypeFlowGate,

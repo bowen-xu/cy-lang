@@ -23,7 +23,7 @@ def validate(summary: dict[str, Any]) -> str | None:
             )
     errors = summary.get("errors")
     if not isinstance(errors, list) or not all(
-        (isinstance(error, str) for error in errors)
+        isinstance(error, str) for error in errors
     ):
         return "external_lifecycle summary JSON is missing string array field: errors"
     if errors:
