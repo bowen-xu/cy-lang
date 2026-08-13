@@ -98,7 +98,7 @@ def _is_default_semantic_hir_report_function(function_name: str, actual_name: st
         return False
     return any(
         getattr(stmt, "value", None) is not None
-        and getattr(getattr(stmt, "value"), "resolved_type", None) is not None
+        and getattr(stmt.value, "resolved_type", None) is not None
         for stmt in semantic_hir_return_statements(getattr(function, "body", ()))
     )
 
@@ -109,30 +109,30 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
         if kind == "HirReturn":
             returns.append(stmt)
         elif kind == "HirIf":
-            returns.extend(semantic_hir_return_statements(getattr(stmt, "then_body")))
-            for _, body in getattr(stmt, "elif_clauses"):
+            returns.extend(semantic_hir_return_statements(stmt.then_body))
+            for _, body in stmt.elif_clauses:
                 returns.extend(semantic_hir_return_statements(body))
-            returns.extend(semantic_hir_return_statements(getattr(stmt, "else_body") or ()))
+            returns.extend(semantic_hir_return_statements(stmt.else_body or ()))
         elif kind in {"HirWhile", "HirFor"}:
-            returns.extend(semantic_hir_return_statements(getattr(stmt, "body")))
+            returns.extend(semantic_hir_return_statements(stmt.body))
         elif kind == "HirMatch":
-            for case in getattr(stmt, "cases"):
-                returns.extend(semantic_hir_return_statements(getattr(case, "body")))
+            for case in stmt.cases:
+                returns.extend(semantic_hir_return_statements(case.body))
         elif kind == "HirTry":
-            returns.extend(semantic_hir_return_statements(getattr(stmt, "body")))
-            for _, _, body in getattr(stmt, "except_clauses"):
+            returns.extend(semantic_hir_return_statements(stmt.body))
+            for _, _, body in stmt.except_clauses:
                 returns.extend(semantic_hir_return_statements(body))
-            returns.extend(semantic_hir_return_statements(getattr(stmt, "finally_body")))
+            returns.extend(semantic_hir_return_statements(stmt.finally_body))
     return tuple(returns)
 
 def last_semantic_hir_return(function: object, *, require_resolved: bool = False) -> object:
-    returns = semantic_hir_return_statements(getattr(function, "body"))
+    returns = semantic_hir_return_statements(function.body)
     if require_resolved:
         returns = tuple(
             stmt
             for stmt in returns
             if getattr(stmt, "value", None) is not None
-            and getattr(getattr(stmt, "value"), "resolved_type", None) is not None
+            and getattr(stmt.value, "resolved_type", None) is not None
         )
     if not returns:
         name = getattr(function, "name", "<unknown>")
@@ -257,10 +257,10 @@ def analyze_semantic_hir_function_with_typeflow(
         adapter=adapter,
         owner_class=_semantic_hir_method_owner(module, function),
     )
-    statements = adapted_statements if adapted_statements is not None else adapter.adapt_stmts(getattr(function, "body"))
+    statements = adapted_statements if adapted_statements is not None else adapter.adapt_stmts(function.body)
     if incremental_session is not None:
         return incremental_session.analyze_module(
-            getattr(module, "name"),
+            module.name,
             statements,
             initial_env=initial_env,
         ).result
@@ -275,7 +275,7 @@ def analyze_semantic_hir_function_with_typeflow(
         interfaces=tuple(interface for item in modules for interface in adapter.adapt_protocols(item)),
     )
     return engine.analyze_module(
-        getattr(module, "name"),
+        module.name,
         statements,
         initial_env=initial_env,
     )

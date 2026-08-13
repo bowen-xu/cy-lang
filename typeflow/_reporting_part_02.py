@@ -93,7 +93,7 @@ def semantic_hir_function_return_report(
     incremental_session: TypeFlowIncrementalSession | None = None,
 ) -> SemanticHIRFunctionReport:
     return_stmt = _selected_semantic_hir_returns(function, require_resolved=require_resolved_return)[-1]
-    adapted_statements = adapter.adapt_stmts(getattr(function, "body"))
+    adapted_statements = adapter.adapt_stmts(function.body)
     typeflow_result = analyze_semantic_hir_function_with_typeflow(
         module,
         function,
@@ -131,7 +131,7 @@ def semantic_hir_function_return_reports(
     incremental_session: TypeFlowIncrementalSession | None = None,
 ) -> tuple[SemanticHIRFunctionReport, ...]:
     return_stmts = _selected_semantic_hir_returns(function, require_resolved=require_resolved_return)
-    adapted_statements = adapter.adapt_stmts(getattr(function, "body"))
+    adapted_statements = adapter.adapt_stmts(function.body)
     typeflow_result = analyze_semantic_hir_function_with_typeflow(
         module,
         function,
@@ -169,13 +169,13 @@ def _selected_semantic_hir_returns(
     *,
     require_resolved: bool,
 ) -> tuple[object, ...]:
-    returns = semantic_hir_return_statements(getattr(function, "body"))
+    returns = semantic_hir_return_statements(function.body)
     if require_resolved:
         returns = tuple(
             stmt
             for stmt in returns
             if getattr(stmt, "value", None) is not None
-            and getattr(getattr(stmt, "value"), "resolved_type", None) is not None
+            and getattr(stmt.value, "resolved_type", None) is not None
         )
     if not returns:
         name = getattr(function, "name", "<unknown>")
@@ -193,7 +193,7 @@ def _semantic_hir_return_report_for_stmt(
     type_relation: TypeRelation | None = None,
     label: str,
 ) -> SemanticHIRFunctionReport:
-    current_node = getattr(return_stmt, "value")
+    current_node = return_stmt.value
     module_name = getattr(module, "name", None)
     current_types = {
         key: _local_module_type_view(value, module_name)
@@ -221,7 +221,7 @@ def _semantic_hir_return_site_type(
     adapted_statements: list[object],
     typeflow_result: TypeFlowResult,
 ) -> str:
-    hir_returns = semantic_hir_return_statements(getattr(function, "body"))
+    hir_returns = semantic_hir_return_statements(function.body)
     adapted_returns = _typeflow_return_statements(adapted_statements)
     try:
         index = next(index for index, item in enumerate(hir_returns) if item is return_stmt)

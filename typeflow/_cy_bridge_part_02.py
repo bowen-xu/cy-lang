@@ -116,7 +116,7 @@ def apply_cy_typeflow_missing_return_type_bootstrap(
             )
             continue
         hir_type = cy_hir_type_from_typeflow_type(typeflow_type)
-        setattr(function, "return_type", hir_type)
+        function.return_type = hir_type
         decisions.append(
             CyTypeFlowReturnBootstrapDecision(
                 label,
@@ -145,10 +145,10 @@ def _apply_cy_typeflow_local_variant_bootstrap(
         if not _cy_typeflow_bootstrap_local_storage_type(typeflow_type):
             continue
         hir_type = cy_hir_type_from_typeflow_type(typeflow_type)
-        setattr(decl, "type_annotation", hir_type)
+        decl.type_annotation = hir_type
         target = decl.redefined_target
         if type(target).__name__ == "HirVarDecl" and getattr(target, "type_annotation", None) is None:
-            setattr(target, "type_annotation", cy_hir_type_from_typeflow_type(typeflow_type))
+            target.type_annotation = cy_hir_type_from_typeflow_type(typeflow_type)
         decisions.append(
             CyTypeFlowReturnBootstrapDecision(
                 f"{label}.{getattr(decl, 'name', '<var>')}#{index}",

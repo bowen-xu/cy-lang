@@ -186,58 +186,58 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         return typ
     kind = type(typ).__name__
     if kind == "HirPrimitiveType":
-        primitive = getattr(getattr(typ, "kind"), "name", "").lower()
+        primitive = getattr(typ.kind, "name", "").lower()
         return "NoneType" if primitive in {"nonetype", "void"} else primitive
     if kind == "HirUnresolvedType":
-        return getattr(typ, "name")
+        return typ.name
     if kind == "HirRefType":
-        return f"ref[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
+        return f"ref[{hir_type_to_typeflow_type(typ.inner)}]"
     if kind == "HirCrefType":
-        return f"cref[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
+        return f"cref[{hir_type_to_typeflow_type(typ.inner)}]"
     if kind == "HirUrefType":
         return "uref"
     if kind == "HirVrefType":
-        return f"vref[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
+        return f"vref[{hir_type_to_typeflow_type(typ.inner)}]"
     if kind == "HirConstType":
-        return hir_type_to_typeflow_type(getattr(typ, "inner"))
+        return hir_type_to_typeflow_type(typ.inner)
     if kind == "HirTypeObjectType":
-        return f"type[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
+        return f"type[{hir_type_to_typeflow_type(typ.inner)}]"
     if kind == "HirFuncType":
-        params = ", ".join(hir_type_to_typeflow_type(param) for param in getattr(typ, "params"))
-        return_type = getattr(typ, "return_type")
+        params = ", ".join(hir_type_to_typeflow_type(param) for param in typ.params)
+        return_type = typ.return_type
         return f"callable[[{params}], {hir_type_to_typeflow_type(return_type) if return_type is not None else 'NoneType'}]"
     if kind == "HirListType":
-        return f"list[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
+        return f"list[{hir_type_to_typeflow_type(typ.inner)}]"
     if kind == "HirIListType":
-        return f"ilist[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
+        return f"ilist[{hir_type_to_typeflow_type(typ.inner)}]"
     if kind == "HirDictType":
-        return f"dict[{hir_type_to_typeflow_type(getattr(typ, 'key'))}, {hir_type_to_typeflow_type(getattr(typ, 'value'))}]"
+        return f"dict[{hir_type_to_typeflow_type(typ.key)}, {hir_type_to_typeflow_type(typ.value)}]"
     if kind == "HirSetType":
-        return f"set[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}]"
+        return f"set[{hir_type_to_typeflow_type(typ.inner)}]"
     if kind == "HirArrayType":
-        return f"array[{hir_type_to_typeflow_type(getattr(typ, 'inner'))}, {_hir_array_size(getattr(typ, 'size'))}]"
+        return f"array[{hir_type_to_typeflow_type(typ.inner)}, {_hir_array_size(typ.size)}]"
     if kind == "HirTupleType":
-        return f"tuple[{', '.join(hir_type_to_typeflow_type(element) for element in getattr(typ, 'elements'))}]"
+        return f"tuple[{', '.join(hir_type_to_typeflow_type(element) for element in typ.elements)}]"
     if kind == "HirVariantType":
-        return f"variant[{', '.join(hir_type_to_typeflow_type(member) for member in getattr(typ, 'members'))}]"
+        return f"variant[{', '.join(hir_type_to_typeflow_type(member) for member in typ.members)}]"
     if kind == "HirUnionType":
-        return " | ".join(hir_type_to_typeflow_type(member) for member in getattr(typ, "members"))
+        return " | ".join(hir_type_to_typeflow_type(member) for member in typ.members)
     if kind == "HirAssociatedTypeRef":
-        return f"{getattr(typ, 'protocol_name')}.{getattr(typ, 'name')}"
+        return f"{typ.protocol_name}.{typ.name}"
     if kind == "HirConstrainedProtocolType":
-        associated_types = getattr(typ, "associated_types")
+        associated_types = typ.associated_types
         if not associated_types:
-            return getattr(typ, "name")
+            return typ.name
         bindings = ", ".join(
             f"{name}={hir_type_to_typeflow_type(value)}"
             for name, value in sorted(associated_types.items())
         )
-        return f"{getattr(typ, 'name')}[{bindings}]"
+        return f"{typ.name}[{bindings}]"
     if kind == "HirGenericClassType":
-        type_args = getattr(typ, "type_args")
+        type_args = typ.type_args
         if not type_args:
-            return getattr(typ, "name")
-        return f"{getattr(typ, 'name')}[{', '.join(hir_type_to_typeflow_type(arg) for arg in type_args)}]"
+            return typ.name
+        return f"{typ.name}[{', '.join(hir_type_to_typeflow_type(arg) for arg in type_args)}]"
     raise ValueError(f"unsupported HIR type object: {typ!r}")
 
 
@@ -357,5 +357,5 @@ def _hir_array_size(size: object) -> int | str | None:
     if isinstance(size, int):
         return size
     if type(size).__name__ == "HirLiteral" and isinstance(getattr(size, "value", None), int):
-        return int(getattr(size, "value"))
+        return int(size.value)
     return str(size)
