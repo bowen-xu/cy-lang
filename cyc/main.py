@@ -18,46 +18,45 @@ from __future__ import annotations
 import os
 import sys
 
-
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from cyc._main_dependencies import (
+    _dependency_lifecycle_symbols,
+    _dependency_object_abi_irs,
+    _dependency_source_artifacts,
+    _dependency_source_import_abi_irs,
+    _dependency_source_import_artifacts,
+    _dependency_source_public_function_symbols,
+    _dependency_source_public_global_symbols,
+    _discover_dependency_object_abi_sidecars,
+    _discover_direct_import_source_paths,
+    _discover_import_source_paths,
+    _export_dependency_source_public_globals,
+    _has_global_function_definition,
+    _internalize_dependency_source_non_abi_definitions,
+    _llvm_global_lifecycle_array,
+    _prepare_dependency_source_ir,
+    _qualify_dependency_source_public_functions,
+    _read_ir_inputs,
+    _rename_global_symbol,
+)
 from cyc._main_models import (
-    LinkInputPaths as LinkInputPaths,
-    DependencySourceArtifacts as DependencySourceArtifacts,
-    CommonCompilerOptions as CommonCompilerOptions,
+    CommonCompilerOptions,
+    DependencySourceArtifacts,
+    LinkInputPaths,
 )
 from cyc._main_options import (
-    _parse_common_args as _parse_common_args,
-    _usage_error as _usage_error,
-)
-from cyc._main_dependencies import (
-    _read_ir_inputs as _read_ir_inputs,
-    _discover_dependency_object_abi_sidecars as _discover_dependency_object_abi_sidecars,
-    _dependency_object_abi_irs as _dependency_object_abi_irs,
-    _dependency_source_artifacts as _dependency_source_artifacts,
-    _dependency_source_import_artifacts as _dependency_source_import_artifacts,
-    _dependency_source_import_abi_irs as _dependency_source_import_abi_irs,
-    _discover_import_source_paths as _discover_import_source_paths,
-    _discover_direct_import_source_paths as _discover_direct_import_source_paths,
-    _prepare_dependency_source_ir as _prepare_dependency_source_ir,
-    _has_global_function_definition as _has_global_function_definition,
-    _rename_global_symbol as _rename_global_symbol,
-    _llvm_global_lifecycle_array as _llvm_global_lifecycle_array,
-    _dependency_source_public_function_symbols as _dependency_source_public_function_symbols,
-    _dependency_source_public_global_symbols as _dependency_source_public_global_symbols,
-    _qualify_dependency_source_public_functions as _qualify_dependency_source_public_functions,
-    _export_dependency_source_public_globals as _export_dependency_source_public_globals,
-    _internalize_dependency_source_non_abi_definitions as _internalize_dependency_source_non_abi_definitions,
-    _dependency_lifecycle_symbols as _dependency_lifecycle_symbols,
+    _parse_common_args,
+    _usage_error,
 )
 from cyc._main_status import (
-    show_lljit_status as show_lljit_status,
-    _print_lljit_status_summary as _print_lljit_status_summary,
-    _print_lljit_linker_details as _print_lljit_linker_details,
-    _format_status_detail as _format_status_detail,
-    _format_status_argv as _format_status_argv,
+    _format_status_argv,
+    _format_status_detail,
+    _print_lljit_linker_details,
+    _print_lljit_status_summary,
+    show_lljit_status,
 )
 
 __all__: list[str] = [
@@ -202,7 +201,12 @@ def build_file(
 ) -> None:
     from cyc.compiler import CompileError
     from cyc.profiler import create_compiler_profiler
-    from cyc.support import compile_to_exe, compile_to_object, compile_to_shared_library, compile_to_static_archive
+    from cyc.support import (
+        compile_to_exe,
+        compile_to_object,
+        compile_to_shared_library,
+        compile_to_static_archive,
+    )
 
     profiler = create_compiler_profiler(
         command="build",
