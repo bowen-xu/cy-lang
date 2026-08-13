@@ -44,23 +44,28 @@
 
 ### PRE-001：先批量清理可机械修复的 Python 规范问题
 
-- [ ] 按目录分批运行 Ruff safe fixes；每批只处理 import 排序、未使用 import、过期 typing 写法、冗余 noqa 等机械项。
+- [x] `cyc/` 已完成三组低风险规范批次：公开 HIR 边界、collections/typing/`__all__`、普通 import 与外部 capability 边界。
+- [x] 已按目录完成 import-only 机械批次：`cyc/`、`typeflow/`、`tools/`；每批均只调整导入顺序/格式，不改变运行时逻辑。
+- [ ] 继续按目录运行其余 Ruff safe fixes；每批只处理未使用 import、过期 typing 写法、冗余 noqa 等机械项。
 - [ ] 每批复核 diff，撤回会改变公共转口或运行时注册顺序的自动修复。
 - [ ] 不把结构重构、行为修改和全文件格式化混进机械修复提交。
 
 审计快照：
 
-- 全仓手写目标共有 2,190 条 Ruff findings，分布在 290 个文件。
-- 其中 964 条有 safe fix，91 条只有 unsafe fix，1,135 条需要人工判断。
-- `cyc/`：117 条 / 27 文件。
-- `typeflow/`：880 条 / 169 文件。
-- `tools/`：1,193 条 / 94 文件。
+- 初始全仓手写目标共有 2,190 条 Ruff findings，分布在 290 个文件；当前全仓重新采样为
+  1,879 条（662 条可用 safe fix，89 条仅 unsafe fix）。
+- 初始基线中 964 条有 safe fix，91 条只有 unsafe fix，1,135 条需要人工判断。
+- `cyc/` 初始：117 条 / 27 文件；当前剩余主要为 45 条 facade 转口 alias、5 条 import、1 条 CLI 权限和 1 条 `__all__`。
+- `typeflow/` 与 `tools/` 的 `I001` import 排序已清零；两目录其余 F821/F401、动态 gate 上下文和异常边界问题仍待人工分类。
 - 主要类别：F821 858、F401 466、I001 274、BLE001 232、UP037 75、PLC0414 54、B009 49。
 
 验收：
 
 - `ruff check cyc typeflow tools --exclude cyc/grammar/antlr` 为 0。
 - 所有自动修复均按目录小批提交，并通过对应 import/窄测试。
+
+当前批次证据：`python -m compileall -q tools` 与 `ruff check tools --select I001` 通过；三项组合
+gate 精准测试曾因长时间无输出中断，不能视为通过，需在相关结构批次闭合时重跑。
 
 ### PRE-002：补齐全仓静态类型基线
 
