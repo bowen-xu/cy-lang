@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from tools._compiler_gate_policy import *
-from tools._compiler_gate_schema_runtime import GateCommandResult
 from tools._compiler_gate_evidence import (
     _callable_storage_stage_evidence,
     _destructor_policy_stage_evidence,
     _external_lifecycle_stage_evidence,
     _payload_guard_stage_evidence,
 )
+from tools._compiler_gate_policy import *
+from tools._compiler_gate_schema_runtime import GateCommandResult
 
 
 def _stage_evidence_is_green(evidence: dict[str, Any]) -> bool:

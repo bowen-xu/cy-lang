@@ -27,6 +27,7 @@ from tools._cy_lljit_audit_scanning import (
     _source_line,
 )
 
+
 def scan_producer_ir_surface(root: Path) -> tuple[ProducerIRSurfaceUse, ...]:
     """Return the current Python codegen surface used from ``cyc.codegen.ir``.
 

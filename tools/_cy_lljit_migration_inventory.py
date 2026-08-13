@@ -2,21 +2,22 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import asdict
 import json
-from pathlib import Path
 import subprocess
 import sys
+from collections import Counter
+from dataclasses import asdict
+from pathlib import Path
 from typing import Any, Iterable
 
 from tools._cy_lljit_audit_models import (
-    BackendMigrationHit,
     COMPILER_TOOLS,
     CURRENT_ALLOWED_HITS,
     PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES,
     PRODUCER_IR_IMPORT_TIME_TARGETS,
+    BackendMigrationHit,
 )
+
 
 def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
     """Return whether key codegen/compiler imports avoid loading the llvmlite shim.

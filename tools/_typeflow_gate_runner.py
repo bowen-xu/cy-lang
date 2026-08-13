@@ -7,8 +7,11 @@ import os
 import subprocess
 from typing import Sequence
 
-from ._typeflow_gate_models import TypeFlowGate, TypeFlowGatePreset, TypeFlowGateRunRecord
-
+from ._typeflow_gate_models import (
+    TypeFlowGate,
+    TypeFlowGatePreset,
+    TypeFlowGateRunRecord,
+)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

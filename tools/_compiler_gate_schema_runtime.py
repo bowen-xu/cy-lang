@@ -16,7 +16,6 @@ from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from tools._compiler_gate_policy import *
 from tools._compiler_gate_primitives import primitive_operator_gate_expected_targets
 
-
 _COMPILER_GATE_SCHEMA_VALIDATORS: dict[str, tuple[str, ...]] = {
     "exception_abi": ("exception_abi",),
     "fibonacci": ("fibonacci",),

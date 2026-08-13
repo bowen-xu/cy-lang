@@ -20,7 +20,6 @@ from tools import _typeflow_report_core as _core
 from tools import _typeflow_report_embedded as _embedded
 from tools import _typeflow_report_summary as _summary
 
-
 # Re-export the complete historical module surface, including private helpers
 # used by repository tests and one-off audit scripts.
 for _implementation in (_core, _embedded, _summary, _analysis, _cli):

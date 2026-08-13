@@ -6,13 +6,6 @@ import multiprocessing
 import queue
 from typing import Iterable
 
-from typeflow import (
-    apply_semantic_hir_enforcement_plan,
-    semantic_hir_report_return_batch_report,
-    semantic_hir_return_enforcement_plan,
-)
-from typeflow.adapters import CyHIRAdapter
-from typeflow.cy_bridge import cy_hir_type_from_typeflow_type
 from tools._typeflow_report_core import (
     ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS,
     _builtin_exception_classes,
@@ -24,6 +17,14 @@ from tools._typeflow_report_core import (
     report_to_jsonable,
     timeout_to_jsonable,
 )
+from typeflow import (
+    apply_semantic_hir_enforcement_plan,
+    semantic_hir_report_return_batch_report,
+    semantic_hir_return_enforcement_plan,
+)
+from typeflow.adapters import CyHIRAdapter
+from typeflow.cy_bridge import cy_hir_type_from_typeflow_type
+
 
 def analyze_path_to_jsonable(
     path: str,

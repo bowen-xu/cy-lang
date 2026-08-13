@@ -6,8 +6,8 @@ compiled-Cy inspection, and CLI orchestration to focused modules.
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -20,7 +20,6 @@ from tools import _exception_abi_audit_scanning as _scanning
 from tools import _exception_abi_audit_summary as _summary
 from tools import _exception_abi_cy_audit as _cy_audit
 from tools import _exception_payload_guard_policy as _payload_policy
-
 
 for _implementation in (
     _models,

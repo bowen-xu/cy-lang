@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import sys
 from collections import Counter
 from pathlib import Path
-import sys
 from typing import Any
 
 from tools._exception_abi_audit_models import CyFileExceptionAbiAudit
@@ -12,6 +12,7 @@ from tools._exception_abi_audit_summary import (
     ir_legacy_exception_marker_functions,
     mir_exception_abi_functions,
 )
+
 
 def lower_cy_file_to_mir(path: Path, *, root: Path, search_paths: list[str] | None = None):
     root_path = str(root.resolve())

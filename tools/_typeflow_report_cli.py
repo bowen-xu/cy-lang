@@ -8,7 +8,6 @@ import os
 import sys
 import tempfile
 
-from typeflow import DifferentialCategory
 from tools._typeflow_report_analysis import analyze_path_to_jsonable_with_timeout
 from tools._typeflow_report_core import (
     expand_cy_paths,
@@ -27,6 +26,7 @@ from tools._typeflow_report_summary import (
     _print_jsonable_text_report,
     _print_summary_report,
 )
+from typeflow import DifferentialCategory
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

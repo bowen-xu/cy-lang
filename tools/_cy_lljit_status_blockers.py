@@ -17,6 +17,7 @@ from tools._cy_lljit_surface_contract import (
     producer_ir_surface_allowed,
 )
 
+
 def _producer_backend_capability_dict() -> dict[str, Any]:
     try:
         from cyc.codegen.ir_backend_registry import ir_backend_provider_capabilities

@@ -13,7 +13,6 @@ from tools._cy_lljit_audit_models import (
     ProducerIRSurfaceUse,
 )
 from tools._cy_lljit_audit_scanning import _scope_for_path
-
 from tools._cy_lljit_surface_contract import (
     producer_ir_factory_methods,
     producer_ir_factory_migration_groups,
@@ -26,6 +25,7 @@ from tools._cy_lljit_surface_contract import (
     producer_ir_shim_migration_groups,
     producer_ir_shim_migration_targets,
 )
+
 
 def producer_ir_surface_summary_dict(uses: Iterable[ProducerIRSurfaceUse], *, root: Path | None = None) -> dict[str, Any]:
     use_tuple = tuple(uses)

@@ -6,8 +6,8 @@ modules own scanning, producer planning, contracts, status, and CLI concerns.
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -24,7 +24,6 @@ from tools import _cy_lljit_producer_scanning as _producer_scanning
 from tools import _cy_lljit_status as _status
 from tools import _cy_lljit_status_blockers as _blockers
 from tools import _cy_lljit_surface_contract as _surface
-
 
 _IMPLEMENTATIONS = (
     _models,

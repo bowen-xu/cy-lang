@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Any
 
 from tools._cy_lljit_status_blockers import (
@@ -13,6 +13,7 @@ from tools._cy_lljit_status_blockers import (
     _producer_ir_surface_current_or_complete,
     _selected_attrs_dict,
 )
+
 
 def cy_lljit_migration_status_dict(root: Path) -> dict[str, Any]:
     """Return a machine-readable completion status for the Cy LLJIT migration.

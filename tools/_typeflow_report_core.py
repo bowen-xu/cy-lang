@@ -9,6 +9,10 @@ from typing import Iterable
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
 from cyc.hir import nodes as hir
 from cyc.hir.modules import load_semantic_hir
+from tools._typeflow_report_summary import (
+    _annotation_suggestion_counts,
+    _enforcement_counts,
+)
 from typeflow import (
     ClassDef,
     DifferentialCategory,
@@ -21,10 +25,6 @@ from typeflow import (
     SemanticHIRBatchReport,
     semantic_hir_return_annotation_suggestions,
     semantic_hir_return_enforcement_plan,
-)
-from tools._typeflow_report_summary import (
-    _annotation_suggestion_counts,
-    _enforcement_counts,
 )
 
 ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS = 8

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
