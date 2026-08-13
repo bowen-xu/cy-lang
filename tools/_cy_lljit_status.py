@@ -353,7 +353,9 @@ def _build_linker_capability_dict(artifact_kind: str) -> dict[str, Any]:
                     "diagnostic_hint",
                 ),
             ))
-        except Exception:
-            pass
+        except Exception as capability_exc:
+            data["capability_probe_error"] = (
+                f"{type(capability_exc).__name__}: {capability_exc}"
+            )
         data["planned_args_error"] = f"{type(exc).__name__}: {exc}"
         return data

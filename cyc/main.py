@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Cy compiler command-line entry point.
 
 Reading guide: start here only to understand CLI modes and option plumbing.

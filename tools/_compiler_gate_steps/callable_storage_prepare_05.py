@@ -27,12 +27,10 @@ def run(state: Any) -> Any:
         )
         and (
             "abs(hash("
-            not in "\n".join(
-                [
-                    state.codegen_calls_source,
-                    state.codegen_container_utils_text,
-                    state.codegen_container_cleanup_source,
-                ]
+            not in (
+                f"{state.codegen_calls_source}\n"
+                f"{state.codegen_container_utils_text}\n"
+                f"{state.codegen_container_cleanup_source}"
             )
         )
     )

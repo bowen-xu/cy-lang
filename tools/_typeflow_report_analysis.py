@@ -137,8 +137,8 @@ def _close_worker_queue(out: multiprocessing.Queue) -> None:
     try:
         out.close()
         out.join_thread()
-    except Exception:
-        pass
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("failed to close TypeFlow report worker queue") from exc
 
 
 def _terminate_worker_process(proc: multiprocessing.Process, *, grace_seconds: float = 1.0) -> None:
