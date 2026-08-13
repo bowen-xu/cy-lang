@@ -11,6 +11,7 @@ from typing import Any
 from tools._compiler_gate_policy import ROOT
 from tools._compiler_gate_primitives import *
 from tools._compiler_gate_sources import read_gate_source
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 
 def native_runtime_inline_primitive_exports(
@@ -66,13 +67,13 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         native_runtime_exports = native_runtime_inline_primitive_exports(
             runtime_symbols, symbols
         )
-    except Exception as exc:  # pragma: no cover - defensive summary detail
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
         errors.append(
             f"native runtime symbol export check failed: {type(exc).__name__}: {exc}"
         )
     try:
         registry_sync = generated_primitive_registry_summary(root=ROOT)
-    except Exception as exc:  # pragma: no cover - defensive summary detail
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
         registry_sync = {
             "in_sync": False,
             "generator_path": str(ROOT / "generate_basictype_ops.py"),
@@ -85,7 +86,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         )
     try:
         lookup_index = primitive_grounding_lookup_index_summary(root=ROOT)
-    except Exception as exc:  # pragma: no cover - defensive summary detail
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
         lookup_index = {
             "passed": False,
             "checks": {},
@@ -96,7 +97,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         errors.extend(lookup_index["errors"])
     try:
         mir_grounding = primitive_operator_mir_grounding_summary(root=ROOT)
-    except Exception as exc:  # pragma: no cover - defensive summary detail
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
         mir_grounding = {
             "passed": False,
             "checked_functions": {},
@@ -108,7 +109,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         errors.extend(mir_grounding["errors"])
     try:
         o0_inline_body = primitive_operator_o0_inline_body_summary(root=ROOT)
-    except Exception as exc:  # pragma: no cover - defensive summary detail
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
         o0_inline_body = {
             "passed": False,
             "expected_symbols": [],
@@ -122,7 +123,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         errors.extend(o0_inline_body["errors"])
     try:
         optimized_residual = primitive_operator_optimized_residual_summary(root=ROOT)
-    except Exception as exc:  # pragma: no cover - defensive summary detail
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
         optimized_residual = {
             "passed": False,
             "inline_primitive_symbol_count": 0,
@@ -134,7 +135,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         errors.extend(optimized_residual["errors"])
     try:
         conversion_ir = primitive_conversion_ir_summary(root=ROOT)
-    except Exception as exc:  # pragma: no cover - defensive summary detail
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
         conversion_ir = {
             "passed": False,
             "checks": {},
@@ -145,7 +146,7 @@ def primitive_support_guard_summary() -> dict[str, Any]:
         errors.extend(conversion_ir["errors"])
     try:
         fallback_guard = primitive_numeric_opcode_fallback_guard_summary(root=ROOT)
-    except Exception as exc:  # pragma: no cover - defensive summary detail
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
         fallback_guard = {
             "passed": False,
             "checks": {},

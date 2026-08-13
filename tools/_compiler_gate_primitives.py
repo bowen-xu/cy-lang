@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from tools._compiler_gate_policy import *
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 
 def primitive_operator_gate_source() -> str:
@@ -271,7 +272,7 @@ def primitive_operator_optimized_residual_summary(
                     opt_level=opt,
                 )
                 assert_no_inline_primitive_calls(ir, opt)
-            except Exception as exc:
+            except compiler_gate_probe_errors() as exc:
                 message = f"{opt}: {type(exc).__name__}: {exc}"
                 errors.append(message)
                 checks.append({"opt": opt, "passed": False, "error": message})
@@ -376,7 +377,7 @@ def primitive_conversion_ir_summary(*, root: Path = ROOT) -> dict[str, Any]:
             )
     try:
         assert_no_inline_primitive_calls(ir_o3, 3)
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         checks["optimized_residual_clean"] = False
         errors.append(
             f"O3 primitive conversion IR residual check failed: {type(exc).__name__}: {exc}"

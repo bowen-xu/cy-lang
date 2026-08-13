@@ -8153,6 +8153,27 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                     )
                 )
 
+    def test_primitive_gate_probes_only_catch_expected_failures(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        for relative_path in (
+            "tools/_compiler_gate_primitive_support.py",
+            "tools/_compiler_gate_primitives.py",
+        ):
+            with self.subTest(module=relative_path):
+                tree = ast.parse((root / relative_path).read_text(encoding="utf-8"))
+                self.assertFalse(
+                    any(
+                        isinstance(handler, ast.ExceptHandler)
+                        and isinstance(handler.type, ast.Name)
+                        and handler.type.id == "Exception"
+                        for handler in (
+                            node
+                            for node in ast.walk(tree)
+                            if isinstance(node, ast.ExceptHandler)
+                        )
+                    )
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
