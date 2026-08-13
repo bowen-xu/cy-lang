@@ -11,29 +11,42 @@ from __future__ import annotations
 import os
 import re
 
+from cyc import legacy_llvm_backend
 from cyc._support_artifacts import (
     _compile_to_exe as _artifact_compile_to_exe,
-    _compile_to_shared_library as _artifact_compile_to_shared_library,
+)
+from cyc._support_artifacts import (
     _compile_to_object as _artifact_compile_to_object,
+)
+from cyc._support_artifacts import (
+    _compile_to_shared_library as _artifact_compile_to_shared_library,
+)
+from cyc._support_artifacts import (
     _compile_to_static_archive as _artifact_compile_to_static_archive,
+)
+from cyc._support_artifacts import (
     _emit_object as _artifact_emit_object,
 )
-
 from cyc.build_backend import (
     create_static_archive_in_process as create_static_archive_in_process,
+)
+from cyc.build_backend import (
     link_executable_in_process,
     link_shared_library_in_process,
+)
+from cyc.build_backend import (
     require_in_process_linker as require_in_process_linker,
+)
+from cyc.build_backend import (
     require_in_process_shared_library_linker as require_in_process_shared_library_linker,
 )
 from cyc.compiler import compile_file as compile_file
-from cyc import legacy_llvm_backend
 from cyc.interface_abi import (
     collect_interface_abi_manifests,
-    materialize_linked_vref_witness_lookup_index,
     materialize_linked_type_object_constructor_tables,
     materialize_linked_type_object_result_layout_index,
     materialize_linked_type_object_static_tables,
+    materialize_linked_vref_witness_lookup_index,
     skipped_linked_type_object_constructor_entries,
 )
 from cyc.lljit_loader import load_lljit
@@ -42,8 +55,8 @@ from cyc.profiler import NULL_COMPILER_PROFILER
 from cyc.support_runtime_policy import (
     ZERO_COST_EH_PERSONALITY_SYMBOL,
     support_runtime_policy_report,
-    validate_native_runtime_symbols,
     validate_native_runtime_symbol_table,
+    validate_native_runtime_symbols,
 )
 
 __all__: list[str] = [
