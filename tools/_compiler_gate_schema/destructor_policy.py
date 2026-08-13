@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
+
 
 def validate(summary: dict[str, Any]) -> str | None:
     if not isinstance(summary.get("passed"), bool):

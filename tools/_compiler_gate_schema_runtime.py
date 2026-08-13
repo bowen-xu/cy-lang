@@ -12,9 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from tools._compiler_gate_policy import *
-from tools._compiler_gate_primitives import primitive_operator_gate_expected_targets
 
 _COMPILER_GATE_SCHEMA_VALIDATORS: dict[str, tuple[str, ...]] = {
     "exception_abi": ("exception_abi",),
@@ -39,9 +37,6 @@ def _run_compiler_gate_schema_validator(
     """Validate one independently reviewable summary-schema section."""
 
     module = importlib.import_module(f"tools._compiler_gate_schema.{name}")
-    for global_name, value in tuple(globals().items()):
-        if global_name != "validate" and not global_name.startswith("__"):
-            setattr(module, global_name, value)
     return module.validate(summary)
 
 

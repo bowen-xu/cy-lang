@@ -2,6 +2,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools._compiler_gate_policy import (
+    REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
+)
+from tools._compiler_gate_primitives import primitive_operator_gate_expected_targets
+from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
+
 
 def validate(summary: dict[str, Any]) -> str | None:
     if not isinstance(summary.get("passed"), bool):

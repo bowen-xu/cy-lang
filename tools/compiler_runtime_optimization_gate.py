@@ -9,6 +9,8 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
+from cyc.mir import exception_abi as _exception_abi
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -29,6 +31,9 @@ build_exception_audit_command = _schema_runtime.build_exception_audit_command
 build_fibonacci_command = _schema_runtime.build_fibonacci_command
 combine_gate_summary = _combine.combine_gate_summary
 primitive_support_guard_summary = _primitive_support.primitive_support_guard_summary
+ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS = (
+    _exception_abi.ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
+)
 
 _CALLABLE_STORAGE_CHILD_ACCESSOR_PATTERN = (
     r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']"

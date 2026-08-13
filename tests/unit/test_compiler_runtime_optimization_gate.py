@@ -1,5 +1,7 @@
 import ast
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -8173,6 +8175,40 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
                         )
                     )
                 )
+
+    def test_compiler_gate_schema_modules_use_explicit_dependencies(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        runtime_tree = ast.parse(
+            (root / "tools/_compiler_gate_schema_runtime.py").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertFalse(
+            any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "setattr"
+                for node in ast.walk(runtime_tree)
+            )
+        )
+        for schema_path in sorted((root / "tools/_compiler_gate_schema").glob("*.py")):
+            with self.subTest(schema=schema_path.name):
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "ruff",
+                        "check",
+                        str(schema_path),
+                        "--select",
+                        "F821",
+                    ],
+                    cwd=root,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

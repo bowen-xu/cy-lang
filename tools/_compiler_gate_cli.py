@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+from tools._compiler_gate_policy import (
+    DEFAULT_CY_GLOBS,
+    DEFAULT_EXTRA_IR_GUARD_OPTS,
+    ROOT,
+)
 
 
 def main() -> int:
@@ -49,6 +56,8 @@ def main() -> int:
         raise SystemExit("--max-ratio must be positive")
 
     root = args.root.resolve()
+    from tools.compiler_runtime_optimization_gate import run_gate
+
     summary = run_gate(
         root=root,
         runs=args.runs,
