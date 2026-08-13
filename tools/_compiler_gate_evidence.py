@@ -129,80 +129,90 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
     }:
         return "recursive_model_core"
     if (
-        check_name.startswith("array_")
-        or check_name.startswith("ref_")
-        or check_name.startswith("cref_")
-        or check_name.startswith("new_array_")
-        or check_name.startswith("function_array_")
-        or check_name.startswith("function_ref_")
-        or check_name.startswith("ptr_add_")
-        or check_name.startswith("raw_alloc_")
+        check_name.startswith(
+            (
+                "array_",
+                "ref_",
+                "cref_",
+                "new_array_",
+                "function_array_",
+                "function_ref_",
+                "ptr_add_",
+                "raw_alloc_",
+            )
+        )
         or "_array_" in check_name
         or "_ref_" in check_name
         or "_cref_" in check_name
     ):
         return "array_ref_storage"
     if (
-        check_name.startswith("variant_")
-        or check_name.startswith("union_")
-        or check_name.startswith("function_variant_")
-        or check_name.startswith("function_union_")
+        check_name.startswith(("variant_", "union_", "function_variant_", "function_union_"))
         or "_variant_" in check_name
         or "_union_" in check_name
     ):
         return "variant_union_storage"
     if (
-        check_name.startswith("type_object_")
-        or check_name.startswith("vref_dynamic_")
-        or check_name.startswith("variant_method_")
-        or check_name.startswith("dynamic_dispatch_")
-        or check_name.startswith("vref_clean_wrapper_")
-        or check_name.startswith("vref_extract_")
-        or check_name.startswith("vref_callable_")
-        or check_name.startswith("vref_dispatch_")
-        or check_name.startswith("runtime_vref_")
-        or check_name.startswith("method_dispatch_")
-        or check_name.startswith("vref_method_")
-        or check_name.startswith("vref_wrapper_")
+        check_name.startswith(
+            (
+                "type_object_",
+                "vref_dynamic_",
+                "variant_method_",
+                "dynamic_dispatch_",
+                "vref_clean_wrapper_",
+                "vref_extract_",
+                "vref_callable_",
+                "vref_dispatch_",
+                "runtime_vref_",
+                "method_dispatch_",
+                "vref_method_",
+                "vref_wrapper_",
+            )
+        )
     ):
         return "dynamic_dispatch"
     if (
         "value_boundary" in check_name
         or "value_retain" in check_name
         or check_name.endswith("_argument_consumes_recursive_abi")
-        or check_name.startswith("call_argument_")
-        or check_name.startswith("invoke_argument_")
-        or check_name.startswith("return_copy_")
-        or check_name.startswith("store_source_")
-        or check_name.startswith("store_target_")
-        or check_name.startswith("object_lifecycle_constructor_argument_")
+        or check_name.startswith(
+            (
+                "call_argument_",
+                "invoke_argument_",
+                "return_copy_",
+                "store_source_",
+                "store_target_",
+                "object_lifecycle_constructor_argument_",
+            )
+        )
     ):
         return "value_boundaries"
     if (
-        check_name.startswith("codegen_")
-        or check_name.startswith("mir_")
-        or check_name.startswith("container_")
-        or check_name.startswith("tuple_")
-        or check_name.startswith("iterator_")
-        or check_name.startswith("exception_")
-        or check_name.startswith("legacy_")
-        or check_name.startswith("callable_")
-        or check_name.startswith("runtime_callable_")
-        or check_name.startswith("call_param_")
-        or check_name.startswith("call_site_")
-        or check_name.startswith("function_param_")
-        or check_name.startswith("generic_llvm_type_")
-        or check_name.startswith("local_var_")
-        or check_name.startswith("plain_dict_view_")
-        or check_name.startswith("projected_")
-        or check_name.startswith("dict_items_")
+        check_name.startswith(
+            (
+                "codegen_",
+                "mir_",
+                "container_",
+                "tuple_",
+                "iterator_",
+                "exception_",
+                "legacy_",
+                "callable_",
+                "runtime_callable_",
+                "call_param_",
+                "call_site_",
+                "function_param_",
+                "generic_llvm_type_",
+                "local_var_",
+                "plain_dict_view_",
+                "projected_",
+                "dict_items_",
+            )
+        )
     ):
         return "lowering_codegen_helpers"
     if (
-        check_name.startswith("global_")
-        or check_name.startswith("class_field_")
-        or check_name.startswith("inherited_")
-        or check_name.startswith("closure_")
+        check_name.startswith(("global_", "class_field_", "inherited_", "closure_"))
     ):
         return "globals_fields_closures"
     return None

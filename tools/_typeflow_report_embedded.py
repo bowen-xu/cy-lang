@@ -198,12 +198,12 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
             self._assert_raises_depth == 0
             and self._unsafe_test_depth == 0
             and _call_name(node.func) in _EMBEDDED_CY_SOURCE_CALLS
+            and node.args
         ):
-            if node.args:
-                source_value = _string_expr_value(node.args[0], self._string_vars)
-                source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
-                if source:
-                    self.sources.append(EmbeddedCySourceCase(node.lineno, source))
+            source_value = _string_expr_value(node.args[0], self._string_vars)
+            source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
+            if source:
+                self.sources.append(EmbeddedCySourceCase(node.lineno, source))
         if (
             self._assert_raises_depth == 0
             and self._unsafe_test_depth == 0
@@ -221,22 +221,24 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
             self._assert_raises_depth == 0
             and self._unsafe_test_depth == 0
             and _call_name(node.func) in _EMBEDDED_CY_PATH_LOAD_CALLS
+            and node.args
         ):
-            if node.args:
-                path_key = _path_expr_key(node.args[0])
-                source_value = self._path_sources.get(path_key or "")
-                source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
-                companions = self._companion_sources_for(path_key)
-                root_relpath = self._path_vars.get(path_key or "")
-                if root_relpath is not None and root_relpath.endswith(".cy") and source and (companions or not _has_unmaterialized_cy_import(source)):
-                    self.sources.append(
-                        EmbeddedCySourceCase(
-                            node.lineno,
-                            source,
-                            root_path=root_relpath,
-                            companions=companions,
-                        )
+            path_key = _path_expr_key(node.args[0])
+            source_value = self._path_sources.get(path_key or "")
+            source = textwrap.dedent(source_value).lstrip() if source_value is not None else ""
+            companions = self._companion_sources_for(path_key)
+            root_relpath = self._path_vars.get(path_key or "")
+            if root_relpath is not None and root_relpath.endswith(".cy") and source and (
+                companions or not _has_unmaterialized_cy_import(source)
+            ):
+                self.sources.append(
+                    EmbeddedCySourceCase(
+                        node.lineno,
+                        source,
+                        root_path=root_relpath,
+                        companions=companions,
                     )
+                )
         self.generic_visit(node)
 
     def _file_path_for_alias(self, alias: str) -> str | None:

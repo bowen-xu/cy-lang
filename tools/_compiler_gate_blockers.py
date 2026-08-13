@@ -138,34 +138,30 @@ def _blocker_status(blocker_id: str, blocker_evidence: dict[str, Any]) -> str:
     if blocker_id in {
         "recursive_storage_full_coverage_matrix",
         "external_lifecycle_full_ownership_matrix",
-    }:
-        if (
-            blocker_evidence.get("matrix_complete") is True
-            and isinstance(blocker_evidence.get("check_count"), int)
-            and blocker_evidence.get("check_count") > 0
-        ):
-            return "stage_closed"
+    } and (
+        blocker_evidence.get("matrix_complete") is True
+        and isinstance(blocker_evidence.get("check_count"), int)
+        and blocker_evidence.get("check_count") > 0
+    ):
+        return "stage_closed"
     if blocker_id in {
         "borrowed_payload_ref_ownership_model",
         "complete_destructor_exception_policy",
         "destructor_dynamic_and_alias_boundaries",
-    }:
-        if blocker_evidence.get("categories_passed") is True:
-            return "stage_closed"
-    if blocker_id == "payload_cleanup_alias_lifetime":
-        if (
-            blocker_evidence.get("categories_passed") is True
-            and blocker_evidence.get("missing_patterns_empty") is True
-        ):
-            return "stage_closed"
-    if blocker_id == "external_lifecycle_no_hidden_state_entries":
-        if (
-            blocker_evidence.get("matrix_complete") is True
-            and blocker_evidence.get("checks_all_true") is True
-            and isinstance(blocker_evidence.get("check_count"), int)
-            and blocker_evidence.get("check_count") > 0
-        ):
-            return "stage_closed"
+    } and blocker_evidence.get("categories_passed") is True:
+        return "stage_closed"
+    if blocker_id == "payload_cleanup_alias_lifetime" and (
+        blocker_evidence.get("categories_passed") is True
+        and blocker_evidence.get("missing_patterns_empty") is True
+    ):
+        return "stage_closed"
+    if blocker_id == "external_lifecycle_no_hidden_state_entries" and (
+        blocker_evidence.get("matrix_complete") is True
+        and blocker_evidence.get("checks_all_true") is True
+        and isinstance(blocker_evidence.get("check_count"), int)
+        and blocker_evidence.get("check_count") > 0
+    ):
+        return "stage_closed"
     return "open"
 
 
