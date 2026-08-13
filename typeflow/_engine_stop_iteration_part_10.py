@@ -345,9 +345,7 @@ class _EngineStopIterationPart10:
             subexprs = (expr.value,)
         elif isinstance(expr, Move):
             subexprs = (expr.target,)
-        elif isinstance(expr, VariantCons):
-            subexprs = (expr.value,)
-        elif isinstance(expr, UnsafeCast):
+        elif isinstance(expr, VariantCons) or isinstance(expr, UnsafeCast):
             subexprs = (expr.value,)
         elif isinstance(expr, PlacementArray):
             subexprs = (expr.array, expr.placement)

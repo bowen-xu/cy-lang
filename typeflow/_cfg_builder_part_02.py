@@ -242,9 +242,7 @@ class _CFGBuilderPart02:
                     )
                 self._add_edge(guard_source, case_entry, condition=case.guard, truthy=True)
                 self._add_edge(guard_source, next_unmatched, condition=case.guard, truthy=False)
-            elif pattern_condition is None:
-                self._add_edge(bind_block, case_entry)
-            elif bindings:
+            elif pattern_condition is None or bindings:
                 self._add_edge(bind_block, case_entry)
 
             exits.extend(self._match_case_body(case.body, (case_entry,), self._match_bound_names(case)))

@@ -53,17 +53,7 @@ class _EngineBindingsPart10:
                         globals_=globals_,
                     )
                 )
-        elif isinstance(stmt, Assign):
-            targets.update(
-                self._local_ref_targets_created_from_capture_expr(
-                    stmt.value,
-                    captures,
-                    env,
-                    bound=bound,
-                    globals_=globals_,
-                )
-            )
-        elif isinstance(stmt, TupleAssign):
+        elif isinstance(stmt, Assign) or isinstance(stmt, TupleAssign):
             targets.update(
                 self._local_ref_targets_created_from_capture_expr(
                     stmt.value,

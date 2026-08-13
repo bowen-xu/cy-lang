@@ -209,9 +209,7 @@ class _EngineStopIterationPart04:
                     consumed.update(range(len(args)))
                 continue
             if typ.kind == TypeKind.SET:
-                if name in {"update", "union", "intersection", "difference"}:
-                    consumed.update(range(len(args)))
-                elif name in {
+                if name in {"update", "union", "intersection", "difference"} or name in {
                     "intersection_update",
                     "difference_update",
                 }:

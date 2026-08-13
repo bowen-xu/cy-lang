@@ -46,10 +46,7 @@ class _EngineStopIterationPart12:
             if isinstance(stmt, If):
                 if self._stmts_contain_stop_iteration_raise(stmt.then_body) or self._stmts_contain_stop_iteration_raise(stmt.else_body):
                     return True
-            elif isinstance(stmt, While):
-                if self._stmts_contain_stop_iteration_raise(stmt.body):
-                    return True
-            elif isinstance(stmt, For):
+            elif isinstance(stmt, While) or isinstance(stmt, For):
                 if self._stmts_contain_stop_iteration_raise(stmt.body):
                     return True
             elif isinstance(stmt, Try):

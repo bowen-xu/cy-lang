@@ -261,9 +261,7 @@ class _EngineExpressionPart06:
         env: TypeEnv,
         arity: int,
     ) -> tuple[str, ...] | None:
-        if isinstance(expr, LambdaExpr):
-            params = expr.params
-        elif isinstance(expr, LocalFunctionExpr):
+        if isinstance(expr, LambdaExpr) or isinstance(expr, LocalFunctionExpr):
             params = expr.params
         else:
             value = self._static_expected_binding_value_for_expr(expr, env)

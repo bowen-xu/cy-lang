@@ -238,9 +238,7 @@ class _EngineRefinementPart13:
                         if state is True or state is None:
                             static_key_states[static_key] = None
                         continue
-                    if state is True and not marker_definitely_matches:
-                        static_key_states[static_key] = None
-                    elif state is False and marker_may_match:
+                    if state is True and not marker_definitely_matches or state is False and marker_may_match:
                         static_key_states[static_key] = None
                 if not _is_dynamic_dict_remove_key_marker(key) and marker_may_match:
                     possible_dynamic_match = True
@@ -278,9 +276,7 @@ class _EngineRefinementPart13:
                     if state is True or state is None:
                         state = None
                     continue
-                if state is True:
-                    state = None
-                elif state is False and self._dict_item_value_may_match(value, value_value):
+                if state is True or state is False and self._dict_item_value_may_match(value, value_value):
                     state = None
                 continue
             if key != key_value.const_value:

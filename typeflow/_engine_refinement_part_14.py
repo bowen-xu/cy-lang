@@ -246,7 +246,7 @@ class _EngineRefinementPart14:
         quotient = abs(left) // abs(right)
         return -quotient if (left < 0) != (right < 0) else quotient
 
-    def _static_float_binop_const(self, op: str, left: int | float, right: int | float) -> object:
+    def _static_float_binop_const(self, op: str, left: float, right: float) -> object:
         if op == "+":
             return float(left + right)
         if op == "-":
