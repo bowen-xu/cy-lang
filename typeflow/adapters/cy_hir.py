@@ -71,7 +71,7 @@ from typeflow.types import TypeKey, TypeKind, parse_type
 try:
     from cyc.exceptions import BUILTIN_EXCEPTIONS
     from cyc.hir import nodes as cy
-except Exception as exc:  # pragma: no cover - exercised only outside Cy repo.
+except ImportError as exc:  # pragma: no cover - exercised only outside Cy repo.
     cy = None
     BUILTIN_EXCEPTIONS = frozenset()
     _IMPORT_ERROR = exc

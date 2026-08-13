@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_model import TypeFlowError
 from typeflow.incremental import (
     _NO_STATIC_CONST,
     _UNSUPPORTED_STATIC_SIGNATURE,
@@ -46,7 +47,7 @@ class _TypeFlowIncrementalSessionPart02:
             engine._summaries[key] = FunctionSummary(key=key)
             try:
                 engine._solve_function_summary(function, key, args)
-            except Exception:
+            except (TypeFlowError, ValueError):
                 engine._summaries.pop(key, None)
 
     def _function_for_summary_key(
@@ -67,7 +68,7 @@ class _TypeFlowIncrementalSessionPart02:
                     continue
                 try:
                     specialized = engine._specialize_function(function, args)
-                except Exception:
+                except (TypeFlowError, ValueError):
                     continue
                 if self._function_param_signature(engine, specialized) == key.param_signature:
                     return specialized

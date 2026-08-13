@@ -24,7 +24,7 @@ from typeflow.types import TypeKey, TypeKind, parse_type
 
 try:
     from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_matches
-except Exception:  # pragma: no cover - keeps the bridge importable outside Cy.
+except ImportError:  # pragma: no cover - keeps the bridge importable outside Cy.
     BUILTIN_EXCEPTIONS = frozenset()
 
     def exception_matches(name: str, base: str) -> bool:

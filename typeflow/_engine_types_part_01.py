@@ -236,7 +236,7 @@ class _EngineTypesPart01:
     def _alias_refs_in_annotation(self, annotation: str) -> tuple[str, ...]:
         try:
             root = parse_type(annotation)
-        except Exception:
+        except (TypeError, ValueError):
             return ()
         refs: list[str] = []
 
