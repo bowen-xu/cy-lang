@@ -128,6 +128,11 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 能力，不依赖 Engine facade 或完整 `TypeEnv`；空出的 `_engine_bindings_part_10.py` 已从 composition root
 删除。累计 inventory 降为 1,360 个方法、4,465 条边和 36 个递归 SCC，跨职责边仍为 2,187。
 
+match-pattern 查询闭包迁移：CFG builder 与 Engine bindings 中重复的“模式是否绑定名称”递归，以及
+StopIteration 中的 literal 表达式遍历，已统一到 `typeflow.match_pattern_analysis`。CFG、binding 和
+StopIteration 只消费两个无状态查询入口，旧 mixin capability 由结构测试禁止回流。累计 inventory
+降为 1,358 个方法、4,459 条边和 34 个递归 SCC，跨职责边仍为 2,187。
+
 ## 5. Review 笔记
 
 ### 2026-07-28：全项目阅读基线
@@ -293,6 +298,7 @@ IR backend provider 边界。
 | 2026-07-30 | CR-008 | 修正 `_tag_module_origin()` 的中文注释 | 仅修改注释与 review 记录 | `git diff --check` | 未提交 |
 | 2026-08-14 | CR-009 free-name 闭包 | 将 7 个递归自由名称方法迁为独立纯分析模块，Engine 只消费窄函数入口 | 输出集合、顺序绑定、global/nonlocal 与嵌套闭包遮蔽均由精准测试固定 | Ruff；BasedPyright 0/0；compileall；完整 TypeFlow 2,148 passed / 383 subtests passed | `6034b9e7` |
 | 2026-08-14 | CR-009 capture-ref 闭包 | 将 3 个捕获引用递归方法及遍历 helper 迁为独立纯分析模块，删除一个编号 mixin | 保留 ref 目标、local/global、嵌套参数遮蔽语义；Engine 调用仍使用同一 `TypeEnv.lookup` | Ruff；BasedPyright 0/0；compileall；8 个精准/结构测试；完整 TypeFlow 2,148 passed / 383 subtests passed | `02481520` |
+| 2026-08-14 | CR-009 match-pattern 查询闭包 | 统一 CFG、binding、StopIteration 的模式绑定和 literal 表达式遍历 | 保留深度优先遍历顺序与嵌套 element/field 语义；结构测试禁止旧 capability 回流 | Ruff；BasedPyright 0/0；compileall；5 个精准/结构测试；完整 TypeFlow 2,148 passed / 383 subtests passed | `777eb684` |
 
 ## 8. 例子程序规划与索引
 

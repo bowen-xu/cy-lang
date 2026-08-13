@@ -183,6 +183,9 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
   `lookup_binding` 的纯分析模块，删除空出的 `_engine_bindings_part_10.py`。累计 inventory 降至
   1,360 个方法、4,465 条边和 36 个递归 SCC；跨职责边保持 2,187，完整 TypeFlow 回归仍为
   2,148 passed / 383 subtests passed。
+- [x] 已统一 match-pattern 结构查询：CFG、binding 与 StopIteration 共同依赖无状态模式分析入口，
+  删除两个重复递归 mixin capability。累计 inventory 降至 1,358 个方法、4,459 条边和 34 个
+  递归 SCC；跨职责边仍为 2,187。
 - [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
 - [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。
