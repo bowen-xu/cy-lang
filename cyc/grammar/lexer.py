@@ -5,8 +5,8 @@ Reading guide: this is the narrow bridge from source text to ANTLR CST. After
 The grammar itself is ``cyc/grammar/definition/Cy.g4``.
 """
 
-import sys
 import os
+import sys
 
 # Add gen directory to path for ANTLR generated files
 _gen_dir = os.path.join(os.path.dirname(__file__), 'gen')
@@ -16,7 +16,8 @@ _grammar_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'antlr')
 if _grammar_dir not in sys.path:
     sys.path.insert(0, _grammar_dir)
 
-from antlr4 import InputStream, CommonTokenStream, Token
+from antlr4 import CommonTokenStream, InputStream
+
 from .antlr.CyLexer import CyLexer as AntlrCyLexer
 from .antlr.CyParser import CyParser as AntlrCyParser
 

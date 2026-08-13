@@ -3,7 +3,7 @@
 from typing import overload
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
-from cyc.hir.expression_nodes import HirCall, HirExpression, HirNameRef
+from cyc.hir.expression_nodes import HirExpression, HirNameRef
 from cyc.hir.statement_nodes import HirMatchCase, HirStatement, HirVarDecl
 from cyc.hir.type_nodes import HirNode, HirType
 

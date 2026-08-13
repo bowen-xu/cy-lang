@@ -12,10 +12,10 @@ from .name_resolution import NameResolutionError, NameResolver
 from .type_inference import TypeInferError, TypeInferrer
 
 __all__ = [
-    "NameResolver",
-    "NameResolutionError",
-    "TypeInferError",
-    "TypeInferrer",
     "ConstEvaluator",
     "Monomorphizer",
+    "NameResolutionError",
+    "NameResolver",
+    "TypeInferError",
+    "TypeInferrer",
 ]

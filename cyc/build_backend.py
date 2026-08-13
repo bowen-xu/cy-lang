@@ -7,12 +7,8 @@ the native backend can produce final file artifacts without invoking
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
-from cyc.lljit_loader import load_lljit
-from cyc.profiler import NULL_COMPILER_PROFILER
-
-from cyc._build_backend_models import CyBuildLinkCapabilityReport
 from cyc._build_backend_helpers import (
     _emit_capability_event,
     _emit_link_plan_event,
@@ -24,6 +20,9 @@ from cyc._build_backend_helpers import (
     _with_cy_support_runtime_link_artifacts,
     _with_existing_cy_support_runtime_link_artifacts,
 )
+from cyc._build_backend_models import CyBuildLinkCapabilityReport
+from cyc.lljit_loader import load_lljit
+from cyc.profiler import NULL_COMPILER_PROFILER
 
 __all__: list[str] = [
     "CyBuildLinkCapabilityReport",

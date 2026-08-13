@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-__all__: list[str] = ['LinkInputPaths', 'DependencySourceArtifacts', 'CommonCompilerOptions']
+__all__: list[str] = ['CommonCompilerOptions', 'DependencySourceArtifacts', 'LinkInputPaths']
 
 
 @dataclass(frozen=True)

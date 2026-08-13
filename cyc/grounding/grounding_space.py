@@ -9,8 +9,8 @@ come from ``generate_basictype_ops.py``.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Mapping
 
 from .grounded import GroundedFunction, GroundedFunctionKind, InlinePolicy
 from .primitive_types import PRIMITIVE_TYPES
