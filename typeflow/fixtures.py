@@ -151,8 +151,8 @@ from ._fixtures_part_05 import (
 )
 
 __all__: list[str] = [
-    "run_fixture",
     "FixtureOutcome",
+    "run_fixture",
 ]
 
 # 保持公开函数的模块身份，兼容基于限定名的诊断与序列化。

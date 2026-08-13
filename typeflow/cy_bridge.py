@@ -170,19 +170,19 @@ from ._cy_bridge_part_03 import (
 )
 
 __all__: list[str] = [
-    "normalize_cy_typeflow_return_gate_mode",
-    "audit_cy_semantic_hir_returns",
+    "CyTypeFlowBridgeError",
+    "CyTypeFlowEnforcementError",
+    "CyTypeFlowReturnBootstrapDecision",
+    "CyTypeFlowReturnBootstrapResult",
+    "CyTypeFlowReturnGateResult",
     "apply_cy_typeflow_missing_return_type_bootstrap",
-    "run_cy_typeflow_return_gate",
     "apply_cy_typeflow_return_gate_writes",
+    "audit_cy_semantic_hir_returns",
     "cy_hir_type_from_typeflow_type",
     "cy_typeflow_builtin_exception_classes",
     "cy_typeflow_runtime_intrinsic_functions",
-    "CyTypeFlowBridgeError",
-    "CyTypeFlowEnforcementError",
-    "CyTypeFlowReturnGateResult",
-    "CyTypeFlowReturnBootstrapDecision",
-    "CyTypeFlowReturnBootstrapResult",
+    "normalize_cy_typeflow_return_gate_mode",
+    "run_cy_typeflow_return_gate",
 ]
 
 # 保持公开函数的模块身份，兼容基于限定名的诊断与序列化。

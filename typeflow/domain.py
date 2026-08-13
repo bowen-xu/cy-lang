@@ -230,14 +230,14 @@ from ._domain_helpers import (
 )
 
 __all__: list[str] = [
-    "TypeCertainty",
-    "TypeSet",
-    "VariantFact",
-    "LazyIteratorEffect",
     "AbstractValue",
     "BindingFact",
+    "LazyIteratorEffect",
     "OwnershipFact",
+    "TypeCertainty",
     "TypeEnv",
+    "TypeSet",
+    "VariantFact",
     "literal_type",
     "type_members_from_storage",
 ]
