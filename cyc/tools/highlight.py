@@ -16,7 +16,6 @@ from cyc.grammar.antlr.CyListener import CyListener
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.builtin_symbols import builtin_semantic_type
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 BUILTINS_DIR = PROJECT_ROOT / "builtins"
 

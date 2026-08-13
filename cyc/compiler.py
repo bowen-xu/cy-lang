@@ -19,10 +19,19 @@ from cyc.hir.const_eval import ConstEvaluator
 from cyc.hir.module_dependencies import append_resolved_import_dependencies
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirModule
-from cyc.hir.semantic_analysis import NameResolutionError, NameResolver, TypeInferrer, TypeInferError
+from cyc.hir.semantic_analysis import (
+    NameResolutionError,
+    NameResolver,
+    TypeInferError,
+    TypeInferrer,
+)
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
 from cyc.mir.lower import MirLowerer
-from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level
+from cyc.optimization import (
+    assert_no_inline_primitive_calls,
+    optimize_ir,
+    parse_optimization_level,
+)
 from cyc.profiler import NULL_COMPILER_PROFILER
 
 
@@ -363,7 +372,9 @@ def _ir_backend_provider_cache_key(provider: IRBackendProvider | None) -> str:
     if provider is None:
         # 默认 provider 由 registry 和环境选择，延迟查询可让 cache key
         # 反映本次真实选择。
-        from cyc.codegen.ir_backend_registry import default_ir_backend_provider_cache_key
+        from cyc.codegen.ir_backend_registry import (
+            default_ir_backend_provider_cache_key,
+        )
 
         return f"default:{default_ir_backend_provider_cache_key()}"
 

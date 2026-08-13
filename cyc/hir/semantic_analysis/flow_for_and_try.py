@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, override
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.features.exceptions import exception_record_value_type
+from cyc.hir.semantic_analysis.flow_contract import FlowState
 from cyc.hir.statement_nodes import HirFor, HirTry, HirVarDecl
 from cyc.hir.type_nodes import HirRefType, HirType, HirUnresolvedType
-from cyc.hir.semantic_analysis.flow_contract import FlowState
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext

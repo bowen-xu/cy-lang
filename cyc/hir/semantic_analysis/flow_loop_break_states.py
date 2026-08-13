@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC
 from typing import TYPE_CHECKING, override
 
+from cyc.hir.semantic_analysis.flow_contract import FlowState
 from cyc.hir.statement_nodes import (
     HirBreak,
     HirContinue,
@@ -17,7 +18,6 @@ from cyc.hir.statement_nodes import (
     HirVarDecl,
     HirWhile,
 )
-from cyc.hir.semantic_analysis.flow_contract import FlowState
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext

@@ -3,9 +3,9 @@
 from collections.abc import Iterable, Sequence
 
 from cyc.codegen.vref_wrapper_codegen_contracts import (
+    VrefInterfaceSlotKey,
     VrefIRFunctionLike,
     VrefIRValueLike,
-    VrefInterfaceSlotKey,
 )
 from cyc.hir.nodes import (
     HirClass,

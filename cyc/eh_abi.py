@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 EH_PERSONALITY_SYMBOL = "__cy_personality_v0"
 EH_THROW_SYMBOL = "cy_throw"
 EH_RETHROW_SYMBOL = "cy_rethrow"

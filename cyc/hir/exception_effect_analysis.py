@@ -21,8 +21,8 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirDel,
     HirDictLiteral,
-    HirExprStmt,
     HirExpression,
+    HirExprStmt,
     HirFor,
     HirFunction,
     HirGenericClassConsExpr,
@@ -49,16 +49,16 @@ from cyc.hir.nodes import (
     HirStatement,
     HirSubscript,
     HirTernary,
+    HirTry,
     HirTupleLiteral,
     HirTypeAlias,
     HirTypeExpr,
     HirUnaryOp,
     HirUnsafeCastExpr,
+    HirVarDecl,
     HirVariantConsExpr,
     HirVrefExpr,
-    HirVarDecl,
     HirWhile,
-    HirTry,
 )
 
 __all__: list[str] = [

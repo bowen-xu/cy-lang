@@ -12,11 +12,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from cyc.grounding.grounding_space import support_sources
 from cyc.lljit_loader import load_lljit
 from cyc.optimization import parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
-from cyc.grounding.grounding_space import support_sources
-
 
 _REQUIRED_LLJIT_ATTRIBUTES = (
     "run_ir",

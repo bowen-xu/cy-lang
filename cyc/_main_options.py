@@ -25,7 +25,10 @@ __all__: list[str] = []
 def _parse_common_args(args: list[str]):
     from cyc.optimization import parse_optimization_level
     from cyc.profiler import CompilerProfileConfig
-    from typeflow.cy_bridge import CyTypeFlowBridgeError, normalize_cy_typeflow_return_gate_mode
+    from typeflow.cy_bridge import (
+        CyTypeFlowBridgeError,
+        normalize_cy_typeflow_return_gate_mode,
+    )
 
     remaining = []
     opt_level = 0

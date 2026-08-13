@@ -14,15 +14,14 @@ This module is the code-level version of the support-tiering design:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 from functools import cache
 from pathlib import PurePosixPath
-import re
 
 from cyc.grounding.grounded import GroundedFunction, is_supported_inline_primitive
 from cyc.grounding.grounding_space import all_grounded_functions
-
 
 ZERO_COST_EH_PERSONALITY_SYMBOL = "__cy_personality_v0"
 LLVM_SYMBOL_RE = r'(?:"([^"]+)"|([A-Za-z_$._][A-Za-z0-9_$.-]*))'
