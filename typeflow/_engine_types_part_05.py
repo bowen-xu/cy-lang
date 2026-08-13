@@ -18,6 +18,7 @@ from typeflow._engine_model import (
     parse_type,
     replace,
 )
+from typeflow.type_key_analysis import type_key_contains_named_generic
 
 
 class _EngineTypesPart05:
@@ -340,12 +341,7 @@ class _EngineTypesPart05:
         return replace(value, **updates) if updates else value
 
     def _annotation_contains_generic(self, annotation: str, type_params: set[str]) -> bool:
-        return self._type_contains_generic(
+        return type_key_contains_named_generic(
             self._resolve_import_alias_type(self.type_resolver.resolve(annotation, module=self.current_module)),
             type_params,
         )
-
-    def _type_contains_generic(self, typ: TypeKey, type_params: set[str]) -> bool:
-        if self._generic_name_for_type(typ, type_params) is not None:
-            return True
-        return any(self._type_contains_generic(arg, type_params) for arg in typ.args)

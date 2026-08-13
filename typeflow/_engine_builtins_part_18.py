@@ -22,6 +22,7 @@ from typeflow._engine_model import (
     parse_type,
     type_members_from_storage_type,
 )
+from typeflow.type_key_analysis import type_key_contains
 
 
 class _EngineBuiltinsPart18:
@@ -260,7 +261,7 @@ class _EngineBuiltinsPart18:
         generic_bindings: dict[str, TypeSet] = {}
         invariant_generic_bindings: set[str] = set()
         for param_type, arg in zip(params, args, strict=True):
-            if self._callable_type_contains_generic(param_type):
+            if type_key_contains(param_type, lambda item: self._callable_generic_name(item) is not None):
                 if self._bind_callable_generic_annotation(
                     param_type,
                     self._accept_all_arg_type_set(arg),

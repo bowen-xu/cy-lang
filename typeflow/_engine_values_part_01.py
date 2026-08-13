@@ -18,6 +18,7 @@ from typeflow._engine_model import (
     TypeSet,
     type_members_from_storage_type,
 )
+from typeflow.type_key_analysis import type_key_contains
 
 
 class _EngineValuesPart01:
@@ -241,7 +242,10 @@ class _EngineValuesPart01:
                 invalid.append(typ)
                 continue
             _, generic_bindings = prepared
-            if expected_return is not None and self._callable_type_contains_generic(return_type):
+            if expected_return is not None and type_key_contains(
+                return_type,
+                lambda item: self._callable_generic_name(item) is not None,
+            ):
                 expected_members = TypeSet.from_iterable(self._annotation_members(expected_return))
                 if not self._bind_callable_generic_annotation(return_type, expected_members, generic_bindings):
                     invalid.append(typ)
@@ -298,7 +302,7 @@ class _EngineValuesPart01:
         prepared_args: list[AbstractValue] = []
         for index, (param_type, arg) in enumerate(zip(params, args, strict=True)):
             candidate = arg
-            if self._callable_type_contains_generic(param_type):
+            if type_key_contains(param_type, lambda item: self._callable_generic_name(item) is not None):
                 if not self._bind_callable_generic_annotation(
                     param_type,
                     candidate.type_set,

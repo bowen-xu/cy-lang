@@ -14,8 +14,6 @@ from typeflow._engine_model import (
     TupleLiteral,
     TypeEnv,
     TypeFlowError,
-    TypeKey,
-    TypeKind,
     TypeSet,
     replace,
 )
@@ -23,29 +21,6 @@ from typeflow._engine_model import (
 
 class _EngineSummariesPart03:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
-
-    def _type_contains_generic_in_invariant_position(
-        self,
-        typ: TypeKey,
-        type_params: set[str],
-        *,
-        invariant_context: bool = False,
-    ) -> bool:
-        if self._generic_name_for_type(typ, type_params) is not None:
-            return invariant_context
-        nested_invariant = invariant_context or typ.kind in {
-            TypeKind.LIST,
-            TypeKind.ILIST,
-            TypeKind.DICT,
-            TypeKind.SET,
-            TypeKind.ARRAY,
-            TypeKind.REF,
-            TypeKind.UREF,
-        }
-        return any(
-            self._type_contains_generic_in_invariant_position(arg, type_params, invariant_context=nested_invariant)
-            for arg in typ.args
-        )
 
     def _complete_call_args(
         self,

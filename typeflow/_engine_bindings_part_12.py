@@ -14,6 +14,7 @@ from typeflow._engine_model import (
     TypeKind,
     TypeSet,
 )
+from typeflow.type_key_analysis import type_key_contains
 
 
 class _EngineBindingsPart12:
@@ -201,7 +202,10 @@ class _EngineBindingsPart12:
             return None, None
         bindings: dict[str, TypeSet] = {}
         return_type = signature.args[-1]
-        if expected_return is not None and self._callable_type_contains_generic(return_type):
+        if expected_return is not None and type_key_contains(
+            return_type,
+            lambda item: self._callable_generic_name(item) is not None,
+        ):
             expected_members = TypeSet.from_iterable(self._annotation_members(expected_return))
             if not self._bind_callable_generic_annotation(return_type, expected_members, bindings):
                 return None, None
@@ -209,7 +213,7 @@ class _EngineBindingsPart12:
         positional: list[str | None] = []
         for param in params:
             expected_param = self._substitute_callable_type_key(param, storage_bindings) if storage_bindings else param
-            if self._callable_type_contains_generic(expected_param):
+            if type_key_contains(expected_param, lambda item: self._callable_generic_name(item) is not None):
                 positional.append(None)
                 continue
             positional.append(str(expected_param))

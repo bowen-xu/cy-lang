@@ -25,6 +25,7 @@ from typeflow._engine_model import (
     type_members_from_storage_type,
 )
 from typeflow.lvalue_analysis import is_potential_lvalue_expression
+from typeflow.type_key_analysis import type_key_contains_named_generic
 
 
 class _EngineTypesPart04:
@@ -282,7 +283,7 @@ class _EngineTypesPart04:
         if pattern.kind != TypeKind.CREF or not pattern.args:
             return _NOT_CREF_PARAM
         type_params = set(function.type_params)
-        if type_params and self._type_contains_generic(pattern.args[0], type_params):
+        if type_params and type_key_contains_named_generic(pattern.args[0], type_params):
             return None
         return pattern.args[0]
 

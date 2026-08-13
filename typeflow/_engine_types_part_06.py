@@ -13,6 +13,7 @@ from typeflow._engine_model import (
     parse_type,
     replace,
 )
+from typeflow.type_key_analysis import type_key_contains
 
 
 class _EngineTypesPart06:
@@ -283,7 +284,8 @@ class _EngineTypesPart06:
             expected_members
             and all(member.kind == TypeKind.CALLABLE for member in expected_members)
             and any(
-                member.kind == TypeKind.CALLABLE and self._callable_type_contains_generic(member)
+                member.kind == TypeKind.CALLABLE
+                and type_key_contains(member, lambda item: self._callable_generic_name(item) is not None)
                 for member in self._callable_signature_members(actual)
             )
             and self._type_set_assignable_to(actual.type_set, expected)

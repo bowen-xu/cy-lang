@@ -17,10 +17,14 @@ from typeflow._engine_model import (
     Name,
     TypeEnv,
     TypeFlowError,
+    TypeKind,
     TypeSet,
     replace,
 )
 from typeflow.lvalue_analysis import lvalue_expression_root_name
+from typeflow.type_key_analysis import (
+    type_key_contains_named_generic_in_invariant_position,
+)
 
 
 class _EngineSummariesPart02:
@@ -340,7 +344,19 @@ class _EngineSummariesPart02:
         if not self._annotation_contains_generic(param_annotation, type_params):
             return None
         pattern = self._resolve_import_alias_type(self.type_resolver.resolve(param_annotation, module=self.current_module))
-        if not self._type_contains_generic_in_invariant_position(pattern, type_params):
+        if not type_key_contains_named_generic_in_invariant_position(
+            pattern,
+            type_params,
+            {
+                TypeKind.LIST,
+                TypeKind.ILIST,
+                TypeKind.DICT,
+                TypeKind.SET,
+                TypeKind.ARRAY,
+                TypeKind.REF,
+                TypeKind.UREF,
+            },
+        ):
             return None
         actual_members = self._generic_actual_members(arg.type_set)
         if len(actual_members) <= 1:

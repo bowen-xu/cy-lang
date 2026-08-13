@@ -12,6 +12,7 @@ from typeflow._engine_model import (
     parse_type,
     type_members_from_storage_type,
 )
+from typeflow.type_key_analysis import type_key_contains, type_key_contains_storage_sum
 
 
 class _EngineTypesPart08:
@@ -216,7 +217,7 @@ class _EngineTypesPart08:
             TypeKind.ARRAY,
         }
         if allow_storage_container_variance and actual_type.kind in storage_checked_container_kinds and any(
-            self._type_contains_storage_sum(expected_arg) for expected_arg in expected_type.args
+            type_key_contains_storage_sum(expected_arg) for expected_arg in expected_type.args
         ):
             return all(
                 self._type_assignable_to(
@@ -260,17 +261,12 @@ class _EngineTypesPart08:
             return self._type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
         return False
 
-    def _type_contains_storage_sum(self, typ: TypeKey) -> bool:
-        if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-            return True
-        return any(self._type_contains_storage_sum(arg) for arg in typ.args)
-
     def _callable_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool:
         actual_type = self._resolve_callable_signature_type(actual_type)
         expected_type = self._resolve_callable_signature_type(expected_type)
         if len(actual_type.args) != len(expected_type.args):
             return False
-        if self._callable_type_contains_generic(actual_type):
+        if type_key_contains(actual_type, lambda item: self._callable_generic_name(item) is not None):
             return self._generic_callable_assignable_to(actual_type, expected_type)
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
@@ -291,7 +287,7 @@ class _EngineTypesPart08:
             if not self._bind_callable_generic_member(actual_param, expected_param, bindings, invariant_context=False):
                 return False
         actual_return = actual_type.args[-1]
-        if self._callable_type_contains_generic(actual_return):
+        if type_key_contains(actual_return, lambda item: self._callable_generic_name(item) is not None):
             expected_return = TypeSet.from_iterable(type_members_from_storage_type(expected_type.args[-1]))
             if not self._bind_callable_generic_annotation(actual_return, expected_return, bindings):
                 return False

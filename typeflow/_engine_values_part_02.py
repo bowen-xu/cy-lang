@@ -21,6 +21,7 @@ from typeflow._engine_model import (
     replace,
 )
 from typeflow.lvalue_analysis import is_potential_lvalue_expression
+from typeflow.type_key_analysis import type_key_contains
 
 
 class _EngineValuesPart02:
@@ -39,7 +40,11 @@ class _EngineValuesPart02:
             return None
         if not is_potential_lvalue_expression(arg_expr):
             return None
-        target_type = None if self._callable_type_contains_generic(param_type.args[0]) else str(param_type.args[0])
+        target_type = (
+            None
+            if type_key_contains(param_type.args[0], lambda item: self._callable_generic_name(item) is not None)
+            else str(param_type.args[0])
+        )
         try:
             bound = self._infer_ref_of(RefOf(arg_expr, kind="cref", target_type=target_type), env)
             return replace(bound, ref_targets=frozenset())
@@ -119,11 +124,6 @@ class _EngineValuesPart02:
         if typ.name in self.classes or typ.name in self.interfaces:
             return None
         return typ.name if typ.name[:1].isupper() and "." not in typ.name else None
-
-    def _callable_type_contains_generic(self, typ: TypeKey) -> bool:
-        if self._callable_generic_name(typ) is not None:
-            return True
-        return any(self._callable_type_contains_generic(arg) for arg in typ.args)
 
     def _bind_callable_generic_annotation(
         self,
