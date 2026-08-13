@@ -27,7 +27,7 @@ class _TypeEnvPart03:
         storage_type: str | None = None,
         initialized: bool = True,
         scope: str | None = None,
-    ) -> "TypeEnv":
+    ) -> TypeEnv:
         if not self.reachable:
             return self
         existing = self.bindings.get(name)
@@ -71,7 +71,7 @@ class _TypeEnvPart03:
         bindings[name] = binding
         return replace(self, bindings=bindings)
 
-    def mark_deleted(self, name: str) -> "TypeEnv":
+    def mark_deleted(self, name: str) -> TypeEnv:
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -99,7 +99,7 @@ class _TypeEnvPart03:
             maybe_deleted_object_ids=self.maybe_deleted_object_ids | binding.value.object_ids,
         )
 
-    def mark_moved(self, name: str) -> "TypeEnv":
+    def mark_moved(self, name: str) -> TypeEnv:
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -122,7 +122,7 @@ class _TypeEnvPart03:
         )
         return replace(self, bindings=bindings)
 
-    def mark_object_ids_deleted(self, object_ids: Iterable[str]) -> "TypeEnv":
+    def mark_object_ids_deleted(self, object_ids: Iterable[str]) -> TypeEnv:
         if not self.reachable:
             return self
         deleted_ids = frozenset(object_ids)
@@ -134,7 +134,7 @@ class _TypeEnvPart03:
             maybe_deleted_object_ids=self.maybe_deleted_object_ids | deleted_ids,
         )
 
-    def mark_object_ids_maybe_deleted(self, object_ids: Iterable[str]) -> "TypeEnv":
+    def mark_object_ids_maybe_deleted(self, object_ids: Iterable[str]) -> TypeEnv:
         if not self.reachable:
             return self
         deleted_ids = frozenset(object_ids)
@@ -142,7 +142,7 @@ class _TypeEnvPart03:
             return self
         return replace(self, maybe_deleted_object_ids=self.maybe_deleted_object_ids | deleted_ids)
 
-    def mark_param_child_path_deleted(self, path: tuple[object, ...]) -> "TypeEnv":
+    def mark_param_child_path_deleted(self, path: tuple[object, ...]) -> TypeEnv:
         if not self.reachable:
             return self
         return replace(
@@ -154,7 +154,7 @@ class _TypeEnvPart03:
     def allocation_generation(self, site_key: object) -> int:
         return self.allocation_generations.get(site_key, 0)
 
-    def with_allocation_generation(self, site_key: object, generation: int) -> "TypeEnv":
+    def with_allocation_generation(self, site_key: object, generation: int) -> TypeEnv:
         if not self.reachable:
             return self
         if generation <= self.allocation_generation(site_key):
@@ -163,7 +163,7 @@ class _TypeEnvPart03:
         generations[site_key] = generation
         return replace(self, allocation_generations=generations)
 
-    def join(self, other: "TypeEnv", *, max_members: int | None = None) -> "TypeEnv":
+    def join(self, other: TypeEnv, *, max_members: int | None = None) -> TypeEnv:
         if not self.reachable:
             return other
         if not other.reachable:

@@ -23,11 +23,11 @@ class _AbstractValuePart01:
     """保留原值对象方法契约的内部实现。"""
 
     @classmethod
-    def bottom(cls) -> "AbstractValue":
+    def bottom(cls) -> AbstractValue:
         return cls(TypeSet.bottom(), certainty=TypeCertainty.UNKNOWN)
 
     @classmethod
-    def unknown(cls, *, origin: str | Origin | None = None, bound: TypeKey | str | None = None) -> "AbstractValue":
+    def unknown(cls, *, origin: str | Origin | None = None, bound: TypeKey | str | None = None) -> AbstractValue:
         return cls(
             TypeSet.top(bound),
             storage_type="unknown",
@@ -52,7 +52,7 @@ class _AbstractValuePart01:
         lazy_iterator_effects: Iterable[LazyIteratorEffect] = (),
         const_value: Any = UNKNOWN_CONST,
         origin: str | Origin | None = None,
-    ) -> "AbstractValue":
+    ) -> AbstractValue:
         type_key = parse_type(typ)
         return cls(
             TypeSet.of(type_key),
@@ -88,7 +88,7 @@ class _AbstractValuePart01:
         callable_ids: Iterable[str] = (),
         lazy_iterator_effects: Iterable[LazyIteratorEffect] = (),
         origin: str | Origin | None = None,
-    ) -> "AbstractValue":
+    ) -> AbstractValue:
         storage_type = _domain._normalize_storage_type(storage_type) if storage_type else type_set.to_storage_type()
         current_type = type_set.singleton
         variant = _domain._variant_fact_for_storage(storage_type, type_set)
@@ -113,7 +113,7 @@ class _AbstractValuePart01:
             origins=_domain._origin_tuple(origin),
         )
 
-    def join(self, other: "AbstractValue", *, max_members: int | None = None) -> "AbstractValue":
+    def join(self, other: AbstractValue, *, max_members: int | None = None) -> AbstractValue:
         if self.type_set.is_bottom:
             return other
         if other.type_set.is_bottom:
@@ -173,7 +173,7 @@ class _AbstractValuePart01:
             origins=tuple(dict.fromkeys((*self.origins, *other.origins))),
         )
 
-    def with_type_set(self, type_set: TypeSet, *, origin: str | Origin | None = None) -> "AbstractValue":
+    def with_type_set(self, type_set: TypeSet, *, origin: str | Origin | None = None) -> AbstractValue:
         if type_set.is_bottom:
             return _domain.AbstractValue.bottom()
         storage_type = self.storage_type

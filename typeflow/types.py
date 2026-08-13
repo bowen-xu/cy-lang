@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 from functools import total_ordering
-from typing import Iterable
 
 
 class TypeKind(str, Enum):
@@ -62,32 +62,32 @@ class TypeKey:
 
     kind: TypeKind
     name: str | None = None
-    args: tuple["TypeKey", ...] = ()
+    args: tuple[TypeKey, ...] = ()
     module: str | None = None
 
     @classmethod
-    def primitive(cls, name: str) -> "TypeKey":
+    def primitive(cls, name: str) -> TypeKey:
         name = _canonical_type_name(name)
         return cls(TypeKind.PRIMITIVE, name=name)
 
     @classmethod
-    def class_type(cls, name: str, *, module: str | None = None) -> "TypeKey":
+    def class_type(cls, name: str, *, module: str | None = None) -> TypeKey:
         return cls(TypeKind.CLASS, name=name.strip(), module=module)
 
     @classmethod
-    def variant(cls, members: Iterable["TypeKey | str"]) -> "TypeKey":
+    def variant(cls, members: Iterable[TypeKey | str]) -> TypeKey:
         return cls(TypeKind.VARIANT, args=tuple(_dedupe_in_order(_flatten_variant_members(members))))
 
     @classmethod
-    def union_constraint(cls, members: Iterable["TypeKey | str"]) -> "TypeKey":
+    def union_constraint(cls, members: Iterable[TypeKey | str]) -> TypeKey:
         return cls(TypeKind.UNION_CONSTRAINT, args=tuple(_dedupe_in_order(_flatten_variant_members(members))))
 
     @classmethod
-    def unknown(cls) -> "TypeKey":
+    def unknown(cls) -> TypeKey:
         return cls(TypeKind.UNKNOWN, name="unknown")
 
     @classmethod
-    def never(cls) -> "TypeKey":
+    def never(cls) -> TypeKey:
         return cls(TypeKind.NEVER, name="never")
 
     def __str__(self) -> str:

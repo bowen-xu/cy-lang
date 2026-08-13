@@ -115,8 +115,8 @@ class MatchPattern:
     kind: str
     type_name: str | None = None
     literal: Expr | None = None
-    elements: tuple["MatchPattern", ...] = ()
-    fields: tuple[tuple[str, "MatchPattern"], ...] = ()
+    elements: tuple[MatchPattern, ...] = ()
+    fields: tuple[tuple[str, MatchPattern], ...] = ()
     bind_name: str | None = None
 
 

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 from typeflow.adapters import CyHIRAdapter
 from typeflow.classes import ClassDef, FieldDef
@@ -40,7 +40,7 @@ class CyTypeFlowBridgeError(Exception):
     pass
 
 class CyTypeFlowEnforcementError(CyTypeFlowBridgeError):
-    def __init__(self, result: "CyTypeFlowReturnGateResult"):
+    def __init__(self, result: CyTypeFlowReturnGateResult):
         self.result = result
         super().__init__(result.format_failure_message())
 

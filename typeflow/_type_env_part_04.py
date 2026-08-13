@@ -9,7 +9,7 @@ __all__: list[str] = []
 class _TypeEnvPart04:
     """保留原值对象方法契约的内部实现。"""
 
-    def overlay(self, other: "TypeEnv") -> "TypeEnv":
+    def overlay(self, other: TypeEnv) -> TypeEnv:
         if not self.reachable:
             return other
         if not other.reachable:

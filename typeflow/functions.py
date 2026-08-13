@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Iterable
+from typing import Any
 
 from typeflow.domain import AbstractValue, BindingFact, TypeEnv
 from typeflow.model import Expr, Stmt
@@ -19,10 +20,10 @@ class EffectSet:
     raises_stop_iteration: bool = False
 
     @classmethod
-    def empty(cls) -> "EffectSet":
+    def empty(cls) -> EffectSet:
         return cls()
 
-    def join(self, other: "EffectSet") -> "EffectSet":
+    def join(self, other: EffectSet) -> EffectSet:
         return EffectSet(
             mutates_params=self.mutates_params | other.mutates_params,
             escapes_params=self.escapes_params | other.escapes_params,

@@ -21,7 +21,7 @@ class _VariantFactPart01:
         cls,
         members: Iterable[TypeKey | str],
         possible: Iterable[TypeKey | str] | None = None,
-    ) -> "VariantFact":
+    ) -> VariantFact:
         storage_members = tuple(parse_type(member) for member in members)
         possible_keys = tuple(parse_type(member) for member in (possible or storage_members))
         possible_indices = frozenset(
@@ -46,7 +46,7 @@ class _VariantFactPart01:
         index = next(iter(self.possible_indices))
         return self.storage_members[index]
 
-    def join(self, other: "VariantFact") -> "VariantFact | None":
+    def join(self, other: VariantFact) -> VariantFact | None:
         if self.storage_members != other.storage_members:
             return None
         return _domain.VariantFact(

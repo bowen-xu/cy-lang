@@ -28,19 +28,19 @@ class _TypeSetPart01:
             object.__setattr__(self, "is_bottom", True)
 
     @classmethod
-    def bottom(cls) -> "TypeSet":
+    def bottom(cls) -> TypeSet:
         return cls(is_bottom=True)
 
     @classmethod
-    def top(cls, bound: TypeKey | str | None = None) -> "TypeSet":
+    def top(cls, bound: TypeKey | str | None = None) -> TypeSet:
         return cls(is_top=True, top_bound=parse_type(bound) if bound is not None else None)
 
     @classmethod
-    def of(cls, *members: TypeKey | str) -> "TypeSet":
+    def of(cls, *members: TypeKey | str) -> TypeSet:
         return cls(frozenset(parse_type(member) for member in members))
 
     @classmethod
-    def from_iterable(cls, members: Iterable[TypeKey | str]) -> "TypeSet":
+    def from_iterable(cls, members: Iterable[TypeKey | str]) -> TypeSet:
         return cls(frozenset(parse_type(member) for member in members))
 
     @property
@@ -53,7 +53,7 @@ class _TypeSetPart01:
             return None
         return next(iter(self.members))
 
-    def join(self, other: "TypeSet", *, max_members: int | None = None) -> "TypeSet":
+    def join(self, other: TypeSet, *, max_members: int | None = None) -> TypeSet:
         if self.is_top and other.is_top:
             return _domain.TypeSet.top(_domain._join_top_bounds(self.top_bound, other.top_bound))
         if self.is_top:
@@ -69,7 +69,7 @@ class _TypeSetPart01:
             return _domain.TypeSet.top()
         return _domain.TypeSet(members)
 
-    def meet(self, other: "TypeSet") -> "TypeSet":
+    def meet(self, other: TypeSet) -> TypeSet:
         if self.is_bottom or other.is_bottom:
             return _domain.TypeSet.bottom()
         if self.is_top and other.is_top:
@@ -86,7 +86,7 @@ class _TypeSetPart01:
             return self
         return _domain.TypeSet(self.members & other.members)
 
-    def subtract(self, other: "TypeSet") -> "TypeSet":
+    def subtract(self, other: TypeSet) -> TypeSet:
         if self.is_bottom or other.is_top:
             return _domain.TypeSet.bottom()
         if self.is_top:
@@ -95,7 +95,7 @@ class _TypeSetPart01:
             return self
         return _domain.TypeSet(self.members - other.members)
 
-    def is_subset_of(self, other: "TypeSet") -> bool:
+    def is_subset_of(self, other: TypeSet) -> bool:
         if self.is_bottom:
             return True
         if other.is_top:

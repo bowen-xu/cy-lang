@@ -13,7 +13,7 @@ class AbruptFlow:
     value: AbstractValue = field(default_factory=AbstractValue.bottom)
     target: str | None = None
 
-    def join(self, other: "AbruptFlow", *, max_members: int) -> "AbruptFlow":
+    def join(self, other: AbruptFlow, *, max_members: int) -> AbruptFlow:
         return AbruptFlow(
             env=self.env.join(other.env, max_members=max_members),
             value=self.value.join(other.value, max_members=max_members),
@@ -30,14 +30,14 @@ class FlowResult:
     raises: tuple[AbruptFlow, ...] = ()
 
     @classmethod
-    def normal_flow(cls, env: TypeEnv) -> "FlowResult":
+    def normal_flow(cls, env: TypeEnv) -> FlowResult:
         return cls(normal=env)
 
     @classmethod
-    def unreachable(cls) -> "FlowResult":
+    def unreachable(cls) -> FlowResult:
         return cls(normal=TypeEnv.unreachable())
 
-    def join(self, other: "FlowResult", *, max_members: int) -> "FlowResult":
+    def join(self, other: FlowResult, *, max_members: int) -> FlowResult:
         return FlowResult(
             normal=self.normal.join(other.normal, max_members=max_members),
             returns=_join_abrupt(self.returns, other.returns, max_members=max_members),
@@ -46,7 +46,7 @@ class FlowResult:
             raises=_join_abrupt(self.raises, other.raises, max_members=max_members),
         )
 
-    def with_normal(self, env: TypeEnv) -> "FlowResult":
+    def with_normal(self, env: TypeEnv) -> FlowResult:
         return FlowResult(
             normal=env,
             returns=self.returns,

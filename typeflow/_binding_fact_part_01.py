@@ -17,7 +17,7 @@ from typeflow.domain import (
 class _BindingFactPart01:
     """保留原值对象方法契约的内部实现。"""
 
-    def join(self, other: "BindingFact", *, max_members: int | None = None) -> "BindingFact":
+    def join(self, other: BindingFact, *, max_members: int | None = None) -> BindingFact:
         if self.name != other.name:
             raise ValueError("cannot join different bindings")
         value = self.value.join(other.value, max_members=max_members)

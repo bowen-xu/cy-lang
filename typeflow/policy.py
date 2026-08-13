@@ -26,14 +26,14 @@ class TypeFlowPolicy:
     validate_lowering_ready: bool = False
 
     @classmethod
-    def research(cls) -> "TypeFlowPolicy":
+    def research(cls) -> TypeFlowPolicy:
         return cls(
             implicit_local_variant=VariantPolicy.ALLOW,
             implicit_return_variant=VariantPolicy.ALLOW,
         )
 
     @classmethod
-    def cy_strict(cls) -> "TypeFlowPolicy":
+    def cy_strict(cls) -> TypeFlowPolicy:
         return cls(
             implicit_local_variant=VariantPolicy.REJECT,
             implicit_return_variant=VariantPolicy.REJECT,

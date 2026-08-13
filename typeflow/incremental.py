@@ -8,8 +8,9 @@ clean summaries between requests.
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from typing import Any, Iterable
+from typing import Any
 
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet

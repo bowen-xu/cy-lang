@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from collections.abc import Iterable, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field, is_dataclass, replace
 from dataclasses import fields as dataclass_fields
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 from typeflow.cfg import CFGBuilder, ControlFlowGraph, ExceptionRoute
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
@@ -206,7 +207,7 @@ class _BlockResult:
     return_site_envs: dict[int, TypeEnv] = field(default_factory=dict)
     escape_sites: dict[int, tuple[str, AbstractValue, TypeEnv]] = field(default_factory=dict)
 
-    def join(self, other: "_BlockResult", *, max_members: int) -> "_BlockResult":
+    def join(self, other: _BlockResult, *, max_members: int) -> _BlockResult:
         return _BlockResult(
             env=self.env.join(other.env, max_members=max_members),
             returns=self.returns.join(other.returns, max_members=max_members),

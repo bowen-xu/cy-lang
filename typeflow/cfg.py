@@ -1,9 +1,9 @@
 """CFG construction for the independent TypeFlow IR."""
 from __future__ import annotations
 
+from collections.abc import Callable as TypingCallable
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Callable as TypingCallable
-from typing import Iterable
 
 from typeflow.model import (
     Assign,

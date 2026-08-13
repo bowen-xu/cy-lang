@@ -19,7 +19,7 @@ class _TypeEnvPart01:
     """保留原值对象方法契约的内部实现。"""
 
     @classmethod
-    def unreachable(cls) -> "TypeEnv":
+    def unreachable(cls) -> TypeEnv:
         return cls(reachable=False)
 
     def lookup(self, name: str) -> BindingFact | None:
@@ -80,14 +80,14 @@ class _TypeEnvPart01:
             )
         )
 
-    def with_binding(self, binding: BindingFact) -> "TypeEnv":
+    def with_binding(self, binding: BindingFact) -> TypeEnv:
         if not self.reachable:
             return self
         bindings = dict(self.bindings)
         bindings[binding.name] = binding
         return replace(self, bindings=bindings)
 
-    def declare_global(self, name: str) -> "TypeEnv":
+    def declare_global(self, name: str) -> TypeEnv:
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -115,7 +115,7 @@ class _TypeEnvPart01:
             reachable=self.reachable,
         )
 
-    def declare_nonlocal(self, name: str) -> "TypeEnv":
+    def declare_nonlocal(self, name: str) -> TypeEnv:
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -159,7 +159,7 @@ class _TypeEnvPart01:
             reachable=self.reachable,
         )
 
-    def with_field(self, object_name: str, field_name: str, value: AbstractValue) -> "TypeEnv":
+    def with_field(self, object_name: str, field_name: str, value: AbstractValue) -> TypeEnv:
         if not self.reachable:
             return self
         binding = self.lookup(object_name)
@@ -172,7 +172,7 @@ class _TypeEnvPart01:
             maybe_field_facts[key] = value
         return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
 
-    def with_value_field(self, object_value: AbstractValue, field_name: str, value: AbstractValue) -> "TypeEnv":
+    def with_value_field(self, object_value: AbstractValue, field_name: str, value: AbstractValue) -> TypeEnv:
         if not self.reachable or not object_value.object_ids:
             return self
         field_facts = dict(self.field_facts)
@@ -182,7 +182,7 @@ class _TypeEnvPart01:
             maybe_field_facts[(object_id, field_name)] = value
         return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
 
-    def with_maybe_value_field(self, object_value: AbstractValue, field_name: str, value: AbstractValue) -> "TypeEnv":
+    def with_maybe_value_field(self, object_value: AbstractValue, field_name: str, value: AbstractValue) -> TypeEnv:
         if not self.reachable or not object_value.object_ids:
             return self
         maybe_field_facts = dict(self.maybe_field_facts)
@@ -199,7 +199,7 @@ class _TypeEnvPart01:
             facts[key] = value if existing is None else existing.join(value)
         return facts
 
-    def with_param_index_write(self, name: str, index_value: object, value: AbstractValue) -> "TypeEnv":
+    def with_param_index_write(self, name: str, index_value: object, value: AbstractValue) -> TypeEnv:
         if not self.reachable:
             return self
         key = (name, index_value)
@@ -224,7 +224,7 @@ class _TypeEnvPart01:
         field_path: tuple[str, ...],
         index_value: object,
         value: AbstractValue,
-    ) -> "TypeEnv":
+    ) -> TypeEnv:
         if not self.reachable:
             return self
         key = (name, field_path, index_value)
@@ -249,7 +249,7 @@ class _TypeEnvPart01:
         index_value: object,
         field_path: tuple[str, ...],
         value: AbstractValue,
-    ) -> "TypeEnv":
+    ) -> TypeEnv:
         if not self.reachable:
             return self
         key = (name, index_value, field_path)
@@ -275,7 +275,7 @@ class _TypeEnvPart01:
         index_value: object,
         field_path: tuple[str, ...],
         value: AbstractValue,
-    ) -> "TypeEnv":
+    ) -> TypeEnv:
         if not self.reachable:
             return self
         key = (name, container_path, index_value, field_path)
@@ -300,7 +300,7 @@ class _TypeEnvPart01:
             facts[key] = value if existing is None else existing.join(value)
         return facts
 
-    def without_bindings(self, names: Iterable[str]) -> "TypeEnv":
+    def without_bindings(self, names: Iterable[str]) -> TypeEnv:
         if not self.reachable:
             return self
         bindings = dict(self.bindings)

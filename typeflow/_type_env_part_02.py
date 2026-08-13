@@ -16,7 +16,7 @@ from typeflow.domain import (
 class _TypeEnvPart02:
     """保留原值对象方法契约的内部实现。"""
 
-    def escape_value(self, value: AbstractValue) -> "TypeEnv":
+    def escape_value(self, value: AbstractValue) -> TypeEnv:
         if not self.reachable or not (value.object_ids or value.contained_object_ids):
             return self
         escaped_ids = self.value_contained_object_ids(value)
@@ -211,7 +211,7 @@ class _TypeEnvPart02:
     def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
         return tuple(_domain._static_child_values(value))
 
-    def mark_value_escaped(self, name: str) -> "TypeEnv":
+    def mark_value_escaped(self, name: str) -> TypeEnv:
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -235,7 +235,7 @@ class _TypeEnvPart02:
         )
         return replace(self, bindings=bindings)
 
-    def invalidate_value_fields(self, value: AbstractValue, *, preserve_possible: bool = False) -> "TypeEnv":
+    def invalidate_value_fields(self, value: AbstractValue, *, preserve_possible: bool = False) -> TypeEnv:
         if not self.reachable or not value.object_ids:
             return self
         invalidated_ids = value.object_ids
