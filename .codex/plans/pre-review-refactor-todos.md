@@ -189,6 +189,9 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 - [x] 已迁出 lvalue 形状分析闭包：root-name、潜在左值判断及 target-to-expression 恢复改为
   纯函数，29 个 binding/expression/types/values/summaries consumer 不再通过 Engine `self` 获取查询。
   累计 inventory 降至 1,354 个方法、4,432 条边、2,169 条跨职责边和 31 个递归 SCC。
+- [x] 已迁出 TypeKey 结构分析闭包：命名 generic、callable generic 树遍历、invariant 路径传播和
+  storage sum 查询改为纯函数；callable generic 的 registry 叶节点判定仍由原 owner 显式传入。
+  累计 inventory 降至 1,350 个方法、4,421 条边、2,168 条跨职责边和 27 个递归 SCC。
 - [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
 - [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。
