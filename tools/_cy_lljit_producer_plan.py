@@ -152,7 +152,7 @@ def producer_ir_migration_plan_dict(uses: Iterable[ProducerIRSurfaceUse], *, roo
             symbol_counts = scope_file_symbols.get(path, Counter())
             primary_group = ""
             if group_counts:
-                primary_group = sorted(group_counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
+                primary_group = min(group_counts.items(), key=lambda item: (-item[1], item[0]))[0]
             file_batches.append(
                 {
                     "path": path,

@@ -183,8 +183,10 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
                 _python(),
                 "-m",
                 "unittest",
-                "tests.unit.test_typeflow_cy_hir_adapter.CyHIRAdapterTests."
-                "test_adapter_declares_coverage_for_all_current_cy_hir_node_classes",
+                (
+                    "tests.unit.test_typeflow_cy_hir_adapter.CyHIRAdapterTests."
+                    "test_adapter_declares_coverage_for_all_current_cy_hir_node_classes"
+                ),
             ),
         ),
     ]

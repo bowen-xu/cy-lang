@@ -284,9 +284,9 @@ class _EngineRefinementPart01:
         if class_def is None:
             return None
         for current in self._class_mro(class_def):
-            for field in current.fields:
-                if field.name == field_name:
-                    return field
+            for field_def in current.fields:
+                if field_def.name == field_name:
+                    return field_def
         return None
 
     def _lookup_method(self, class_def: ClassDef, method_name: str) -> FunctionDef | None:

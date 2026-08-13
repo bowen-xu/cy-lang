@@ -291,19 +291,22 @@ class _EngineControlPart03:
             or self._class_type_name_has_explicit_args(class_name, class_def)
         ):
             return None
-        field = self._lookup_field(class_def, expr.field_name)
-        if field is None:
+        field_def = self._lookup_field(class_def, expr.field_name)
+        if field_def is None:
             return None
         type_params = set(class_def.type_params)
         previous_module = self.current_module
         if class_def.module is not None:
             self.current_module = class_def.module
         try:
-            if not self._annotation_contains_generic(field.annotation, type_params):
+            if not self._annotation_contains_generic(field_def.annotation, type_params):
                 return None
             expected_members = TypeSet.from_iterable(self._annotation_members(expected))
             pattern = self._resolve_import_alias_type(
-                self.type_resolver.resolve(field.annotation, module=class_def.module or self.current_module)
+                self.type_resolver.resolve(
+                    field_def.annotation,
+                    module=class_def.module or self.current_module,
+                )
             )
             bindings: dict[str, TypeSet] = {}
             if not self._bind_generic_annotation(pattern, expected_members, type_params, bindings):

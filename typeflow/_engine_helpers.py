@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 __all__: list[str] = []
 
 from typeflow._engine_model import (
@@ -104,7 +106,7 @@ def _join_static_set_entries(
 def _is_static_dict_key(value: object) -> bool:
     if value is UNKNOWN_CONST:
         return False
-    if isinstance(value, float) and value != value:
+    if isinstance(value, float) and math.isnan(value):
         return False
     return isinstance(value, (str, int, bool, float))
 

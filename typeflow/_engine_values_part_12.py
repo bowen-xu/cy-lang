@@ -257,10 +257,10 @@ class _EngineValuesPart12:
         fields: list[str] = []
         seen: set[str] = set()
         for current in reversed(self._class_mro(class_def)):
-            for field in current.fields:
-                if field.name not in seen:
-                    fields.append(field.name)
-                    seen.add(field.name)
+            for field_def in current.fields:
+                if field_def.name not in seen:
+                    fields.append(field_def.name)
+                    seen.add(field_def.name)
         return tuple(fields)
 
     def _class_field_pattern_may_match(self, surface: TypeKey, field_name: str, pattern: MatchPattern) -> bool:
@@ -329,11 +329,11 @@ class _EngineValuesPart12:
         for typ in type_set.members:
             surface = self._class_pattern_surface_type(typ)
             class_def = self._lookup_class_by_name(str(surface)) if surface is not None else None
-            field = self._lookup_field(class_def, field_name) if class_def is not None else None
-            if field is None:
+            field_def = self._lookup_field(class_def, field_name) if class_def is not None else None
+            if field_def is None:
                 return None
             result = result.join(
-                TypeSet.from_iterable(self._annotation_members(field.annotation)),
+                TypeSet.from_iterable(self._annotation_members(field_def.annotation)),
                 max_members=self.max_variant_members,
             )
         return AbstractValue.from_type_set(result, origin=f"field {field_name}")

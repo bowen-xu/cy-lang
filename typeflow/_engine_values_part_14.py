@@ -211,7 +211,6 @@ class _EngineValuesPart14:
             )
         result = AbstractValue.bottom()
         invalid: list[TypeKey] = []
-        matched = False
         readonly_blocked = False
         for typ in self._method_receiver_dispatch_types(receiver_value):
             member_receiver = receiver_value.with_type_set(TypeSet.of(typ), origin=f"builtin method dispatch {typ}")
@@ -222,7 +221,6 @@ class _EngineValuesPart14:
                     if readonly_receiver and self._builtin_method_mutates_receiver(expr.method_name, member_receiver):
                         readonly_blocked = True
                         continue
-                    matched = True
                     result = result.join(member_builtin, max_members=self.max_variant_members)
                     continue
             if self._is_interface_type(typ) and not self._interface_type_has_method(typ, expr.method_name):
@@ -240,7 +238,6 @@ class _EngineValuesPart14:
                     kwarg_exprs,
                 )
                 if interface_slot is not None:
-                    matched = True
                     result = result.join(interface_slot, max_members=self.max_variant_members)
                     continue
                 invalid.append(typ)
@@ -276,7 +273,6 @@ class _EngineValuesPart14:
                                     materialization_site=call_site,
                                 )
                                 dispatched = True
-                                matched = True
                                 layer_dispatched = True
                                 result = result.join(summary_value, max_members=self.max_variant_members)
                             continue
@@ -317,7 +313,6 @@ class _EngineValuesPart14:
                                 readonly_blocked = True
                                 continue
                             dispatched = True
-                            matched = True
                             layer_dispatched = True
                             result = result.join(summary_value, max_members=self.max_variant_members)
                     if layer_dispatched:
@@ -334,7 +329,6 @@ class _EngineValuesPart14:
                 )
                 if interface_slot is not None:
                     dispatched = True
-                    matched = True
                     result = result.join(interface_slot, max_members=self.max_variant_members)
                     continue
                 invalid.append(typ)

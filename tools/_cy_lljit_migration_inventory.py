@@ -54,8 +54,7 @@ def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
             [sys.executable, "-c", script, target, *PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES],
             cwd=str(root),
             text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             check=False,
         )
         target_report: dict[str, Any]

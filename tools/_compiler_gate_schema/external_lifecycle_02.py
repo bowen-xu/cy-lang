@@ -4,8 +4,6 @@ from typing import Any
 
 
 def validate(summary: dict[str, Any]) -> str | None:
-    checks = summary["checks"]
-
     def require_true_fields(
         container: dict[str, Any], failure_prefix: str, fields: tuple[str, ...]
     ) -> str | None:
