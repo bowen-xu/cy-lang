@@ -25,6 +25,7 @@ from typeflow._engine_model import (
     variant_members_in_source_order,
 )
 
+
 class _EngineValuesPart10:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

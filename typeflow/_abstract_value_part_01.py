@@ -7,6 +7,7 @@ import typeflow.domain as _domain
 __all__: list[str] = []
 
 from typeflow.domain import (
+    UNKNOWN_CONST,
     Any,
     Iterable,
     LazyIteratorEffect,
@@ -14,9 +15,9 @@ from typeflow.domain import (
     TypeCertainty,
     TypeKey,
     TypeSet,
-    UNKNOWN_CONST,
     parse_type,
 )
+
 
 class _AbstractValuePart01:
     """保留原值对象方法契约的内部实现。"""

@@ -6,13 +6,14 @@ __all__: list[str] = []
 
 from typeflow.adapters.cy_hir import (
     _IMPORT_ERROR,
-    cy,
     ClassDef,
     InterfaceDef,
     ModuleDef,
     Stmt,
     UnsupportedHIRNode,
+    cy,
 )
+
 
 class _CyHIRAdapterPart01:
     """保留原协作类方法契约的内部实现分片。"""

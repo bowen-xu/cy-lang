@@ -4,6 +4,10 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _summary_param_contained_object_id,
+    _summary_param_object_id,
+)
 from typeflow._engine_model import (
     AbstractValue,
     BindingFact,
@@ -12,10 +16,7 @@ from typeflow._engine_model import (
     TypeEnv,
     replace,
 )
-from typeflow._engine_helpers import (
-    _summary_param_contained_object_id,
-    _summary_param_object_id,
-)
+
 
 class _EngineSummariesPart09:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

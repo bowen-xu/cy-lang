@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-
 from typing import Iterable, Mapping
 
 from typeflow.classes import ClassDef, InterfaceDef
-
 from typeflow.differential import (
     DifferentialCategory,
     DifferentialEntry,
@@ -16,18 +14,14 @@ from typeflow.differential import (
     classify_type_map_differences,
     resolved_hir_type_map,
 )
-
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
-
 from typeflow.engine import TypeFlowEngine, TypeFlowResult
-
 from typeflow.functions import FunctionDef, FunctionParam
-
 from typeflow.incremental import TypeFlowIncrementalSession
-
-from typeflow.model import For, If, Match, Return as TypeFlowReturn, Try, While
-
+from typeflow.model import For, If, Match, Try, While
+from typeflow.model import Return as TypeFlowReturn
 from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
+
 
 @dataclass(frozen=True)
 class SemanticHIRFunctionReport:
@@ -284,42 +278,42 @@ class _SemanticHIRTypeRelation(TypeRelation):
         return all(method in class_methods for method in self._soft_interface_methods(interface_class))
 
 from ._reporting_part_01 import (
-    semantic_hir_report_modules,
+    _is_default_semantic_hir_report_function,
+    _semantic_hir_function_initial_env,
+    _semantic_hir_method_owner,
+    _semantic_hir_param_annotation_is_ref_boundary,
+    _semantic_hir_param_static_array_slots,
+    analyze_semantic_hir_function_with_typeflow,
+    last_semantic_hir_return,
     semantic_hir_module_functions,
     semantic_hir_report_functions,
-    _is_default_semantic_hir_report_function,
+    semantic_hir_report_modules,
     semantic_hir_return_statements,
-    last_semantic_hir_return,
-    _semantic_hir_method_owner,
-    _semantic_hir_function_initial_env,
-    _semantic_hir_param_static_array_slots,
-    _semantic_hir_param_annotation_is_ref_boundary,
-    analyze_semantic_hir_function_with_typeflow,
 )
 from ._reporting_part_02 import (
-    semantic_hir_typeflow_incremental_session,
-    _semantic_hir_type_relation,
-    _unique_by_short_name,
-    _short_type_name,
-    semantic_hir_function_return_report,
-    semantic_hir_function_return_reports,
+    _local_module_type_view,
     _selected_semantic_hir_returns,
     _semantic_hir_return_report_for_stmt,
     _semantic_hir_return_site_type,
-    _typeflow_return_statements,
-    _local_module_type_view,
+    _semantic_hir_type_relation,
+    _short_type_name,
     _strip_local_module_prefix,
+    _typeflow_return_statements,
+    _unique_by_short_name,
+    semantic_hir_function_return_report,
+    semantic_hir_function_return_reports,
+    semantic_hir_typeflow_incremental_session,
 )
 from ._reporting_part_03 import (
-    semantic_hir_function_return_batch_report,
-    semantic_hir_annotation_suggestion_from_report,
-    semantic_hir_return_annotation_suggestions,
     apply_semantic_hir_annotation_suggestions,
-    semantic_hir_enforcement_decision_from_suggestion,
-    semantic_hir_return_enforcement_plan,
     apply_semantic_hir_enforcement_plan,
+    semantic_hir_annotation_suggestion_from_report,
+    semantic_hir_enforcement_decision_from_suggestion,
+    semantic_hir_function_return_batch_report,
     semantic_hir_module_return_batch_report,
     semantic_hir_report_return_batch_report,
+    semantic_hir_return_annotation_suggestions,
+    semantic_hir_return_enforcement_plan,
 )
 
 __all__: list[str] = [

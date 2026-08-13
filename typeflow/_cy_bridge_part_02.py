@@ -15,16 +15,18 @@ from typeflow.cy_bridge import (
     analyze_semantic_hir_function_with_typeflow,
     parse_type,
 )
+
 from ._cy_bridge_part_01 import (
     _cy_typeflow_bootstrap_functions,
+    _cy_typeflow_bootstrap_local_storage_type,
     _cy_typeflow_has_value_return,
     _cy_typeflow_local_var_decls,
     _cy_typeflow_result_binding,
-    _cy_typeflow_bootstrap_local_storage_type,
+    _split_type_args,
     cy_typeflow_builtin_exception_classes,
     cy_typeflow_runtime_intrinsic_functions,
-    _split_type_args,
 )
+
 
 def apply_cy_typeflow_missing_return_type_bootstrap(
     module: object,

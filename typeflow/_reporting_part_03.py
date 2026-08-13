@@ -19,16 +19,18 @@ from typeflow.reporting import (
     TypeFlowIncrementalSession,
     TypeKind,
 )
+
 from ._reporting_part_01 import (
-    semantic_hir_report_modules,
     semantic_hir_module_functions,
     semantic_hir_report_functions,
+    semantic_hir_report_modules,
 )
 from ._reporting_part_02 import (
-    semantic_hir_typeflow_incremental_session,
     semantic_hir_function_return_report,
     semantic_hir_function_return_reports,
+    semantic_hir_typeflow_incremental_session,
 )
+
 
 def semantic_hir_function_return_batch_report(
     functions: Mapping[str, tuple[object, object]],

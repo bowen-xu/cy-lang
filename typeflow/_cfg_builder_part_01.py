@@ -22,8 +22,8 @@ from typeflow.cfg import (
     ExprStmt,
     FieldAssign,
     For,
-    ForIterBinding,
     ForIterableNonEmpty,
+    ForIterBinding,
     GlobalDecl,
     If,
     IndexAssign,
@@ -47,6 +47,7 @@ from typeflow.cfg import (
     _conservative_exception_route,
     _is_stop_iteration_raise,
 )
+
 
 class _CFGBuilderPart01:
     """保留原协作类方法契约的内部实现分片。"""

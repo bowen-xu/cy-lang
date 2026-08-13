@@ -13,6 +13,7 @@ from typeflow._engine_model import (
     TypeSet,
 )
 
+
 class _EngineBuiltinsPart16:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

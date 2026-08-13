@@ -20,6 +20,7 @@ from typeflow._engine_model import (
     replace,
 )
 
+
 class _EngineSummariesPart06:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

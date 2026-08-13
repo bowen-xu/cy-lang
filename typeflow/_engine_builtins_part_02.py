@@ -4,7 +4,17 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._builtin_sequence_method_phase import (
+    _BUILTIN_METHOD_UNHANDLED,
+    _BuiltinSequenceMethodPhase,
+)
+from typeflow._engine_helpers import (
+    _is_static_dict_key,
+)
 from typeflow._engine_model import (
+    _STATIC_SEARCH_MISSING,
+    _STR_PREDICATE_METHODS,
+    UNKNOWN_CONST,
     AbstractValue,
     MethodCall,
     TypeEnv,
@@ -12,20 +22,11 @@ from typeflow._engine_model import (
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
-    _STATIC_SEARCH_MISSING,
-    _STR_PREDICATE_METHODS,
     parse_type,
     replace,
     type_members_from_storage_type,
 )
-from typeflow._engine_helpers import (
-    _is_static_dict_key,
-)
-from typeflow._builtin_sequence_method_phase import (
-    _BUILTIN_METHOD_UNHANDLED,
-    _BuiltinSequenceMethodPhase,
-)
+
 
 class _EngineBuiltinsPart02(_BuiltinSequenceMethodPhase):
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

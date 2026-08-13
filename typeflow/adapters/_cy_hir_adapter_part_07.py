@@ -5,7 +5,6 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow.adapters.cy_hir import (
-    cy,
     Any,
     Break,
     Continue,
@@ -28,7 +27,9 @@ from typeflow.adapters.cy_hir import (
     UnsupportedHIRNode,
     VarDecl,
     While,
+    cy,
 )
+
 
 class _CyHIRAdapterPart07:
     """保留原协作类方法契约的内部实现分片。"""

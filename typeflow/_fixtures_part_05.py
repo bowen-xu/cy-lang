@@ -15,43 +15,45 @@ from typeflow.fixtures import (
     TypeFlowEngine,
     TypeFlowError,
 )
+
 from ._fixtures_part_01 import (
     _assert_fixture_const,
     _initial_env,
     _policy,
 )
 from ._fixtures_part_02 import (
-    _stmts,
-    _param,
     _optional_param_index,
+    _param,
     _param_index,
     _return_param_field,
+    _stmts,
 )
 from ._fixtures_part_03 import (
-    _return_param_field_path,
-    _return_param_field_index,
-    _return_param_field_index_param,
-    _return_param_field_index_param_field,
-    _return_param_field_index_field,
-    _return_param_index,
-    _return_param_index_param,
-    _return_param_index_param_field,
-    _return_param_index_field,
     _param_field_writes,
     _param_index_writes,
+    _return_param_field_index,
+    _return_param_field_index_field,
+    _return_param_field_index_param,
+    _return_param_field_index_param_field,
+    _return_param_field_path,
+    _return_param_index,
+    _return_param_index_field,
+    _return_param_index_param,
+    _return_param_index_param_field,
 )
 from ._fixtures_part_04 import (
-    _param_field_index_writes,
-    _param_index_field_writes,
-    _param_field_index_field_writes,
-    _param_field_deletes,
-    _param_index_deletes,
-    _param_field_index_deletes,
-    _param_index_field_deletes,
-    _param_field_index_field_deletes,
-    _return_field_writes,
     _effects,
+    _param_field_deletes,
+    _param_field_index_deletes,
+    _param_field_index_field_deletes,
+    _param_field_index_field_writes,
+    _param_field_index_writes,
+    _param_index_deletes,
+    _param_index_field_deletes,
+    _param_index_field_writes,
+    _return_field_writes,
 )
+
 
 def run_fixture(spec: dict[str, Any]) -> FixtureOutcome:
     engine = TypeFlowEngine(

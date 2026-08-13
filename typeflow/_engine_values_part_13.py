@@ -5,8 +5,8 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
-    AbstractValue,
     DELETED_CONST,
+    AbstractValue,
     FieldAccess,
     MatchPattern,
     MethodCall,
@@ -18,6 +18,7 @@ from typeflow._engine_model import (
     TypeSet,
     type_members_from_storage_type,
 )
+
 
 class _EngineValuesPart13:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

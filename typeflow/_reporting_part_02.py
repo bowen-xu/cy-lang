@@ -25,11 +25,13 @@ from typeflow.reporting import (
     parse_type,
     resolved_hir_type_map,
 )
+
 from ._reporting_part_01 import (
+    analyze_semantic_hir_function_with_typeflow,
     semantic_hir_report_modules,
     semantic_hir_return_statements,
-    analyze_semantic_hir_function_with_typeflow,
 )
+
 
 def semantic_hir_typeflow_incremental_session(
     module: object,

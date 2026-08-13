@@ -4,7 +4,12 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _unary_operator_method_name,
+)
 from typeflow._engine_model import (
+    _INTEGER_LIKE_PRIMITIVES,
+    UNKNOWN_CONST,
     AbstractValue,
     Expr,
     TypeEnv,
@@ -12,12 +17,8 @@ from typeflow._engine_model import (
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
-    _INTEGER_LIKE_PRIMITIVES,
 )
-from typeflow._engine_helpers import (
-    _unary_operator_method_name,
-)
+
 
 class _EngineRefinementPart12:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

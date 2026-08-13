@@ -6,16 +6,9 @@ the existing semantic-analysis mixins so it can grow behind an adapter before
 being wired into ``cyc`` proper.
 """
 
-from typeflow.domain import (
-    AbstractValue,
-    BindingFact,
-    TypeEnv,
-    TypeSet,
-    VariantFact,
-)
+from typeflow.adapters.hir import HIRAdapter, UnsupportedHIRNode
 from typeflow.cfg import BasicBlock, CFGBuilder, ControlFlowGraph, Edge, ExceptionRoute
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
-from typeflow.adapters.hir import HIRAdapter, UnsupportedHIRNode
 from typeflow.differential import (
     DifferentialCategory,
     DifferentialEntry,
@@ -28,40 +21,31 @@ from typeflow.differential import (
     hir_type_to_typeflow_type,
     resolved_hir_type_map,
 )
-from typeflow.engine import TypeFlowEngine, TypeFlowError, TypeFlowResult
-from typeflow.functions import EffectSet, FunctionDef, FunctionKey, FunctionParam, FunctionSummary, ModuleDef, ModuleSummary
-from typeflow.incremental import IncrementalAnalysisResult, IncrementalModuleSummary, TypeFlowIncrementalSession
-from typeflow.policy import TypeFlowPolicy, VariantPolicy
-from typeflow.reporting import (
-    SemanticHIRAnnotationSuggestion,
-    SemanticHIRBatchFailure,
-    SemanticHIRBatchReport,
-    SemanticHIREnforcementDecision,
-    SemanticHIREnforcementPlan,
-    SemanticHIRFunctionReport,
-    apply_semantic_hir_enforcement_plan,
-    apply_semantic_hir_annotation_suggestions,
-    analyze_semantic_hir_function_with_typeflow,
-    semantic_hir_annotation_suggestion_from_report,
-    semantic_hir_enforcement_decision_from_suggestion,
-    semantic_hir_function_return_batch_report,
-    semantic_hir_function_return_reports,
-    semantic_hir_module_functions,
-    semantic_hir_module_return_batch_report,
-    semantic_hir_report_functions,
-    semantic_hir_report_return_batch_report,
-    semantic_hir_return_enforcement_plan,
-    semantic_hir_return_annotation_suggestions,
-    semantic_hir_typeflow_incremental_session,
-    last_semantic_hir_return,
-    semantic_hir_function_return_report,
-    semantic_hir_report_modules,
-    semantic_hir_return_statements,
+from typeflow.domain import (
+    AbstractValue,
+    BindingFact,
+    TypeEnv,
+    TypeSet,
+    VariantFact,
 )
-from typeflow.validation import ValidationIssue
+from typeflow.engine import TypeFlowEngine, TypeFlowError, TypeFlowResult
+from typeflow.functions import (
+    EffectSet,
+    FunctionDef,
+    FunctionKey,
+    FunctionParam,
+    FunctionSummary,
+    ModuleDef,
+    ModuleSummary,
+)
+from typeflow.incremental import (
+    IncrementalAnalysisResult,
+    IncrementalModuleSummary,
+    TypeFlowIncrementalSession,
+)
 from typeflow.model import (
-    Assign,
     ArrayLiteral,
+    Assign,
     BinOp,
     BoolLiteral,
     Break,
@@ -70,11 +54,11 @@ from typeflow.model import (
     ConditionalExpr,
     Continue,
     Del,
-    DictLiteral,
     Deref,
+    DictLiteral,
     Escape,
-    ExceptionBind,
     ExceptHandler,
+    ExceptionBind,
     Expr,
     ExprStmt,
     FieldAccess,
@@ -82,6 +66,7 @@ from typeflow.model import (
     For,
     ForIterBinding,
     GlobalDecl,
+    HasAttr,
     If,
     IndexAccess,
     IndexAssign,
@@ -89,9 +74,9 @@ from typeflow.model import (
     IsInstance,
     KwStarArg,
     LambdaExpr,
+    ListLiteral,
     Literal,
     LiteralPatternMatch,
-    ListLiteral,
     LocalFunctionExpr,
     Match,
     MatchBind,
@@ -126,8 +111,35 @@ from typeflow.model import (
     VarDecl,
     VariantCons,
     While,
-    HasAttr,
 )
+from typeflow.policy import TypeFlowPolicy, VariantPolicy
+from typeflow.reporting import (
+    SemanticHIRAnnotationSuggestion,
+    SemanticHIRBatchFailure,
+    SemanticHIRBatchReport,
+    SemanticHIREnforcementDecision,
+    SemanticHIREnforcementPlan,
+    SemanticHIRFunctionReport,
+    analyze_semantic_hir_function_with_typeflow,
+    apply_semantic_hir_annotation_suggestions,
+    apply_semantic_hir_enforcement_plan,
+    last_semantic_hir_return,
+    semantic_hir_annotation_suggestion_from_report,
+    semantic_hir_enforcement_decision_from_suggestion,
+    semantic_hir_function_return_batch_report,
+    semantic_hir_function_return_report,
+    semantic_hir_function_return_reports,
+    semantic_hir_module_functions,
+    semantic_hir_module_return_batch_report,
+    semantic_hir_report_functions,
+    semantic_hir_report_modules,
+    semantic_hir_report_return_batch_report,
+    semantic_hir_return_annotation_suggestions,
+    semantic_hir_return_enforcement_plan,
+    semantic_hir_return_statements,
+    semantic_hir_typeflow_incremental_session,
+)
+from typeflow.validation import ValidationIssue
 
 __all__ = [
     "AbstractValue",

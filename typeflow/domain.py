@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-
 from enum import Enum
-
 from typing import Any, Iterable
 
 from typeflow.diagnostics import Origin
-
-from typeflow.types import TypeKey, TypeKind, parse_type, storage_type_from_members, type_members_from_storage_type
+from typeflow.types import (
+    TypeKey,
+    TypeKind,
+    parse_type,
+    storage_type_from_members,
+    type_members_from_storage_type,
+)
 
 UNKNOWN_CONST = object()
 
@@ -23,6 +26,7 @@ class TypeCertainty(str, Enum):
     UNKNOWN = "unknown"
 
 from ._type_set_part_01 import _TypeSetPart01
+
 
 @dataclass(frozen=True)
 class TypeSet(_TypeSetPart01):
@@ -38,6 +42,7 @@ class TypeSet(_TypeSetPart01):
     top_bound: TypeKey | None = None
 
 from ._variant_fact_part_01 import _VariantFactPart01
+
 
 @dataclass(frozen=True)
 class VariantFact(_VariantFactPart01):
@@ -66,6 +71,7 @@ class LazyIteratorEffect:
     source_exprs: tuple[Any, ...] = ()
 
 from ._abstract_value_part_01 import _AbstractValuePart01
+
 
 @dataclass(frozen=True)
 class AbstractValue(_AbstractValuePart01):
@@ -106,6 +112,7 @@ class AbstractValue(_AbstractValuePart01):
 
 from ._binding_fact_part_01 import _BindingFactPart01
 
+
 @dataclass(frozen=True)
 class BindingFact(_BindingFactPart01):
 
@@ -144,12 +151,10 @@ class OwnershipFact:
         return len(self.owners) == 1 and not self.escaped
 
 from ._type_env_part_01 import _TypeEnvPart01
-
 from ._type_env_part_02 import _TypeEnvPart02
-
 from ._type_env_part_03 import _TypeEnvPart03
-
 from ._type_env_part_04 import _TypeEnvPart04
+
 
 @dataclass(frozen=True)
 class TypeEnv(_TypeEnvPart01, _TypeEnvPart02, _TypeEnvPart03, _TypeEnvPart04):

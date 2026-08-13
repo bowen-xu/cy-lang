@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    _STR_PREDICATE_METHODS,
     AbstractValue,
     BinOp,
     Call,
@@ -21,9 +22,9 @@ from typeflow._engine_model import (
     TypeKind,
     TypeOf,
     TypeSet,
-    _STR_PREDICATE_METHODS,
     parse_type,
 )
+
 
 class _EngineControlPart06:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _slice_const,
+)
 from typeflow._engine_model import (
     AbstractValue,
     ClassDef,
@@ -20,9 +23,7 @@ from typeflow._engine_model import (
     parse_type,
     type_members_from_storage_type,
 )
-from typeflow._engine_helpers import (
-    _slice_const,
-)
+
 
 class _EngineValuesPart06:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

@@ -5,6 +5,9 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    _DICT_DYNAMIC_KEY_MARKER,
+    _DICT_DYNAMIC_REMOVE_KEY_MARKER,
+    UNKNOWN_CONST,
     AbstractValue,
     AssignmentTarget,
     Escape,
@@ -18,10 +21,8 @@ from typeflow._engine_model import (
     TypeEnv,
     TypeKey,
     TypeSet,
-    UNKNOWN_CONST,
-    _DICT_DYNAMIC_KEY_MARKER,
-    _DICT_DYNAMIC_REMOVE_KEY_MARKER,
 )
+
 
 def _is_variant_candidate(value: AbstractValue) -> bool:
     return not value.type_set.is_top and not value.type_set.is_bottom and len(value.type_set.members) > 1

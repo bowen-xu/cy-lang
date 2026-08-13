@@ -4,6 +4,11 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _summary_param_contained_object_id,
+    _summary_param_local_ref_id,
+    _summary_param_object_id,
+)
 from typeflow._engine_model import (
     AbstractValue,
     EffectSet,
@@ -17,11 +22,7 @@ from typeflow._engine_model import (
     replace,
 )
 from typeflow._external_function_summary_phase import _ExternalFunctionSummaryPhase
-from typeflow._engine_helpers import (
-    _summary_param_contained_object_id,
-    _summary_param_local_ref_id,
-    _summary_param_object_id,
-)
+
 
 class _EngineSummariesPart05(_ExternalFunctionSummaryPhase):
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

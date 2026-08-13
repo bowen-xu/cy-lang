@@ -67,6 +67,7 @@ from typeflow.fixtures import (
     While,
 )
 
+
 def _stmts(items: Any) -> list[Any]:
     return [_stmt(item) for item in items]
 

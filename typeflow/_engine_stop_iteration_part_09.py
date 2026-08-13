@@ -4,7 +4,13 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _operator_method_names,
+    _reflected_operator_method_names,
+    _unary_operator_method_name,
+)
 from typeflow._engine_model import (
+    _INTEGER_LIKE_PRIMITIVES,
     AbstractValue,
     BinOp,
     Call,
@@ -22,13 +28,8 @@ from typeflow._engine_model import (
     TypeKey,
     TypeSet,
     UnaryOp,
-    _INTEGER_LIKE_PRIMITIVES,
 )
-from typeflow._engine_helpers import (
-    _operator_method_names,
-    _reflected_operator_method_names,
-    _unary_operator_method_name,
-)
+
 
 class _EngineStopIterationPart09:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    _DYNAMIC_KWARGS_NAME,
     AbstractValue,
     DictLiteral,
     Expr,
@@ -12,8 +13,8 @@ from typeflow._engine_model import (
     Sequence,
     TypeFlowError,
     TypeSet,
-    _DYNAMIC_KWARGS_NAME,
 )
+
 
 class _EngineBuiltinsPart01:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

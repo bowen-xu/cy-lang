@@ -2,31 +2,24 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import os
-
+from dataclasses import dataclass
 from typing import Iterable
 
 from typeflow.adapters import CyHIRAdapter
-
 from typeflow.classes import ClassDef, FieldDef
-
 from typeflow.functions import FunctionDef, FunctionParam
-
 from typeflow.model import FieldAssign, Literal, Name
-
 from typeflow.reporting import (
     SemanticHIRBatchFailure,
     SemanticHIRBatchReport,
     SemanticHIREnforcementPlan,
     analyze_semantic_hir_function_with_typeflow,
     semantic_hir_report_return_batch_report,
-    semantic_hir_return_statements,
     semantic_hir_return_enforcement_plan,
+    semantic_hir_return_statements,
     semantic_hir_typeflow_incremental_session,
 )
-
 from typeflow.types import TypeKey, TypeKind, parse_type
 
 try:
@@ -150,30 +143,30 @@ class CyTypeFlowReturnBootstrapResult:
         return result
 
 from ._cy_bridge_part_01 import (
-    normalize_cy_typeflow_return_gate_mode,
-    audit_cy_semantic_hir_returns,
     _cy_typeflow_bootstrap_functions,
+    _cy_typeflow_bootstrap_local_storage_type,
     _cy_typeflow_has_value_return,
     _cy_typeflow_local_var_decls,
     _cy_typeflow_local_var_decls_from_statements,
     _cy_typeflow_result_binding,
-    _cy_typeflow_bootstrap_local_storage_type,
+    _split_type_args,
+    audit_cy_semantic_hir_returns,
     cy_typeflow_builtin_exception_classes,
     cy_typeflow_runtime_intrinsic_functions,
-    _split_type_args,
+    normalize_cy_typeflow_return_gate_mode,
 )
 from ._cy_bridge_part_02 import (
-    apply_cy_typeflow_missing_return_type_bootstrap,
     _apply_cy_typeflow_local_variant_bootstrap,
-    cy_hir_type_from_typeflow_type,
+    _cy_hir_class_type_from_type_key,
     _cy_hir_type_from_type_key,
     _single_inner,
-    _cy_hir_class_type_from_type_key,
+    apply_cy_typeflow_missing_return_type_bootstrap,
+    cy_hir_type_from_typeflow_type,
 )
 from ._cy_bridge_part_03 import (
-    run_cy_typeflow_return_gate,
-    apply_cy_typeflow_return_gate_writes,
     _format_failure,
+    apply_cy_typeflow_return_gate_writes,
+    run_cy_typeflow_return_gate,
 )
 
 __all__: list[str] = [

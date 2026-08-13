@@ -5,13 +5,14 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow.adapters.cy_hir import (
-    cy,
     ClassDef,
     FieldDef,
     FunctionDef,
     FunctionParam,
     UnsupportedHIRNode,
+    cy,
 )
+
 
 class _CyHIRAdapterPart02:
     """保留原协作类方法契约的内部实现分片。"""

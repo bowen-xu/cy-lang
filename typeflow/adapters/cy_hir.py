@@ -1,24 +1,25 @@
 """Concrete adapter from Cy HIR nodes into the independent TypeFlow model."""
 from __future__ import annotations
+
 from dataclasses import replace
 from typing import Any
+
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
 from typeflow.functions import EffectSet, FunctionDef, FunctionParam, ModuleDef
-from typeflow.types import TypeKey, TypeKind, parse_type
 from typeflow.model import (
+    ArrayLiteral,
     Assign,
     AssignmentTarget,
-    ArrayLiteral,
     BinOp,
     BoolLiteral,
     Break,
     Call,
-    Continue,
     ConditionalExpr,
+    Continue,
     Del,
-    DictLiteral,
     Deref,
+    DictLiteral,
     ExceptHandler,
     Expr,
     ExprStmt,
@@ -30,11 +31,11 @@ from typeflow.model import (
     If,
     IndexAccess,
     IndexAssign,
-    IsInstance,
     Invoke,
+    IsInstance,
     KwStarArg,
-    Literal,
     ListLiteral,
+    Literal,
     LocalFunctionExpr,
     Match,
     MatchCase,
@@ -54,8 +55,8 @@ from typeflow.model import (
     SliceExpr,
     StarArg,
     Stmt,
-    TupleAssign,
     Try,
+    TupleAssign,
     TupleLiteral,
     TypeLiteral,
     TypeOf,
@@ -65,9 +66,11 @@ from typeflow.model import (
     VariantCons,
     While,
 )
+from typeflow.types import TypeKey, TypeKind, parse_type
+
 try:
-    from cyc.hir import nodes as cy
     from cyc.exceptions import BUILTIN_EXCEPTIONS
+    from cyc.hir import nodes as cy
 except Exception as exc:  # pragma: no cover - exercised only outside Cy repo.
     cy = None
     BUILTIN_EXCEPTIONS = frozenset()
@@ -227,6 +230,7 @@ from ._cy_hir_adapter_part_07 import _CyHIRAdapterPart07
 from ._cy_hir_adapter_part_08 import _CyHIRAdapterPart08
 from ._cy_hir_adapter_part_09 import _CyHIRAdapterPart09
 from ._cy_hir_adapter_part_10 import _CyHIRAdapterPart10
+
 
 class CyHIRAdapter(
     _CyHIRAdapterPart01,

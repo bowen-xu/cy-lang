@@ -16,6 +16,7 @@ from typeflow._engine_model import (
     TypeSet,
 )
 
+
 class _EngineStopIterationPart02:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

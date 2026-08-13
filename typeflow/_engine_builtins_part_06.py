@@ -5,19 +5,20 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    _PRINT_END_MARKER,
+    _PRINT_SEP_MARKER,
+    _ZIP_STRICT_MARKER,
+    UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
     TypeFlowError,
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
-    _PRINT_END_MARKER,
-    _PRINT_SEP_MARKER,
-    _ZIP_STRICT_MARKER,
     replace,
     type_members_from_storage_type,
 )
+
 
 class _EngineBuiltinsPart06:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

@@ -4,9 +4,13 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _target_label,
+)
 from typeflow._engine_model import (
-    AbstractValue,
     DELETED_CONST,
+    UNKNOWN_CONST,
+    AbstractValue,
     Del,
     Escape,
     Expr,
@@ -20,14 +24,11 @@ from typeflow._engine_model import (
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
     literal_type,
     replace,
     type_members_from_storage_type,
 )
-from typeflow._engine_helpers import (
-    _target_label,
-)
+
 
 class _EngineBindingsPart07:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

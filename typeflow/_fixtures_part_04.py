@@ -8,19 +8,21 @@ from typeflow.fixtures import (
     Any,
     EffectSet,
 )
+
 from ._fixtures_part_02 import (
-    _param_index,
-    _field_path,
     _delete_param_field,
+    _field_path,
+    _param_index,
 )
 from ._fixtures_part_03 import (
-    _delete_param_index,
-    _delete_param_field_index,
-    _delete_param_index_field,
-    _delete_param_field_index_field,
-    _effect_index_marker,
     _compact_index_marker,
+    _delete_param_field_index,
+    _delete_param_field_index_field,
+    _delete_param_index,
+    _delete_param_index_field,
+    _effect_index_marker,
 )
+
 
 def _param_field_index_writes(
     items: Any,

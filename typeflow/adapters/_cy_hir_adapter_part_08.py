@@ -6,7 +6,6 @@ __all__: list[str] = []
 
 from typeflow.adapters.cy_hir import (
     BUILTIN_EXCEPTIONS,
-    cy,
     ArrayLiteral,
     Assign,
     AssignmentTarget,
@@ -43,7 +42,9 @@ from typeflow.adapters.cy_hir import (
     UnsupportedHIRNode,
     VariantCons,
     _primitive_name,
+    cy,
 )
+
 
 class _CyHIRAdapterPart08:
     """保留原协作类方法契约的内部实现分片。"""

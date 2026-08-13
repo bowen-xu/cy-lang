@@ -12,6 +12,7 @@ from typeflow._engine_model import (
     parse_type,
 )
 
+
 class _EngineTypesPart02:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

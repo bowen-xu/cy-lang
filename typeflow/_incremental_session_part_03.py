@@ -12,6 +12,7 @@ from typeflow.incremental import (
     module_import_dependencies,
 )
 
+
 class _TypeFlowIncrementalSessionPart03:
     """保留原协作类方法契约的内部实现分片。"""
 

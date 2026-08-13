@@ -7,12 +7,13 @@ import typeflow.domain as _domain
 __all__: list[str] = []
 
 from typeflow.domain import (
+    UNKNOWN_CONST,
     AbstractValue,
     BindingFact,
     Iterable,
-    UNKNOWN_CONST,
     replace,
 )
+
 
 class _TypeEnvPart03:
     """保留原值对象方法契约的内部实现。"""

@@ -4,6 +4,12 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _escape_subject,
+    _join_escape_site_contexts,
+    _join_return_site_envs,
+    _join_return_site_values,
+)
 from typeflow._engine_model import (
     AbstractValue,
     Assign,
@@ -14,8 +20,8 @@ from typeflow._engine_model import (
     Expr,
     ExprStmt,
     FieldAssign,
-    ForIterBinding,
     ForIterableNonEmpty,
+    ForIterBinding,
     GlobalDecl,
     If,
     IndexAssign,
@@ -35,12 +41,7 @@ from typeflow._engine_model import (
     _BlockResult,
     deque,
 )
-from typeflow._engine_helpers import (
-    _escape_subject,
-    _join_escape_site_contexts,
-    _join_return_site_envs,
-    _join_return_site_values,
-)
+
 
 class _EngineControlPart01:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

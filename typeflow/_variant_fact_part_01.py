@@ -12,6 +12,7 @@ from typeflow.domain import (
     parse_type,
 )
 
+
 class _VariantFactPart01:
     """保留原值对象方法契约的内部实现。"""
 

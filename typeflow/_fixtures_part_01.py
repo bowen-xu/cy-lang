@@ -5,16 +5,17 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow.fixtures import (
+    UNKNOWN_CONST,
     AbstractValue,
     Any,
     TypeEnv,
     TypeFlowPolicy,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
     parse_type,
     type_members_from_storage_type,
 )
+
 
 def _assert_fixture_const(label: str, value: AbstractValue, expected: Any) -> None:
     actual = _fixture_const(value)

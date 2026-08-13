@@ -22,6 +22,7 @@ from typeflow.reporting import (
     type_members_from_storage_type,
 )
 
+
 def semantic_hir_report_modules(module: object) -> tuple[object, ...]:
     report_modules = module.module_metadata.typeflow_report_modules
     return report_modules or (module,)

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from typeflow.domain import (
+    UNKNOWN_CONST,
     AbstractValue,
     Iterable,
     Origin,
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
     VariantFact,
     parse_type,
     storage_type_from_members,

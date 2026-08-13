@@ -6,8 +6,8 @@ __all__: list[str] = []
 
 from typeflow._engine_model import (
     AbstractValue,
-    CFGBuilder,
     Call,
+    CFGBuilder,
     ControlFlowGraph,
     ExceptHandler,
     ExceptionRoute,
@@ -27,6 +27,7 @@ from typeflow._engine_model import (
     deepcopy,
     parse_type,
 )
+
 
 class _EngineCorePart02:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

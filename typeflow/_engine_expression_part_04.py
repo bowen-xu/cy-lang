@@ -14,6 +14,7 @@ from typeflow._engine_model import (
     parse_type,
 )
 
+
 class _EngineExpressionPart04:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

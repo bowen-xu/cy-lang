@@ -12,13 +12,15 @@ from typeflow.cy_bridge import (
     SemanticHIRBatchFailure,
     SemanticHIREnforcementPlan,
 )
+
 from ._cy_bridge_part_01 import (
-    normalize_cy_typeflow_return_gate_mode,
     audit_cy_semantic_hir_returns,
+    normalize_cy_typeflow_return_gate_mode,
 )
 from ._cy_bridge_part_02 import (
     cy_hir_type_from_typeflow_type,
 )
+
 
 def run_cy_typeflow_return_gate(
     module: object,

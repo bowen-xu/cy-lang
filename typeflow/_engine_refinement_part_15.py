@@ -5,18 +5,19 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    _BOOL_PRIMITIVE,
+    _FLOAT_PRIMITIVES,
+    _INTEGER_LIKE_PRIMITIVES,
+    _INTEGER_PRIMITIVES,
+    UNKNOWN_CONST,
     AbstractValue,
     TypeFlowError,
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
-    _BOOL_PRIMITIVE,
-    _FLOAT_PRIMITIVES,
-    _INTEGER_LIKE_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
     parse_type,
 )
+
 
 class _EngineRefinementPart15:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

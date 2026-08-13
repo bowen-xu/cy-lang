@@ -4,19 +4,20 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _slice_const,
+)
 from typeflow._engine_model import (
+    _STATIC_SEARCH_MISSING,
+    UNKNOWN_CONST,
     AbstractValue,
     Expr,
     Iterable,
     SliceExpr,
     TypeEnv,
-    UNKNOWN_CONST,
-    _STATIC_SEARCH_MISSING,
     replace,
 )
-from typeflow._engine_helpers import (
-    _slice_const,
-)
+
 
 class _EngineBindingsPart03:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

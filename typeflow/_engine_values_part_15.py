@@ -14,6 +14,7 @@ from typeflow._engine_model import (
     TypeKind,
 )
 
+
 class _EngineValuesPart15:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

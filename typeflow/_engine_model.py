@@ -3,21 +3,22 @@
 from __future__ import annotations
 
 import math
-from copy import deepcopy
 from collections import deque
-from dataclasses import dataclass, field, fields as dataclass_fields, is_dataclass, replace
+from copy import deepcopy
+from dataclasses import dataclass, field, is_dataclass, replace
+from dataclasses import fields as dataclass_fields
 from typing import Any, Iterable, Sequence
 
 from typeflow.cfg import CFGBuilder, ControlFlowGraph, ExceptionRoute
 from typeflow.classes import ClassDef, FieldDef, InterfaceDef
 from typeflow.domain import (
+    DELETED_CONST,
+    UNKNOWN_CONST,
     AbstractValue,
     BindingFact,
-    DELETED_CONST,
     LazyIteratorEffect,
     TypeEnv,
     TypeSet,
-    UNKNOWN_CONST,
     literal_type,
 )
 from typeflow.functions import (
@@ -31,53 +32,50 @@ from typeflow.functions import (
     SummaryStatus,
     module_import_dependencies,
 )
-from typeflow.policy import TypeFlowPolicy, VariantPolicy
-from typeflow.types import TypeAliasResolver, TypeKey, parse_type, storage_type_from_members
-from typeflow.types import TypeKind, type_members_from_storage_type, variant_members_in_source_order
-from typeflow.validation import ValidationIssue, validate_lowering_ready
 from typeflow.model import (
+    ArrayLiteral,
     Assign,
     AssignmentTarget,
-    ArrayLiteral,
     BinOp,
     BoolLiteral,
     Call,
     ClassPatternMatch,
     ConditionalExpr,
     Del,
+    Deref,
     DictLiteral,
     Escape,
-    ExceptionBind,
     ExceptHandler,
+    ExceptionBind,
     Expr,
     ExprStmt,
     FieldAccess,
     FieldAssign,
+    For,
     ForIterableNonEmpty,
     ForIterBinding,
     GlobalDecl,
     HasAttr,
     If,
-    IsInstance,
     IndexAccess,
     IndexAssign,
     Invoke,
+    IsInstance,
     KwStarArg,
     LambdaExpr,
+    ListLiteral,
     Literal,
     LiteralPatternMatch,
-    ListLiteral,
     LocalFunctionExpr,
+    Match,
     MatchBind,
+    MatchNonExhaustive,
+    MatchPattern,
     MatchUnbind,
     MethodCall,
-    MatchPattern,
     Move,
-    Match,
     Name,
     NewObject,
-    MatchNonExhaustive,
-    Deref,
     NonlocalDecl,
     Pass,
     PlacementArray,
@@ -90,10 +88,10 @@ from typeflow.model import (
     SliceExpr,
     StarArg,
     Stmt,
+    Try,
     TupleAssign,
     TupleLiteral,
     TuplePatternMatch,
-    Try,
     TypeIs,
     TypeLiteral,
     TypeOf,
@@ -101,9 +99,19 @@ from typeflow.model import (
     UnsafeCast,
     VarDecl,
     VariantCons,
-    For,
     While,
 )
+from typeflow.policy import TypeFlowPolicy, VariantPolicy
+from typeflow.types import (
+    TypeAliasResolver,
+    TypeKey,
+    TypeKind,
+    parse_type,
+    storage_type_from_members,
+    type_members_from_storage_type,
+    variant_members_in_source_order,
+)
+from typeflow.validation import ValidationIssue, validate_lowering_ready
 
 
 class TypeFlowError(Exception):

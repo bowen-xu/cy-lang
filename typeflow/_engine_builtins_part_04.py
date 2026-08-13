@@ -5,6 +5,9 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    _DYNAMIC_SLICE_BOUND,
+    _WIDENED_ALLOC_GENERATION,
+    UNKNOWN_CONST,
     AbstractValue,
     Expr,
     Literal,
@@ -14,12 +17,10 @@ from typeflow._engine_model import (
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
-    _DYNAMIC_SLICE_BOUND,
-    _WIDENED_ALLOC_GENERATION,
     parse_type,
     type_members_from_storage_type,
 )
+
 
 class _EngineBuiltinsPart04:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

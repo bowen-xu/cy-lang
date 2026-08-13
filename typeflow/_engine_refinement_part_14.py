@@ -4,24 +4,25 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _unary_operator_method_name,
+)
 from typeflow._engine_model import (
+    _BOOL_PRIMITIVE,
+    _FLOAT_PRIMITIVES,
+    _INTEGER_LIKE_PRIMITIVES,
+    _INTEGER_PRIMITIVES,
+    UNKNOWN_CONST,
     AbstractValue,
     TypeFlowError,
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
-    _BOOL_PRIMITIVE,
-    _FLOAT_PRIMITIVES,
-    _INTEGER_LIKE_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
     math,
     parse_type,
     type_members_from_storage_type,
 )
-from typeflow._engine_helpers import (
-    _unary_operator_method_name,
-)
+
 
 class _EngineRefinementPart14:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

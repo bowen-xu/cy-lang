@@ -5,15 +5,16 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    _STATIC_SEARCH_MISSING,
+    _STR_PREDICATE_METHODS,
+    UNKNOWN_CONST,
     AbstractValue,
     MethodCall,
     Sequence,
     TypeFlowError,
     TypeKind,
-    UNKNOWN_CONST,
-    _STATIC_SEARCH_MISSING,
-    _STR_PREDICATE_METHODS,
 )
+
 
 class _EngineBindingsPart04:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

@@ -4,6 +4,11 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _join_escape_site_contexts,
+    _join_return_site_envs,
+    _join_return_site_values,
+)
 from typeflow._engine_model import (
     AbstractValue,
     BinOp,
@@ -35,11 +40,7 @@ from typeflow._engine_model import (
     While,
     _BlockResult,
 )
-from typeflow._engine_helpers import (
-    _join_escape_site_contexts,
-    _join_return_site_envs,
-    _join_return_site_values,
-)
+
 
 class _EngineRefinementPart03:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

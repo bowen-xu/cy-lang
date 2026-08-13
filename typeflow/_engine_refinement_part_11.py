@@ -4,6 +4,10 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _operator_method_names,
+    _reflected_operator_method_names,
+)
 from typeflow._engine_model import (
     AbstractValue,
     Expr,
@@ -15,10 +19,7 @@ from typeflow._engine_model import (
     TypeSet,
     replace,
 )
-from typeflow._engine_helpers import (
-    _operator_method_names,
-    _reflected_operator_method_names,
-)
+
 
 class _EngineRefinementPart11:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

@@ -6,10 +6,11 @@ dependencies, invalidates affected module summaries after edits, and reuses
 clean summaries between requests.
 """
 from __future__ import annotations
+
 import ast
 from dataclasses import dataclass, replace
-from typing import Any
-from typing import Iterable
+from typing import Any, Iterable
+
 from typeflow.classes import ClassDef, InterfaceDef
 from typeflow.domain import AbstractValue, TypeEnv, TypeSet
 from typeflow.engine import TypeFlowEngine, TypeFlowResult
@@ -24,6 +25,7 @@ from typeflow.functions import (
 from typeflow.model import Stmt
 from typeflow.policy import TypeFlowPolicy
 from typeflow.types import type_members_from_storage_type
+
 _UNSUPPORTED_STATIC_SIGNATURE = object()
 _NO_STATIC_CONST = object()
 _UNSET_OPTION = object()
@@ -57,6 +59,7 @@ def _hashable(value: object) -> bool:
 from ._incremental_session_part_01 import _TypeFlowIncrementalSessionPart01
 from ._incremental_session_part_02 import _TypeFlowIncrementalSessionPart02
 from ._incremental_session_part_03 import _TypeFlowIncrementalSessionPart03
+
 
 class TypeFlowIncrementalSession(
     _TypeFlowIncrementalSessionPart01,

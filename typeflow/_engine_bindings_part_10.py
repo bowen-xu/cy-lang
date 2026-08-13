@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _target_names,
+)
 from typeflow._engine_model import (
     Assign,
     Del,
@@ -24,9 +27,7 @@ from typeflow._engine_model import (
     VarDecl,
     While,
 )
-from typeflow._engine_helpers import (
-    _target_names,
-)
+
 
 class _EngineBindingsPart10:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

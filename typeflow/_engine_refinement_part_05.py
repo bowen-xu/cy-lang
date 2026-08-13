@@ -5,6 +5,7 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    UNKNOWN_CONST,
     AbstractValue,
     BinOp,
     Call,
@@ -20,9 +21,9 @@ from typeflow._engine_model import (
     TypeKind,
     TypeLiteral,
     TypeSet,
-    UNKNOWN_CONST,
     type_members_from_storage_type,
 )
+
 
 class _EngineRefinementPart05:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

@@ -13,6 +13,7 @@ from typeflow.domain import (
     storage_type_from_members,
 )
 
+
 class _TypeSetPart01:
     """保留原值对象方法契约的内部实现。"""
 

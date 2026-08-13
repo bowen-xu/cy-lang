@@ -5,6 +5,8 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow.incremental import (
+    _NO_STATIC_CONST,
+    _UNSUPPORTED_STATIC_SIGNATURE,
     AbstractValue,
     Any,
     FunctionDef,
@@ -16,12 +18,11 @@ from typeflow.incremental import (
     TypeEnv,
     TypeFlowEngine,
     TypeSet,
-    _NO_STATIC_CONST,
-    _UNSUPPORTED_STATIC_SIGNATURE,
     ast,
     replace,
     type_members_from_storage_type,
 )
+
 
 class _TypeFlowIncrementalSessionPart02:
     """保留原协作类方法契约的内部实现分片。"""

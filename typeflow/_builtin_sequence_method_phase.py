@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from typeflow._engine_model import (
+    _STR_PREDICATE_METHODS,
+    UNKNOWN_CONST,
     AbstractValue,
     MethodCall,
     TypeFlowError,
     TypeKind,
-    UNKNOWN_CONST,
-    _STR_PREDICATE_METHODS,
     parse_type,
 )
 

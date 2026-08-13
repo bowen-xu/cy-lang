@@ -5,6 +5,11 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    _FLOAT_PRIMITIVES,
+    _INTEGER_PRIMITIVES,
+    _MIN_MAX_DEFAULT_MARKER,
+    _MIN_MAX_KEY_MARKER,
+    UNKNOWN_CONST,
     AbstractValue,
     Deref,
     Expr,
@@ -17,13 +22,9 @@ from typeflow._engine_model import (
     TypeFlowError,
     TypeKey,
     TypeSet,
-    UNKNOWN_CONST,
-    _FLOAT_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
-    _MIN_MAX_DEFAULT_MARKER,
-    _MIN_MAX_KEY_MARKER,
     parse_type,
 )
+
 
 class _EngineBuiltinsPart08:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

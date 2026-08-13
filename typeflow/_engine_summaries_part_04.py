@@ -12,6 +12,7 @@ from typeflow._engine_model import (
     TypeEnv,
 )
 
+
 class _EngineSummariesPart04:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

@@ -12,6 +12,7 @@ from typeflow.domain import (
     replace,
 )
 
+
 class _TypeEnvPart02:
     """保留原值对象方法契约的内部实现。"""
 

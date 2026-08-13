@@ -30,6 +30,7 @@ from typeflow.cy_bridge import (
     semantic_hir_return_statements,
 )
 
+
 def normalize_cy_typeflow_return_gate_mode(mode: str | None) -> str:
     if mode is None:
         mode = os.environ.get(CY_TYPEFLOW_RETURN_GATE_ENV, "off")

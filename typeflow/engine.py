@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from typeflow._engine_model import TypeFlowError, TypeFlowResult
-from typeflow._engine_core_part_01 import _EngineCorePart01
-from typeflow._engine_core_part_02 import _EngineCorePart02
 from typeflow._engine_bindings_part_01 import _EngineBindingsPart01
 from typeflow._engine_bindings_part_02 import _EngineBindingsPart02
 from typeflow._engine_bindings_part_03 import _EngineBindingsPart03
@@ -44,6 +41,8 @@ from typeflow._engine_control_part_04 import _EngineControlPart04
 from typeflow._engine_control_part_05 import _EngineControlPart05
 from typeflow._engine_control_part_06 import _EngineControlPart06
 from typeflow._engine_control_part_07 import _EngineControlPart07
+from typeflow._engine_core_part_01 import _EngineCorePart01
+from typeflow._engine_core_part_02 import _EngineCorePart02
 from typeflow._engine_expression_part_01 import _EngineExpressionPart01
 from typeflow._engine_expression_part_02 import _EngineExpressionPart02
 from typeflow._engine_expression_part_03 import _EngineExpressionPart03
@@ -55,6 +54,7 @@ from typeflow._engine_expression_part_08 import _EngineExpressionPart08
 from typeflow._engine_expression_part_09 import _EngineExpressionPart09
 from typeflow._engine_expression_part_10 import _EngineExpressionPart10
 from typeflow._engine_expression_part_11 import _EngineExpressionPart11
+from typeflow._engine_model import TypeFlowError, TypeFlowResult
 from typeflow._engine_refinement_part_01 import _EngineRefinementPart01
 from typeflow._engine_refinement_part_02 import _EngineRefinementPart02
 from typeflow._engine_refinement_part_03 import _EngineRefinementPart03

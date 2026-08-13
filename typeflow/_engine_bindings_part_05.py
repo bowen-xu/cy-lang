@@ -4,7 +4,12 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _join_static_set_entries,
+)
 from typeflow._engine_model import (
+    _SET_MAYBE_PRESENT_ORIGIN,
+    UNKNOWN_CONST,
     AbstractValue,
     Expr,
     FieldAccess,
@@ -14,13 +19,9 @@ from typeflow._engine_model import (
     TypeEnv,
     TypeFlowError,
     TypeKind,
-    UNKNOWN_CONST,
-    _SET_MAYBE_PRESENT_ORIGIN,
     replace,
 )
-from typeflow._engine_helpers import (
-    _join_static_set_entries,
-)
+
 
 class _EngineBindingsPart05:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

@@ -4,7 +4,11 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _is_variant_candidate,
+)
 from typeflow._engine_model import (
+    _WIDENED_ALLOC_GENERATION,
     AbstractValue,
     BindingFact,
     TypeEnv,
@@ -12,13 +16,10 @@ from typeflow._engine_model import (
     TypeFlowResult,
     TypeKey,
     VariantPolicy,
-    _WIDENED_ALLOC_GENERATION,
     parse_type,
     replace,
 )
-from typeflow._engine_helpers import (
-    _is_variant_candidate,
-)
+
 
 class _EngineTypesPart09:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

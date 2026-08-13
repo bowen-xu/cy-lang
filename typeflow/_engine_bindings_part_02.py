@@ -4,7 +4,13 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _dynamic_dict_key_marker,
+    _is_static_dict_key,
+    _normalize_static_dict_entries,
+)
 from typeflow._engine_model import (
+    UNKNOWN_CONST,
     AbstractValue,
     Expr,
     FieldAccess,
@@ -17,15 +23,10 @@ from typeflow._engine_model import (
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
     literal_type,
     replace,
 )
-from typeflow._engine_helpers import (
-    _dynamic_dict_key_marker,
-    _is_static_dict_key,
-    _normalize_static_dict_entries,
-)
+
 
 class _EngineBindingsPart02:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

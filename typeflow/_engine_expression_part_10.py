@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _kwstar_value,
+)
 from typeflow._engine_model import (
     AbstractValue,
     Call,
@@ -25,9 +28,7 @@ from typeflow._engine_model import (
     replace,
     type_members_from_storage_type,
 )
-from typeflow._engine_helpers import (
-    _kwstar_value,
-)
+
 
 class _EngineExpressionPart10:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

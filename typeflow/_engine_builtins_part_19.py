@@ -4,19 +4,20 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    AbstractValue,
-    MethodCall,
-    TypeEnv,
-    TypeFlowError,
-    TypeKind,
-    UNKNOWN_CONST,
-)
 from typeflow._engine_helpers import (
     _dynamic_dict_key_marker,
     _is_static_dict_key,
     _normalize_static_dict_entries,
 )
+from typeflow._engine_model import (
+    UNKNOWN_CONST,
+    AbstractValue,
+    MethodCall,
+    TypeEnv,
+    TypeFlowError,
+    TypeKind,
+)
+
 
 class _EngineBuiltinsPart19:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

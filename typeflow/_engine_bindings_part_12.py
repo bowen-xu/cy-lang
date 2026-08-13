@@ -4,6 +4,9 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _kwstar_value,
+)
 from typeflow._engine_model import (
     AbstractValue,
     ArrayLiteral,
@@ -47,9 +50,7 @@ from typeflow._engine_model import (
     UnsafeCast,
     VariantCons,
 )
-from typeflow._engine_helpers import (
-    _kwstar_value,
-)
+
 
 class _EngineBindingsPart12:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

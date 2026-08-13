@@ -17,6 +17,7 @@ from typeflow._engine_model import (
     type_members_from_storage_type,
 )
 
+
 class _EngineControlPart05:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 

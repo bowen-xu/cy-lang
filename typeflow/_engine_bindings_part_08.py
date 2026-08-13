@@ -4,7 +4,12 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from typeflow._engine_helpers import (
+    _is_static_dict_key,
+    _join_static_set_entries,
+)
 from typeflow._engine_model import (
+    UNKNOWN_CONST,
     AbstractValue,
     ArrayLiteral,
     ClassDef,
@@ -23,14 +28,10 @@ from typeflow._engine_model import (
     TypeKey,
     TypeKind,
     TypeSet,
-    UNKNOWN_CONST,
     parse_type,
     replace,
 )
-from typeflow._engine_helpers import (
-    _is_static_dict_key,
-    _join_static_set_entries,
-)
+
 
 class _EngineBindingsPart08:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""

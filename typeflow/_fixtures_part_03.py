@@ -8,11 +8,13 @@ from typeflow.fixtures import (
     Any,
     Name,
 )
+
 from ._fixtures_part_02 import (
-    _param_index,
-    _field_path,
     _delete_param_field,
+    _field_path,
+    _param_index,
 )
+
 
 def _return_param_field_path(item: Any, param_names: tuple[str, ...]) -> tuple[int, tuple[str, ...]] | None:
     if item is None:

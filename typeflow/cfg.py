@@ -1,7 +1,10 @@
 """CFG construction for the independent TypeFlow IR."""
 from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import Callable as TypingCallable, Iterable
+from typing import Callable as TypingCallable
+from typing import Iterable
+
 from typeflow.model import (
     Assign,
     BinOp,
@@ -11,8 +14,8 @@ from typeflow.model import (
     Continue,
     Del,
     Escape,
-    ExceptionBind,
     ExceptHandler,
+    ExceptionBind,
     Expr,
     ExprStmt,
     FieldAssign,
@@ -38,12 +41,13 @@ from typeflow.model import (
     RefAssign,
     Return,
     Stmt,
+    Try,
     TupleAssign,
     TuplePatternMatch,
-    Try,
     VarDecl,
     While,
 )
+
 BlockId = int
 @dataclass(frozen=True)
 class Edge:
@@ -113,6 +117,7 @@ def _is_stop_iteration_raise(stmt: Raise) -> bool:
 from ._cfg_builder_part_01 import _CFGBuilderPart01
 from ._cfg_builder_part_02 import _CFGBuilderPart02
 from ._cfg_builder_part_03 import _CFGBuilderPart03
+
 
 class CFGBuilder(
     _CFGBuilderPart01,
