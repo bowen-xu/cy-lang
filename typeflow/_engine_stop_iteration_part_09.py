@@ -29,6 +29,7 @@ from typeflow._engine_model import (
     TypeSet,
     UnaryOp,
 )
+from typeflow.match_pattern_analysis import match_pattern_literal_expressions
 
 
 class _EngineStopIterationPart09:
@@ -250,7 +251,7 @@ class _EngineStopIterationPart09:
         if env is None:
             return any(
                 self._expr_may_raise_stop_iteration(literal, None)
-                for literal in self._match_pattern_literal_exprs(patterns)
+                for literal in match_pattern_literal_expressions(patterns)
             )
         current = env
         for pattern in patterns:

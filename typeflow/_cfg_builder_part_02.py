@@ -32,6 +32,7 @@ from typeflow.cfg import (
     VarDecl,
     While,
 )
+from typeflow.match_pattern_analysis import match_pattern_has_binding
 
 
 class _CFGBuilderPart02:
@@ -277,7 +278,7 @@ class _CFGBuilderPart02:
 
     def _match_case_bindings(self, stmt: Match, case) -> tuple[MatchBind, ...]:
         pattern = self._match_case_pattern(case)
-        if pattern is None or not self._pattern_has_binding(pattern):
+        if pattern is None or not match_pattern_has_binding(pattern):
             return ()
         return (MatchBind(stmt.subject, pattern),)
 
@@ -302,13 +303,6 @@ class _CFGBuilderPart02:
         if case.bind_name is not None:
             return MatchPattern("wildcard", bind_name=case.bind_name)
         return None
-
-    def _pattern_has_binding(self, pattern: MatchPattern) -> bool:
-        return (
-            pattern.bind_name is not None
-            or any(self._pattern_has_binding(element) for element in pattern.elements)
-            or any(self._pattern_has_binding(field_pattern) for _, field_pattern in pattern.fields)
-        )
 
     def _match_case_body(
         self,

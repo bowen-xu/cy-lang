@@ -43,6 +43,7 @@ from typeflow._engine_model import (
     UnsafeCast,
     VariantCons,
 )
+from typeflow.match_pattern_analysis import match_pattern_literal_expressions
 
 
 class _EngineStopIterationPart10:
@@ -336,16 +337,16 @@ class _EngineStopIterationPart10:
         elif isinstance(expr, (TypeOf, HasAttr, IsInstance, TypeIs)):
             subexprs = (expr.expr,)
         elif isinstance(expr, TuplePatternMatch):
-            subexprs = (expr.subject, *self._match_pattern_literal_exprs(expr.elements))
+            subexprs = (expr.subject, *match_pattern_literal_expressions(expr.elements))
         elif isinstance(expr, ClassPatternMatch):
-            subexprs = (expr.subject, *self._match_pattern_literal_exprs((expr.pattern,)))
+            subexprs = (expr.subject, *match_pattern_literal_expressions((expr.pattern,)))
         elif isinstance(expr, LiteralPatternMatch):
             subexprs = (expr.subject, expr.literal)
         elif isinstance(expr, (StarArg, KwStarArg)):
             subexprs = (expr.value,)
         elif isinstance(expr, Move):
             subexprs = (expr.target,)
-        elif isinstance(expr, VariantCons) or isinstance(expr, UnsafeCast):
+        elif isinstance(expr, (VariantCons, UnsafeCast)):
             subexprs = (expr.value,)
         elif isinstance(expr, PlacementArray):
             subexprs = (expr.array, expr.placement)

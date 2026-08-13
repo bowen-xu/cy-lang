@@ -17,7 +17,6 @@ from typeflow._engine_model import (
     IndexAssign,
     Iterable,
     Match,
-    MatchPattern,
     Name,
     Raise,
     RefAssign,
@@ -29,6 +28,7 @@ from typeflow._engine_model import (
     VarDecl,
     While,
 )
+from typeflow.match_pattern_analysis import match_pattern_literal_expressions
 
 
 class _EngineStopIterationPart12:
@@ -46,7 +46,7 @@ class _EngineStopIterationPart12:
             if isinstance(stmt, If):
                 if self._stmts_contain_stop_iteration_raise(stmt.then_body) or self._stmts_contain_stop_iteration_raise(stmt.else_body):
                     return True
-            elif isinstance(stmt, While) or isinstance(stmt, For):
+            elif isinstance(stmt, (While, For)):
                 if self._stmts_contain_stop_iteration_raise(stmt.body):
                     return True
             elif isinstance(stmt, Try):
@@ -56,9 +56,10 @@ class _EngineStopIterationPart12:
                     or self._stmts_contain_stop_iteration_raise(stmt.finally_body)
                 ):
                     return True
-            elif isinstance(stmt, Match):
-                if any(self._stmts_contain_stop_iteration_raise(case.body) for case in stmt.cases):
-                    return True
+            elif isinstance(stmt, Match) and any(
+                self._stmts_contain_stop_iteration_raise(case.body) for case in stmt.cases
+            ):
+                return True
         return False
 
     def _stmt_stop_iteration_effect_exprs(self, stmt: Stmt) -> tuple[Expr, ...]:
@@ -96,24 +97,13 @@ class _EngineStopIterationPart12:
                 if case.literal is not None:
                     exprs.append(case.literal)
                 if case.tuple_pattern is not None:
-                    exprs.extend(self._match_pattern_literal_exprs(case.tuple_pattern))
+                    exprs.extend(match_pattern_literal_expressions(case.tuple_pattern))
                 if case.class_pattern is not None:
-                    exprs.extend(self._match_pattern_literal_exprs((case.class_pattern,)))
+                    exprs.extend(match_pattern_literal_expressions((case.class_pattern,)))
                 if case.guard is not None:
                     exprs.append(case.guard)
             return tuple(exprs)
         return ()
-
-    def _match_pattern_literal_exprs(self, patterns: Iterable[MatchPattern]) -> tuple[Expr, ...]:
-        exprs: list[Expr] = []
-        for pattern in patterns:
-            if pattern.kind == "literal" and pattern.literal is not None:
-                exprs.append(pattern.literal)
-            if pattern.elements:
-                exprs.extend(self._match_pattern_literal_exprs(pattern.elements))
-            if pattern.fields:
-                exprs.extend(self._match_pattern_literal_exprs(field_pattern for _, field_pattern in pattern.fields))
-        return tuple(exprs)
 
     def _is_stop_iteration_expr(self, expr: Expr) -> bool:
         if isinstance(expr, Name):

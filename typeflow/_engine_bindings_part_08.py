@@ -31,6 +31,7 @@ from typeflow._engine_model import (
     parse_type,
     replace,
 )
+from typeflow.match_pattern_analysis import match_pattern_has_binding
 
 
 class _EngineBindingsPart08:
@@ -41,9 +42,7 @@ class _EngineBindingsPart08:
             return False
         if typ.kind in {TypeKind.TYPE_OBJECT, TypeKind.NEVER}:
             return False
-        if typ.kind == TypeKind.DICT_KEYS:
-            return False
-        return True
+        return typ.kind != TypeKind.DICT_KEYS
 
     def _bind_match_pattern(self, subject: Expr, pattern: MatchPattern, env: TypeEnv) -> TypeEnv:
         value = self.infer_expr(subject, env)
@@ -60,11 +59,11 @@ class _EngineBindingsPart08:
                         initialized=True,
                     )
             for index, element in self._tuple_pattern_bound_elements(value.type_set, pattern.elements):
-                if self._pattern_has_binding(element):
+                if match_pattern_has_binding(element):
                     current = self._bind_match_pattern(IndexAccess(subject, Literal(index)), element, current)
         elif pattern.kind == "class":
             for field_name, field_pattern in self._class_pattern_fields_for_value(value.type_set, pattern):
-                if self._pattern_has_binding(field_pattern):
+                if match_pattern_has_binding(field_pattern):
                     current = self._bind_match_pattern(FieldAccess(subject, field_name), field_pattern, current)
         return current
 
@@ -131,13 +130,6 @@ class _EngineBindingsPart08:
         if const_known and not result.is_top and result.is_singleton:
             value = replace(value, const_value=tuple(const_items))
         return value
-
-    def _pattern_has_binding(self, pattern: MatchPattern) -> bool:
-        return (
-            pattern.bind_name is not None
-            or any(self._pattern_has_binding(element) for element in pattern.elements)
-            or any(self._pattern_has_binding(field_pattern) for _, field_pattern in pattern.fields)
-        )
 
     def _infer_list_literal(self, expr: ListLiteral, env: TypeEnv) -> AbstractValue:
         return self._list_literal_from_values(expr, [self.infer_expr(element, env) for element in expr.elements], env=env)
