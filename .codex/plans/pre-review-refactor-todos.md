@@ -1,0 +1,278 @@
+# 人工 Review 前重构待办
+
+> 审计日期：2026-08-14
+> 状态：实施中
+> 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
+
+本次统计明确排除：
+
+- `cyc/grammar/antlr/`
+- `cyc/grounding/primitive_types.py`（由 `generate_basictype_ops.py` 生成）
+- `cyc/codegen/unicode_grapheme_data.py`（由 `tools/generate_unicode_grapheme_data.py` 生成）
+
+后续若新增生成文件，必须同时登记到统一 generated-source manifest；不能只靠文件头注释或各审计器各自维护排除名单。
+
+## 1. 目标与判定口径
+
+本清单补充以下权威文档，不替代产品功能待办：
+
+- [Python 编程规范](../python-coding-standard.md)
+- [重构规范](../design/refactor-spec.md)
+- [语法单元模块化计划](syntax-unit-modularization.md)
+- [未实现需求清单](unimplemented-requirements.md)
+
+“按照语法单元解耦”不解释为模块完全没有依赖，而是：
+
+1. 同一语法单元的状态、判断、lowering 和 codegen 由一个明确职责闭包拥有。
+2. 语法单元之间只依赖公开、窄小、强类型的 contract、metadata 或能力接口，不导入对方的具体实现。
+3. HIR 完成名称绑定、类型推导和 overload 决策；MIR/codegen 只消费显式结果，不重新执行或临时改写 HIR 语义。
+4. facade/composition root 只负责装配和分派，不再通过开放式 `self` 形成隐式服务定位器。
+5. 有状态协作使用明确对象和所有权；无状态查询使用模块级私有纯函数。
+
+## 2. 当前已满足的基线
+
+以下项目已经通过，不应重复机械重构：
+
+- [x] 编译器依赖审计：514 个模块、1,895 条边、0 个 SCC、0 条阶段反向依赖。
+- [x] HIR/MIR/codegen 专项 Python 结构审计：514 个目标模块、0 findings。
+- [x] 已迁移的公开职责 family 普遍具有 facade、contract、runtime-empty host、静态 `.pyi` 和结构测试。
+- [x] 当前工作树可导入主要 HIR/MIR/codegen composition root。
+
+注意：上述专项审计只覆盖 HIR/MIR/codegen 的既定规则，不等价于全仓 Ruff、BasedPyright 或语法单元依赖策略已经通过。
+
+## 3. P0：人工 Review 前必须处理
+
+### PRE-001：先批量清理可机械修复的 Python 规范问题
+
+- [ ] 按目录分批运行 Ruff safe fixes；每批只处理 import 排序、未使用 import、过期 typing 写法、冗余 noqa 等机械项。
+- [ ] 每批复核 diff，撤回会改变公共转口或运行时注册顺序的自动修复。
+- [ ] 不把结构重构、行为修改和全文件格式化混进机械修复提交。
+
+审计快照：
+
+- 全仓手写目标共有 2,190 条 Ruff findings，分布在 290 个文件。
+- 其中 964 条有 safe fix，91 条只有 unsafe fix，1,135 条需要人工判断。
+- `cyc/`：117 条 / 27 文件。
+- `typeflow/`：880 条 / 169 文件。
+- `tools/`：1,193 条 / 94 文件。
+- 主要类别：F821 858、F401 466、I001 274、BLE001 232、UP037 75、PLC0414 54、B009 49。
+
+验收：
+
+- `ruff check cyc typeflow tools --exclude cyc/grammar/antlr` 为 0。
+- 所有自动修复均按目录小批提交，并通过对应 import/窄测试。
+
+### PRE-002：补齐全仓静态类型基线
+
+- [ ] 先把 Ruff 的 F821/F401 清理完，再重建 BasedPyright 基线，避免重复处理级联错误。
+- [ ] `typeflow/` 优先建立明确的 engine/context/summary 类型边界，禁止继续依赖未声明的 fragment globals。
+- [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。
+- [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
+
+当前目录级快照：
+
+| 目标 | errors | warnings |
+| --- | ---: | ---: |
+| `cyc/`（已排除生成代码） | 3,802 | 9,323 |
+| `typeflow/` | 6,331 | 24,732 |
+| `tools/` | 913 | 10,222 |
+
+这些数字包含级联诊断，不能直接作为工作量相加；应在 PRE-001 后重新采样。
+
+验收：
+
+- `basedpyright cyc typeflow tools` 为 0 errors / 0 warnings。
+- 没有新增 `Any`、`# type: ignore`、全文件 suppression 或动态属性兼容层。
+
+### PRE-003：把 Python 规范门禁扩展到全部手写 Python
+
+- [ ] 扩展 `tools/audit_python_coding_standard.py` 或新增上层聚合 gate，使其覆盖 `cyc/`、`typeflow/` 和 `tools/`。
+- [ ] 建立统一 generated-source manifest，至少登记 ANTLR、primitive registry 和 Unicode grapheme table；Ruff、BasedPyright、结构审计和大文件统计共用同一来源。
+- [ ] 明确排除 ANTLR、生成数据、缓存和外部产物；排除项必须对应权威生成器，并由 reproducibility / `--check` 测试验证生成结果同步。
+- [ ] 将 Ruff、BasedPyright 和项目结构扫描的范围差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
+
+验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
+
+## 4. P1：结构和阶段边界
+
+### PRE-004：收敛三个超大 composition root
+
+这些不是单纯的“mixin 数量不好看”，而是已有静态签名冲突和共享状态证据，因此需要改进。
+
+| composition root | 直接 bases | runtime MRO | `self` 状态字段 | 单文件 BasedPyright |
+| --- | ---: | ---: | ---: | ---: |
+| `TypeInferrer` | 21 | 73 | 34 | 23 errors / 6 warnings |
+| `MirLowerer` | 33 | 195 | 54 | 136 errors / 9 warnings |
+| `LLVMCodeGen` | 15 | 119 | 46 | 161 errors / 29 warnings |
+
+- [ ] `TypeInferrer` 改为显式 semantic session + feature analyzer/service；保留唯一表达式/语句分派入口。
+- [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
+- [ ] `LLVMCodeGen` 改为 codegen session + emitter collaborators；IR factory、type mapper、EH、container 和 call ABI 通过窄 contract 协作。
+- [ ] 真实递归算法闭包可以保留在同一个 analyzer 内，不能为了减少 MRO 把递归环机械拆散。
+- [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
+
+验收：
+
+- 三个 composition root 各自 BasedPyright 0/0。
+- 新结构测试证明 capability 没有重名遮蔽、运行时 MRO 不承载 contract stub、feature 实现不反向导入 facade。
+- 现有 HIR/MIR/codegen、异常、callable、container、vref 和 LLJIT 回归保持全绿。
+
+### PRE-005：删除下层对 HIR 语义实现的直接依赖
+
+已确认的阶段穿透：
+
+- [x] `cyc/mir/control_flow.py` 已改为依赖公开的 `cyc.hir.const_eval`。
+- [x] `cyc/codegen/container_runtime_class_callbacks.py` 已改为依赖公开的 `cyc.hir.call_resolution`。
+- [ ] 继续盘点其余 HIR semantic-analysis consumer，确认是否应上移到 HIR 公共层或改为 resolved metadata。
+
+验收：`cyc/mir`、`cyc/codegen` 对 `cyc.hir.semantic_analysis.*` 的生产 import 为 0；行为和 ABI 不变。当前两个已确认穿透点已清零，仍需完成全量规则审计。
+
+### PRE-006：停止 MIR 临时改写 HIR 语义状态
+
+审计发现 MIR 仍存在对 `resolved_type` / `resolved_def` 的赋值。部分代码是在构造局部合成节点，部分代码会临时修改输入 HIR；需要逐项分类，不能一刀切。
+
+优先检查：
+
+- [ ] `cyc/mir/match_control_flow.py`
+- [ ] `cyc/mir/match_pattern_literal_and_tuple_conditions.py`
+- [ ] `cyc/mir/lvalues.py`
+- [ ] `cyc/mir/exception_try_catch_lowering.py`
+- [ ] `cyc/mir/expression_signature_metadata.py`
+- [ ] `cyc/mir/exception_raise_object_construction.py`
+
+目标：
+
+- 输入 HIR 在 semantic analysis 结束后视为只读。
+- lowering 所需的临时类型、匹配窄化和异常绑定状态进入 MIR-owned context/value object。
+- 合成 HIR 若确有必要，必须由窄 factory 构造完整节点，不得“先建空节点、再跨阶段补字段”。
+
+验收：增加 AST/结构 gate，禁止 MIR/codegen 写 HIR 语义字段；必要白名单必须精确到 factory 和字段并解释原因。
+
+### PRE-007：新增“语法单元依赖”机器门禁
+
+现有 dependency audit 只检查 HIR → MIR → codegen 的阶段方向和 import SCC，不能证明同阶段 feature 没有依赖其他 feature 的具体实现。
+
+- [ ] 为 HIR、MIR、codegen 建立 feature ownership manifest：facade、implementation、contract、host、model、composition root。
+- [ ] 允许 `implementation -> 本 feature contract/host + 中性权威 model`。
+- [ ] 禁止 `feature implementation -> 其他 feature concrete implementation/facade`。
+- [ ] composition root 的装配边单独建模，不与 feature 实现边混为一谈。
+- [ ] 检查 host 继承和具体 mixin 继承；当前需复核的例子包括：
+  - `cyc/codegen/eh_codegen_host.py` 继承 `CallCodegenHost`；
+  - `cyc/codegen/set_container_host.py` 继承 `ContainerRuntimeHost`；
+  - `cyc/codegen/inline_builtins.py` 继承具体 LLVM type mixin。
+
+验收：新增 import-policy 测试能报告 feature、owner 和违规边；不依赖人工 glob 猜测。
+
+## 5. P2：按真实职责继续拆分
+
+### PRE-008：重构 TypeFlow 和 tools 的机械编号分片
+
+当前仍有 207 个 `_part_NN.py` / `_NN.py` 文件：TypeFlow 149 个、tools 58 个。编号本身不是错误，但大量文件名只表达切片顺序，没有表达职责。
+
+- [ ] 先对 TypeFlow 做 AST 调用图和 Tarjan 分析，识别真实递归闭包：抽象域、表达式推导、refinement、binding、summary、StopIteration、builtins、CFG、reporting。
+- [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
+- [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
+- [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。
+
+验收：旧机械路径生产 import 为 0；每个职责 family 有结构测试、Ruff/BasedPyright 0/0 和窄行为测试。
+
+### PRE-009：复核超出约 500 行的职责模块
+
+排除上述生成文件后，当前有 40 个手写目标文件超过 500 行。长度只是复核触发器，不是强制拆分判决。
+
+优先复核的算法/协调模块：
+
+- [ ] `cyc/mir/exception_record_flow_analyzer.py`（1,055）
+- [ ] `cyc/codegen/ir_backend_provider.py`（826）
+- [ ] `cyc/mir/cleanup_contract.py`（766）
+- [ ] `cyc/mir/match_control_flow.py`（741）
+- [ ] `cyc/codegen/callable_storage_meta.py`（693）
+- [ ] `cyc/hir/modules.py`（642）
+- [ ] `cyc/mir/dict_views.py`（619）
+- [ ] `cyc/hir/builder_expressions.py`（619）
+- [ ] `cyc/mir/lifetimes.py`（612）
+- [ ] `cyc/hir/builder_statements.py`（612）
+- [ ] `cyc/mir/tuples.py`（608）
+- [ ] `cyc/mir/control_flow.py`（601）
+- [ ] `cyc/hir/semantic_analysis/calls.py`（601）
+- [ ] `cyc/mir/exception_try_callable_context.py`（600）
+
+应先标记而非机械拆分的候选：
+
+- `cyc/mir/exception_payload_borrow_solver.py`（733）：已有真实 10-method 递归 SCC 证据。
+- `cyc/mir/ir.py`、HIR node modules：阶段权威数据模型，按所有权和变更原因判断。
+- `cyc/hir/semantic_analysis/generic_variadic_body_rewrite.py`（536）：已记录为真实职责闭包。
+
+不进入人工拆分清单的生成文件：
+
+- `cyc/grounding/primitive_types.py`（2,111 行）：只修改 `generate_basictype_ops.py` 后重新生成。
+- `cyc/codegen/unicode_grapheme_data.py`（1,079 行）：只修改生成器或 Unicode 权威输入后重新生成。
+
+验收：每个超过阈值的文件都有“拆分”或“保留”的书面结论；保留项记录真实闭包、所有权或生成来源证据。
+
+### PRE-010：拆分超长函数和宽 gate 脚本
+
+AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多种变化原因、宽状态修改或嵌套控制流的方法。
+
+首批候选：
+
+- [ ] `cyc/codegen/list_container_instruction_dispatch.py::_emit_list_container_instr`（480 行）
+- [ ] `cyc/codegen/container_cleanup_container_destructors.py::_container_dtor_for_type`（457 行）
+- [ ] `cyc/mir/exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path`（317 行）
+- [ ] `cyc/mir/exception_try_except_unwind_analysis.py::_try_except_may_unwind_in_zero_cost_context`（313 行）
+- [ ] `cyc/mir/list_index_loops.py::_lower_list_index_loop`（306 行）
+- [ ] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（301 行）
+- [ ] TypeFlow summary/builtin/StopIteration 大方法。
+- [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
+
+验收：提取的是命名明确的纯查询、策略对象或步骤方法；不得通过复制状态或增加宽 host 来“缩短”函数。
+
+### PRE-011：清理宽异常捕获和动态访问边界
+
+- [ ] `tools/` 的 220 条 BLE001 按命令执行、解析、外部工具边界分类，捕获具体异常并保留失败上下文。
+- [ ] `typeflow/` 的 B009 等动态访问改为显式字段、映射或协议。
+- [ ] F821 不得通过声明伪全局或 suppression 处理；动态 gate fragments 应改为显式输入对象。
+
+验收：相关 Ruff 类别为 0；异常边界测试覆盖错误传播和 fail-closed 行为。
+
+## 6. P3：文档、门禁和最终证明
+
+### PRE-012：刷新过期重构计划与审计说明
+
+- [ ] 重构完成后更新 `syntax-unit-modularization.md` 的旧基线数字和阶段状态。
+- [ ] 将稳定设计结论合并回 `.codex/design/`；删除仅记录过程且已失效的计划内容。
+- [ ] 更新 `.codex/review/compiler-review.md` 的路线、决策和最终验证证据。
+- [ ] 若实现覆盖面或语言能力结论变化，同步更新 `.codex/review/grammar-implementation-audit.md`。
+- [ ] 保持 `unimplemented-requirements.md` 中 UR-001 至 UR-005 的产品功能待办独立，不把功能缺口混入纯重构完成度。
+
+### PRE-013：只在全部批次结束后运行一次最终全量门禁
+
+- [ ] `python -m compileall -q cyc typeflow tools`
+- [ ] 全部手写 Python 的 Ruff 为 0 findings；生成文件只执行生成同步与最小 import/语法校验。
+- [ ] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；生成文件不计入人工类型债务。
+- [ ] Python coding standard、dependency、feature-import policy 全绿。
+- [ ] 完整 `tests/unit`。
+- [ ] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation。
+- [ ] callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/assignment/return 回归。
+- [ ] codegen EH、LLVM IR verifier、LLJIT/native C ABI 和 provider surface audit。
+- [ ] `PYTHONPATH=lljit/src python -m pytest -q lljit/tests`。
+- [ ] `git diff --check`，并确认无生成物、缓存、调试代码、无关格式化或用户文件混入。
+
+## 7. 推荐执行顺序
+
+1. **简单批量项**：PRE-001，然后重采样 PRE-002；按 `cyc`、`typeflow`、`tools` 分批，不并发修改共享 facade。
+2. **门禁补强**：PRE-003、PRE-007，让后续重构不能重新引入同类问题。
+3. **明确阶段问题**：PRE-005、PRE-006。
+4. **特殊结构项**：PRE-004，依次处理 HIR、MIR、codegen composition root。
+5. **真实职责拆分**：PRE-008、PRE-009、PRE-010、PRE-011。
+6. **一次最终证明**：PRE-012、PRE-013。
+
+每个职责批次内部只跑 import/compileall、Ruff、BasedPyright、结构测试和最窄行为测试；批次闭合后跑一次对应 integration。全部批次完成后再执行 PRE-013，避免重复长测。
+
+## 8. 非目标与风险控制
+
+- 不因 mixin 数量或文件长度单独判定设计失败；以签名冲突、状态所有权、变化原因和依赖方向为证据。
+- 不修改 ANTLR、生成 registry、Unicode 数据或 `support.ll` 的生成产物；应修改权威来源并重新生成。
+- 不改变语言行为、公共 API、MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR 边界。
+- 容器、class value、引用、variant 和 callable 的任何结构修改，都必须覆盖 copy、destroy、assignment、return 和异常 cleanup。
+- 不用兼容 property、动态属性、宽 `Any`、service locator 或 suppression 掩盖未完成的边界迁移。

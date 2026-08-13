@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from cyc.hir.call_resolution import (
+    lookup_method_overloads,
+    resolve_call_overload,
+)
 from cyc.hir.nodes import (
     HirAssign,
     HirCall,
@@ -14,10 +18,6 @@ from cyc.hir.nodes import (
     HirType,
     HirUnresolvedType,
     HirVarDecl,
-)
-from cyc.hir.semantic_analysis.call_resolution import (
-    lookup_method_overloads,
-    resolve_call_overload,
 )
 
 __all__: list[str] = ["ClassAssignInferenceMixin"]

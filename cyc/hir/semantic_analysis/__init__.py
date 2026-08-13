@@ -6,10 +6,10 @@ Reading guide: ``NameResolver`` binds names and overload candidates;
 available. MIR lowering expects these passes to have settled semantics already.
 """
 
+from ..const_eval import ConstEvaluator
+from .monomorphize import Monomorphizer
 from .name_resolution import NameResolutionError, NameResolver
 from .type_inference import TypeInferError, TypeInferrer
-from .const_eval import ConstEvaluator
-from .monomorphize import Monomorphizer
 
 __all__ = [
     "NameResolver",

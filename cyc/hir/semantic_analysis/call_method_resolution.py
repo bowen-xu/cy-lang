@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import override
 
+from cyc.hir.call_resolution import (
+    lookup_method_overloads,
+    resolve_call_overload,
+)
 from cyc.hir.decorators import (
     decorators_mark_const_method,
     decorators_mark_staticmethod,
@@ -28,10 +32,6 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
-)
-from cyc.hir.semantic_analysis.call_resolution import (
-    lookup_method_overloads,
-    resolve_call_overload,
 )
 
 __all__: list[str] = ["CallMethodResolutionMixin"]

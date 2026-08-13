@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol, cast, override
 
+from cyc.hir.call_resolution import lookup_method_overloads
 from cyc.hir.class_layout import direct_nominal_base_names
+from cyc.hir.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.nodes import (
     HirCrefType,
     HirExpression,
@@ -19,8 +21,6 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
-from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.semantic_analysis.type_check_host import TypeCheckMixinBase
 
 __all__: list[str] = ["RuntimeShapeTypeCheckMixin"]

@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from cyc.hir.call_resolution import (
+    lookup_method_overloads,
+    resolve_call_overload,
+)
 from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -36,10 +40,6 @@ from cyc.hir.nodes import (
     HirVariantType,
     HirVrefType,
     PrimitiveKind,
-)
-from cyc.hir.semantic_analysis.call_resolution import (
-    lookup_method_overloads,
-    resolve_call_overload,
 )
 from cyc.hir.type_normalization import normalize_variant_type
 

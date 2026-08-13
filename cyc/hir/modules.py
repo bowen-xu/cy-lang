@@ -15,6 +15,7 @@ from typing import Protocol
 
 from cyc.grammar.lexer import LexerError, ParseError, parse
 from cyc.hir.builder import HirBuilder
+from cyc.hir.const_eval import ConstEvalError, ConstEvaluator
 from cyc.hir.module_dependencies import (
     append_resolved_import_dependencies,
     loading_module_refs,
@@ -42,7 +43,6 @@ from cyc.hir.semantic_analysis import (
     TypeInferError,
     TypeInferrer,
 )
-from cyc.hir.semantic_analysis.const_eval import ConstEvalError, ConstEvaluator
 from cyc.profiler import NULL_COMPILER_PROFILER
 
 __all__: list[str] = [

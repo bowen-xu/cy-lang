@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from typing import override
 
+from cyc.hir.call_resolution import lookup_method_overloads
 from cyc.hir.decorators import (
     decorators_mark_const_method,
     decorators_mark_staticmethod,
@@ -18,7 +19,6 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
-from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.semantic_analysis.protocol_host import ProtocolInferenceMixinBase
 from cyc.hir.symbol_identity import set_function_owner, set_function_source_name
 from cyc.hir.type_identity import semantic_types_equal

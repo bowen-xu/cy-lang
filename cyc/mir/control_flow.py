@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.hir.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.match_narrowing import match_narrowing_key
 from cyc.hir.nodes import (
     HirBinOp,
@@ -21,7 +22,6 @@ from cyc.hir.nodes import (
     HirVrefType,
     HirWhile,
 )
-from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_control_flow import MatchLoweringMixin

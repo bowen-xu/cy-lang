@@ -2,6 +2,11 @@
 
 import unittest
 
+from cyc.hir.const_eval import (
+    ConstEvalError,
+    ConstEvaluator,
+    eval_const_expr,
+)
 from cyc.hir.nodes import (
     HirBinOp,
     HirFunction,
@@ -11,11 +16,6 @@ from cyc.hir.nodes import (
     HirReturn,
     HirUnaryOp,
     HirVarDecl,
-)
-from cyc.hir.semantic_analysis.const_eval import (
-    ConstEvalError,
-    ConstEvaluator,
-    eval_const_expr,
 )
 
 

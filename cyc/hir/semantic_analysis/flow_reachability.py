@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC
 from typing import TYPE_CHECKING, override
 
+from cyc.hir.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.expression_nodes import (
     HirBinOp,
     HirExpression,
@@ -22,6 +23,7 @@ from cyc.hir.statement_nodes import (
     HirTry,
     HirWhile,
 )
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.type_nodes import (
     HirCrefType,
     HirPrimitiveType,
@@ -33,8 +35,6 @@ from cyc.hir.type_nodes import (
     HirVariantType,
     HirVrefType,
 )
-from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
-from cyc.hir.type_identity import semantic_types_equal
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext

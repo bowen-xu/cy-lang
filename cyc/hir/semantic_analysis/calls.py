@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from cyc.hir.call_resolution import (
+    lookup_method_overloads,
+    lookup_module_decl,
+    resolve_call_overload,
+)
 from cyc.hir.nodes import (
     HirArrayType,
     HirAttr,
@@ -31,11 +36,6 @@ from cyc.hir.nodes import (
     HirVariantType,
     HirVrefType,
     PrimitiveKind,
-)
-from cyc.hir.semantic_analysis.call_resolution import (
-    lookup_method_overloads,
-    lookup_module_decl,
-    resolve_call_overload,
 )
 from cyc.hir.semantic_analysis.generic_calls import GenericCallInferenceMixin
 from cyc.hir.semantic_analysis.inference_state import InferenceStateResetMixin

@@ -11,9 +11,9 @@ from cyc.codegen.container_runtime_contracts import (
     resolve_class_callback_overload,
 )
 from cyc.codegen.container_runtime_host import ContainerRuntimeHost
+from cyc.hir.call_resolution import lookup_method_overloads
 from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import HirCrefType, HirFunction, HirType, HirUnresolvedType
-from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 from cyc.hir.symbol_identity import function_abi_symbol_name, function_owner_symbol_name
 from cyc.hir.type_identity import semantic_types_equal
 

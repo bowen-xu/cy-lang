@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import override
 
+from cyc.hir.call_resolution import lookup_method_overloads
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
@@ -13,7 +14,6 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
 )
-from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 
 __all__: list[str] = ["CallConstructorResolutionMixin"]
 

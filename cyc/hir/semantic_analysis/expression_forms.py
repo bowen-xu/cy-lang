@@ -6,6 +6,9 @@ from cyc.features.exceptions import (
     exception_record_field_type,
     is_exception_record_type,
 )
+from cyc.hir.call_resolution import (
+    lookup_module_decl,
+)
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -46,9 +49,6 @@ from cyc.hir.nodes import (
     HirVrefExpr,
     HirVrefType,
     PrimitiveKind,
-)
-from cyc.hir.semantic_analysis.call_resolution import (
-    lookup_module_decl,
 )
 
 __all__: list[str] = ["ExpressionFormInferenceMixin"]

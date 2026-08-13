@@ -8,18 +8,18 @@ support 链接、JIT 和产物生成位于 ``cyc.support``。完整路线见
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
 import hashlib
 import os
+from contextlib import AbstractContextManager
 from typing import Protocol
 
 from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.llvm_gen import LLVMCodeGen
+from cyc.hir.const_eval import ConstEvaluator
 from cyc.hir.module_dependencies import append_resolved_import_dependencies
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirModule
 from cyc.hir.semantic_analysis import NameResolutionError, NameResolver, TypeInferrer, TypeInferError
-from cyc.hir.semantic_analysis.const_eval import ConstEvaluator
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
 from cyc.mir.lower import MirLowerer
 from cyc.optimization import assert_no_inline_primitive_calls, optimize_ir, parse_optimization_level

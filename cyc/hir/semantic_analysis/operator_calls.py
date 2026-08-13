@@ -2,6 +2,7 @@
 
 from typing import ClassVar
 
+from cyc.hir.call_resolution import lookup_method_overloads
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
     HirBinOp,
@@ -13,7 +14,6 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
-from cyc.hir.semantic_analysis.call_resolution import lookup_method_overloads
 
 __all__: list[str] = ["OperatorInferenceMixin"]
 

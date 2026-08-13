@@ -6,6 +6,7 @@ from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.class_layout import direct_nominal_base_names
+from cyc.hir.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
     HirBinOp,
@@ -24,7 +25,6 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVariantType,
 )
-from cyc.hir.semantic_analysis.const_eval import ConstEvalError, eval_const_expr
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.name_resolution_flow_contract import (
