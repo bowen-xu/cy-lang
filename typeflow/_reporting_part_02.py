@@ -242,7 +242,7 @@ def _typeflow_return_statements(statements: Iterable[object]) -> tuple[TypeFlowR
         elif isinstance(stmt, If):
             returns.extend(_typeflow_return_statements(stmt.then_body))
             returns.extend(_typeflow_return_statements(stmt.else_body))
-        elif isinstance(stmt, While) or isinstance(stmt, For):
+        elif isinstance(stmt, (While, For)):
             returns.extend(_typeflow_return_statements(stmt.body))
         elif isinstance(stmt, Match):
             for case in stmt.cases:

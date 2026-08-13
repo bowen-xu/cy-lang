@@ -223,9 +223,14 @@ class _EngineStopIterationPart04:
                 } and len(args) == 1:
                     consumed.add(0)
                 continue
-            if typ.kind == TypeKind.TYPE_OBJECT and typ.args and self._dict_type_object_has_builtin_method(typ.args[0], name):
-                if name == "fromkeys" and args:
-                    consumed.add(0)
+            if (
+                typ.kind == TypeKind.TYPE_OBJECT
+                and typ.args
+                and self._dict_type_object_has_builtin_method(typ.args[0], name)
+                and name == "fromkeys"
+                and args
+            ):
+                consumed.add(0)
         return tuple(sorted(consumed))
 
     def _apply_builtin_readonly_method_effects(

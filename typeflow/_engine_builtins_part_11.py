@@ -188,7 +188,7 @@ class _EngineBuiltinsPart11:
                 max_members=self.max_variant_members,
             )
         for class_name in self._type_object_constructible_class_names(name, type_object):
-            expr = NewObject(class_name, tuple(), tuple(), tuple())
+            expr = NewObject(class_name, (), (), ())
             constructed = self._infer_new_object_with_values(
                 expr,
                 args,

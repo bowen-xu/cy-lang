@@ -243,7 +243,7 @@ class _EngineRefinementPart12:
             if self._type_object_target_type_set_if_known(item) is not None and self._type_object_target_type_set_if_known(
                 AbstractValue.from_type_set(expected)
             ) is not None:
-                const_results.append(False if op == "in" else True)
+                const_results.append(op != "in")
                 continue
             if item.const_value is UNKNOWN_CONST:
                 hash_context = self._membership_hash_context(container_type)

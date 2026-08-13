@@ -243,7 +243,7 @@ class _EngineStopIterationPart02:
                         prepared = self._prepare_method_call(method, receiver_value, [], (), current, class_def=class_def)
                         if prepared is None:
                             continue
-                        specialized, narrowed_receiver, _ = prepared
+                        specialized, _narrowed_receiver, _ = prepared
                         saw_applicable = True
                         if self._function_may_raise_stop_iteration(specialized):
                             return True

@@ -321,9 +321,7 @@ class _EngineTypesPart07:
             return True
         if self._type_assignable_to(left_type, right_type):
             return True
-        if self._type_assignable_to(right_type, left_type):
-            return True
-        return False
+        return bool(self._type_assignable_to(right_type, left_type))
 
     def _annotation_assignable_to(self, actual: str, expected: str) -> bool:
         return self._type_set_assignable_to(TypeSet.from_iterable(self._annotation_members(actual)), expected)

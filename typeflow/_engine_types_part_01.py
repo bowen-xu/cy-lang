@@ -187,9 +187,7 @@ class _EngineTypesPart01:
             return True
         if qualified in self._interfaces_by_qualified_name:
             return True
-        if qualified in self.type_resolver.aliases:
-            return True
-        return False
+        return qualified in self.type_resolver.aliases
 
     def _combined_type_aliases(
         self,

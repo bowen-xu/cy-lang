@@ -315,9 +315,10 @@ class _EngineBindingsPart01:
     def _explicit_expr_storage_type(self, expr: Expr, value: AbstractValue) -> str | None:
         if isinstance(expr, VariantCons):
             return value.storage_type
-        if isinstance(expr, ConditionalExpr):
-            if self._expr_has_explicit_storage(expr.true_expr) and self._expr_has_explicit_storage(expr.false_expr):
-                return value.storage_type
+        if isinstance(expr, ConditionalExpr) and self._expr_has_explicit_storage(
+            expr.true_expr
+        ) and self._expr_has_explicit_storage(expr.false_expr):
+            return value.storage_type
         return None
 
     def _expr_has_explicit_storage(self, expr: Expr) -> bool:

@@ -132,12 +132,13 @@ def module_import_dependencies(
     dependencies.extend(module.import_aliases.values())
     dependencies.extend(module.import_wildcards)
     for target in module.import_symbols.values():
-        for module_name in _import_symbol_modules(
-            target,
-            known,
-            include_prefix_candidates=include_symbol_prefix_candidates,
-        ):
-            dependencies.append(module_name)
+        dependencies.extend(
+            _import_symbol_modules(
+                target,
+                known,
+                include_prefix_candidates=include_symbol_prefix_candidates,
+            )
+        )
     return tuple(dict.fromkeys(dependencies))
 
 

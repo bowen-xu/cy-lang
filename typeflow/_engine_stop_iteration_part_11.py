@@ -31,9 +31,7 @@ class _EngineStopIterationPart11:
                 current,
             )
         except TypeFlowError:
-            if env is None:
-                return True
-            return False
+            return env is None
         if receiver_value.type_set.is_top:
             return env is None
         if self._is_type_object_value(receiver_value):
@@ -207,9 +205,7 @@ class _EngineStopIterationPart11:
                 current,
             )
         except TypeFlowError:
-            if env is None:
-                return True
-            return False
+            return env is None
         if callable_value.type_set.is_top:
             return True
         return self._callable_value_may_raise_stop_iteration(

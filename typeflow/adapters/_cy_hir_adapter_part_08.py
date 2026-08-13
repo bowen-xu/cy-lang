@@ -50,9 +50,8 @@ class _CyHIRAdapterPart08:
     """保留原协作类方法契约的内部实现分片。"""
 
     def adapt_expr(self, node: object) -> Expr:
-        if isinstance(node, cy.HirGenericClassTypeObjectExpr):
-            if node.subscript_fallback is not None:
-                return self.adapt_expr(node.subscript_fallback)
+        if isinstance(node, cy.HirGenericClassTypeObjectExpr) and node.subscript_fallback is not None:
+            return self.adapt_expr(node.subscript_fallback)
         if isinstance(node, cy.HirExpression):
             call_fallback = node.call_metadata.fallback
             if call_fallback is not None:
