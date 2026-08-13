@@ -153,6 +153,7 @@
 现有 dependency audit 只检查 HIR → MIR → codegen 的阶段方向和 import SCC，不能证明同阶段 feature 没有依赖其他 feature 的具体实现。
 
 - [ ] 为 HIR、MIR、codegen 建立 feature ownership manifest：facade、implementation、contract、host、model、composition root。
+- [x] 新增 lower-stage 门禁，禁止 MIR/codegen 直接导入 `cyc.hir.semantic_analysis.*`。
 - [ ] 允许 `implementation -> 本 feature contract/host + 中性权威 model`。
 - [ ] 禁止 `feature implementation -> 其他 feature concrete implementation/facade`。
 - [ ] composition root 的装配边单独建模，不与 feature 实现边混为一谈。
