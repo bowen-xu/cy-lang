@@ -11,7 +11,6 @@ from typeflow._engine_bindings_part_06 import _EngineBindingsPart06
 from typeflow._engine_bindings_part_07 import _EngineBindingsPart07
 from typeflow._engine_bindings_part_08 import _EngineBindingsPart08
 from typeflow._engine_bindings_part_09 import _EngineBindingsPart09
-from typeflow._engine_bindings_part_10 import _EngineBindingsPart10
 from typeflow._engine_bindings_part_11 import _EngineBindingsPart11
 from typeflow._engine_bindings_part_12 import _EngineBindingsPart12
 from typeflow._engine_bindings_part_13 import _EngineBindingsPart13
@@ -133,7 +132,6 @@ class TypeFlowEngine(
     _EngineBindingsPart07,
     _EngineBindingsPart08,
     _EngineBindingsPart09,
-    _EngineBindingsPart10,
     _EngineBindingsPart11,
     _EngineBindingsPart12,
     _EngineBindingsPart13,

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import ast
 import unittest
+from dataclasses import dataclass
 from pathlib import Path
 
+from typeflow.capture_ref_analysis import local_ref_targets_created_by_capture
 from typeflow.free_name_analysis import (
     bound_names_after_statement,
     free_names_in_statements,
@@ -21,9 +23,23 @@ from typeflow.model import (
     LocalFunctionExpr,
     Name,
     NonlocalDecl,
+    RefOf,
     Return,
     VarDecl,
 )
+
+
+@dataclass(frozen=True)
+class _CaptureBinding:
+    scope: str
+
+
+@dataclass(frozen=True)
+class _CaptureEnvironment:
+    bindings: dict[str, _CaptureBinding]
+
+    def lookup(self, name: str) -> _CaptureBinding | None:
+        return self.bindings.get(name)
 
 
 class FreeNameAnalysisTests(unittest.TestCase):
@@ -102,6 +118,42 @@ class FreeNameAnalysisTests(unittest.TestCase):
         analysis_source = (root / "typeflow/free_name_analysis.py").read_text(encoding="utf-8")
         self.assertNotIn("typeflow.engine", analysis_source)
         self.assertNotIn("_engine_", analysis_source)
+
+    def test_capture_ref_analysis_respects_scope_boundaries(self) -> None:
+        env = _CaptureEnvironment(
+            {
+                "outer": _CaptureBinding(scope="local"),
+                "module_value": _CaptureBinding(scope="global"),
+            }
+        )
+        nested = LambdaExpr(
+            params=(FunctionParam("shadowed"),),
+            body=(
+                ExprStmt(RefOf(Name("outer"))),
+                ExprStmt(RefOf(Name("shadowed"))),
+            ),
+        )
+        statements = (
+            GlobalDecl(("module_value",)),
+            ExprStmt(RefOf(Name("outer"))),
+            ExprStmt(RefOf(Name("module_value"))),
+            ExprStmt(nested),
+        )
+
+        targets = local_ref_targets_created_by_capture(
+            statements,
+            frozenset({"module_value", "outer", "shadowed"}),
+            env.lookup,
+        )
+
+        self.assertEqual(frozenset({"outer"}), targets)
+
+    def test_capture_ref_analysis_is_not_an_engine_part(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        self.assertFalse((root / "typeflow/_engine_bindings_part_10.py").exists())
+        source = (root / "typeflow/capture_ref_analysis.py").read_text(encoding="utf-8")
+        self.assertNotIn("typeflow.engine", source)
+        self.assertNotIn("_engine_", source)
 
 
 if __name__ == "__main__":

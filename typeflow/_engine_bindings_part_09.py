@@ -10,19 +10,17 @@ from typeflow._engine_model import (
     Expr,
     FunctionDef,
     FunctionParam,
-    GlobalDecl,
     Iterable,
     LambdaExpr,
     LocalFunctionExpr,
-    NonlocalDecl,
     Stmt,
     TypeEnv,
     TypeKey,
     TypeKind,
     replace,
 )
+from typeflow.capture_ref_analysis import local_ref_targets_created_by_capture
 from typeflow.free_name_analysis import (
-    bound_names_after_statement,
     free_names_in_statements,
 )
 
@@ -204,42 +202,11 @@ class _EngineBindingsPart09:
             targets.update(env.value_local_ref_targets(binding.value))
         if body:
             targets.update(
-                self._local_ref_targets_created_from_captures(
+                local_ref_targets_created_by_capture(
                     body,
                     captures,
-                    env,
+                    env.lookup,
                     bound=set(bound or ()),
-                    globals_=set(),
                 )
             )
-        return frozenset(targets)
-
-    def _local_ref_targets_created_from_captures(
-        self,
-        stmts: tuple[Stmt, ...] | list[Stmt],
-        captures: frozenset[str],
-        env: TypeEnv,
-        *,
-        bound: set[str],
-        globals_: set[str],
-    ) -> frozenset[str]:
-        targets: set[str] = set()
-        current_bound = set(bound)
-        current_globals = set(globals_)
-        for stmt in stmts:
-            if isinstance(stmt, GlobalDecl):
-                current_globals.update(stmt.names)
-                continue
-            if isinstance(stmt, NonlocalDecl):
-                continue
-            targets.update(
-                self._local_ref_targets_created_from_capture_stmt(
-                    stmt,
-                    captures,
-                    env,
-                    bound=current_bound,
-                    globals_=current_globals,
-                )
-            )
-            current_bound.update(bound_names_after_statement(stmt))
         return frozenset(targets)
