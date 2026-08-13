@@ -1,13 +1,30 @@
 from __future__ import annotations
 
+import textwrap
 from typing import Any
+
+from tools.compiler_gate_probe_contract import (
+    COMPILER_GATE_ROOT,
+    compile_error_type,
+    compile_gate_file,
+    compiler_gate_probe_errors,
+)
+from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
+from tools.compiler_gate_probe_contract import llvm_ir_has_call as _llvm_ir_has_call
+from tools.compiler_gate_probe_contract import llvm_ir_has_invoke as _llvm_ir_has_invoke
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_call_exc_flag as _llvm_ir_has_no_call_exc_flag,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
+)
 
 
 def run(state: Any) -> Any:
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.nested_self_ref_method_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -38,11 +55,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing nested destructor self-ref-method call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing nested destructor self-ref-method diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing nested destructor self-ref-method exception: {type(exc).__name__}: {exc}"
         )
@@ -56,9 +73,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.nested_self_cref_method_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -91,11 +108,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing nested destructor self-cref-method call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing nested destructor self-cref-method diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing nested destructor self-cref-method exception: {type(exc).__name__}: {exc}"
         )
@@ -109,9 +126,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.self_field_method_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -142,11 +159,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing destructor self-field-method call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing destructor self-field-method diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing destructor self-field-method exception: {type(exc).__name__}: {exc}"
         )
@@ -160,9 +177,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.nested_self_field_method_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -195,11 +212,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing nested destructor self-field-method call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing nested destructor self-field-method diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing nested destructor self-field-method exception: {type(exc).__name__}: {exc}"
         )

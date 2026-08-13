@@ -1,3 +1,4 @@
+import ast
 import json
 import tempfile
 import unittest
@@ -8037,6 +8038,49 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
             "non-clean Cy source total: explicit_files=1",
             summary["commands"]["exception_abi"]["error"],
         )
+
+    def test_destructor_policy_workspaces_use_explicit_probe_contracts(self) -> None:
+        steps_dir = Path(__file__).resolve().parents[2] / "tools/_compiler_gate_steps"
+        for workspace_path in sorted(
+            steps_dir.glob("destructor_policy_workspace_*.py")
+        ):
+            with self.subTest(workspace=workspace_path.name):
+                tree = ast.parse(workspace_path.read_text(encoding="utf-8"))
+                contract_imports = {
+                    alias.asname or alias.name
+                    for node in tree.body
+                    if isinstance(node, ast.ImportFrom)
+                    and node.module == "tools.compiler_gate_probe_contract"
+                    for alias in node.names
+                }
+                self.assertIn("compile_gate_file", contract_imports)
+                self.assertIn("compile_error_type", contract_imports)
+                self.assertIn("compiler_gate_probe_errors", contract_imports)
+                self.assertFalse(
+                    any(
+                        isinstance(node, ast.Attribute)
+                        and isinstance(node.value, ast.Name)
+                        and node.value.id == "state"
+                        and node.attr in {"CompileError", "compile_file"}
+                        for node in ast.walk(tree)
+                    )
+                )
+                self.assertFalse(
+                    any(
+                        isinstance(node, ast.ExceptHandler)
+                        and isinstance(node.type, ast.Name)
+                        and node.type.id == "Exception"
+                        for node in ast.walk(tree)
+                    )
+                )
+                self.assertFalse(
+                    any(
+                        isinstance(node, ast.Name)
+                        and isinstance(node.ctx, ast.Load)
+                        and node.id == "ROOT"
+                        for node in ast.walk(tree)
+                    )
+                )
 
 
 if __name__ == "__main__":

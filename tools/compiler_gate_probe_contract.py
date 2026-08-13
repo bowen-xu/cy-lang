@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
+from typing import Protocol, cast
 
 __all__: list[str] = [
+    "COMPILER_GATE_ROOT",
+    "compile_error_type",
+    "compile_gate_file",
     "compiler_gate_probe_errors",
     "llvm_function_has_no_arg_signature",
     "llvm_function_ir",
@@ -14,15 +19,50 @@ __all__: list[str] = [
     "llvm_ir_has_no_legacy_state",
 ]
 
+COMPILER_GATE_ROOT: Path = Path(__file__).resolve().parents[1]
 
-def compiler_gate_probe_errors() -> tuple[type[Exception], ...]:
-    """返回允许单项探针转换为 fail-closed 证据的边界异常。"""
+
+class _CompileGateFile(Protocol):
+    """描述 gate 探针实际使用的窄编译入口。"""
+
+    def __call__(
+        self,
+        filepath: str,
+        *,
+        search_paths: list[str],
+        compiled: dict[str, object],
+    ) -> str: ...
+
+
+def compile_error_type() -> type[Exception]:
+    """返回编译器公开的编译失败类型。"""
 
     # 延迟导入避免只读取 gate contract 时装载完整 compiler composition root。
     from cyc.compiler import CompileError
 
+    return CompileError
+
+
+def compile_gate_file(
+    filepath: str,
+    *,
+    search_paths: list[str],
+    compiled: dict[str, object],
+) -> str:
+    """通过编译器公开入口编译单个 gate 探针。"""
+
+    # 延迟导入保持 gate step 的 import 边界轻量，并集中 compiler 装载位置。
+    from cyc.compiler import compile_file as compiler_compile_file
+
+    compile_file = cast(_CompileGateFile, compiler_compile_file)
+    return compile_file(filepath, search_paths=search_paths, compiled=compiled)
+
+
+def compiler_gate_probe_errors() -> tuple[type[Exception], ...]:
+    """返回允许单项探针转换为 fail-closed 证据的边界异常。"""
+
     return (
-        CompileError,
+        compile_error_type(),
         OSError,
         RuntimeError,
         ValueError,
@@ -44,7 +84,9 @@ def llvm_function_ir(ir: str, name: str) -> str:
         header = ir[define_start:line_end]
         if f'@"{name}"' in header or f"@{name}" in header:
             next_define = ir.find("\ndefine ", line_end)
-            return ir[define_start:] if next_define == -1 else ir[define_start:next_define]
+            return (
+                ir[define_start:] if next_define == -1 else ir[define_start:next_define]
+            )
         start = line_end + 1
 
 
@@ -57,7 +99,9 @@ def llvm_ir_has_call(ir: str, return_type: str, name: str) -> bool:
 def llvm_ir_has_invoke(ir: str, return_type: str, name: str) -> bool:
     """判断 IR 是否包含指定异常感知调用。"""
 
-    return f'invoke {return_type} @"{name}"' in ir or f"invoke {return_type} @{name}" in ir
+    return (
+        f'invoke {return_type} @"{name}"' in ir or f"invoke {return_type} @{name}" in ir
+    )
 
 
 def llvm_function_has_no_arg_signature(

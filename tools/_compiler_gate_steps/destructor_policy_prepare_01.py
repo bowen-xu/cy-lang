@@ -2,12 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from tools._compiler_gate_sources import read_gate_source
+from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
+
 
 def run(state: Any) -> Any:
-    from cyc.compiler import CompileError, compile_file
-
-    state.CompileError = CompileError
-    state.compile_file = compile_file
     state.checks = {
         "allows_direct_raise": False,
         "allows_direct_user_exception_constructor_raise": False,
@@ -237,14 +236,15 @@ def run(state: Any) -> Any:
         "has_no_legacy_state": False,
         "has_no_call_exc_flag": False,
     }
-    state.call_expressions_source = _read_gate_source(
-        ROOT, "cyc/hir/semantic_analysis/call_destructor_statements.py"
+    state.call_expressions_source = read_gate_source(
+        COMPILER_GATE_ROOT,
+        "cyc/hir/semantic_analysis/call_destructor_statements.py",
     )
-    state.loops_source = (ROOT / "cyc/hir/semantic_analysis/loops.py").read_text(
-        encoding="utf-8"
-    )
+    state.loops_source = (
+        COMPILER_GATE_ROOT / "cyc/hir/semantic_analysis/loops.py"
+    ).read_text(encoding="utf-8")
     state.match_flow_source = (
-        ROOT / "cyc/hir/semantic_analysis/match_flow.py"
+        COMPILER_GATE_ROOT / "cyc/hir/semantic_analysis/match_flow.py"
     ).read_text(encoding="utf-8")
 
     def method_source(source: str, name: str) -> str:

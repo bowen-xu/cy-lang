@@ -1,6 +1,16 @@
 from __future__ import annotations
 
+import textwrap
+from pathlib import Path
 from typing import Any
+
+from tools.compiler_gate_probe_contract import (
+    COMPILER_GATE_ROOT,
+    compile_error_type,
+    compile_gate_file,
+    compiler_gate_probe_errors,
+)
+from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
 
 
 def run(state: Any) -> Any:
@@ -13,8 +23,10 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
-            str(state.raising_path), search_paths=[state.tmp, str(ROOT)], compiled={}
+        state.ir = compile_gate_file(
+            str(state.raising_path),
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
+            compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
         state.direct_raise_ir_checks["has_invoke_destructor"] = (
@@ -35,9 +47,9 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "direct raising destructor did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(f"unexpected raising destructor diagnostic: {exc}")
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected raising destructor exception: {type(exc).__name__}: {exc}"
         )
@@ -51,9 +63,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.direct_user_exception_raise_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -77,11 +89,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "direct user-exception raising destructor did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected direct user-exception raising destructor diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected direct user-exception raising destructor exception: {type(exc).__name__}: {exc}"
         )
@@ -93,9 +105,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.throwing_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -119,9 +131,9 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing destructor helper call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(f"unexpected throwing destructor helper diagnostic: {exc}")
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing destructor helper exception: {type(exc).__name__}: {exc}"
         )
@@ -135,9 +147,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.user_exception_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -161,11 +173,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing destructor helper user-exception constructor did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing destructor helper user-exception diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing destructor helper user-exception exception: {type(exc).__name__}: {exc}"
         )
@@ -179,9 +191,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.staticmethod_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -212,11 +224,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing destructor staticmethod call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing destructor staticmethod diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing destructor staticmethod exception: {type(exc).__name__}: {exc}"
         )
@@ -230,9 +242,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.nested_staticmethod_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -270,11 +282,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing nested destructor staticmethod call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing nested destructor staticmethod diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing nested destructor staticmethod exception: {type(exc).__name__}: {exc}"
         )

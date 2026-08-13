@@ -1,6 +1,23 @@
 from __future__ import annotations
 
+import textwrap
 from typing import Any
+
+from tools.compiler_gate_probe_contract import (
+    COMPILER_GATE_ROOT,
+    compile_error_type,
+    compile_gate_file,
+    compiler_gate_probe_errors,
+)
+from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
+from tools.compiler_gate_probe_contract import llvm_ir_has_call as _llvm_ir_has_call
+from tools.compiler_gate_probe_contract import llvm_ir_has_invoke as _llvm_ir_has_invoke
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_call_exc_flag as _llvm_ir_has_no_call_exc_flag,
+)
+from tools.compiler_gate_probe_contract import (
+    llvm_ir_has_no_legacy_state as _llvm_ir_has_no_legacy_state,
+)
 
 
 def run(state: Any) -> Any:
@@ -11,9 +28,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.local_constructor_field_method_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -42,11 +59,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing destructor local-constructor-field-method call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing destructor local-constructor-field-method diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing destructor local-constructor-field-method exception: {type(exc).__name__}: {exc}"
         )
@@ -60,9 +77,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.local_constructor_field_alias_method_call_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -91,11 +108,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "throwing destructor local-constructor-field-alias method call did not produce expected clean EH IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected throwing destructor local-constructor-field-alias diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected throwing destructor local-constructor-field-alias exception: {type(exc).__name__}: {exc}"
         )
@@ -109,9 +126,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.no_unwind_constructor_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
@@ -135,11 +152,11 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "static no-unwind constructor in destructor did not produce expected clean IR"
             )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.errors.append(
             f"unexpected static no-unwind destructor constructor diagnostic: {exc}"
         )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected static no-unwind destructor constructor exception: {type(exc).__name__}: {exc}"
         )
@@ -151,17 +168,19 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
-            str(state.self_alias_path), search_paths=[state.tmp, str(ROOT)], compiled={}
+        compile_gate_file(
+            str(state.self_alias_path),
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
+            compiled={},
         )
         state.errors.append("destructor self-alias method call unexpectedly compiled")
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_self_alias_exception_propagating_call"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
         if not state.checks["rejects_self_alias_exception_propagating_call"]:
             state.errors.append(f"unexpected destructor self-alias diagnostic: {exc}")
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor self-alias exception: {type(exc).__name__}: {exc}"
         )
@@ -175,15 +194,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.invalidated_self_ref_alias_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "destructor invalidated self-ref alias method call unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_control_flow_invalidated_self_ref_alias"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
@@ -191,7 +210,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected destructor invalidated-self-ref-alias diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor invalidated-self-ref-alias exception: {type(exc).__name__}: {exc}"
         )

@@ -311,6 +311,7 @@ IR backend provider 边界。
 | 2026-08-14 | CR-009 match-pattern 查询闭包 | 统一 CFG、binding、StopIteration 的模式绑定和 literal 表达式遍历 | 保留深度优先遍历顺序与嵌套 element/field 语义；结构测试禁止旧 capability 回流 | Ruff；BasedPyright 0/0；compileall；5 个精准/结构测试；完整 TypeFlow 2,148 passed / 383 subtests passed | `777eb684` |
 | 2026-08-14 | CR-009 lvalue 形状闭包 | 将 4 个左值语法/target 查询 helper 迁为纯分析模块，替换 29 个跨 owner 调用点 | 保留既有 target tuple 编码与恢复结果；不改类型、引用、placement 或 ownership 状态 | Ruff；BasedPyright 0/0；compileall；5 个精准/结构测试；完整 TypeFlow 2,148 passed / 383 subtests passed | `6868591e` |
 | 2026-08-14 | CR-009 TypeKey 结构闭包 | 将 4 个类型树递归 capability 迁为纯分析模块，consumer 显式传入 registry leaf predicate | 保留命名 type param、callable registry、invariant variance 和 storage sum 判定语义 | Ruff；BasedPyright 0/0；compileall；6 个精准/结构测试；完整 TypeFlow 2,148 passed / 383 subtests passed | `3afed828` |
+| 2026-08-14 | PRE-008 destructor gate 闭包 | 8 个 destructor workspace 改为显式依赖延迟 compiler/probe contract，删除 facade 对 compiler 入口和异常类型的动态注入；补齐 `compile_file()` cache/profiler 类型边界 | Cy 探针、允许/拒绝诊断和 zero-cost LLVM IR 断言不变；仅收窄预期基础设施失败，编程错误继续上浮 | 生产目标 Ruff；probe contract BasedPyright 0/0；compileall；2 个精准测试、8 个结构子测试 | 待提交 |
 
 ## 8. 例子程序规划与索引
 

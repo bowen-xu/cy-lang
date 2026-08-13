@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import os
 from contextlib import AbstractContextManager
-from typing import Protocol
+from typing import Protocol, cast
 
 from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.llvm_gen import LLVMCodeGen
@@ -46,17 +46,26 @@ class _CompilerProfiler(Protocol):
 
     def event(self, name: str, **meta: object) -> None: ...
 
+    def snapshot(
+        self,
+        name: str,
+        obj: object,
+        *,
+        kind: str,
+        meta: dict[str, object] | None = None,
+    ) -> None: ...
+
 
 def compile_file(
     filepath: str,
     *,
     search_paths: list[str] | None = None,
-    compiled: dict | None = None,
+    compiled: dict[str, object] | None = None,
     include_entry_declarations: bool = True,
     externalize_imported_dependencies: bool = False,
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
-    profiler=None,
+    profiler: _CompilerProfiler | None = None,
     ir_backend_provider: IRBackendProvider | None = None,
 ) -> str:
     """编译一个 Cy 源文件并返回 LLVM IR 文本。
@@ -109,7 +118,7 @@ def compile_file(
     with profiler.stage("compile.cache.lookup", cache_key=cache_key):
         if cache_key in compiled:
             profiler.event("compile.cache_hit", cache_key=cache_key)
-            return compiled[cache_key]
+            return cast(str, compiled[cache_key])
         profiler.event("compile.cache_miss", cache_key=cache_key)
 
     # 第三步：加载模块、解析 imports，

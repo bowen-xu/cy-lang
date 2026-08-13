@@ -1,6 +1,15 @@
 from __future__ import annotations
 
+import textwrap
 from typing import Any
+
+from tools.compiler_gate_probe_contract import (
+    COMPILER_GATE_ROOT,
+    compile_error_type,
+    compile_gate_file,
+    compiler_gate_probe_errors,
+)
+from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
 
 
 def run(state: Any) -> Any:
@@ -11,15 +20,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.cleanup_owning_nested_helper_field_alias_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "cleanup-owning nested-helper local-constructor field alias unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks[
             "rejects_cleanup_owning_nested_helper_local_constructor_field_alias"
         ] = "__del__ cannot call exception-propagating function" in str(exc)
@@ -29,7 +38,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected cleanup-owning nested-helper field-alias diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected cleanup-owning nested-helper field-alias exception: {type(exc).__name__}: {exc}"
         )
@@ -43,15 +52,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.cleanup_owning_constructor_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "cleanup-owning construction inside destructor unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_cleanup_owning_constructor"] = (
             "__del__ cannot construct cleanup-owning values" in str(exc)
         )
@@ -59,7 +68,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected cleanup-owning constructor diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected cleanup-owning constructor exception: {type(exc).__name__}: {exc}"
         )
@@ -71,9 +80,9 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
+        state.ir = compile_gate_file(
             str(state.active_unwind_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
@@ -107,7 +116,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "active-unwind destructor double-exception policy did not produce expected terminate-style cleanup IR"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected active-unwind destructor exception: {type(exc).__name__}: {exc}"
         )
@@ -119,8 +128,10 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.ir = state.compile_file(
-            str(state.clean_path), search_paths=[state.tmp, str(ROOT)], compiled={}
+        state.ir = compile_gate_file(
+            str(state.clean_path),
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
+            compiled={},
         )
         state.dtor_ir = _llvm_function_ir(state.ir, "Box____del__")
         state.clean_ir_checks["has_helper_call"] = (
@@ -139,7 +150,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 "clean destructor helper call did not produce expected clean IR"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected clean destructor exception: {type(exc).__name__}: {exc}"
         )

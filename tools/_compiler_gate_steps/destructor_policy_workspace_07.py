@@ -1,6 +1,14 @@
 from __future__ import annotations
 
+import textwrap
 from typing import Any
+
+from tools.compiler_gate_probe_contract import (
+    COMPILER_GATE_ROOT,
+    compile_error_type,
+    compile_gate_file,
+    compiler_gate_probe_errors,
+)
 
 
 def run(state: Any) -> Any:
@@ -11,15 +19,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.hidden_helper_boundary_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "destructor helper with hidden restricted boundary unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_hidden_helper_restricted_boundary"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
@@ -27,7 +35,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected destructor hidden-helper-boundary diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor hidden-helper-boundary exception: {type(exc).__name__}: {exc}"
         )
@@ -41,15 +49,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.hidden_try_finally_boundary_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "destructor helper with hidden try/finally boundary unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_hidden_try_finally_restricted_boundary"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
@@ -57,7 +65,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected destructor hidden-try-finally-boundary diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor hidden-try-finally-boundary exception: {type(exc).__name__}: {exc}"
         )
@@ -71,15 +79,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.hidden_manual_del_boundary_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "destructor helper with hidden manual del boundary unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_hidden_manual_del_restricted_boundary"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
@@ -87,7 +95,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected destructor hidden-manual-del-boundary diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor hidden-manual-del-boundary exception: {type(exc).__name__}: {exc}"
         )
@@ -101,15 +109,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.hidden_staticmethod_boundary_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "destructor staticmethod helper with hidden restricted boundary unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_hidden_staticmethod_restricted_boundary"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
@@ -117,7 +125,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected destructor hidden-staticmethod-boundary diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor hidden-staticmethod-boundary exception: {type(exc).__name__}: {exc}"
         )
@@ -131,15 +139,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.hidden_nested_staticmethod_boundary_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "destructor nested staticmethod helper with hidden restricted boundary unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_hidden_nested_staticmethod_restricted_boundary"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
@@ -147,7 +155,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected destructor hidden-nested-staticmethod-boundary diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor hidden-nested-staticmethod-boundary exception: {type(exc).__name__}: {exc}"
         )
@@ -161,15 +169,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.hidden_nested_self_method_boundary_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "destructor nested self-method with hidden restricted boundary unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_hidden_nested_self_method_restricted_boundary"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
@@ -177,7 +185,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected destructor hidden-nested-self-method-boundary diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor hidden-nested-self-method-boundary exception: {type(exc).__name__}: {exc}"
         )
@@ -191,15 +199,15 @@ def run(state: Any) -> Any:
         encoding="utf-8",
     )
     try:
-        state.compile_file(
+        compile_gate_file(
             str(state.hidden_self_field_method_boundary_path),
-            search_paths=[state.tmp, str(ROOT)],
+            search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
         state.errors.append(
             "destructor self-field method with hidden restricted boundary unexpectedly compiled"
         )
-    except state.CompileError as exc:
+    except compile_error_type() as exc:
         state.checks["rejects_hidden_self_field_method_restricted_boundary"] = (
             "__del__ cannot call exception-propagating function" in str(exc)
         )
@@ -207,7 +215,7 @@ def run(state: Any) -> Any:
             state.errors.append(
                 f"unexpected destructor hidden-self-field-method-boundary diagnostic: {exc}"
             )
-    except Exception as exc:
+    except compiler_gate_probe_errors() as exc:
         state.errors.append(
             f"unexpected destructor hidden-self-field-method-boundary exception: {type(exc).__name__}: {exc}"
         )
