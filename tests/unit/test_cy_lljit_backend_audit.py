@@ -15,25 +15,25 @@ from unittest.mock import patch
 
 from cyc.codegen.ir_backend_registry import PRODUCER_BACKEND_ENV
 from tools.audit_cy_lljit_backend import (
-    BackendMigrationHit,
     CURRENT_ALLOWED_HITS,
     CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_IMPORTS,
     CURRENT_ALLOWED_PRODUCER_CODEGEN_IR_SYMBOLS,
     CURRENT_ALLOWED_PRODUCER_IR_SYMBOLS,
-    format_producer_ir_migration_plan,
-    format_migration_summary,
+    BackendMigrationHit,
     current_allowed_inventory,
     cy_lljit_migration_status_dict,
     external_build_tool_hits,
     external_build_tool_summary_dict,
     external_build_tools_allowed,
-    main as audit_main,
+    format_migration_summary,
+    format_producer_ir_migration_plan,
     migration_summary_dict,
     producer_ir_factory_methods,
     producer_ir_factory_migration_groups,
     producer_ir_factory_migration_groups_allowed,
     producer_ir_factory_migration_targets,
     producer_ir_factory_migration_targets_allowed,
+    producer_ir_import_time_isolation_dict,
     producer_ir_migration_plan_dict,
     producer_ir_provider_contract_methods,
     producer_ir_provider_migration_groups,
@@ -45,25 +45,27 @@ from tools.audit_cy_lljit_backend import (
     producer_ir_shim_factory_surface_only,
     producer_ir_shim_import_boundary_allowed,
     producer_ir_shim_import_summary_dict,
-    producer_ir_import_time_isolation_dict,
     producer_ir_shim_migration_groups,
     producer_ir_shim_migration_groups_allowed,
     producer_ir_shim_migration_targets,
     producer_ir_shim_migration_targets_allowed,
     producer_ir_surface_allowed,
     producer_ir_surface_summary_dict,
+    scan_cy_lljit_backend_migration,
     scan_producer_ir_shim_imports,
     scan_producer_ir_surface,
-    scan_cy_lljit_backend_migration,
     scan_support_ir_cache_api_definitions,
-    scan_support_ir_hot_path,
     scan_support_ir_file_references,
+    scan_support_ir_hot_path,
     support_ir_cache_api_definitions_allowed,
     support_ir_cache_api_summary_dict,
-    support_ir_hot_path_allowed,
-    support_ir_file_references_allowed,
     support_ir_file_reference_summary_dict,
+    support_ir_file_references_allowed,
+    support_ir_hot_path_allowed,
     support_ir_hot_path_summary_dict,
+)
+from tools.audit_cy_lljit_backend import (
+    main as audit_main,
 )
 
 
@@ -186,6 +188,41 @@ def _patched_capability_reports(*, runtime_available: bool, linker_available: bo
 
 
 class CyLLJITBackendAuditTests(unittest.TestCase):
+    def test_audit_family_uses_explicit_module_dependencies(self):
+        root = Path(__file__).resolve().parents[2]
+        facade_tree = ast.parse(
+            (root / "tools/audit_cy_lljit_backend.py").read_text(encoding="utf-8")
+        )
+        self.assertFalse(
+            any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "setattr"
+                for node in ast.walk(facade_tree)
+            )
+        )
+        for relative_path in (
+            "tools/_cy_lljit_status.py",
+            "tools/_cy_lljit_audit_cli.py",
+        ):
+            with self.subTest(module=relative_path):
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "ruff",
+                        "check",
+                        relative_path,
+                        "--select",
+                        "F821",
+                    ],
+                    cwd=root,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_production_codegen_does_not_use_llvmlite_function_attribute_proxy(self):
         root = Path(__file__).resolve().parents[2]
         violations = []

@@ -3,9 +3,33 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools._cy_lljit_audit_scanning import scan_cy_lljit_backend_migration
+from tools._cy_lljit_migration_inventory import (
+    current_allowed_inventory,
+    external_build_tool_summary_dict,
+    external_build_tools_allowed,
+    migration_summary_dict,
+    producer_ir_import_time_isolation_dict,
+)
+from tools._cy_lljit_producer_plan import (
+    producer_ir_migration_plan_dict,
+    producer_ir_shim_import_summary_dict,
+    producer_ir_surface_summary_dict,
+)
+from tools._cy_lljit_producer_scanning import (
+    scan_producer_ir_shim_imports,
+    scan_producer_ir_surface,
+    scan_support_ir_cache_api_definitions,
+    scan_support_ir_file_references,
+    scan_support_ir_hot_path,
+    support_ir_cache_api_definitions_allowed,
+    support_ir_file_references_allowed,
+    support_ir_hot_path_allowed,
+)
 from tools._cy_lljit_status_blockers import (
     _capability_missing_lld,
     _migration_blocker_details,
@@ -13,9 +37,30 @@ from tools._cy_lljit_status_blockers import (
     _producer_ir_surface_current_or_complete,
     _selected_attrs_dict,
 )
+from tools._cy_lljit_surface_contract import (
+    producer_ir_factory_methods,
+    producer_ir_factory_migration_groups,
+    producer_ir_factory_migration_targets,
+    producer_ir_provider_contract_methods,
+    producer_ir_provider_migration_groups,
+    producer_ir_provider_migration_targets,
+    producer_ir_shim_exports,
+    producer_ir_shim_factory_surface_only,
+    producer_ir_shim_migration_groups,
+    producer_ir_shim_migration_targets,
+    support_ir_cache_api_summary_dict,
+    support_ir_file_reference_summary_dict,
+    support_ir_hot_path_summary_dict,
+)
 
 
-def cy_lljit_migration_status_dict(root: Path) -> dict[str, Any]:
+def cy_lljit_migration_status_dict(
+    root: Path,
+    *,
+    import_time_isolation: Callable[[Path], dict[str, Any]] = (
+        producer_ir_import_time_isolation_dict
+    ),
+) -> dict[str, Any]:
     """Return a machine-readable completion status for the Cy LLJIT migration.
 
     The source audit answers "what legacy surface is still present"; the
@@ -42,7 +87,7 @@ def cy_lljit_migration_status_dict(root: Path) -> dict[str, Any]:
     provider_targets = producer_ir_provider_migration_targets(root)
     provider_groups = producer_ir_provider_migration_groups(root)
     producer_ir_plan = producer_ir_migration_plan_dict(producer_ir_uses, root=root)
-    producer_ir_import_time_isolation = producer_ir_import_time_isolation_dict(root)
+    producer_ir_import_time_isolation = import_time_isolation(root)
     support_ir_hot_path_hits = scan_support_ir_hot_path(root)
     support_ir_file_reference_hits = scan_support_ir_file_references(root)
     support_ir_cache_api_hits = scan_support_ir_cache_api_definitions(root)

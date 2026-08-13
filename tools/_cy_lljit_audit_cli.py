@@ -4,11 +4,67 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from tools._cy_lljit_audit_scanning import scan_cy_lljit_backend_migration
+from tools._cy_lljit_migration_inventory import (
+    current_allowed_inventory,
+    external_build_tool_summary_dict,
+    external_build_tools_allowed,
+    format_migration_summary,
+    migration_summary_dict,
+)
+from tools._cy_lljit_producer_plan import (
+    format_producer_ir_migration_plan,
+    producer_ir_migration_plan_dict,
+    producer_ir_shim_import_summary_dict,
+    producer_ir_surface_summary_dict,
+)
+from tools._cy_lljit_producer_scanning import (
+    scan_producer_ir_shim_imports,
+    scan_producer_ir_surface,
+    scan_support_ir_cache_api_definitions,
+    scan_support_ir_file_references,
+    scan_support_ir_hot_path,
+    support_ir_cache_api_definitions_allowed,
+    support_ir_file_references_allowed,
+    support_ir_hot_path_allowed,
+)
+from tools._cy_lljit_status import cy_lljit_migration_status_dict
+from tools._cy_lljit_surface_contract import (
+    producer_ir_factory_methods,
+    producer_ir_factory_migration_groups,
+    producer_ir_factory_migration_groups_allowed,
+    producer_ir_factory_migration_targets,
+    producer_ir_factory_migration_targets_allowed,
+    producer_ir_provider_contract_methods,
+    producer_ir_provider_migration_groups,
+    producer_ir_provider_migration_groups_allowed,
+    producer_ir_provider_migration_targets,
+    producer_ir_provider_migration_targets_allowed,
+    producer_ir_shim_exports,
+    producer_ir_shim_exports_allowed,
+    producer_ir_shim_import_boundary_allowed,
+    producer_ir_shim_migration_groups,
+    producer_ir_shim_migration_groups_allowed,
+    producer_ir_shim_migration_targets,
+    producer_ir_shim_migration_targets_allowed,
+    producer_ir_surface_allowed,
+    support_ir_cache_api_summary_dict,
+    support_ir_file_reference_summary_dict,
+    support_ir_hot_path_summary_dict,
+)
 
-def main(argv: list[str] | None = None) -> int:
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    migration_status_builder: Callable[[Path], dict[str, Any]] = (
+        cy_lljit_migration_status_dict
+    ),
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--summary-json", type=Path)
@@ -219,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Support IR file-reference check failed: non-test code directly references support/support.ll.")
             return 1
     if args.print_migration_status or args.migration_status_json is not None or args.enforce_complete:
-        migration_status = cy_lljit_migration_status_dict(args.root)
+        migration_status = migration_status_builder(args.root)
         if args.print_migration_status:
             print(json.dumps(migration_status, indent=2, sort_keys=True))
         if args.migration_status_json is not None:

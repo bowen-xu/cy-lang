@@ -316,6 +316,7 @@ IR backend provider 边界。
 | 2026-08-14 | PRE-008 gate facade 收口 | external lifecycle prepare 显式导入 source/compiler/provider/LLVM contract；step loader 改为普通 import，删除向每个 step 复制 facade globals 的服务定位器行为 | 保留测试专用 typed-pointer backend、公开 facade 转口和三个 guard 的编译/执行语义 | gate family Ruff；probe contract BasedPyright 0/0；compileall；callable/destructor/external 三个完整 guard；3 个结构测试、54 个子测试 | 待提交 |
 | 2026-08-14 | PRE-011 primitive gate 异常边界 | primitive support 聚合与 operator/conversion 探针统一依赖 `compiler_gate_probe_errors()`，不再把编程错误转换为 fail-closed 结果 | 保留 CompileError、I/O、运行时、值错误和子进程失败的既有摘要结构；`TypeError`、`AttributeError`、`KeyError` 继续上浮 | 生产目标 Ruff；compileall；3 个精准测试、2 个结构子测试；模块既有 BasedPyright 基线为 8 errors / 58 warnings，留待 PRE-002 职责建模 | 待提交 |
 | 2026-08-14 | PRE-011 特殊异常边界 | LLJIT 状态探针只转换导入、I/O、运行时和参数值失败；highlight CLI、exception 批量审计和 TypeFlow worker 对必须保持可解析输出的宽边界增加最小行级说明 | capability 不可用仍生成原有 machine-readable 状态；任意单文件/子进程失败仍进入摘要而不中断批处理 | 全仓手写 `BLE001=0`；compileall；highlight/LLJIT 60 passed；exception CLI 2 passed | 待提交 |
+| 2026-08-14 | PRE-008 LLJIT audit/status 闭包 | audit facade 不再向 scanner/status/CLI 动态复制 globals；status 与 CLI 显式导入 scanner、inventory、producer plan/scanning、surface contract，并以 callable 参数保留唯一测试 patch seam | 保留历史公开转口、migration JSON/CLI 输出和 capability blocker 语义；不改变 native IR/LLJIT 边界 | family Ruff F821/F401/I001；BasedPyright 0 errors / 157 warnings（argparse/既有类型债务留 PRE-002）；compileall；60 passed、2 结构子测试 | 待提交 |
 
 ## 8. 例子程序规划与索引
 
