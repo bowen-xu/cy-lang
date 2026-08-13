@@ -186,6 +186,9 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 - [x] 已统一 match-pattern 结构查询：CFG、binding 与 StopIteration 共同依赖无状态模式分析入口，
   删除两个重复递归 mixin capability。累计 inventory 降至 1,358 个方法、4,459 条边和 34 个
   递归 SCC；跨职责边仍为 2,187。
+- [x] 已迁出 lvalue 形状分析闭包：root-name、潜在左值判断及 target-to-expression 恢复改为
+  纯函数，29 个 binding/expression/types/values/summaries consumer 不再通过 Engine `self` 获取查询。
+  累计 inventory 降至 1,354 个方法、4,432 条边、2,169 条跨职责边和 31 个递归 SCC。
 - [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
 - [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。
