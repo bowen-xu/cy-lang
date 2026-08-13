@@ -177,6 +177,12 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 
 - [x] 已对 TypeFlow engine 建立 AST 方法调用图和 Tarjan 分析：当前为 1,373 个方法、4,495 条
   `self` 调用边、2,187 条跨职责边和 39 个非平凡递归 SCC；最大 SCC 含 744 个方法。
+- [x] 已迁出首个真实递归闭包：free-name 7 方法 SCC 改为独立纯分析模块，Engine 方法/边/SCC 分别
+  降至 1,365 / 4,474 / 38；旧 capability 由结构测试禁止回流。
+- [x] 已迁出相邻 capture-ref 分析闭包：3 个递归方法及表达式/模式遍历 helper 改为只依赖
+  `lookup_binding` 的纯分析模块，删除空出的 `_engine_bindings_part_10.py`。累计 inventory 降至
+  1,360 个方法、4,465 条边和 36 个递归 SCC；跨职责边保持 2,187，完整 TypeFlow 回归仍为
+  2,148 passed / 383 subtests passed。
 - [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
 - [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。

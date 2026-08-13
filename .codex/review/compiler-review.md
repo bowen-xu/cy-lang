@@ -118,6 +118,16 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 递归 SCC。另有 3 个同名 capability 无法唯一解析，分别位于 builtin sequence、summary binding effect
 和 external summary 边界；迁移这些闭包前必须先建立显式 contract，不能按名字任取一个实现。
 
+首个闭包迁移：7 个自由名称递归方法已从 bindings mixin 提取到 `typeflow.free_name_analysis`，递归只在
+纯分析模块内部；Engine 仅通过 `free_names_in_statements()` 与 `bound_names_after_statement()` 的窄入口
+消费结果。Engine inventory 降为 1,365 个方法、4,474 条边和 38 个递归 SCC；完整 TypeFlow 单元与 gate
+回归为 2,148 passed / 383 subtests passed。
+
+相邻 capture-ref 闭包迁移：3 个捕获引用递归方法及表达式/模式子节点遍历已提取到
+`typeflow.capture_ref_analysis`。新模块只接收显式语句、捕获集、作用域集合和只读 `lookup_binding`
+能力，不依赖 Engine facade 或完整 `TypeEnv`；空出的 `_engine_bindings_part_10.py` 已从 composition root
+删除。累计 inventory 降为 1,360 个方法、4,465 条边和 36 个递归 SCC，跨职责边仍为 2,187。
+
 ## 5. Review 笔记
 
 ### 2026-07-28：全项目阅读基线
@@ -281,6 +291,8 @@ IR backend provider 边界。
 | 2026-07-30 | CR-001 | `cyc/compiler.py` 主线/helper 与 `load_semantic_hir()` 的中文阅读注释 | 仅修改 docstring 和注释，不改变语句、调用顺序或数据流 | `compileall`；`git diff --check`；`unittest` 6 项通过（环境未安装 `pytest`） | 未提交 |
 | 2026-07-30 | CR-006 | 复核重复常量求值并修正单态化阶段注释 | 只修改注释、docstring 和 review 记录；重复调用仍保留 | 常量求值与单态化 `unittest` 8 项通过；5 个探针跳过第二次求值后 LLVM IR 逐字相同；`compileall` 与 `git diff --check` 通过 | 未提交 |
 | 2026-07-30 | CR-008 | 修正 `_tag_module_origin()` 的中文注释 | 仅修改注释与 review 记录 | `git diff --check` | 未提交 |
+| 2026-08-14 | CR-009 free-name 闭包 | 将 7 个递归自由名称方法迁为独立纯分析模块，Engine 只消费窄函数入口 | 输出集合、顺序绑定、global/nonlocal 与嵌套闭包遮蔽均由精准测试固定 | Ruff；BasedPyright 0/0；compileall；完整 TypeFlow 2,148 passed / 383 subtests passed | `6034b9e7` |
+| 2026-08-14 | CR-009 capture-ref 闭包 | 将 3 个捕获引用递归方法及遍历 helper 迁为独立纯分析模块，删除一个编号 mixin | 保留 ref 目标、local/global、嵌套参数遮蔽语义；Engine 调用仍使用同一 `TypeEnv.lookup` | Ruff；BasedPyright 0/0；compileall；8 个精准/结构测试；完整 TypeFlow 2,148 passed / 383 subtests passed | `02481520` |
 
 ## 8. 例子程序规划与索引
 
