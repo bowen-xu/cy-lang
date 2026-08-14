@@ -4,6 +4,23 @@ from pathlib import Path
 from antlr4 import Lexer, Token
 from antlr4.Token import CommonToken
 
+__all__: list[str] = [
+    "DEDENT",
+    "INDENT",
+    "NEW_LINE_PATTERN",
+    "SPACES_PATTERN",
+    "atStartOfInput",
+    "closeBrace",
+    "commonToken",
+    "createDedent",
+    "emitToken",
+    "getIndentationCount",
+    "nextToken",
+    "onNewLine",
+    "openBrace",
+    "reset",
+]
+
 
 def _generated_token(name: str, fallback: int) -> int:
     tokens_path = Path(__file__).resolve().parents[1] / "antlr" / "Cy.tokens"

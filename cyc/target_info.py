@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from cyc.lljit_loader import load_lljit
 
+__all__: list[str] = ["default_triple"]
+
 
 def default_triple() -> str:
     """Return the host default LLVM target triple.

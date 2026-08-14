@@ -2,6 +2,20 @@
 
 from __future__ import annotations
 
+__all__: list[str] = [
+    "EH_BEGIN_CATCH_SYMBOL",
+    "EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL",
+    "EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL",
+    "EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL",
+    "EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL",
+    "EH_END_CATCH_SYMBOL",
+    "EH_PERSONALITY_SYMBOL",
+    "EH_RETHROW_SYMBOL",
+    "EH_THROW_SYMBOL",
+    "EH_TYPEINFO_PREFIX",
+    "eh_typeinfo_symbol",
+]
+
 EH_PERSONALITY_SYMBOL = "__cy_personality_v0"
 EH_THROW_SYMBOL = "cy_throw"
 EH_RETHROW_SYMBOL = "cy_rethrow"

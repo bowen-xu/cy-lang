@@ -8,6 +8,15 @@ from typing import Literal
 from cyc.lljit_loader import load_lljit
 from cyc.support_runtime_policy import inline_primitive_symbols
 
+__all__: list[str] = [
+    "OptimizationLevel",
+    "assert_no_inline_primitive_calls",
+    "llvm_global_name_reference_pattern",
+    "matched_llvm_global_name",
+    "optimize_ir",
+    "parse_optimization_level",
+]
+
 OptimizationLevel = Literal[0, 1, 2, 3]
 
 _LLVM_GLOBAL_NAME = r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))'

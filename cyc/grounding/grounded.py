@@ -5,6 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+__all__: list[str] = [
+    "INLINE_PRIMITIVE_BINARY_METHODS",
+    "INLINE_PRIMITIVE_UNARY_METHODS",
+    "GroundedFunction",
+    "GroundedFunctionKind",
+    "GroundedPrimitiveType",
+    "InlinePolicy",
+    "Purity",
+    "inline_primitive_opcode",
+    "is_supported_inline_primitive",
+]
+
 
 class GroundedFunctionKind(str, Enum):
     RUNTIME = "runtime"

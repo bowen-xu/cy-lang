@@ -34,6 +34,8 @@ from cyc.optimization import (
 )
 from cyc.profiler import NULL_COMPILER_PROFILER
 
+__all__: list[str] = ["CompileError", "compile_file"]
+
 
 class CompileError(Exception):
     pass

@@ -17,6 +17,17 @@ from cyc.lljit_loader import load_lljit
 from cyc.optimization import parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
 
+__all__: list[str] = [
+    "CyJITCapabilityReport",
+    "CyJITEHReport",
+    "CyJITOptions",
+    "CyJITResult",
+    "check_lljit_backend_capabilities",
+    "execute_linked_ir_with_lljit",
+    "lljit_available",
+    "probe_cy_eh_support",
+]
+
 _REQUIRED_LLJIT_ATTRIBUTES = (
     "run_ir",
     "link_ir_modules",

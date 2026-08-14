@@ -23,6 +23,38 @@ from pathlib import PurePosixPath
 from cyc.grounding.grounded import GroundedFunction, is_supported_inline_primitive
 from cyc.grounding.grounding_space import all_grounded_functions
 
+__all__: list[str] = [
+    "BITCODE_FRAGMENT_ALLOWED_SUFFIXES",
+    "BITCODE_FRAGMENT_FORBIDDEN_SOURCE_SUFFIXES",
+    "BITCODE_FRAGMENT_REGISTRY",
+    "LLVM_EXTERNAL_GLOBAL_RE",
+    "LLVM_FUNCTION_DECLARE_RE",
+    "LLVM_SYMBOL_RE",
+    "NATIVE_RUNTIME_EXACT_SYMBOLS",
+    "ZERO_COST_EH_PERSONALITY_SYMBOL",
+    "BitcodeFragmentSpec",
+    "NativeRuntimeSymbolCheck",
+    "NativeRuntimeSymbolTableCheck",
+    "SupportRuntimePolicyReport",
+    "SupportSymbolTier",
+    "bitcode_fragment_specs",
+    "bitcode_fragment_specs_by_symbol",
+    "bitcode_fragment_symbols",
+    "check_native_runtime_symbol_table",
+    "check_native_runtime_symbols",
+    "classify_symbol",
+    "declared_bitcode_fragment_specs",
+    "declared_bitcode_fragment_symbols",
+    "declared_native_runtime_symbols",
+    "declared_symbols",
+    "inline_primitive_functions",
+    "inline_primitive_symbols",
+    "support_runtime_policy_report",
+    "support_runtime_policy_report_dict",
+    "validate_native_runtime_symbol_table",
+    "validate_native_runtime_symbols",
+]
+
 ZERO_COST_EH_PERSONALITY_SYMBOL = "__cy_personality_v0"
 LLVM_SYMBOL_RE = r'(?:"([^"]+)"|([A-Za-z_$._][A-Za-z0-9_$.-]*))'
 LLVM_FUNCTION_DECLARE_RE = re.compile(rf"^\s*declare\b[^\n@]*@{LLVM_SYMBOL_RE}\s*\(", re.MULTILINE)

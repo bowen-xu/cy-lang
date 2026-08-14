@@ -15,6 +15,18 @@ from types import MappingProxyType
 from .grounded import GroundedFunction, GroundedFunctionKind, InlinePolicy
 from .primitive_types import PRIMITIVE_TYPES
 
+__all__: list[str] = [
+    "GLOBAL_FUNCTIONS",
+    "MODULE_FUNCTIONS",
+    "GroundingSpace",
+    "all_grounded_functions",
+    "all_primitive_functions",
+    "grounding_for_module",
+    "primitive_methods",
+    "requires_runtime_support_source",
+    "support_sources",
+]
+
 GLOBAL_FUNCTIONS: dict[str, GroundedFunction] = {
     "_int8_to_str": GroundedFunction(
         "_int8_to_str", ("int8",), "str", support_source="support/basic_types.cpp"

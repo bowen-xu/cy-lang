@@ -21,6 +21,14 @@ from antlr4 import CommonTokenStream, InputStream
 from .antlr.CyLexer import CyLexer as AntlrCyLexer
 from .antlr.CyParser import CyParser as AntlrCyParser
 
+__all__: list[str] = [
+    "ErrorListener",
+    "LexerError",
+    "ParseError",
+    "lex",
+    "parse",
+]
+
 
 class LexerError(Exception):
     def __init__(self, msg: str, line: int, col: int):
