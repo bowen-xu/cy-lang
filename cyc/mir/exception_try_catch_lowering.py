@@ -263,7 +263,7 @@ class ExceptionTryCatchLoweringMixin:
 
         self._var_map[as_name] = alloc
         if except_decl is not None:
-            except_decl.resolved_type = record_type
+            self._except_binding_resolved_types[id(except_decl)] = record_type
             state_object = MirVar(
                 name=f"%{as_name}_exc_obj", type=exception_object_value_type()
             )
@@ -308,7 +308,7 @@ class ExceptionTryCatchLoweringMixin:
         self._store_var(alloc, payload)
         self._var_map[as_name] = alloc
         if except_decl is not None:
-            except_decl.resolved_type = ref_type
+            self._except_binding_resolved_types[id(except_decl)] = ref_type
             state_object = MirVar(
                 name=f"%{as_name}_exc_obj", type=exception_object_value_type()
             )

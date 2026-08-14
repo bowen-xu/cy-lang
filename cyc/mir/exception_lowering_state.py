@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirVarDecl
+from cyc.hir.nodes import HirType, HirVarDecl
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
     MirCatchCleanupLayout,
@@ -69,6 +69,7 @@ class ExceptionLoweringStateMixin:
         self._except_exception_type_stack: list[MirCatchLandingSequence] = []
         self._except_exception_payload_class_stack: list[str | None] = []
         self._except_exception_decl_stack: list[HirVarDecl | None] = []
+        self._except_binding_resolved_types: dict[int, HirType] = {}
         self._except_record_view_alias_stack: list[set[str]] = []
         self._finally_pending_exception_stack: list[
             ExceptionLoweringStateSlots | None
@@ -85,3 +86,11 @@ class ExceptionLoweringStateMixin:
             tuple[str, tuple[str, str | None]],
             str,
         ] = {}
+
+    def _active_except_binding_resolved_type(
+        self,
+        declaration: HirVarDecl,
+    ) -> HirType | None:
+        """返回 catch 绑定的 MIR-owned 类型事实，不写回 HIR。"""
+
+        return self._except_binding_resolved_types.get(id(declaration), declaration.resolved_type)

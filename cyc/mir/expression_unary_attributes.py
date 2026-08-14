@@ -217,7 +217,9 @@ class ExpressionUnaryAndAttributeLoweringMixin(ExpressionLoweringContext):
         except_decl: HirVarDecl,
         field_name: str,
     ) -> bool:
-        typ = self._canonical_type(except_decl.resolved_type)
+        typ = self._canonical_type(
+            self._active_except_binding_resolved_type(except_decl)
+        )
         if isinstance(typ, (HirRefType, HirCrefType)):
             typ = self._canonical_type(typ.inner)
         if isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields:

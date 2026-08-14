@@ -37,12 +37,10 @@ class ExpressionSignatureMetadataMixin(ExpressionHelperHost):
             elif isinstance(resolved, (HirVarDecl, HirParam)):
                 typ = resolved.type_annotation
             if typ is not None:
-                expr.resolved_type = typ
                 return typ
         if isinstance(expr, HirSubscript):
             obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
             if isinstance(obj_type, HirRefType):
-                expr.resolved_type = obj_type.inner
                 return obj_type.inner
         return None
 

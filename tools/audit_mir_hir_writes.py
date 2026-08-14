@@ -1,0 +1,75 @@
+"""审计 MIR 对 HIR 语义字段的写入边界。"""
+
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass
+from pathlib import Path
+
+__all__: list[str] = ["HIR_SEMANTIC_FIELDS", "HIRWriteFinding", "audit_mir_hir_writes"]
+
+HIR_SEMANTIC_FIELDS = frozenset({"resolved_type", "resolved_def"})
+_ALLOWED_SYNTHETIC_WRITES: dict[tuple[str, str], frozenset[str]] = {
+    ("cyc/mir/match_control_flow.py", "_lower_match_case_condition"): frozenset(
+        {"resolved_type", "resolved_def"}
+    ),
+    (
+        "cyc/mir/match_pattern_literal_and_tuple_conditions.py",
+        "_lower_literal_pattern_condition",
+    ): frozenset({"resolved_type"}),
+    ("cyc/mir/lvalues.py", "_lower_slice_field"): frozenset({"resolved_type"}),
+    ("cyc/mir/lvalues.py", "_lower_slice_bool_field"): frozenset({"resolved_type"}),
+    (
+        "cyc/mir/exception_raise_object_construction.py",
+        "_zero_cost_builtin_throw_helper_message",
+    ): frozenset({"resolved_type"}),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class HIRWriteFinding:
+    """描述一处未经登记的 HIR 语义字段写入。"""
+
+    path: str
+    line: int
+    function: str
+    field: str
+
+
+def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
+    """扫描 MIR/codegen 并只放行登记过的合成节点初始化。"""
+
+    findings: list[HIRWriteFinding] = []
+    for stage in (root / "cyc/mir", root / "cyc/codegen"):
+        for path in sorted(stage.rglob("*.py")):
+            relative = path.relative_to(root).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            function_stack: list[str] = []
+
+            class Visitor(ast.NodeVisitor):
+                def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+                    function_stack.append(node.name)
+                    self.generic_visit(node)
+                    function_stack.pop()
+
+                visit_AsyncFunctionDef = visit_FunctionDef
+
+                def visit_Assign(self, node: ast.Assign) -> None:
+                    self._record_targets(node.targets, node.lineno)
+                    self.generic_visit(node)
+
+                def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+                    self._record_targets([node.target], node.lineno)
+                    self.generic_visit(node)
+
+                def _record_targets(self, targets: list[ast.expr], line: int) -> None:
+                    function = function_stack[-1] if function_stack else "<module>"
+                    allowed = _ALLOWED_SYNTHETIC_WRITES.get((relative, function), frozenset())
+                    for target in targets:
+                        if not isinstance(target, ast.Attribute) or target.attr not in HIR_SEMANTIC_FIELDS:
+                            continue
+                        if target.attr not in allowed:
+                            findings.append(HIRWriteFinding(relative, line, function, target.attr))
+
+            Visitor().visit(tree)
+    return tuple(sorted(findings, key=lambda item: (item.path, item.line, item.field)))

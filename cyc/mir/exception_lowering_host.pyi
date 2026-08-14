@@ -58,6 +58,7 @@ class ExceptionLoweringHost(Protocol):
     _exception_binding_slots: ExceptionBindingSlotsRegistry
     _exc_state: ExceptionLoweringStateSlots | None
     _except_exception_decl_stack: list[HirVarDecl | None]
+    _except_binding_resolved_types: dict[int, HirType]
     _except_exception_payload_class_stack: list[str | None]
     _except_exception_type_stack: list[MirCatchLandingSequence]
     _except_record_view_alias_stack: list[set[str]]
@@ -415,6 +416,9 @@ class ExceptionLoweringHost(Protocol):
     def _exception_slots_for_binding(
         self, declaration: HirVarDecl | None
     ) -> ExceptionObjectSlots | None: ...
+    def _active_except_binding_resolved_type(
+        self, declaration: HirVarDecl
+    ) -> HirType | None: ...
     def _exception_state_object_slots(
         self,
         source: ExceptionLoweringStateSlots | MirCatchLandingSequence,

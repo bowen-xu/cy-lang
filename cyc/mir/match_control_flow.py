@@ -181,12 +181,7 @@ class MatchLoweringMixin(MatchPatternLoweringMixin, MatchControlFlowHost):
         if subject_type is None:
             raise TypeError("match subject requires a resolved type")
         if self._is_lowerable_lvalue_expr(stmt.subject):
-            old_resolved_type = stmt.subject.resolved_type
-            stmt.subject.resolved_type = subject_type
-            try:
-                subject_slot = self._lower_lvalue_addr(stmt.subject)
-            finally:
-                stmt.subject.resolved_type = old_resolved_type
+            subject_slot = self._lower_lvalue_addr(stmt.subject)
             subject_slot.type = subject_type
             return subject_slot, subject_type
 
