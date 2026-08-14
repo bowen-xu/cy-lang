@@ -9,21 +9,20 @@ __all__: list[str] = []
 from typeflow._engine_model import (
     _DICT_DYNAMIC_KEY_MARKER,
     _DICT_DYNAMIC_REMOVE_KEY_MARKER,
-    UNKNOWN_CONST,
-    AbstractValue,
+)
+from typeflow.domain import UNKNOWN_CONST, AbstractValue, TypeSet
+from typeflow.functions import FunctionKey
+from typeflow.model import (
     AssignmentTarget,
     Escape,
     Expr,
-    FunctionKey,
     KwStarArg,
     ListLiteral,
     Literal,
     Name,
     TupleLiteral,
-    TypeEnv,
-    TypeKey,
-    TypeSet,
 )
+from typeflow.types import TypeKey
 
 
 def _is_variant_candidate(value: AbstractValue) -> bool:
