@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 __all__: list[str] = []
 
+from typeflow.adapters import CyHIRAdapter
 from typeflow.cy_bridge import (
-    CyHIRAdapter,
     CyTypeFlowBridgeError,
     CyTypeFlowReturnBootstrapDecision,
     CyTypeFlowReturnBootstrapResult,
-    Iterable,
-    TypeKey,
-    TypeKind,
-    analyze_semantic_hir_function_with_typeflow,
-    parse_type,
 )
+from typeflow.reporting import analyze_semantic_hir_function_with_typeflow
+from typeflow.types import TypeKey, TypeKind, parse_type
 
 from ._cy_bridge_part_01 import (
     _cy_typeflow_bootstrap_functions,

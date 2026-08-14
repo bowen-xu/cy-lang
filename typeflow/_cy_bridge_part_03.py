@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 __all__: list[str] = []
 
 from typeflow.cy_bridge import (
     CY_TYPEFLOW_RETURN_GATE_APPLY_MAX_ITERATIONS,
     CyTypeFlowEnforcementError,
     CyTypeFlowReturnGateResult,
-    Iterable,
     SemanticHIRBatchFailure,
     SemanticHIREnforcementPlan,
 )
