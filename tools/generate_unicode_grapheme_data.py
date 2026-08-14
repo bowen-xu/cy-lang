@@ -11,6 +11,34 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+__all__: list[str] = [
+    "CONTROL_GCB_PROPERTIES",
+    "CR_GCB_PROPERTIES",
+    "EMOJI_EXTEND_PROPERTIES",
+    "EXTENDED_PICTOGRAPHIC_PROPERTIES",
+    "EXTEND_GCB_PROPERTIES",
+    "HANGUL_L_GCB_PROPERTIES",
+    "HANGUL_T_GCB_PROPERTIES",
+    "HANGUL_V_GCB_PROPERTIES",
+    "INCB_PROPERTIES",
+    "LF_GCB_PROPERTIES",
+    "PREPEND_GCB_PROPERTIES",
+    "REGIONAL_INDICATOR_GCB_PROPERTIES",
+    "ZWJ_GCB_PROPERTIES",
+    "GraphemeBreakTestCase",
+    "NamedRange",
+    "Range",
+    "collect_grapheme_tables",
+    "format_python_module",
+    "grapheme_cluster_count",
+    "main",
+    "merge_ranges",
+    "named_ranges",
+    "parse_grapheme_break_tests",
+    "parse_property_ranges",
+    "validate_grapheme_break_tests",
+]
+
 Range = tuple[int, int]
 NamedRange = tuple[int, int, str]
 

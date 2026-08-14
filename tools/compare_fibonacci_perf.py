@@ -24,6 +24,41 @@ from cyc.optimization import (
     matched_llvm_global_name,
 )
 
+__all__: list[str] = [
+    "DIRECT_FIBONACCI_CALL_RE",
+    "FIBONACCI_SIGNED_LOOP_BASE_CASE_RE",
+    "FIBONACCI_UNSIGNED_BASE_CASE_RE",
+    "FUNCTION_HEADER_RE",
+    "INDIRECT_CALL_RE",
+    "LLVM_CALL_REF_RE",
+    "LLVM_DECLARE_REF_RE",
+    "LLVM_DEFINE_REF_RE",
+    "ROOT",
+    "TIME_RE",
+    "assert_clean_fibonacci_hot_path",
+    "assert_clean_fibonacci_ir_module",
+    "assert_direct_native_fibonacci_assembly",
+    "assert_direct_native_fibonacci_call",
+    "assert_no_inline_primitive_calls",
+    "build_performance_summary",
+    "extract_assembly_function",
+    "extract_ir_function",
+    "fibonacci_base_case_shape_violations",
+    "fibonacci_hot_path_check_summary",
+    "fibonacci_hot_path_violations",
+    "fibonacci_ir_guard_summary",
+    "inline_primitive_o0_body_summary",
+    "inline_primitive_reference_pattern",
+    "inline_primitive_residual_symbols",
+    "inline_primitive_symbols",
+    "llvm_global_name_reference_pattern",
+    "main",
+    "matched_llvm_global_name",
+    "ratio_limit_violation",
+    "resolve_cpp_baseline_exe",
+    "run_fibonacci_guards",
+]
+
 TIME_RE = re.compile(r"执行时间\s+([0-9.]+)\s*秒")
 FUNCTION_HEADER_RE = re.compile(r"^define\b.*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?\(", re.MULTILINE)
 DIRECT_FIBONACCI_CALL_RE = re.compile(r"\b(?:bl|callq?|jmpq?)\s+_?fibonacci\b")
