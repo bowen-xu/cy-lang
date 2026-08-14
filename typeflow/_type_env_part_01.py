@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import typeflow.domain as _domain
@@ -14,9 +16,7 @@ __all__: list[str] = []
 from typeflow.domain import (
     AbstractValue,
     BindingFact,
-    Iterable,
     OwnershipFact,
-    replace,
 )
 
 

@@ -19,7 +19,6 @@ from typeflow._engine_model import (
     TypeKey,
     TypeKind,
     _EffectContext,
-    field,
     parse_type,
     replace,
 )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 import typeflow.domain as _domain
@@ -11,11 +12,7 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
-from typeflow.domain import (
-    Iterable,
-    TypeKey,
-    parse_type,
-)
+from typeflow.types import TypeKey, parse_type
 
 
 class _VariantFactPart01:

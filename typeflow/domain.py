@@ -2,19 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
 from typeflow.diagnostics import Origin
-from typeflow.types import (
-    TypeKey,
-    TypeKind,
-    parse_type,
-    storage_type_from_members,
-    type_members_from_storage_type,
-)
+from typeflow.types import TypeKey
 
 UNKNOWN_CONST = object()
 
@@ -207,24 +200,6 @@ class TypeEnv(_TypeEnvPart01, _TypeEnvPart02, _TypeEnvPart03, _TypeEnvPart04):
     reachable: bool = True
 
 from ._domain_helpers import (
-    _join_allocation_generations,
-    _join_lazy_iterator_effects,
-    _join_origins,
-    _join_possible_field_facts,
-    _join_possible_field_index_field_write_facts,
-    _join_possible_field_index_write_facts,
-    _join_possible_index_field_write_facts,
-    _join_possible_index_write_facts,
-    _join_storage_type,
-    _join_top_bounds,
-    _normalize_storage_type,
-    _origin_tuple,
-    _static_child_values,
-    _static_dict_child_values,
-    _top_bound_from_joined_values,
-    _top_bound_from_storage_type,
-    _type_set_may_be_iterator,
-    _variant_fact_for_storage,
     literal_type,
     type_members_from_storage,
 )

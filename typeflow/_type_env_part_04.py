@@ -11,6 +11,9 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
+from typeflow._domain_helpers import _join_allocation_generations
+
+
 class _TypeEnvPart04:
     """保留原值对象方法契约的内部实现。"""
 
@@ -61,6 +64,6 @@ class _TypeEnvPart04:
             maybe_deleted_param_child_paths=(
                 self.maybe_deleted_param_child_paths | other.maybe_deleted_param_child_paths
             ),
-            allocation_generations=_domain._join_allocation_generations(self.allocation_generations, other.allocation_generations),
+            allocation_generations=_join_allocation_generations(self.allocation_generations, other.allocation_generations),
             reachable=True,
         )

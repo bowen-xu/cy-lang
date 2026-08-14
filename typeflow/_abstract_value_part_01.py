@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Any
 
 import typeflow.domain as _domain
 
@@ -11,17 +12,19 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
-from typeflow.domain import (
-    UNKNOWN_CONST,
-    Any,
-    Iterable,
-    LazyIteratorEffect,
-    Origin,
-    TypeCertainty,
-    TypeKey,
-    TypeSet,
-    parse_type,
+from typeflow._domain_helpers import (
+    _join_lazy_iterator_effects,
+    _join_origins,
+    _join_storage_type,
+    _normalize_storage_type,
+    _origin_tuple,
+    _top_bound_from_joined_values,
+    _type_set_may_be_iterator,
+    _variant_fact_for_storage,
 )
+from typeflow.diagnostics import Origin
+from typeflow.domain import UNKNOWN_CONST, LazyIteratorEffect, TypeCertainty, TypeSet
+from typeflow.types import TypeKey, parse_type
 
 
 class _AbstractValuePart01:
@@ -38,7 +41,7 @@ class _AbstractValuePart01:
             storage_type="unknown",
             current_type=None,
             certainty=TypeCertainty.UNKNOWN,
-            origins=_domain._origin_tuple(origin),
+            origins=_origin_tuple(origin),
         )
 
     @classmethod
@@ -74,7 +77,7 @@ class _AbstractValuePart01:
             lazy_iterator_effects=tuple(lazy_iterator_effects),
             const_value=const_value,
             certainty=TypeCertainty.EXACT,
-            origins=_domain._origin_tuple(origin),
+            origins=_origin_tuple(origin),
         )
 
     @classmethod
@@ -94,9 +97,9 @@ class _AbstractValuePart01:
         lazy_iterator_effects: Iterable[LazyIteratorEffect] = (),
         origin: str | Origin | None = None,
     ) -> AbstractValue:
-        storage_type = _domain._normalize_storage_type(storage_type) if storage_type else type_set.to_storage_type()
+        storage_type = _normalize_storage_type(storage_type) if storage_type else type_set.to_storage_type()
         current_type = type_set.singleton
-        variant = _domain._variant_fact_for_storage(storage_type, type_set)
+        variant = _variant_fact_for_storage(storage_type, type_set)
         certainty = TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT
         if type_set.is_top:
             certainty = TypeCertainty.UNKNOWN
@@ -115,7 +118,7 @@ class _AbstractValuePart01:
             lazy_iterator_effects=tuple(lazy_iterator_effects),
             variant=variant,
             certainty=certainty,
-            origins=_domain._origin_tuple(origin),
+            origins=_origin_tuple(origin),
         )
 
     def join(self, other: AbstractValue, *, max_members: int | None = None) -> AbstractValue:
@@ -125,11 +128,11 @@ class _AbstractValuePart01:
             return self
         joined_set = self.type_set.join(other.type_set, max_members=max_members)
         if joined_set.is_top and joined_set.top_bound is None:
-            bound = _domain._top_bound_from_joined_values(self, other)
+            bound = _top_bound_from_joined_values(self, other)
             if bound is not None:
                 joined_set = TypeSet.top(bound)
         if joined_set.is_top:
-            storage_type = _domain._join_storage_type(self.storage_type, other.storage_type, joined_set)
+            storage_type = _join_storage_type(self.storage_type, other.storage_type, joined_set)
             return _domain.AbstractValue(
                 type_set=joined_set,
                 storage_type=storage_type or "unknown",
@@ -141,19 +144,19 @@ class _AbstractValuePart01:
                 local_ref_targets=self.local_ref_targets | other.local_ref_targets,
                 param_ref_targets=self.param_ref_targets | other.param_ref_targets,
                 callable_ids=self.callable_ids | other.callable_ids,
-                lazy_iterator_effects=_domain._join_lazy_iterator_effects(
+                lazy_iterator_effects=_join_lazy_iterator_effects(
                     self.lazy_iterator_effects,
                     other.lazy_iterator_effects,
                 ),
                 certainty=TypeCertainty.UNKNOWN,
-                origins=tuple(dict.fromkeys((*self.origins, *other.origins, *_domain._origin_tuple(_domain._join_origins(self, other))))),
+                origins=tuple(dict.fromkeys((*self.origins, *other.origins, *_origin_tuple(_join_origins(self, other))))),
             )
-        storage_type = _domain._join_storage_type(self.storage_type, other.storage_type, joined_set)
+        storage_type = _join_storage_type(self.storage_type, other.storage_type, joined_set)
         variant = None
         if self.variant and other.variant:
             variant = self.variant.join(other.variant)
         if variant is None:
-            variant = _domain._variant_fact_for_storage(storage_type, joined_set)
+            variant = _variant_fact_for_storage(storage_type, joined_set)
         const_value = self.const_value if self.const_value == other.const_value else UNKNOWN_CONST
         certainty = TypeCertainty.EXACT if joined_set.is_singleton else TypeCertainty.UNION_EXACT
         return _domain.AbstractValue(
@@ -168,7 +171,7 @@ class _AbstractValuePart01:
             local_ref_targets=self.local_ref_targets | other.local_ref_targets,
             param_ref_targets=self.param_ref_targets | other.param_ref_targets,
             callable_ids=self.callable_ids | other.callable_ids,
-            lazy_iterator_effects=_domain._join_lazy_iterator_effects(
+            lazy_iterator_effects=_join_lazy_iterator_effects(
                 self.lazy_iterator_effects,
                 other.lazy_iterator_effects,
             ),
@@ -182,7 +185,7 @@ class _AbstractValuePart01:
         if type_set.is_bottom:
             return _domain.AbstractValue.bottom()
         storage_type = self.storage_type
-        variant = _domain._variant_fact_for_storage(storage_type, type_set)
+        variant = _variant_fact_for_storage(storage_type, type_set)
         certainty = TypeCertainty.UNKNOWN if type_set.is_top else (TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT)
         return _domain.AbstractValue(
             type_set=type_set,
@@ -196,9 +199,9 @@ class _AbstractValuePart01:
             local_ref_targets=self.local_ref_targets,
             param_ref_targets=self.param_ref_targets,
             callable_ids=self.callable_ids,
-            lazy_iterator_effects=self.lazy_iterator_effects if _domain._type_set_may_be_iterator(type_set) else (),
+            lazy_iterator_effects=self.lazy_iterator_effects if _type_set_may_be_iterator(type_set) else (),
             const_value=self.const_value if type_set == self.type_set else UNKNOWN_CONST,
             variant=variant,
             certainty=certainty,
-            origins=tuple(dict.fromkeys((*self.origins, *_domain._origin_tuple(origin)))),
+            origins=tuple(dict.fromkeys((*self.origins, *_origin_tuple(origin)))),
         )

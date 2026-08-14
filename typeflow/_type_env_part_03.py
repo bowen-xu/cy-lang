@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import typeflow.domain as _domain
@@ -11,13 +13,16 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
-from typeflow.domain import (
-    UNKNOWN_CONST,
-    AbstractValue,
-    BindingFact,
-    Iterable,
-    replace,
+from typeflow._domain_helpers import (
+    _join_allocation_generations,
+    _join_possible_field_facts,
+    _join_possible_field_index_field_write_facts,
+    _join_possible_field_index_write_facts,
+    _join_possible_index_field_write_facts,
+    _join_possible_index_write_facts,
+    _normalize_storage_type,
 )
+from typeflow.domain import UNKNOWN_CONST, AbstractValue, BindingFact
 
 
 class _TypeEnvPart03:
@@ -38,8 +43,8 @@ class _TypeEnvPart03:
         existing = self.bindings.get(name)
         binding_scope = scope or ("captured" if name in self.nonlocal_declarations else (existing.scope if existing else "local"))
         inherited = existing if existing is not None and existing.scope == binding_scope else None
-        declared_type = _domain._normalize_storage_type(declared_type) if declared_type else (inherited.declared_type if inherited else None)
-        storage_type = _domain._normalize_storage_type(storage_type) if storage_type else (
+        declared_type = _normalize_storage_type(declared_type) if declared_type else (inherited.declared_type if inherited else None)
+        storage_type = _normalize_storage_type(storage_type) if storage_type else (
             declared_type or (inherited.storage_type if inherited and inherited.storage_type else value.type_set.to_storage_type())
         )
         stored_value = AbstractValue.from_type_set(
@@ -217,7 +222,7 @@ class _TypeEnvPart03:
             right = other.field_facts.get(key)
             if left is not None and right is not None:
                 field_facts[key] = left.join(right, max_members=max_members)
-        maybe_field_facts = _domain._join_possible_field_facts(
+        maybe_field_facts = _join_possible_field_facts(
             self.possible_field_facts(),
             other.possible_field_facts(),
             max_members=max_members,
@@ -229,7 +234,7 @@ class _TypeEnvPart03:
             right = other.param_index_write_facts.get(key)
             if left is not None and right is not None:
                 param_index_write_facts[key] = left.join(right, max_members=max_members)
-        maybe_param_index_write_facts = _domain._join_possible_index_write_facts(
+        maybe_param_index_write_facts = _join_possible_index_write_facts(
             self.possible_param_index_write_facts(),
             other.possible_param_index_write_facts(),
             max_members=max_members,
@@ -243,7 +248,7 @@ class _TypeEnvPart03:
             right = other.param_field_index_write_facts.get(key)
             if left is not None and right is not None:
                 param_field_index_write_facts[key] = left.join(right, max_members=max_members)
-        maybe_param_field_index_write_facts = _domain._join_possible_field_index_write_facts(
+        maybe_param_field_index_write_facts = _join_possible_field_index_write_facts(
             self.possible_param_field_index_write_facts(),
             other.possible_param_field_index_write_facts(),
             max_members=max_members,
@@ -257,7 +262,7 @@ class _TypeEnvPart03:
             right = other.param_index_field_write_facts.get(key)
             if left is not None and right is not None:
                 param_index_field_write_facts[key] = left.join(right, max_members=max_members)
-        maybe_param_index_field_write_facts = _domain._join_possible_index_field_write_facts(
+        maybe_param_index_field_write_facts = _join_possible_index_field_write_facts(
             self.possible_param_index_field_write_facts(),
             other.possible_param_index_field_write_facts(),
             max_members=max_members,
@@ -273,7 +278,7 @@ class _TypeEnvPart03:
             right = other.param_field_index_field_write_facts.get(key)
             if left is not None and right is not None:
                 param_field_index_field_write_facts[key] = left.join(right, max_members=max_members)
-        maybe_param_field_index_field_write_facts = _domain._join_possible_field_index_field_write_facts(
+        maybe_param_field_index_field_write_facts = _join_possible_field_index_field_write_facts(
             self.possible_param_field_index_field_write_facts(),
             other.possible_param_field_index_field_write_facts(),
             max_members=max_members,
@@ -298,6 +303,6 @@ class _TypeEnvPart03:
             maybe_deleted_param_child_paths=(
                 self.maybe_deleted_param_child_paths | other.maybe_deleted_param_child_paths
             ),
-            allocation_generations=_domain._join_allocation_generations(self.allocation_generations, other.allocation_generations),
+            allocation_generations=_join_allocation_generations(self.allocation_generations, other.allocation_generations),
             reachable=True,
         )

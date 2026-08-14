@@ -19,7 +19,6 @@ from typeflow._engine_model import (
     TypeFlowError,
     TypeKey,
     TypeSet,
-    field,
     parse_type,
     replace,
     type_members_from_storage_type,

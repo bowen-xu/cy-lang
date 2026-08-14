@@ -40,7 +40,6 @@ from typeflow._engine_model import (
     UnaryOp,
     UnsafeCast,
     VariantCons,
-    field,
 )
 
 

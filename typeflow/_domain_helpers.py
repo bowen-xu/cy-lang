@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-from typeflow.domain import (
-    AbstractValue,
-    Iterable,
-    LazyIteratorEffect,
-    Origin,
-    TypeKey,
-    TypeKind,
-    TypeSet,
-    VariantFact,
-    parse_type,
-    type_members_from_storage_type,
-)
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+import typeflow.domain as _domain
+from typeflow.diagnostics import Origin
+from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
+
+if TYPE_CHECKING:
+    from typeflow.domain import AbstractValue, LazyIteratorEffect, TypeSet, VariantFact
 
 __all__: list[str] = []
 
@@ -150,12 +147,12 @@ def _static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVa
         return
     if len(const_value) in {2, 4} and const_value[0] == "list_prefix" and isinstance(const_value[1], tuple):
         for index, child in enumerate(const_value[1]):
-            if isinstance(child, AbstractValue):
+            if isinstance(child, _domain.AbstractValue):
                 yield f"[{index}]", child
         return
     if len(const_value) == 3 and const_value[0] == "tuple_static" and isinstance(const_value[2], tuple):
         for index, child in enumerate(const_value[2]):
-            if isinstance(child, AbstractValue):
+            if isinstance(child, _domain.AbstractValue):
                 yield f"[{index}]", child
         return
     if len(const_value) == 3 and const_value[0] == "dict_view" and isinstance(const_value[2], tuple):
@@ -168,19 +165,19 @@ def _static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractVa
         return
     if len(const_value) == 2 and const_value[0] == "iter_static" and isinstance(const_value[1], tuple):
         for index, child in enumerate(const_value[1]):
-            if isinstance(child, AbstractValue):
+            if isinstance(child, _domain.AbstractValue):
                 yield f"[{index}]", child
         return
     for index, item in enumerate(const_value):
-        if isinstance(item, AbstractValue):
+        if isinstance(item, _domain.AbstractValue):
             yield f"[{index}]", item
             continue
-        if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], AbstractValue):
+        if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], _domain.AbstractValue):
             yield f"[{item[0]!r}]", item[1]
 
 def _static_dict_child_values(entries: tuple[object, ...]) -> Iterable[tuple[object, AbstractValue]]:
     for item in entries:
-        if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], AbstractValue):
+        if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], _domain.AbstractValue):
             yield item[0], item[1]
 
 def _normalize_storage_type(typ: str) -> str:
@@ -192,7 +189,7 @@ def _variant_fact_for_storage(storage_type: str | None, type_set: TypeSet) -> Va
     members = type_members_from_storage(storage_type)
     if len(members) <= 1:
         return None
-    return VariantFact.from_types(members, type_set.members)
+    return _domain.VariantFact.from_types(members, type_set.members)
 
 def _join_storage_type(left: str | None, right: str | None, type_set: TypeSet) -> str | None:
     if left and right and _normalize_storage_type(left) == _normalize_storage_type(right):

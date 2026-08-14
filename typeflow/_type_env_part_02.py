@@ -2,20 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
-
-import typeflow.domain as _domain
 
 if TYPE_CHECKING:
     from typeflow.domain import TypeEnv
 
 __all__: list[str] = []
 
-from typeflow.domain import (
-    AbstractValue,
-    BindingFact,
-    replace,
-)
+from typeflow._domain_helpers import _static_child_values
+from typeflow.domain import AbstractValue, BindingFact
 
 
 class _TypeEnvPart02:
@@ -214,7 +210,7 @@ class _TypeEnvPart02:
         return frozenset(contained)
 
     def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
-        return tuple(_domain._static_child_values(value))
+        return tuple(_static_child_values(value))
 
     def mark_value_escaped(self, name: str) -> TypeEnv:
         if not self.reachable:

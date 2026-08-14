@@ -2,21 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 import typeflow.domain as _domain
+from typeflow._domain_helpers import _join_top_bounds
 
 if TYPE_CHECKING:
     from typeflow.domain import TypeSet
 
 __all__: list[str] = []
 
-from typeflow.domain import (
-    Iterable,
-    TypeKey,
-    parse_type,
-    storage_type_from_members,
-)
+from typeflow.types import TypeKey, parse_type, storage_type_from_members
 
 
 class _TypeSetPart01:
@@ -60,7 +57,7 @@ class _TypeSetPart01:
 
     def join(self, other: TypeSet, *, max_members: int | None = None) -> TypeSet:
         if self.is_top and other.is_top:
-            return _domain.TypeSet.top(_domain._join_top_bounds(self.top_bound, other.top_bound))
+            return _domain.TypeSet.top(_join_top_bounds(self.top_bound, other.top_bound))
         if self.is_top:
             return self
         if other.is_top:

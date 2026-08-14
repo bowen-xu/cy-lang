@@ -17,7 +17,6 @@ from typeflow._engine_model import (
     TypeKey,
     TypeKind,
     TypeSet,
-    field,
     literal_type,
     parse_type,
 )

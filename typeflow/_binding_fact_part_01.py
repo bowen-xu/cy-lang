@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import typeflow.domain as _domain
@@ -11,12 +12,8 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
-from typeflow.domain import (
-    AbstractValue,
-    TypeCertainty,
-    TypeSet,
-    replace,
-)
+from typeflow._domain_helpers import _join_storage_type, _top_bound_from_storage_type
+from typeflow.domain import AbstractValue, TypeCertainty, TypeSet
 
 
 class _BindingFactPart01:
@@ -30,9 +27,9 @@ class _BindingFactPart01:
         if self.declared_type and other.declared_type and self.declared_type != other.declared_type:
             declared_type = None
             value = AbstractValue.unknown(origin=f"conflicting declarations for {self.name}")
-        storage_type = declared_type or _domain._join_storage_type(self.storage_type, other.storage_type, value.type_set)
+        storage_type = declared_type or _join_storage_type(self.storage_type, other.storage_type, value.type_set)
         if value.type_set.is_top and value.type_set.top_bound is None:
-            bound = _domain._top_bound_from_storage_type(storage_type)
+            bound = _top_bound_from_storage_type(storage_type)
             if bound is not None:
                 value = replace(
                     value,
