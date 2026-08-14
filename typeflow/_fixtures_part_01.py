@@ -4,14 +4,17 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow.fixtures import (
+from typing import Any
+
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    Any,
     TypeEnv,
-    TypeFlowPolicy,
-    TypeKind,
     TypeSet,
+)
+from typeflow.policy import TypeFlowPolicy
+from typeflow.types import (
+    TypeKind,
     parse_type,
     type_members_from_storage_type,
 )

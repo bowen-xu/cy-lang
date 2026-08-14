@@ -14,6 +14,7 @@ from typeflow.differential import (
     DifferentialEntry,
     DifferentialReport,
     DifferentialResult,
+    TypeRelation,
     classify_hir_resolved_type_differences,
     classify_type_difference,
     classify_type_map_differences,
@@ -43,6 +44,7 @@ from typeflow.incremental import (
     TypeFlowIncrementalSession,
 )
 from typeflow.model import (
+    ArrayLiteral,
     Assign,
     BinOp,
     BoolLiteral,
@@ -141,6 +143,7 @@ from typeflow.validation import ValidationIssue
 
 __all__ = [
     "AbstractValue",
+    "ArrayLiteral",
     "Assign",
     "BasicBlock",
     "BinOp",
@@ -237,6 +240,7 @@ __all__ = [
     "TypeIs",
     "TypeLiteral",
     "TypeOf",
+    "TypeRelation",
     "TypeSet",
     "UnaryOp",
     "UnsafeCast",

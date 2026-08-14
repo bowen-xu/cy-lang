@@ -4,8 +4,10 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow.fixtures import (
-    Any,
+from typing import Any
+
+from typeflow.functions import FunctionParam
+from typeflow.model import (
     ArrayLiteral,
     Assign,
     BinOp,
@@ -23,7 +25,6 @@ from typeflow.fixtures import (
     FieldAccess,
     FieldAssign,
     For,
-    FunctionParam,
     GlobalDecl,
     HasAttr,
     If,

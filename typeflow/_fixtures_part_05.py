@@ -4,17 +4,12 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow.fixtures import (
-    Any,
-    ClassDef,
-    FieldDef,
-    FixtureOutcome,
-    FunctionDef,
-    InterfaceDef,
-    ModuleDef,
-    TypeFlowEngine,
-    TypeFlowError,
-)
+from typing import Any
+
+from typeflow.classes import ClassDef, FieldDef, InterfaceDef
+from typeflow.engine import TypeFlowEngine, TypeFlowError
+from typeflow.fixture_models import FixtureOutcome
+from typeflow.functions import FunctionDef, ModuleDef
 
 from ._fixtures_part_01 import (
     _assert_fixture_const,

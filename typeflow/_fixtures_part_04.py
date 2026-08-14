@@ -4,10 +4,9 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow.fixtures import (
-    Any,
-    EffectSet,
-)
+from typing import Any
+
+from typeflow.functions import EffectSet
 
 from ._fixtures_part_02 import (
     _delete_param_field,
