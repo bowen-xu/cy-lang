@@ -14,7 +14,6 @@ from typeflow.differential import (
     DifferentialEntry,
     DifferentialReport,
     DifferentialResult,
-    TypeRelation,
     classify_hir_resolved_type_differences,
     classify_type_difference,
     classify_type_map_differences,
@@ -44,7 +43,6 @@ from typeflow.incremental import (
     TypeFlowIncrementalSession,
 )
 from typeflow.model import (
-    ArrayLiteral,
     Assign,
     BinOp,
     BoolLiteral,

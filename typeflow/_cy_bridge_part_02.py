@@ -168,7 +168,6 @@ def cy_hir_type_from_typeflow_type(value: TypeKey | str) -> object:
 def _cy_hir_type_from_type_key(typ: TypeKey) -> object:
     from cyc.hir.nodes import (
         HirArrayType,
-        HirConstType,
         HirCrefType,
         HirDictType,
         HirFuncType,

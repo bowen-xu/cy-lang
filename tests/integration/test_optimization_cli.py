@@ -2310,7 +2310,7 @@ class OptimizationCliTests(unittest.TestCase):
                     )
 
     def test_dependency_object_sidecar_discovery_accepts_supported_names(self):
-        from cyc.main import _discover_dependency_object_abi_sidecars
+        from cyc._main_dependencies import _discover_dependency_object_abi_sidecars
 
         with tempfile.TemporaryDirectory() as tmpdir:
             cases = (

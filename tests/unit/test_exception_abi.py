@@ -24,7 +24,7 @@ from cyc.mir.exception_abi_reason import (
 from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.exception_state_ops import ExplicitExceptionOpsMixin
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
-from cyc.profiler import _snapshot_mir
+from cyc._profile_snapshots import _snapshot_mir
 
 
 class ExceptionAbiTests(unittest.TestCase):

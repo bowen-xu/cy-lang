@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typeflow.domain import (
-    UNKNOWN_CONST,
     AbstractValue,
     Iterable,
     LazyIteratorEffect,
@@ -13,7 +12,6 @@ from typeflow.domain import (
     TypeSet,
     VariantFact,
     parse_type,
-    storage_type_from_members,
     type_members_from_storage_type,
 )
 

@@ -28,19 +28,13 @@ from cyc._support_artifacts import (
     _emit_object as _artifact_emit_object,
 )
 from cyc.build_backend import (
-    create_static_archive_in_process as create_static_archive_in_process,
-)
-from cyc.build_backend import (
+    create_static_archive_in_process,
     link_executable_in_process,
     link_shared_library_in_process,
+    require_in_process_linker,
+    require_in_process_shared_library_linker,
 )
-from cyc.build_backend import (
-    require_in_process_linker as require_in_process_linker,
-)
-from cyc.build_backend import (
-    require_in_process_shared_library_linker as require_in_process_shared_library_linker,
-)
-from cyc.compiler import compile_file as compile_file
+from cyc.compiler import compile_file
 from cyc.interface_abi import (
     collect_interface_abi_manifests,
     materialize_linked_type_object_constructor_tables,
@@ -60,10 +54,25 @@ from cyc.support_runtime_policy import (
 )
 
 __all__: list[str] = [
-    "compile_to_exe", "compile_to_object", "compile_to_shared_library", "compile_to_static_archive",
-    "emit_object", "execute_linked_ir", "init_llvm", "ir_needs_native_eh_execution",
-    "ir_needs_zero_cost_eh_execution", "jit_execute", "link_exe", "link_shared_library",
-    "link_support_into_module", "reset_jit_state",
+    # 保留构建产物编排器使用的窄 facade contract 与历史 patch seam。
+    "compile_file",
+    "compile_to_exe",
+    "compile_to_object",
+    "compile_to_shared_library",
+    "compile_to_static_archive",
+    "create_static_archive_in_process",
+    "emit_object",
+    "execute_linked_ir",
+    "init_llvm",
+    "ir_needs_native_eh_execution",
+    "ir_needs_zero_cost_eh_execution",
+    "jit_execute",
+    "link_exe",
+    "link_shared_library",
+    "link_support_into_module",
+    "require_in_process_linker",
+    "require_in_process_shared_library_linker",
+    "reset_jit_state",
 ]
 
 

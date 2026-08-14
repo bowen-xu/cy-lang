@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 from tools._cy_lljit_audit_models import (
-    COMPILER_TOOLS,
     CURRENT_ALLOWED_HITS,
     PRODUCER_IR_IMPORT_TIME_FORBIDDEN_MODULES,
     PRODUCER_IR_IMPORT_TIME_TARGETS,
