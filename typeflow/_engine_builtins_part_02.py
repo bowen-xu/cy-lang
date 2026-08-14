@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 __all__: list[str] = []
 
 from typeflow._builtin_sequence_method_phase import (
@@ -13,19 +15,11 @@ from typeflow._engine_helpers import (
 )
 from typeflow._engine_model import (
     _STATIC_SEARCH_MISSING,
-    _STR_PREDICATE_METHODS,
-    UNKNOWN_CONST,
-    AbstractValue,
-    MethodCall,
-    TypeEnv,
     TypeFlowError,
-    TypeKey,
-    TypeKind,
-    TypeSet,
-    parse_type,
-    replace,
-    type_members_from_storage_type,
 )
+from typeflow.domain import AbstractValue, TypeEnv, TypeSet
+from typeflow.model import MethodCall
+from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
 
 
 class _EngineBuiltinsPart02(_BuiltinSequenceMethodPhase):
