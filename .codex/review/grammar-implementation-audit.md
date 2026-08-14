@@ -188,6 +188,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 - 2026-08-12 重构后，compiler dependency audit 报告 import SCC 为 0；原 HIR/MIR/codegen facade-fragment SCC 与 exception 旧 fragment SCC 已清除。
 - HIR、MIR 与 codegen 的大型 facade 已按真实职责闭包拆为公开实现模块；组合根只负责确定顺序，运行时空 host 与同名 `.pyi` 分离运行时 MRO 和静态 capability 契约。
 - 跨阶段语义事实已优先落入 HIR/MIR 显式字段、slots metadata、TypedDict 或阶段中性 contract；source reader 采用 fail-closed 的显式实现清单或公开 family glob，并排除 contract、host 与 `.pyi`。
+- MIR 已停止写回输入 HIR 的 `resolved_type/resolved_def`；catch binding 的 lowering 类型由 MIR state 持有，剩余字段赋值仅用于 MIR 内部新建临时 HIR 节点，并由结构门禁精确登记。
 - 旧的字符串化 ABI/语义探测、静默 capability fallback 等已被 ad-hoc baseline 标记为清除。
 - 大量 unsupported 路径采取显式快速失败，而不是静默生成错误代码。
 

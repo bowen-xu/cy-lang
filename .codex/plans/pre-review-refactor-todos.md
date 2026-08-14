@@ -53,8 +53,8 @@
 审计快照：
 
 - 初始全仓手写目标共有 2,190 条 Ruff findings，分布在 290 个文件；截至
-  2026-08-14，排除生成目录后的重新采样为 515 条有效发现（461 条 F401、54 条
-  PLC0414）；唯一 I001 位于生成的 `cyc/grounding/primitive_types.py`，不计入手写债务。
+  2026-08-14，排除生成目录后的最新重新采样为 455 条有效发现，全部为 TypeFlow
+  facade/capability F401；唯一 I001 位于生成的 `cyc/grounding/primitive_types.py`，不计入手写债务。
 - 初始基线中 964 条有 safe fix，91 条只有 unsafe fix，1,135 条需要人工判断。
 - `cyc/` 初始：117 条 / 27 文件；当前剩余主要为 45 条 facade 转口 alias、5 条 import、1 条 CLI 权限和 1 条 `__all__`。
 - `typeflow/` 与 `tools/` 的手写 `I001` import 排序已清零；两目录其余 F401/PLC0414
@@ -144,12 +144,17 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 
 优先检查：
 
-- [ ] `cyc/mir/match_control_flow.py`
-- [ ] `cyc/mir/match_pattern_literal_and_tuple_conditions.py`
-- [ ] `cyc/mir/lvalues.py`
-- [ ] `cyc/mir/exception_try_catch_lowering.py`
-- [ ] `cyc/mir/expression_signature_metadata.py`
-- [ ] `cyc/mir/exception_raise_object_construction.py`
+- [x] `cyc/mir/match_control_flow.py`
+- [x] `cyc/mir/match_pattern_literal_and_tuple_conditions.py`
+- [x] `cyc/mir/lvalues.py`
+- [x] `cyc/mir/exception_try_catch_lowering.py`
+- [x] `cyc/mir/expression_signature_metadata.py`
+- [x] `cyc/mir/exception_raise_object_construction.py`
+
+2026-08-14 完成：上述位置已逐项分类。输入 match subject 的临时写回、catch binding
+声明类型写回和 expression storage hint 回填已删除；catch binding 类型进入
+`ExceptionLoweringState`。剩余 9 处均为 MIR 内部新建的临时 HIR 节点初始化，由
+`tools/audit_mir_hir_writes.py` 按路径、函数和字段精确放行。
 
 目标：
 
