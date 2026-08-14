@@ -9,13 +9,8 @@ from typeflow.cfg import (
     BlockId,
     ControlFinally,
     Edge,
-    ExceptHandler,
-    Expr,
-    MatchPattern,
-    MatchUnbind,
-    Raise,
-    Stmt,
 )
+from typeflow.model import ExceptHandler, Expr, MatchPattern, MatchUnbind, Raise, Stmt
 
 
 class _CFGBuilderPart03:

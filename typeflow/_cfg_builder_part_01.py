@@ -2,22 +2,29 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable as TypingCallable
+from collections.abc import Iterable
+
 __all__: list[str] = []
 
 from typeflow.cfg import (
-    Assign,
     BasicBlock,
     BlockId,
-    Break,
-    Continue,
     ControlFinally,
     ControlFlowGraph,
-    Del,
     Edge,
+    ExceptionRoute,
+    _conservative_exception_route,
+    _is_stop_iteration_raise,
+)
+from typeflow.model import (
+    Assign,
+    Break,
+    Continue,
+    Del,
     Escape,
     ExceptHandler,
     ExceptionBind,
-    ExceptionRoute,
     Expr,
     ExprStmt,
     FieldAssign,
@@ -27,7 +34,6 @@ from typeflow.cfg import (
     GlobalDecl,
     If,
     IndexAssign,
-    Iterable,
     Literal,
     Match,
     MatchBind,
@@ -41,11 +47,8 @@ from typeflow.cfg import (
     Stmt,
     Try,
     TupleAssign,
-    TypingCallable,
     VarDecl,
     While,
-    _conservative_exception_route,
-    _is_stop_iteration_raise,
 )
 
 

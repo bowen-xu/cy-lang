@@ -1,51 +1,16 @@
 """CFG construction for the independent TypeFlow IR."""
 from __future__ import annotations
 
-from collections.abc import Callable as TypingCallable
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from typeflow.model import (
-    Assign,
-    BinOp,
-    Break,
     Call,
-    ClassPatternMatch,
-    Continue,
-    Del,
-    Escape,
     ExceptHandler,
-    ExceptionBind,
     Expr,
-    ExprStmt,
-    FieldAssign,
-    For,
-    ForIterableNonEmpty,
-    ForIterBinding,
-    GlobalDecl,
-    If,
-    IndexAssign,
-    IsInstance,
-    Literal,
-    LiteralPatternMatch,
-    Match,
-    MatchBind,
-    MatchCase,
-    MatchNonExhaustive,
-    MatchPattern,
-    MatchUnbind,
     Name,
-    NonlocalDecl,
-    Pass,
     Raise,
-    RefAssign,
     Return,
     Stmt,
-    Try,
-    TupleAssign,
-    TuplePatternMatch,
-    VarDecl,
-    While,
 )
 
 BlockId = int

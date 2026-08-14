@@ -6,10 +6,13 @@ __all__: list[str] = []
 
 from typeflow.cfg import (
     BlockId,
+    ControlFinally,
+)
+from typeflow.match_pattern_analysis import match_pattern_has_binding
+from typeflow.model import (
     Break,
     ClassPatternMatch,
     Continue,
-    ControlFinally,
     ExceptionBind,
     Expr,
     For,
@@ -32,7 +35,6 @@ from typeflow.cfg import (
     VarDecl,
     While,
 )
-from typeflow.match_pattern_analysis import match_pattern_has_binding
 
 
 class _CFGBuilderPart02:
