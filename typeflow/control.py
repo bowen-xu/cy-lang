@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 from typeflow.domain import AbstractValue, TypeEnv
 
+__all__: list[str] = ["AbruptFlow", "FlowResult"]
+
 
 @dataclass(frozen=True)
 class AbruptFlow:

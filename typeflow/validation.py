@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typeflow.domain import AbstractValue, BindingFact, TypeEnv
 from typeflow.types import TypeKey, TypeKind, parse_type
 
+__all__: list[str] = ["ValidationIssue", "validate_lowering_ready"]
+
 
 @dataclass(frozen=True)
 class ValidationIssue:

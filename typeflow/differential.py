@@ -8,6 +8,19 @@ from enum import Enum
 
 from typeflow.types import TypeKey, TypeKind, parse_type
 
+__all__: list[str] = [
+    "DifferentialCategory",
+    "DifferentialEntry",
+    "DifferentialReport",
+    "DifferentialResult",
+    "TypeRelation",
+    "classify_hir_resolved_type_differences",
+    "classify_type_difference",
+    "classify_type_map_differences",
+    "hir_type_to_typeflow_type",
+    "resolved_hir_type_map",
+]
+
 
 class DifferentialCategory(str, Enum):
     SAME = "same"

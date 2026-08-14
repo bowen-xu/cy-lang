@@ -7,6 +7,16 @@ from dataclasses import dataclass
 from enum import Enum
 from functools import total_ordering
 
+__all__: list[str] = [
+    "TypeAliasResolver",
+    "TypeKey",
+    "TypeKind",
+    "parse_type",
+    "storage_type_from_members",
+    "type_members_from_storage_type",
+    "variant_members_in_source_order",
+]
+
 
 class TypeKind(str, Enum):
     PRIMITIVE = "primitive"

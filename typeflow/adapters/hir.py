@@ -11,6 +11,8 @@ from typing import Protocol, runtime_checkable
 
 from typeflow.model import Expr, Stmt
 
+__all__: list[str] = ["HIRAdapter", "UnsupportedHIRNode"]
+
 
 class UnsupportedHIRNode(TypeError):
     pass

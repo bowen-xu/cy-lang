@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+__all__: list[str] = ["TypeFlowPolicy", "VariantPolicy"]
+
 
 class VariantPolicy(str, Enum):
     ALLOW = "allow"

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from typeflow.functions import FunctionDef
 
+__all__: list[str] = ["ClassDef", "FieldDef", "InterfaceDef"]
+
 
 @dataclass(frozen=True)
 class FieldDef:

@@ -14,6 +14,12 @@ from typeflow.functions import (
     ModuleSummary,
 )
 
+__all__: list[str] = [
+    "IncrementalAnalysisResult",
+    "IncrementalModuleSummary",
+    "TypeFlowIncrementalSession",
+]
+
 _UNSUPPORTED_STATIC_SIGNATURE = object()
 _NO_STATIC_CONST = object()
 _UNSET_OPTION = object()

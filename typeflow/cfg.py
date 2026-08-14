@@ -13,6 +13,16 @@ from typeflow.model import (
     Stmt,
 )
 
+__all__: list[str] = [
+    "BasicBlock",
+    "BlockId",
+    "CFGBuilder",
+    "ControlFinally",
+    "ControlFlowGraph",
+    "Edge",
+    "ExceptionRoute",
+]
+
 BlockId = int
 @dataclass(frozen=True)
 class Edge:

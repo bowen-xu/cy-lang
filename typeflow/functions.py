@@ -10,6 +10,18 @@ from typing import Any
 from typeflow.domain import AbstractValue, BindingFact, TypeEnv
 from typeflow.model import Expr, Stmt
 
+__all__: list[str] = [
+    "EffectSet",
+    "FunctionDef",
+    "FunctionKey",
+    "FunctionParam",
+    "FunctionSummary",
+    "ModuleDef",
+    "ModuleSummary",
+    "SummaryStatus",
+    "module_import_dependencies",
+]
+
 
 @dataclass(frozen=True)
 class EffectSet:
