@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import typeflow.domain as _domain
+
+if TYPE_CHECKING:
+    from typeflow.domain import TypeSet
 
 __all__: list[str] = []
 

@@ -22,6 +22,11 @@ from typeflow.domain import (
     TypeSet,
     literal_type,
 )
+from typeflow.engine_result_join import (
+    join_escape_site_contexts,
+    join_return_site_envs,
+    join_return_site_values,
+)
 from typeflow.functions import (
     EffectSet,
     FunctionDef,
@@ -212,9 +217,21 @@ class _BlockResult:
             env=self.env.join(other.env, max_members=max_members),
             returns=self.returns.join(other.returns, max_members=max_members),
             effect_env=self.effect_env.join(other.effect_env, max_members=max_members),
-            return_sites=_join_return_site_values(self.return_sites, other.return_sites, max_members=max_members),
-            return_site_envs=_join_return_site_envs(self.return_site_envs, other.return_site_envs, max_members=max_members),
-            escape_sites=_join_escape_site_contexts(self.escape_sites, other.escape_sites, max_members=max_members),
+            return_sites=join_return_site_values(
+                self.return_sites,
+                other.return_sites,
+                max_members=max_members,
+            ),
+            return_site_envs=join_return_site_envs(
+                self.return_site_envs,
+                other.return_site_envs,
+                max_members=max_members,
+            ),
+            escape_sites=join_escape_site_contexts(
+                self.escape_sites,
+                other.escape_sites,
+                max_members=max_members,
+            ),
         )
 
 

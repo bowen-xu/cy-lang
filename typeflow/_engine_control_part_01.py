@@ -4,12 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_helpers import (
-    _escape_subject,
-    _join_escape_site_contexts,
-    _join_return_site_envs,
-    _join_return_site_values,
-)
+from typeflow._engine_helpers import _escape_subject
 from typeflow._engine_model import (
     AbstractValue,
     Assign,
@@ -40,6 +35,11 @@ from typeflow._engine_model import (
     While,
     _BlockResult,
     deque,
+)
+from typeflow.engine_result_join import (
+    join_escape_site_contexts,
+    join_return_site_envs,
+    join_return_site_values,
 )
 
 
@@ -77,17 +77,17 @@ class _EngineControlPart01:
             current = stmt_result.env
             returns = returns.join(stmt_result.returns, max_members=self.max_variant_members)
             effect_env = effect_env.join(stmt_result.effect_env, max_members=self.max_variant_members)
-            return_sites = _join_return_site_values(
+            return_sites = join_return_site_values(
                 return_sites,
                 stmt_result.return_sites,
                 max_members=self.max_variant_members,
             )
-            return_site_envs = _join_return_site_envs(
+            return_site_envs = join_return_site_envs(
                 return_site_envs,
                 stmt_result.return_site_envs,
                 max_members=self.max_variant_members,
             )
-            escape_sites = _join_escape_site_contexts(
+            escape_sites = join_escape_site_contexts(
                 escape_sites,
                 stmt_result.escape_sites,
                 max_members=self.max_variant_members,

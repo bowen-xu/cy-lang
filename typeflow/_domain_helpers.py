@@ -6,6 +6,7 @@ from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     Iterable,
+    LazyIteratorEffect,
     Origin,
     TypeKey,
     TypeKind,

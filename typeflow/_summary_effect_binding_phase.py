@@ -9,6 +9,7 @@ from typeflow._engine_model import (
     TypeEnv,
     replace,
 )
+from typeflow.model import Literal
 
 __all__: list[str] = []
 

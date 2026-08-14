@@ -4,11 +4,6 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_helpers import (
-    _join_escape_site_contexts,
-    _join_return_site_envs,
-    _join_return_site_values,
-)
 from typeflow._engine_model import (
     AbstractValue,
     BinOp,
@@ -39,6 +34,11 @@ from typeflow._engine_model import (
     UnaryOp,
     While,
     _BlockResult,
+)
+from typeflow.engine_result_join import (
+    join_escape_site_contexts,
+    join_return_site_envs,
+    join_return_site_values,
 )
 
 
@@ -180,17 +180,17 @@ class _EngineRefinementPart03:
             body_result = self._analyze_block(stmt.body, true_env)
             returns = returns.join(body_result.returns, max_members=self.max_variant_members)
             effect_env = effect_env.join(body_result.effect_env, max_members=self.max_variant_members)
-            return_sites = _join_return_site_values(
+            return_sites = join_return_site_values(
                 return_sites,
                 body_result.return_sites,
                 max_members=self.max_variant_members,
             )
-            return_site_envs = _join_return_site_envs(
+            return_site_envs = join_return_site_envs(
                 return_site_envs,
                 body_result.return_site_envs,
                 max_members=self.max_variant_members,
             )
-            escape_sites = _join_escape_site_contexts(
+            escape_sites = join_escape_site_contexts(
                 escape_sites,
                 body_result.escape_sites,
                 max_members=self.max_variant_members,
