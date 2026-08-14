@@ -2,29 +2,26 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 __all__: list[str] = []
 
-from typeflow.reporting import (
-    ClassDef,
-    For,
-    FunctionDef,
-    If,
-    Iterable,
-    Match,
-    SemanticHIRFunctionReport,
-    Try,
-    TypeFlowIncrementalSession,
-    TypeFlowResult,
-    TypeFlowReturn,
-    TypeKey,
-    TypeKind,
+from typeflow.classes import ClassDef
+from typeflow.differential import (
     TypeRelation,
-    While,
-    _SemanticHIRTypeRelation,
     classify_type_map_differences,
-    parse_type,
     resolved_hir_type_map,
 )
+from typeflow.engine import TypeFlowResult
+from typeflow.functions import FunctionDef
+from typeflow.incremental import TypeFlowIncrementalSession
+from typeflow.model import For, If, Match, Try, While
+from typeflow.model import Return as TypeFlowReturn
+from typeflow.reporting import (
+    SemanticHIRFunctionReport,
+    _SemanticHIRTypeRelation,
+)
+from typeflow.types import TypeKey, TypeKind, parse_type
 
 from ._reporting_part_01 import (
     analyze_semantic_hir_function_with_typeflow,

@@ -2,25 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from dataclasses import replace
+
 __all__: list[str] = []
 
-from typeflow.reporting import (
-    AbstractValue,
-    ClassDef,
-    FunctionDef,
-    FunctionParam,
-    Iterable,
-    TypeEnv,
-    TypeFlowEngine,
-    TypeFlowIncrementalSession,
-    TypeFlowResult,
-    TypeKey,
-    TypeKind,
-    TypeSet,
-    parse_type,
-    replace,
-    type_members_from_storage_type,
-)
+from typeflow.classes import ClassDef
+from typeflow.domain import AbstractValue, TypeEnv, TypeSet
+from typeflow.engine import TypeFlowEngine, TypeFlowResult
+from typeflow.functions import FunctionDef, FunctionParam
+from typeflow.incremental import TypeFlowIncrementalSession
+from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_storage_type
 
 
 def semantic_hir_report_modules(module: object) -> tuple[object, ...]:

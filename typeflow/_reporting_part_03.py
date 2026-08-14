@@ -2,23 +2,23 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
+
 __all__: list[str] = []
 
+from typeflow.classes import ClassDef
+from typeflow.differential import DifferentialCategory
+from typeflow.functions import FunctionDef
+from typeflow.incremental import TypeFlowIncrementalSession
 from typeflow.reporting import (
-    ClassDef,
-    DifferentialCategory,
-    FunctionDef,
-    Iterable,
-    Mapping,
     SemanticHIRAnnotationSuggestion,
     SemanticHIRBatchFailure,
     SemanticHIRBatchReport,
     SemanticHIREnforcementDecision,
     SemanticHIREnforcementPlan,
     SemanticHIRFunctionReport,
-    TypeFlowIncrementalSession,
-    TypeKind,
 )
+from typeflow.types import TypeKind
 
 from ._reporting_part_01 import (
     semantic_hir_module_functions,
