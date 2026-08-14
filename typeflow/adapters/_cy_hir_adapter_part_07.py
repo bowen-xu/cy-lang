@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 __all__: list[str] = []
 
-from typeflow.adapters.cy_hir import (
-    Any,
+from typeflow.adapters.cy_hir import cy
+from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.model import (
     Break,
     Continue,
     Del,
@@ -24,10 +27,8 @@ from typeflow.adapters.cy_hir import (
     Return,
     Stmt,
     Try,
-    UnsupportedHIRNode,
     VarDecl,
     While,
-    cy,
 )
 
 

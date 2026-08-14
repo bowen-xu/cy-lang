@@ -4,9 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow.adapters.cy_hir import (
-    UnsupportedHIRNode,
-)
+from typeflow.adapters.hir import UnsupportedHIRNode
 
 
 class _CyHIRAdapterPart05:

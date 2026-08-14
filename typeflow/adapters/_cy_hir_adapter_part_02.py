@@ -4,14 +4,10 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow.adapters.cy_hir import (
-    ClassDef,
-    FieldDef,
-    FunctionDef,
-    FunctionParam,
-    UnsupportedHIRNode,
-    cy,
-)
+from typeflow.adapters.cy_hir import cy
+from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.classes import ClassDef, FieldDef
+from typeflow.functions import FunctionDef, FunctionParam
 
 
 class _CyHIRAdapterPart02:

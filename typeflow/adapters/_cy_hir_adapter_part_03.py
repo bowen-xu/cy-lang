@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 __all__: list[str] = []
 
-from typeflow.adapters.cy_hir import (
-    FunctionDef,
-    FunctionParam,
-    InterfaceDef,
-    TypeKey,
-    TypeKind,
-    UnsupportedHIRNode,
-    cy,
-    parse_type,
-    replace,
-)
+from typeflow.adapters.cy_hir import cy
+from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.classes import InterfaceDef
+from typeflow.functions import FunctionDef, FunctionParam
+from typeflow.types import TypeKey, TypeKind, parse_type
 
 
 class _CyHIRAdapterPart03:

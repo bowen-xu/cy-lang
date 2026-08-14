@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 __all__: list[str] = []
 
-from typeflow.adapters.cy_hir import (
-    Any,
-    Name,
-    UnsupportedHIRNode,
-)
+from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.model import Name
 
 
 class _CyHIRAdapterPart06:

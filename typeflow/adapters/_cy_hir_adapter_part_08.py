@@ -6,6 +6,11 @@ __all__: list[str] = []
 
 from typeflow.adapters.cy_hir import (
     BUILTIN_EXCEPTIONS,
+    _primitive_name,
+    cy,
+)
+from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.model import (
     ArrayLiteral,
     Assign,
     AssignmentTarget,
@@ -39,10 +44,7 @@ from typeflow.adapters.cy_hir import (
     TypeOf,
     UnaryOp,
     UnsafeCast,
-    UnsupportedHIRNode,
     VariantCons,
-    _primitive_name,
-    cy,
 )
 
 

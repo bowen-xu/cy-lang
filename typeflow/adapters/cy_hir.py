@@ -1,73 +1,6 @@
 """Concrete adapter from Cy HIR nodes into the independent TypeFlow model."""
 from __future__ import annotations
 
-from dataclasses import replace
-from typing import Any
-
-from typeflow.adapters.hir import UnsupportedHIRNode
-from typeflow.classes import ClassDef, FieldDef, InterfaceDef
-from typeflow.functions import EffectSet, FunctionDef, FunctionParam, ModuleDef
-from typeflow.model import (
-    ArrayLiteral,
-    Assign,
-    AssignmentTarget,
-    BinOp,
-    BoolLiteral,
-    Break,
-    Call,
-    ConditionalExpr,
-    Continue,
-    Del,
-    Deref,
-    DictLiteral,
-    ExceptHandler,
-    Expr,
-    ExprStmt,
-    FieldAccess,
-    FieldAssign,
-    For,
-    GlobalDecl,
-    HasAttr,
-    If,
-    IndexAccess,
-    IndexAssign,
-    Invoke,
-    IsInstance,
-    KwStarArg,
-    ListLiteral,
-    Literal,
-    LocalFunctionExpr,
-    Match,
-    MatchCase,
-    MatchPattern,
-    MethodCall,
-    Name,
-    NewObject,
-    NonlocalDecl,
-    Pass,
-    PlacementArray,
-    PlacementNew,
-    Raise,
-    RefAssign,
-    RefOf,
-    Return,
-    SetLiteral,
-    SliceExpr,
-    StarArg,
-    Stmt,
-    Try,
-    TupleAssign,
-    TupleLiteral,
-    TypeLiteral,
-    TypeOf,
-    UnaryOp,
-    UnsafeCast,
-    VarDecl,
-    VariantCons,
-    While,
-)
-from typeflow.types import TypeKey, TypeKind, parse_type
-
 try:
     from cyc.exceptions import BUILTIN_EXCEPTIONS
     from cyc.hir import nodes as cy
@@ -245,3 +178,6 @@ class CyHIRAdapter(
     _CyHIRAdapterPart10,
 ):
     """通过有界职责分片组合原有 CyHIRAdapter 行为。"""
+
+
+__all__: list[str] = ["CyHIRAdapter", "cy_hir_node_coverage"]

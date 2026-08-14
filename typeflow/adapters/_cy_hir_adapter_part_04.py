@@ -4,10 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow.adapters.cy_hir import (
-    EffectSet,
-    UnsupportedHIRNode,
-)
+from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.functions import EffectSet
 
 
 class _CyHIRAdapterPart04:

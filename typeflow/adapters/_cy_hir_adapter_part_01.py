@@ -6,13 +6,12 @@ __all__: list[str] = []
 
 from typeflow.adapters.cy_hir import (
     _IMPORT_ERROR,
-    ClassDef,
-    InterfaceDef,
-    ModuleDef,
-    Stmt,
-    UnsupportedHIRNode,
     cy,
 )
+from typeflow.adapters.hir import UnsupportedHIRNode
+from typeflow.classes import ClassDef, InterfaceDef
+from typeflow.functions import ModuleDef
+from typeflow.model import Stmt
 
 
 class _CyHIRAdapterPart01:
