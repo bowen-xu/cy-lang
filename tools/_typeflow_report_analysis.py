@@ -5,6 +5,7 @@ from __future__ import annotations
 import multiprocessing
 import queue
 from collections.abc import Iterable
+from multiprocessing.process import BaseProcess
 
 from tools._typeflow_report_core import (
     ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS,
@@ -25,7 +26,7 @@ from typeflow import (
 from typeflow.adapters import CyHIRAdapter
 from typeflow.cy_bridge import cy_hir_type_from_typeflow_type
 
-__all__: list[str] = []
+__all__: list[str] = ["terminate_worker_process"]
 
 
 
@@ -145,13 +146,23 @@ def _close_worker_queue(out: multiprocessing.Queue) -> None:
         raise RuntimeError("failed to close TypeFlow report worker queue") from exc
 
 
-def _terminate_worker_process(proc: multiprocessing.Process, *, grace_seconds: float = 1.0) -> None:
+def _terminate_worker_process(proc: BaseProcess, *, grace_seconds: float = 1.0) -> None:
     if proc.is_alive():
         proc.terminate()
         proc.join(grace_seconds)
     if proc.is_alive():
         proc.kill()
         proc.join(grace_seconds)
+
+
+def terminate_worker_process(
+    proc: BaseProcess,
+    *,
+    grace_seconds: float = 1.0,
+) -> None:
+    """Terminate a report worker and force-kill it after the grace period."""
+
+    _terminate_worker_process(proc, grace_seconds=grace_seconds)
 
 
 def analyze_path_to_jsonable_with_timeout(

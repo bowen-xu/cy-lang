@@ -14,20 +14,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from tools import _typeflow_report_analysis as _analysis
-from tools import _typeflow_report_cli as _cli
-from tools import _typeflow_report_core as _core
-from tools import _typeflow_report_embedded as _embedded
-from tools import _typeflow_report_summary as _summary
+from tools._typeflow_report_analysis import terminate_worker_process
+from tools._typeflow_report_cli import main
 
-# Re-export the complete historical module surface, including private helpers
-# used by repository tests and one-off audit scripts.
-for _implementation in (_core, _embedded, _summary, _analysis, _cli):
-    for _name, _value in vars(_implementation).items():
-        if not _name.startswith("__"):
-            globals().setdefault(_name, _value)
+__all__: list[str] = ["main"]
 
-main = _cli.main
+_terminate_worker_process = terminate_worker_process
 
 
 if __name__ == "__main__":
