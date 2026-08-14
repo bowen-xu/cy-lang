@@ -82,6 +82,9 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 `TYPE_CHECKING` 自类型依赖，控制流结果合并迁入 `typeflow.engine_result_join`；
 全仓手写范围 F821 与 BLE001 已清零。BasedPyright 全仓基线仍未重建。
 
+当前执行范围已进一步收敛：TypeFlow 的后续类型边界、summary/builtin/StopIteration 拆分和
+composition-root 收口全部暂缓；相关库存与既有提交仅保留审计证据，不进入本轮验收。
+
 当前目录级快照：
 
 | 目标 | errors | warnings |

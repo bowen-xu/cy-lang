@@ -72,7 +72,7 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 | R4 | 异常与生命周期 | zero-cost EH、invoke、catch、finally、payload 与 unwind | 待开始 |
 | R5 | LLVM codegen | provider metadata、opaque pointer、callable、容器、variant、vref | 待开始 |
 | R6 | 运行时与 LLJIT | support C ABI、符号注册、JIT 生命周期、in-process build | 待开始 |
-| R7 | TypeFlow | CFG、路径敏感事实、借用/别名、gate 与编译器适配 | 待开始 |
+| R7 | TypeFlow | CFG、路径敏感事实、借用/别名、gate 与编译器适配 | 暂缓 |
 | R8 | 例子与文档 | 正向示例、错误诊断示例、边界回归示例 | 待开始 |
 
 ### 每阶段的固定检查
@@ -107,7 +107,7 @@ Review 按编译流水线推进。跨阶段问题在最早拥有该语义的阶�
 
 | 字段 | 内容 |
 |---|---|
-| 状态 | 进行中 |
+| 状态 | 暂缓 |
 | 目标 | 为 PRE-008 建立基于 AST 的方法调用图和 Tarjan SCC 证据，避免按编号分片机械重构 |
 | 范围 | `typeflow/_engine_*_part_*.py` 与 `typeflow/engine.py` 的实例方法及 `self` 调用 |
 | 已读资料 | Python 编程规范、重构规范、TypeFlow engine composition root、domain 值对象与单元/gate 测试 |
@@ -294,7 +294,7 @@ IR backend provider 边界。
 | CR-006 | 2026-07-30 | P3 | HIR 编排 | `load_semantic_hir()` 后、单态化前重复运行未变化 HIR 的常量求值 | 待处理 | 当前证据表明可删除第二次调用；实现修改时补充“仅首轮调用一次”的编排测试，并保留 const + 单态化行为探针 |
 | CR-007 | 2026-07-30 | P2 | HIR 模块加载 | `load_semantic_hir()` 及直接 helper 的类型边界不完整，宽泛 cache、untyped profiler 和无返回类型 helper 传播 `Any` | 待处理 | 按函数级清单收紧签名；结构性问题分别通过 typed cache/load state、module metadata 和共享 profiler protocol 解决 |
 | CR-008 | 2026-07-30 | P3 | HIR provenance | `_tag_module_origin()` 注释把调用时机错误表述为 provenance 标记的因果依据 | 已完成 | 改为说明在外部声明进入前固定当前源码声明的原始归属，供后续 import、复制和依赖插入保留来源 |
-| CR-009 | 2026-08-14 | P2 | TypeFlow 结构 | `TypeFlowEngine` 由 100+ 编号 mixin 组成，分片通过开放式 `self` 和 facade 转口共享依赖，F401/F821 无法作为普通 lint 安全删除 | 进行中 | 先建立方法调用图与 Tarjan SCC inventory，再按真实递归闭包迁为显式 session/capability contract |
+| CR-009 | 2026-08-14 | P2 | TypeFlow 结构 | `TypeFlowEngine` 由 100+ 编号 mixin 组成，分片通过开放式 `self` 和 facade 转口共享依赖，F401/F821 无法作为普通 lint 安全删除 | 暂缓 | 已完成首批真实递归闭包与 facade owner 收口；后续 session/capability 迁移待恢复 TypeFlow 批次后继续 |
 
 新增问题时使用下一个连续编号。若问题转化为代码修改，应在同一行补充对应测试和提交。
 

@@ -22,7 +22,8 @@ MIR imported-dependency externalization 也已进入 `MirLowerer` 的显式构�
 
 随后完成的 TypeFlow facade owner migration 又关闭了 CFG、domain、reporting、incremental、Cy HIR
 adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载结果/状态 contract，常量由
-`engine_constants.py` 持有。该变化仍不涉及 ANTLR 或任何生成代码。
+`engine_constants.py` 持有。该变化仍不涉及 ANTLR 或任何生成代码。按当前执行范围，TypeFlow
+后续高阶 summary、借用/生命周期关系和 composition-root 收敛暂缓，不作为本轮核心编译器完成条件。
 
 - 基础表达式、控制流、数值/布尔/字符串、元组、直接联合、入口语义等主路径已经稳定实现。
 - 引用、容器、类生命周期、反射、异常、接口和模块具备可工作的纵向切片；其中异常 lowering 已在本轮重构后从旧 fragment/facade SCC 收敛为公开职责模块。
