@@ -2,27 +2,23 @@
 
 from __future__ import annotations
 
+import ast
+from collections.abc import Iterable
+from dataclasses import replace
+from typing import Any
+
 __all__: list[str] = []
 
 from typeflow._engine_model import TypeFlowError
+from typeflow.domain import AbstractValue, TypeEnv, TypeSet
+from typeflow.engine import TypeFlowEngine
+from typeflow.functions import FunctionDef, FunctionKey, FunctionSummary, ModuleSummary
 from typeflow.incremental import (
     _NO_STATIC_CONST,
     _UNSUPPORTED_STATIC_SIGNATURE,
-    AbstractValue,
-    Any,
-    FunctionDef,
-    FunctionKey,
-    FunctionSummary,
     IncrementalModuleSummary,
-    Iterable,
-    ModuleSummary,
-    TypeEnv,
-    TypeFlowEngine,
-    TypeSet,
-    ast,
-    replace,
-    type_members_from_storage_type,
 )
+from typeflow.types import type_members_from_storage_type
 
 
 class _TypeFlowIncrementalSessionPart02:

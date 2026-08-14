@@ -7,25 +7,12 @@ clean summaries between requests.
 """
 from __future__ import annotations
 
-import ast
-from collections.abc import Iterable
-from dataclasses import dataclass, replace
-from typing import Any
+from dataclasses import dataclass
 
-from typeflow.classes import ClassDef, InterfaceDef
-from typeflow.domain import AbstractValue, TypeEnv, TypeSet
-from typeflow.engine import TypeFlowEngine, TypeFlowResult
+from typeflow.engine import TypeFlowResult
 from typeflow.functions import (
-    FunctionDef,
-    FunctionKey,
-    FunctionSummary,
-    ModuleDef,
     ModuleSummary,
-    module_import_dependencies,
 )
-from typeflow.model import Stmt
-from typeflow.policy import TypeFlowPolicy
-from typeflow.types import type_members_from_storage_type
 
 _UNSUPPORTED_STATIC_SIGNATURE = object()
 _NO_STATIC_CONST = object()

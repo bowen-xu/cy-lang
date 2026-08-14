@@ -2,23 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 __all__: list[str] = []
 
+from typeflow.classes import ClassDef, InterfaceDef
+from typeflow.domain import TypeEnv
+from typeflow.engine import TypeFlowEngine
+from typeflow.functions import FunctionDef, ModuleDef, ModuleSummary
 from typeflow.incremental import (
     _UNSET_OPTION,
-    ClassDef,
-    FunctionDef,
     IncrementalAnalysisResult,
     IncrementalModuleSummary,
-    InterfaceDef,
-    Iterable,
-    ModuleDef,
-    ModuleSummary,
-    Stmt,
-    TypeEnv,
-    TypeFlowEngine,
-    TypeFlowPolicy,
 )
+from typeflow.model import Stmt
+from typeflow.policy import TypeFlowPolicy
 
 
 class _TypeFlowIncrementalSessionPart01:

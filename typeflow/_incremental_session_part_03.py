@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Any
+
 __all__: list[str] = []
 
+from typeflow.functions import ModuleDef, module_import_dependencies
 from typeflow.incremental import (
-    Any,
-    Iterable,
-    ModuleDef,
     _hashable,
-    module_import_dependencies,
 )
 
 
