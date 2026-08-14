@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "generated_sources": [
+    {
+      "path": "cyc/grammar/antlr",
+      "kind": "directory",
+      "authority": ["cyc/grammar/definition/Cy.g4"],
+      "generator": "ANTLR 4.13.2 with -Dlanguage=Python3 -visitor",
+      "verification": ["cyc/grammar/definition/README.md"]
+    },
+    {
+      "path": "cyc/grounding/primitive_types.py",
+      "kind": "file",
+      "authority": ["generate_basictype_ops.py"],
+      "generator": "generate_basictype_ops.py",
+      "verification": ["tests/integration/test_optimization_cli.py"]
+    },
+    {
+      "path": "cyc/codegen/unicode_grapheme_data.py",
+      "kind": "file",
+      "authority": [
+        "tools/generate_unicode_grapheme_data.py",
+        "Unicode UCD input files"
+      ],
+      "generator": "tools/generate_unicode_grapheme_data.py",
+      "verification": ["tests/unit/test_unicode_grapheme_data_generator.py"]
+    }
+  ]
+}

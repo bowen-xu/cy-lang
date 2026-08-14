@@ -13,8 +13,8 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-07-30
-- 当前阶段：准备执行 R0 的第一条纵向切片
+- 最近更新：2026-08-14
+- 当前阶段：结构重构批次进行中；PRE-003 门禁基础设施已完成，PRE-002/PRE-004 及全仓规范债务仍在处理
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
 - 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
   先做窄而完整的纵向追踪，再扩展 review 范围。
@@ -324,7 +324,8 @@ IR backend provider 边界。
 | 2026-08-14 | PRE-008 TypeFlow fixture/cy_bridge facade | fixture 与 bridge 分片改为直接依赖 owner 模块；`FixtureOutcome` 迁入中性 model，cy bridge 保留公开结果/error contract | 不改变 fixture API、TypeFlow bootstrap、return gate 或 Cy HIR 类型转换行为 | Ruff/compileall；精准测试 16 passed、204 subtests；提交 `bc6e7e2`、`421efed6` | 已提交 |
 | 2026-08-14 | PRE-008 TypeFlow facade owner migration | CFG、domain value、reporting、incremental、Cy HIR adapter 及 engine 全部分片改为直接依赖 owner；`BlockResult`/`EffectContext` 成为明确 contract，engine marker 迁入 `engine_constants` | `_engine_model` 不再承载外部类型/常量转口；公开 TypeFlow/Cy HIR API 与运行时行为保持不变 | 全手写 Ruff 0；compileall；BasedPyright engine model/constants 0/0；TypeFlow 2,349 passed、587 subtests；提交 `772da9f3` | 已提交 |
 | 2026-08-14 | PRE-004 TypeInferrer 类型别名职责闭包 | 将类/协议/类型别名绑定收集、`ilist` 递归检查和类型别名解析迁入 `semantic_analysis/type_alias_inference.py`；`TypeInferrer` 仅保留显式参数装配包装，`HirTypeAlias.resolved_type` 改为声明式字段 | 类型别名存储上下文、构造器模板元数据、循环解析检查和错误类型保持不变；不改变 HIR/MIR、EH、ABI 或 LLJIT 边界 | Ruff；新模块 BasedPyright 0/0；compileall；alias integration 46 passed；`test_ref_types` 9 passed；scope integration 239 passed；提交 `70168203`、`9319fd1e` | 已提交 |
-| 2026-08-14 | PRE-005 下层 HIR 语义实现依赖收口 | 全量 AST 门禁确认 MIR/codegen 不再导入 `cyc.hir.semantic_analysis.*`；两个既有穿透点均已改用 HIR 公共 owner | 只核对 import 边界并更新审计状态，不改变 lowering、codegen、ABI 或运行时行为 | `audit_feature_dependencies.py --json` 0 findings；feature/compiler dependency unit 9 passed；compiler dependency 515 modules / 1,897 edges / SCC 0 | 已完成 |
+| 2026-08-14 | PRE-005 下层 HIR 语义实现依赖收口 | 全量 AST 门禁确认 MIR/codegen 不再导入 `cyc.hir.semantic_analysis.*`；两个既有穿透点均已改用 HIR 公共 owner | 只核对 import 边界并更新审计状态，不改变 lowering、codegen、ABI 或运行时行为 | `audit_feature_dependencies.py --json` 0 findings；feature/compiler dependency unit 9 passed；compiler dependency 514 个手写模块 / 1,896 条边 / SCC 0 | 已完成 |
+| 2026-08-14 | PRE-003 统一源码清单与规范门禁基础设施 | generated-source manifest 统一 ANTLR、primitive registry、Unicode table 的排除边界；coding/dependency/feature/adhoc audit 复用共享 inventory；baseline 路径迁移精确对齐 | 审计边界和报告方式收敛，不改变产品行为、ABI、zero-cost EH、payload ownership 或 LLJIT/native IR | Ruff；相关 BasedPyright 0/0；compileall；30 个审计单元测试；feature/dependency JSON gate 通过；全仓 strict 暴露 860 模块/5,755 findings | 已完成基础设施，债务未完成 |
 
 ## 8. 例子程序规划与索引
 

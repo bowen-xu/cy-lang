@@ -7,7 +7,13 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, cast, override
+
+from tools.python_source_inventory import (
+    default_generated_source_manifest,
+    iter_python_sources,
+    load_generated_source_manifest,
+)
 
 __all__: list[str] = [
     "AdhocAuditBaseline",
@@ -49,12 +55,8 @@ _DYNAMIC_HIR_METADATA: Final[frozenset[str]] = frozenset(
         "_variant_method_cases",
     }
 )
-_GENERATED_PATHS: Final[frozenset[str]] = frozenset(
-    {
-        "cyc/codegen/unicode_grapheme_data.py",
-        "cyc/grounding/primitive_types.py",
-    }
-)
+_REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+_REPOSITORY_MANIFEST = default_generated_source_manifest(_REPOSITORY_ROOT)
 _SAFETY_CRITICAL_CAPABILITIES: Final[frozenset[str]] = frozenset(
     {
         "_assignment_targets_with_resolved_setitem",
@@ -148,8 +150,8 @@ class _AdhocContractVisitor(ast.NodeVisitor):
     """在单个 Python 模块中识别计划列出的脆弱契约。"""
 
     def __init__(self, *, path: str, source: str) -> None:
-        self._path = path
-        self._source = source
+        self._path: str = path
+        self._source: str = source
         self._parents: dict[ast.AST, ast.AST] = {}
         self._scope: list[str] = ["<module>"]
         self.findings: list[AdhocAuditFinding] = []
@@ -163,22 +165,26 @@ class _AdhocContractVisitor(ast.NodeVisitor):
         self.visit(tree)
         return tuple(self.findings)
 
+    @override
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self._scope.append(node.name)
         self.generic_visit(node)
-        self._scope.pop()
+        _ = self._scope.pop()
 
+    @override
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self._record_known_special_case(node)
         self._scope.append(node.name)
         self.generic_visit(node)
-        self._scope.pop()
+        _ = self._scope.pop()
 
+    @override
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
         self._scope.append(node.name)
         self.generic_visit(node)
-        self._scope.pop()
+        _ = self._scope.pop()
 
+    @override
     def visit_Call(self, node: ast.Call) -> None:
         self._record_repr_contract(node)
         self._record_llvm_type_string_contract(node)
@@ -188,20 +194,24 @@ class _AdhocContractVisitor(ast.NodeVisitor):
         self._record_native_error_text(node)
         self.generic_visit(node)
 
+    @override
     def visit_Attribute(self, node: ast.Attribute) -> None:
         if node.attr in _DYNAMIC_HIR_METADATA and isinstance(node.ctx, ast.Load):
             self._record("dynamic_hir_metadata_read", node)
         self.generic_visit(node)
 
+    @override
     def visit_Assign(self, node: ast.Assign) -> None:
         for target in node.targets:
             self._record_metadata_target(target, node)
         self.generic_visit(node)
 
+    @override
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         self._record_metadata_target(node.target, node)
         self.generic_visit(node)
 
+    @override
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
         if self._is_semantic_exception_path() and _exception_name(node.type) == "Exception":
             self._record("broad_semantic_exception", node)
@@ -372,7 +382,9 @@ def audit_cyc_adhoc_contracts(
 def baseline_from_json(payload: Mapping[str, object]) -> AdhocAuditBaseline:
     """解析版本化 JSON baseline。"""
 
-    schema_version = int(payload.get("schema_version", 0))
+    schema_version = payload.get("schema_version")
+    if not isinstance(schema_version, int):
+        raise TypeError("ad hoc audit baseline schema_version must be an integer")
     if schema_version != 1:
         raise ValueError(f"unsupported ad hoc audit baseline schema: {schema_version}")
     raw_rules = payload.get("rules")
@@ -380,28 +392,38 @@ def baseline_from_json(payload: Mapping[str, object]) -> AdhocAuditBaseline:
         raise TypeError("ad hoc audit baseline requires a rules mapping")
     reasons: dict[str, str] = {}
     path_counts: dict[str, dict[str, int]] = {}
-    for rule, raw_entry in raw_rules.items():
+    typed_rules = cast(Mapping[object, object], raw_rules)
+    for rule, raw_entry in typed_rules.items():
         if not isinstance(rule, str) or not isinstance(raw_entry, Mapping):
             raise TypeError("ad hoc audit rule entries must be mappings")
-        reason = raw_entry.get("reason")
-        raw_counts = raw_entry.get("path_counts")
+        typed_entry = cast(Mapping[object, object], raw_entry)
+        reason = typed_entry.get("reason")
+        raw_counts = typed_entry.get("path_counts")
         if not isinstance(reason, str) or not isinstance(raw_counts, Mapping):
             raise TypeError(f"invalid ad hoc audit baseline entry: {rule}")
         reasons[rule] = reason
-        path_counts[rule] = {
-            str(path): int(count)
-            for path, count in raw_counts.items()
-        }
+        typed_counts = cast(Mapping[object, object], raw_counts)
+        rule_counts: dict[str, int] = {}
+        for path, count in typed_counts.items():
+            if not isinstance(path, str) or not isinstance(count, int):
+                raise TypeError(f"invalid ad hoc audit path count: {rule}")
+            rule_counts[path] = count
+        path_counts[rule] = rule_counts
     return AdhocAuditBaseline(schema_version, reasons, path_counts)
 
 
 def _python_sources(root: Path) -> Iterable[Path]:
-    cyc_root = root / "cyc"
-    for path in sorted(cyc_root.rglob("*.py")):
-        relative = path.relative_to(root).as_posix()
-        if relative in _GENERATED_PATHS or relative.startswith("cyc/grammar/antlr/"):
-            continue
-        yield path
+    manifest_path = root / "tools" / "generated_source_manifest.json"
+    manifest = (
+        load_generated_source_manifest(manifest_path)
+        if manifest_path.is_file()
+        else _REPOSITORY_MANIFEST
+    )
+    yield from iter_python_sources(
+        root,
+        source_roots=("cyc",),
+        manifest=manifest,
+    )
 
 
 def _compare_with_baseline(

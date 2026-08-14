@@ -5,9 +5,16 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, cast
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from tools.python_source_inventory import iter_python_sources
 
 __all__: list[str] = [
     "ForbiddenFeatureImport",
@@ -44,21 +51,19 @@ def audit_forbidden_feature_imports(root: Path) -> tuple[ForbiddenFeatureImport,
     """
 
     findings: list[ForbiddenFeatureImport] = []
-    for stage in _LOWER_STAGES:
-        stage_root = root / stage
-        for path in sorted(stage_root.rglob("*.py")):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            for node in ast.walk(tree):
-                target = _import_target(node)
-                if target is None or not target.startswith(_FORBIDDEN_PREFIX):
-                    continue
-                findings.append(
-                    ForbiddenFeatureImport(
-                        path=path.relative_to(root).as_posix(),
-                        line=cast(ast.Import | ast.ImportFrom, node).lineno,
-                        target=target,
-                    )
+    for path in iter_python_sources(root, source_roots=_LOWER_STAGES):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            target = _import_target(node)
+            if target is None or not target.startswith(_FORBIDDEN_PREFIX):
+                continue
+            findings.append(
+                ForbiddenFeatureImport(
+                    path=path.relative_to(root).as_posix(),
+                    line=cast(ast.Import | ast.ImportFrom, node).lineno,
+                    target=target,
                 )
+            )
     return tuple(sorted(findings, key=lambda item: (item.path, item.line, item.target)))
 
 

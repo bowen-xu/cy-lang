@@ -1,7 +1,7 @@
 # Cy 语法设计实现审计
 
-> 审计日期：2026-08-11
-> 重构后更新：2026-08-12
+> 审计日期：2026-08-14
+> 重构后更新：2026-08-14
 > 设计基线：`.codex/design/grammar.md`
 > 审计范围：语法定义、HIR/语义分析、MIR、LLVM/LLJIT、运行时、例子与测试。
 > 本报告判断的是“设计文档中的语义是否有稳定实现”，不以 ANTLR 能否接受某个写法作为唯一标准。
@@ -11,6 +11,8 @@
 Cy 的语法表面已经相当完整：基础类型、容器、引用、类、泛型、闭包、模式匹配、异常和模块都能进入完整编译流水线，其中大量主路径已有集成测试。当前实现不能简单归类为“尚未实现”，更准确的结论是：
 
 本轮重构进一步确认：TypeFlow fixture 与 Cy bridge 的职责分片已移除对 facade 的反向实现依赖，保留窄小公开 contract；这是结构收敛，不改变语法支持范围或生成代码边界。
+
+本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 514 个手写模块、1,896 条边；全仓规范 strict 扫描仍发现 860 个手写模块中的 5,755 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。
 
 随后完成的 TypeFlow facade owner migration 又关闭了 CFG、domain、reporting、incremental、Cy HIR
 adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载结果/状态 contract，常量由
@@ -209,10 +211,10 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 
 ### 4.3 ad-hoc 审计工具的盲区
 
-`tools/audit_cyc_adhoc_contracts.py --json` 本次通过，只有 7 个允许的 findings、0 violations：
+`tools/audit_cyc_adhoc_contracts.py --json` 本次通过，只有 6 个允许的 findings、0 violations：
 
-- raw ABI symbol namespace boundary：4
-- `repr(type)` 诊断/键用途：2
+- raw ABI symbol namespace boundary：2
+- `repr(type)` 诊断/键用途：3
 - reserved source-name policy：1
 
 但该工具不能替代 compiler dependency gate 与 Python coding-standard gate。后续应继续保持规则：禁止对 HIR/MIR 节点写入数据类未声明的语义属性；确需例外时必须进入显式 allowlist 并附带清理计划。
@@ -223,17 +225,18 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 
 | 检查 | 结果 |
 |---|---|
-| `conda run -n cylang python tools/audit_cyc_adhoc_contracts.py --json` | 通过；0 violations，7 个已登记 findings。 |
+| `conda run -n cylang python tools/audit_cyc_adhoc_contracts.py --json` | 通过；0 violations，6 个已登记 findings。 |
 | `conda run -n cylang python tools/audit_exception_abi_residuals.py --enforce-source-budget --summary-only --keep-going --cy-glob 'examples/**/*.cy' --cy-glob 'web/examples/**/*.cy' --cy-glob 'builtins/*.cy'` | 通过；exception ABI residual、marker、显式状态函数、legacy callable target 均为 0。 |
 | `conda run -n cylang python -m pytest -q tests/integration` | 通过；1,737 个测试。 |
 | `conda run -n cylang python -m pytest -q tests/unit` | 最终收口前完整执行 4,515 个测试；首轮有 24 failures / 4 errors，均集中于公开模块迁名后的 source-reader 证据与 typed fixture 漂移。修复后按约定批次策略定向复跑失败 family，没有再次消耗约 17 分钟重复全套。 |
 | 第 9 章完整示例提取后调用 `compile_file` | 成功生成 LLVM IR。 |
 | `conda run --no-capture-output -n cylang ./cy run examples/hello.cy` | 通过；输出 `Hello, Cy!`。 |
 | `conda run --no-capture-output -n cylang python -m compileall -q cyc typeflow tools` | 通过；2026-08-12 重构后复核。 |
-| `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；515 modules / 1,897 edges / SCC 0 / forbidden stage edges 0。 |
+| `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；514 个手写 modules / 1,896 edges / SCC 0 / forbidden stage edges 0；生成源由统一 manifest 排除。 |
 | `conda run -n cylang python tools/audit_feature_dependencies.py --json` | 通过；MIR/codegen 对 `cyc.hir.semantic_analysis.*` 的生产 import 为 0。 |
-| `conda run -n cylang python tools/audit_python_coding_standard.py --no-policy --json` | 通过；515 个目标模块、0 findings。历史记录中的 1,579 个 baseline findings 已全部清零。 |
-| `conda run -n cylang python tools/audit_python_coding_standard.py --json` | 通过；0 findings、0 violations。 |
+| `conda run -n cylang python tools/audit_python_coding_standard.py --no-policy --json` | 编译器 scope 通过；514 个手写目标模块、0 findings。该专项结果不代表全仓 scope 合规。 |
+| `conda run -n cylang python tools/audit_python_coding_standard.py --scope all --strict --json` | 按预期失败并暴露真实库存；860 个手写模块、5,755 条 findings。当前未建立全仓 debt baseline。 |
+| PRE-003 审计基础设施相关单元测试 | 通过；`test_python_source_inventory`、coding/dependency/feature/adhoc audit 共 30 tests。 |
 | `type_alias_inference` 职责闭包 | 通过；类型别名绑定收集、`ilist` 结构检查和解析已从 `TypeInferrer` 根类迁入独立模块；新模块 BasedPyright 0/0，`test_ref_types` 9/9，scope integration 239/239。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.unit.test_callable_storage_abi tests.unit.test_codegen_eh tests.unit.test_native_ir_provider tests.unit.test_native_ir_provider_structure tests.unit.test_compiler_ir_backend_provider tests.unit.test_jit_backend tests.unit.test_lljit_loader tests.unit.test_build_backend` | 通过；1,171 个测试，覆盖 callable/EH/native provider/JIT/LLJIT loader/build backend。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.integration.test_container_integration tests.integration.test_vref_integration tests.integration.test_lljit_backend_integration` | 通过；349 个测试。 |
@@ -248,7 +251,7 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 | `tests/unit/test_cy_lljit_backend_audit.py` | 通过；59 个测试。 |
 | `PYTHONPATH=lljit/src ... unittest discover -s lljit/tests` | 通过；242 个测试。 |
 
-2026-08-12 重构后补充了 dependency/coding gate、完整 integration、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归。最终规范收口又统一复跑常量、TypeFlow、callable、codegen EH、sequence、vref、exception 与 LLJIT 边界，均为全绿。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
+2026-08-12 重构后补充了 dependency/coding gate、完整 integration、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归；这些是行为与阶段边界证据。2026-08-14 的 PRE-003 批次只完成统一源码清单和门禁基础设施，`--scope all --strict` 仍明确报告 5,755 条规范债务，不能把历史专项绿灯表述为最终全仓收口。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
 
 ### 5.2 验证限制
 

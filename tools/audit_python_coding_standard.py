@@ -22,6 +22,7 @@ from tools.python_coding_standard_audit import (
     audit_python_coding_standard,
     coding_standard_policy_from_json,
 )
+from tools.python_source_inventory import DEFAULT_SOURCE_ROOTS
 
 __all__: list[str] = ["main"]
 
@@ -37,6 +38,8 @@ class _Arguments:
     json_output: bool
     no_policy: bool
     write_policy: Path | None
+    scope: str
+    strict: bool
 
 
 class _ParsedNamespace(argparse.Namespace):
@@ -48,6 +51,8 @@ class _ParsedNamespace(argparse.Namespace):
         self.json_output: bool = False
         self.no_policy: bool = False
         self.write_policy: Path | None = None
+        self.scope: str = "compiler"
+        self.strict: bool = False
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -58,6 +63,17 @@ def _parser() -> argparse.ArgumentParser:
     _ = parser.add_argument("--json", action="store_true", dest="json_output")
     _ = parser.add_argument("--no-policy", action="store_true")
     _ = parser.add_argument("--write-policy", type=Path)
+    _ = parser.add_argument(
+        "--scope",
+        choices=("compiler", "all"),
+        default="compiler",
+        help="审计编译器目录，或全部 cyc/typeflow/tools 手写 Python",
+    )
+    _ = parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="将范围内仍存在的 finding 视为失败，而不只检查 policy 是否增长",
+    )
     return parser
 
 
@@ -68,6 +84,8 @@ def _parse_args(argv: Sequence[str] | None) -> _Arguments:
         json_output=namespace.json_output,
         no_policy=namespace.no_policy,
         write_policy=namespace.write_policy,
+        scope=namespace.scope,
+        strict=namespace.strict,
     )
 
 
@@ -76,12 +94,12 @@ def _load_policy(path: Path) -> CodingStandardPolicy:
     return coding_standard_policy_from_json(payload)
 
 
-def _text_report(result: CodingStandardAuditResult) -> str:
+def _text_report(result: CodingStandardAuditResult, *, passed: bool) -> str:
     code_counts: Counter[str] = Counter()
     for finding, count in result.findings.items():
         code_counts[finding.code] += count
     lines = [
-        "Python coding standard audit: " + ("passed" if result.passed else "failed"),
+        "Python coding standard audit: " + ("passed" if passed else "failed"),
         f"modules={result.module_count} findings={sum(result.findings.values())}",
     ]
     lines.extend(f"  {code}: {count}" for code, count in sorted(code_counts.items()))
@@ -117,19 +135,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.write_policy is not None and not arguments.no_policy:
         _parser().error("--write-policy requires --no-policy")
     policy = None if arguments.no_policy else _load_policy(arguments.policy)
-    result = audit_python_coding_standard(_ROOT, policy=policy)
+    source_roots = (
+        DEFAULT_SOURCE_ROOTS
+        if arguments.scope == "all"
+        else ("cyc/hir", "cyc/mir", "cyc/codegen")
+    )
+    result = audit_python_coding_standard(
+        _ROOT,
+        policy=policy,
+        source_roots=source_roots,
+    )
+    passed = result.passed and (not arguments.strict or not result.findings)
     if arguments.write_policy is not None:
         _ = arguments.write_policy.write_text(
             _policy_json(result),
             encoding="utf-8",
         )
     if arguments.json_output:
-        _ = print(
-            json.dumps(result.as_json(), ensure_ascii=False, indent=2, sort_keys=True)
-        )
+        report = result.as_json()
+        report["passed"] = passed
+        report["scope"] = arguments.scope
+        _ = print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     else:
-        _ = print(_text_report(result))
-    return 0 if result.passed else 1
+        _ = print(_text_report(result, passed=passed))
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

@@ -12,6 +12,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, cast, override
 
+from tools.python_source_inventory import (
+    COMPILER_SOURCE_ROOTS,
+    GeneratedSourceManifest,
+    iter_python_sources,
+    module_name_for_path,
+)
+
 __all__: list[str] = [
     "CodingStandardAuditResult",
     "CodingStandardFinding",
@@ -21,11 +28,7 @@ __all__: list[str] = [
 ]
 
 
-_COMPILER_PACKAGE_PATHS: Final[tuple[str, ...]] = (
-    "cyc/hir",
-    "cyc/mir",
-    "cyc/codegen",
-)
+_COMPILER_SOURCE_ROOTS: Final[tuple[str, ...]] = COMPILER_SOURCE_ROOTS
 _DYNAMIC_CALL_NAMES: Final[frozenset[str]] = frozenset(
     {"getattr", "hasattr", "setattr"}
 )
@@ -142,6 +145,8 @@ def audit_python_coding_standard(
     root: Path,
     *,
     policy: CodingStandardPolicy | None = None,
+    source_roots: Sequence[str] = _COMPILER_SOURCE_ROOTS,
+    manifest: GeneratedSourceManifest | None = None,
 ) -> CodingStandardAuditResult:
     """扫描编译器手写 Python 模块并核对规范债务基线。
 
@@ -153,7 +158,15 @@ def audit_python_coding_standard(
         当前问题计数与相对 policy 的违规报告。
     """
 
-    module_paths = _compiler_module_paths(root)
+    active_manifest = manifest
+    module_paths = {
+        module_name_for_path(root, path): path
+        for path in iter_python_sources(
+            root,
+            source_roots=source_roots,
+            manifest=active_manifest,
+        )
+    }
     findings: Counter[CodingStandardFinding] = Counter()
     for module, path in module_paths.items():
         source = path.read_text(encoding="utf-8")
@@ -209,23 +222,6 @@ def _validated_finding(
         )
     typed_fields = cast(tuple[str, str, str, str], fields)
     return CodingStandardFinding(*typed_fields), count
-
-
-def _compiler_module_paths(root: Path) -> dict[str, Path]:
-    module_paths: dict[str, Path] = {}
-    for relative_package in _COMPILER_PACKAGE_PATHS:
-        package_root = root / relative_package
-        if not package_root.is_dir():
-            continue
-        for path in sorted(package_root.rglob("*.py")):
-            if "antlr" in path.parts:
-                continue
-            relative = path.relative_to(root).with_suffix("")
-            parts = list(relative.parts)
-            if parts[-1] == "__init__":
-                _ = parts.pop()
-            module_paths[".".join(parts)] = path
-    return module_paths
 
 
 def _line_width_findings(

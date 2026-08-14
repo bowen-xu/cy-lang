@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, cast
 
+from tools.python_source_inventory import iter_python_sources, module_name_for_path
+
 __all__: list[str] = [
     "CompilerDependencyAuditResult",
     "DependencyPolicy",
@@ -237,25 +239,13 @@ def _import_scc_from_json(payload: object) -> ImportScc:
 
 
 def _compiler_module_paths(root: Path) -> dict[str, Path]:
-    module_paths: dict[str, Path] = {}
-    for _stage, package_prefix in _STAGE_PACKAGE_PREFIXES:
-        stage_root = root.joinpath(*package_prefix.split("."))
-        if not stage_root.is_dir():
-            continue
-        for path in sorted(stage_root.rglob("*.py")):
-            if "antlr" in path.parts:
-                continue
-            module_name = _module_name_for_path(root, path)
-            module_paths[module_name] = path
-    return module_paths
-
-
-def _module_name_for_path(root: Path, path: Path) -> str:
-    relative = path.relative_to(root).with_suffix("")
-    parts = list(relative.parts)
-    if parts[-1] == "__init__":
-        _ = parts.pop()
-    return ".".join(parts)
+    source_roots = tuple(
+        package_prefix.replace(".", "/") for _stage, package_prefix in _STAGE_PACKAGE_PREFIXES
+    )
+    return {
+        module_name_for_path(root, path): path
+        for path in iter_python_sources(root, source_roots=source_roots)
+    }
 
 
 def _scan_import_edges(module_paths: Mapping[str, Path]) -> frozenset[ImportEdge]:

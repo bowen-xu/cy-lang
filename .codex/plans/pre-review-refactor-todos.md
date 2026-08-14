@@ -33,8 +33,8 @@
 
 以下项目已经通过，不应重复机械重构：
 
-- [x] 编译器依赖审计：515 个模块、1,897 条边、0 个 SCC、0 条阶段反向依赖。
-- [x] HIR/MIR/codegen 专项 Python 结构审计：515 个目标模块、0 findings。
+- [x] 编译器依赖审计：514 个手写模块、1,896 条边、0 个 SCC、0 条阶段反向依赖；生成源由统一 manifest 排除。
+- [x] HIR/MIR/codegen 专项 Python 结构审计：514 个手写目标模块、0 findings。
 - [x] 已迁移的公开职责 family 普遍具有 facade、contract、runtime-empty host、静态 `.pyi` 和结构测试。
 - [x] 当前工作树可导入主要 HIR/MIR/codegen composition root。
 
@@ -97,10 +97,12 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 
 ### PRE-003：把 Python 规范门禁扩展到全部手写 Python
 
-- [ ] 扩展 `tools/audit_python_coding_standard.py` 或新增上层聚合 gate，使其覆盖 `cyc/`、`typeflow/` 和 `tools/`。
-- [ ] 建立统一 generated-source manifest，至少登记 ANTLR、primitive registry 和 Unicode grapheme table；Ruff、BasedPyright、结构审计和大文件统计共用同一来源。
-- [ ] 明确排除 ANTLR、生成数据、缓存和外部产物；排除项必须对应权威生成器，并由 reproducibility / `--check` 测试验证生成结果同步。
-- [ ] 将 Ruff、BasedPyright 和项目结构扫描的范围差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
+- [x] 扩展 `tools/audit_python_coding_standard.py`，支持 `--scope compiler|all` 和 `--strict`，覆盖 `cyc/`、`typeflow/` 和 `tools/` 手写 Python。
+- [x] 建立统一 `tools/generated_source_manifest.json`，登记 ANTLR、primitive registry 和 Unicode grapheme table；源码发现、依赖审计和结构审计共用同一来源。
+- [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
+- [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
+
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。排除生成源后共有 `860` 个手写模块、`5,755` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。主要类别为超长行 3,292、公共 docstring 缺失 741、跨模块私有导入 865、动态 getattr/hasattr/setattr 368、`__all__` 缺失 136，以及类型注解和 `Any` 债务。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
