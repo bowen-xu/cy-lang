@@ -290,7 +290,7 @@ IR backend provider 边界。
 | CR-002 | 2026-07-28 | P1 | TypeFlow 编排 | report universe 来自整个共享 cache 并写回共享 HIR，可能污染分析范围 | 已完成 | 改为沿入口 HIR 的 `resolved_import_modules` 闭包遍历；补充不可达缓存模块隔离回归 |
 | CR-003 | 2026-07-28 | P2 | HIR/缓存 | 混合 `compiled` 字典和 HIR 动态字段承载 cache 类型与 module loading 生命周期 | 待处理 | 建模 compilation context、typed cache entry 与 module identity |
 | CR-004 | 2026-07-28 | P2 | TypeFlow 编排 | `_typeflow_return_gate_result` 动态写入且没有消费方 | 已完成 | 删除无效 HIR 字段写入；若未来确需跨阶段消费，再加入显式 metadata |
-| CR-005 | 2026-07-28 | P2 | 类型边界 | profiler protocol 不完整，HIR/provider 检测使用 `hasattr`/`getattr` 弱化既有类型契约 | 待处理 | 补全共享 protocol，并用准确领域类型和 provider contract |
+| CR-005 | 2026-07-28 | P2 | 类型边界 | profiler protocol 不完整，HIR/provider 检测使用 `hasattr`/`getattr` 弱化既有类型契约 | 进行中 | provider cache identity 已收口为 `IRBackendCacheKeyProvider`；继续补全 profiler protocol，并清理剩余 HIR/provider 动态边界 |
 | CR-006 | 2026-07-30 | P3 | HIR 编排 | `load_semantic_hir()` 后、单态化前重复运行未变化 HIR 的常量求值 | 待处理 | 当前证据表明可删除第二次调用；实现修改时补充“仅首轮调用一次”的编排测试，并保留 const + 单态化行为探针 |
 | CR-007 | 2026-07-30 | P2 | HIR 模块加载 | `load_semantic_hir()` 及直接 helper 的类型边界不完整，宽泛 cache、untyped profiler 和无返回类型 helper 传播 `Any` | 待处理 | 按函数级清单收紧签名；结构性问题分别通过 typed cache/load state、module metadata 和共享 profiler protocol 解决 |
 | CR-008 | 2026-07-30 | P3 | HIR provenance | `_tag_module_origin()` 注释把调用时机错误表述为 provenance 标记的因果依据 | 已完成 | 改为说明在外部声明进入前固定当前源码声明的原始归属，供后续 import、复制和依赖插入保留来源 |
@@ -329,6 +329,7 @@ IR backend provider 边界。
 | 2026-08-14 | CR-002 report scope 收口 | `cyc/compiler.py` 不再把共享 `compiled` cache 当作 TypeFlow 依赖图；report modules 仅沿入口已解析 import 闭包收集，并保持入口优先与 identity 去重 | 不改变 HIR/MIR/LLVM 产物；只排除不可达模块，避免跨入口共享 cache 污染分析上下文 | Ruff；compileall；`tests/unit/test_compiler_report_scope.py` 1 passed；BasedPyright 仅报告 compiler composition root 既有 4 errors/46 warnings | `e1661ee0` |
 | 2026-08-14 | CR-001 MIR 配置边界 | `MirLowerer` 接收 typed keyword configuration；删除 `cyc/compiler.py` 对 `_externalize_imported_dependencies` 的跨对象私有写入，EH helper fixture 改用公开构造边界并补齐最小组合状态 | 默认 false 与 split-object true 路径保持一致；不改变 MIR/LLVM ABI 或 zero-cost EH | Ruff；compileall；compiler/provider 6 passed；EH/capability 精准 11 passed；完整 `tests/unit/test_mir_eh.py` 143 passed | 待提交 |
 | 2026-08-14 | PRE-004 codegen 声明上下文闭包 | 新增 `CodegenDeclarationContext`，由 `LLVMCodeGen` 构造函数接收 class/protocol 声明；compiler 中的 HIR 筛选改为准确 `isinstance`，旧 setter 保留兼容 | 只迁移 HIR 声明索引输入，不改变 IR factory、MIR/LLVM ABI、EH 或生成顺序；现有 setter 调用仍同步兼容字段 | compiler scope 515 模块/0 findings；依赖 515 modules/1,898 edges/SCC 0；Ruff；compileall；codegen/compiler 精准 220 tests、19 subtests | 待提交 |
+| 2026-08-14 | CR-005 provider cache-key contract | 新增 `IRBackendCacheKeyProvider` runtime-checkable Protocol；`compile_file()` 通过显式 contract 获取稳定 provider cache key，保留不完整测试 doubles 的 identity fallback | 不改变完整 provider 的 cache key；未实现完整 provider contract 的旧测试对象仍按类型+identity 隔离，不扩大 ABI 或 native boundary | Ruff；compileall；provider/compiler 46 passed | 待提交 |
 
 ## 8. 例子程序规划与索引
 

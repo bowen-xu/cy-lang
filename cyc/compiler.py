@@ -14,7 +14,10 @@ from contextlib import AbstractContextManager
 from typing import Protocol, cast
 
 from cyc.codegen.declaration_context import CodegenDeclarationContext
-from cyc.codegen.ir_backend_provider import IRBackendProvider
+from cyc.codegen.ir_backend_provider import (
+    IRBackendCacheKeyProvider,
+    IRBackendProvider,
+)
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.hir.const_eval import ConstEvaluator
 from cyc.hir.module_dependencies import append_resolved_import_dependencies
@@ -401,8 +404,7 @@ def _ir_backend_provider_cache_key(provider: IRBackendProvider | None) -> str:
 
     # 优先使用 provider 声明的稳定键；兼容未实现 cache_key() 的过渡对象时
     # 退回实例身份，避免不同 provider 实例错误共享 IR。
-    cache_key = getattr(provider, "cache_key", None)
-    if callable(cache_key):
-        return str(cache_key())
+    if isinstance(provider, IRBackendCacheKeyProvider):
+        return str(provider.cache_key())
     provider_type = type(provider)
     return f"{provider_type.__module__}.{provider_type.__qualname__}:{id(provider)}"

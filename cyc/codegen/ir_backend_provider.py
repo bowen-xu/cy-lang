@@ -10,12 +10,23 @@ __all__: list[str] = [
     "IR_BACKEND_PROVIDER_MIGRATION_GROUPS",
     "IR_BACKEND_PROVIDER_MIGRATION_TARGETS",
     "IRBackendBuilderProvider",
+    "IRBackendCacheKeyProvider",
     "IRBackendConstantProvider",
     "IRBackendEHProvider",
     "IRBackendModuleProvider",
     "IRBackendProvider",
     "IRBackendTypeProvider",
 ]
+
+
+@runtime_checkable
+class IRBackendCacheKeyProvider(Protocol):
+    """声明 provider 用于编译缓存隔离的稳定身份能力。"""
+
+    def cache_key(self) -> str:
+        """返回影响编译缓存身份的稳定 provider 标识。"""
+
+        ...
 
 
 @runtime_checkable
@@ -599,14 +610,10 @@ class IRBackendProvider(
     IRBackendBuilderProvider,
     IRBackendConstantProvider,
     IRBackendEHProvider,
+    IRBackendCacheKeyProvider,
     Protocol,
 ):
     """聚合 Python codegen 所需的完整、可替换 producer contract。"""
-
-    def cache_key(self) -> str:
-        """返回影响编译缓存身份的稳定 provider 标识。"""
-
-        ...
 
 
 IR_BACKEND_PROVIDER_MIGRATION_TARGETS = (
