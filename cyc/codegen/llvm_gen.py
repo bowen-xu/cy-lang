@@ -10,6 +10,7 @@ from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.classes import ClassTypeCodegenMixin
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
 from cyc.codegen.containers import ContainerCodegenMixin
+from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.codegen.eh import EHCodegenMixin
 from cyc.codegen.externs import ExternDeclCodegenMixin
 from cyc.codegen.functions import FunctionCodegenMixin
@@ -64,6 +65,7 @@ class LLVMCodeGen(
         module_name: str = "main",
         *,
         ir_backend_provider: IRBackendProvider | None = None,
+        declaration_context: CodegenDeclarationContext | None = None,
     ) -> None:
         # 第一步：固定 provider 与 module，后续所有 IR 对象必须来自同一个 backend context。
         self._module_name = module_name
@@ -79,9 +81,12 @@ class LLVMCodeGen(
         self._global_var_cache: dict[str, object] = {}
         self._extra_personality_functions: dict[str, str] = {}
         self._class_types: dict[str, object] = {}
-        self._hir_classes: list[HirClass] = []
-        self._hir_class_map: dict[str, HirClass] = {}
-        self._hir_protocol_map: dict[str, HirProtocol] = {}
+        self._declaration_context = declaration_context or CodegenDeclarationContext()
+        self._hir_classes: list[HirClass] = self._declaration_context.classes
+        self._hir_class_map: dict[str, HirClass] = self._declaration_context.class_map
+        self._hir_protocol_map: dict[str, HirProtocol] = (
+            self._declaration_context.protocol_map
+        )
         self._callable_abi_metadata: MirCallableAbiMetadata = MirCallableAbiMetadata()
         self._vref_witness_descriptors: dict[str, object] = {}
         self._vref_witness_lookup_entries: dict[tuple[int, int], object] = {}
@@ -243,12 +248,14 @@ class LLVMCodeGen(
 
     def set_hir_classes(self, classes: list[HirClass]) -> None:
         """设置 type layout 与 class ABI 生成所需的 HIR 类。"""
-        self._hir_classes = classes
-        self._hir_class_map = {cls.name: cls for cls in classes}
+        self._declaration_context.set_classes(classes)
+        self._hir_classes = self._declaration_context.classes
+        self._hir_class_map = self._declaration_context.class_map
 
     def set_hir_protocols(self, protocols: list[HirProtocol]) -> None:
         """设置 vref interface 生成所需的 HIR protocol。"""
-        self._hir_protocol_map = {protocol.name: protocol for protocol in protocols}
+        self._declaration_context.set_protocols(protocols)
+        self._hir_protocol_map = self._declaration_context.protocol_map
 
     def _translate_instr(self, instr: MirInstr) -> None:
         if self._emit_memory_instr(instr) or self._emit_numeric_instr(instr):

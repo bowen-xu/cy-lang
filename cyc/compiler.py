@@ -13,12 +13,13 @@ import os
 from contextlib import AbstractContextManager
 from typing import Protocol, cast
 
+from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.llvm_gen import LLVMCodeGen
 from cyc.hir.const_eval import ConstEvaluator
 from cyc.hir.module_dependencies import append_resolved_import_dependencies
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
-from cyc.hir.nodes import HirModule
+from cyc.hir.nodes import HirClass, HirModule, HirProtocol
 from cyc.hir.semantic_analysis import (
     NameResolutionError,
     NameResolver,
@@ -177,9 +178,19 @@ def compile_file(
     # 第七步：将 MIR 转换为 LLVM IR。部分 class/interface ABI 信息尚未完整下沉到
     # MIR，因此 codegen 仍需显式接收 HIR 声明面以生成 layout、vref table 和
     # reflection metadata。
-    codegen = LLVMCodeGen(module_name, ir_backend_provider=ir_backend_provider)
-    codegen.set_hir_classes(_module_class_declarations(hir_module))
-    codegen.set_hir_protocols([d for d in hir_module.declarations if hasattr(d, "methods")])
+    declaration_context = CodegenDeclarationContext.from_declarations(
+        classes=_module_class_declarations(hir_module),
+        protocols=(
+            declaration
+            for declaration in hir_module.declarations
+            if isinstance(declaration, HirProtocol)
+        ),
+    )
+    codegen = LLVMCodeGen(
+        module_name,
+        ir_backend_provider=ir_backend_provider,
+        declaration_context=declaration_context,
+    )
     with profiler.stage("llvm.codegen", module=module_name):
         raw_ir = codegen.generate_ir(mir_module)
     profiler.snapshot("llvm.before_opt", raw_ir, kind="llvm-ir")
@@ -341,26 +352,26 @@ def _run_typeflow_return_gate(hir_module, *, mode: str, profiler=None) -> None:
         raise CompileError(str(e)) from e
 
 
-def _module_class_declarations(hir_module):
+def _module_class_declarations(hir_module: HirModule) -> list[HirClass]:
     """收集 LLVM codegen 仍需直接读取的顶层和 namespace class 声明。
 
     MIR 尚未承载全部 class layout、reflection 与 interface ABI 表面，因此
     codegen 需要对应 HIR class。顶层名称优先，避免 namespace 中的同名 class
     覆盖入口模块声明。
     """
-    classes = []
+    classes: list[HirClass] = []
     top_level_names = set()
     for decl in hir_module.declarations:
-        if hasattr(decl, "members"):
+        if isinstance(decl, HirClass):
             classes.append(decl)
             top_level_names.add(decl.name)
-        if hasattr(decl, "declarations"):
+        if isinstance(decl, HirModule):
             # namespace 内的 class 即使不是顶层声明，也可能被生成的
             # ABI surface 引用；同名时保留顶层 class，避免重复或错误覆盖。
             classes.extend(
                 nested
                 for nested in decl.declarations
-                if hasattr(nested, "members")
+                if isinstance(nested, HirClass)
                 and nested.name not in top_level_names
             )
     return classes

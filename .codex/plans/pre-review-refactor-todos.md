@@ -35,8 +35,8 @@
 
 以下项目已经通过，不应重复机械重构：
 
-- [x] 编译器依赖审计：514 个手写模块、1,896 条边、0 个 SCC、0 条阶段反向依赖；生成源由统一 manifest 排除。
-- [x] HIR/MIR/codegen 专项 Python 结构审计：514 个手写目标模块、0 findings。
+- [x] 编译器依赖审计：515 个手写模块、1,898 条边、0 个 SCC、0 条阶段反向依赖；生成源由统一 manifest 排除。
+- [x] HIR/MIR/codegen 专项 Python 结构审计：515 个手写目标模块、0 findings。
 - [x] 已迁移的公开职责 family 普遍具有 facade、contract、runtime-empty host、静态 `.pyi` 和结构测试。
 - [x] 当前工作树可导入主要 HIR/MIR/codegen composition root。
 
@@ -104,7 +104,7 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。最新采样为 `860` 个手写模块、`5,605` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 为 `514` 个模块、0 findings；本轮按用户确认暂缓 `typeflow/` 与 `tools/`，因此不把全仓 strict 绿灯作为当前批次验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。最新采样为 `860` 个手写模块、`5,605` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 为 `515` 个模块、0 findings；本轮按用户确认暂缓 `typeflow/` 与 `tools/`，因此不把全仓 strict 绿灯作为当前批次验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -127,6 +127,7 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
 - [ ] `LLVMCodeGen` 改为 codegen session + emitter collaborators；IR factory、type mapper、EH、container 和 call ABI 通过窄 contract 协作。
+- [x] `LLVMCodeGen` 首个声明上下文闭包：HIR class/protocol 列表与名称索引迁入 `CodegenDeclarationContext`，compiler 通过构造参数注入；旧 setter 仅作为兼容层保留。
 - [ ] 真实递归算法闭包可以保留在同一个 analyzer 内，不能为了减少 MRO 把递归环机械拆散。
 - [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
 

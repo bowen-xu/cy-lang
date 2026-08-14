@@ -328,6 +328,7 @@ IR backend provider 边界。
 | 2026-08-14 | PRE-003 统一源码清单与规范门禁基础设施 | generated-source manifest 统一 ANTLR、primitive registry、Unicode table 的排除边界；coding/dependency/feature/adhoc audit 复用共享 inventory；baseline 路径迁移精确对齐 | 审计边界和报告方式收敛，不改变产品行为、ABI、zero-cost EH、payload ownership 或 LLJIT/native IR | Ruff；相关 BasedPyright 0/0；compileall；30 个审计单元测试；feature/dependency JSON gate 通过；全仓 strict 暴露 860 模块/5,605 findings | 已完成基础设施，债务未完成 |
 | 2026-08-14 | CR-002 report scope 收口 | `cyc/compiler.py` 不再把共享 `compiled` cache 当作 TypeFlow 依赖图；report modules 仅沿入口已解析 import 闭包收集，并保持入口优先与 identity 去重 | 不改变 HIR/MIR/LLVM 产物；只排除不可达模块，避免跨入口共享 cache 污染分析上下文 | Ruff；compileall；`tests/unit/test_compiler_report_scope.py` 1 passed；BasedPyright 仅报告 compiler composition root 既有 4 errors/46 warnings | `e1661ee0` |
 | 2026-08-14 | CR-001 MIR 配置边界 | `MirLowerer` 接收 typed keyword configuration；删除 `cyc/compiler.py` 对 `_externalize_imported_dependencies` 的跨对象私有写入，EH helper fixture 改用公开构造边界并补齐最小组合状态 | 默认 false 与 split-object true 路径保持一致；不改变 MIR/LLVM ABI 或 zero-cost EH | Ruff；compileall；compiler/provider 6 passed；EH/capability 精准 11 passed；完整 `tests/unit/test_mir_eh.py` 143 passed | 待提交 |
+| 2026-08-14 | PRE-004 codegen 声明上下文闭包 | 新增 `CodegenDeclarationContext`，由 `LLVMCodeGen` 构造函数接收 class/protocol 声明；compiler 中的 HIR 筛选改为准确 `isinstance`，旧 setter 保留兼容 | 只迁移 HIR 声明索引输入，不改变 IR factory、MIR/LLVM ABI、EH 或生成顺序；现有 setter 调用仍同步兼容字段 | compiler scope 515 模块/0 findings；依赖 515 modules/1,898 edges/SCC 0；Ruff；compileall；codegen/compiler 精准 220 tests、19 subtests | 待提交 |
 
 ## 8. 例子程序规划与索引
 
