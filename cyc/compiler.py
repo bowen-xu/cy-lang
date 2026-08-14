@@ -146,7 +146,7 @@ def compile_file(
     # 第四步：告诉 TypeFlow，本次分析除入口模块外还应包含哪些导入模块。
     # 必须在 post-inference rewrite 前建立 report universe，后续新物化的语义细节
     # 才能在同一模块图中被审计。
-    _attach_typeflow_report_modules(hir_module, compiled)
+    _attach_typeflow_report_modules(hir_module)
 
     # 第五步：依据首轮名称绑定和类型推导的结果执行单态化。
     # 单态化会物化新的函数与表达式，其中部分节点缺少名称绑定和类型信息；
@@ -261,30 +261,30 @@ def _resolve_and_infer_hir(
         raise CompileError(f"Type error: {error}") from error
 
 
-def _attach_typeflow_report_modules(hir_module, compiled: dict) -> None:
+def _attach_typeflow_report_modules(hir_module: HirModule) -> None:
     """为 TypeFlow 附加入口模块及其导入模块的分析范围。
 
     TypeFlow 的跨模块返回类型分析只接收一个入口 ``HirModule``，因此通过
     ``module_metadata.typeflow_report_modules`` 找到本次报告应覆盖的其他模块。
 
-    当前实现从共享 ``compiled`` 缓存筛选 HIR；该缓存还混有 LLVM IR 等产物，
-    所以必须先做类型过滤。共享缓存可能包含当前入口不可达的模块，
-    此数据归属问题已记录为 CR-002。
+    report universe 只沿当前入口的已解析 import 图遍历；共享 ``compiled``
+    缓存可能同时包含其他入口和 LLVM IR，因此不再把缓存本身当作依赖图。
     """
-    modules = []
-    seen: set[str] = set()
+    modules: list[HirModule] = []
+    seen: set[int] = set()
 
-    # 第一步：入口模块必须排在首位；随后从混合缓存中筛出 HIR，
-    # 并按模块名去重。
-    for item in (hir_module, *compiled.values()):
-        if not isinstance(item, HirModule):
-            continue
-        name = getattr(item, "name", None)
-        key = name if name is not None else str(id(item))
-        if key in seen:
-            continue
-        seen.add(key)
-        modules.append(item)
+    def visit(module: HirModule) -> None:
+        marker = id(module)
+        if marker in seen:
+            return
+        seen.add(marker)
+        modules.append(module)
+        for imported in module.module_metadata.resolved_import_modules:
+            if isinstance(imported, HirModule):
+                visit(imported)
+
+    # 第一步：入口模块必须排在首位，随后沿已解析 import 图递归收集依赖。
+    visit(hir_module)
 
     # 第二步：为 report universe 中的每个模块附加同一视图，使 TypeFlow
     # 从任一模块开始查询时都能看到本轮准备的跨模块函数集合。
