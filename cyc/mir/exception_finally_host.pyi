@@ -32,7 +32,7 @@ class ExceptionFinallyHost(
     """汇总 try/finally 分析所需的非递归宿主能力。"""
 
     _class_fields: dict[str, dict[str, int]]
-    _current_func: MirFunction | None
+    _current_func: MirFunction
     _current_hir_func: HirFunction | None
     def _uses_zero_cost_exceptions(
         self,
@@ -346,6 +346,20 @@ class ExceptionFinallyHost(
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool: ...
+    def _try_supports_zero_cost_special_form(
+        self,
+        stmt: HirTry,
+        *,
+        current_func: HirFunction | None,
+        visiting: set[int],
+        requested_context: dict[str, set[str] | None],
+    ) -> bool: ...
+    def _new_try_callable_context(
+        self,
+        current_func: HirFunction,
+        requested_clean_context: dict[str, set[str] | None],
+        legacy_callable_boundary_names: set[str] | None,
+    ) -> TryCallableContext: ...
     def _try_finally_body_can_throw_user_exception(
         self, stmt: HirTry, current_func: HirFunction | None, visiting: set[int] | None
     ) -> bool: ...

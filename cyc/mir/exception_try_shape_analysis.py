@@ -63,60 +63,20 @@ class ExceptionTryShapeAnalysisMixin:
         }
 
         # 第一步：优先识别带 finally/return 的专用 lowering 形态。
-        if self._try_except_finally_supports_zero_cost_fast_path(
+        if self._try_supports_zero_cost_special_form(
             stmt,
             current_func=current_func,
             visiting=visiting,
-            **requested_context,
+            requested_context=requested_context,
         ):
             return True
-        if self._try_finally_supports_zero_cost_normal_only(
-            stmt, current_func=current_func, visiting=visiting
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_return_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_loop_exit_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_unwind_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-        ):
-            return True
-        if current_func is not None and not self._uses_zero_cost_exceptions(
-            current_func
-        ):
-            return False
-        if self._try_except_return_control_flow_supports_zero_cost(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if not stmt.except_clauses:
-            return False
-        if stmt.finally_body:
+        if not stmt.except_clauses or stmt.finally_body:
             return False
         if current_func is None:
             return False
-        clean_context = self._normalized_clean_callable_context(
+        context = self._new_try_callable_context(
             current_func,
-            **requested_clean_context,
-        )
-        context = TryCallableContext.from_normalized_context(
-            clean_context,
+            requested_clean_context,
             legacy_callable_boundary_names,
         )
         base_context = context.copy()
@@ -128,15 +88,9 @@ class ExceptionTryShapeAnalysisMixin:
         clean_callable_array_names = context.clean_callable_array_names
         clean_callable_list_iterator_names = context.clean_callable_list_iterator_names
         clean_callable_set_iterator_names = context.clean_callable_set_iterator_names
-        clean_callable_tuple_iterator_names = (
-            context.clean_callable_tuple_iterator_names
-        )
-        clean_callable_array_iterator_names = (
-            context.clean_callable_array_iterator_names
-        )
-        clean_callable_dict_view_iterator_names = (
-            context.clean_callable_dict_view_iterator_names
-        )
+        clean_callable_tuple_iterator_names = context.clean_callable_tuple_iterator_names
+        clean_callable_array_iterator_names = context.clean_callable_array_iterator_names
+        clean_callable_dict_view_iterator_names = context.clean_callable_dict_view_iterator_names
         legacy_callable_boundary_names = context.legacy_callable_boundary_names
         body_effect = self._zero_cost_try_body_effect_summary(
             stmt,
@@ -324,3 +278,72 @@ class ExceptionTryShapeAnalysisMixin:
             ):
                 return False
         return True
+
+    def _try_supports_zero_cost_special_form(
+        self: ExceptionFinallyHost,
+        stmt: HirTry,
+        *,
+        current_func: HirFunction | None,
+        visiting: set[int],
+        requested_context: dict[str, set[str] | None],
+    ) -> bool:
+        """判断 finally/return 专用 lowering 是否已经覆盖当前 try。"""
+
+        if self._try_except_finally_supports_zero_cost_fast_path(
+            stmt,
+            current_func=current_func,
+            visiting=visiting,
+            **requested_context,
+        ):
+            return True
+        if self._try_finally_supports_zero_cost_normal_only(
+            stmt, current_func=current_func, visiting=visiting
+        ):
+            return True
+        if self._try_finally_supports_zero_cost_return_cleanup(
+            stmt,
+            current_func=current_func,
+            visiting=visiting,
+            **requested_context,
+        ):
+            return True
+        if self._try_finally_supports_zero_cost_loop_exit_cleanup(
+            stmt,
+            current_func=current_func,
+            visiting=visiting,
+            **requested_context,
+        ):
+            return True
+        if self._try_finally_supports_zero_cost_unwind_cleanup(
+            stmt,
+            current_func=current_func,
+            visiting=visiting,
+        ):
+            return True
+        if current_func is not None and not self._uses_zero_cost_exceptions(
+            current_func
+        ):
+            return False
+        return self._try_except_return_control_flow_supports_zero_cost(
+            stmt,
+            current_func=current_func,
+            visiting=visiting,
+            **requested_context,
+        )
+
+    def _new_try_callable_context(
+        self: ExceptionFinallyHost,
+        current_func: HirFunction,
+        requested_clean_context: dict[str, set[str] | None],
+        legacy_callable_boundary_names: set[str] | None,
+    ) -> TryCallableContext:
+        """从当前函数建立独立的 try 路径 callable 证明状态。"""
+
+        clean_context = self._normalized_clean_callable_context(
+            current_func,
+            **requested_clean_context,
+        )
+        return TryCallableContext.from_normalized_context(
+            clean_context,
+            legacy_callable_boundary_names,
+        )

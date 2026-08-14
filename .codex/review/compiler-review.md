@@ -13,8 +13,8 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-08-14
-- 当前阶段：核心 `cyc/` 结构重构批次进行中；HIR/MIR/codegen 规范专项已绿，PRE-004 及核心全仓结构债务仍在处理；`typeflow/` 与 `tools/` 按用户要求暂缓
+- 最近更新：2026-08-15
+- 当前阶段：核心 `cyc/` 规范批次已绿；PRE-004 及核心结构债务仍在处理；`typeflow/` 与 `tools/` 按用户要求暂缓
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
 - 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
   先做窄而完整的纵向追踪，再扩展 review 范围。
@@ -291,7 +291,7 @@ IR backend provider 边界。
 | CR-003 | 2026-07-28 | P2 | HIR/缓存 | 混合 `compiled` 字典和 HIR 动态字段承载 cache 类型与 module loading 生命周期 | 待处理 | 建模 compilation context、typed cache entry 与 module identity |
 | CR-004 | 2026-07-28 | P2 | TypeFlow 编排 | `_typeflow_return_gate_result` 动态写入且没有消费方 | 已完成 | 删除无效 HIR 字段写入；若未来确需跨阶段消费，再加入显式 metadata |
 | CR-005 | 2026-07-28 | P2 | 类型边界 | profiler protocol 不完整，HIR/provider 检测使用 `hasattr`/`getattr` 弱化既有类型契约 | 进行中 | provider cache identity 已收口为 `IRBackendCacheKeyProvider`；继续补全 profiler protocol，并清理剩余 HIR/provider 动态边界 |
-| CR-006 | 2026-07-30 | P3 | HIR 编排 | `load_semantic_hir()` 后、单态化前重复运行未变化 HIR 的常量求值 | 待处理 | 当前证据表明可删除第二次调用；实现修改时补充“仅首轮调用一次”的编排测试，并保留 const + 单态化行为探针 |
+| CR-006 | 2026-07-30 | P3 | HIR 编排 | `load_semantic_hir()` 后、单态化前重复运行未变化 HIR 的常量求值 | 已完成 | 删除 post-inference 重复求值；保留单态化后的名称绑定与类型推导，并增加只调用首轮 `ConstEvaluator` 的回归测试 |
 | CR-007 | 2026-07-30 | P2 | HIR 模块加载 | `load_semantic_hir()` 及直接 helper 的类型边界不完整，宽泛 cache、untyped profiler 和无返回类型 helper 传播 `Any` | 待处理 | 按函数级清单收紧签名；结构性问题分别通过 typed cache/load state、module metadata 和共享 profiler protocol 解决 |
 | CR-008 | 2026-07-30 | P3 | HIR provenance | `_tag_module_origin()` 注释把调用时机错误表述为 provenance 标记的因果依据 | 已完成 | 改为说明在外部声明进入前固定当前源码声明的原始归属，供后续 import、复制和依赖插入保留来源 |
 | CR-009 | 2026-08-14 | P2 | TypeFlow 结构 | `TypeFlowEngine` 由 100+ 编号 mixin 组成，分片通过开放式 `self` 和 facade 转口共享依赖，F401/F821 无法作为普通 lint 安全删除 | 暂缓 | 已完成首批真实递归闭包与 facade owner 收口；后续 session/capability 迁移待恢复 TypeFlow 批次后继续 |
@@ -330,6 +330,12 @@ IR backend provider 边界。
 | 2026-08-14 | CR-001 MIR 配置边界 | `MirLowerer` 接收 typed keyword configuration；删除 `cyc/compiler.py` 对 `_externalize_imported_dependencies` 的跨对象私有写入，EH helper fixture 改用公开构造边界并补齐最小组合状态 | 默认 false 与 split-object true 路径保持一致；不改变 MIR/LLVM ABI 或 zero-cost EH | Ruff；compileall；compiler/provider 6 passed；EH/capability 精准 11 passed；完整 `tests/unit/test_mir_eh.py` 143 passed | `09c4b280` |
 | 2026-08-14 | PRE-004 codegen 声明上下文闭包 | 新增 `CodegenDeclarationContext`，由 `LLVMCodeGen` 构造函数接收 class/protocol 声明；compiler 中的 HIR 筛选改为准确 `isinstance`，旧 setter 保留兼容 | 只迁移 HIR 声明索引输入，不改变 IR factory、MIR/LLVM ABI、EH 或生成顺序；现有 setter 调用仍同步兼容字段 | compiler scope 515 模块/0 findings；依赖 515 modules/1,898 edges/SCC 0；Ruff；compileall；codegen/compiler 精准 220 tests、19 subtests | `c2a57782` |
 | 2026-08-14 | CR-005 provider cache-key contract | 新增 `IRBackendCacheKeyProvider` runtime-checkable Protocol；`compile_file()` 通过显式 contract 获取稳定 provider cache key，保留不完整测试 doubles 的 identity fallback | 不改变完整 provider 的 cache key；未实现完整 provider contract 的旧测试对象仍按类型+identity 隔离，不扩大 ABI 或 native boundary | Ruff；compileall；provider/compiler 46 passed | `842acf81` |
+| 2026-08-14 | CR-006 post-inference const evaluation | 删除 `load_semantic_hir()` 已完成后的重复 `ConstEvaluator` 遍历；单态化后仍执行 NameResolver/TypeInferrer 恢复新 HIR 语义 | 不改变常量值、单态化实例或 MIR 输入；只移除无语义增量的重复遍历 | `compileall`；compiler Ruff；post-inference 精准回归 1 passed | 当前批次 |
+| 2026-08-14 | PRE-004 MIR host contract 校正 | `.pyi` 宿主契约声明真实 exception state、可空 current block/function，并让异常 host 复用 function host 的共享能力边界 | 仅修正静态 contract；MIR lowering、zero-cost EH 和运行时状态初始化不变 | `ruff`；`compileall`；`test_mir_eh` 143 passed；compiler BasedPyright 的剩余错误仍是 mixin 方法签名冲突，未以 suppression 掩盖 | 当前批次 |
+| 2026-08-15 | PRE-004 codegen host-view 收尾 | LLVMCodeGen dispatcher 对 vref/table、memory、container cleanup、variant、call 使用显式 feature host view；host runtime MRO 保留为空壳，静态 contract 不再回注完整 facade | 只改变静态消费边界；zero-cost EH、payload ownership、MIR/LLVM ABI 和 LLJIT/native IR 生成路径保持不变 | 三个 composition root BasedPyright 0/0；`cyc` compileall；修改范围 Ruff；结构门禁 60 passed / 128 subtests；EH/container/vref/callable integration 631 passed / 74 subtests；`ExceptionAbi` 18 passed | 当前工作树 |
+| 2026-08-15 | PRE-001 compiler 规范余项收口 | 将 compiler scope 余下超长签名/调用换行，动态 `_current_func` 访问改为显式字段与缺失上下文处理；移除同批次未使用导入，并让 residual audit 区分 Protocol `...` 契约声明与真实实现 | 仅改变静态可读性、契约表达和审计判定；未改变 MIR lowering、zero-cost EH、payload ownership、MIR/LLVM ABI 或 LLJIT/native IR | coding-standard strict 516 modules / 0 findings；`cyc` compileall；修改范围 Ruff；三个 composition root BasedPyright 0/0；`test_exception_abi_residual_audit` 47 passed；相关结构回归 26 tests / 73 subtests | 当前工作树 |
+| 2026-08-15 | PRE-010 list index loop 职责闭包 | 将 `_lower_list_index_loop` 拆为状态准备、prologue、condition、body、step 和 callable metadata helper；静态 host contract 只在类型检查生效，运行时不改变 MRO | 保留 target binding restore、cleanup loop、list callable metadata 与 enumerate(index,value) 语义；不改变 MIR/LLVM ABI、zero-cost EH 或 LLJIT/native IR | 模块 compileall；Ruff；BasedPyright 0 errors；list/enumerate 精准 integration 2 passed；`test_exception_abi_residual_audit` 47 passed | 当前工作树 |
+| 2026-08-15 | PRE-010 exception try-shape context 职责闭包 | 将 `_try_supports_zero_cost_fast_path` 的 special-form 判定与 callable context 初始化抽为命名 helper；body/catch 扫描暂保留在主编排方法，避免在本批次复制 payload/cleanup 状态 | 保留 try/except/finally 判定顺序、payload narrowing、callable ownership 与 zero-cost EH 语义；不改变 MIR/LLVM ABI 或 LLJIT/native IR 边界 | 模块 compileall；Ruff；BasedPyright 0 errors / 0 warnings；`test_mir_eh.py` 143 passed；exception integration 282 passed / 35 subtests | 当前工作树 |
 
 ## 8. 例子程序规划与索引
 

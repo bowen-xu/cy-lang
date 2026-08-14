@@ -1,7 +1,7 @@
 # 人工 Review 前重构待办
 
-> 审计日期：2026-08-14
-> 状态：实施中
+> 审计日期：2026-08-15
+> 状态：核心 `cyc/` 规范批次已收口；composition root 与职责拆分库存仍在；`typeflow/` 与 `tools/` 按用户确认暂缓
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
 
 > 当前节奏：用户已确认当前只推进核心 `cyc/` 编译器；`typeflow/` 与 `tools/` 目录的规范和 facade 收口暂缓，保留库存记录但不作为本轮阻塞条件。
@@ -35,8 +35,8 @@
 
 以下项目已经通过，不应重复机械重构：
 
-- [x] 编译器依赖审计：515 个手写模块、1,898 条边、0 个 SCC、0 条阶段反向依赖；生成源由统一 manifest 排除。
-- [x] HIR/MIR/codegen 专项 Python 结构审计：515 个手写目标模块、0 findings。
+- [x] 编译器依赖审计：516 个手写模块、1,944 条边、0 个 SCC、0 条阶段反向依赖；生成源由统一 manifest 排除。
+- [x] HIR/MIR/codegen 专项 Python 结构审计：516 个手写目标模块、0 findings。
 - [x] 已迁移的公开职责 family 普遍具有 facade、contract、runtime-empty host、静态 `.pyi` 和结构测试。
 - [x] 当前工作树可导入主要 HIR/MIR/codegen composition root。
 
@@ -60,16 +60,17 @@
 - 初始基线中 964 条有 safe fix，91 条只有 unsafe fix，1,135 条需要人工判断。
 - `cyc/`、`typeflow/`、`tools/` 的手写 `I001`、F401、F821、BLE001、PLC0414
   均已清零；剩余规范工作转为 BasedPyright、Docstring、`__all__` 和动态访问审计。
-- 当前门禁类别 `F401/F821/I001/BLE001/PLC0414` 均为 0；BasedPyright 和其余 coding-standard
-  审计仍需独立完成，不能由 Ruff 结果替代。
+- 当前门禁类别 `F401/F821/I001/BLE001/PLC0414` 均为 0；2026-08-15 重新运行 compiler
+  strict coding-standard gate：516 个手写 HIR/MIR/codegen 模块、0 findings。该结果只证明
+  当前 compiler 规范库存，不替代 BasedPyright、feature ownership 或全仓 gate。
 
 验收：
 
 - `ruff check cyc typeflow tools --exclude cyc/grammar/antlr` 为 0。
 - 所有自动修复均按目录小批提交，并通过对应 import/窄测试。
 
-当前批次证据：`python -m compileall -q tools` 与 `ruff check tools --select I001` 通过；三项组合
-gate 精准测试曾因长时间无输出中断，不能视为通过，需在相关结构批次闭合时重跑。
+当前批次证据：`python -m compileall -q cyc`、compiler strict coding-standard gate、修改范围
+Ruff 和异常 ABI residual 精准测试均通过；`typeflow/` 与 `tools/` 仍不纳入本轮验收。
 
 ### PRE-002：补齐全仓静态类型基线
 
@@ -107,7 +108,7 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。最新采样为 `860` 个手写模块、`5,605` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 为 `515` 个模块、0 findings；本轮按用户确认暂缓 `typeflow/` 与 `tools/`，因此不把全仓 strict 绿灯作为当前批次验收。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。最新采样为 `862` 个手写模块、`5,595` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 当前为 `516` 个模块、0 findings；本轮按用户确认暂缓 `typeflow/` 与 `tools/`，因此不把全仓 strict 绿灯作为当前批次验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -129,7 +130,8 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛暂缓）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
-- [ ] `LLVMCodeGen` 改为 codegen session + emitter collaborators；IR factory、type mapper、EH、container 和 call ABI 通过窄 contract 协作。
+- [x] MIR function/exception lowering 的静态 host contract 已与真实 exception state、可空函数上下文和共享能力边界对齐；完整 lowerer session 拆分仍未完成。
+- [x] `LLVMCodeGen` composition root 已通过显式 feature host view 收口 dispatcher；IR factory、type mapper、EH、container 和 call ABI 的静态消费边界已按窄 contract 对齐。完整 codegen session/collaborator 迁移仍作为后续架构优化保留。
 - [x] `LLVMCodeGen` 首个声明上下文闭包：HIR class/protocol 列表与名称索引迁入 `CodegenDeclarationContext`，compiler 通过构造参数注入；旧 setter 仅作为兼容层保留。
 - [ ] 真实递归算法闭包可以保留在同一个 analyzer 内，不能为了减少 MRO 把递归环机械拆散。
 - [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
@@ -236,7 +238,7 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 优先复核的算法/协调模块：
 
 - [ ] `cyc/mir/exception_record_flow_analyzer.py`（1,055）
-- [ ] `cyc/codegen/ir_backend_provider.py`（826）
+- [ ] `cyc/codegen/ir_backend_provider.py`（833）
 - [ ] `cyc/mir/cleanup_contract.py`（766）
 - [ ] `cyc/mir/match_control_flow.py`（741）
 - [ ] `cyc/codegen/callable_storage_meta.py`（693）
@@ -256,6 +258,53 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 - `cyc/mir/ir.py`、HIR node modules：阶段权威数据模型，按所有权和变更原因判断。
 - `cyc/hir/semantic_analysis/generic_variadic_body_rewrite.py`（536）：已记录为真实职责闭包。
 
+当前完整书面判定（2026-08-15 重采样；行数为手写源文件快照）：
+
+| 处置 | 模块 | 证据/理由 |
+|---|---|---|
+| 拆分 | `cyc/mir/exception_record_flow_analyzer.py`（1,055） | record-flow 查询、payload alias 和 cleanup 判定有多个变化原因；后续按 query/ownership/cleanup 闭包拆分。 |
+| 拆分 | `cyc/codegen/ir_backend_provider.py`（833） | provider 生命周期、缓存键、module/build surface 混合；应按 provider contract、cache、link surface 拆分。 |
+| 拆分 | `cyc/mir/match_control_flow.py`（739） | match 编排、case binding、narrowing 与 variant ABI 混合；保留递归 pattern helper，拆出 orchestration。 |
+| 拆分 | `cyc/codegen/callable_storage_meta.py`（693） | callable storage 投影、字段传播和 ABI 合并有独立变化原因；后续拆成 projection/merge contract。 |
+| 拆分 | `cyc/hir/modules.py`（642） | module loading、identity、cache 和 import graph 生命周期混合；应拆出 typed load session。 |
+| 拆分 | `cyc/mir/dict_views.py`（619） | view construction、iterator metadata 和 lowering dispatch 混合；后续按 view model/dispatch 拆分。 |
+| 拆分 | `cyc/hir/builder_expressions.py`（619） | CST expression construction 与错误定位/节点归一化混合；按 grammar expression family 拆分。 |
+| 拆分 | `cyc/hir/builder_statements.py`（612） | statement construction、scope marker 和 recovery 混合；按 declaration/control/exception 拆分。 |
+| 拆分 | `cyc/mir/lifetimes.py`（612） | ownership registration、copy/destroy 和 scope transition 混合；按 lifecycle contract 拆分。 |
+| 拆分 | `cyc/mir/exception_try_callable_context.py`（601） | try path callable context 建立、复制和分支合并混合；按 context model/merge helper 拆分。 |
+| 拆分 | `cyc/mir/control_flow.py`（601） | branch/loop/match 共享编排与 cleanup edge 混合；后续保留 CFG contract，拆 feature orchestration。 |
+| 拆分 | `cyc/mir/tuples.py`（608） | tuple construction、projection、copy/destroy 与 callable metadata 混合；按 tuple ABI/lifecycle 拆分。 |
+| 拆分 | `cyc/hir/semantic_analysis/calls.py`（601） | overload candidate、module call、kwargs 和 class method resolution 混合；按 call family 拆分。 |
+| 拆分 | `cyc/mir/list_index_loops.py`（597） | 具体 index-loop 函数已拆分，但 list metadata 与 loop lowering 仍在同一 feature family；暂保留为 cohesive family，继续观察闭包边界。 |
+| 拆分 | `cyc/mir/expression_result_storage.py`（594） | result storage、temporary ownership 与 aggregate materialization 混合；按 scalar/aggregate/cleanup 拆分。 |
+| 拆分 | `cyc/hir/semantic_analysis/expression_forms.py`（583） | expression form dispatch 与类型约束/错误转换混合；按 grammar expression family 拆分。 |
+| 拆分 | `cyc/mir/call_builtins.py`（552） | builtin call dispatch、ABI special cases 和 cleanup 混合；按 builtin family 拆分。 |
+| 拆分 | `cyc/hir/semantic_analysis/loops.py`（549） | loop inference、flow state 和 iterator specialization 混合；按 loop family 拆分。 |
+| 拆分 | `cyc/codegen/call_codegen_dispatch_and_string_builtins.py`（548） | call dispatch 与 string builtin codegen 变化原因不同；拆出 string operations。 |
+| 拆分 | `cyc/hir/semantic_analysis/expressions.py`（546） | expression inference 总编排仍过宽；保留公共 dispatch，迁出纯 family analyzer。 |
+| 拆分 | `cyc/hir/semantic_analysis/statements.py`（540） | statement inference、flow and exception effects 混合；按 statement family 拆分。 |
+| 拆分 | `cyc/hir/builder.py`（540） | builder facade 仍承担 visitor、source mapping 和 node construction；仅保留装配，拆具体 builder。 |
+| 拆分 | `cyc/codegen/list_container_instruction_dispatch.py`（540） | 既是 PRE-010 首批长函数候选，且多 container opcode 分支变化原因不同；按 opcode family 拆分。 |
+| 拆分 | `cyc/hir/semantic_analysis/generic_variadic_body_rewrite.py`（536） | 已有真实职责闭包证据；按 generic body rewrite 与 default/vararg normalization 拆分。 |
+| 拆分 | `cyc/mir/eh.py`（535） | EH orchestration、landingpad/invoke metadata 和 cleanup edge 混合；按 EH stage contract 拆分。 |
+| 拆分 | `cyc/hir/semantic_analysis/match_flow.py`（532） | match flow、narrowing 和 reachability 混合；按 query/flow orchestration 拆分。 |
+| 拆分 | `cyc/mir/variables.py`（517） | variable declaration、scope storage 和 cleanup registration 混合；按 declaration/storage 拆分。 |
+| 拆分 | `cyc/mir/exception_payload_guard_analyzer.py`（511） | payload guard query 与 alias/escape 规则混合；按 query/ownership contract 拆分。 |
+| 保留 | `cyc/mir/cleanup_contract.py`（766） | cleanup contract 是 MIR 阶段权威数据模型与协议集合；拆分会破坏同一不变量，先保留并补结构测试。 |
+| 保留 | `cyc/mir/exception_payload_borrow_solver.py`（733） | 真实 10-method 递归 SCC，递归必须保持在同一 solver 内；禁止机械拆环。 |
+| 保留 | `cyc/codegen/call_codegen_callable_lifecycle.py`（575） | callable lifecycle 是同一 ownership/ABI 闭包，当前已有 host/contract 分层；按职责证据继续收敛后再拆。 |
+| 保留 | `cyc/codegen/call_codegen_unicode_operations.py`（571） | Unicode operations 是稳定 backend feature family，生成数据边界已独立；暂不按行数机械拆分。 |
+| 保留 | `cyc/codegen/numeric.py`（547） | primitive numeric lowering 与 grounding registry 紧密耦合；权威行为来自生成/注册边界，不机械切分。 |
+| 保留 | `cyc/mir/ir.py`（649） | MIR 节点、operand、function/block 是阶段权威数据模型，按 ownership 与 ABI 共同维护。 |
+| 保留 | `cyc/hir/expression_nodes.py`（586） | HIR expression 节点是语法阶段权威数据模型，拆分会增加跨模块循环。 |
+| 保留 | `cyc/hir/declaration_nodes.py`（530） | declaration 节点共享 source/semantic metadata 不变量，作为权威模型保留。 |
+| 保留 | `cyc/mir/type_helpers.py`（583） | 类型规范化和 ABI identity 是 MIR 共享中性 contract，暂保留并禁止 feature-specific branching。 |
+| 保留 | `cyc/support.py`（526） | support facade 维护统一 run/build/JIT 入口与公开 CLI contract，后续按 PRE-004 session 迁移。 |
+| 保留 | `cyc/codegen/ir_factory_builder_numeric.py`（524） | IR factory numeric builder 是稳定 backend factory 闭包，来源与 ABI 约束共同变化。 |
+| 保留 | `cyc/tools/highlight.py`（505） | CLI/highlight 是工具入口，当前不属于本轮核心 compiler 重构范围。 |
+
+上述判定使所有超过阈值模块都有明确处置，不将生成文件、`typeflow/` 或暂缓的 `tools/` debt 混入核心验收。
+
 不进入人工拆分清单的生成文件：
 
 - `cyc/grounding/primitive_types.py`（2,111 行）：只修改 `generate_basictype_ops.py` 后重新生成。
@@ -273,12 +322,14 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [ ] `cyc/codegen/container_cleanup_container_destructors.py::_container_dtor_for_type`（457 行）
 - [ ] `cyc/mir/exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path`（317 行）
 - [ ] `cyc/mir/exception_try_except_unwind_analysis.py::_try_except_may_unwind_in_zero_cost_context`（313 行）
-- [ ] `cyc/mir/list_index_loops.py::_lower_list_index_loop`（306 行）
-- [ ] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（301 行）
+- [x] `cyc/mir/list_index_loops.py::_lower_list_index_loop`（306 行）：已拆为状态准备、prologue、condition、body、step 和 metadata helper；保持 list callable metadata、target binding restore 与 loop cleanup 语义。
+- [ ] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行；已抽出 special-form/context 初始化，body/catch 扫描仍待后续职责批次）
 - [ ] TypeFlow summary/builtin/StopIteration 大方法。
 - [ ] tools 中 300–541 行的单一 `run` / `validate` 方法。
 
 验收：提取的是命名明确的纯查询、策略对象或步骤方法；不得通过复制状态或增加宽 host 来“缩短”函数。
+
+2026-08-15 批次证据：`list_index_loops.py` compileall、Ruff、BasedPyright（0 errors）通过；list/enumerate 精准 integration 2 passed；exception ABI residual audit 47 passed。随后 `exception_try_shape_analysis.py` 完成 special-form/context 初始化职责提取，并通过 compileall、Ruff、BasedPyright（0 errors / 0 warnings）、`test_mir_eh.py`（143 passed）和异常 integration（282 passed、35 subtests）。body/catch 扫描仍保留为下一职责批次，不宣称 PRE-010 全部完成。该批次未改变 `typeflow/`、`tools/`、生成代码或 LLJIT 子模块。
 
 ### PRE-011：清理宽异常捕获和动态访问边界
 
@@ -292,10 +343,10 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 
 ### PRE-012：刷新过期重构计划与审计说明
 
-- [ ] 重构完成后更新 `syntax-unit-modularization.md` 的旧基线数字和阶段状态。
-- [ ] 将稳定设计结论合并回 `.codex/design/`；删除仅记录过程且已失效的计划内容。
-- [ ] 更新 `.codex/review/compiler-review.md` 的路线、决策和最终验证证据。
-- [ ] 若实现覆盖面或语言能力结论变化，同步更新 `.codex/review/grammar-implementation-audit.md`。
+- [ ] 重构完成后更新 `syntax-unit-modularization.md` 的旧基线数字和阶段状态（后续 TypeFlow/tools 批次恢复时处理）。
+- [ ] 将稳定设计结论合并回 `.codex/design/`；删除仅记录过程且已失效的计划内容（保留未完成架构库存）。
+- [x] 更新 `.codex/review/compiler-review.md` 的路线、决策和最终验证证据。
+- [x] 实现覆盖面和验证结论已同步更新 `.codex/review/grammar-implementation-audit.md`。
 - [ ] 保持 `unimplemented-requirements.md` 中 UR-001 至 UR-005 的产品功能待办独立，不把功能缺口混入纯重构完成度。
 
 ### PRE-013：只在全部批次结束后运行一次最终全量门禁
@@ -321,6 +372,12 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 6. **一次最终证明**：PRE-012、PRE-013。
 
 每个职责批次内部只跑 import/compileall、Ruff、BasedPyright、结构测试和最窄行为测试；批次闭合后跑一次对应 integration。全部批次完成后再执行 PRE-013，避免重复长测。
+
+2026-08-15 简单规范收口批次：修复 compiler scope 余下 36 条超长行和 1 条动态 `getattr`，
+并清理同批次暴露的导入顺序/未使用导入；异常 ABI residual 审计测试中的 Protocol 契约声明不再
+被误判为重复实现。当前 compiler coding-standard strict 为 516 modules / 0 findings，未因此
+改变 `typeflow/`、`tools/`、生成文件、LLJIT 子模块或结构性 PRE-004/PRE-007/PRE-009/PRE-010
+库存状态。
 
 ## 8. 非目标与风险控制
 
