@@ -4,18 +4,21 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from collections.abc import Iterable
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _slice_const,
 )
-from typeflow._engine_model import (
-    _STATIC_SEARCH_MISSING,
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    Expr,
-    Iterable,
-    SliceExpr,
     TypeEnv,
-    replace,
+)
+from typeflow.engine_constants import _STATIC_SEARCH_MISSING
+from typeflow.model import (
+    Expr,
+    SliceExpr,
 )
 
 

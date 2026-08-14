@@ -4,23 +4,28 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.classes import ClassDef
+from typeflow.domain import (
     AbstractValue,
-    ClassDef,
-    Expr,
-    FunctionDef,
-    NewObject,
     TypeEnv,
-    TypeFlowError,
-    TypeIs,
-    TypeKey,
-    TypeKind,
-    TypeOf,
     TypeSet,
+)
+from typeflow.functions import FunctionDef
+from typeflow.model import (
+    Expr,
+    NewObject,
+    TypeIs,
+    TypeOf,
     UnsafeCast,
     VariantCons,
+)
+from typeflow.types import (
+    TypeKey,
+    TypeKind,
     parse_type,
-    replace,
     type_members_from_storage_type,
     variant_members_in_source_order,
 )

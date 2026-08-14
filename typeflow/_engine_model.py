@@ -2,25 +2,11 @@
 
 from __future__ import annotations
 
-import math
-from collections import deque
-from collections.abc import Iterable, Sequence
-from copy import deepcopy
-from dataclasses import dataclass, field, is_dataclass, replace
-from dataclasses import fields as dataclass_fields
-from typing import Any
+from dataclasses import dataclass, field
 
-from typeflow.cfg import CFGBuilder, ControlFlowGraph, ExceptionRoute
-from typeflow.classes import ClassDef, FieldDef, InterfaceDef
 from typeflow.domain import (
-    DELETED_CONST,
-    UNKNOWN_CONST,
     AbstractValue,
-    BindingFact,
-    LazyIteratorEffect,
     TypeEnv,
-    TypeSet,
-    literal_type,
 )
 from typeflow.engine_result_join import (
     join_escape_site_contexts,
@@ -29,141 +15,12 @@ from typeflow.engine_result_join import (
 )
 from typeflow.functions import (
     EffectSet,
-    FunctionDef,
-    FunctionKey,
-    FunctionParam,
-    FunctionSummary,
-    ModuleDef,
-    ModuleSummary,
-    SummaryStatus,
-    module_import_dependencies,
-)
-from typeflow.model import (
-    ArrayLiteral,
-    Assign,
-    AssignmentTarget,
-    BinOp,
-    BoolLiteral,
-    Call,
-    ClassPatternMatch,
-    ConditionalExpr,
-    Del,
-    Deref,
-    DictLiteral,
-    Escape,
-    ExceptHandler,
-    ExceptionBind,
-    Expr,
-    ExprStmt,
-    FieldAccess,
-    FieldAssign,
-    For,
-    ForIterableNonEmpty,
-    ForIterBinding,
-    GlobalDecl,
-    HasAttr,
-    If,
-    IndexAccess,
-    IndexAssign,
-    Invoke,
-    IsInstance,
-    KwStarArg,
-    LambdaExpr,
-    ListLiteral,
-    Literal,
-    LiteralPatternMatch,
-    LocalFunctionExpr,
-    Match,
-    MatchBind,
-    MatchNonExhaustive,
-    MatchPattern,
-    MatchUnbind,
-    MethodCall,
-    Move,
-    Name,
-    NewObject,
-    NonlocalDecl,
-    Pass,
-    PlacementArray,
-    PlacementNew,
-    Raise,
-    RefAssign,
-    RefOf,
-    Return,
-    SetLiteral,
-    SliceExpr,
-    StarArg,
-    Stmt,
-    Try,
-    TupleAssign,
-    TupleLiteral,
-    TuplePatternMatch,
-    TypeIs,
-    TypeLiteral,
-    TypeOf,
-    UnaryOp,
-    UnsafeCast,
-    VarDecl,
-    VariantCons,
-    While,
-)
-from typeflow.policy import TypeFlowPolicy, VariantPolicy
-from typeflow.types import (
-    TypeAliasResolver,
-    TypeKey,
-    TypeKind,
-    parse_type,
-    storage_type_from_members,
-    type_members_from_storage_type,
-    variant_members_in_source_order,
 )
 from typeflow.validation import ValidationIssue, validate_lowering_ready
 
 
 class TypeFlowError(Exception):
     pass
-
-
-_NOT_CREF_PARAM = object()
-_DYNAMIC_SLICE_BOUND = object()
-_STATIC_SEARCH_MISSING = object()
-_MIN_MAX_KEY_MARKER = object()
-_MIN_MAX_DEFAULT_MARKER = object()
-_ZIP_STRICT_MARKER = object()
-_PRINT_SEP_MARKER = object()
-_PRINT_END_MARKER = object()
-_SET_MAYBE_PRESENT_ORIGIN = "set maybe-present dynamic member"
-_DICT_DYNAMIC_KEY_MARKER = "typeflow_dynamic_dict_key"
-_DICT_DYNAMIC_REMOVE_KEY_MARKER = "typeflow_dynamic_dict_remove_key"
-_WIDENED_ALLOC_GENERATION = 1_000_000_000
-_INTEGER_PRIMITIVES = frozenset(parse_type(name) for name in (
-    "int8",
-    "int16",
-    "int32",
-    "int64",
-    "uint8",
-    "uint16",
-    "uint32",
-    "uint64",
-))
-_BOOL_PRIMITIVE = parse_type("bool")
-_INTEGER_LIKE_PRIMITIVES = frozenset((*_INTEGER_PRIMITIVES, _BOOL_PRIMITIVE))
-_FLOAT_PRIMITIVES = frozenset(parse_type(name) for name in ("float32", "float64"))
-_DYNAMIC_KWARGS_NAME = "**dynamic"
-_STR_PREDICATE_METHODS = frozenset((
-    "isascii",
-    "isalnum",
-    "isalpha",
-    "isdecimal",
-    "isdigit",
-    "isnumeric",
-    "isspace",
-    "islower",
-    "isupper",
-    "isidentifier",
-    "isprintable",
-    "istitle",
-))
 
 
 @dataclass
@@ -204,7 +61,7 @@ class TypeFlowResult:
 
 
 @dataclass
-class _BlockResult:
+class BlockResult:
     env: TypeEnv
     returns: AbstractValue = field(default_factory=AbstractValue.bottom)
     effect_env: TypeEnv = field(default_factory=TypeEnv.unreachable)
@@ -212,8 +69,8 @@ class _BlockResult:
     return_site_envs: dict[int, TypeEnv] = field(default_factory=dict)
     escape_sites: dict[int, tuple[str, AbstractValue, TypeEnv]] = field(default_factory=dict)
 
-    def join(self, other: _BlockResult, *, max_members: int) -> _BlockResult:
-        return _BlockResult(
+    def join(self, other: BlockResult, *, max_members: int) -> BlockResult:
+        return BlockResult(
             env=self.env.join(other.env, max_members=max_members),
             returns=self.returns.join(other.returns, max_members=max_members),
             effect_env=self.effect_env.join(other.effect_env, max_members=max_members),
@@ -236,7 +93,7 @@ class _BlockResult:
 
 
 @dataclass
-class _EffectContext:
+class EffectContext:
     param_indices: dict[str, int]
     effects: EffectSet = field(default_factory=EffectSet.empty)
     param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
@@ -333,4 +190,9 @@ class _EffectContext:
             raises_stop_iteration=True,
         )
 
-__all__: list[str] = ["TypeFlowError", "TypeFlowResult"]
+__all__: list[str] = [
+    "BlockResult",
+    "EffectContext",
+    "TypeFlowError",
+    "TypeFlowResult",
+]

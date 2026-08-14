@@ -4,28 +4,35 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    _NOT_CREF_PARAM,
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.engine_constants import _NOT_CREF_PARAM
+from typeflow.functions import (
     EffectSet,
-    Expr,
     FunctionDef,
     FunctionKey,
     FunctionParam,
-    RefOf,
-    SliceExpr,
-    TypeEnv,
-    TypeFlowError,
-    TypeKey,
-    TypeKind,
-    TypeSet,
-    parse_type,
-    replace,
-    type_members_from_storage_type,
 )
 from typeflow.lvalue_analysis import is_potential_lvalue_expression
+from typeflow.model import (
+    Expr,
+    RefOf,
+    SliceExpr,
+)
 from typeflow.type_key_analysis import type_key_contains_named_generic
+from typeflow.types import (
+    TypeKey,
+    TypeKind,
+    parse_type,
+    type_members_from_storage_type,
+)
 
 
 class _EngineTypesPart04:

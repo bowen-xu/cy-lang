@@ -4,24 +4,27 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from collections.abc import Iterable
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _is_dynamic_dict_key_marker,
     _is_static_dict_key,
     _normalize_static_dict_entries,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    Expr,
-    FunctionKey,
-    Iterable,
     TypeEnv,
-    TypeFlowError,
-    TypeKey,
-    TypeKind,
     TypeSet,
     literal_type,
-    replace,
+)
+from typeflow.functions import FunctionKey
+from typeflow.model import Expr
+from typeflow.types import (
+    TypeKey,
+    TypeKind,
     type_members_from_storage_type,
 )
 

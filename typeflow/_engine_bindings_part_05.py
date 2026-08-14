@@ -4,23 +4,28 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from collections.abc import (
+    Iterable,
+    Sequence,
+)
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _join_static_set_entries,
 )
-from typeflow._engine_model import (
-    _SET_MAYBE_PRESENT_ORIGIN,
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+)
+from typeflow.engine_constants import _SET_MAYBE_PRESENT_ORIGIN
+from typeflow.model import (
     Expr,
     FieldAccess,
-    Iterable,
     Name,
-    Sequence,
-    TypeEnv,
-    TypeFlowError,
-    TypeKind,
-    replace,
 )
+from typeflow.types import TypeKind
 
 
 class _EngineBindingsPart05:

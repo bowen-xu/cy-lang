@@ -4,8 +4,13 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    literal_type,
+)
+from typeflow.model import (
     ArrayLiteral,
     BinOp,
     BoolLiteral,
@@ -36,17 +41,14 @@ from typeflow._engine_model import (
     SliceExpr,
     TupleLiteral,
     TuplePatternMatch,
-    TypeEnv,
-    TypeFlowError,
     TypeIs,
     TypeLiteral,
     TypeOf,
     UnaryOp,
     UnsafeCast,
     VariantCons,
-    literal_type,
-    parse_type,
 )
+from typeflow.types import parse_type
 
 
 class _EngineExpressionPart01:

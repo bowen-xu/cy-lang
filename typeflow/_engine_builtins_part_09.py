@@ -4,19 +4,24 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    _FLOAT_PRIMITIVES,
-    _INTEGER_LIKE_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
-    TypeFlowError,
+    TypeSet,
+)
+from typeflow.engine_constants import (
+    _FLOAT_PRIMITIVES,
+    _INTEGER_LIKE_PRIMITIVES,
+    _INTEGER_PRIMITIVES,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
     parse_type,
-    replace,
 )
 
 

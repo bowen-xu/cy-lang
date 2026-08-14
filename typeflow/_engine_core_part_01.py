@@ -4,23 +4,30 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    AbstractValue,
+from collections.abc import Iterable
+from dataclasses import replace
+
+from typeflow._engine_model import EffectContext
+from typeflow.classes import (
     ClassDef,
+    InterfaceDef,
+)
+from typeflow.domain import (
+    AbstractValue,
+    TypeEnv,
+)
+from typeflow.functions import (
     FunctionDef,
     FunctionKey,
     FunctionSummary,
-    InterfaceDef,
-    Iterable,
     ModuleDef,
+)
+from typeflow.policy import TypeFlowPolicy
+from typeflow.types import (
     TypeAliasResolver,
-    TypeEnv,
-    TypeFlowPolicy,
     TypeKey,
     TypeKind,
-    _EffectContext,
     parse_type,
-    replace,
 )
 
 
@@ -104,7 +111,7 @@ class _EngineCorePart01:
         self._lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]] = {}
         self._lambda_captures: dict[str, frozenset[str]] = {}
         self._next_lambda_site = 0
-        self._effect_stack: list[_EffectContext] = []
+        self._effect_stack: list[EffectContext] = []
         self._effect_escape_site_contexts: dict[int, tuple[str, AbstractValue, TypeEnv]] = {}
         self._stop_iteration_effect_stack: set[int] = set()
         self._static_callable_const_depth = 0

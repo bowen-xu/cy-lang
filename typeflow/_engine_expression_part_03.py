@@ -7,18 +7,20 @@ __all__: list[str] = []
 from typeflow._engine_helpers import (
     _kwstar_value,
 )
-from typeflow._engine_model import (
+from typeflow.domain import (
     AbstractValue,
-    Call,
-    DictLiteral,
-    Expr,
-    Literal,
-    StarArg,
     TypeEnv,
 )
 from typeflow.lvalue_analysis import (
     is_potential_lvalue_expression,
     lvalue_owner_expression_from_target,
+)
+from typeflow.model import (
+    Call,
+    DictLiteral,
+    Expr,
+    Literal,
+    StarArg,
 )
 
 

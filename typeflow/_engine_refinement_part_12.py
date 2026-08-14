@@ -7,16 +7,18 @@ __all__: list[str] = []
 from typeflow._engine_helpers import (
     _unary_operator_method_name,
 )
-from typeflow._engine_model import (
-    _INTEGER_LIKE_PRIMITIVES,
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    Expr,
     TypeEnv,
-    TypeFlowError,
+    TypeSet,
+)
+from typeflow.engine_constants import _INTEGER_LIKE_PRIMITIVES
+from typeflow.model import Expr
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
 )
 
 

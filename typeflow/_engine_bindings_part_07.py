@@ -4,13 +4,22 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _target_label,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     DELETED_CONST,
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+    literal_type,
+)
+from typeflow.lvalue_analysis import lvalue_expression_root_name
+from typeflow.model import (
     Del,
     Escape,
     Expr,
@@ -19,16 +28,12 @@ from typeflow._engine_model import (
     ForIterBinding,
     IndexAccess,
     Name,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
-    literal_type,
-    replace,
     type_members_from_storage_type,
 )
-from typeflow.lvalue_analysis import lvalue_expression_root_name
 
 
 class _EngineBindingsPart07:

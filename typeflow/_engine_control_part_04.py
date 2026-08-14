@@ -4,12 +4,19 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _is_static_dict_key,
     _slice_const,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.model import (
     Call,
     DictLiteral,
     Expr,
@@ -18,12 +25,8 @@ from typeflow._engine_model import (
     NewObject,
     SliceExpr,
     TupleLiteral,
-    TypeEnv,
-    TypeFlowError,
-    TypeKind,
-    TypeSet,
-    replace,
 )
+from typeflow.types import TypeKind
 
 
 class _EngineControlPart04:

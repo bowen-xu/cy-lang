@@ -4,18 +4,19 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from collections.abc import Iterable
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _summary_param_contained_object_id,
     _summary_param_object_id,
 )
-from typeflow._engine_model import (
+from typeflow.domain import (
     AbstractValue,
     BindingFact,
-    FunctionKey,
-    Iterable,
     TypeEnv,
-    replace,
 )
+from typeflow.functions import FunctionKey
 
 
 class _EngineSummariesPart09:

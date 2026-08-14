@@ -4,18 +4,21 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    _DYNAMIC_KWARGS_NAME,
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.engine_constants import _DYNAMIC_KWARGS_NAME
+from typeflow.functions import FunctionParam
+from typeflow.model import (
     DictLiteral,
     Expr,
-    FunctionParam,
     Literal,
     TupleLiteral,
-    TypeEnv,
-    TypeFlowError,
-    TypeSet,
-    replace,
 )
 
 

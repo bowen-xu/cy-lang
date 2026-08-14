@@ -4,12 +4,16 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow.domain import (
     AbstractValue,
-    Expr,
     LazyIteratorEffect,
-    Literal,
     TypeEnv,
+)
+from typeflow.model import (
+    Expr,
+    Literal,
+)
+from typeflow.types import (
     TypeKind,
     parse_type,
 )

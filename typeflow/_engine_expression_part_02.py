@@ -4,9 +4,17 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+)
+from typeflow.lvalue_analysis import (
+    is_potential_lvalue_expression,
+    lvalue_owner_expression_from_target,
+)
+from typeflow.model import (
     ArrayLiteral,
     BinOp,
     Call,
@@ -34,17 +42,11 @@ from typeflow._engine_model import (
     StarArg,
     TupleLiteral,
     TuplePatternMatch,
-    TypeEnv,
-    TypeFlowError,
     TypeIs,
     TypeOf,
     UnaryOp,
     UnsafeCast,
     VariantCons,
-)
-from typeflow.lvalue_analysis import (
-    is_potential_lvalue_expression,
-    lvalue_owner_expression_from_target,
 )
 
 

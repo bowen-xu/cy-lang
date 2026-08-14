@@ -4,20 +4,25 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _is_variant_candidate,
 )
 from typeflow._engine_model import (
-    _WIDENED_ALLOC_GENERATION,
+    TypeFlowError,
+    TypeFlowResult,
+)
+from typeflow.domain import (
     AbstractValue,
     BindingFact,
     TypeEnv,
-    TypeFlowError,
-    TypeFlowResult,
+)
+from typeflow.engine_constants import _WIDENED_ALLOC_GENERATION
+from typeflow.policy import VariantPolicy
+from typeflow.types import (
     TypeKey,
-    VariantPolicy,
     parse_type,
-    replace,
 )
 
 

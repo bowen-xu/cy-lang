@@ -4,24 +4,29 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _summary_param_contained_object_id,
     _summary_param_local_ref_id,
     _summary_param_object_id,
 )
 from typeflow._engine_model import (
+    EffectContext,
+    TypeFlowError,
+)
+from typeflow._external_function_summary_phase import _ExternalFunctionSummaryPhase
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.functions import (
     EffectSet,
     FunctionDef,
     FunctionKey,
     SummaryStatus,
-    TypeEnv,
-    TypeFlowError,
-    TypeSet,
-    _EffectContext,
-    replace,
 )
-from typeflow._external_function_summary_phase import _ExternalFunctionSummaryPhase
 
 
 class _EngineSummariesPart05(_ExternalFunctionSummaryPhase):
@@ -119,7 +124,7 @@ class _EngineSummariesPart05(_ExternalFunctionSummaryPhase):
                 summary.status = SummaryStatus.IN_PROGRESS
                 summary.iterations = iteration + 1
                 self._active_summaries.add(key)
-                effect_context = _EffectContext(
+                effect_context = EffectContext(
                     {param.name: index for index, param in enumerate(function.params)}
                 )
                 self._effect_stack.append(effect_context)

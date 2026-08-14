@@ -4,9 +4,15 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.classes import ClassDef
+from typeflow.domain import (
     AbstractValue,
-    ClassDef,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.lvalue_analysis import lvalue_expression_root_name
+from typeflow.model import (
     Expr,
     FieldAccess,
     IndexAccess,
@@ -14,13 +20,11 @@ from typeflow._engine_model import (
     NewObject,
     PlacementArray,
     PlacementNew,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.types import (
     TypeKind,
-    TypeSet,
     parse_type,
 )
-from typeflow.lvalue_analysis import lvalue_expression_root_name
 
 
 class _EngineValuesPart09:

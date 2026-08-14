@@ -4,34 +4,39 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from collections.abc import Iterable
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _is_static_dict_key,
     _join_static_set_entries,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.classes import ClassDef
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.match_pattern_analysis import match_pattern_has_binding
+from typeflow.model import (
     ArrayLiteral,
-    ClassDef,
     DictLiteral,
     Expr,
     FieldAccess,
     IndexAccess,
-    Iterable,
     ListLiteral,
     Literal,
     MatchPattern,
     SetLiteral,
     TupleLiteral,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
     parse_type,
-    replace,
 )
-from typeflow.match_pattern_analysis import match_pattern_has_binding
 
 
 class _EngineBindingsPart08:

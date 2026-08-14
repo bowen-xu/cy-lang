@@ -6,11 +6,11 @@ import math
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow.domain import UNKNOWN_CONST, AbstractValue, TypeSet
+from typeflow.engine_constants import (
     _DICT_DYNAMIC_KEY_MARKER,
     _DICT_DYNAMIC_REMOVE_KEY_MARKER,
 )
-from typeflow.domain import UNKNOWN_CONST, AbstractValue, TypeSet
 from typeflow.functions import FunctionKey
 from typeflow.model import (
     AssignmentTarget,

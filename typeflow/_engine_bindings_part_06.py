@@ -4,24 +4,28 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+    literal_type,
+)
+from typeflow.lvalue_analysis import lvalue_owner_expression_from_target
+from typeflow.model import (
     Expr,
     FieldAccess,
     IndexAccess,
     Literal,
     Name,
     RefAssign,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
-    literal_type,
     parse_type,
     type_members_from_storage_type,
 )
-from typeflow.lvalue_analysis import lvalue_owner_expression_from_target
 
 
 class _EngineBindingsPart06:

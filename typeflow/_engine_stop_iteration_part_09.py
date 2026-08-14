@@ -4,32 +4,35 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from collections.abc import Iterable
+
 from typeflow._engine_helpers import (
     _operator_method_names,
     _reflected_operator_method_names,
     _unary_operator_method_name,
 )
-from typeflow._engine_model import (
-    _INTEGER_LIKE_PRIMITIVES,
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.engine_constants import _INTEGER_LIKE_PRIMITIVES
+from typeflow.match_pattern_analysis import match_pattern_literal_expressions
+from typeflow.model import (
     BinOp,
     Call,
     ConditionalExpr,
     Expr,
     FieldAssign,
     IndexAssign,
-    Iterable,
     MatchPattern,
     NewObject,
     RefAssign,
     Stmt,
-    TypeEnv,
-    TypeFlowError,
-    TypeKey,
-    TypeSet,
     UnaryOp,
 )
-from typeflow.match_pattern_analysis import match_pattern_literal_expressions
+from typeflow.types import TypeKey
 
 
 class _EngineStopIterationPart09:

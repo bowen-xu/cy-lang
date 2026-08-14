@@ -4,27 +4,32 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    Deref,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.functions import (
     EffectSet,
+    FunctionDef,
+)
+from typeflow.lvalue_analysis import lvalue_expression_root_name
+from typeflow.model import (
+    Deref,
     Expr,
     FieldAccess,
-    FunctionDef,
     IndexAccess,
     Literal,
     Name,
-    TypeEnv,
-    TypeFlowError,
-    TypeKind,
-    TypeSet,
-    replace,
 )
-from typeflow.lvalue_analysis import lvalue_expression_root_name
 from typeflow.type_key_analysis import (
     type_key_contains_named_generic_in_invariant_position,
 )
+from typeflow.types import TypeKind
 
 
 class _EngineSummariesPart02:

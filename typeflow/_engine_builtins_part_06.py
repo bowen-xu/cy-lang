@@ -4,18 +4,23 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    _PRINT_END_MARKER,
-    _PRINT_SEP_MARKER,
-    _ZIP_STRICT_MARKER,
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
     TypeEnv,
-    TypeFlowError,
+    TypeSet,
+)
+from typeflow.engine_constants import (
+    _PRINT_END_MARKER,
+    _PRINT_SEP_MARKER,
+    _ZIP_STRICT_MARKER,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
-    replace,
     type_members_from_storage_type,
 )
 

@@ -4,15 +4,15 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    TypeFlowError,
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import TypeSet
+from typeflow.type_key_analysis import type_key_contains, type_key_contains_storage_sum
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
     parse_type,
     type_members_from_storage_type,
 )
-from typeflow.type_key_analysis import type_key_contains, type_key_contains_storage_sum
 
 
 class _EngineTypesPart08:

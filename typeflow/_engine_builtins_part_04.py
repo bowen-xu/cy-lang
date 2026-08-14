@@ -4,19 +4,25 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    _DYNAMIC_SLICE_BOUND,
-    _WIDENED_ALLOC_GENERATION,
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.engine_constants import (
+    _DYNAMIC_SLICE_BOUND,
+    _WIDENED_ALLOC_GENERATION,
+)
+from typeflow.model import (
     Expr,
     Literal,
     SliceExpr,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
     parse_type,
     type_members_from_storage_type,
 )

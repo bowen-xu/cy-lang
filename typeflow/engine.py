@@ -53,7 +53,10 @@ from typeflow._engine_expression_part_08 import _EngineExpressionPart08
 from typeflow._engine_expression_part_09 import _EngineExpressionPart09
 from typeflow._engine_expression_part_10 import _EngineExpressionPart10
 from typeflow._engine_expression_part_11 import _EngineExpressionPart11
-from typeflow._engine_model import TypeFlowError, TypeFlowResult
+from typeflow._engine_model import (
+    TypeFlowError,
+    TypeFlowResult,
+)
 from typeflow._engine_refinement_part_01 import _EngineRefinementPart01
 from typeflow._engine_refinement_part_02 import _EngineRefinementPart02
 from typeflow._engine_refinement_part_03 import _EngineRefinementPart03

@@ -4,16 +4,19 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    _STATIC_SEARCH_MISSING,
-    _STR_PREDICATE_METHODS,
+from collections.abc import Sequence
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    MethodCall,
-    Sequence,
-    TypeFlowError,
-    TypeKind,
 )
+from typeflow.engine_constants import (
+    _STATIC_SEARCH_MISSING,
+    _STR_PREDICATE_METHODS,
+)
+from typeflow.model import MethodCall
+from typeflow.types import TypeKind
 
 
 class _EngineBindingsPart04:

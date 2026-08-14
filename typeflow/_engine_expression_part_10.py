@@ -4,33 +4,40 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _kwstar_value,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    LazyIteratorEffect,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.functions import (
+    FunctionDef,
+    FunctionParam,
+)
+from typeflow.lvalue_analysis import (
+    is_potential_lvalue_expression,
+    lvalue_owner_expression_from_target,
+)
+from typeflow.model import (
     Call,
     Deref,
     DictLiteral,
     Expr,
     FieldAccess,
-    FunctionDef,
-    FunctionParam,
     IndexAccess,
-    LazyIteratorEffect,
     Literal,
     Name,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
-    replace,
     type_members_from_storage_type,
-)
-from typeflow.lvalue_analysis import (
-    is_potential_lvalue_expression,
-    lvalue_owner_expression_from_target,
 )
 
 

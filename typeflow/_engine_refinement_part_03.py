@@ -5,18 +5,34 @@ from __future__ import annotations
 __all__: list[str] = []
 
 from typeflow._engine_model import (
+    BlockResult,
+    TypeFlowError,
+)
+from typeflow.classes import ClassDef
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.engine_result_join import (
+    join_escape_site_contexts,
+    join_return_site_envs,
+    join_return_site_values,
+)
+from typeflow.functions import (
+    FunctionDef,
+    FunctionKey,
+    FunctionSummary,
+    SummaryStatus,
+)
+from typeflow.model import (
     BinOp,
     BoolLiteral,
     Call,
-    ClassDef,
     ClassPatternMatch,
     Deref,
     Expr,
     FieldAccess,
-    FunctionDef,
-    FunctionKey,
-    FunctionSummary,
     HasAttr,
     If,
     IndexAccess,
@@ -25,20 +41,10 @@ from typeflow._engine_model import (
     LiteralPatternMatch,
     MethodCall,
     Name,
-    SummaryStatus,
     TuplePatternMatch,
-    TypeEnv,
-    TypeFlowError,
     TypeIs,
-    TypeSet,
     UnaryOp,
     While,
-    _BlockResult,
-)
-from typeflow.engine_result_join import (
-    join_escape_site_contexts,
-    join_return_site_envs,
-    join_return_site_values,
 )
 
 
@@ -141,7 +147,7 @@ class _EngineRefinementPart03:
                 prepared_candidates.append(prepared)
         return tuple(prepared_candidates)
 
-    def _transfer_if(self, stmt: If, env: TypeEnv) -> _BlockResult:
+    def _transfer_if(self, stmt: If, env: TypeEnv) -> BlockResult:
         cond_value, condition_env = self._infer_expr_for_statement(stmt.condition, env)
         self._check_bool_like(cond_value, "if condition")
         true_env, false_env = self._refine_condition_after_statement(stmt.condition, cond_value, condition_env)
@@ -153,7 +159,7 @@ class _EngineRefinementPart03:
         else_result = self._analyze_block(stmt.else_body, false_env)
         return then_result.join(else_result, max_members=self.max_variant_members)
 
-    def _transfer_while(self, stmt: While, env: TypeEnv) -> _BlockResult:
+    def _transfer_while(self, stmt: While, env: TypeEnv) -> BlockResult:
         header = env
         returns = AbstractValue.bottom()
         exit_env = TypeEnv.unreachable()
@@ -169,7 +175,7 @@ class _EngineRefinementPart03:
                 false_env = TypeEnv.unreachable()
             exit_env = exit_env.join(false_env, max_members=self.max_variant_members)
             if not true_env.reachable:
-                return _BlockResult(
+                return BlockResult(
                     env=exit_env,
                     returns=returns,
                     effect_env=effect_env,
@@ -197,7 +203,7 @@ class _EngineRefinementPart03:
             )
             next_header = header.join(body_result.env, max_members=self.max_variant_members)
             if next_header == header:
-                return _BlockResult(
+                return BlockResult(
                     env=exit_env,
                     returns=returns,
                     effect_env=effect_env,
@@ -211,7 +217,7 @@ class _EngineRefinementPart03:
         self._check_bool_like(cond_value, "while condition")
         _, false_env = self._refine_condition_after_statement(stmt.condition, cond_value, condition_env)
         self.diagnostics.append("loop typeflow reached widening limit")
-        return _BlockResult(
+        return BlockResult(
             env=exit_env.join(false_env, max_members=self.max_variant_members),
             returns=returns,
             effect_env=effect_env,

@@ -7,8 +7,14 @@ __all__: list[str] = []
 from typeflow._engine_helpers import (
     _kwstar_value,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.functions import FunctionKey
+from typeflow.model import (
     ArrayLiteral,
     BinOp,
     BoolLiteral,
@@ -20,7 +26,6 @@ from typeflow._engine_model import (
     Expr,
     FieldAccess,
     FieldAssign,
-    FunctionKey,
     HasAttr,
     IndexAccess,
     IndexAssign,
@@ -43,11 +48,8 @@ from typeflow._engine_model import (
     Stmt,
     TupleLiteral,
     TuplePatternMatch,
-    TypeEnv,
-    TypeFlowError,
     TypeIs,
     TypeOf,
-    TypeSet,
     UnaryOp,
     UnsafeCast,
     VariantCons,

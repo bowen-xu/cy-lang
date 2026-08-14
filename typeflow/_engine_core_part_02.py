@@ -4,27 +4,38 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from copy import deepcopy
+
 from typeflow._engine_model import (
-    AbstractValue,
-    Call,
-    CFGBuilder,
-    ControlFlowGraph,
-    ExceptHandler,
-    ExceptionRoute,
-    Expr,
-    ModuleSummary,
-    NewObject,
-    Stmt,
-    SummaryStatus,
-    TypeEnv,
     TypeFlowError,
     TypeFlowResult,
-    TypeKey,
-    TypeKind,
+)
+from typeflow.cfg import (
+    CFGBuilder,
+    ControlFlowGraph,
+    ExceptionRoute,
+)
+from typeflow.domain import (
+    AbstractValue,
+    TypeEnv,
+)
+from typeflow.functions import (
+    ModuleSummary,
+    SummaryStatus,
+)
+from typeflow.model import (
+    Call,
+    ExceptHandler,
+    Expr,
+    NewObject,
+    Stmt,
     TypeLiteral,
     UnsafeCast,
     VarDecl,
-    deepcopy,
+)
+from typeflow.types import (
+    TypeKey,
+    TypeKind,
     parse_type,
 )
 

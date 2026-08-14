@@ -4,20 +4,23 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from collections.abc import Iterable
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
     BindingFact,
+    TypeSet,
+)
+from typeflow.functions import FunctionDef
+from typeflow.model import (
     Expr,
     FieldAccess,
-    FunctionDef,
     IndexAccess,
-    Iterable,
     Literal,
     Name,
     Return,
-    TypeFlowError,
-    TypeSet,
-    replace,
 )
 
 

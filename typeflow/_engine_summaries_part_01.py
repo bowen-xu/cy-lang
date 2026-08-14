@@ -4,15 +4,18 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    AbstractValue,
-    Expr,
-    FunctionSummary,
-    Literal,
-    TypeEnv,
-    replace,
-)
+from dataclasses import replace
+
 from typeflow._summary_effect_binding_phase import _SummaryEffectBindingPhase
+from typeflow.domain import (
+    AbstractValue,
+    TypeEnv,
+)
+from typeflow.functions import FunctionSummary
+from typeflow.model import (
+    Expr,
+    Literal,
+)
 
 
 class _EngineSummariesPart01(_SummaryEffectBindingPhase):

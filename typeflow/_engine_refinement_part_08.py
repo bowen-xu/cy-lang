@@ -4,8 +4,13 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.model import (
     BinOp,
     Call,
     ClassPatternMatch,
@@ -15,12 +20,9 @@ from typeflow._engine_model import (
     IndexAccess,
     MatchPattern,
     Name,
-    TypeEnv,
-    TypeFlowError,
-    TypeKind,
     TypeOf,
-    TypeSet,
 )
+from typeflow.types import TypeKind
 
 
 class _EngineRefinementPart08:

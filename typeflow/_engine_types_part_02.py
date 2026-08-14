@@ -4,13 +4,13 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.classes import (
     ClassDef,
-    FunctionDef,
     InterfaceDef,
-    TypeFlowError,
-    parse_type,
 )
+from typeflow.functions import FunctionDef
+from typeflow.types import parse_type
 
 
 class _EngineTypesPart02:

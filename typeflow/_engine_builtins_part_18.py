@@ -4,25 +4,28 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from collections.abc import Sequence
+
 from typeflow._engine_helpers import (
     _dynamic_dict_key_marker,
     _is_static_dict_key,
     _normalize_static_dict_entries,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    FunctionDef,
-    Sequence,
     TypeEnv,
-    TypeFlowError,
+    TypeSet,
+)
+from typeflow.functions import FunctionDef
+from typeflow.type_key_analysis import type_key_contains
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
     parse_type,
     type_members_from_storage_type,
 )
-from typeflow.type_key_analysis import type_key_contains
 
 
 class _EngineBuiltinsPart18:

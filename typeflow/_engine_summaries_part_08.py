@@ -4,24 +4,27 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _summary_param_contained_object_id,
     _summary_param_local_ref_id,
     _summary_param_object_id,
     _summary_return_object_id,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+)
+from typeflow.functions import FunctionKey
+from typeflow.model import (
     Expr,
-    FunctionKey,
     Literal,
     Name,
-    TypeEnv,
-    TypeFlowError,
-    TypeKind,
-    replace,
 )
+from typeflow.types import TypeKind
 
 
 class _EngineSummariesPart08:

@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typeflow._engine_model import (
+from dataclasses import replace
+
+from typeflow.domain import (
     AbstractValue,
-    Expr,
-    FunctionSummary,
     TypeEnv,
-    replace,
 )
-from typeflow.model import Literal
+from typeflow.functions import FunctionSummary
+from typeflow.model import Expr, Literal
 
 __all__: list[str] = []
 

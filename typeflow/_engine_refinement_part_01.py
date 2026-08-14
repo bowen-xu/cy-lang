@@ -4,23 +4,30 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    _STR_PREDICATE_METHODS,
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.classes import (
+    ClassDef,
+    FieldDef,
+    InterfaceDef,
+)
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    ClassDef,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.engine_constants import _STR_PREDICATE_METHODS
+from typeflow.functions import FunctionDef
+from typeflow.model import (
     Expr,
-    FieldDef,
-    FunctionDef,
-    InterfaceDef,
     Literal,
     SliceExpr,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.types import (
     TypeKey,
-    TypeSet,
     parse_type,
-    replace,
     type_members_from_storage_type,
 )
 

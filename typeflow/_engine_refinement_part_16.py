@@ -4,12 +4,14 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import AbstractValue
+from typeflow.engine_constants import (
     _DYNAMIC_KWARGS_NAME,
     _STR_PREDICATE_METHODS,
-    AbstractValue,
-    Expr,
-    TypeFlowError,
+)
+from typeflow.model import Expr
+from typeflow.types import (
     TypeKey,
     TypeKind,
     parse_type,

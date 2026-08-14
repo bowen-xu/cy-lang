@@ -4,21 +4,24 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _dynamic_dict_key_type_set,
     _is_dynamic_dict_key_marker,
     _join_static_set_entries,
     _normalize_static_dict_entries,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    TypeFlowError,
+    TypeSet,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
     parse_type,
-    replace,
     type_members_from_storage_type,
 )
 

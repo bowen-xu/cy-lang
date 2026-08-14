@@ -7,8 +7,12 @@ __all__: list[str] = []
 from typeflow._engine_helpers import (
     _kwstar_value,
 )
-from typeflow._engine_model import (
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+)
+from typeflow.match_pattern_analysis import match_pattern_literal_expressions
+from typeflow.model import (
     ArrayLiteral,
     BinOp,
     Call,
@@ -36,14 +40,12 @@ from typeflow._engine_model import (
     StarArg,
     TupleLiteral,
     TuplePatternMatch,
-    TypeEnv,
     TypeIs,
     TypeOf,
     UnaryOp,
     UnsafeCast,
     VariantCons,
 )
-from typeflow.match_pattern_analysis import match_pattern_literal_expressions
 
 
 class _EngineStopIterationPart10:

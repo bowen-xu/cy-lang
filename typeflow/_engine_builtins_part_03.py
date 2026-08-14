@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from dataclasses import replace
+
 from typeflow._engine_helpers import (
     _dynamic_dict_key_marker,
     _is_static_dict_key,
@@ -12,19 +14,22 @@ from typeflow._engine_helpers import (
     _operator_method_reflected_binary_op,
     _operator_method_unary_op,
 )
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
+    UNKNOWN_CONST,
+    AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.engine_constants import (
     _BOOL_PRIMITIVE,
     _INTEGER_LIKE_PRIMITIVES,
     _INTEGER_PRIMITIVES,
-    UNKNOWN_CONST,
-    AbstractValue,
-    MethodCall,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.model import MethodCall
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
-    replace,
     type_members_from_storage_type,
 )
 

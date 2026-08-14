@@ -7,19 +7,25 @@ __all__: list[str] = []
 from typeflow._engine_helpers import (
     _slice_const,
 )
-from typeflow._engine_model import (
+from typeflow.classes import ClassDef
+from typeflow.domain import (
     AbstractValue,
-    ClassDef,
-    Expr,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.functions import (
     FunctionDef,
     FunctionKey,
+)
+from typeflow.model import (
+    Expr,
     IndexAccess,
     Literal,
     SliceExpr,
-    TypeEnv,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    TypeSet,
     parse_type,
     type_members_from_storage_type,
 )

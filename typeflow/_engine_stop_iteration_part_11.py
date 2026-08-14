@@ -4,17 +4,19 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
-    Expr,
-    FunctionDef,
-    Invoke,
-    MethodCall,
     TypeEnv,
-    TypeFlowError,
-    TypeKind,
     TypeSet,
 )
+from typeflow.functions import FunctionDef
+from typeflow.model import (
+    Expr,
+    Invoke,
+    MethodCall,
+)
+from typeflow.types import TypeKind
 
 
 class _EngineStopIterationPart11:

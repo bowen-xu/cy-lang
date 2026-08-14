@@ -4,17 +4,19 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+)
+from typeflow.lvalue_analysis import lvalue_expression_root_name
+from typeflow.model import (
     Expr,
     Literal,
     Name,
     NewObject,
-    TypeEnv,
-    TypeFlowError,
-    TypeKind,
 )
-from typeflow.lvalue_analysis import lvalue_expression_root_name
+from typeflow.types import TypeKind
 
 
 class _EngineBuiltinsPart15:

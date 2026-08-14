@@ -4,9 +4,16 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from dataclasses import replace
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.model import (
     Call,
     Deref,
     Expr,
@@ -14,11 +21,7 @@ from typeflow._engine_model import (
     IndexAccess,
     IsInstance,
     Name,
-    TypeEnv,
-    TypeFlowError,
     TypeIs,
-    TypeSet,
-    replace,
 )
 
 

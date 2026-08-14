@@ -4,24 +4,31 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from collections.abc import Iterable
+from dataclasses import replace
+
+from typeflow.capture_ref_analysis import local_ref_targets_created_by_capture
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    Expr,
+    TypeEnv,
+)
+from typeflow.free_name_analysis import (
+    free_names_in_statements,
+)
+from typeflow.functions import (
     FunctionDef,
     FunctionParam,
-    Iterable,
+)
+from typeflow.model import (
+    Expr,
     LambdaExpr,
     LocalFunctionExpr,
     Stmt,
-    TypeEnv,
+)
+from typeflow.types import (
     TypeKey,
     TypeKind,
-    replace,
-)
-from typeflow.capture_ref_analysis import local_ref_targets_created_by_capture
-from typeflow.free_name_analysis import (
-    free_names_in_statements,
 )
 
 

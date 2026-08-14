@@ -4,10 +4,20 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    _DYNAMIC_KWARGS_NAME,
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+    literal_type,
+)
+from typeflow.engine_constants import _DYNAMIC_KWARGS_NAME
+from typeflow.functions import (
+    FunctionDef,
+    FunctionParam,
+)
+from typeflow.model import (
     ArrayLiteral,
     BinOp,
     BoolLiteral,
@@ -15,8 +25,6 @@ from typeflow._engine_model import (
     DictLiteral,
     Expr,
     FieldAccess,
-    FunctionDef,
-    FunctionParam,
     HasAttr,
     IndexAccess,
     IsInstance,
@@ -26,17 +34,15 @@ from typeflow._engine_model import (
     SetLiteral,
     SliceExpr,
     TupleLiteral,
-    TypeEnv,
-    TypeFlowError,
     TypeIs,
-    TypeKind,
     TypeLiteral,
     TypeOf,
-    TypeSet,
     UnaryOp,
     UnsafeCast,
     VariantCons,
-    literal_type,
+)
+from typeflow.types import (
+    TypeKind,
     parse_type,
 )
 

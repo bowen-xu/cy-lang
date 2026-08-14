@@ -4,17 +4,21 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     AbstractValue,
-    Expr,
-    Invoke,
     TypeEnv,
-    TypeFlowError,
-    TypeKey,
-    TypeKind,
     TypeSet,
 )
+from typeflow.model import (
+    Expr,
+    Invoke,
+)
 from typeflow.type_key_analysis import type_key_contains
+from typeflow.types import (
+    TypeKey,
+    TypeKind,
+)
 
 
 class _EngineBindingsPart12:

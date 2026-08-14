@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from typeflow._engine_model import (
-    AbstractValue,
+from typeflow.domain import AbstractValue
+from typeflow.functions import (
     EffectSet,
     FunctionDef,
     FunctionSummary,

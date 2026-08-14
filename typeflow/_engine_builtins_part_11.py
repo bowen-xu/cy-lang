@@ -10,20 +10,26 @@ from typeflow._engine_helpers import (
     _is_static_dict_key,
     _normalize_static_dict_entries,
 )
-from typeflow._engine_model import (
-    _FLOAT_PRIMITIVES,
-    _INTEGER_PRIMITIVES,
+from typeflow._engine_model import TypeFlowError
+from typeflow.classes import ClassDef
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    ClassDef,
-    Expr,
-    NewObject,
     TypeEnv,
-    TypeFlowError,
-    TypeKey,
-    TypeKind,
     TypeSet,
     literal_type,
+)
+from typeflow.engine_constants import (
+    _FLOAT_PRIMITIVES,
+    _INTEGER_PRIMITIVES,
+)
+from typeflow.model import (
+    Expr,
+    NewObject,
+)
+from typeflow.types import (
+    TypeKey,
+    TypeKind,
     parse_type,
     type_members_from_storage_type,
 )

@@ -4,11 +4,25 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
+from collections import deque
+
 from typeflow._engine_helpers import _escape_subject
 from typeflow._engine_model import (
+    BlockResult,
+    TypeFlowError,
+)
+from typeflow.cfg import ControlFlowGraph
+from typeflow.domain import (
     AbstractValue,
+    TypeEnv,
+)
+from typeflow.engine_result_join import (
+    join_escape_site_contexts,
+    join_return_site_envs,
+    join_return_site_values,
+)
+from typeflow.model import (
     Assign,
-    ControlFlowGraph,
     Del,
     Escape,
     ExceptionBind,
@@ -29,24 +43,15 @@ from typeflow._engine_model import (
     Return,
     Stmt,
     TupleAssign,
-    TypeEnv,
-    TypeFlowError,
     VarDecl,
     While,
-    _BlockResult,
-    deque,
-)
-from typeflow.engine_result_join import (
-    join_escape_site_contexts,
-    join_return_site_envs,
-    join_return_site_values,
 )
 
 
 class _EngineControlPart01:
     """保持原 TypeFlowEngine 私有方法契约的内聚分片。"""
 
-    def _analyze_block(self, statements: list[Stmt], env: TypeEnv) -> _BlockResult:
+    def _analyze_block(self, statements: list[Stmt], env: TypeEnv) -> BlockResult:
         current = env
         returns = AbstractValue.bottom()
         effect_env = TypeEnv.unreachable()
@@ -94,7 +99,7 @@ class _EngineControlPart01:
             )
         if current.reachable:
             effect_env = effect_env.join(current, max_members=self.max_variant_members)
-        return _BlockResult(
+        return BlockResult(
             env=current,
             returns=returns,
             effect_env=effect_env,
@@ -103,29 +108,29 @@ class _EngineControlPart01:
             escape_sites=escape_sites,
         )
 
-    def _transfer_stmt(self, stmt: Stmt, env: TypeEnv) -> _BlockResult:
+    def _transfer_stmt(self, stmt: Stmt, env: TypeEnv) -> BlockResult:
         if isinstance(stmt, Pass):
-            return _BlockResult(env)
+            return BlockResult(env)
         if isinstance(stmt, VarDecl):
-            return _BlockResult(self._declare(stmt, env))
+            return BlockResult(self._declare(stmt, env))
         if isinstance(stmt, Assign):
-            return _BlockResult(self._assign(stmt.name, stmt.value, env))
+            return BlockResult(self._assign(stmt.name, stmt.value, env))
         if isinstance(stmt, TupleAssign):
-            return _BlockResult(self._assign_tuple(stmt, env))
+            return BlockResult(self._assign_tuple(stmt, env))
         if isinstance(stmt, (FieldAssign, IndexAssign, RefAssign, ExprStmt)):
-            return _BlockResult(self._transfer_linear_stmt(stmt, env))
+            return BlockResult(self._transfer_linear_stmt(stmt, env))
         if isinstance(stmt, Escape):
             value, current = self._escape_with_value(stmt, env)
-            return _BlockResult(
+            return BlockResult(
                 current,
                 escape_sites={id(stmt): (_escape_subject(stmt), value, current)},
             )
         if isinstance(stmt, Del):
-            return _BlockResult(self._delete(stmt, env))
+            return BlockResult(self._delete(stmt, env))
         if isinstance(stmt, GlobalDecl):
-            return _BlockResult(self._declare_global(stmt, env))
+            return BlockResult(self._declare_global(stmt, env))
         if isinstance(stmt, NonlocalDecl):
-            return _BlockResult(self._declare_nonlocal(stmt, env))
+            return BlockResult(self._declare_nonlocal(stmt, env))
         if isinstance(stmt, If):
             return self._transfer_if(stmt, env)
         if isinstance(stmt, While):
@@ -169,7 +174,7 @@ class _EngineControlPart01:
             return self._match_non_exhaustive(stmt, env)
         raise TypeFlowError(f"unsupported linear CFG statement: {stmt!r}")
 
-    def _analyze_cfg(self, cfg: ControlFlowGraph, initial_env: TypeEnv) -> _BlockResult:
+    def _analyze_cfg(self, cfg: ControlFlowGraph, initial_env: TypeEnv) -> BlockResult:
         in_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
         out_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
         return_values = {block_id: AbstractValue.bottom() for block_id in cfg.blocks}
@@ -259,7 +264,7 @@ class _EngineControlPart01:
         effect_env = in_envs[cfg.exit]
         for env in effect_envs.values():
             effect_env = effect_env.join(env, max_members=self.max_variant_members)
-        return _BlockResult(
+        return BlockResult(
             env=in_envs[cfg.exit],
             returns=returns,
             effect_env=effect_env,

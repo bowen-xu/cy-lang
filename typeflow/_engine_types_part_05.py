@@ -4,21 +4,30 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    AbstractValue,
-    Any,
-    FunctionDef,
-    FunctionParam,
-    TypeFlowError,
-    TypeKey,
-    TypeKind,
-    TypeSet,
-    dataclass_fields,
+from dataclasses import (
+    fields as dataclass_fields,
+)
+from dataclasses import (
     is_dataclass,
-    parse_type,
     replace,
 )
+from typing import Any
+
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
+    AbstractValue,
+    TypeSet,
+)
+from typeflow.functions import (
+    FunctionDef,
+    FunctionParam,
+)
 from typeflow.type_key_analysis import type_key_contains_named_generic
+from typeflow.types import (
+    TypeKey,
+    TypeKind,
+    parse_type,
+)
 
 
 class _EngineTypesPart05:

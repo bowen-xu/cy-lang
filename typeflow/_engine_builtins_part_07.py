@@ -4,15 +4,15 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
-    Expr,
     TypeEnv,
-    TypeFlowError,
     TypeSet,
-    type_members_from_storage_type,
 )
+from typeflow.model import Expr
+from typeflow.types import type_members_from_storage_type
 
 
 class _EngineBuiltinsPart07:

@@ -8,16 +8,20 @@ from typeflow._engine_helpers import (
     _dynamic_dict_key_type_set,
     _is_dynamic_dict_key_marker,
 )
-from typeflow._engine_model import (
-    _DYNAMIC_KWARGS_NAME,
+from typeflow._engine_model import TypeFlowError
+from typeflow.domain import (
     UNKNOWN_CONST,
     AbstractValue,
+    TypeEnv,
+    TypeSet,
+)
+from typeflow.engine_constants import _DYNAMIC_KWARGS_NAME
+from typeflow.model import (
     BinOp,
     ConditionalExpr,
-    TypeEnv,
-    TypeFlowError,
+)
+from typeflow.types import (
     TypeKind,
-    TypeSet,
     parse_type,
     type_members_from_storage_type,
 )

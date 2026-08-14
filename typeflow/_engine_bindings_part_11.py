@@ -4,9 +4,7 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
-    TypeEnv,
-)
+from typeflow.domain import TypeEnv
 
 
 class _EngineBindingsPart11:

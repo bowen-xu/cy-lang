@@ -4,7 +4,11 @@ from __future__ import annotations
 
 __all__: list[str] = []
 
-from typeflow._engine_model import (
+from collections.abc import Iterable
+
+from typeflow.domain import TypeEnv
+from typeflow.match_pattern_analysis import match_pattern_literal_expressions
+from typeflow.model import (
     Assign,
     Call,
     Del,
@@ -15,7 +19,6 @@ from typeflow._engine_model import (
     For,
     If,
     IndexAssign,
-    Iterable,
     Match,
     Name,
     Raise,
@@ -24,11 +27,9 @@ from typeflow._engine_model import (
     Stmt,
     Try,
     TupleAssign,
-    TypeEnv,
     VarDecl,
     While,
 )
-from typeflow.match_pattern_analysis import match_pattern_literal_expressions
 
 
 class _EngineStopIterationPart12:
