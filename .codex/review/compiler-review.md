@@ -14,7 +14,7 @@
 ## 1. 当前状态
 
 - 最近更新：2026-08-14
-- 当前阶段：结构重构批次进行中；PRE-003 门禁基础设施已完成，PRE-002/PRE-004 及全仓规范债务仍在处理
+- 当前阶段：核心 `cyc/` 结构重构批次进行中；HIR/MIR/codegen 规范专项已绿，PRE-004 及核心全仓结构债务仍在处理；`typeflow/` 与 `tools/` 按用户要求暂缓
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
 - 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
   先做窄而完整的纵向追踪，再扩展 review 范围。
@@ -286,10 +286,10 @@ IR backend provider 边界。
 | 编号 | 日期 | 严重性 | 区域 | 摘要 | 状态 | 决策或后续动作 |
 |---|---|---|---|---|---|---|
 | CR-000 | 2026-07-28 | P3 | 协作流程 | 缺少统一的编译器 review 与例子工作记录入口 | 已完成 | 建立本文件，并由根 `AGENTS.md` 强制导航 |
-| CR-001 | 2026-07-28 | P2 | MIR 编排 | imported dependency externalization 通过未声明私有字段注入并静默兜底 | 待处理 | 改为 `MirLowerer` 的显式 typed 构造配置；测试改走公开构造边界 |
-| CR-002 | 2026-07-28 | P1 | TypeFlow 编排 | report universe 来自整个共享 cache 并写回共享 HIR，可能污染分析范围 | 待处理 | 先补不相关入口共享 cache 回归测试，再改为入口可达图或显式分析上下文 |
+| CR-001 | 2026-07-28 | P2 | MIR 编排 | imported dependency externalization 通过未声明私有字段注入并静默兜底 | 已完成 | `MirLowerer(*, externalize_imported_dependencies=False)` 显式接收配置；编译主线与 EH helper 测试改走构造边界 |
+| CR-002 | 2026-07-28 | P1 | TypeFlow 编排 | report universe 来自整个共享 cache 并写回共享 HIR，可能污染分析范围 | 已完成 | 改为沿入口 HIR 的 `resolved_import_modules` 闭包遍历；补充不可达缓存模块隔离回归 |
 | CR-003 | 2026-07-28 | P2 | HIR/缓存 | 混合 `compiled` 字典和 HIR 动态字段承载 cache 类型与 module loading 生命周期 | 待处理 | 建模 compilation context、typed cache entry 与 module identity |
-| CR-004 | 2026-07-28 | P2 | TypeFlow 编排 | `_typeflow_return_gate_result` 动态写入且没有消费方 | 待处理 | 删除无效字段写入；如未来需要则加入显式 metadata |
+| CR-004 | 2026-07-28 | P2 | TypeFlow 编排 | `_typeflow_return_gate_result` 动态写入且没有消费方 | 已完成 | 删除无效 HIR 字段写入；若未来确需跨阶段消费，再加入显式 metadata |
 | CR-005 | 2026-07-28 | P2 | 类型边界 | profiler protocol 不完整，HIR/provider 检测使用 `hasattr`/`getattr` 弱化既有类型契约 | 待处理 | 补全共享 protocol，并用准确领域类型和 provider contract |
 | CR-006 | 2026-07-30 | P3 | HIR 编排 | `load_semantic_hir()` 后、单态化前重复运行未变化 HIR 的常量求值 | 待处理 | 当前证据表明可删除第二次调用；实现修改时补充“仅首轮调用一次”的编排测试，并保留 const + 单态化行为探针 |
 | CR-007 | 2026-07-30 | P2 | HIR 模块加载 | `load_semantic_hir()` 及直接 helper 的类型边界不完整，宽泛 cache、untyped profiler 和无返回类型 helper 传播 `Any` | 待处理 | 按函数级清单收紧签名；结构性问题分别通过 typed cache/load state、module metadata 和共享 profiler protocol 解决 |
@@ -325,7 +325,9 @@ IR backend provider 边界。
 | 2026-08-14 | PRE-008 TypeFlow facade owner migration | CFG、domain value、reporting、incremental、Cy HIR adapter 及 engine 全部分片改为直接依赖 owner；`BlockResult`/`EffectContext` 成为明确 contract，engine marker 迁入 `engine_constants` | `_engine_model` 不再承载外部类型/常量转口；公开 TypeFlow/Cy HIR API 与运行时行为保持不变 | 全手写 Ruff 0；compileall；BasedPyright engine model/constants 0/0；TypeFlow 2,349 passed、587 subtests；提交 `772da9f3` | 已提交 |
 | 2026-08-14 | PRE-004 TypeInferrer 类型别名职责闭包 | 将类/协议/类型别名绑定收集、`ilist` 递归检查和类型别名解析迁入 `semantic_analysis/type_alias_inference.py`；`TypeInferrer` 仅保留显式参数装配包装，`HirTypeAlias.resolved_type` 改为声明式字段 | 类型别名存储上下文、构造器模板元数据、循环解析检查和错误类型保持不变；不改变 HIR/MIR、EH、ABI 或 LLJIT 边界 | Ruff；新模块 BasedPyright 0/0；compileall；alias integration 46 passed；`test_ref_types` 9 passed；scope integration 239 passed；提交 `70168203`、`9319fd1e` | 已提交 |
 | 2026-08-14 | PRE-005 下层 HIR 语义实现依赖收口 | 全量 AST 门禁确认 MIR/codegen 不再导入 `cyc.hir.semantic_analysis.*`；两个既有穿透点均已改用 HIR 公共 owner | 只核对 import 边界并更新审计状态，不改变 lowering、codegen、ABI 或运行时行为 | `audit_feature_dependencies.py --json` 0 findings；feature/compiler dependency unit 9 passed；compiler dependency 514 个手写模块 / 1,896 条边 / SCC 0 | 已完成 |
-| 2026-08-14 | PRE-003 统一源码清单与规范门禁基础设施 | generated-source manifest 统一 ANTLR、primitive registry、Unicode table 的排除边界；coding/dependency/feature/adhoc audit 复用共享 inventory；baseline 路径迁移精确对齐 | 审计边界和报告方式收敛，不改变产品行为、ABI、zero-cost EH、payload ownership 或 LLJIT/native IR | Ruff；相关 BasedPyright 0/0；compileall；30 个审计单元测试；feature/dependency JSON gate 通过；全仓 strict 暴露 860 模块/5,755 findings | 已完成基础设施，债务未完成 |
+| 2026-08-14 | PRE-003 统一源码清单与规范门禁基础设施 | generated-source manifest 统一 ANTLR、primitive registry、Unicode table 的排除边界；coding/dependency/feature/adhoc audit 复用共享 inventory；baseline 路径迁移精确对齐 | 审计边界和报告方式收敛，不改变产品行为、ABI、zero-cost EH、payload ownership 或 LLJIT/native IR | Ruff；相关 BasedPyright 0/0；compileall；30 个审计单元测试；feature/dependency JSON gate 通过；全仓 strict 暴露 860 模块/5,605 findings | 已完成基础设施，债务未完成 |
+| 2026-08-14 | CR-002 report scope 收口 | `cyc/compiler.py` 不再把共享 `compiled` cache 当作 TypeFlow 依赖图；report modules 仅沿入口已解析 import 闭包收集，并保持入口优先与 identity 去重 | 不改变 HIR/MIR/LLVM 产物；只排除不可达模块，避免跨入口共享 cache 污染分析上下文 | Ruff；compileall；`tests/unit/test_compiler_report_scope.py` 1 passed；BasedPyright 仅报告 compiler composition root 既有 4 errors/46 warnings | `e1661ee0` |
+| 2026-08-14 | CR-001 MIR 配置边界 | `MirLowerer` 接收 typed keyword configuration；删除 `cyc/compiler.py` 对 `_externalize_imported_dependencies` 的跨对象私有写入，EH helper fixture 改用公开构造边界并补齐最小组合状态 | 默认 false 与 split-object true 路径保持一致；不改变 MIR/LLVM ABI 或 zero-cost EH | Ruff；compileall；compiler/provider 6 passed；EH/capability 精准 11 passed；完整 `tests/unit/test_mir_eh.py` 143 passed | 待提交 |
 
 ## 8. 例子程序规划与索引
 

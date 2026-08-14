@@ -4,6 +4,8 @@
 > 状态：实施中
 > 适用范围：`cyc/`、`typeflow/`、`tools/` 中的手写 Python。ANTLR、生成表和外部子模块不计入人工规范债务，按各自权威生成流程单独验证。
 
+> 当前节奏：用户已确认当前只推进核心 `cyc/` 编译器；`typeflow/` 与 `tools/` 目录的规范和 facade 收口暂缓，保留库存记录但不作为本轮阻塞条件。
+
 本次统计明确排除：
 
 - `cyc/grammar/antlr/`
@@ -72,8 +74,8 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 ### PRE-002：补齐全仓静态类型基线
 
 - [ ] 先把 Ruff 的 F821/F401 清理完，再重建 BasedPyright 基线，避免重复处理级联错误。
-- [ ] `typeflow/` 优先建立明确的 engine/context/summary 类型边界，禁止继续依赖未声明的 fragment globals。
-- [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。
+- [ ] `typeflow/` 优先建立明确的 engine/context/summary 类型边界，禁止继续依赖未声明的 fragment globals。（暂缓）
+- [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。（暂缓）
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
@@ -102,7 +104,7 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 - [x] 明确排除 ANTLR、生成数据和缓存；每项排除都记录 authority、generator 和 verification，新增 inventory 单元测试锁定边界。
 - [x] 将专项 scope 与全仓 strict scope 的差异写入 gate 输出，避免“专项 0 findings”被误解为全仓合规。
 
-当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。排除生成源后共有 `860` 个手写模块、`5,755` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。主要类别为超长行 3,292、公共 docstring 缺失 741、跨模块私有导入 865、动态 getattr/hasattr/setattr 368、`__all__` 缺失 136，以及类型注解和 `Any` 债务。
+当前状态：门禁基础设施已完成，但全仓规范债务尚未清零。最新采样为 `860` 个手写模块、`5,605` 条 coding-standard findings；`--scope all --strict` 会正确失败并暴露库存，不建立 baseline 掩盖问题。HIR/MIR/codegen 专项 scope 为 `514` 个模块、0 findings；本轮按用户确认暂缓 `typeflow/` 与 `tools/`，因此不把全仓 strict 绿灯作为当前批次验收。
 
 验收：CI/本地单一入口能够证明全部手写 Python 同时满足 Ruff、BasedPyright 和项目扩展规范。
 
@@ -121,7 +123,9 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 - [ ] `TypeInferrer` 改为显式 semantic session + feature analyzer/service；保留唯一表达式/语句分派入口。
 - [x] `TypeInferrer` 首个职责闭包：类/协议/类型别名绑定收集、`ilist` 结构检查和类型别名解析已迁入
   `semantic_analysis/type_alias_inference.py`；根类仅保留显式参数装配包装。完整 semantic session 迁移仍未完成。
+- [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛暂缓）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
+- [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
 - [ ] `LLVMCodeGen` 改为 codegen session + emitter collaborators；IR factory、type mapper、EH、container 和 call ABI 通过窄 contract 协作。
 - [ ] 真实递归算法闭包可以保留在同一个 analyzer 内，不能为了减少 MRO 把递归环机械拆散。
 - [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
@@ -213,7 +217,7 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 - [x] TypeFlow fixture、CFG、reporting、incremental、Cy bridge 和 Cy HIR adapter facade
   已按 owner 直接依赖迁移；`_engine_model` 仅保留结果/状态 contract，marker 迁入
   `engine_constants.py`。相关职责批次的 Ruff/compileall 和 2,349 个 TypeFlow 测试通过。
-- [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
+- [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。（TypeFlow 后续批次暂缓）
 - [x] fixture facade↔fragment 反向依赖已清除；`FixtureOutcome` 迁入中性 model，fixture 精准测试通过。
 - [x] cy_bridge 类型转换/报告分片改为直接依赖 owner 模块；保留 bridge facade 的公开 contract。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
@@ -305,7 +309,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 
 ## 7. 推荐执行顺序
 
-1. **简单批量项**：PRE-001，然后重采样 PRE-002；按 `cyc`、`typeflow`、`tools` 分批，不并发修改共享 facade。
+1. **简单批量项**：PRE-001，然后重采样 PRE-002；当前只推进 `cyc`，`typeflow` 与 `tools` 批次按用户要求暂缓。
 2. **门禁补强**：PRE-003、PRE-007，让后续重构不能重新引入同类问题。
 3. **明确阶段问题**：PRE-005、PRE-006。
 4. **特殊结构项**：PRE-004，依次处理 HIR、MIR、codegen composition root。

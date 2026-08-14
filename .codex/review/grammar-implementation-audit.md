@@ -12,7 +12,11 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 本轮重构进一步确认：TypeFlow fixture 与 Cy bridge 的职责分片已移除对 facade 的反向实现依赖，保留窄小公开 contract；这是结构收敛，不改变语法支持范围或生成代码边界。
 
-本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 514 个手写模块、1,896 条边；全仓规范 strict 扫描仍发现 860 个手写模块中的 5,755 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。
+本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 514 个手写模块、1,896 条边；最新全仓规范 strict 扫描发现 860 个手写模块中的 5,605 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。按用户当前节奏，`typeflow/` 与 `tools/` 规范和 facade 收口暂缓，不影响核心编译器批次继续推进。
+
+TypeFlow report universe 已修正为只沿入口 HIR 的已解析 import 闭包收集模块，不再从混合编译缓存吸收不可达 HIR；该修复不改变语言语义或生成代码边界。
+
+MIR imported-dependency externalization 也已进入 `MirLowerer` 的显式构造配置；编译器主线不再从外部写入该私有状态。相关手工 mixin fixture 已补齐最小组合状态，完整 `test_mir_eh.py` 当前 143 项通过。
 
 随后完成的 TypeFlow facade owner migration 又关闭了 CFG、domain、reporting、incremental、Cy HIR
 adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载结果/状态 contract，常量由
@@ -208,6 +212,7 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 4. **模块与跨对象 ABI 仍是第一阶段。** package namespace、artifact identity、interface/type-object 跨对象布局是明确缺口。
 5. **TypeFlow 仍处于高阶关系收敛期。** 本轮已将 domain 分片的自类型依赖和返回点/逃逸点合并迁入显式职责模块，但编号分片、facade 转口和高阶 summary 关系仍未全部收敛。
 6. **语法文档缺少“实现范围”标签。** 目标设计、已实现子集和迁移历史混写，使读者无法仅凭文档判断可用性。
+7. **编译缓存与 TypeFlow 分析范围已完成一次边界收口。** `compile_file()` 不再以共享 cache 推断 report universe；完整 compilation context/cache 建模仍待后续结构批次。
 
 ### 4.3 ad-hoc 审计工具的盲区
 
@@ -235,9 +240,11 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 | `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；514 个手写 modules / 1,896 edges / SCC 0 / forbidden stage edges 0；生成源由统一 manifest 排除。 |
 | `conda run -n cylang python tools/audit_feature_dependencies.py --json` | 通过；MIR/codegen 对 `cyc.hir.semantic_analysis.*` 的生产 import 为 0。 |
 | `conda run -n cylang python tools/audit_python_coding_standard.py --no-policy --json` | 编译器 scope 通过；514 个手写目标模块、0 findings。该专项结果不代表全仓 scope 合规。 |
-| `conda run -n cylang python tools/audit_python_coding_standard.py --scope all --strict --json` | 按预期失败并暴露真实库存；860 个手写模块、5,755 条 findings。当前未建立全仓 debt baseline。 |
+| `conda run -n cylang python tools/audit_python_coding_standard.py --scope all --strict --json` | 按预期失败并暴露真实库存；860 个手写模块、5,605 条 findings。当前未建立全仓 debt baseline；`tools/` 本轮按用户要求暂缓。 |
 | PRE-003 审计基础设施相关单元测试 | 通过；`test_python_source_inventory`、coding/dependency/feature/adhoc audit 共 30 tests。 |
 | `type_alias_inference` 职责闭包 | 通过；类型别名绑定收集、`ilist` 结构检查和解析已从 `TypeInferrer` 根类迁入独立模块；新模块 BasedPyright 0/0，`test_ref_types` 9/9，scope integration 239/239。 |
+| TypeFlow report scope | 通过；入口 report universe 仅包含入口及递归可达 resolved imports，不包含共享 cache 中的不可达 HIR 或 LLVM 产物。 |
+| MIR externalization configuration | 通过；`MirLowerer` 显式接收 imported-dependency 策略，compiler/provider 6 项、EH/capability 精准 11 项及完整 `test_mir_eh.py` 143 项通过。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.unit.test_callable_storage_abi tests.unit.test_codegen_eh tests.unit.test_native_ir_provider tests.unit.test_native_ir_provider_structure tests.unit.test_compiler_ir_backend_provider tests.unit.test_jit_backend tests.unit.test_lljit_loader tests.unit.test_build_backend` | 通过；1,171 个测试，覆盖 callable/EH/native provider/JIT/LLJIT loader/build backend。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.integration.test_container_integration tests.integration.test_vref_integration tests.integration.test_lljit_backend_integration` | 通过；349 个测试。 |
 | `PYTHONPATH=lljit/src conda run --no-capture-output -n cylang python -m unittest discover -s lljit/tests -q` | 通过；242 个 LLJIT 子模块测试。 |
@@ -251,7 +258,7 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 | `tests/unit/test_cy_lljit_backend_audit.py` | 通过；59 个测试。 |
 | `PYTHONPATH=lljit/src ... unittest discover -s lljit/tests` | 通过；242 个测试。 |
 
-2026-08-12 重构后补充了 dependency/coding gate、完整 integration、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归；这些是行为与阶段边界证据。2026-08-14 的 PRE-003 批次只完成统一源码清单和门禁基础设施，`--scope all --strict` 仍明确报告 5,755 条规范债务，不能把历史专项绿灯表述为最终全仓收口。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
+2026-08-12 重构后补充了 dependency/coding gate、完整 integration、异常主路径、callable/EH/native/JIT、container/vref/LLJIT 和 LLJIT 子模块回归；这些是行为与阶段边界证据。2026-08-14 的 PRE-003 批次只完成统一源码清单和门禁基础设施，`--scope all --strict` 仍明确报告 5,605 条规范债务，不能把历史专项绿灯表述为最终全仓收口。测试数量用于说明现有行为覆盖面，不等价于每个设计组合均已证明。
 
 ### 5.2 验证限制
 

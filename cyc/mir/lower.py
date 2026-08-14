@@ -123,9 +123,10 @@ class MirLowerer(
     cleanup stacks, exception context, and match narrowing maps.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
         # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
         validate_mir_lowering_capabilities(self)
+        self._externalize_imported_dependencies = externalize_imported_dependencies
         self._current_func: MirFunction | None = None
         self._current_block: MirBasicBlock | None = None
         self._var_map: dict[str, MirVar] = {}  # HIR var name → MIR var

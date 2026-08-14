@@ -240,9 +240,8 @@ class MirEHModelTests(unittest.TestCase):
             lowerer._setup_function_exception_state(mf)
 
     def test_assignment_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
-        lowerer = MirLowerer()
+        lowerer = MirLowerer(externalize_imported_dependencies=True)
         lowerer._module_name = "case"
-        lowerer._externalize_imported_dependencies = True
         target = HirNameRef(name="right")
         value = HirNameRef(name="left")
         stmt = HirAssign(target=target, value=value)
@@ -982,9 +981,8 @@ class MirEHModelTests(unittest.TestCase):
         )
 
     def test_setitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
-        lowerer = MirLowerer()
+        lowerer = MirLowerer(externalize_imported_dependencies=True)
         lowerer._module_name = "case"
-        lowerer._externalize_imported_dependencies = True
         target = HirSubscript(
             obj=HirNameRef(name="seq"),
             index=HirLiteral(value=0, kind="int"),
@@ -1014,9 +1012,8 @@ class MirEHModelTests(unittest.TestCase):
     def test_destructure_setitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(
         self,
     ):
-        lowerer = MirLowerer()
+        lowerer = MirLowerer(externalize_imported_dependencies=True)
         lowerer._module_name = "case"
-        lowerer._externalize_imported_dependencies = True
         subscript_target = HirSubscript(
             obj=HirNameRef(name="seq"),
             index=HirLiteral(value=0, kind="int"),
@@ -1048,9 +1045,8 @@ class MirEHModelTests(unittest.TestCase):
         )
 
     def test_sequence_for_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
-        lowerer = MirLowerer()
+        lowerer = MirLowerer(externalize_imported_dependencies=True)
         lowerer._module_name = "case"
-        lowerer._externalize_imported_dependencies = True
         iterable = HirNameRef(name="seq")
         iterable.resolved_type = HirUnresolvedType(name="Seq")
         stmt = HirFor(target="item", iterable=iterable, body=[])
@@ -1071,9 +1067,8 @@ class MirEHModelTests(unittest.TestCase):
     def test_sequence_membership_helper_gate_rejects_unbridgeable_explicit_abi_helper(
         self,
     ):
-        lowerer = MirLowerer()
+        lowerer = MirLowerer(externalize_imported_dependencies=True)
         lowerer._module_name = "case"
-        lowerer._externalize_imported_dependencies = True
         left = HirNameRef(name="needle")
         right = HirNameRef(name="seq")
         right.resolved_type = HirUnresolvedType(name="Seq")
@@ -1535,9 +1530,8 @@ class MirEHModelTests(unittest.TestCase):
     def test_subscript_getitem_helper_gate_rejects_unbridgeable_explicit_abi_helper(
         self,
     ):
-        lowerer = MirLowerer()
+        lowerer = MirLowerer(externalize_imported_dependencies=True)
         lowerer._module_name = "case"
-        lowerer._externalize_imported_dependencies = True
         obj = HirNameRef(name="seq")
         obj.resolved_type = HirUnresolvedType(name="Seq")
         expr = HirSubscript(obj=obj, index=HirLiteral(value=0, kind="int"))
@@ -1577,9 +1571,8 @@ class MirEHModelTests(unittest.TestCase):
         )
 
     def test_operator_helper_gate_rejects_unbridgeable_explicit_abi_helper(self):
-        lowerer = MirLowerer()
+        lowerer = MirLowerer(externalize_imported_dependencies=True)
         lowerer._module_name = "case"
-        lowerer._externalize_imported_dependencies = True
         expr = HirBinOp(
             op="+", left=HirNameRef(name="left"), right=HirNameRef(name="right")
         )
@@ -2923,6 +2916,8 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[arg])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _legacy_callable_storage_target_names = frozenset()
+
             def _collect_legacy_callable_storage_target_names_from_vref_call(
                 self, expr, names
             ):
@@ -2964,6 +2959,8 @@ class MirEHModelTests(unittest.TestCase):
         call_target = HirFunction(name="takes_callback", params=[callback_param])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _legacy_callable_storage_target_names = frozenset()
+
             def _collect_legacy_callable_storage_target_names_from_vref_call(
                 self, expr, names
             ):
@@ -4483,6 +4480,8 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
 
         class Lowerer(VariantLoweringMixin):
+            _current_func: MirFunction | None = None
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -4536,6 +4535,8 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[funcs])
 
         class Lowerer(VariantLoweringMixin):
+            _current_func: MirFunction | None = None
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -4603,6 +4604,8 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[funcs])
 
         class Lowerer(VariantLoweringMixin):
+            _current_func: MirFunction | None = None
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -4736,6 +4739,8 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
 
         class Lowerer(VariantLoweringMixin):
+            _current_func: MirFunction | None = None
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -4828,8 +4833,6 @@ class MirEHModelTests(unittest.TestCase):
         class Lowerer(CallExpressionLoweringMixin):
             def _uses_zero_cost_exceptions(self):
                 return True
-
-            pass
 
         lowerer = Lowerer()
         func = MirFunction(name="caller")
@@ -4974,9 +4977,8 @@ class MirEHModelTests(unittest.TestCase):
         lowerer._init_exception_lowering_state()
         region = MirEHRegion(name="try0", landing_pad=MirLandingPad(label="landing"))
 
-        with self.assertRaises(ValueError):
-            with lowerer._zero_cost_eh_region(region):
-                raise ValueError("boom")
+        with self.assertRaises(ValueError), lowerer._zero_cost_eh_region(region):
+            raise ValueError("boom")
 
         self.assertEqual(lowerer._zero_cost_eh_region_stack, [])
 

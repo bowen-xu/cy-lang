@@ -164,10 +164,11 @@ def compile_file(
     # imported definition 是否在本模块发射。
     try:
         with profiler.stage("mir.lower", module=module_name):
-            lowerer = MirLowerer()
             # split-object 构建把 imported definition 外部化，使主模块链接
             # dependency object，而不是再次生成相同定义。
-            lowerer._externalize_imported_dependencies = externalize_imported_dependencies
+            lowerer = MirLowerer(
+                externalize_imported_dependencies=externalize_imported_dependencies
+            )
             mir_module = lowerer.lower_module(hir_module)
         profiler.snapshot("mir.after_lowering", mir_module, kind="mir")
     except (TypeError, NotImplementedError, ValueError) as e:
@@ -326,9 +327,7 @@ def _run_typeflow_return_gate(hir_module, *, mode: str, profiler=None) -> None:
             if result is None:
                 return
 
-            # 当前把完整结果挂到 HIR，并把稳定计数写入 profiler；
-            # 动态结果字段尚无消费方，此问题已记录为 CR-004。
-            hir_module._typeflow_return_gate_result = result
+            # 结果只通过 profiler 事件向编排外部传播，不把无消费结果写回 HIR。
             profiler.event(
                 "typeflow.return_gate.result",
                 mode=mode,
