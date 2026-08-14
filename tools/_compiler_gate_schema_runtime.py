@@ -12,8 +12,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tools._compiler_gate_policy import *
-
 __all__: list[str] = []
 
 

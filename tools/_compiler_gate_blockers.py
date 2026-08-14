@@ -10,12 +10,13 @@ from tools._compiler_gate_evidence import (
     _external_lifecycle_stage_evidence,
     _payload_guard_stage_evidence,
 )
-from tools._compiler_gate_policy import *
+from tools._compiler_gate_policy import (
+    REMAINING_MAINLINE_TRACKS,
+    REMAINING_TRACK_COMPLETION_BLOCKERS,
+)
 from tools._compiler_gate_schema_runtime import GateCommandResult
 
 __all__: list[str] = []
-
-
 
 def _stage_evidence_is_green(evidence: dict[str, Any]) -> bool:
     return (

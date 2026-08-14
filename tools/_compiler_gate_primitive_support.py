@@ -9,13 +9,16 @@ from pathlib import Path
 from typing import Any
 
 from tools._compiler_gate_policy import ROOT
-from tools._compiler_gate_primitives import *
+from tools._compiler_gate_primitives import (
+    primitive_conversion_ir_summary,
+    primitive_operator_mir_grounding_summary,
+    primitive_operator_o0_inline_body_summary,
+    primitive_operator_optimized_residual_summary,
+)
 from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 __all__: list[str] = []
-
-
 
 def native_runtime_inline_primitive_exports(
     runtime_symbols: dict[str, int], symbols: frozenset[str]

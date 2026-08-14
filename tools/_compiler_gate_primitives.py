@@ -7,8 +7,21 @@ import textwrap
 from pathlib import Path
 from typing import Any
 
-from tools._compiler_gate_policy import *
+from tools._compiler_gate_policy import (
+    REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
+    ROOT,
+)
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
+
+__all__: list[str] = [
+    "primitive_conversion_gate_source",
+    "primitive_conversion_ir_summary",
+    "primitive_operator_gate_expected_targets",
+    "primitive_operator_gate_source",
+    "primitive_operator_mir_grounding_summary",
+    "primitive_operator_o0_inline_body_summary",
+    "primitive_operator_optimized_residual_summary",
+]
 
 
 def primitive_operator_gate_source() -> str:
