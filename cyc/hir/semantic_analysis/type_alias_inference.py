@@ -152,6 +152,8 @@ def attach_type_alias_constructor_metadata(
     alias: HirTypeAlias,
     classes: dict[str, HirClass],
 ) -> None:
+    """把泛型类模板记录到类型别名的显式构造器元数据中。"""
+
     declared_type = alias.declared_target_type or alias.target_type
     if not isinstance(declared_type, HirGenericClassType):
         return
