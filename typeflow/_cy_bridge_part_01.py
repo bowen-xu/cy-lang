@@ -2,33 +2,31 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Iterable
+
 import typeflow.cy_bridge as _cy_bridge
 
 __all__: list[str] = []
 
+from typeflow.adapters import CyHIRAdapter
+from typeflow.classes import ClassDef, FieldDef
 from typeflow.cy_bridge import (
     BUILTIN_EXCEPTIONS,
     CY_TYPEFLOW_RETURN_GATE_ENV,
     CY_TYPEFLOW_RETURN_GATE_MODES,
-    ClassDef,
-    CyHIRAdapter,
     CyTypeFlowBridgeError,
     CyTypeFlowReturnGateResult,
-    FieldAssign,
-    FieldDef,
-    FunctionDef,
-    FunctionParam,
-    Iterable,
-    Literal,
-    Name,
-    TypeKind,
     exception_matches,
-    os,
-    parse_type,
+)
+from typeflow.functions import FunctionDef, FunctionParam
+from typeflow.model import FieldAssign, Literal, Name
+from typeflow.reporting import (
     semantic_hir_report_return_batch_report,
     semantic_hir_return_enforcement_plan,
     semantic_hir_return_statements,
 )
+from typeflow.types import TypeKind, parse_type
 
 
 def normalize_cy_typeflow_return_gate_mode(mode: str | None) -> str:

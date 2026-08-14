@@ -10,9 +10,8 @@ from typeflow.cy_bridge import (
     CY_TYPEFLOW_RETURN_GATE_APPLY_MAX_ITERATIONS,
     CyTypeFlowEnforcementError,
     CyTypeFlowReturnGateResult,
-    SemanticHIRBatchFailure,
-    SemanticHIREnforcementPlan,
 )
+from typeflow.reporting import SemanticHIRBatchFailure, SemanticHIREnforcementPlan
 
 from ._cy_bridge_part_01 import (
     audit_cy_semantic_hir_returns,
