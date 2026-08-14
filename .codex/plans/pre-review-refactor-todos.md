@@ -33,8 +33,8 @@
 
 以下项目已经通过，不应重复机械重构：
 
-- [x] 编译器依赖审计：514 个模块、1,895 条边、0 个 SCC、0 条阶段反向依赖。
-- [x] HIR/MIR/codegen 专项 Python 结构审计：514 个目标模块、0 findings。
+- [x] 编译器依赖审计：515 个模块、1,897 条边、0 个 SCC、0 条阶段反向依赖。
+- [x] HIR/MIR/codegen 专项 Python 结构审计：515 个目标模块、0 findings。
 - [x] 已迁移的公开职责 family 普遍具有 facade、contract、runtime-empty host、静态 `.pyi` 和结构测试。
 - [x] 当前工作树可导入主要 HIR/MIR/codegen composition root。
 
@@ -136,9 +136,10 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 
 - [x] `cyc/mir/control_flow.py` 已改为依赖公开的 `cyc.hir.const_eval`。
 - [x] `cyc/codegen/container_runtime_class_callbacks.py` 已改为依赖公开的 `cyc.hir.call_resolution`。
-- [ ] 继续盘点其余 HIR semantic-analysis consumer，确认是否应上移到 HIR 公共层或改为 resolved metadata。
+- [x] 已通过 `audit_feature_dependencies.py` 完成全量盘点；MIR/codegen 对
+  `cyc.hir.semantic_analysis.*` 的生产 import 为 0，机器门禁和单元测试均通过。
 
-验收：`cyc/mir`、`cyc/codegen` 对 `cyc.hir.semantic_analysis.*` 的生产 import 为 0；行为和 ABI 不变。当前两个已确认穿透点已清零，仍需完成全量规则审计。
+验收：`cyc/mir`、`cyc/codegen` 对 `cyc.hir.semantic_analysis.*` 的生产 import 为 0；行为和 ABI 不变。当前已由 AST 门禁持续验证。
 
 ### PRE-006：停止 MIR 临时改写 HIR 语义状态
 
