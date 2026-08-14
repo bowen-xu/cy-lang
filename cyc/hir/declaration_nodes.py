@@ -426,6 +426,12 @@ class HirTypeAlias(HirStatement):
         repr=False,
         compare=False,
     )
+    resolved_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:

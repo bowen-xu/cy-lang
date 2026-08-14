@@ -117,6 +117,8 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 | `LLVMCodeGen` | 15 | 119 | 46 | 161 errors / 29 warnings |
 
 - [ ] `TypeInferrer` 改为显式 semantic session + feature analyzer/service；保留唯一表达式/语句分派入口。
+- [x] `TypeInferrer` 首个职责闭包：类/协议/类型别名绑定收集、`ilist` 结构检查和类型别名解析已迁入
+  `semantic_analysis/type_alias_inference.py`；根类仅保留显式参数装配包装。完整 semantic session 迁移仍未完成。
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [ ] `LLVMCodeGen` 改为 codegen session + emitter collaborators；IR factory、type mapper、EH、container 和 call ABI 通过窄 contract 协作。
 - [ ] 真实递归算法闭包可以保留在同一个 analyzer 内，不能为了减少 MRO 把递归环机械拆散。

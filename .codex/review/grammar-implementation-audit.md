@@ -233,6 +233,7 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 | `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；514 modules / 1,895 edges / SCC 0 / forbidden stage edges 0。 |
 | `conda run -n cylang python tools/audit_python_coding_standard.py --no-policy --json` | 通过；514 个目标模块、0 findings。历史记录中的 1,579 个 baseline findings 已全部清零。 |
 | `conda run -n cylang python tools/audit_python_coding_standard.py --json` | 通过；0 findings、0 violations。 |
+| `type_alias_inference` 职责闭包 | 通过；类型别名绑定收集、`ilist` 结构检查和解析已从 `TypeInferrer` 根类迁入独立模块；新模块 BasedPyright 0/0，`test_ref_types` 9/9，scope integration 239/239。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.unit.test_callable_storage_abi tests.unit.test_codegen_eh tests.unit.test_native_ir_provider tests.unit.test_native_ir_provider_structure tests.unit.test_compiler_ir_backend_provider tests.unit.test_jit_backend tests.unit.test_lljit_loader tests.unit.test_build_backend` | 通过；1,171 个测试，覆盖 callable/EH/native provider/JIT/LLJIT loader/build backend。 |
 | `conda run --no-capture-output -n cylang python -m unittest -q tests.integration.test_container_integration tests.integration.test_vref_integration tests.integration.test_lljit_backend_integration` | 通过；349 个测试。 |
 | `PYTHONPATH=lljit/src conda run --no-capture-output -n cylang python -m unittest discover -s lljit/tests -q` | 通过；242 个 LLJIT 子模块测试。 |
