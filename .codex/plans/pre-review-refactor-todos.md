@@ -53,7 +53,7 @@
 审计快照：
 
 - 初始全仓手写目标共有 2,190 条 Ruff findings，分布在 290 个文件；截至
-  2026-08-14，排除生成目录后的最新重新采样为 455 条有效发现，全部为 TypeFlow
+  2026-08-14，排除生成目录后的最新重新采样为 322 条有效发现，全部为 TypeFlow
   facade/capability F401；唯一 I001 位于生成的 `cyc/grounding/primitive_types.py`，不计入手写债务。
 - 初始基线中 964 条有 safe fix，91 条只有 unsafe fix，1,135 条需要人工判断。
 - `cyc/` 初始：117 条 / 27 文件；当前剩余主要为 45 条 facade 转口 alias、5 条 import、1 条 CLI 权限和 1 条 `__all__`。
@@ -206,6 +206,8 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
   返回点/逃逸点合并由独立纯职责模块拥有，两个消费者直接依赖公开合并 contract。
   累计 inventory 降至 1,350 个方法、4,421 条边、2,168 条跨职责边和 27 个递归 SCC。
 - [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
+- [x] fixture facade↔fragment 反向依赖已清除；`FixtureOutcome` 迁入中性 model，fixture 精准测试通过。
+- [x] cy_bridge 类型转换/报告分片改为直接依赖 owner 模块；保留 bridge facade 的公开 contract。
 - [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
 - [ ] 不按编号机械一对一改名，也不把全部 TypeFlow 一次性改完后才测试。
 

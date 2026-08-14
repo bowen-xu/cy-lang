@@ -321,6 +321,7 @@ IR backend provider 边界。
 | 2026-08-14 | PRE-008 TypeFlow domain/result-join 批次 | 数据模型分片使用 `TYPE_CHECKING` 自类型依赖；返回点/逃逸点合并迁入 `typeflow.engine_result_join`，控制流与 refinement consumer 直接依赖公开函数 | 保留 TypeFlow join/widening 语义、payload/context 所有权与既有 facade 私有方法契约；未改生成代码或 LLJIT/native IR | `ruff` 精准检查、compileall；`tests/unit/test_typeflow.py -k 'return_site or escape_site or abstract_value or type_env'`：6 passed；提交 `156ea78b` | 已提交 |
 | 2026-08-14 | PRE-001 facade import 清理 | 删除 main/profiler/TypeFlow/tools 的陈旧转口和同名 alias；support 的构建编排依赖收敛为明确 `__all__` contract；测试改从真实 owner 导入私有 helper | 保留 CLI、profiling、support build patch seam 与 TypeFlow gate 公共入口；未改变运行时注册顺序 | 修改范围 Ruff 0；compileall；main/build/typeflow gate 40 passed；全仓手写 Ruff 由 515 降至 455；提交 `c955a8f1` | 已提交 |
 | 2026-08-14 | PRE-006 HIR 只读边界 | 删除 MIR 对输入 match subject、catch declaration 和 expression storage hint 的语义字段写回；catch binding 类型由 `ExceptionLoweringState` 持有；新增精确合成节点 allowlist 门禁 | 保留 match lowering、zero-cost catch payload/object field、rethrow 与 callable signature 推导；剩余 9 处写入仅初始化新建临时 HIR 节点 | family Ruff/compileall；exception/match 298 passed、62 subtests；结构 gate 2 passed；提交 `fd80b044` | 已提交 |
+| 2026-08-14 | PRE-008 TypeFlow fixture/cy_bridge facade | fixture 与 bridge 分片改为直接依赖 owner 模块；`FixtureOutcome` 迁入中性 model，cy bridge 保留公开结果/error contract | 不改变 fixture API、TypeFlow bootstrap、return gate 或 Cy HIR 类型转换行为 | Ruff/compileall；精准测试 16 passed、204 subtests；提交 `bc6e7e2`、`421efed6` | 已提交 |
 
 ## 8. 例子程序规划与索引
 
