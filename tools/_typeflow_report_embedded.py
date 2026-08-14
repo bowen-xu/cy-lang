@@ -8,6 +8,9 @@ import textwrap
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+__all__: list[str] = []
+
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 _EMBEDDED_CY_SOURCE_CALLS = {

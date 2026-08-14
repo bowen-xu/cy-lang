@@ -27,6 +27,9 @@ from tools._cy_lljit_surface_contract import (
     producer_ir_shim_migration_targets,
 )
 
+__all__: list[str] = []
+
+
 
 def producer_ir_surface_summary_dict(uses: Iterable[ProducerIRSurfaceUse], *, root: Path | None = None) -> dict[str, Any]:
     use_tuple = tuple(uses)

@@ -3,6 +3,9 @@ from __future__ import annotations
 import textwrap
 from typing import Any
 
+__all__: list[str] = []
+
+
 
 def run(state: Any) -> Any:
     state.dependency_module_global_array_list_fini_source = textwrap.dedent(

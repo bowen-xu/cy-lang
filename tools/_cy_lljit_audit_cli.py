@@ -57,6 +57,9 @@ from tools._cy_lljit_surface_contract import (
     support_ir_hot_path_summary_dict,
 )
 
+__all__: list[str] = []
+
+
 
 def main(
     argv: list[str] | None = None,

@@ -22,6 +22,9 @@ from tools._cy_lljit_audit_models import (
     SupportIRHotPathHit,
 )
 
+__all__: list[str] = []
+
+
 
 def support_ir_hot_path_summary_dict(hits: Iterable[SupportIRHotPathHit]) -> dict[str, object]:
     hit_tuple = tuple(hits)

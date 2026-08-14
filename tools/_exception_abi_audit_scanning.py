@@ -27,6 +27,9 @@ from tools._exception_payload_guard_policy import (
     LEGACY_EXCEPTION_ABI_ELIGIBILITY_OWNER_PATHS,
 )
 
+__all__: list[str] = []
+
+
 
 def _relative_source_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix()

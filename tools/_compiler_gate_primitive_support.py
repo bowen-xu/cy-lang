@@ -13,6 +13,9 @@ from tools._compiler_gate_primitives import *
 from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
+__all__: list[str] = []
+
+
 
 def native_runtime_inline_primitive_exports(
     runtime_symbols: dict[str, int], symbols: frozenset[str]

@@ -13,6 +13,9 @@ from tools._exception_abi_audit_summary import (
     mir_exception_abi_functions,
 )
 
+__all__: list[str] = []
+
+
 
 def lower_cy_file_to_mir(path: Path, *, root: Path, search_paths: list[str] | None = None):
     root_path = str(root.resolve())

@@ -6,6 +6,9 @@ from typing import Any
 
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
 
+__all__: list[str] = []
+
+
 
 def run(state: Any) -> Any:
     state.dependency_module_global_variant_list_rollback_ir_checks = {

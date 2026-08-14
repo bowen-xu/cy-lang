@@ -10,6 +10,9 @@ from tools.compiler_gate_probe_contract import (
     compiler_gate_probe_errors,
 )
 
+__all__: list[str] = []
+
+
 
 def run(state: Any) -> Any:
     state.hidden_helper_boundary_path.write_text(

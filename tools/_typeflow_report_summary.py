@@ -6,6 +6,9 @@ from collections.abc import Iterable
 
 from typeflow import DifferentialCategory, SemanticHIRBatchReport
 
+__all__: list[str] = []
+
+
 _ANNOTATION_SUGGESTION_ACTIONS = (
     "write_typeflow_type",
     "unchanged",

@@ -13,6 +13,9 @@ from tools._compiler_gate_policy import (
     ROOT,
 )
 
+__all__: list[str] = []
+
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()

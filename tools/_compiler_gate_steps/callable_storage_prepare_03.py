@@ -5,6 +5,9 @@ from typing import Any
 from tools._compiler_gate_sources import read_gate_source
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 
+__all__: list[str] = []
+
+
 
 def run(state: Any) -> Any:
     state.vref_wrapper_symbol_uses_slot_identity_for_overloads = (

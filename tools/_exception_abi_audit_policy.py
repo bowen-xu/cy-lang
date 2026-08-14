@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from tools._exception_abi_audit_models import ResidualCategory
 
+__all__: list[str] = []
+
+
 TOKENS: tuple[str, ...] = (
     "ExceptionState",
     "__cy_exc_state",

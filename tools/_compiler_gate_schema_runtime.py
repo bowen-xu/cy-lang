@@ -14,6 +14,9 @@ from typing import Any
 
 from tools._compiler_gate_policy import *
 
+__all__: list[str] = []
+
+
 _COMPILER_GATE_SCHEMA_VALIDATORS: dict[str, tuple[str, ...]] = {
     "exception_abi": ("exception_abi",),
     "fibonacci": ("fibonacci",),

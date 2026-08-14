@@ -4,6 +4,9 @@ from typing import Any
 
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
+__all__: list[str] = []
+
+
 
 def run(state: Any) -> Any:
     state.array_cleanup_wrapper_seen_offset = len(state.seen_array_cleanup_abis)

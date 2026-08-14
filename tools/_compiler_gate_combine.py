@@ -13,6 +13,9 @@ from tools._compiler_gate_schema_runtime import (
     _validate_fibonacci_o0_inline_body_guard,
 )
 
+__all__: list[str] = []
+
+
 
 def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, Any]:
     result_names = {result.name for result in results}

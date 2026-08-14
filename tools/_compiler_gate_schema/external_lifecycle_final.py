@@ -4,6 +4,9 @@ from typing import Any
 
 from tools._compiler_gate_schema_runtime import _failing_strict_true_checks
 
+__all__: list[str] = []
+
+
 
 def validate(summary: dict[str, Any]) -> str | None:
     checks = summary["checks"]

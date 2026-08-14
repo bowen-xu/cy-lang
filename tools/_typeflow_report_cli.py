@@ -28,6 +28,9 @@ from tools._typeflow_report_summary import (
 )
 from typeflow import DifferentialCategory
 
+__all__: list[str] = []
+
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def main(argv: list[str] | None = None) -> int:

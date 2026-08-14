@@ -11,6 +11,9 @@ from tools._compiler_gate_policy import (
     REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS,
 )
 
+__all__: list[str] = []
+
+
 
 def validate(summary: dict[str, Any]) -> str | None:
     if not isinstance(summary.get("passed"), bool):

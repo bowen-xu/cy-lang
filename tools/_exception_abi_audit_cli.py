@@ -40,6 +40,9 @@ from tools._exception_abi_cy_audit import (
     lower_cy_file_to_mir,
 )
 
+__all__: list[str] = []
+
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+__all__: list[str] = []
+
+
 REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS: dict[str, tuple[str, ...]] = {
     # 这些证据名称属于稳定的审计输出；源码标记指向当前公开职责 API，
     # 不再依赖重构前的私有 mixin 方法名或动态字段访问文本。

@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+__all__: list[str] = []
+
+
 SCAN_ROOTS: tuple[str, ...] = ("cyc", "tools", "tests")
 COMPILER_TOOLS: frozenset[str] = frozenset({"clang", "clang++", "c++"})
 LINKER_AND_ARCHIVE_TOOLS: frozenset[str] = frozenset({

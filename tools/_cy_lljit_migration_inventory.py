@@ -18,6 +18,9 @@ from tools._cy_lljit_audit_models import (
     BackendMigrationHit,
 )
 
+__all__: list[str] = []
+
+
 
 def producer_ir_import_time_isolation_dict(root: Path) -> dict[str, Any]:
     """Return whether key codegen/compiler imports avoid loading the llvmlite shim.
