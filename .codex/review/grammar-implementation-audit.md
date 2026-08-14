@@ -197,7 +197,8 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 2. **异常 zero-cost EH 已模块化，但仍需要组合矩阵持续覆盖。** 当前主路径和回归测试通过；下一步应扩展 `try/except/else/finally`、payload ownership、cleanup override 与 rethrow 的组合 fixture。
 3. **容器实现高度专项化。** 这不是临时 fallback，但会造成复制/销毁/异常 cleanup 逻辑分散；任何 ABI 修改必须成组验证。
 4. **模块与跨对象 ABI 仍是第一阶段。** package namespace、artifact identity、interface/type-object 跨对象布局是明确缺口。
-5. **语法文档缺少“实现范围”标签。** 目标设计、已实现子集和迁移历史混写，使读者无法仅凭文档判断可用性。
+5. **TypeFlow 仍处于高阶关系收敛期。** 本轮已将 domain 分片的自类型依赖和返回点/逃逸点合并迁入显式职责模块，但编号分片、facade 转口和高阶 summary 关系仍未全部收敛。
+6. **语法文档缺少“实现范围”标签。** 目标设计、已实现子集和迁移历史混写，使读者无法仅凭文档判断可用性。
 
 ### 4.3 ad-hoc 审计工具的盲区
 

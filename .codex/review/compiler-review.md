@@ -318,6 +318,7 @@ IR backend provider 边界。
 | 2026-08-14 | PRE-011 特殊异常边界 | LLJIT 状态探针只转换导入、I/O、运行时和参数值失败；highlight CLI、exception 批量审计和 TypeFlow worker 对必须保持可解析输出的宽边界增加最小行级说明 | capability 不可用仍生成原有 machine-readable 状态；任意单文件/子进程失败仍进入摘要而不中断批处理 | 全仓手写 `BLE001=0`；compileall；highlight/LLJIT 60 passed；exception CLI 2 passed | 待提交 |
 | 2026-08-14 | PRE-008 LLJIT audit/status 闭包 | audit facade 不再向 scanner/status/CLI 动态复制 globals；status 与 CLI 显式导入 scanner、inventory、producer plan/scanning、surface contract，并以 callable 参数保留唯一测试 patch seam | 保留历史公开转口、migration JSON/CLI 输出和 capability blocker 语义；不改变 native IR/LLJIT 边界 | family Ruff F821/F401/I001；BasedPyright 0 errors / 157 warnings（argparse/既有类型债务留 PRE-002）；compileall；60 passed、2 结构子测试 | 待提交 |
 | 2026-08-14 | PRE-008 compiler gate schema/CLI 闭包 | schema runtime 删除向 validator 动态复制 globals；每个 schema 显式依赖纯校验 helper、policy 与异常/primitive contract；CLI 显式依赖 policy 并延迟导入 facade runner | 保留全部 summary JSON 校验、CLI 参数和 facade 公开转口；schema 错误仍使成功命令 fail closed | tools F821 清零；family Ruff；compileall；8 passed / 654 subtests；schema payload 既有 BasedPyright 11 errors / 189 warnings留 PRE-002 | 待提交 |
+| 2026-08-14 | PRE-008 TypeFlow domain/result-join 批次 | 数据模型分片使用 `TYPE_CHECKING` 自类型依赖；返回点/逃逸点合并迁入 `typeflow.engine_result_join`，控制流与 refinement consumer 直接依赖公开函数 | 保留 TypeFlow join/widening 语义、payload/context 所有权与既有 facade 私有方法契约；未改生成代码或 LLJIT/native IR | `ruff` 精准检查、compileall；`tests/unit/test_typeflow.py -k 'return_site or escape_site or abstract_value or type_env'`：6 passed；提交 `156ea78b` | 已提交 |
 
 ## 8. 例子程序规划与索引
 
