@@ -12,6 +12,10 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 本轮重构进一步确认：TypeFlow fixture 与 Cy bridge 的职责分片已移除对 facade 的反向实现依赖，保留窄小公开 contract；这是结构收敛，不改变语法支持范围或生成代码边界。
 
+随后完成的 TypeFlow facade owner migration 又关闭了 CFG、domain、reporting、incremental、Cy HIR
+adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载结果/状态 contract，常量由
+`engine_constants.py` 持有。该变化仍不涉及 ANTLR 或任何生成代码。
+
 - 基础表达式、控制流、数值/布尔/字符串、元组、直接联合、入口语义等主路径已经稳定实现。
 - 引用、容器、类生命周期、反射、异常、接口和模块具备可工作的纵向切片；其中异常 lowering 已在本轮重构后从旧 fragment/facade SCC 收敛为公开职责模块。
 - 泛型/约束特化、闭包特化和部分 ABI 适配仍有需要持续收敛的阶段契约，但本轮已清理大量跨阶段动态 metadata 与 MIR/codegen 反向依赖。

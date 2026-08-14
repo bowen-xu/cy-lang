@@ -46,20 +46,20 @@
 
 - [x] `cyc/` 已完成三组低风险规范批次：公开 HIR 边界、collections/typing/`__all__`、普通 import 与外部 capability 边界。
 - [x] 已按目录完成 import-only 机械批次：`cyc/`、`typeflow/`、`tools/`；每批均只调整导入顺序/格式，不改变运行时逻辑。
-- [ ] 继续按目录运行其余 Ruff safe fixes；每批只处理未使用 import、过期 typing 写法、冗余 noqa 等机械项。
-- [ ] 每批复核 diff，撤回会改变公共转口或运行时注册顺序的自动修复。
-- [ ] 不把结构重构、行为修改和全文件格式化混进机械修复提交。
+- [x] 继续按目录运行其余 Ruff safe fixes；每批只处理未使用 import、过期 typing 写法、冗余 noqa 等机械项。
+- [x] 每批复核 diff，撤回会改变公共转口或运行时注册顺序的自动修复。
+- [x] 不把结构重构、行为修改和全文件格式化混进机械修复提交。
 
 审计快照：
 
 - 初始全仓手写目标共有 2,190 条 Ruff findings，分布在 290 个文件；截至
-  2026-08-14，排除生成目录后的最新重新采样为 322 条有效发现，全部为 TypeFlow
-  facade/capability F401；唯一 I001 位于生成的 `cyc/grounding/primitive_types.py`，不计入手写债务。
+  2026-08-14，排除生成目录后的最新重新采样为 0 条 Ruff findings；此前 322 条 TypeFlow
+  facade/capability F401 已按 owner 批次迁移。生成文件的 Ruff 不计入手写债务。
 - 初始基线中 964 条有 safe fix，91 条只有 unsafe fix，1,135 条需要人工判断。
-- `cyc/` 初始：117 条 / 27 文件；当前剩余主要为 45 条 facade 转口 alias、5 条 import、1 条 CLI 权限和 1 条 `__all__`。
-- `typeflow/` 与 `tools/` 的手写 `I001` import 排序已清零；两目录其余 F401/PLC0414
-  主要集中在 facade 转口和 capability facade，不能机械删除。
-- 主要类别：F821 858、F401 466、I001 274、BLE001 232、UP037 75、PLC0414 54、B009 49。
+- `cyc/`、`typeflow/`、`tools/` 的手写 `I001`、F401、F821、BLE001、PLC0414
+  均已清零；剩余规范工作转为 BasedPyright、Docstring、`__all__` 和动态访问审计。
+- 当前门禁类别 `F401/F821/I001/BLE001/PLC0414` 均为 0；BasedPyright 和其余 coding-standard
+  审计仍需独立完成，不能由 Ruff 结果替代。
 
 验收：
 
@@ -205,6 +205,9 @@ gate 精准测试曾因长时间无输出中断，不能视为通过，需在相
 - [x] TypeFlow domain/result-join 批次已完成：数据模型分片不再依赖未声明的自类型全局，
   返回点/逃逸点合并由独立纯职责模块拥有，两个消费者直接依赖公开合并 contract。
   累计 inventory 降至 1,350 个方法、4,421 条边、2,168 条跨职责边和 27 个递归 SCC。
+- [x] TypeFlow fixture、CFG、reporting、incremental、Cy bridge 和 Cy HIR adapter facade
+  已按 owner 直接依赖迁移；`_engine_model` 仅保留结果/状态 contract，marker 迁入
+  `engine_constants.py`。相关职责批次的 Ruff/compileall 和 2,349 个 TypeFlow 测试通过。
 - [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。
 - [x] fixture facade↔fragment 反向依赖已清除；`FixtureOutcome` 迁入中性 model，fixture 精准测试通过。
 - [x] cy_bridge 类型转换/报告分片改为直接依赖 owner 模块；保留 bridge facade 的公开 contract。

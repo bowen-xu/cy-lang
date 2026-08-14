@@ -322,6 +322,7 @@ IR backend provider 边界。
 | 2026-08-14 | PRE-001 facade import 清理 | 删除 main/profiler/TypeFlow/tools 的陈旧转口和同名 alias；support 的构建编排依赖收敛为明确 `__all__` contract；测试改从真实 owner 导入私有 helper | 保留 CLI、profiling、support build patch seam 与 TypeFlow gate 公共入口；未改变运行时注册顺序 | 修改范围 Ruff 0；compileall；main/build/typeflow gate 40 passed；全仓手写 Ruff 由 515 降至 455；提交 `c955a8f1` | 已提交 |
 | 2026-08-14 | PRE-006 HIR 只读边界 | 删除 MIR 对输入 match subject、catch declaration 和 expression storage hint 的语义字段写回；catch binding 类型由 `ExceptionLoweringState` 持有；新增精确合成节点 allowlist 门禁 | 保留 match lowering、zero-cost catch payload/object field、rethrow 与 callable signature 推导；剩余 9 处写入仅初始化新建临时 HIR 节点 | family Ruff/compileall；exception/match 298 passed、62 subtests；结构 gate 2 passed；提交 `fd80b044` | 已提交 |
 | 2026-08-14 | PRE-008 TypeFlow fixture/cy_bridge facade | fixture 与 bridge 分片改为直接依赖 owner 模块；`FixtureOutcome` 迁入中性 model，cy bridge 保留公开结果/error contract | 不改变 fixture API、TypeFlow bootstrap、return gate 或 Cy HIR 类型转换行为 | Ruff/compileall；精准测试 16 passed、204 subtests；提交 `bc6e7e2`、`421efed6` | 已提交 |
+| 2026-08-14 | PRE-008 TypeFlow facade owner migration | CFG、domain value、reporting、incremental、Cy HIR adapter 及 engine 全部分片改为直接依赖 owner；`BlockResult`/`EffectContext` 成为明确 contract，engine marker 迁入 `engine_constants` | `_engine_model` 不再承载外部类型/常量转口；公开 TypeFlow/Cy HIR API 与运行时行为保持不变 | 全手写 Ruff 0；compileall；BasedPyright engine model/constants 0/0；TypeFlow 2,349 passed、587 subtests；提交 `772da9f3` | 已提交 |
 
 ## 8. 例子程序规划与索引
 
