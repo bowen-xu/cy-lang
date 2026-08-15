@@ -35,7 +35,7 @@
 
 以下项目已经通过，不应重复机械重构：
 
-- [x] 编译器依赖审计：516 个手写模块、1,944 条边、0 个 SCC、0 条阶段反向依赖；生成源由统一 manifest 排除。
+- [x] 编译器依赖审计：516 个手写模块、1,945 条边、0 个 SCC、0 条阶段反向依赖；生成源由统一 manifest 排除。
 - [x] HIR/MIR/codegen 专项 Python 结构审计：516 个手写目标模块、0 findings。
 - [x] 已迁移的公开职责 family 普遍具有 facade、contract、runtime-empty host、静态 `.pyi` 和结构测试。
 - [x] 当前工作树可导入主要 HIR/MIR/codegen composition root。

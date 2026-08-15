@@ -12,7 +12,7 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 本轮重构进一步确认：TypeFlow fixture 与 Cy bridge 的职责分片已移除对 facade 的反向实现依赖，保留窄小公开 contract；这是结构收敛，不改变语法支持范围或生成代码边界。
 
-本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 516 个手写模块、1,944 条边；最新全仓规范 strict 扫描发现 862 个手写模块中的 5,595 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。按用户当前节奏，`typeflow/` 与 `tools/` 规范和 facade 收口暂缓，不影响核心编译器批次继续推进。
+本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 516 个手写模块、1,945 条边；最新全仓规范 strict 扫描发现 862 个手写模块中的 5,595 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。按用户当前节奏，`typeflow/` 与 `tools/` 规范和 facade 收口暂缓，不影响核心编译器批次继续推进。
 
 本轮结束前补充了 feature ownership 静态门禁：manifest、审计脚本和测试均已建立并通过窄验证。初始粗分类曾
 报告 120 条具体 feature 交叉依赖与 1 条 host 继承具体 mixin；随后已按中性 model、contract 和
@@ -249,7 +249,7 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 | 第 9 章完整示例提取后调用 `compile_file` | 成功生成 LLVM IR。 |
 | `conda run --no-capture-output -n cylang ./cy run examples/hello.cy` | 通过；输出 `Hello, Cy!`。 |
 | `conda run --no-capture-output -n cylang python -m compileall -q cyc typeflow tools` | 通过；2026-08-12 重构后复核。 |
-| `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；516 个手写 modules / 1,944 edges / SCC 0 / forbidden stage edges 0；生成源由统一 manifest 排除。 |
+| `conda run -n cylang python tools/audit_compiler_dependencies.py --json` | 通过；516 个手写 modules / 1,945 edges / SCC 0 / forbidden stage edges 0；生成源由统一 manifest 排除。 |
 | `conda run -n cylang python tools/audit_feature_dependencies.py --json` | 通过；MIR/codegen 对 `cyc.hir.semantic_analysis.*` 的生产 import 为 0。 |
 | `conda run -n cylang python tools/audit_python_coding_standard.py --scope compiler --strict` | 通过；516 个手写 HIR/MIR/codegen 模块、0 findings。该专项结果不代表全仓 scope 合规。 |
 | `conda run -n cylang python tools/audit_python_coding_standard.py --scope all --strict --json` | 按预期失败并暴露真实库存；862 个手写模块、5,595 条 findings。当前未建立全仓 debt baseline；`typeflow/` 与 `tools/` 本轮按用户要求暂缓。 |
@@ -282,6 +282,11 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 补充实现审计：MIR list/enumerate list lowering 已按真实职责闭包拆分为状态、循环块编排和 callable metadata helper；list/enumerate 精准 integration 2 passed，未改变循环语法支持范围、payload/cleanup、MIR/LLVM ABI 或 LLJIT/native IR 边界。该项属于实现结构收敛，不代表 PRE-004 全部 composition root 或 PRE-013 全量门禁已完成。
 
 2026-08-15 异常职责批次补充：`exception_try_shape_analysis.py` 已将 special-form 判定和 try callable context 初始化提取为独立 helper；body/catch 扫描仍留在主编排方法，作为下一批次的明确待办。当前模块 compileall、Ruff、BasedPyright（0 errors / 0 warnings）、`test_mir_eh.py`（143 passed）和异常 integration（282 passed、35 subtests）均通过，未改变 zero-cost EH、payload ownership、cleanup 或 MIR/LLVM ABI 边界。
+
+2026-08-15 收尾回归补充：全仓 `compileall -q cyc typeflow tools`、dependency/feature/ownership gate 均通过；
+本批次 callable/EH/native/provider 回归为 1,069 passed / 53 subtests，exception integration 为 282 passed /
+35 subtests，container/vref integration 为 334 passed / 4 subtests。全量 `cyc` BasedPyright 仍为 5,683
+errors / 16,762 warnings，未用 suppression 掩盖，继续作为后续类型债务批次。
 
 ### 5.2 验证限制
 
