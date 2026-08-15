@@ -183,7 +183,7 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 
 现有 dependency audit 只检查 HIR → MIR → codegen 的阶段方向和 import SCC，不能证明同阶段 feature 没有依赖其他 feature 的具体实现。
 
-- [ ] 为 HIR、MIR、codegen 建立 feature ownership manifest：facade、implementation、contract、host、model、composition root。
+- [x] 为 HIR、MIR、codegen 建立 feature ownership manifest：facade、implementation、contract、host、model、composition root；新增 `tools/compiler_feature_ownership.json` 与对应审计脚本/单元测试。
 - [x] 新增 lower-stage 门禁，禁止 MIR/codegen 直接导入 `cyc.hir.semantic_analysis.*`。
 - [ ] 允许 `implementation -> 本 feature contract/host + 中性权威 model`。
 - [ ] 禁止 `feature implementation -> 其他 feature concrete implementation/facade`。
@@ -192,6 +192,10 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
   - `cyc/codegen/eh_codegen_host.py` 继承 `CallCodegenHost`；
   - `cyc/codegen/set_container_host.py` 继承 `ContainerRuntimeHost`；
   - `cyc/codegen/inline_builtins.py` 继承具体 LLVM type mixin。
+
+2026-08-15 收口审计：ownership 审计脚本已通过 compileall、Ruff 和 2 个单元测试。当前核心树仍报告
+120 条具体 feature 交叉依赖和 1 条 host 继承具体 mixin；这些是已定位的结构库存，本轮只记录不再展开，
+不得将 PRE-007 标记为全绿。生成代码、`typeflow/` 和暂缓的 `tools/` 规范不计入本轮完成条件。
 
 验收：新增 import-policy 测试能报告 feature、owner 和违规边；不依赖人工 glob 猜测。
 
@@ -378,6 +382,11 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 被误判为重复实现。当前 compiler coding-standard strict 为 516 modules / 0 findings，未因此
 改变 `typeflow/`、`tools/`、生成文件、LLJIT 子模块或结构性 PRE-004/PRE-007/PRE-009/PRE-010
 库存状态。
+
+2026-08-15 最终收口口径：用户要求优先结束本轮，因此次要结构债务暂不继续修改。保留的核心待办为
+`TypeInferrer`/`MirLowerer`/`LLVMCodeGen` 完整 session/collaborator 解耦、PRE-007 余下 121 条
+ownership 违规、PRE-010 body/catch 扫描和其余超长函数，以及 PRE-013 一次性全量门禁。`typeflow/`
+和 `tools/` 的规范债务继续按用户确认暂缓；这些项目都已在本文件和 review 审计中登记。
 
 ## 8. 非目标与风险控制
 

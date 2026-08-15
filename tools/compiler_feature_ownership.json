@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "composition_roots": [
+    "cyc.hir.semantic_analysis.type_inference",
+    "cyc.mir.lower",
+    "cyc.codegen.llvm_gen"
+  ],
+  "feature_patterns": {
+    "module": [
+      "cyc/hir/modules.py",
+      "cyc/hir/builder.py",
+      "cyc/hir/builder_*.py"
+    ],
+    "type": [
+      "cyc/hir/type_*.py",
+      "cyc/hir/semantic_analysis/type*.py",
+      "cyc/mir/type*.py",
+      "cyc/codegen/llvm_type*.py",
+      "cyc/codegen/type_predicates*.py"
+    ],
+    "declaration": [
+      "cyc/hir/declaration_*.py",
+      "cyc/hir/semantic_analysis/name_resolution*.py",
+      "cyc/hir/semantic_analysis/protocol*.py",
+      "cyc/hir/semantic_analysis/class*.py"
+    ],
+    "variable": [
+      "cyc/hir/semantic_analysis/variables.py",
+      "cyc/mir/variables.py",
+      "cyc/mir/assignment*.py",
+      "cyc/mir/lvalue*.py"
+    ],
+    "expression": [
+      "cyc/hir/expression*.py",
+      "cyc/hir/semantic_analysis/expression*.py",
+      "cyc/mir/expression*.py",
+      "cyc/mir/expr_*.py",
+      "cyc/codegen/values.py",
+      "cyc/codegen/objects.py"
+    ],
+    "function": [
+      "cyc/hir/semantic_analysis/function*.py",
+      "cyc/mir/function*.py",
+      "cyc/codegen/function*.py"
+    ],
+    "generic": [
+      "cyc/hir/semantic_analysis/generic*.py"
+    ],
+    "class_protocol": [
+      "cyc/hir/class_*.py",
+      "cyc/mir/class*.py",
+      "cyc/codegen/class*.py",
+      "cyc/codegen/vref*.py"
+    ],
+    "reference": [
+      "cyc/hir/semantic_analysis/refs.py",
+      "cyc/mir/lifetimes.py",
+      "cyc/mir/ref*.py"
+    ],
+    "container": [
+      "cyc/codegen/container*.py",
+      "cyc/codegen/list*.py",
+      "cyc/codegen/dict*.py",
+      "cyc/codegen/set*.py",
+      "cyc/codegen/tuple*.py",
+      "cyc/mir/constructor_expression_container*.py",
+      "cyc/mir/dict*.py",
+      "cyc/mir/tuple*.py",
+      "cyc/mir/list*.py"
+    ],
+    "control_flow": [
+      "cyc/hir/semantic_analysis/flow*.py",
+      "cyc/hir/semantic_analysis/loops.py",
+      "cyc/mir/control_flow.py",
+      "cyc/mir/loops.py",
+      "cyc/mir/match*.py"
+    ],
+    "exception": [
+      "cyc/hir/exception*.py",
+      "cyc/mir/exception*.py",
+      "cyc/mir/eh.py",
+      "cyc/codegen/eh*.py"
+    ],
+    "callable": [
+      "cyc/hir/callable*.py",
+      "cyc/hir/semantic_analysis/call*.py",
+      "cyc/mir/call*.py",
+      "cyc/codegen/call*.py",
+      "cyc/codegen/inline_builtins.py"
+    ],
+    "reflection": [
+      "cyc/mir/reflection.py",
+      "cyc/mir/type_object*.py",
+      "cyc/codegen/vref_table*.py",
+      "cyc/codegen/vref_wrapper*.py"
+    ],
+    "shared": [
+      "cyc/hir/*.py",
+      "cyc/mir/*.py",
+      "cyc/codegen/*.py"
+    ]
+  },
+  "role_patterns": {
+    "host": ["**/*_host.py", "**/*_host.pyi"],
+    "contract": ["**/*contract.py", "**/*contracts.py", "**/*_contract.pyi"],
+    "model": [
+      "**/*_state.py",
+      "**/*_context.py",
+      "**/*_metadata.py",
+      "**/*_model.py",
+      "**/*_manifest.py",
+      "**/declaration_context.py"
+    ]
+  }
+}
