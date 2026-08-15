@@ -1,6 +1,7 @@
 """声明 vref wrapper codegen 职责模块消费的静态宿主能力。"""
 
 from collections.abc import Iterable, Sequence
+from typing import Protocol
 
 from cyc.codegen.vref_wrapper_codegen_contracts import (
     VrefInterfaceSlotKey,
@@ -22,16 +23,16 @@ from cyc.mir.module_abi import MirCallableAbiMetadata
 
 __all__: list[str] = ["VrefWrapperCodegenHost"]
 
-class VrefWrapperCodegenHost:
+class VrefWrapperCodegenHost(Protocol):
     """声明 vref wrapper fragments 从 composite codegen 消费的能力。"""
 
     _builder: object
     _callable_abi_metadata: MirCallableAbiMetadata
-    _func_cache: dict[str, VrefIRFunctionLike]
+    _func_cache: dict[str, object]
     _hir_class_map: dict[str, HirClass]
     _hir_protocol_map: dict[str, HirProtocol]
     _int8: object
-    _module_name: str | None
+    _module_name: str
     _vref_type: object
     _void: object
 
@@ -55,8 +56,6 @@ class VrefWrapperCodegenHost:
         self,
         value: object,
         target_type: object,
-        *,
-        name: str = "",
     ) -> VrefIRValueLike: ...
     def _call(
         self,
@@ -85,7 +84,9 @@ class VrefWrapperCodegenHost:
         *,
         name: str = "",
     ) -> VrefIRValueLike: ...
-    def _fn_type(self, return_type: object, args: Iterable[object]) -> object: ...
+    def _fn_type(
+        self, return_type: object, argument_types: Iterable[object] = ()
+    ) -> object: ...
     def _function_arg_types(self, function: object) -> tuple[object, ...]: ...
     def _function_args(
         self,
@@ -111,11 +112,11 @@ class VrefWrapperCodegenHost:
     def _llvm_types_equivalent(self, left: object, right: object) -> bool: ...
     def _null(self, typ: object) -> VrefIRValueLike: ...
     def _ptr_to(self, typ: object) -> object: ...
-    def _ret(self, value: object) -> None: ...
-    def _ret_void(self) -> None: ...
+    def _ret(self, value: object) -> object: ...
+    def _ret_void(self) -> object: ...
     def _set_linkage(self, value: object, linkage: str) -> None: ...
-    def _store(self, value: object, pointer: object) -> None: ...
-    def _unreachable(self) -> None: ...
+    def _store(self, value: object, pointer: object) -> object: ...
+    def _unreachable(self) -> object: ...
 
     # Type layout, callable ABI, vtable and symbol capabilities.
     def _legacy_callable_type_for_clean_vref_rejection(

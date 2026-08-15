@@ -1,40 +1,46 @@
 """声明 calls codegen 职责模块消费的静态宿主能力。"""
 
-from collections.abc import Iterable
-from typing import TypeGuard
+from collections.abc import Iterable, Sequence
+from typing import Protocol, TypeGuard
 
 from cyc.codegen.call_codegen_contracts import (
     CallArgument,
     ClosureCaptureMetadata,
     GroundedFunction,
-    GroundingRegistryLike,
 )
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRPhiLike,
     ContainerIRValueLike,
 )
-from cyc.hir.callable_dispatch import CallableUnionDispatch
+from cyc.grounding.grounding_space import GroundingSpace
+from cyc.hir.callable_dispatch import CallableUnionDispatch, CallableUnionDispatchCase
 from cyc.hir.nodes import (
+    HirArrayType,
+    HirDictType,
     HirFunction,
     HirFuncType,
+    HirListType,
+    HirSetType,
     HirTupleType,
     HirType,
+    HirVariantType,
 )
 from cyc.hir.statement_nodes import HirVarDecl
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_contract import CleanupContainerKind
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar
 
 __all__: list[str] = ["CallCodegenHost"]
 
-class CallCodegenHost:
+class CallCodegenHost(Protocol):
     """声明 calls fragments 从 composite codegen 消费的 IR 与 ABI 能力。"""
 
     _builder: object
     _class_types: dict[str, object]
-    _func_cache: dict[str, ContainerIRFunctionLike]
+    _func_cache: dict[str, object]
     _global_strs: list[ContainerIRValueLike]
-    _grounding: GroundingRegistryLike
+    _grounding: GroundingSpace
     _int1: object
     _int8: object
     _int64: object
@@ -42,6 +48,7 @@ class CallCodegenHost:
     _str_llvm_type: object
     _void: object
 
+    def _set_codegen_builder(self, builder: object) -> None: ...
     # Provider IR construction and inspection capabilities.
     def _abi_sizeof(self, typ: object) -> int: ...
     def _add(
@@ -60,8 +67,8 @@ class CallCodegenHost:
         name: str = "",
     ) -> ContainerIRValueLike: ...
     def _append_basic_block(self, function: object, name: str) -> object: ...
-    def _array_type(self, element_type: object, count: int) -> object: ...
-    def _bind_mir_var(self, var: MirVar, value: object) -> None: ...
+    def _array_type(self, elem_type: object, count: int) -> object: ...
+    def _bind_mir_var(self, variable: MirVar, value: object) -> object: ...
     def _bitcast(
         self,
         value: object,
@@ -70,7 +77,7 @@ class CallCodegenHost:
         name: str = "",
     ) -> ContainerIRValueLike: ...
     def _block_is_terminated(self, block: object | None = None) -> bool: ...
-    def _branch(self, block: object) -> None: ...
+    def _branch(self, block: object) -> object: ...
     def _call(
         self,
         function: object,
@@ -83,7 +90,7 @@ class CallCodegenHost:
         condition: object,
         true_block: object,
         false_block: object,
-    ) -> None: ...
+    ) -> object: ...
     def _coerce_value_to_type(
         self,
         value: object,
@@ -110,7 +117,9 @@ class CallCodegenHost:
         name: str = "",
     ) -> ContainerIRValueLike: ...
     def _find_global(self, name: str) -> object | None: ...
-    def _fn_type(self, return_type: object, args: Iterable[object]) -> object: ...
+    def _fn_type(
+        self, return_type: object, argument_types: Iterable[object] = ()
+    ) -> object: ...
     def _function_arg_types(self, function: object) -> tuple[object, ...]: ...
     def _function_args(
         self,
@@ -181,8 +190,8 @@ class CallCodegenHost:
     def _phi(self, typ: object, *, name: str = "") -> ContainerIRPhiLike: ...
     def _position_at_end(self, block: object) -> None: ...
     def _ptr_to(self, typ: object) -> object: ...
-    def _ret(self, value: object) -> None: ...
-    def _ret_void(self) -> None: ...
+    def _ret(self, value: object) -> object: ...
+    def _ret_void(self) -> object: ...
     def _select(
         self,
         condition: object,
@@ -191,8 +200,8 @@ class CallCodegenHost:
         *,
         name: str = "",
     ) -> ContainerIRValueLike: ...
-    def _set_global_constant(self, global_value: object, value: bool) -> None: ...
-    def _set_initializer(self, global_value: object, value: object) -> None: ...
+    def _set_global_constant(self, global_value: object, is_constant: bool) -> None: ...
+    def _set_initializer(self, global_value: object, initializer: object) -> None: ...
     def _set_linkage(self, value: object, linkage: str) -> None: ...
     def _shl(
         self,
@@ -201,8 +210,8 @@ class CallCodegenHost:
         *,
         name: str = "",
     ) -> ContainerIRValueLike: ...
-    def _store(self, value: object, pointer: object) -> None: ...
-    def _struct_type(self, fields: Iterable[object]) -> object: ...
+    def _store(self, value: object, pointer: object) -> object: ...
+    def _struct_type(self, elements: Iterable[object]) -> object: ...
     def _sub(
         self,
         left: object,
@@ -210,7 +219,7 @@ class CallCodegenHost:
         *,
         name: str = "",
     ) -> ContainerIRValueLike: ...
-    def _unreachable(self) -> None: ...
+    def _unreachable(self) -> object: ...
     def _urem(
         self,
         left: object,
@@ -222,7 +231,7 @@ class CallCodegenHost:
     def _zext(
         self,
         value: object,
-        typ: object,
+        target_type: object,
         *,
         name: str = "",
     ) -> ContainerIRValueLike: ...
@@ -230,7 +239,7 @@ class CallCodegenHost:
     # Type-layout, callable ABI and cross-feature lifecycle capabilities.
     def _attach_clean_callable_function_type(
         self,
-        function: ContainerIRValueLike,
+        code_pointer: object,
         hir_type: HirFuncType,
         *,
         name: str,
@@ -241,16 +250,35 @@ class CallCodegenHost:
         callable_abi: str | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> bool: ...
-    def _callable_value_uses_clean_abi(self, value: object) -> bool: ...
+    def _callable_value_uses_clean_abi(self, value: MirVar | None) -> bool: ...
     def _class_destructor_function(self, class_name: str) -> object | None: ...
     def _clone_list_with_retained_values(
         self,
-        value: ContainerIRValueLike,
-        element_type: HirType,
+        list_ptr: ContainerIRValueLike,
+        elem_hir_type: HirType,
         name: str,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        **metadata: object,
+        elem_callable_abi: str | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike: ...
     def _define_inline_builtin(
         self,
@@ -258,24 +286,86 @@ class CallCodegenHost:
     ) -> ContainerIRFunctionLike: ...
     def _emit_container_free_value(
         self,
-        value: ContainerIRValueLike,
-        container_kind: str,
-        hir_type: HirType,
-        **metadata: object,
+        ptr: object,
+        kind: CleanupContainerKind,
+        container_type: HirType,
+        *,
+        elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None: ...
     def _emit_dict_copy_value(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
+        dict_pointer: ContainerIRValueLike,
+        dict_type: HirDictType,
         name: str,
-        **metadata: object,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike: ...
     def _emit_set_copy_value(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
+        set_pointer: ContainerIRValueLike,
+        set_type: HirSetType,
         name: str,
-        **metadata: object,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        elem_callable_abi: str | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike: ...
     def _emit_variant_copy_value(
         self,
@@ -299,7 +389,7 @@ class CallCodegenHost:
     def _llvm_param_type(self, hir_type: HirType) -> object: ...
     def _llvm_tuple_type_for_abi(
         self,
-        tuple_type: HirTupleType,
+        hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -308,6 +398,7 @@ class CallCodegenHost:
             ...,
         ]
         | None = None,
+        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object: ...
     def _llvm_type(self, hir_type: HirType | None) -> object: ...
     def _llvm_type_for_callable_storage_abi(
@@ -333,40 +424,38 @@ class CallCodegenHost:
     def _retain_array_for_value_boundary(
         self,
         value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
+        array_type: HirArrayType,
+        source_var: MirVar | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_dict_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar,
+        dict_pointer: ContainerIRValueLike,
+        dict_type: HirDictType,
+        source_var: MirVar | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_list_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar,
+        list_ptr: ContainerIRValueLike,
+        list_type: HirListType,
+        source_var: MirVar | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_set_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar,
+        set_pointer: ContainerIRValueLike,
+        set_type: HirSetType,
+        source_var: MirVar | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_tuple_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar,
+        tuple_value: ContainerIRValueLike,
+        tuple_type: HirTupleType,
+        source_var: MirVar | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_variant_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar,
+        variant_value: ContainerIRValueLike,
+        variant_type: HirType,
+        source_var: MirVar | None = None,
     ) -> ContainerIRValueLike: ...
     def _variant_member_callable_storage_abis(
         self,
@@ -433,12 +522,168 @@ class CallCodegenHost:
     def _emit_str_codepoint_at(self, instr: MirInstr) -> None: ...
     def _emit_str_codepoint_len(self, instr: MirInstr) -> None: ...
     def _emit_str_grapheme_len(self, instr: MirInstr) -> None: ...
+    def _emit_closure_env_copy(
+        self,
+        env_ptr: ContainerIRValueLike,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _emit_closure_env_destroy(
+        self,
+        env_ptr: ContainerIRValueLike,
+        name: str,
+    ) -> None: ...
+    def _emit_closure_env_release_callback(
+        self,
+        env_ptr: ContainerIRValueLike,
+        name: str,
+    ) -> None: ...
+    def _callable_clean_thunk(
+        self,
+        fn_name: str,
+        hir_func: HirFunction | None,
+        func_type: HirFuncType,
+        metadata: ClosureCaptureMetadata,
+    ) -> ContainerIRFunctionLike: ...
+    def _callable_clean_thunk_for_target(
+        self,
+        fn_name: str,
+        hir_func: HirFunction | None,
+        func_type: HirFuncType,
+        metadata: ClosureCaptureMetadata,
+    ) -> ContainerIRFunctionLike: ...
+    def _adapt_callable_thunk_return(
+        self,
+        value: ContainerIRValueLike,
+        hir_func: HirFunction | None,
+        func_type: HirFuncType,
+    ) -> ContainerIRValueLike: ...
+    def _normalize_callable_thunk_variant_return(
+        self,
+        hir_type: HirType | None,
+    ) -> HirVariantType | None: ...
+    def _variant_return_member_index(
+        self,
+        variant_type: HirVariantType,
+        source_type: HirType,
+    ) -> int | None: ...
+    def _callable_thunk_return_type_key(self, hir_type: HirType) -> str: ...
+    def _call_argument_value(
+        self,
+        argument: CallArgument,
+        target_type: object | None,
+    ) -> ContainerIRValueLike: ...
+    def _mark_return_value_owned(self, destination: MirVar) -> None: ...
+    def _closure_by_ref_capture_storage_abi(
+        self,
+        source_var: MirVar | None,
+        source_storage_abi: CallableStorageAbi | None,
+    ) -> CallableStorageAbi | None: ...
+    def _closure_capture_store_value(
+        self,
+        value: ContainerIRValueLike,
+        hir_type: HirType,
+        capture_type: object,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _closure_capture_copy_value(
+        self,
+        captured: ContainerIRValueLike,
+        hir_type: HirType,
+        name: str = "closure_copy",
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        callable_abi: str | None = None,
+        list_elem_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_callable_abi: str | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _emit_callable_union_case_call(
+        self,
+        thunk: ContainerIRFunctionLike,
+        case: CallableUnionDispatchCase[HirFunction, HirType],
+        func_type: HirFuncType,
+        hir_func: HirFunction | None,
+        positions: tuple[int, ...],
+        metadata: ClosureCaptureMetadata,
+    ) -> ContainerIRValueLike: ...
+    def _coerce_callable_union_arg(
+        self,
+        arg: ContainerIRValueLike,
+        target_type: object,
+    ) -> ContainerIRValueLike: ...
+    def _extract_callable_union_arg(
+        self,
+        variant_value: ContainerIRValueLike,
+        member_type: HirType,
+    ) -> ContainerIRValueLike: ...
+    def _load_str_byte_i64(
+        self,
+        ptr: ContainerIRValueLike,
+        index: ContainerIRValueLike,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _byte_in_range(
+        self,
+        value: ContainerIRValueLike,
+        low: int,
+        high: int,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _is_utf8_continuation(
+        self,
+        value: ContainerIRValueLike,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _utf8_special_range_ok(
+        self,
+        first: ContainerIRValueLike,
+        second: ContainerIRValueLike,
+        is_ascii: ContainerIRValueLike,
+        is_two: ContainerIRValueLike,
+        is_three: ContainerIRValueLike,
+        is_four: ContainerIRValueLike,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _codepoint_in_range(
+        self,
+        codepoint: ContainerIRValueLike,
+        low: int,
+        high: int,
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _codepoint_in_any_range(
+        self,
+        codepoint: ContainerIRValueLike,
+        ranges: Sequence[tuple[int, int, str]],
+        name: str,
+    ) -> ContainerIRValueLike: ...
+    def _trap_if_condition(
+        self,
+        cond: ContainerIRValueLike,
+        name: str,
+    ) -> None: ...
     def _call_arg_mixes_legacy_callable_value_with_clean_param(
         self,
         arg: MirVar,
         target_type: object | None,
     ) -> bool: ...
-    def _reject_legacy_callable_value_generation(self, context: str) -> None: ...
     def _closure_capture_metadata(
         self,
         hir_func: HirFunction,

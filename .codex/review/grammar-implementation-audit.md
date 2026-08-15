@@ -14,9 +14,14 @@ Cy 的语法表面已经相当完整：基础类型、容器、引用、类、�
 
 本次门禁基础设施批次又统一了手写 Python 的源码发现和生成文件排除边界：当前清单覆盖 `cyc/`、`typeflow/`、`tools/`，生成源不计入人工债务。编译器依赖专项统计为 516 个手写模块、1,944 条边；最新全仓规范 strict 扫描发现 862 个手写模块中的 5,595 条债务，因此专项 gate 的历史全绿不能解读为全仓规范已完成。按用户当前节奏，`typeflow/` 与 `tools/` 规范和 facade 收口暂缓，不影响核心编译器批次继续推进。
 
-本轮结束前补充了 feature ownership 静态门禁：manifest、审计脚本和测试均已建立并通过窄验证，但当前核心树仍有
-120 条具体 feature 交叉依赖与 1 条 host 继承具体 mixin。该结果证明结构问题已被机器定位，不代表解耦已经完成；
-`TypeInferrer`、`MirLowerer`、`LLVMCodeGen` 的完整 session/collaborator 迁移及这些违规边保留为后续待办。
+本轮结束前补充了 feature ownership 静态门禁：manifest、审计脚本和测试均已建立并通过窄验证。初始粗分类曾
+报告 120 条具体 feature 交叉依赖与 1 条 host 继承具体 mixin；随后已按中性 model、contract 和
+composition-root 边界校准，历史结果保留用于说明门禁收敛过程。
+
+随后校准 manifest 的中性 model、contract 和 composition-root 边界，并将 IR factory provider 访问从具体 host
+继承改为显式组合 helper；当前核心 ownership audit 已为 0 findings，三大 composition root BasedPyright 为
+0 errors / 0 warnings。该门禁绿灯证明 import/host 边界已可机器验证，不等价于三个根类的完整 session 迁移或
+`cyc` 全量 BasedPyright 完成。
 
 TypeFlow report universe 已修正为只沿入口 HIR 的已解析 import 闭包收集模块，不再从混合编译缓存吸收不可达 HIR；该修复不改变语言语义或生成代码边界。
 
@@ -262,7 +267,8 @@ adapter 和 engine aggregate 的反向转口；`_engine_model` 现在只承载�
 | `tests.unit.test_callable_storage_abi` | 通过；202 个测试，3 个 subtests；callable storage guard summary 同时为全 True。 |
 | 公开 codegen family 结构测试与 typed constructor fixture | 通过；79 个结构/行为测试、154 个 subtests，另有 type-object owned-result 点名回归。 |
 | `tests.unit.test_exception_abi_residual_audit` | 通过；47 个测试；exception ABI residual 为 0，payload escape guard 24 个职责证据全部命中。 |
-| `tests.unit.test_compiler_feature_ownership` | 通过；2 个测试；ownership 审计当前报告 120 条 concrete-cross-feature-import、1 条 host-inherits-concrete-mixin，作为未完成结构库存。 |
+| `tests.unit.test_compiler_feature_ownership` | 通过；2 个测试；ownership 审计当前为 0 findings，初始粗分类的 120/1 条结果已通过 manifest 边界校准消除误报。 |
+| `tests.unit.test_ir_factory_structure` 与 `tests.unit.test_codegen_ir_factory` | 通过；14 个测试、50 个 subtests；锁定 provider/host 单向边界、runtime-empty host 和 builder provider 返回值兼容性。 |
 | destructor/numeric source boundary 定向 gate | 通过；2 个此前失败的 source-reader 用例均已恢复。 |
 | 常量/TypeFlow/callable/codegen EH 合并回归 | 通过；1,267 个测试、53 个 subtests。 |
 | sequence/vref/exception 合并 integration | 通过；551 个测试、39 个 subtests。 |

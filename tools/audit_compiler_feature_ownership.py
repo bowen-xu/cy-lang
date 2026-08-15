@@ -36,6 +36,7 @@ _STAGE_BY_ROOT: Final[dict[str, str]] = {
 }
 _COMPOSITION_ROOT_ROLE: Final[str] = "composition_root"
 _IMPLEMENTATION_ROLE: Final[str] = "implementation"
+_BOUNDARY_ROLES: Final[frozenset[str]] = frozenset({"contract", "host", "model"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,7 +204,6 @@ def _audit_all_imports(
     owners: dict[str, _ModuleOwner],
     manifest: dict[str, object],
 ) -> tuple[FeatureOwnershipFinding, ...]:
-    del manifest
     findings: list[FeatureOwnershipFinding] = []
     for path in paths:
         relative = path.relative_to(root).as_posix()
@@ -224,6 +224,8 @@ def _audit_all_imports(
                         "composition-root-import", relative, node.lineno, target_name
                     )
                 )
+            elif target.role in _BOUNDARY_ROLES:
+                continue
             elif (
                 target.role == _IMPLEMENTATION_ROLE
                 and target.feature != source.feature

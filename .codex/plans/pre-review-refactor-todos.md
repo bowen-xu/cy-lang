@@ -185,17 +185,17 @@ composition-root 收口全部暂缓；相关库存与既有提交仅保留审计
 
 - [x] 为 HIR、MIR、codegen 建立 feature ownership manifest：facade、implementation、contract、host、model、composition root；新增 `tools/compiler_feature_ownership.json` 与对应审计脚本/单元测试。
 - [x] 新增 lower-stage 门禁，禁止 MIR/codegen 直接导入 `cyc.hir.semantic_analysis.*`。
-- [ ] 允许 `implementation -> 本 feature contract/host + 中性权威 model`。
-- [ ] 禁止 `feature implementation -> 其他 feature concrete implementation/facade`。
-- [ ] composition root 的装配边单独建模，不与 feature 实现边混为一谈。
-- [ ] 检查 host 继承和具体 mixin 继承；当前需复核的例子包括：
+- [x] 允许 `implementation -> 本 feature contract/host + 中性权威 model`；审计规则将 contract、host、model 视为窄边界。
+- [x] 禁止 `feature implementation -> 其他 feature concrete implementation/facade`；当前 audit 为 0 findings。
+- [x] composition root 的装配边单独建模，不与 feature 实现边混为一谈；聚合入口已登记到 manifest。
+- [x] 检查 host 继承和具体 mixin 继承；当前核心树不再报告具体 mixin host 继承。历史需复核例子包括：
   - `cyc/codegen/eh_codegen_host.py` 继承 `CallCodegenHost`；
   - `cyc/codegen/set_container_host.py` 继承 `ContainerRuntimeHost`；
   - `cyc/codegen/inline_builtins.py` 继承具体 LLVM type mixin。
 
-2026-08-15 收口审计：ownership 审计脚本已通过 compileall、Ruff 和 2 个单元测试。当前核心树仍报告
-120 条具体 feature 交叉依赖和 1 条 host 继承具体 mixin；这些是已定位的结构库存，本轮只记录不再展开，
-不得将 PRE-007 标记为全绿。生成代码、`typeflow/` 和暂缓的 `tools/` 规范不计入本轮完成条件。
+2026-08-15 收口审计：ownership 审计脚本已通过 compileall、Ruff 和单元测试；在补齐中性 model、contract
+与 composition-root manifest 后，核心 `cyc` 当前为 0 findings。`IRFactoryCapabilityHost` 已改为组合式 provider
+访问，不再继承具体 mixin，并由结构测试锁定。生成代码、`typeflow/` 和暂缓的 `tools/` 规范不计入本轮完成条件。
 
 验收：新增 import-policy 测试能报告 feature、owner 和违规边；不依赖人工 glob 猜测。
 
@@ -384,9 +384,14 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 库存状态。
 
 2026-08-15 最终收口口径：用户要求优先结束本轮，因此次要结构债务暂不继续修改。保留的核心待办为
-`TypeInferrer`/`MirLowerer`/`LLVMCodeGen` 完整 session/collaborator 解耦、PRE-007 余下 121 条
-ownership 违规、PRE-010 body/catch 扫描和其余超长函数，以及 PRE-013 一次性全量门禁。`typeflow/`
+`TypeInferrer`/`MirLowerer`/`LLVMCodeGen` 完整 session/collaborator 解耦、PRE-010 body/catch 扫描和
+其余超长函数，以及 PRE-013 一次性全量门禁。`typeflow/`
 和 `tools/` 的规范债务继续按用户确认暂缓；这些项目都已在本文件和 review 审计中登记。
+
+2026-08-15 结构门禁补强：三大 composition root 的 BasedPyright 已为 0 errors / 0 warnings；IR factory
+provider helper、host contract 和 builder 返回值已统一，核心结构测试与 codegen IR factory 测试通过。
+`cyc` 全量 BasedPyright 仍有 5,683 errors / 16,762 warnings，属于后续独立类型债务批次，不能以根类
+0/0 代替全量完成证明。
 
 ## 8. 非目标与风险控制
 

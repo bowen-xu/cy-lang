@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import cast
 
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRPhiLike,
+    ContainerIRValueLike,
+)
+from cyc.codegen.eh_codegen_contracts import EHIRLandingPadLike, EHIRSwitchLike
 from cyc.codegen.ir_factory_host import IRFactoryCapabilityHost
 
 __all__: list[str] = ["LLVMIRBuilderFactoryMixin"]
@@ -21,37 +28,43 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_alloca(
-            self._builder if builder is None else builder,
-            typ,
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_alloca(
+                self._builder if builder is None else builder,
+                typ,
+                name,
+            ),
         )
 
     def _load(
         self,
-        ptr: object,
+        pointer: object,
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_load(
-            self._builder if builder is None else builder,
-            ptr,
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_load(
+                self._builder if builder is None else builder,
+                pointer,
+                name,
+            ),
         )
 
     def _store(
         self,
         value: object,
-        ptr: object,
+        pointer: object,
         *,
         builder: object | None = None,
     ) -> object:
         return self.ir_backend().builder_store(
             self._builder if builder is None else builder,
             value,
-            ptr,
+            pointer,
         )
 
     def _position_at_end(
@@ -72,12 +85,15 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_extract_value(
-            self._builder if builder is None else builder,
-            aggregate,
-            index,
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_extract_value(
+                self._builder if builder is None else builder,
+                aggregate,
+                index,
+                name,
+            ),
         )
 
     def _insert_value(
@@ -88,13 +104,16 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_insert_value(
-            self._builder if builder is None else builder,
-            aggregate,
-            value,
-            index,
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_insert_value(
+                self._builder if builder is None else builder,
+                aggregate,
+                value,
+                index,
+                name,
+            ),
         )
 
     def _select(
@@ -105,13 +124,16 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_select(
-            self._builder if builder is None else builder,
-            condition,
-            true_value,
-            false_value,
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_select(
+                self._builder if builder is None else builder,
+                condition,
+                true_value,
+                false_value,
+                name,
+            ),
         )
 
     def _phi(
@@ -120,11 +142,14 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_phi(
-            self._builder if builder is None else builder,
-            typ,
-            name,
+    ) -> ContainerIRPhiLike:
+        return cast(
+            ContainerIRPhiLike,
+            self.ir_backend().builder_phi(
+                self._builder if builder is None else builder,
+                typ,
+                name,
+            ),
         )
 
     def _call(
@@ -134,12 +159,15 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_call(
-            self._builder if builder is None else builder,
-            function,
-            tuple(args),
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_call(
+                self._builder if builder is None else builder,
+                function,
+                tuple(args),
+                name,
+            ),
         )
 
     def _current_block(self, builder: object | None = None) -> object:
@@ -147,9 +175,15 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
             self._builder if builder is None else builder
         )
 
-    def _current_function(self, builder: object | None = None) -> object:
-        return self.ir_backend().builder_current_function(
-            self._builder if builder is None else builder
+    def _current_function(
+        self,
+        builder: object | None = None,
+    ) -> ContainerIRFunctionLike:
+        return cast(
+            ContainerIRFunctionLike,
+            self.ir_backend().builder_current_function(
+                self._builder if builder is None else builder
+            ),
         )
 
     def _block_is_terminated(self, block: object | None = None) -> bool:
@@ -165,13 +199,13 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
 
     def _branch(
         self,
-        target_block: object,
+        block: object,
         *,
         builder: object | None = None,
     ) -> object:
         return self.ir_backend().builder_branch(
             self._builder if builder is None else builder,
-            target_block,
+            block,
         )
 
     def _cbranch(
@@ -208,20 +242,23 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
     def _invoke(
         self,
         function: object,
-        args: Iterable[object],
+        arguments: Iterable[object],
         normal_block: object,
         unwind_block: object,
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_invoke(
-            self._builder if builder is None else builder,
-            function,
-            tuple(args),
-            normal_block,
-            unwind_block,
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_invoke(
+                self._builder if builder is None else builder,
+                function,
+                tuple(arguments),
+                normal_block,
+                unwind_block,
+                name,
+            ),
         )
 
     def _landingpad(
@@ -231,12 +268,15 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         name: str = "",
         cleanup: bool = False,
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_landingpad(
-            self._builder if builder is None else builder,
-            typ,
-            name,
-            cleanup,
+    ) -> EHIRLandingPadLike:
+        return cast(
+            EHIRLandingPadLike,
+            self.ir_backend().builder_landingpad(
+                self._builder if builder is None else builder,
+                typ,
+                name,
+                cleanup,
+            ),
         )
 
     def _resume(self, value: object, *, builder: object | None = None) -> object:
@@ -251,11 +291,14 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         default_block: object,
         *,
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_switch(
-            self._builder if builder is None else builder,
-            value,
-            default_block,
+    ) -> EHIRSwitchLike:
+        return cast(
+            EHIRSwitchLike,
+            self.ir_backend().builder_switch(
+                self._builder if builder is None else builder,
+                value,
+                default_block,
+            ),
         )
 
     def _bitcast(
@@ -265,25 +308,31 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_bitcast(
-            self._builder if builder is None else builder,
-            value,
-            target_type,
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_bitcast(
+                self._builder if builder is None else builder,
+                value,
+                target_type,
+                name,
+            ),
         )
 
     def _gep(
         self,
-        value: object,
+        pointer: object,
         indices: Iterable[object],
         *,
         name: str = "",
         builder: object | None = None,
-    ) -> object:
-        return self.ir_backend().builder_gep(
-            self._builder if builder is None else builder,
-            value,
-            tuple(indices),
-            name,
+    ) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().builder_gep(
+                self._builder if builder is None else builder,
+                pointer,
+                tuple(indices),
+                name,
+            ),
         )

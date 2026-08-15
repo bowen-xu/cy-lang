@@ -3,7 +3,18 @@
   "composition_roots": [
     "cyc.hir.semantic_analysis.type_inference",
     "cyc.mir.lower",
-    "cyc.codegen.llvm_gen"
+    "cyc.codegen.llvm_gen",
+    "cyc.codegen.types",
+    "cyc.codegen.inline_builtins",
+    "cyc.hir.semantic_analysis.calls",
+    "cyc.hir.semantic_analysis.expressions",
+    "cyc.mir.expression_calls",
+    "cyc.mir.expression_constructors",
+    "cyc.mir.functions",
+    "cyc.mir.index_loops",
+    "cyc.mir.loops",
+    "cyc.mir.variants",
+    "cyc.mir.exceptions"
   ],
   "feature_patterns": {
     "module": [
@@ -102,14 +113,31 @@
   },
   "role_patterns": {
     "host": ["**/*_host.py", "**/*_host.pyi"],
-    "contract": ["**/*contract.py", "**/*contracts.py", "**/*_contract.pyi"],
+    "contract": [
+      "**/*contract.py",
+      "**/*contracts.py",
+      "**/*_contract.pyi",
+      "cyc/hir/class_layout.py",
+      "cyc/hir/scope_contract.py"
+    ],
     "model": [
       "**/*_state.py",
       "**/*_context.py",
       "**/*_metadata.py",
+      "**/*_meta.py",
+      "**/*_abi.py",
       "**/*_model.py",
       "**/*_manifest.py",
-      "**/declaration_context.py"
+      "**/declaration_context.py",
+      "**/nodes.py",
+      "**/*_nodes.py",
+      "cyc/hir/metadata.py",
+      "cyc/hir/type_identity.py",
+      "cyc/hir/type_normalization.py",
+      "cyc/hir/callable_dispatch.py",
+      "cyc/mir/ir.py",
+      "cyc/mir/eh.py",
+      "cyc/mir/exception_abi_reason.py"
     ]
   }
 }

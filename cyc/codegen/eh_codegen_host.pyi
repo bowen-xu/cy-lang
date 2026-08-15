@@ -1,9 +1,8 @@
 """声明 zero-cost EH codegen fragments 消费的静态宿主能力。"""
 
 from collections.abc import Iterable
-from typing import TypeGuard
+from typing import Protocol, TypeGuard
 
-from cyc.codegen.call_codegen_host import CallCodegenHost
 from cyc.codegen.eh_codegen_contracts import (
     EHIRLandingPadLike,
     EHIRSwitchLike,
@@ -21,8 +20,7 @@ from cyc.mir.ir import MirOperand, MirVar
 
 __all__: list[str] = ["EHCodegenHost"]
 
-
-class EHCodegenHost(CallCodegenHost):
+class EHCodegenHost(Protocol):
     """声明 EH fragments 从 composite codegen 消费的 provider 与 ABI 能力。"""
 
     _block_cache: dict[str, object]
@@ -34,17 +32,17 @@ class EHCodegenHost(CallCodegenHost):
     def _append_basic_block(self, function: object, name: str) -> object: ...
     def _attach_clean_callable_function_type(
         self,
-        code: object,
-        callable_type: HirFuncType,
+        code_pointer: object,
+        hir_type: HirFuncType,
         *,
         name: str,
     ) -> tuple[EHIRValueLike, object]: ...
-    def _bind_mir_var(self, variable: MirVar, value: object) -> None: ...
+    def _bind_mir_var(self, variable: MirVar, value: object) -> object: ...
     def _block_is_terminated(self, block: object | None = ...) -> bool: ...
     def _call(
         self,
         function: object,
-        arguments: Iterable[object],
+        args: Iterable[object],
         *,
         name: str = ...,
     ) -> EHIRValueLike: ...
@@ -62,7 +60,7 @@ class EHCodegenHost(CallCodegenHost):
         self,
         name: str,
         return_type: object,
-        arguments: Iterable[object],
+        argument_types: Iterable[object] = (),
     ) -> EHIRValueLike: ...
     def _current_function(self) -> EHIRValueLike: ...
     def _eh_typeinfo_pointer(self, type_name: str) -> object: ...
@@ -100,8 +98,8 @@ class EHCodegenHost(CallCodegenHost):
     def _emit_end_catch(self) -> None: ...
     def _emit_callable_copy_value(
         self,
-        value: EHIRValueLike,
-        callable_type: HirFuncType,
+        callable_value: EHIRValueLike,
+        callable_type: HirFuncType | None = None,
         *,
         clean: bool,
     ) -> EHIRValueLike: ...
@@ -119,7 +117,9 @@ class EHCodegenHost(CallCodegenHost):
         name: str = ...,
     ) -> EHIRValueLike: ...
     def _find_global(self, name: str) -> object | None: ...
-    def _fn_type(self, return_type: object, arguments: Iterable[object]) -> object: ...
+    def _fn_type(
+        self, return_type: object, argument_types: Iterable[object] = ()
+    ) -> object: ...
     def _function_arg_types(self, function: object) -> tuple[object, ...]: ...
     def _function_return_type(self, function: object) -> object: ...
     def _function_set_personality(
@@ -170,8 +170,9 @@ class EHCodegenHost(CallCodegenHost):
         self,
         typ: object,
         *,
-        name: str,
-        cleanup: bool,
+        name: str = ...,
+        cleanup: bool = ...,
+        builder: object | None = ...,
     ) -> EHIRLandingPadLike: ...
     def _lookup_mir_var(self, variable: MirVar) -> EHIRValueLike: ...
     def _mark_unsigned(self, value: object, hir_type: HirType | None) -> None: ...
@@ -182,9 +183,20 @@ class EHCodegenHost(CallCodegenHost):
         self,
         terminator: MirInvokeTerminator,
     ) -> tuple[EHIRValueLike, object, list[EHIRValueLike]]: ...
-    def _resume(self, value: object) -> None: ...
+    def _resume(
+        self,
+        value: object,
+        *,
+        builder: object | None = ...,
+    ) -> object: ...
     def _set_linkage(self, value: object, linkage: str) -> None: ...
-    def _store(self, value: object, pointer: object) -> None: ...
-    def _struct_type(self, fields: Iterable[object]) -> object: ...
-    def _switch(self, value: object, default_block: object) -> EHIRSwitchLike: ...
-    def _unreachable(self) -> None: ...
+    def _store(self, value: object, pointer: object) -> object: ...
+    def _struct_type(self, elements: Iterable[object]) -> object: ...
+    def _switch(
+        self,
+        value: object,
+        default_block: object,
+        *,
+        builder: object | None = ...,
+    ) -> EHIRSwitchLike: ...
+    def _unreachable(self) -> object: ...

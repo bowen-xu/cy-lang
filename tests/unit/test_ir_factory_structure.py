@@ -82,6 +82,17 @@ class IRFactoryStructureTests(unittest.TestCase):
         self.assertNotIn(_HOST_MODULE, provider_imports)
         self.assertNotIn(_FACTORY_MODULE, host_imports | provider_imports)
 
+        host_tree = ast.parse(
+            (_CODEGEN_ROOT / "ir_factory_host.py").read_text(encoding="utf-8")
+        )
+        host_classes = [
+            node
+            for node in host_tree.body
+            if isinstance(node, ast.ClassDef) and node.name == "IRFactoryCapabilityHost"
+        ]
+        self.assertEqual(1, len(host_classes))
+        self.assertEqual([], host_classes[0].bases)
+
     def test_facade_composes_every_public_capability(self) -> None:
         factory_imports = _imported_modules(_CODEGEN_ROOT / "ir_factory.py")
 
