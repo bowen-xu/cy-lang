@@ -11,12 +11,15 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVariantType,
 )
+from cyc.hir.semantic_analysis.semantic_inference_host import (
+    SemanticInferenceHostBase,
+)
 
 __all__: list[str] = ["TypeCheckMixinBase"]
 
 type ArraySize = int | str | HirNode | None
 
-class TypeCheckMixinBase:
+class TypeCheckMixinBase(SemanticInferenceHostBase):
     """声明类型检查职责消费的宿主能力，不提供运行时实现。"""
 
     _class_aliases: dict[str, HirClass]
@@ -24,7 +27,7 @@ class TypeCheckMixinBase:
     _mono_instances: list[HirFunction]
     _resolving_type_aliases: set[str]
     _type_aliases: dict[str, HirType]
-    _type_error_cls: type[TypeError]
+    _type_error_cls: type[Exception]
 
     def _callable_duck_instance(
         self,
@@ -43,7 +46,6 @@ class TypeCheckMixinBase:
         target: HirFunction,
         concrete_types: dict[int, HirType],
     ) -> HirFunction: ...
-    def _check_assignable(self, declared: HirType, inferred: HirType) -> None: ...
     def _check_callable_argument_assignable(
         self,
         parameter_type: HirType,
@@ -108,7 +110,6 @@ class TypeCheckMixinBase:
         self,
         typ: HirGenericClassType,
     ) -> HirUnresolvedType: ...
-    def _resolve_type(self, t: HirType) -> HirType: ...
     def _select_variant_member(
         self,
         variant_type: HirVariantType,

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, overload
 
 from cyc.hir.declaration_nodes import HirClass
-from cyc.hir.expression_nodes import HirExpression
+from cyc.hir.expression_nodes import HirBinOp, HirExpression
 from cyc.hir.statement_nodes import (
     HirFor,
     HirIf,
@@ -84,13 +84,13 @@ class FlowInferenceContext(Protocol):
 
     def _binop_type(
         self: FlowInferenceContext,
-        expr: HirExpression,
+        expr: HirBinOp,
     ) -> HirType: ...
 
     def _check_assignable(
         self: FlowInferenceContext,
-        expected: HirType | None,
-        actual: HirType | None,
+        declared: HirType,
+        inferred: HirType,
     ) -> None: ...
 
     def _check_except_exception_type(
@@ -318,10 +318,17 @@ class FlowInferenceContext(Protocol):
         stmt: HirIf,
     ) -> list[list[HirStatement]]: ...
 
+    @overload
     def _resolve_type(
         self: FlowInferenceContext,
-        typ: HirType | None,
-    ) -> HirType | None: ...
+        typ: HirType,
+    ) -> HirType: ...
+
+    @overload
+    def _resolve_type(
+        self: FlowInferenceContext,
+        typ: None,
+    ) -> None: ...
 
     def _static_isinstance_bool(
         self: FlowInferenceContext,

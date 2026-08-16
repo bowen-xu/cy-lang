@@ -1,7 +1,5 @@
 """声明调用表达式推导职责依赖的静态宿主能力。"""
 
-from typing import overload
-
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
@@ -14,6 +12,7 @@ from cyc.hir.nodes import (
     HirGenericClassConsExpr,
     HirGenericClassType,
     HirModule,
+    HirNewExpr,
     HirNode,
     HirStatement,
     HirType,
@@ -22,10 +21,13 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.scope_contract import OverloadSetView, SemanticScopeView
 from cyc.hir.semantic_analysis.call_contract import GenericClassInstanceKey
+from cyc.hir.semantic_analysis.semantic_inference_host import (
+    SemanticInferenceHostBase,
+)
 
 __all__: list[str] = ["CallExpressionInferenceMixinBase"]
 
-class CallExpressionInferenceMixinBase:
+class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
     """声明调用推导职责消费的宿主状态与协作能力。"""
 
     _allow_builtin_exception_constructor_call: bool
@@ -42,7 +44,6 @@ class CallExpressionInferenceMixinBase:
     _unpack_temp_counter: int
 
     def _callable_runtime_param_type(self, param_type: HirType) -> HirType: ...
-    def _check_assignable(self, declared: HirType, inferred: HirType) -> None: ...
     def _check_call_kwargs(self, func: HirFunction, call: HirCall) -> None: ...
     def _check_explicit_numeric_conversion_assignable(
         self,
@@ -142,7 +143,6 @@ class CallExpressionInferenceMixinBase:
     def _infer_builtin_attr_call(self, expr: HirCall) -> bool: ...
     def _infer_builtin_name_call(self, expr: HirCall) -> bool: ...
     def _infer_class(self, cls: HirClass) -> None: ...
-    def _infer_expr(self, expr: HirExpression) -> None: ...
     def _infer_function(self, func: HirFunction) -> None: ...
     def _infer_function_with_owner_class(
         self,
@@ -236,14 +236,10 @@ class CallExpressionInferenceMixinBase:
         self,
         cls: HirClass,
         class_name: str,
-        expr: HirCall,
+        expr: HirCall | HirNewExpr,
     ) -> HirFunction | None: ...
     def _resolve_function_call(self, expr: HirCall) -> HirFunction | None: ...
     def _resolve_module_attr_call(self, expr: HirCall) -> bool: ...
-    @overload
-    def _resolve_type(self, typ: HirType) -> HirType: ...
-    @overload
-    def _resolve_type(self, typ: None) -> None: ...
     def _resolve_variant_method_call(
         self,
         expr: HirCall,

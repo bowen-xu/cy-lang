@@ -4,12 +4,15 @@ from typing import overload
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
 from cyc.hir.expression_nodes import HirExpression, HirNameRef
+from cyc.hir.semantic_analysis.semantic_inference_host import (
+    SemanticInferenceHostBase,
+)
 from cyc.hir.statement_nodes import HirMatchCase, HirStatement, HirVarDecl
 from cyc.hir.type_nodes import HirNode, HirType
 
 __all__: list[str] = ["GenericCallInferenceMixinBase"]
 
-class GenericCallInferenceMixinBase:
+class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
     """声明泛型调用职责消费的宿主状态与协作能力。"""
 
     _classes: dict[str, HirClass]
@@ -17,15 +20,12 @@ class GenericCallInferenceMixinBase:
     _mono_instances: list[HirFunction]
     _type_error_cls: type[Exception]
 
-    def _check_assignable(self, declared: HirType, inferred: HirType) -> None: ...
     def _class_interface_target_has_surface(self, interface_type: HirType) -> bool: ...
     def _clear_inference_state(
         self,
         node: HirNode | list[HirStatement],
     ) -> None: ...
-    def _infer_expr(self, expr: HirExpression) -> None: ...
     def _infer_function(self, func: HirFunction) -> None: ...
-    def _resolve_type(self, typ: HirType) -> HirType: ...
     def _bind_generic_arg_types(
         self,
         annotation: HirType,

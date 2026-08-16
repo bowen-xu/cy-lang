@@ -28,4 +28,4 @@ class TypeCheckSupportMixin(
 ):
     """按既有 MRO 组合类型解析、赋值、callable ABI 与形状检查。"""
 
-    _type_error_cls: type[TypeError] = TypeError
+    _type_error_cls: type[Exception] = TypeError

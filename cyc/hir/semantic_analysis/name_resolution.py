@@ -1,6 +1,8 @@
 """Name resolution entry point."""
 
-from cyc.hir.nodes import HirClass, HirModule, HirProtocol, HirScope
+from typing import override
+
+from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirProtocol, HirScope
 from cyc.hir.semantic_analysis.name_resolution_bindings import TopLevelNameBindingMixin
 from cyc.hir.semantic_analysis.name_resolution_bodies import BodyNameResolutionMixin
 from cyc.hir.semantic_analysis.name_resolution_captures import (
@@ -37,6 +39,12 @@ class NameResolver(
     Walks the HIR tree, building scope chains and linking
     HirNameRef nodes to their corresponding declarations.
     """
+
+    _classes: dict[str, HirClass]
+    _current_function: HirFunction | None
+    _current_scope: HirScope
+    _module_scope: HirScope
+    _protocols: dict[str, HirProtocol]
 
     def prepare_signature_scope(self, module: HirModule) -> None:
         """预处理 import 解析所需的函数重载签名。"""
@@ -92,5 +100,6 @@ class NameResolver(
 
         return module
 
-    def _name_error(self, msg: str) -> NameResolutionError:
-        return NameResolutionError(msg)
+    @override
+    def _name_error(self, message: str) -> NameResolutionError:
+        return NameResolutionError(message)

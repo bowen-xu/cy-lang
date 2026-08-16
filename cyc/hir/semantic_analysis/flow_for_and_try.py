@@ -14,7 +14,7 @@ from cyc.hir.type_nodes import HirRefType, HirType, HirUnresolvedType
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext
 
-    class _FlowInferenceMixinBase(FlowInferenceContext, ABC):
+    class _FlowInferenceMixinBase(ABC):
         pass
 else:
 

@@ -31,9 +31,7 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.flow_contract import FlowState
 
 if TYPE_CHECKING:
-    from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext
-
-    class _MatchFlowInferenceMixinBase(FlowInferenceContext, ABC):
+    class _MatchFlowInferenceMixinBase(ABC):
         pass
 else:
 

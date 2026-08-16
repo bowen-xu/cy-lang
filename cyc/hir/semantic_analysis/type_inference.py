@@ -96,9 +96,8 @@ class TypeInferrer(
     }
 
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
-    _type_error_cls: ClassVar[type[TypeInferError]] = TypeInferError
-
     def __init__(self) -> None:
+        self._type_error_cls: type[Exception] = TypeInferError
         self._assigned: set[str] = set()  # definitely assigned variables
         self._deleted_refs: set[str] = set()  # definitely deleted ref variables
         self._destructor_local_constructor_receivers: set[str] = set()
@@ -111,9 +110,9 @@ class TypeInferrer(
         ] = []  # monomorphized functions to register
         self._current_return_type: HirType | None = None
         self._current_return_constraint_type: HirType | None = None
-        self._current_return_closed_abi = False
-        self._infer_current_return_type = False
-        self._infer_current_return_none_seen = False
+        self._current_return_closed_abi: bool = False
+        self._infer_current_return_type: bool = False
+        self._infer_current_return_none_seen: bool = False
         self._classes: dict[str, HirClass] = {}
         self._class_aliases: dict[str, HirClass] = {}
         self._type_aliases: dict[str, HirType] = {}
@@ -132,7 +131,7 @@ class TypeInferrer(
         self._inferring_classes: set[int] = set()
         self._inferred_protocols: set[int] = set()
         self._inferring_protocols: set[int] = set()
-        self._except_depth = 0
+        self._except_depth: int = 0
         self._match_narrowing_stack: list[dict[str, HirType]] = []
         self._unpack_temp_counter: int = 0
 
@@ -223,8 +222,16 @@ class TypeInferrer(
             type_aliases=self._type_aliases,
             type_error_cls=self._type_error_cls,
             storage_type_context=self._storage_type_context,
-            resolve_type=self._resolve_type,
+            resolve_type=self._resolve_required_type,
         )
+
+    def _resolve_required_type(self, typ: HirType) -> HirType:
+        """解析语义阶段已经确认非空的类型节点。"""
+
+        resolved = self._resolve_type(typ)
+        if resolved is None:
+            raise TypeError("required HIR type resolved to None")
+        return resolved
 
     def _attach_type_alias_constructor_metadata(self, alias: HirTypeAlias) -> None:
         """为类型别名保留泛型类构造器模板元数据。"""

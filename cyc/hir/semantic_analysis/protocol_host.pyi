@@ -19,17 +19,20 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVrefExpr,
 )
+from cyc.hir.semantic_analysis.semantic_inference_host import (
+    SemanticInferenceHostBase,
+)
 
 __all__: list[str] = ["ProtocolInferenceMixinBase"]
 
-class ProtocolInferenceMixinBase:
+class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
     """声明协议推导职责消费的宿主能力，不提供运行时实现。"""
 
     _classes: dict[str, HirClass]
     _inferred_protocols: set[int]
     _inferring_protocols: set[int]
     _protocols: dict[str, HirProtocol]
-    _type_error_cls: type[TypeError]
+    _type_error_cls: type[Exception]
 
     def _add_protocol_associated_type(
         self,
@@ -56,7 +59,6 @@ class ProtocolInferenceMixinBase:
     ) -> None: ...
     def _cache_class_interface_runtime_classes(self) -> None: ...
     def _cache_protocol_runtime_classes(self) -> None: ...
-    def _check_assignable(self, declared: HirType, inferred: HirType) -> None: ...
     def _check_explicit_protocol_impls(self, cls: HirClass) -> None: ...
     def _check_protocol_return_value(
         self,
@@ -221,7 +223,7 @@ class ProtocolInferenceMixinBase:
     def _infer_function_with_owner_class(
         self,
         func: HirFunction,
-        owner_cls: HirClass,
+        owner_class: HirClass | None = None,
     ) -> None: ...
     def _infer_protocol(self, protocol: HirProtocol) -> None: ...
     def _infer_protocol_method(
@@ -416,7 +418,6 @@ class ProtocolInferenceMixinBase:
         expr: HirSubscript,
         value: HirExpression,
     ) -> HirFunction | None: ...
-    def _resolve_type(self, typ: HirType) -> HirType: ...
     def _sequence_item_type(self, return_type: HirType | None) -> HirType: ...
     def _sequence_protocol_methods(
         self,
