@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Final, cast, override
+from typing import Final, cast
 
 from cyc.codegen.memory_contracts import (
     required_dest,
@@ -31,11 +31,11 @@ _MEMORY_OPS: Final[frozenset[Opcode]] = frozenset(
 )
 
 
-class MemoryCodegenDispatchAndAllocaMixin(MemoryCodegenMixinBase):
+class MemoryCodegenDispatchAndAllocaMixin:
     """负责 memory opcode 分派、slice value 和 stack slot 构造。"""
 
     def _emit_memory_instr(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> bool:
         if instruction.opcode not in _MEMORY_OPS:
@@ -62,9 +62,8 @@ class MemoryCodegenDispatchAndAllocaMixin(MemoryCodegenMixinBase):
             self._emit_class_base_addr(instruction)
         return True
 
-    @override
     def _emit_slice_new(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -97,9 +96,8 @@ class MemoryCodegenDispatchAndAllocaMixin(MemoryCodegenMixinBase):
             )
         self._bind_mir_var(destination, value)
 
-    @override
     def _emit_alloca(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)

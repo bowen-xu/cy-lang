@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.vref_table_codegen_contracts import (
     VrefTableIRValueLike,
     mir_instruction_dest,
@@ -21,12 +19,11 @@ from cyc.vref_abi import (
 __all__: list[str] = ["VrefTableCodegenResultLayoutMixin"]
 
 
-class VrefTableCodegenResultLayoutMixin(VrefTableCodegenHost):
+class VrefTableCodegenResultLayoutMixin:
     """生成 owned result layout 查找、字段投影与销毁。"""
 
-    @override
     def _emit_type_object_result_layout_lookup_value(
-        self,
+        self: VrefTableCodegenHost,
         type_id: VrefTableIRValueLike,
         *,
         name: str,
@@ -128,7 +125,9 @@ class VrefTableCodegenResultLayoutMixin(VrefTableCodegenHost):
         self._position_at_end(done_block)
         return self._load(result_slot, name=result_name)
 
-    def _emit_type_object_result_layout_lookup(self, instr: MirInstr) -> None:
+    def _emit_type_object_result_layout_lookup(
+        self: VrefTableCodegenHost, instr: MirInstr
+    ) -> None:
         """生成 MIR result-layout lookup 指令。"""
 
         destination = mir_instruction_dest(instr)
@@ -139,7 +138,9 @@ class VrefTableCodegenResultLayoutMixin(VrefTableCodegenHost):
         )
         self._bind_mir_var(destination, result)
 
-    def _emit_type_object_owned_result_field(self, instr: MirInstr) -> None:
+    def _emit_type_object_owned_result_field(
+        self: VrefTableCodegenHost, instr: MirInstr
+    ) -> None:
         """生成 MIR owned-result 字段投影指令。"""
 
         destination = mir_instruction_dest(instr)
@@ -153,7 +154,7 @@ class VrefTableCodegenResultLayoutMixin(VrefTableCodegenHost):
         self._bind_mir_var(destination, result)
 
     def _type_object_owned_result_field_value(
-        self,
+        self: VrefTableCodegenHost,
         value: VrefTableIRValueLike,
         field: str,
         *,
@@ -183,7 +184,9 @@ class VrefTableCodegenResultLayoutMixin(VrefTableCodegenHost):
             name=result_name,
         )
 
-    def _emit_type_object_owned_result_destroy(self, instr: MirInstr) -> None:
+    def _emit_type_object_owned_result_destroy(
+        self: VrefTableCodegenHost, instr: MirInstr
+    ) -> None:
         """生成 MIR owned-result 销毁指令。"""
 
         value = self._get_operand(mir_instruction_lhs(instr))

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, override
+from typing import ClassVar
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.set_container_contracts import (
@@ -28,7 +28,7 @@ def _variable_operand(variable: MirVar | None, role: str) -> MirOperand:
     return MirOperand(kind="var", value=variable)
 
 
-class SetContainerInstructionDispatchMixin(SetContainerHost):
+class SetContainerInstructionDispatchMixin:
     """把 set MIR opcode 映射到 runtime create/copy/query 操作。"""
 
     _SET_CONTAINER_OPS: ClassVar[set[Opcode]] = {
@@ -41,9 +41,8 @@ class SetContainerInstructionDispatchMixin(SetContainerHost):
         Opcode.SET_LEN,
     }
 
-    @override
     def _emit_set_container_instr(
-        self,
+        self: SetContainerHost,
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> bool:
@@ -81,7 +80,7 @@ class SetContainerInstructionDispatchMixin(SetContainerHost):
         return False
 
     def _emit_set_new(
-        self,
+        self: SetContainerHost,
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
@@ -128,7 +127,7 @@ class SetContainerInstructionDispatchMixin(SetContainerHost):
             self._emit_set_add(set_pointer, retained, llvm_element_type)
 
     def _emit_set_copy(
-        self,
+        self: SetContainerHost,
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
@@ -178,7 +177,7 @@ class SetContainerInstructionDispatchMixin(SetContainerHost):
         self._bind_set_metadata_from_meta(destination, metadata)
 
     def _emit_set_add_instruction(
-        self,
+        self: SetContainerHost,
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
@@ -195,7 +194,7 @@ class SetContainerInstructionDispatchMixin(SetContainerHost):
         )
 
     def _retain_element_for_set(
-        self,
+        self: SetContainerHost,
         value: ContainerIRValueLike,
         value_var: MirVar | None,
         metadata: SetContainerMetadata,
@@ -238,7 +237,7 @@ class SetContainerInstructionDispatchMixin(SetContainerHost):
         )
 
     def _emit_set_element_address(
-        self,
+        self: SetContainerHost,
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
@@ -271,7 +270,7 @@ class SetContainerInstructionDispatchMixin(SetContainerHost):
         self._bind_mir_var(destination, value)
 
     def _emit_set_membership_mutation(
-        self,
+        self: SetContainerHost,
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:

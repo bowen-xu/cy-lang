@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
@@ -15,12 +13,11 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["ListContainerCloneLoopMixin"]
 
 
-class ListContainerCloneLoopMixin(ListContainerHost):
+class ListContainerCloneLoopMixin:
     """逐元素加载 source list、retain 并追加到 clone。"""
 
-    @override
     def _emit_list_clone_loop(
-        self,
+        self: ListContainerHost,
         clone: ContainerIRValueLike,
         source: ContainerIRValueLike,
         length: ContainerIRValueLike,
@@ -40,10 +37,14 @@ class ListContainerCloneLoopMixin(ListContainerHost):
         dict_value_callable_abi: str | None = None,
         dict_value_list_elem_callable_abi: str | None = None,
         dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
         | None = None,
-        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> None:
         """生成从 source 到 clone 的 retained element copy loop。"""
 

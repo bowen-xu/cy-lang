@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.codegen.llvm_type_contracts import (
     LLVMArrayTypeLike,
@@ -26,10 +26,8 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirTypeObjectType,
-    HirUnionType,
     HirUnresolvedType,
     HirUrefType,
-    HirVariantType,
     HirVrefType,
     PrimitiveKind,
 )
@@ -44,10 +42,9 @@ from cyc.mir.exception_abi import (
 __all__: list[str] = ["LLVMTypeCodegenGeneralTypeMappingMixin"]
 
 
-class LLVMTypeCodegenGeneralTypeMappingMixin(LLVMTypeCodegenHost):
+class LLVMTypeCodegenGeneralTypeMappingMixin:
     """维护 HIR 类型到 LLVM provider 类型的 ABI 映射。"""
 
-    @override
     def _llvm_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirType | None,
@@ -106,8 +103,7 @@ class LLVMTypeCodegenGeneralTypeMappingMixin(LLVMTypeCodegenHost):
         if isinstance(hir_type, HirTupleType):
             return self._llvm_tuple_type_for_abi(hir_type)
         if is_variant_family_type(hir_type):
-            variant_type = cast(HirVariantType | HirUnionType, hir_type)
-            return self._llvm_variant_type(variant_type)
+            return self._llvm_variant_type(hir_type)
         if isinstance(hir_type, HirArrayType):
             return self._array_type(
                 self._llvm_type(hir_type.inner),
@@ -223,7 +219,6 @@ class LLVMTypeCodegenGeneralTypeMappingMixin(LLVMTypeCodegenHost):
             return self._class_types[hir_type.name]
         return self._int64
 
-    @override
     def _abi_sizeof(self: LLVMTypeCodegenHost, typ: object) -> int:
         """计算当前 Cy ABI 下 LLVM type 的存储字节数。"""
 

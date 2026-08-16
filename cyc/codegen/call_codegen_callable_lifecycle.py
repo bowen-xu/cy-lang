@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import override
+from collections.abc import Iterable
+from typing import Protocol, cast
 
 from cyc.codegen.call_codegen_contracts import (
     CallableStorageAbi,
@@ -24,6 +25,7 @@ from cyc.codegen.call_codegen_contracts import (
     mir_var_hir_type,
     operand_hir_type,
     operand_value,
+    reject_legacy_callable_value_generation,
     required_destination,
     required_lhs,
     resolved_capture_type,
@@ -31,6 +33,7 @@ from cyc.codegen.call_codegen_contracts import (
 from cyc.codegen.call_codegen_host import CallCodegenHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
+    ContainerIRPhiLike,
     ContainerIRValueLike,
     ir_value_type,
 )
@@ -38,14 +41,84 @@ from cyc.codegen.container_runtime_contracts import (
 __all__: list[str] = ["CallCodegenCallableLifecycleMixin"]
 
 
-class CallCodegenCallableLifecycleMixin(CallCodegenHost):
+class _CallableCopyHost(Protocol):
+    """声明 clean callable copy 与 closure header 读取所需的 IR 能力。"""
+
+    _int8: object
+
+    def _coerce_value_to_type(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        target_unsigned: bool = False,
+    ) -> ContainerIRValueLike: ...
+    def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
+    def _extract_value(
+        self, aggregate: object, index: int, *, name: str = ""
+    ) -> ContainerIRValueLike: ...
+    def _icmp_unsigned(
+        self,
+        operator: str,
+        left: object,
+        right: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _null(self, typ: object) -> ContainerIRValueLike: ...
+    def _current_block(self) -> object: ...
+    def _current_function(self) -> ContainerIRFunctionLike: ...
+    def _append_basic_block(self, function: object, name: str) -> object: ...
+    def _cbranch(
+        self, condition: object, true_block: object, false_block: object
+    ) -> object: ...
+    def _position_at_end(self, block: object) -> None: ...
+    def _emit_closure_env_copy(
+        self, env_ptr: ContainerIRValueLike, name: str
+    ) -> ContainerIRValueLike: ...
+    def _branch(self, block: object) -> object: ...
+    def _phi(self, typ: object, *, name: str = "") -> ContainerIRPhiLike: ...
+    def _insert_value(
+        self,
+        aggregate: object,
+        value: object,
+        index: int,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _struct_type(self, elements: Iterable[object]) -> object: ...
+    def _ptr_to(self, typ: object) -> object: ...
+    def _bitcast(
+        self, value: object, target_type: object, *, name: str = ""
+    ) -> ContainerIRValueLike: ...
+    def _gep(
+        self,
+        pointer: object,
+        indices: Iterable[object],
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _const_i32(self, value: int) -> ContainerIRValueLike: ...
+    def _load(self, pointer: object, *, name: str = "") -> ContainerIRValueLike: ...
+    def _fn_type(
+        self,
+        return_type: object,
+        argument_types: Iterable[object],
+    ) -> object: ...
+    def _call(
+        self,
+        function: object,
+        args: Iterable[object],
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+
+
+class CallCodegenCallableLifecycleMixin:
     """封装 callable_lifecycle 相关的 LLVM 调用生成。"""
 
-    _builder: object
-
-    @override
     def _emit_callable_copy_value(
-        self,
+        self: _CallableCopyHost,
         callable_value: ContainerIRValueLike,
         callable_type: HirFuncType | None = None,
         *,
@@ -54,7 +127,7 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         """复制 clean callable value 及其 closure environment。"""
 
         if not clean:
-            self._reject_legacy_callable_value_generation("callable copy helper")
+            reject_legacy_callable_value_generation("callable copy helper")
         if isinstance(callable_type, HirFuncType):
             callable_value = self._coerce_value_to_type(
                 callable_value,
@@ -84,9 +157,8 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         phi.add_incoming(copied_env, copy_end)
         return self._insert_value(callable_value, phi, 1, name="callable_copy_value")
 
-    @override
     def _emit_indirect_function_call(
-        self,
+        self: CallCodegenHost,
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
@@ -96,8 +168,10 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         func_type = operand_hir_type(lhs)
         if not isinstance(func_type, HirFuncType):
             raise TypeError("indirect function call requires callable type")
-        if not self._callable_value_uses_clean_abi(operand_value(lhs)):
-            self._reject_legacy_callable_value_generation("indirect callable call")
+        if not self._callable_value_uses_clean_abi(
+            cast(MirVar | None, operand_value(lhs))
+        ):
+            reject_legacy_callable_value_generation("indirect callable call")
         callable_value = self._get_operand(lhs)
         callable_value = self._coerce_value_to_type(
             callable_value, self._llvm_clean_callable_type(func_type)
@@ -137,17 +211,18 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         else:
             destination = required_destination(instr)
             result = self._call(fn_ptr, args, name=destination.name.strip("%"))
-            self._bind_mir_var(destination, result)
+            _ = self._bind_mir_var(destination, result)
             if isinstance(mir_var_hir_type(destination), HirFuncType):
                 destination.mark_callable_environment_owned()
 
-    @override
-    def _emit_callable_free(self, instr: MirInstr) -> None:
+    def _emit_callable_free(self: CallCodegenHost, instr: MirInstr) -> None:
         """释放 MIR CALLABLE_FREE 指令持有的 clean environment。"""
 
         lhs = required_lhs(instr)
-        if not self._callable_value_uses_clean_abi(operand_value(lhs)):
-            self._reject_legacy_callable_value_generation("top-level callable free")
+        if not self._callable_value_uses_clean_abi(
+            cast(MirVar | None, operand_value(lhs))
+        ):
+            reject_legacy_callable_value_generation("top-level callable free")
         callable_value = self._get_operand(lhs)
         callable_type = instruction_callable_type(instr)
         self._emit_callable_free_value(
@@ -156,17 +231,16 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
             clean=True,
         )
 
-    @override
-    def _emit_callable_copy(self, instr: MirInstr) -> None:
+    def _emit_callable_copy(self: CallCodegenHost, instr: MirInstr) -> None:
         """复制 MIR CALLABLE_COPY 指令的 clean callable value。"""
 
         lhs = required_lhs(instr)
         destination = required_destination(instr)
         clean = self._callable_value_uses_clean_abi(
-            operand_value(lhs)
+            cast(MirVar | None, operand_value(lhs))
         ) or self._callable_value_uses_clean_abi(destination)
         if not clean:
-            self._reject_legacy_callable_value_generation("top-level callable copy")
+            reject_legacy_callable_value_generation("top-level callable copy")
         callable_value = self._get_operand(lhs)
         callable_type = instruction_callable_type(instr)
         copied = self._emit_callable_copy_value(
@@ -174,14 +248,13 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
             callable_type,
             clean=True,
         )
-        self._bind_mir_var(destination, copied)
+        _ = self._bind_mir_var(destination, copied)
         destination.mark_callable_environment_owned(
             isinstance(callable_type, HirFuncType)
         )
 
-    @override
     def _emit_callable_free_value(
-        self,
+        self: CallCodegenHost,
         callable_value: ContainerIRValueLike,
         callable_type: HirFuncType | None = None,
         *,
@@ -190,7 +263,7 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         """释放一个 clean callable value 的 environment。"""
 
         if not clean:
-            self._reject_legacy_callable_value_generation("callable free helper")
+            reject_legacy_callable_value_generation("callable free helper")
         if isinstance(callable_type, HirFuncType):
             callable_value = self._coerce_value_to_type(
                 callable_value,
@@ -200,7 +273,7 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         self._emit_closure_env_destroy(env_ptr, "callable_free")
 
     def _emit_closure_env_copy(
-        self,
+        self: _CallableCopyHost,
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -223,7 +296,7 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         return self._call(copy_fn, [env_ptr], name=f"{name}_env")
 
     def _emit_closure_env_destroy(
-        self,
+        self: CallCodegenHost,
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> None:
@@ -247,7 +320,7 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         self._position_at_end(done)
 
     def _emit_closure_env_release_callback(
-        self,
+        self: CallCodegenHost,
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> None:
@@ -285,9 +358,8 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         self._branch(done)
         self._position_at_end(done)
 
-    @override
     def _closure_capture_release_fn(
-        self,
+        self: CallCodegenHost,
         hir_func: HirFunction,
         capture_types: list[object],
         metadata: ClosureCaptureMetadata,
@@ -312,7 +384,7 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
         fn_name = f"__cy_closure_release_{hir_func.name}{suffix}"
         existing = self._func_cache.get(fn_name)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
         fn_type = self._fn_type(self._void, [self._ptr_to(self._int8)])
         fn = self._create_function_from_type(fn_name, fn_type)
         self._set_linkage(fn, "internal")
@@ -320,7 +392,7 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
 
         saved_builder = self._builder
         block = self._append_basic_block(fn, "entry")
-        self._builder = self._ir_builder_at(block)
+        self._set_codegen_builder(self._ir_builder_at(block))
         env_ptr = self._function_args(fn)[0]
         env_ptr.name = "env"
         env_typed = self._bitcast(
@@ -367,11 +439,12 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
             )
         if not self._block_is_terminated():
             self._ret_void()
-        self._builder = saved_builder
+        self._set_codegen_builder(saved_builder)
         return fn
 
-    @override
-    def _closure_capture_needs_release(self, hir_type: HirType) -> bool:
+    def _closure_capture_needs_release(
+        self: CallCodegenHost, hir_type: HirType
+    ) -> bool:
         """报告 capture 类型是否拥有需 release 的资源。"""
 
         if isinstance(hir_type, HirFuncType):
@@ -392,9 +465,8 @@ class CallCodegenCallableLifecycleMixin(CallCodegenHost):
             return self._class_destructor_function(hir_type.name) is not None
         return False
 
-    @override
     def _emit_closure_capture_release_from_slot(
-        self,
+        self: CallCodegenHost,
         slot: ContainerIRValueLike,
         hir_type: HirType,
         *,

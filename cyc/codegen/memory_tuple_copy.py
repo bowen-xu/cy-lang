@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import cast, override
+from typing import cast
 
 from cyc.codegen import callable_storage_meta
+from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
+from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.memory_contracts import (
     IRValueLike,
     TupleChildCallableMetadata,
@@ -47,12 +49,11 @@ _set_element_storage_abi = cast(
 )
 
 
-class MemoryCodegenTupleCopyMixin(MemoryCodegenMixinBase):
+class MemoryCodegenTupleCopyMixin:
     """负责 tuple value boundary 的递归元素 copy/retain。"""
 
-    @override
     def _emit_tuple_copy_value(
-        self,
+        self: MemoryCodegenMixinBase,
         tuple_value: IRValueLike,
         tuple_type: HirTupleType,
         *,
@@ -65,7 +66,7 @@ class MemoryCodegenTupleCopyMixin(MemoryCodegenMixinBase):
         ]
         | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> IRValueLike:
+    ) -> ContainerIRValueLike:
         copied = tuple_value
         for index, element_type in enumerate(tuple_type.elements):
             element_metadata = cast(
@@ -112,11 +113,10 @@ class MemoryCodegenTupleCopyMixin(MemoryCodegenMixinBase):
                         element_metadata["dict_value_callable_abi"]
                     ),
                 )
-        return copied
+        return cast(ContainerIRValueLike, copied)
 
-    @override
     def _emit_tuple_element_copy(
-        self,
+        self: MemoryCodegenMixinBase,
         tuple_value: IRValueLike,
         index: int,
         element_type: HirType,
@@ -133,9 +133,7 @@ class MemoryCodegenTupleCopyMixin(MemoryCodegenMixinBase):
                 callable_storage_abi=callable_storage_abi,
             )
             if not is_clean_callable:
-                self._reject_legacy_callable_value_generation(
-                    "tuple callable element copy"
-                )
+                reject_legacy_callable_value_generation("tuple callable element copy")
             element = self._extract_value(
                 tuple_value,
                 index,
@@ -279,9 +277,8 @@ class MemoryCodegenTupleCopyMixin(MemoryCodegenMixinBase):
             )
         return tuple_value
 
-    @override
     def _copy_dict_element(
-        self,
+        self: MemoryCodegenMixinBase,
         element: IRValueLike,
         dict_type: HirDictType,
         *,

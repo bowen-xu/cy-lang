@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.vref_wrapper_codegen_contracts import VrefInterfaceSlotKey
 from cyc.codegen.vref_wrapper_codegen_host import VrefWrapperCodegenHost
 from cyc.hir.class_layout import class_linearization
@@ -19,11 +17,10 @@ from cyc.vref_abi import is_vref_protocol_method_name
 __all__: list[str] = ["VrefWrapperCodegenInterfaceIdentityMixin"]
 
 
-class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
+class VrefWrapperCodegenInterfaceIdentityMixin:
     """解析 vref interface method 的稳定 owner、slot 与 symbol identity。"""
 
-    @override
-    def _method_owner_name(self, method: HirFunction) -> str:
+    def _method_owner_name(self: VrefWrapperCodegenHost, method: HirFunction) -> str:
         """返回方法在 vref ABI 中使用的 owner 名称。"""
 
         protocol_owner = method.owner_protocol_name
@@ -37,8 +34,9 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
                 return class_name
         raise TypeError(f"Cannot infer owner for method {method.name}")
 
-    @override
-    def _method_symbol_name(self, owner_name: str, method: HirFunction) -> str:
+    def _method_symbol_name(
+        self: VrefWrapperCodegenHost, owner_name: str, method: HirFunction
+    ) -> str:
         """返回方法在当前模块中应调用的 ABI symbol。"""
 
         origin_module = method.provenance.origin_module_name
@@ -61,9 +59,8 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
             return base_name
         return external_name
 
-    @override
     def _vref_method_index(
-        self,
+        self: VrefWrapperCodegenHost,
         method: HirFunction,
         target_type: HirType | None = None,
     ) -> int:
@@ -82,9 +79,8 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
         source_name = method.source_name or method.name
         raise TypeError(f"Method {source_name} is not in vref interface {owner_name}")
 
-    @override
     def _vref_interface_slot_key(
-        self,
+        self: VrefWrapperCodegenHost,
         method: HirFunction,
     ) -> VrefInterfaceSlotKey:
         """构造 overload-safe 的 vref interface slot key。"""
@@ -100,9 +96,8 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
             self._vref_type_key(method.return_type),
         )
 
-    @override
     def _vref_symbol_slot_key(
-        self,
+        self: VrefWrapperCodegenHost,
         method: HirFunction,
     ) -> VrefInterfaceSlotKey | None:
         """仅在同名 overload 存在时返回 symbol 消歧 slot key。"""
@@ -118,8 +113,7 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
             return None
         return self._vref_interface_slot_key(method)
 
-    @override
-    def _vref_receiver_key(self, method: HirFunction) -> str:
+    def _vref_receiver_key(self: VrefWrapperCodegenHost, method: HirFunction) -> str:
         """返回 interface slot 的 receiver ABI 类别。"""
 
         if decorators_mark_staticmethod(method.decorator_calls):
@@ -128,16 +122,16 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
             return "cref"
         return "ref"
 
-    @override
-    def _vref_type_key(self, hir_type: HirType | None) -> str:
+    def _vref_type_key(self: VrefWrapperCodegenHost, hir_type: HirType | None) -> str:
         """返回 interface slot 使用的语义类型 key。"""
 
         if hir_type is None:
             return "None"
         return semantic_type_spelling(self._normalize_type_for_key(hir_type))
 
-    @override
-    def _vref_interface_methods(self, cls: HirClass | None) -> list[HirFunction]:
+    def _vref_interface_methods(
+        self: VrefWrapperCodegenHost, cls: HirClass | None
+    ) -> list[HirFunction]:
         """按继承顺序收集并覆盖 class vref interface methods。"""
 
         if cls is None:
@@ -168,8 +162,9 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
                     methods.append(member)
         return methods
 
-    @override
-    def _is_vref_interface_method(self, member: HirFunction) -> bool:
+    def _is_vref_interface_method(
+        self: VrefWrapperCodegenHost, member: HirFunction
+    ) -> bool:
         """判断函数是否占用 vref witness slot。"""
 
         name = member.source_name or member.name
@@ -179,9 +174,8 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
             return False
         return member.is_interface_abi or is_vref_protocol_method_name(name)
 
-    @override
     def _vref_protocol_interface_methods(
-        self,
+        self: VrefWrapperCodegenHost,
         protocol_name: str,
     ) -> list[HirFunction]:
         """返回协议或 class-interface key 对应的 witness methods。"""
@@ -200,8 +194,9 @@ class VrefWrapperCodegenInterfaceIdentityMixin(VrefWrapperCodegenHost):
             return self._vref_interface_methods(cls)
         return []
 
-    @override
-    def _class_chain(self, cls: HirClass | None) -> list[HirClass]:
+    def _class_chain(
+        self: VrefWrapperCodegenHost, cls: HirClass | None
+    ) -> list[HirClass]:
         """返回与旧 wrapper slot 顺序一致的 class linearization。"""
 
         if cls is None:

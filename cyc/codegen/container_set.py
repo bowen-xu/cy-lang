@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from cyc.codegen.set_container_host import SetContainerHost
 from cyc.codegen.set_container_instruction_dispatch import (
     SetContainerInstructionDispatchMixin,
 )
@@ -10,6 +13,12 @@ from cyc.codegen.set_container_metadata_and_types import (
 )
 from cyc.codegen.set_container_retain_and_copy import SetContainerRetainAndCopyMixin
 
+if TYPE_CHECKING:
+    class _SetContainerHostBase:
+        pass
+else:
+    _SetContainerHostBase = SetContainerHost
+
 __all__: list[str] = ["SetContainerCodegenMixin"]
 
 
@@ -17,5 +26,6 @@ class SetContainerCodegenMixin(
     SetContainerInstructionDispatchMixin,
     SetContainerMetadataAndTypesMixin,
     SetContainerRetainAndCopyMixin,
+    _SetContainerHostBase,
 ):
     """组合 set instruction、metadata/type 与 retain/copy 职责。"""

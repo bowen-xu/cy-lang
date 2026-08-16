@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast
 
 from cyc.codegen.call_codegen_contracts import (
     CallArgument,
@@ -21,6 +21,7 @@ from cyc.codegen.call_codegen_contracts import (
     is_variant_family_type,
     mir_var_hir_type,
     normalize_variant_family_type,
+    reject_legacy_callable_value_generation,
     required_destination,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
@@ -37,14 +38,11 @@ from cyc.hir.type_identity import semantic_type_key, storage_abi_type_key
 __all__: list[str] = ["CallCodegenCallableThunksMixin"]
 
 
-class CallCodegenCallableThunksMixin(CallCodegenHost):
+class CallCodegenCallableThunksMixin:
     """封装 callable_thunks 相关的 LLVM 调用生成。"""
 
-    _builder: object
-
-    @override
     def _call_arg_mixes_legacy_callable_value_with_clean_param(
-        self,
+        self: CallCodegenHost,
         arg: MirVar,
         target_type: object | None,
     ) -> bool:
@@ -58,9 +56,8 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         clean_type = self._llvm_clean_callable_type(hir_type)
         return self._llvm_types_equivalent(target_type, clean_type)
 
-    @override
     def _emit_function_ptr_value(
-        self,
+        self: CallCodegenHost,
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
@@ -79,7 +76,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         if not isinstance(target_type, HirFuncType):
             raise TypeError("_function_ptr destination must be callable type")
         if not self._callable_value_uses_clean_abi(destination):
-            self._reject_legacy_callable_value_generation("function pointer value")
+            reject_legacy_callable_value_generation("function pointer value")
         thunk = self._callable_clean_thunk(
             fn_name,
             hir_func,
@@ -97,11 +94,10 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
             1,
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
 
-    @override
     def _emit_closure_value(
-        self,
+        self: CallCodegenHost,
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
@@ -122,7 +118,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         if not isinstance(target_type, HirFuncType):
             raise TypeError("_closure_value destination must be callable type")
         if not self._callable_value_uses_clean_abi(destination):
-            self._reject_legacy_callable_value_generation("closure value")
+            reject_legacy_callable_value_generation("closure value")
         capture_sources = args_raw[2:]
         metadata = self._closure_capture_metadata(hir_func, capture_sources)
         captured_values: list[ContainerIRValueLike] = []
@@ -142,19 +138,11 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
             value, thunk, 0, name=f"{destination.name.strip('%')}_code"
         )
         value = self._insert_value(value, env_ptr, 1, name=destination.name.strip("%"))
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
         destination.mark_callable_environment_owned(bool(captured_values))
 
-    @override
-    def _reject_legacy_callable_value_generation(self, context: str) -> None:
-        message = (
-            f"legacy callable value generation is disabled for {context}; "
-            + "migrate the destination/storage to clean callable ABI before codegen"
-        )
-        raise TypeError(message)
-
     def _callable_clean_thunk(
-        self,
+        self: CallCodegenHost,
         fn_name: str,
         hir_func: HirFunction | None,
         func_type: HirFuncType,
@@ -170,7 +158,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         )
 
     def _callable_clean_thunk_for_target(
-        self,
+        self: CallCodegenHost,
         fn_name: str,
         hir_func: HirFunction | None,
         func_type: HirFuncType,
@@ -190,7 +178,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         )
         existing = self._func_cache.get(thunk_name)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
         real_fn = self._func_cache.get(fn_name) or self._find_global(fn_name)
         dispatch = self._callable_union_dispatch(hir_func, func_type)
         if dispatch is None and not self._is_function_value(real_fn):
@@ -202,7 +190,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
 
         saved_builder = self._builder
         block = self._append_basic_block(thunk, "entry")
-        self._builder = self._ir_builder_at(block)
+        self._set_codegen_builder(self._ir_builder_at(block))
         env = self._function_args(thunk)[0]
         env.name = "env"
         if dispatch is not None:
@@ -213,7 +201,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
                 hir_func,
                 metadata,
             )
-            self._builder = saved_builder
+            self._set_codegen_builder(saved_builder)
             return thunk
 
         real_args: list[ContainerIRValueLike] = []
@@ -290,11 +278,11 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         else:
             result = self._adapt_callable_thunk_return(result, hir_func, func_type)
             self._ret(self._coerce_value_to_type(result, thunk_return_type))
-        self._builder = saved_builder
+        self._set_codegen_builder(saved_builder)
         return thunk
 
     def _adapt_callable_thunk_return(
-        self,
+        self: CallCodegenHost,
         value: ContainerIRValueLike,
         hir_func: HirFunction | None,
         func_type: HirFuncType,
@@ -353,7 +341,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         return self._load(slot, name="callable_thunk_variant")
 
     def _normalize_callable_thunk_variant_return(
-        self,
+        self: CallCodegenHost,
         hir_type: HirType | None,
     ) -> HirVariantType | None:
         if not is_variant_family_type(hir_type):
@@ -361,7 +349,7 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
         return normalize_variant_family_type(hir_type, lambda typ: typ)
 
     def _variant_return_member_index(
-        self,
+        self: CallCodegenHost,
         variant_type: HirVariantType,
         source_type: HirType,
     ) -> int | None:
@@ -371,14 +359,15 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
                 return index
         return None
 
-    def _callable_thunk_return_type_key(self, hir_type: HirType) -> str:
+    def _callable_thunk_return_type_key(
+        self: CallCodegenHost, hir_type: HirType
+    ) -> str:
         if is_variant_family_type(hir_type):
             hir_type = normalize_variant_family_type(hir_type, lambda typ: typ)
         return semantic_type_key(hir_type).stable_text()
 
-    @override
     def _closure_capture_call_arg(
-        self,
+        self: CallCodegenHost,
         slot: ContainerIRValueLike,
         captured_decl: HirVarDecl | None,
         capture_type: object,
@@ -404,9 +393,8 @@ class CallCodegenCallableThunksMixin(CallCodegenHost):
             )
         return self._load(slot, name=name)
 
-    @override
     def _callable_union_dispatch(
-        self,
+        self: CallCodegenHost,
         hir_func: HirFunction | None,
         func_type: HirFuncType,
     ) -> CallableUnionDispatch[HirFunction, HirType] | None:

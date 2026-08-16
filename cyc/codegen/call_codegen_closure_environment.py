@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.call_codegen_contracts import (
     CallableStorageAbi,
     CallArgument,
@@ -37,12 +35,11 @@ from cyc.hir.type_identity import storage_abi_type_key
 __all__: list[str] = ["CallCodegenClosureEnvironmentMixin"]
 
 
-class CallCodegenClosureEnvironmentMixin(CallCodegenHost):
+class CallCodegenClosureEnvironmentMixin:
     """封装 closure_metadata 相关的 LLVM 调用生成。"""
 
-    @override
     def _closure_capture_metadata(
-        self,
+        self: CallCodegenHost,
         hir_func: HirFunction,
         capture_sources: list[CallArgument],
     ) -> ClosureCaptureMetadata:
@@ -129,7 +126,7 @@ class CallCodegenClosureEnvironmentMixin(CallCodegenHost):
         )
 
     def _closure_by_ref_capture_storage_abi(
-        self,
+        self: CallCodegenHost,
         source_var: MirVar | None,
         source_storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageAbi | None:
@@ -146,63 +143,56 @@ class CallCodegenClosureEnvironmentMixin(CallCodegenHost):
             return None
         return CallableStorageAbi.ref(inner_storage_abi)
 
-    @override
     def _closure_capture_callable_abi(
-        self,
+        self: CallCodegenHost,
         metadata: ClosureCaptureMetadata,
         index: int,
     ) -> str | None:
         abis = metadata.callable_abis
         return abis[index] if index < len(abis) else None
 
-    @override
     def _closure_capture_tuple_elem_callable_abis(
-        self,
+        self: CallCodegenHost,
         metadata: ClosureCaptureMetadata,
         index: int,
     ) -> tuple[str | None, ...] | None:
         abis = metadata.tuple_elem_callable_abis
         return abis[index] if index < len(abis) else None
 
-    @override
     def _closure_capture_tuple_elem_list_elem_callable_abis(
-        self,
+        self: CallCodegenHost,
         metadata: ClosureCaptureMetadata,
         index: int,
     ) -> tuple[str | None, ...] | None:
         abis = metadata.tuple_elem_list_elem_callable_abis
         return abis[index] if index < len(abis) else None
 
-    @override
     def _closure_capture_tuple_elem_tuple_elem_callable_abis(
-        self,
+        self: CallCodegenHost,
         metadata: ClosureCaptureMetadata,
         index: int,
     ) -> tuple[tuple[str | None, ...] | None, ...] | None:
         abis = metadata.tuple_elem_tuple_elem_callable_abis
         return abis[index] if index < len(abis) else None
 
-    @override
     def _closure_capture_tuple_elem_dict_value_callable_abis(
-        self,
+        self: CallCodegenHost,
         metadata: ClosureCaptureMetadata,
         index: int,
     ) -> tuple[str | None, ...] | None:
         abis = metadata.tuple_elem_dict_value_callable_abis
         return abis[index] if index < len(abis) else None
 
-    @override
     def _closure_capture_callable_storage_abi(
-        self,
+        self: CallCodegenHost,
         metadata: ClosureCaptureMetadata,
         index: int,
     ) -> CallableStorageAbi | None:
         abis = metadata.callable_storage_abis
         return abis[index] if index < len(abis) else None
 
-    @override
     def _closure_capture_lifecycle_suffix(
-        self,
+        self: CallCodegenHost,
         hir_func: HirFunction,
         capture_types: list[object],
         metadata: ClosureCaptureMetadata,
@@ -232,9 +222,8 @@ class CallCodegenClosureEnvironmentMixin(CallCodegenHost):
         )
         return f"_{abi_identity_hash(repr(key)):016x}"
 
-    @override
     def _closure_capture_types(
-        self,
+        self: CallCodegenHost,
         hir_func: HirFunction | None,
         metadata: ClosureCaptureMetadata,
     ) -> list[object]:
@@ -299,17 +288,15 @@ class CallCodegenClosureEnvironmentMixin(CallCodegenHost):
                 types.append(self._llvm_type(captured_type))
         return types
 
-    @override
-    def _closure_env_type(self, capture_types: list[object]) -> object:
+    def _closure_env_type(self: CallCodegenHost, capture_types: list[object]) -> object:
         """构造 copy/release header 加 capture fields 的 environment layout。"""
 
         return self._struct_type(
             [self._ptr_to(self._int8), self._ptr_to(self._int8), *capture_types]
         )
 
-    @override
     def _allocate_closure_env(
-        self,
+        self: CallCodegenHost,
         hir_func: HirFunction,
         captured_values: list[ContainerIRValueLike],
         metadata: ClosureCaptureMetadata,
@@ -393,7 +380,7 @@ class CallCodegenClosureEnvironmentMixin(CallCodegenHost):
         return raw
 
     def _closure_capture_store_value(
-        self,
+        self: CallCodegenHost,
         value: ContainerIRValueLike,
         hir_type: HirType,
         capture_type: object,

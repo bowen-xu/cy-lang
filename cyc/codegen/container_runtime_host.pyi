@@ -1,6 +1,7 @@
 """声明 container runtime fragments 消费的静态宿主能力。"""
 
 from collections.abc import Iterable
+from typing import Protocol
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -20,20 +21,21 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = ["ContainerRuntimeHost"]
 
-class ContainerRuntimeHost:
+class ContainerRuntimeHost(Protocol):
     """声明 fragments 从 composite codegen 消费的 provider 与 feature capability。"""
 
     _builder: object
     _class_types: dict[str, object]
-    _func_cache: dict[str, ContainerIRFunctionLike]
+    _func_cache: dict[str, object]
     _hir_class_map: dict[str, HirClass]
     _int64: object
     _int32: object
     _int8: object
-    _module_name: str | None
+    _module_name: str
     _str_type: object
     _void: object
 
+    def _set_codegen_builder(self, builder: object) -> None: ...
     def _current_function(self) -> ContainerIRFunctionLike: ...
     def _current_block(self) -> object: ...
     def _append_basic_block(
@@ -71,7 +73,7 @@ class ContainerRuntimeHost:
     def _gep(
         self,
         pointer: object,
-        indexes: Iterable[object],
+        indices: Iterable[object],
         *,
         name: str = "",
     ) -> ContainerIRValueLike: ...
@@ -153,7 +155,7 @@ class ContainerRuntimeHost:
         name: str,
         function_type: object,
     ) -> ContainerIRFunctionLike: ...
-    def _set_linkage(self, function: object, linkage: str) -> None: ...
+    def _set_linkage(self, value: object, linkage: str) -> None: ...
     def _ir_builder_at(self, block: object) -> object: ...
     def _function_args(
         self,
@@ -247,11 +249,6 @@ class ContainerRuntimeHost:
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
         | None = None,
     ) -> None: ...
-    def _normalize_variant_member_callable_storage_abis(
-        self,
-        members: tuple[HirType, ...],
-        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
-    ) -> tuple[CallableStorageAbi | None, ...] | None: ...
     def _emit_str_equal(
         self,
         left: object,

@@ -174,7 +174,7 @@ def mir_var_from_operand(operand: MirOperand | None) -> MirVar | None:
 
     if operand is None or operand.kind != "var":
         return None
-    value = cast(object, operand.value)
+    value = operand.value
     if not isinstance(value, MirVar):
         raise TypeError("var operand must carry MirVar")
     return value

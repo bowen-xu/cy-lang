@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import cast, override
+from typing import cast
 
 from cyc.codegen import callable_storage_meta
+from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.codegen.memory_contracts import (
     IRValueLike,
     ir_pointer_pointee,
@@ -68,12 +69,11 @@ def _preferred_storage_abi(
     return _callable_storage_abi(source) or _callable_storage_abi(destination)
 
 
-class MemoryCodegenStoreAndRetainMixin(MemoryCodegenMixinBase):
+class MemoryCodegenStoreAndRetainMixin:
     """负责 store coercion、ownership transfer 与 aggregate retain。"""
 
-    @override
     def _emit_store(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         left_operand = required_lhs(instruction)
@@ -127,9 +127,8 @@ class MemoryCodegenStoreAndRetainMixin(MemoryCodegenMixinBase):
                 )
         _ = self._store(source, destination)
 
-    @override
     def _retain_store_source(
-        self,
+        self: MemoryCodegenMixinBase,
         source: IRValueLike,
         destination: IRValueLike,
         source_variable: MirVar,
@@ -144,7 +143,7 @@ class MemoryCodegenStoreAndRetainMixin(MemoryCodegenMixinBase):
                 source_variable
             ) or self._callable_value_uses_clean_abi(destination_variable)
             if not is_clean_callable:
-                self._reject_legacy_callable_value_generation("callable store value")
+                reject_legacy_callable_value_generation("callable store value")
             if source_variable.consume_callable_environment_ownership():
                 return source
             return self._emit_callable_copy_value(
@@ -234,9 +233,8 @@ class MemoryCodegenStoreAndRetainMixin(MemoryCodegenMixinBase):
             )
         return source
 
-    @override
     def _retain_tuple_for_value_boundary(
-        self,
+        self: MemoryCodegenMixinBase,
         tuple_value: IRValueLike,
         tuple_type: HirTupleType,
         source_var: MirVar | None = None,
@@ -297,9 +295,8 @@ class MemoryCodegenStoreAndRetainMixin(MemoryCodegenMixinBase):
             ),
         )
 
-    @override
     def _store_is_pointer_value(
-        self,
+        self: MemoryCodegenMixinBase,
         source: IRValueLike,
         destination: IRValueLike,
     ) -> bool:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast
 
 from cyc.codegen.container_cleanup_contracts import (
     container_cleanup_callable_projection,
@@ -24,14 +24,11 @@ from cyc.vref_abi import abi_identity_hash
 __all__: list[str] = ["ContainerCleanupContainerDestructorsMixin"]
 
 
-class ContainerCleanupContainerDestructorsMixin(ContainerCleanupHost):
+class ContainerCleanupContainerDestructorsMixin:
     """生成与 container storage ABI 匹配的 destructor wrapper。"""
 
-    _builder: object
-
-    @override
     def _container_dtor_for_type(
-        self,
+        self: ContainerCleanupHost,
         hir_type: HirType,
         *,
         elem_callable_abi: str | None = None,
@@ -372,7 +369,7 @@ class ContainerCleanupContainerDestructorsMixin(ContainerCleanupHost):
         name = f"__cy_{kind}_dtor_{abi_identity_hash(identity):016x}"
         existing = self._func_cache.get(name)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr])
         self._set_linkage(wrapper, "internal")
@@ -380,7 +377,7 @@ class ContainerCleanupContainerDestructorsMixin(ContainerCleanupHost):
 
         saved_builder = self._builder
         block = self._append_basic_block(wrapper, "entry")
-        self._builder = self._ir_builder_at(block)
+        self._set_codegen_builder(self._ir_builder_at(block))
         raw = self._function_args(wrapper)[0]
         raw.name = "raw"
         container_ptr = self._bitcast(
@@ -485,5 +482,5 @@ class ContainerCleanupContainerDestructorsMixin(ContainerCleanupHost):
             )
         if not self._block_is_terminated():
             _ = self._ret_void()
-        self._builder = saved_builder
+        self._set_codegen_builder(saved_builder)
         return wrapper

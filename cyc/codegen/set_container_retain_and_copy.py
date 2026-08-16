@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import override
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.set_container_contracts import (
@@ -10,21 +11,165 @@ from cyc.codegen.set_container_contracts import (
     set_element_storage_abi,
 )
 from cyc.codegen.set_container_host import SetContainerHost
-from cyc.hir.nodes import HirSetType
+from cyc.hir.nodes import HirSetType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirVar
+
+if TYPE_CHECKING:
+    class _SetContainerHostBase:
+        pass
+else:
+    _SetContainerHostBase = SetContainerHost
 
 __all__: list[str] = ["SetContainerRetainAndCopyMixin"]
 
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
-class SetContainerRetainAndCopyMixin(SetContainerHost):
+class _SetRetainHost(Protocol):
+    """声明 set value-boundary retain 入口实际消费的复制能力。"""
+
+    def _emit_set_copy_value(
+        self,
+        set_pointer: ContainerIRValueLike,
+        set_type: HirSetType,
+        name: str,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        elem_callable_abi: str | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+    ) -> ContainerIRValueLike: ...
+
+
+class _SetCopyHost(Protocol):
+    """声明 set 深复制循环实际消费的 IR 与 ownership 能力。"""
+
+    _int64: object
+
+    def _llvm_set_elem_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+    ) -> object: ...
+    def _get_global(
+        self,
+        name: str,
+        module: object | None = None,
+    ) -> object: ...
+    def _hash_lifecycle_callbacks_for_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> tuple[object, object, object]: ...
+    def _abi_sizeof(self, typ: object) -> int: ...
+    def _hash_key_kind(self, hir_type: HirType) -> int: ...
+    def _const_i64(self, value: int) -> ContainerIRValueLike: ...
+    def _call(
+        self,
+        function: object,
+        args: Iterable[object],
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _alloca(self, typ: object, *, name: str = "") -> ContainerIRValueLike: ...
+    def _store(self, value: object, pointer: object) -> object: ...
+    def _current_function(self) -> object: ...
+    def _append_basic_block(self, function: object, name: str) -> object: ...
+    def _branch(self, block: object) -> object: ...
+    def _position_at_end(self, block: object) -> None: ...
+    def _load(
+        self,
+        pointer: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _icmp_unsigned(
+        self,
+        operator: str,
+        left: object,
+        right: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _cbranch(
+        self,
+        condition: object,
+        true_block: object,
+        false_block: object,
+    ) -> object: ...
+    def _bitcast(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _ptr_to(self, typ: object) -> object: ...
+    def _retain_value_for_container_boundary(
+        self,
+        value: ContainerIRValueLike,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        list_elem_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_callable_abi: str | None = None,
+        dict_value_list_elem_callable_abi: str | None = None,
+        dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        dict_value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
+        | None = None,
+        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _emit_set_add(
+        self,
+        set_pointer: ContainerIRValueLike,
+        value: ContainerIRValueLike,
+        element_type: object,
+    ) -> None: ...
+    def _add(
+        self,
+        left: object,
+        right: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+
+
+class SetContainerRetainAndCopyMixin(_SetContainerHostBase):
     """转移 owned set，或按 element lifecycle callback 创建 retained copy。"""
 
-    @override
     def _retain_set_for_value_boundary(
-        self,
+        self: _SetRetainHost,
         set_pointer: ContainerIRValueLike,
         set_type: HirSetType,
         source_var: MirVar | None = None,
@@ -105,9 +250,8 @@ class SetContainerRetainAndCopyMixin(SetContainerHost):
             ),
         )
 
-    @override
     def _emit_set_copy_value(
-        self,
+        self: _SetCopyHost,
         set_pointer: ContainerIRValueLike,
         set_type: HirSetType,
         name: str,

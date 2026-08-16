@@ -2,18 +2,14 @@
 
 from __future__ import annotations
 
-from typing import override
+from collections.abc import Iterable
+from typing import Protocol
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
     VariantCleanupMetadata,
     VariantInstructionMetadata,
-    normalize_variant_type,
-    variant_member_callable_storage_abi,
-    variant_member_callable_storage_abis,
-    variant_members,
 )
-from cyc.codegen.variant_codegen_host import VariantCodegenHost
 from cyc.hir.nodes import (
     HirArrayType,
     HirDictType,
@@ -32,11 +28,165 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["VariantCodegenOwnedValueCleanupMixin"]
 
 
-class VariantCodegenOwnedValueCleanupMixin(VariantCodegenHost):
+class _VariantCleanupQueryHost(Protocol):
+    """声明 variant cleanup 递归查询所需的类型索引。"""
+
+    _class_types: dict[str, object]
+    _external_dependency_value_type_origins: dict[str, str]
+
+    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool: ...
+
+
+class _OwnedValueCleanupHost(Protocol):
+    """声明递归 owned-value cleanup 的实际 lifecycle 能力。"""
+
+    _class_types: dict[str, object]
+    _external_dependency_value_type_origins: dict[str, str]
+
+    def _tuple_member_needs_callable_cleanup(self, member_type: HirType) -> bool: ...
+    def _class_destructor_function(self, class_name: str) -> object | None: ...
+    def _external_dependency_class_destructor_function(
+        self,
+        class_name: str,
+        hir_type: HirType,
+    ) -> object | None: ...
+    def _function_arg_types(self, function: object) -> tuple[object, ...]: ...
+    def _coerce_value_to_type(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        target_unsigned: bool = False,
+    ) -> ContainerIRValueLike: ...
+    def _call(
+        self,
+        function: object,
+        args: Iterable[object],
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _load(
+        self,
+        pointer: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _emit_container_free_value(
+        self,
+        value: ContainerIRValueLike,
+        container_kind: str,
+        hir_type: HirType,
+        **metadata: object,
+    ) -> None: ...
+    def _emit_dict_cleanup(
+        self,
+        value: ContainerIRValueLike,
+        member_type: HirDictType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None,
+        dict_value_callable_abi: str | None,
+    ) -> None: ...
+    def _emit_callable_free_value(
+        self,
+        callable_value: ContainerIRValueLike,
+        callable_type: HirFuncType | None = None,
+        *,
+        clean: bool,
+    ) -> None: ...
+    def _callable_metadata_uses_clean_abi(
+        self,
+        *,
+        callable_abi: str | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> bool: ...
+    def _emit_variant_destroy_for_ptr(
+        self,
+        variant_ptr: ContainerIRValueLike,
+        variant_type: HirType,
+        *,
+        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
+        | None = None,
+    ) -> None: ...
+    def _variant_member_callable_storage_abis(
+        self,
+        variant_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> tuple[CallableStorageAbi | None, ...] | None: ...
+    def _emit_tuple_destroy_for_ptr(
+        self,
+        tuple_ptr: object,
+        hir_type: HirTupleType,
+        *,
+        callable_only: bool = False,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+    ) -> None: ...
+    def _array_static_size(self, hir_type: HirArrayType) -> int: ...
+    def _emit_array_element_dtors_prefix(
+        self,
+        array_ptr: object,
+        hir_type: HirArrayType,
+        constructed_count: int,
+        metadata: VariantInstructionMetadata | None = None,
+    ) -> None: ...
+
+
+class _OwnedValueCleanupDispatchHost(Protocol):
+    """声明固定 metadata cleanup wrapper 的两个直接协作入口。"""
+
+    def _owned_value_cleanup_metadata(
+        self,
+        metadata: VariantInstructionMetadata,
+    ) -> VariantCleanupMetadata: ...
+    def _emit_owned_value_cleanup_from_ptr(
+        self,
+        typed_ptr: ContainerIRValueLike,
+        member_type: HirType,
+        *,
+        callable_only: bool = False,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        callable_abi: str | None = None,
+        list_elem_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_callable_abi: str | None = None,
+    ) -> None: ...
+
+
+class _DictCleanupHost(Protocol):
+    """声明 dict member cleanup metadata 投影与 free 入口。"""
+
+    def _emit_container_free_value(
+        self,
+        value: ContainerIRValueLike,
+        container_kind: str,
+        hir_type: HirType,
+        **metadata: object,
+    ) -> None: ...
+    def _dict_value_tuple_callable_abis_for_clean_signature(
+        self,
+        hir_type: HirType | None,
+    ) -> tuple[str | None, ...] | None: ...
+    def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
+        self,
+        hir_type: HirType | None,
+    ) -> tuple[str | None, ...] | None: ...
+    def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
+        self,
+        hir_type: HirType | None,
+    ) -> tuple[tuple[str | None, ...] | None, ...] | None: ...
+    def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
+        self,
+        hir_type: HirType | None,
+    ) -> tuple[str | None, ...] | None: ...
+
+
+class VariantCodegenOwnedValueCleanupMixin:
     """实现 variant/tuple 成员的递归 ownership cleanup。"""
 
-    @override
-    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool:
+    def _variant_member_type_needs_cleanup(
+        self: _VariantCleanupQueryHost, member_type: HirType
+    ) -> bool:
         """判断成员类型是否拥有需要销毁的运行时资源。"""
 
         if isinstance(member_type, HirUnresolvedType) and (
@@ -60,9 +210,8 @@ class VariantCodegenOwnedValueCleanupMixin(VariantCodegenHost):
             return self._variant_member_type_needs_cleanup(member_type.inner)
         return False
 
-    @override
     def _emit_owned_value_cleanup_from_ptr(
-        self,
+        self: _OwnedValueCleanupHost,
         typed_ptr: ContainerIRValueLike,
         member_type: HirType,
         *,
@@ -178,7 +327,7 @@ class VariantCodegenOwnedValueCleanupMixin(VariantCodegenHost):
             )
 
     def _emit_dict_cleanup(
-        self,
+        self: _DictCleanupHost,
         value: ContainerIRValueLike,
         member_type: HirDictType,
         *,
@@ -238,9 +387,8 @@ class VariantCodegenOwnedValueCleanupMixin(VariantCodegenHost):
             ),
         )
 
-    @override
     def _owned_value_cleanup_metadata(
-        self,
+        self: object,
         metadata: VariantInstructionMetadata,
     ) -> VariantCleanupMetadata:
         """裁剪 owned-value cleanup 所消费的固定 metadata 字段。"""
@@ -253,9 +401,8 @@ class VariantCodegenOwnedValueCleanupMixin(VariantCodegenHost):
             dict_value_callable_abi=metadata.get("dict_value_callable_abi"),
         )
 
-    @override
     def _emit_owned_value_cleanup_from_ptr_with_meta(
-        self,
+        self: _OwnedValueCleanupDispatchHost,
         typed_ptr: ContainerIRValueLike,
         member_type: HirType,
         metadata: VariantInstructionMetadata,
@@ -275,46 +422,3 @@ class VariantCodegenOwnedValueCleanupMixin(VariantCodegenHost):
             tuple_elem_callable_abis=cleanup["tuple_elem_callable_abis"],
             dict_value_callable_abi=cleanup["dict_value_callable_abi"],
         )
-
-    @override
-    def _llvm_variant_type(
-        self,
-        hir_type: HirType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
-        | None = None,
-    ) -> object:
-        """构造保持 tag+max-payload ABI 的 variant LLVM struct 类型。"""
-
-        original_members = variant_members(hir_type)
-        normalized_type = normalize_variant_type(hir_type)
-        if member_callable_storage_abis is None:
-            member_callable_storage_abis = variant_member_callable_storage_abis(
-                callable_storage_abi
-            )
-        member_callable_storage_abis = (
-            self._normalize_variant_member_callable_storage_abis(
-                original_members,
-                member_callable_storage_abis,
-            )
-        )
-
-        def member_llvm_type(index: int, member: HirType) -> object:
-            member_storage_abi = variant_member_callable_storage_abi(
-                member_callable_storage_abis,
-                index,
-            )
-            return self._llvm_variant_member_value_type_from_storage_abi(
-                member,
-                member_storage_abi,
-            )
-
-        max_size = max(
-            (
-                self._abi_sizeof(member_llvm_type(index, member))
-                for index, member in enumerate(normalized_type.members)
-            ),
-            default=1,
-        )
-        return self._struct_type([self._int64, self._array_type(self._int8, max_size)])

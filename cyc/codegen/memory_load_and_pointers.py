@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import Protocol, cast
 
+from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.memory_contracts import (
     IRValueLike,
     class_base_address_layout,
@@ -32,16 +33,47 @@ from cyc.mir.ir import MirInstr, MirVar
 __all__: list[str] = ["MemoryCodegenLoadAndPointersMixin"]
 
 
-class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
+class _StoreValueHost(Protocol):
+    """声明 aggregate store coercion 消费的基础 IR 能力。"""
+
+    _vref_type: object
+
+    def _is_pointer_type(self, typ: object) -> bool: ...
+    def _llvm_types_equivalent(self, left: object, right: object) -> bool: ...
+    def _load(self, pointer: object, *, name: str = "") -> IRValueLike: ...
+    def _is_array_type(self, typ: object) -> bool: ...
+    def _is_literal_struct_type(self, typ: object) -> bool: ...
+    def _bitcast(
+        self, value: object, target_type: object, *, name: str = ""
+    ) -> IRValueLike: ...
+    def _ptr_to(self, typ: object) -> object: ...
+    def _is_int_type(self, typ: object) -> bool: ...
+    def _null(self, typ: object) -> IRValueLike: ...
+    def _ptrtoint(
+        self, value: object, target_type: object, *, name: str = ""
+    ) -> IRValueLike: ...
+    def _inttoptr(
+        self, value: object, target_type: object, *, name: str = ""
+    ) -> IRValueLike: ...
+    def _coerce_value_to_type(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        target_unsigned: bool = False,
+    ) -> IRValueLike: ...
+    def _is_unsigned_type(self, hir_type: HirType | None) -> bool: ...
+
+
+class MemoryCodegenLoadAndPointersMixin:
     """负责 load、pointer arithmetic、raw allocation 与 pointer metadata。"""
 
-    @override
     def _coerce_store_value(
-        self,
+        self: _StoreValueHost,
         source: IRValueLike,
         destination_pointee: object,
         destination_hir_type: HirType | None = None,
-    ) -> IRValueLike:
+    ) -> ContainerIRValueLike:
         """把待存储值转换为 destination pointee 的稳定 ABI layout。"""
 
         source_type = ir_value_type(source)
@@ -78,30 +110,38 @@ class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
         if self._is_int_type(destination_pointee) and self._is_pointer_type(
             source_type
         ):
-            return self._ptrtoint(source, destination_pointee)
+            return cast(
+                ContainerIRValueLike, self._ptrtoint(source, destination_pointee)
+            )
         if self._is_int_type(source_type) and self._is_pointer_type(
             destination_pointee
         ):
-            return self._inttoptr(source, destination_pointee)
+            return cast(
+                ContainerIRValueLike, self._inttoptr(source, destination_pointee)
+            )
         if self._is_pointer_type(source_type) and source_type != destination_pointee:
-            return self._bitcast(source, destination_pointee)
+            return cast(
+                ContainerIRValueLike, self._bitcast(source, destination_pointee)
+            )
         if (
             self._is_literal_struct_type(source_type)
             and self._is_literal_struct_type(destination_pointee)
             and self._llvm_types_equivalent(source_type, destination_pointee)
         ):
-            return source
+            return cast(ContainerIRValueLike, source)
         if source_type != destination_pointee:
-            return self._coerce_value_to_type(
-                source,
-                destination_pointee,
-                target_unsigned=self._is_unsigned_type(destination_hir_type),
+            return cast(
+                ContainerIRValueLike,
+                self._coerce_value_to_type(
+                    source,
+                    destination_pointee,
+                    target_unsigned=self._is_unsigned_type(destination_hir_type),
+                ),
             )
-        return source
+        return cast(ContainerIRValueLike, source)
 
-    @override
     def _emit_load(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -123,9 +163,8 @@ class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
         self._mark_unsigned(result, destination_type)
         self._bind_mir_var(destination, result)
 
-    @override
     def _annotate_pointer_from_hir_type(
-        self,
+        self: MemoryCodegenMixinBase,
         value: IRValueLike,
         variable: MirVar | None,
     ) -> IRValueLike:
@@ -160,9 +199,8 @@ class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
             name=f"{pointer_name}_typed",
         )
 
-    @override
     def _emit_ptr_add(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -191,9 +229,8 @@ class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
         result = self._gep(pointer, [offset], name=destination.name.strip("%"))
         self._bind_mir_var(destination, result)
 
-    @override
     def _emit_ptr_diff(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -233,9 +270,8 @@ class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
         )
         self._bind_mir_var(destination, result)
 
-    @override
     def _emit_raw_alloc(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -271,9 +307,8 @@ class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
         )
         self._bind_mir_var(destination, result)
 
-    @override
     def _emit_raw_dealloc(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         pointer = self._get_operand(required_lhs(instruction))
@@ -293,9 +328,8 @@ class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
         )
         _ = self._call(self._get_global("cy_dealloc"), [raw_pointer])
 
-    @override
     def _emit_gep(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -321,9 +355,8 @@ class MemoryCodegenLoadAndPointersMixin(MemoryCodegenMixinBase):
         )
         self._bind_mir_var(destination, result)
 
-    @override
     def _emit_class_base_addr(
-        self,
+        self: MemoryCodegenMixinBase,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)

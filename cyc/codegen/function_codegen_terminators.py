@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.function_codegen_contracts import (
     branch_target_label,
     conditional_branch_labels,
@@ -18,12 +16,11 @@ from cyc.mir.ir import MirInstr, MirTerminator, Opcode
 __all__: list[str] = ["FunctionCodegenTerminatorsMixin"]
 
 
-class FunctionCodegenTerminatorsMixin(FunctionCodegenHost):
+class FunctionCodegenTerminatorsMixin:
     """把 MIR terminator 映射为 backend return/branch/trap/EH 控制流。"""
 
-    @override
     def _translate_terminator(
-        self,
+        self: FunctionCodegenHost,
         terminator: MirInstr | MirTerminator,
     ) -> None:
         """翻译一个 MIR basic block terminator。"""
@@ -60,7 +57,7 @@ class FunctionCodegenTerminatorsMixin(FunctionCodegenHost):
         elif terminator.opcode == Opcode.BR_COND:
             self._translate_conditional_branch(terminator)
 
-    def _translate_return(self, terminator: MirInstr) -> None:
+    def _translate_return(self: FunctionCodegenHost, terminator: MirInstr) -> None:
         """按当前 MIR function return ABI 发射 RET。"""
 
         value = (
@@ -87,7 +84,9 @@ class FunctionCodegenTerminatorsMixin(FunctionCodegenHost):
             )
         _ = self._ret(value, builder=self._builder)
 
-    def _translate_noreturn_call(self, terminator: MirInstr) -> None:
+    def _translate_noreturn_call(
+        self: FunctionCodegenHost, terminator: MirInstr
+    ) -> None:
         """调用零参数 noreturn helper 并发射 unreachable。"""
 
         callee_name = noreturn_callee_name(terminator)
@@ -105,7 +104,9 @@ class FunctionCodegenTerminatorsMixin(FunctionCodegenHost):
         _ = self._call(callee, [], builder=self._builder)
         _ = self._unreachable(builder=self._builder)
 
-    def _translate_conditional_branch(self, terminator: MirInstr) -> None:
+    def _translate_conditional_branch(
+        self: FunctionCodegenHost, terminator: MirInstr
+    ) -> None:
         """按 BR_COND payload 发射 true/false branch。"""
 
         condition = self._get_operand(required_lhs(terminator))

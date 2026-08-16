@@ -1,6 +1,7 @@
 """声明 memory fragments 的静态 composite host capability。"""
 
 from collections.abc import Iterable
+from typing import Protocol
 
 from cyc.codegen.memory_contracts import IRValueLike
 from cyc.hir.nodes import (
@@ -11,15 +12,13 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
-    HirVariantType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
 
 __all__: list[str] = ["MemoryCodegenMixinBase"]
 
-class MemoryCodegenMixinBase:
+class MemoryCodegenMixinBase(Protocol):
     """声明 memory fragments 依赖的 host capability，不参与运行时 MRO。"""
 
     _int64: object
@@ -28,8 +27,10 @@ class MemoryCodegenMixinBase:
     _vref_type: object
     _class_types: dict[str, object]
 
+    def _emit_memory_instr(self, instruction: MirInstr) -> bool: ...
+
     def _get_operand(self, operand: MirOperand) -> IRValueLike: ...
-    def _bind_mir_var(self, variable: MirVar, value: object) -> None: ...
+    def _bind_mir_var(self, variable: MirVar, value: object) -> object: ...
     def _llvm_type(self, hir_type: HirType | None) -> object: ...
     def _llvm_type_for_mir_var(self, variable: MirVar) -> object: ...
     def _llvm_param_type(self, hir_type: HirType | None) -> object: ...
@@ -43,7 +44,7 @@ class MemoryCodegenMixinBase:
     def _is_llvm_value(self, value: object) -> bool: ...
     def _is_alloca_value(self, value: object) -> bool: ...
     def _is_nullable_ref_value(self, value: object) -> bool: ...
-    def _llvm_types_equivalent(self, lhs: object, rhs: object) -> bool: ...
+    def _llvm_types_equivalent(self, left: object, right: object) -> bool: ...
     def _is_unsigned_type(self, hir_type: HirType | None) -> bool: ...
     def _alloca(self, typ: object, *, name: str = "") -> IRValueLike: ...
     def _load(self, pointer: object, *, name: str = "") -> IRValueLike: ...
@@ -98,21 +99,21 @@ class MemoryCodegenMixinBase:
     def _gep(
         self,
         pointer: object,
-        indexes: Iterable[object],
+        indices: Iterable[object],
         *,
         name: str = "",
     ) -> IRValueLike: ...
     def _sub(
         self,
-        lhs: object,
-        rhs: object,
+        left: object,
+        right: object,
         *,
         name: str = "",
     ) -> IRValueLike: ...
     def _sdiv(
         self,
-        lhs: object,
-        rhs: object,
+        left: object,
+        right: object,
         *,
         name: str = "",
     ) -> IRValueLike: ...
@@ -190,17 +191,16 @@ class MemoryCodegenMixinBase:
         callable_abi: str | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> bool: ...
-    def _reject_legacy_callable_value_generation(self, context: str) -> None: ...
     def _emit_callable_copy_value(
         self,
-        value: object,
+        callable_value: IRValueLike,
         callable_type: HirFuncType | None = None,
         *,
         clean: bool,
     ) -> IRValueLike: ...
     def _retain_list_for_value_boundary(
         self,
-        value: object,
+        list_ptr: IRValueLike,
         list_type: HirListType,
         source_var: MirVar | None = None,
         *,
@@ -208,7 +208,7 @@ class MemoryCodegenMixinBase:
     ) -> IRValueLike: ...
     def _retain_dict_for_value_boundary(
         self,
-        value: object,
+        dict_pointer: IRValueLike,
         dict_type: HirDictType,
         source_var: MirVar | None = None,
         *,
@@ -216,7 +216,7 @@ class MemoryCodegenMixinBase:
     ) -> IRValueLike: ...
     def _retain_set_for_value_boundary(
         self,
-        value: object,
+        set_pointer: IRValueLike,
         set_type: HirSetType,
         source_var: MirVar | None = None,
         *,
@@ -224,7 +224,7 @@ class MemoryCodegenMixinBase:
     ) -> IRValueLike: ...
     def _retain_array_for_value_boundary(
         self,
-        value: object,
+        value: IRValueLike,
         array_type: HirArrayType,
         source_var: MirVar | None = None,
         *,
@@ -232,8 +232,8 @@ class MemoryCodegenMixinBase:
     ) -> IRValueLike: ...
     def _retain_variant_for_value_boundary(
         self,
-        value: object,
-        variant_type: HirVariantType | HirUnionType,
+        variant_value: IRValueLike,
+        variant_type: HirType,
         source_var: MirVar | None = None,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.call_codegen_contracts import (
     ClosureCaptureMetadata,
     HirFunction,
@@ -26,12 +24,11 @@ from cyc.hir.callable_dispatch import CallableUnionDispatch, CallableUnionDispat
 __all__: list[str] = ["CallCodegenUnionThunkDispatchMixin"]
 
 
-class CallCodegenUnionThunkDispatchMixin(CallCodegenHost):
+class CallCodegenUnionThunkDispatchMixin:
     """封装 callable_thunks 相关的 LLVM 调用生成。"""
 
-    @override
     def _emit_callable_union_dispatch_thunk(
-        self,
+        self: CallCodegenHost,
         thunk: ContainerIRFunctionLike,
         dispatch: CallableUnionDispatch[HirFunction, HirType],
         func_type: HirFuncType,
@@ -122,7 +119,7 @@ class CallCodegenUnionThunkDispatchMixin(CallCodegenHost):
             self._ret(result_phi)
 
     def _emit_callable_union_case_call(
-        self,
+        self: CallCodegenHost,
         thunk: ContainerIRFunctionLike,
         case: CallableUnionDispatchCase[HirFunction, HirType],
         func_type: HirFuncType,
@@ -200,7 +197,7 @@ class CallCodegenUnionThunkDispatchMixin(CallCodegenHost):
         return self._call(real_fn, args)
 
     def _coerce_callable_union_arg(
-        self,
+        self: CallCodegenHost,
         arg: ContainerIRValueLike,
         target_type: object,
     ) -> ContainerIRValueLike:
@@ -219,7 +216,7 @@ class CallCodegenUnionThunkDispatchMixin(CallCodegenHost):
         return self._coerce_value_to_type(arg, target_type)
 
     def _extract_callable_union_arg(
-        self,
+        self: CallCodegenHost,
         variant_value: ContainerIRValueLike,
         member_type: HirType,
     ) -> ContainerIRValueLike:

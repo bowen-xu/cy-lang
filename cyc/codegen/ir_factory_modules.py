@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import cast
 
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.ir_factory_host import IRFactoryCapabilityHost
 
 __all__: list[str] = ["LLVMIRModuleFactoryMixin"]
@@ -26,42 +31,65 @@ class LLVMIRModuleFactoryMixin(IRFactoryCapabilityHost):
             self._llvm_module if module is None else module
         )
 
-    def _get_global(self, name: str, module: object | None = None) -> object:
-        return self.ir_backend().get_global(
-            self._llvm_module if module is None else module,
-            name,
+    def _get_global(
+        self,
+        name: str,
+        module: object | None = None,
+    ) -> ContainerIRFunctionLike:
+        return cast(
+            ContainerIRFunctionLike,
+            self.ir_backend().get_global(
+                self._llvm_module if module is None else module,
+                name,
+            ),
         )
 
-    def _find_global(self, name: str, module: object | None = None) -> object | None:
-        return self.ir_backend().find_global(
-            self._llvm_module if module is None else module,
-            name,
+    def _find_global(
+        self, name: str, module: object | None = None
+    ) -> ContainerIRValueLike | None:
+        value = self.ir_backend().find_global(
+            self._llvm_module if module is None else module, name
         )
+        return None if value is None else cast(ContainerIRValueLike, value)
 
     def _create_function(
         self,
         name: str,
-        ret_type: object,
-        arg_types: Iterable[object] = (),
-    ) -> object:
+        return_type: object,
+        argument_types: Iterable[object] = (),
+    ) -> ContainerIRFunctionLike:
         backend = self.ir_backend()
-        return backend.function(
-            self._llvm_module,
-            backend.function_type(ret_type, tuple(arg_types)),
-            name,
+        return cast(
+            ContainerIRFunctionLike,
+            backend.function(
+                self._llvm_module,
+                backend.function_type(return_type, tuple(argument_types)),
+                name,
+            ),
         )
 
-    def _create_function_from_type(self, name: str, fn_type: object) -> object:
-        return self.ir_backend().function(self._llvm_module, fn_type, name)
+    def _create_function_from_type(
+        self, name: str, function_type: object
+    ) -> ContainerIRFunctionLike:
+        return cast(
+            ContainerIRFunctionLike,
+            self.ir_backend().function(self._llvm_module, function_type, name),
+        )
 
-    def _global_variable(self, name: str, typ: object) -> object:
-        return self.ir_backend().global_variable(self._llvm_module, typ, name)
+    def _global_variable(self, name: str, typ: object) -> ContainerIRValueLike:
+        return cast(
+            ContainerIRValueLike,
+            self.ir_backend().global_variable(self._llvm_module, typ, name),
+        )
 
     def _append_basic_block(self, function: object, name: str) -> object:
         return self.ir_backend().append_basic_block(function, name)
 
-    def _function_args(self, function: object) -> tuple[object, ...]:
-        return self.ir_backend().function_args(function)
+    def _function_args(self, function: object) -> tuple[ContainerIRValueLike, ...]:
+        return cast(
+            tuple[ContainerIRValueLike, ...],
+            self.ir_backend().function_args(function),
+        )
 
     def _function_arg_types(self, function: object) -> tuple[object, ...]:
         return self.ir_backend().function_arg_types(function)

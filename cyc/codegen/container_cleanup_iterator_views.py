@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.codegen.container_cleanup_contracts import (
     ContainerCleanupIteratorType,
@@ -30,15 +30,14 @@ from cyc.mir.ir import MirInstr, MirVar
 __all__: list[str] = ["ContainerCleanupIteratorViewsMixin"]
 
 
-class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
+class ContainerCleanupIteratorViewsMixin:
     """释放 iterator 与 dict view 拥有的 runtime container。"""
 
-    @override
-    def _emit_dict_view_free(self, instr: MirInstr) -> None:
+    def _emit_dict_view_free(self: ContainerCleanupHost, instr: MirInstr) -> None:
         """按 ownership slot 释放 dict view 持有的 dict。"""
 
         metadata = optional_container_cleanup_metadata(
-            cast(object, instr.rhs.value) if instr.rhs is not None else None
+            instr.rhs.value if instr.rhs is not None else None
         )
         view_type = metadata.get("type")
         if view_type is None:
@@ -75,12 +74,11 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
         _ = self._branch(done)
         self._position_at_end(done)
 
-    @override
-    def _emit_iterator_free(self, instr: MirInstr) -> None:
+    def _emit_iterator_free(self: ContainerCleanupHost, instr: MirInstr) -> None:
         """按 ownership slot 释放 iterator 持有的 runtime container。"""
 
         metadata = optional_container_cleanup_metadata(
-            cast(object, instr.rhs.value) if instr.rhs is not None else None
+            instr.rhs.value if instr.rhs is not None else None
         )
         iterator_type = metadata.get("type")
         if iterator_type is None:
@@ -121,9 +119,8 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
         _ = self._branch(done)
         self._position_at_end(done)
 
-    @override
     def _iterator_cleanup_operand_is_storage_slot(
-        self,
+        self: ContainerCleanupHost,
         lhs_var: MirVar | None,
         iter_ptr: ContainerIRValueLike,
     ) -> bool:
@@ -145,18 +142,16 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
         pointee = optional_ir_pointer_pointee(ir_value_type(iter_ptr))
         return pointee is not None and optional_ir_pointer_pointee(pointee) is not None
 
-    @override
     def _load_iterator_container(
-        self,
+        self: ContainerCleanupHost,
         iter_ptr: ContainerIRValueLike,
     ) -> ContainerIRValueLike:
         """读取 iterator storage 持有的 runtime container pointer。"""
 
         return self._load_iterator_raw_slot(iter_ptr, 0, "iterator_container")
 
-    @override
     def _load_iterator_i64_slot(
-        self,
+        self: ContainerCleanupHost,
         iter_ptr: ContainerIRValueLike,
         index: int,
         name: str,
@@ -166,9 +161,8 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
         slot = self._iterator_slot(iter_ptr, index, name)
         return self._load(slot, name=name)
 
-    @override
     def _load_iterator_raw_slot(
-        self,
+        self: ContainerCleanupHost,
         iter_ptr: ContainerIRValueLike,
         index: int,
         name: str,
@@ -178,9 +172,8 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
         slot = self._iterator_slot(iter_ptr, index, name)
         return self._load(slot, name=name)
 
-    @override
     def _iterator_slot(
-        self,
+        self: ContainerCleanupHost,
         iter_ptr: ContainerIRValueLike,
         index: int,
         name: str,
@@ -193,9 +186,8 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
             name=f"{name}_slot",
         )
 
-    @override
     def _iterator_container_cleanup_meta(
-        self,
+        self: ContainerCleanupHost,
         iterator_type: ContainerCleanupIteratorType,
     ) -> tuple[CleanupContainerKind, HirType]:
         """返回 iterator 拥有的 runtime container 种类与 HIR 类型。"""
@@ -217,7 +209,7 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
         raise TypeError(f"Unsupported iterator cleanup type: {iterator_type}")
 
     def _dict_type_from_iterator(
-        self,
+        self: ContainerCleanupHost,
         iterator_type: ContainerCleanupIteratorType,
     ) -> HirDictType:
         """返回 dict iterator/view layout 对应的 dict HIR 类型。"""
@@ -226,9 +218,8 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
             raise TypeError("dict iterator cleanup requires key/value types")
         return HirDictType(key=iterator_type.key, value=iterator_type.value)
 
-    @override
     def _is_codegen_iterator_type(
-        self,
+        self: ContainerCleanupHost,
         iterator_type: HirType,
         name: str,
     ) -> bool:
@@ -238,9 +229,8 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
             isinstance(iterator_type, HirUnresolvedType) and iterator_type.name == name
         )
 
-    @override
     def _dict_view_storage_type(
-        self,
+        self: ContainerCleanupHost,
         view_type: ContainerCleanupIteratorType,
     ) -> ContainerCleanupIteratorType:
         """返回 dict view cleanup 使用的显式 storage HIR layout。"""
@@ -253,9 +243,8 @@ class ContainerCleanupIteratorViewsMixin(ContainerCleanupHost):
             value=view_type.value,
         )
 
-    @override
     def _iterator_storage_type(
-        self,
+        self: ContainerCleanupHost,
         iterator_type: ContainerCleanupIteratorType,
     ) -> ContainerCleanupIteratorType:
         """返回 iterator cleanup 使用的显式 storage HIR layout。"""

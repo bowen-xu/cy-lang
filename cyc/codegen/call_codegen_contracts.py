@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol, cast, runtime_checkable
+from typing import NoReturn, Protocol, cast, runtime_checkable
 
 from cyc.codegen import unicode_grapheme_data
 from cyc.grounding.grounded import GroundedFunction, is_supported_inline_primitive
@@ -88,6 +88,7 @@ __all__: list[str] = [
     "normalize_variant_family_type",
     "operand_hir_type",
     "operand_value",
+    "reject_legacy_callable_value_generation",
     "required_destination",
     "required_lhs",
     "required_rhs",
@@ -101,6 +102,17 @@ type CallArgument = MirOperand | MirVar | HirFunction | GroundedFunction | str |
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 type UnicodeCodepointRange = tuple[int, int, str]
 type UnicodeCodepointRanges = tuple[UnicodeCodepointRange, ...]
+
+
+def reject_legacy_callable_value_generation(context: str) -> NoReturn:
+    """拒绝在 codegen 阶段重新生成已经删除的 legacy callable value ABI。"""
+
+    message = (
+        f"legacy callable value generation is disabled for {context}; "
+        + "migrate the destination/storage to clean callable ABI before codegen"
+    )
+    raise TypeError(message)
+
 
 EXTENDED_PICTOGRAPHIC_RANGES = cast(
     UnicodeCodepointRanges,
@@ -212,7 +224,7 @@ def call_instruction_arguments(instr: MirInstr) -> list[CallArgument]:
 
     if instr.rhs is None:
         return []
-    raw_arguments = cast(object, instr.rhs.value)
+    raw_arguments = instr.rhs.value
     if not isinstance(raw_arguments, list):
         return []
     arguments: list[CallArgument] = []
@@ -233,7 +245,7 @@ def call_target_name(instr: MirInstr) -> str:
     lhs = required_lhs(instr)
     if lhs.kind == "var":
         return "__indirect_function"
-    target = cast(object, lhs.value)
+    target = lhs.value
     if isinstance(target, str):
         return target
     if isinstance(target, _NamedCallTarget) and target.name:
@@ -258,7 +270,7 @@ def operand_hir_type(operand: MirOperand) -> HirType | None:
 def operand_value(operand: MirOperand) -> object:
     """把 MIR operand 的兼容字段收窄为静态 object 边界。"""
 
-    return cast(object, operand.value)
+    return operand.value
 
 
 def resolved_capture_type(captured: HirVarDecl) -> HirType:
@@ -274,7 +286,7 @@ def instruction_callable_type(instr: MirInstr) -> HirFuncType | None:
     """读取 callable lifecycle 指令携带的显式 callable 类型。"""
 
     if instr.rhs is not None:
-        raw_metadata = cast(object, instr.rhs.value)
+        raw_metadata = instr.rhs.value
         if isinstance(raw_metadata, dict):
             metadata = cast(dict[object, object], raw_metadata)
             metadata_type = metadata.get("type")
@@ -313,7 +325,7 @@ def required_rhs(instr: MirInstr) -> MirOperand:
 def required_slice_bounds(instr: MirInstr) -> CallSliceBounds:
     """解析 string slice 指令携带的强类型边界 metadata。"""
 
-    raw_metadata = cast(object, required_rhs(instr).value)
+    raw_metadata = required_rhs(instr).value
     if not isinstance(raw_metadata, dict):
         raise TypeError("string slice requires start/stop metadata")
     metadata = cast(dict[object, object], raw_metadata)

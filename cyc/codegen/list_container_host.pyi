@@ -1,7 +1,7 @@
 """声明 list container fragments 消费的静态宿主能力。"""
 
 from collections.abc import Iterable
-from typing import ClassVar
+from typing import ClassVar, Protocol
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -11,13 +11,21 @@ from cyc.codegen.list_container_contracts import (
     ListContainerElementTypeMetadata,
     ListContainerMetadata,
 )
-from cyc.hir.nodes import HirArrayType, HirFuncType, HirListType, HirTupleType, HirType
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirDictType,
+    HirFuncType,
+    HirListType,
+    HirSetType,
+    HirTupleType,
+    HirType,
+)
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["ListContainerHost"]
 
-class ListContainerHost:
+class ListContainerHost(Protocol):
     """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle 能力。"""
 
     _LIST_CONTAINER_OPS: ClassVar[set[Opcode]]
@@ -26,9 +34,16 @@ class ListContainerHost:
     _int8: object
 
     def _get_operand(self, operand: MirOperand) -> ContainerIRValueLike: ...
-    def _get_global(self, name: str) -> ContainerIRFunctionLike: ...
-    def _bind_mir_var(self, var: MirVar, value: object) -> None: ...
-    def _current_function(self) -> ContainerIRFunctionLike: ...
+    def _get_global(
+        self,
+        name: str,
+        module: object | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _bind_mir_var(self, variable: MirVar, value: object) -> object: ...
+    def _current_function(
+        self,
+        builder: object | None = None,
+    ) -> ContainerIRFunctionLike: ...
     def _append_basic_block(self, function: object, name: str) -> object: ...
     def _position_at_end(self, block: object) -> None: ...
     def _branch(self, block: object) -> object: ...
@@ -130,9 +145,7 @@ class ListContainerHost:
         clean_callable: bool = False,
         ref_inner_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
         | None = None,
     ) -> object: ...
     def _callable_metadata_uses_clean_abi(
@@ -141,41 +154,82 @@ class ListContainerHost:
         callable_abi: str | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> bool: ...
-    def _reject_legacy_callable_value_generation(self, context: str) -> None: ...
     def _emit_callable_copy_value(
         self,
-        value: ContainerIRValueLike,
-        callable_type: HirFuncType,
+        callable_value: ContainerIRValueLike,
+        callable_type: HirFuncType | None = None,
         *,
         clean: bool,
     ) -> ContainerIRValueLike: ...
-    def _tuple_member_needs_owned_cleanup(self, tuple_type: HirTupleType) -> bool: ...
+    def _tuple_member_needs_owned_cleanup(self, member_type: HirType) -> bool: ...
     def _retain_dict_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar | None,
-        **metadata: object,
+        dict_pointer: ContainerIRValueLike,
+        dict_type: HirDictType,
+        source_var: MirVar | None = None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        value_callable_abi: str | None = None,
+        value_list_elem_callable_abi: str | None = None,
+        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_set_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar | None,
-        **metadata: object,
+        set_pointer: ContainerIRValueLike,
+        set_type: HirSetType,
+        source_var: MirVar | None = None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        elem_callable_abi: str | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_tuple_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirTupleType,
-        source_var: MirVar | None,
-        **metadata: object,
+        tuple_value: ContainerIRValueLike,
+        tuple_type: HirTupleType,
+        source_var: MirVar | None = None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_variant_for_value_boundary(
         self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar | None,
+        variant_value: ContainerIRValueLike,
+        variant_type: HirType,
+        source_var: MirVar | None = None,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
         **metadata: object,
     ) -> ContainerIRValueLike: ...
     def _emit_list_slice_replaced_dtors(
@@ -186,8 +240,29 @@ class ListContainerHost:
         step: object,
         has_start: object,
         has_stop: object,
-        elem_type: HirType,
-        **metadata: object,
+        elem_hir_type: HirType,
+        *,
+        elem_callable_abi: str | None = None,
+        elem_list_elem_callable_abi: str | None = None,
+        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_callable_abi: str | None = None,
+        elem_dict_value_list_elem_callable_abi: str | None = None,
+        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
+        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None: ...
     def _emit_list_container_instr(
         self,
@@ -229,9 +304,7 @@ class ListContainerHost:
         clean_callable: bool = False,
         ref_inner_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
         | None = None,
     ) -> object: ...
     def _list_element_type_metadata(
@@ -253,9 +326,7 @@ class ListContainerHost:
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
         | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
@@ -405,9 +476,7 @@ class ListContainerHost:
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
         | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
@@ -437,9 +506,7 @@ class ListContainerHost:
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
+        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
         | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,

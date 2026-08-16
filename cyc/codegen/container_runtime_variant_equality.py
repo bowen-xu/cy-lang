@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -11,6 +11,9 @@ from cyc.codegen.container_runtime_contracts import (
     variant_member_callable_storage_abis,
 )
 from cyc.codegen.container_runtime_host import ContainerRuntimeHost
+from cyc.codegen.variant_codegen_contracts import (
+    normalize_variant_member_callable_storage_abis,
+)
 from cyc.hir.nodes import HirUnionType, HirVariantType
 from cyc.hir.type_normalization import normalize_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -18,14 +21,11 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["ContainerRuntimeVariantEqualityMixin"]
 
 
-class ContainerRuntimeVariantEqualityMixin(ContainerRuntimeHost):
+class ContainerRuntimeVariantEqualityMixin:
     """生成 variant-family 容器 key 的 equality callback。"""
 
-    _builder: object
-
-    @override
     def _eq_wrapper_for_variant(
-        self,
+        self: ContainerRuntimeHost,
         variant_type: HirVariantType | HirUnionType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -37,11 +37,9 @@ class ContainerRuntimeVariantEqualityMixin(ContainerRuntimeHost):
         member_callable_storage_abis = variant_member_callable_storage_abis(
             callable_storage_abi
         )
-        member_callable_storage_abis = (
-            self._normalize_variant_member_callable_storage_abis(
-                original_members,
-                member_callable_storage_abis,
-            )
+        member_callable_storage_abis = normalize_variant_member_callable_storage_abis(
+            original_members,
+            member_callable_storage_abis,
         )
         abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)
         wrapper_name = (
@@ -49,7 +47,7 @@ class ContainerRuntimeVariantEqualityMixin(ContainerRuntimeHost):
         )
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
 
         i8_ptr = self._ptr_to(self._int8)
         fn_type = self._fn_type(self._int64, [i8_ptr, i8_ptr])
@@ -59,7 +57,7 @@ class ContainerRuntimeVariantEqualityMixin(ContainerRuntimeHost):
 
         saved_builder = self._builder
         block = self._append_basic_block(wrapper, "entry")
-        self._builder = self._ir_builder_at(block)
+        self._set_codegen_builder(self._ir_builder_at(block))
         left_raw, right_raw = self._function_args(wrapper)
         left_raw.name = "left"
         right_raw.name = "right"
@@ -140,5 +138,5 @@ class ContainerRuntimeVariantEqualityMixin(ContainerRuntimeHost):
         for value, source_block in incoming:
             result.add_incoming(value, source_block)
         _ = self._ret(result)
-        self._builder = saved_builder
+        self._set_codegen_builder(saved_builder)
         return wrapper

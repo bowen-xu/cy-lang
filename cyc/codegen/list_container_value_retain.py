@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from typing import override
-
+from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     ir_value_type,
@@ -35,12 +34,11 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["ListContainerValueRetainMixin"]
 
 
-class ListContainerValueRetainMixin(ListContainerHost):
+class ListContainerValueRetainMixin:
     """根据 HIR 类型在 container value boundary 保留 owned value。"""
 
-    @override
     def _retain_value_for_container_boundary(
-        self,
+        self: ListContainerHost,
         value: ContainerIRValueLike,
         hir_type: HirType,
         source_var: MirVar | None = None,
@@ -56,10 +54,14 @@ class ListContainerValueRetainMixin(ListContainerHost):
         dict_value_callable_abi: str | None = None,
         dict_value_list_elem_callable_abi: str | None = None,
         dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
         | None = None,
-        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike:
         """按元素 HIR 类型保留跨 container boundary 的 owned value。"""
 
@@ -79,8 +81,11 @@ class ListContainerValueRetainMixin(ListContainerHost):
                 callable_storage_abi=callable_storage_abi,
             )
             if not clean:
-                self._reject_legacy_callable_value_generation("list callable element retain")
-            if source_var is not None and source_var.consume_callable_environment_ownership():
+                reject_legacy_callable_value_generation("list callable element retain")
+            if (
+                source_var is not None
+                and source_var.consume_callable_environment_ownership()
+            ):
                 return value
             return self._emit_callable_copy_value(
                 value,
@@ -96,7 +101,8 @@ class ListContainerValueRetainMixin(ListContainerHost):
                 )
             elif isinstance(hir_type.inner, HirListType):
                 nested_elem_list_elem_callable_abi = (
-                    projected.get("elem_list_elem_callable_abi") or list_elem_callable_abi
+                    projected.get("elem_list_elem_callable_abi")
+                    or list_elem_callable_abi
                 )
             nested_elem_dict_value_callable_abi = None
             nested_elem_dict_value_list_elem_callable_abi = None
@@ -110,7 +116,9 @@ class ListContainerValueRetainMixin(ListContainerHost):
                     projected.get("elem_dict_value_callable_abi")
                     or dict_value_callable_abi
                     or (
-                        list_elem_callable_abi if isinstance(dict_value_type, HirFuncType) else None
+                        list_elem_callable_abi
+                        if isinstance(dict_value_type, HirFuncType)
+                        else None
                     )
                 )
                 nested_elem_dict_value_list_elem_callable_abi = (
@@ -145,7 +153,9 @@ class ListContainerValueRetainMixin(ListContainerHost):
                 callable_storage_abi=list_element_storage_abi(callable_storage_abi),
                 elem_callable_abi=nested_elem_callable_abi,
                 elem_list_elem_callable_abi=nested_elem_list_elem_callable_abi,
-                elem_tuple_elem_callable_abis=projected.get("elem_tuple_elem_callable_abis")
+                elem_tuple_elem_callable_abis=projected.get(
+                    "elem_tuple_elem_callable_abis"
+                )
                 or tuple_elem_callable_abis,
                 elem_tuple_elem_list_elem_callable_abis=(
                     projected.get("elem_tuple_elem_list_elem_callable_abis")
@@ -186,7 +196,11 @@ class ListContainerValueRetainMixin(ListContainerHost):
                 value_callable_abi=(
                     projected.get("value_callable_abi")
                     or dict_value_callable_abi
-                    or (list_elem_callable_abi if isinstance(value_type, HirFuncType) else None)
+                    or (
+                        list_elem_callable_abi
+                        if isinstance(value_type, HirFuncType)
+                        else None
+                    )
                     or (source_var.dict_value_callable_abi if source_var else None)
                 ),
                 value_list_elem_callable_abi=(
@@ -197,7 +211,11 @@ class ListContainerValueRetainMixin(ListContainerHost):
                         if isinstance(value_type, (HirListType, HirDictType))
                         else None
                     )
-                    or (source_var.dict_value_list_elem_callable_abi if source_var else None)
+                    or (
+                        source_var.dict_value_list_elem_callable_abi
+                        if source_var
+                        else None
+                    )
                 ),
                 value_tuple_elem_callable_abis=(
                     projected.get("value_tuple_elem_callable_abis")
@@ -227,7 +245,8 @@ class ListContainerValueRetainMixin(ListContainerHost):
                 source_var,
                 callable_storage_abi=(
                     callable_storage_abi
-                    if callable_storage_abi is not None and callable_storage_abi.kind == "set"
+                    if callable_storage_abi is not None
+                    and callable_storage_abi.kind == "set"
                     else None
                 ),
             )
@@ -238,7 +257,8 @@ class ListContainerValueRetainMixin(ListContainerHost):
                 source_var,
                 callable_storage_abi=(
                     callable_storage_abi
-                    if callable_storage_abi is not None and callable_storage_abi.kind == "array"
+                    if callable_storage_abi is not None
+                    and callable_storage_abi.kind == "array"
                     else None
                 ),
             )
@@ -248,16 +268,20 @@ class ListContainerValueRetainMixin(ListContainerHost):
                 hir_type,
                 source_var,
                 callable_storage_abi=callable_storage_abi
-                if callable_storage_abi is not None and callable_storage_abi.kind == "variant"
+                if callable_storage_abi is not None
+                and callable_storage_abi.kind == "variant"
                 else None,
             )
-        if isinstance(hir_type, HirTupleType) and self._tuple_member_needs_owned_cleanup(hir_type):
+        if isinstance(
+            hir_type, HirTupleType
+        ) and self._tuple_member_needs_owned_cleanup(hir_type):
             return self._retain_tuple_for_value_boundary(
                 value,
                 hir_type,
                 source_var,
                 callable_storage_abi=callable_storage_abi
-                if callable_storage_abi is not None and callable_storage_abi.kind == "tuple"
+                if callable_storage_abi is not None
+                and callable_storage_abi.kind == "tuple"
                 else None,
                 tuple_elem_callable_abis=projected.get("tuple_elem_callable_abis")
                 or tuple_elem_callable_abis,
@@ -276,9 +300,8 @@ class ListContainerValueRetainMixin(ListContainerHost):
             )
         return value
 
-    @override
     def _retain_array_for_value_boundary(
-        self,
+        self: ListContainerHost,
         value: ContainerIRValueLike,
         array_type: HirArrayType,
         source_var: MirVar | None = None,
@@ -303,7 +326,9 @@ class ListContainerValueRetainMixin(ListContainerHost):
             value = self._load(value, name="array_retain_load")
         result = self._null(llvm_array_type)
         for index in range(size):
-            element = self._extract_value(value, index, name=f"array_retain_elem_{index}")
+            element = self._extract_value(
+                value, index, name=f"array_retain_elem_{index}"
+            )
             retained = self._retain_value_for_container_boundary(
                 element,
                 array_type.inner,
@@ -314,11 +339,14 @@ class ListContainerValueRetainMixin(ListContainerHost):
                 retained,
                 array_element_llvm_type(llvm_array_type),
             )
-            result = self._insert_value(result, retained, index, name=f"array_retain_value_{index}")
+            result = self._insert_value(
+                result, retained, index, name=f"array_retain_value_{index}"
+            )
         return result
 
-    @override
-    def _list_element_needs_value_retain(self, hir_type: HirType) -> bool:
+    def _list_element_needs_value_retain(
+        self: ListContainerHost, hir_type: HirType
+    ) -> bool:
         """判断 list element 是否拥有需要显式 retain 的资源。"""
 
         if isinstance(hir_type, HirTupleType):

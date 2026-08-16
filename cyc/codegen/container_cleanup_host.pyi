@@ -1,6 +1,7 @@
 """声明 container cleanup fragments 消费的静态宿主能力。"""
 
 from collections.abc import Callable, Iterable
+from typing import Protocol
 
 from cyc.codegen.container_cleanup_contracts import (
     ContainerCleanupIteratorType,
@@ -14,6 +15,7 @@ from cyc.codegen.container_runtime_contracts import (
 )
 from cyc.hir.nodes import (
     HirArrayType,
+    HirDictType,
     HirFuncType,
     HirTupleType,
     HirType,
@@ -26,16 +28,17 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar
 
 __all__: list[str] = ["ContainerCleanupHost"]
 
-class ContainerCleanupHost:
+class ContainerCleanupHost(Protocol):
     """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle capability。"""
 
     _builder: object
     _external_dependency_value_type_origins: dict[str, str]
-    _func_cache: dict[str, ContainerIRFunctionLike]
+    _func_cache: dict[str, object]
     _int64: object
     _int8: object
     _void: object
 
+    def _set_codegen_builder(self, builder: object) -> None: ...
     def _get_operand(self, operand: MirOperand) -> ContainerIRValueLike: ...
     def _current_function(self) -> ContainerIRFunctionLike: ...
     def _append_basic_block(self, function: object, name: str) -> object: ...
@@ -54,7 +57,7 @@ class ContainerCleanupHost:
     def _gep(
         self,
         pointer: object,
-        indexes: Iterable[object],
+        indices: Iterable[object],
         *,
         name: str = "",
     ) -> ContainerIRValueLike: ...
@@ -105,7 +108,7 @@ class ContainerCleanupHost:
         return_type: object,
         argument_types: Iterable[object],
     ) -> ContainerIRFunctionLike: ...
-    def _set_linkage(self, function: object, linkage: str) -> None: ...
+    def _set_linkage(self, value: object, linkage: str) -> None: ...
     def _ir_builder_at(self, block: object) -> object: ...
     def _function_args(
         self,
@@ -113,7 +116,6 @@ class ContainerCleanupHost:
     ) -> tuple[ContainerIRValueLike, ...]: ...
     def _function_arg_types(self, function: object) -> tuple[object, ...]: ...
     def _ret_void(self) -> object: ...
-    def _reject_legacy_callable_value_generation(self, context: str) -> None: ...
     def _callable_metadata_uses_clean_abi(
         self,
         *,
@@ -125,12 +127,12 @@ class ContainerCleanupHost:
         self,
         class_name: str,
     ) -> ContainerIRFunctionLike | None: ...
-    def _array_element_needs_cleanup(self, hir_type: HirArrayType) -> bool: ...
-    def _tuple_member_needs_owned_cleanup(self, hir_type: HirTupleType) -> bool: ...
-    def _variant_member_type_needs_cleanup(self, hir_type: HirType) -> bool: ...
+    def _array_element_needs_cleanup(self, array_type: HirArrayType) -> bool: ...
+    def _tuple_member_needs_owned_cleanup(self, member_type: HirType) -> bool: ...
+    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool: ...
     def _variant_member_callable_storage_abis(
         self,
-        hir_type: HirVariantType | HirUnionType,
+        variant_type: HirVariantType | HirUnionType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> tuple[CallableStorageAbi | None, ...] | None: ...
@@ -251,6 +253,10 @@ class ContainerCleanupHost:
         self,
         iterator_type: ContainerCleanupIteratorType,
     ) -> tuple[CleanupContainerKind, HirType]: ...
+    def _dict_type_from_iterator(
+        self,
+        iterator_type: ContainerCleanupIteratorType,
+    ) -> HirDictType: ...
     def _is_codegen_iterator_type(
         self,
         iterator_type: HirType,

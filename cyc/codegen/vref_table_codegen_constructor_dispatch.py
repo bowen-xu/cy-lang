@@ -17,10 +17,12 @@ from cyc.vref_abi import (
 __all__: list[str] = ["VrefTableCodegenConstructorDispatchMixin"]
 
 
-class VrefTableCodegenConstructorDispatchMixin(VrefTableCodegenHost):
+class VrefTableCodegenConstructorDispatchMixin:
     """按 runtime type id 调用 constructor helper 并写入结果。"""
 
-    def _emit_type_object_constructor_call(self, instr: MirInstr) -> None:
+    def _emit_type_object_constructor_call(
+        self: VrefTableCodegenHost, instr: MirInstr
+    ) -> None:
         """生成 MIR type-object constructor call 指令。"""
 
         type_id = self._get_operand(mir_instruction_lhs(instr))

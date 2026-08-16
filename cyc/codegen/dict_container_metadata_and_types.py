@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.dict_container_contracts import (
     DictContainerMetadata,
     DictValueTypeMetadata,
@@ -22,12 +20,11 @@ __all__: list[str] = ["DictContainerMetadataAndTypesMixin"]
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
-class DictContainerMetadataAndTypesMixin(DictContainerHost):
+class DictContainerMetadataAndTypesMixin:
     """维护 dict MIR metadata 与 value backend 类型选择。"""
 
-    @override
     def _bind_dict_value_metadata_from_meta(
-        self,
+        self: DictContainerHost,
         var: MirVar,
         metadata: DictContainerMetadata,
     ) -> None:
@@ -35,9 +32,8 @@ class DictContainerMetadataAndTypesMixin(DictContainerHost):
 
         bind_dict_value_variable_metadata(var, metadata)
 
-    @override
     def _bind_dict_metadata_from_meta(
-        self,
+        self: DictContainerHost,
         var: MirVar,
         metadata: DictContainerMetadata,
     ) -> None:
@@ -45,9 +41,8 @@ class DictContainerMetadataAndTypesMixin(DictContainerHost):
 
         bind_dict_variable_metadata(var, metadata)
 
-    @override
     def _llvm_dict_value_type(
-        self,
+        self: DictContainerHost,
         hir_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -67,9 +62,8 @@ class DictContainerMetadataAndTypesMixin(DictContainerHost):
             tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
         )
 
-    @override
     def _dict_value_type_metadata(
-        self,
+        self: DictContainerHost,
         metadata: DictContainerMetadata,
     ) -> DictValueTypeMetadata:
         """返回 dict value layout 所需的固定 metadata。"""
@@ -84,9 +78,8 @@ class DictContainerMetadataAndTypesMixin(DictContainerHost):
             ),
         )
 
-    @override
     def _llvm_dict_value_type_from_meta(
-        self,
+        self: DictContainerHost,
         metadata: DictContainerMetadata,
     ) -> object:
         """按 dict MIR metadata 生成 value LLVM 类型。"""

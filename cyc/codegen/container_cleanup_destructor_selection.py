@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import cast, override
-
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import ContainerIRFunctionLike
 from cyc.hir.nodes import (
@@ -14,8 +12,6 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
-    HirVariantType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -23,12 +19,11 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["ContainerCleanupDestructorSelectionMixin"]
 
 
-class ContainerCleanupDestructorSelectionMixin(ContainerCleanupHost):
+class ContainerCleanupDestructorSelectionMixin:
     """按 resolved HIR storage 类型选择唯一 cleanup destructor。"""
 
-    @override
     def _cleanup_fn_for_type(
-        self,
+        self: ContainerCleanupHost,
         hir_type: HirType,
         *,
         callable_abi: str | None = None,
@@ -114,7 +109,7 @@ class ContainerCleanupDestructorSelectionMixin(ContainerCleanupHost):
         if is_variant_family_type(hir_type) and self._variant_member_type_needs_cleanup(
             hir_type
         ):
-            variant_type = cast(HirVariantType | HirUnionType, hir_type)
+            variant_type = hir_type
             return self._dtor_wrapper_for_variant(
                 variant_type,
                 member_callable_storage_abis=self._variant_member_callable_storage_abis(

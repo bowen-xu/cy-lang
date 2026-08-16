@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.vref_table_codegen_contracts import (
     VrefTableIRValueLike,
     dispatch_payload,
@@ -27,10 +25,12 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar
 __all__: list[str] = ["VrefTableCodegenStaticDispatchMixin"]
 
 
-class VrefTableCodegenStaticDispatchMixin(VrefTableCodegenHost):
+class VrefTableCodegenStaticDispatchMixin:
     """生成 static witness table 的选择与调用。"""
 
-    def _emit_type_object_table_dispatch(self, instr: MirInstr) -> None:
+    def _emit_type_object_table_dispatch(
+        self: VrefTableCodegenHost, instr: MirInstr
+    ) -> None:
         """根据 runtime type id 跳转到 MIR 已固定的 dispatch case。"""
 
         type_id = self._get_operand(mir_instruction_lhs(instr))
@@ -118,7 +118,9 @@ class VrefTableCodegenStaticDispatchMixin(VrefTableCodegenHost):
             if index + 1 < len(case_labels):
                 self._position_at_end(next_block)
 
-    def _emit_type_object_static_call(self, instr: MirInstr) -> None:
+    def _emit_type_object_static_call(
+        self: VrefTableCodegenHost, instr: MirInstr
+    ) -> None:
         """按 runtime type id 调用 static witness function。"""
 
         destination = mir_instruction_dest(instr)
@@ -330,9 +332,8 @@ class VrefTableCodegenStaticDispatchMixin(VrefTableCodegenHost):
             result = self._load(result_slot, name=destination.name.strip("%"))
             self._bind_mir_var(destination, result)
 
-    @override
     def _type_object_dispatch_arg_value(
-        self,
+        self: VrefTableCodegenHost,
         argument: MirOperand | MirVar,
         *,
         expected_param_type: HirType | None = None,
@@ -354,9 +355,8 @@ class VrefTableCodegenStaticDispatchMixin(VrefTableCodegenHost):
             )
         return self._get_operand(argument)
 
-    @override
     def _llvm_type_object_static_param_type(
-        self,
+        self: VrefTableCodegenHost,
         hir_type: HirType | None,
         callable_abi: str | None,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -371,9 +371,8 @@ class VrefTableCodegenStaticDispatchMixin(VrefTableCodegenHost):
                 return self._llvm_type_for_callable_storage_abi(hir_type, storage_abi)
         return self._llvm_param_type(hir_type)
 
-    @override
     def _llvm_type_object_static_return_type(
-        self,
+        self: VrefTableCodegenHost,
         hir_type: HirType | None,
         callable_storage_abi: CallableStorageAbi | None,
     ) -> object:
@@ -384,9 +383,8 @@ class VrefTableCodegenStaticDispatchMixin(VrefTableCodegenHost):
             callable_storage_abi or clean_callable_storage_abi_for_type(hir_type),
         )
 
-    @override
     def _llvm_type_object_constructor_result_type(
-        self,
+        self: VrefTableCodegenHost,
         hir_type: HirType | None,
     ) -> object:
         """返回 variant constructor result 的 LLVM callable storage 类型。"""

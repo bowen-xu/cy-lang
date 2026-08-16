@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
+from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.codegen.eh_codegen_contracts import (
     EHIRValueLike,
     constant_callee_name,
@@ -27,18 +28,17 @@ from cyc.mir.ir import MirOperand, MirVar
 __all__: list[str] = ["EHInvokeResolutionMixin"]
 
 
-class EHInvokeResolutionMixin(EHCodegenHost):
+class EHInvokeResolutionMixin:
     """解析 direct/function-pointer/clean-callable invoke ABI。"""
 
-    def _function_value_type(self, callee: EHIRValueLike) -> object:
+    def _function_value_type(self: EHCodegenHost, callee: EHIRValueLike) -> object:
         return self._fn_type(
             self._function_return_type(callee),
             self._function_arg_types(callee),
         )
 
-    @override
     def _resolve_invoke_callee(
-        self,
+        self: EHCodegenHost,
         terminator: MirInvokeTerminator,
     ) -> tuple[EHIRValueLike, object, list[EHIRValueLike]]:
         if terminator.callee.kind == "var":
@@ -83,9 +83,8 @@ class EHInvokeResolutionMixin(EHCodegenHost):
             f"Unsupported invoke callee operand kind: {terminator.callee.kind}"
         )
 
-    @override
     def _get_invoke_arg(
-        self,
+        self: EHCodegenHost,
         argument: object,
         *,
         target_type: object | None = None,
@@ -113,9 +112,7 @@ class EHInvokeResolutionMixin(EHCodegenHost):
         argument_type = mir_var_type(argument)
         if isinstance(argument_type, HirFuncType):
             if not self._callable_value_uses_clean_abi(argument):
-                self._reject_legacy_callable_value_generation(
-                    "invoke callable argument"
-                )
+                reject_legacy_callable_value_generation("invoke callable argument")
             if not argument.consume_callable_environment_ownership():
                 value = self._emit_callable_copy_value(
                     value,

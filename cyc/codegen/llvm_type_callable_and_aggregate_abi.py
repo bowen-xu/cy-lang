@@ -2,19 +2,28 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.codegen.callable_storage_meta import (
     array_element_callable_storage_abi,
     child_callable_storage_abi,
     tuple_child_callable_storage_metadata,
 )
+from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.llvm_type_contracts import (
     LLVMValueLike,
     TupleChildCallableMetadata,
     concrete_array_size,
 )
 from cyc.codegen.llvm_type_host import LLVMTypeCodegenHost
+from cyc.codegen.variant_codegen_contracts import (
+    VariantInstructionMetadata,
+    normalize_variant_member_callable_storage_abis,
+    normalize_variant_type,
+    variant_member_callable_storage_abi,
+    variant_member_callable_storage_abis,
+    variant_members,
+)
 from cyc.hir.nodes import (
     HirArrayType,
     HirConstType,
@@ -41,10 +50,9 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["LLVMTypeCodegenCallableAndAggregateAbiMixin"]
 
 
-class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
+class LLVMTypeCodegenCallableAndAggregateAbiMixin:
     """维护 callable 与 aggregate 在 legacy/clean ABI 下的 LLVM layout。"""
 
-    @override
     def _llvm_legacy_exception_state_type(
         self: LLVMTypeCodegenHost,
     ) -> object:
@@ -55,13 +63,11 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
             ]
         )
 
-    @override
     def _llvm_legacy_exception_state_param_type(
         self: LLVMTypeCodegenHost,
     ) -> object:
         return self._ptr_to(self._llvm_legacy_exception_state_type())
 
-    @override
     def _llvm_legacy_callable_function_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirFuncType,
@@ -76,7 +82,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
         arg_types.append(self._llvm_legacy_exception_state_param_type())
         return self._fn_type(ret_type, arg_types)
 
-    @override
     def _llvm_clean_function_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirFuncType,
@@ -90,7 +95,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
         )
         return self._fn_type(ret_type, arg_types)
 
-    @override
     def _llvm_legacy_signature_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirType | None,
@@ -116,11 +120,9 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
                 concrete_array_size(hir_type),
             )
         if is_variant_family_type(hir_type):
-            variant_type = cast(HirVariantType | HirUnionType, hir_type)
-            return self._llvm_legacy_variant_type(variant_type)
+            return self._llvm_legacy_variant_type(hir_type)
         return self._llvm_type(hir_type)
 
-    @override
     def _llvm_legacy_variant_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirVariantType | HirUnionType,
@@ -135,7 +137,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
         )
         return self._struct_type([self._int64, self._array_type(self._int8, max_size)])
 
-    @override
     def _llvm_legacy_callable_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirFuncType,
@@ -143,7 +144,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
         code_pointer = self._ptr_to(self._llvm_legacy_callable_function_type(hir_type))
         return self._struct_type([code_pointer, self._ptr_to(self._int8)])
 
-    @override
     def _llvm_clean_callable_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirFuncType,
@@ -151,7 +151,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
         code_pointer = self._ptr_to(self._llvm_clean_function_type(hir_type))
         return self._struct_type([code_pointer, self._ptr_to(self._int8)])
 
-    @override
     def _callable_metadata_uses_clean_abi(
         self: LLVMTypeCodegenHost,
         *,
@@ -162,7 +161,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
             callable_storage_abi is not None and callable_storage_abi.kind == "callable"
         )
 
-    @override
     def _callable_value_uses_clean_abi(
         self: LLVMTypeCodegenHost,
         value: MirVar | None,
@@ -171,13 +169,134 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
             return False
         return self._callable_metadata_uses_clean_abi(
             callable_abi=value.callable_abi,
-            callable_storage_abi=cast(
-                CallableStorageAbi | None,
-                value.callable_storage_abi,
+            callable_storage_abi=value.callable_storage_abi,
+        )
+
+    def _llvm_variant_member_value_type(
+        self: LLVMTypeCodegenHost,
+        value_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None,
+            ...,
+        ]
+        | None = None,
+    ) -> object:
+        """按 callable storage metadata 选择 variant 成员的 LLVM 类型。"""
+
+        if isinstance(
+            value_type, HirFuncType
+        ) and self._callable_metadata_uses_clean_abi(
+            callable_abi=callable_abi,
+            callable_storage_abi=callable_storage_abi,
+        ):
+            return self._llvm_clean_callable_type(value_type)
+        if isinstance(value_type, HirTupleType) and (
+            callable_storage_abi is not None
+            or tuple_elem_callable_abis is not None
+            or tuple_elem_tuple_elem_callable_abis is not None
+        ):
+            tuple_storage_abi = (
+                callable_storage_abi
+                if callable_storage_abi is not None
+                and callable_storage_abi.kind == "tuple"
+                else None
+            )
+            return self._llvm_tuple_type_for_abi(
+                value_type,
+                callable_storage_abi=tuple_storage_abi,
+                elem_callable_abis=tuple_elem_callable_abis,
+                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+            )
+        if is_variant_family_type(value_type) and callable_storage_abi is not None:
+            variant_storage_abi = (
+                callable_storage_abi if callable_storage_abi.kind == "variant" else None
+            )
+            return self._llvm_variant_type(
+                value_type,
+                callable_storage_abi=variant_storage_abi,
+            )
+        if isinstance(value_type, (HirRefType, HirCrefType)) and (
+            callable_storage_abi is not None
+        ):
+            return self._llvm_type_for_callable_storage_abi(
+                value_type,
+                callable_storage_abi,
+            )
+        return self._llvm_type(value_type)
+
+    def _llvm_variant_member_value_type_from_meta(
+        self: LLVMTypeCodegenHost,
+        value_type: HirType,
+        metadata: VariantInstructionMetadata,
+    ) -> object:
+        """从 MIR metadata 解析 variant 成员 LLVM storage 类型。"""
+
+        return self._llvm_variant_member_value_type(
+            value_type,
+            callable_storage_abi=metadata.get("callable_storage_abi"),
+            callable_abi=metadata.get("callable_abi"),
+            tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
+            tuple_elem_tuple_elem_callable_abis=metadata.get(
+                "tuple_elem_tuple_elem_callable_abis"
             ),
         )
 
-    @override
+    def _llvm_variant_member_value_type_from_storage_abi(
+        self: LLVMTypeCodegenHost,
+        value_type: HirType,
+        callable_storage_abi: CallableStorageAbi | None,
+    ) -> object:
+        """从 recursive ABI 解析 variant 成员 LLVM storage 类型。"""
+
+        return self._llvm_variant_member_value_type(
+            value_type,
+            callable_storage_abi=callable_storage_abi,
+        )
+
+    def _llvm_variant_type(
+        self: LLVMTypeCodegenHost,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
+        | None = None,
+    ) -> object:
+        """构造保持 tag+max-payload ABI 的 variant LLVM struct 类型。"""
+
+        original_members = variant_members(hir_type)
+        normalized_type = normalize_variant_type(hir_type)
+        if member_callable_storage_abis is None:
+            member_callable_storage_abis = variant_member_callable_storage_abis(
+                callable_storage_abi
+            )
+        member_callable_storage_abis = normalize_variant_member_callable_storage_abis(
+            original_members,
+            member_callable_storage_abis,
+        )
+
+        def member_llvm_type(index: int, member: HirType) -> object:
+            member_storage_abi = variant_member_callable_storage_abi(
+                member_callable_storage_abis,
+                index,
+            )
+            return self._llvm_variant_member_value_type_from_storage_abi(
+                member,
+                member_storage_abi,
+            )
+
+        max_size = max(
+            (
+                self._abi_sizeof(member_llvm_type(index, member))
+                for index, member in enumerate(normalized_type.members)
+            ),
+            default=1,
+        )
+        return self._struct_type([self._int64, self._array_type(self._int8, max_size)])
+
     def _llvm_type_for_callable_storage_abi(
         self: LLVMTypeCodegenHost,
         hir_type: HirType | None,
@@ -237,40 +356,39 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
                 callable_storage_abi=callable_storage_abi,
             )
         if is_variant_family_type(hir_type) and callable_storage_abi.kind == "variant":
-            variant_type = cast(HirVariantType | HirUnionType, hir_type)
             return self._llvm_variant_type(
-                variant_type,
+                hir_type,
                 callable_storage_abi=callable_storage_abi,
             )
         return self._llvm_type(hir_type)
 
     def _attach_clean_callable_function_type(
         self: LLVMTypeCodegenHost,
-        code_pointer: LLVMValueLike,
+        code_pointer: object,
         hir_type: HirFuncType,
         *,
         name: str,
-    ) -> tuple[object, object]:
+    ) -> tuple[ContainerIRValueLike, object]:
         """为 opaque callable code pointer 恢复间接调用所需的函数类型。"""
 
         function_type = self._llvm_clean_function_type(hir_type)
+        pointer_value = cast(LLVMValueLike, code_pointer)
         try:
-            pointee = code_pointer.type.pointee
+            pointee = pointer_value.type.pointee
         except AttributeError:
             # Native opaque pointer 可能合法地没有 pointee metadata；此时按已解析
             # HIR callable signature 在 provider 边界补回类型，
             # 不猜测 LLVM 内部状态。
             pointee = None
         if pointee is not None and self._is_function_type(pointee):
-            return code_pointer, pointee
+            return cast(ContainerIRValueLike, code_pointer), pointee
         typed_pointer = self._bitcast(
             code_pointer,
             self._ptr_to(function_type),
             name=name,
         )
-        return typed_pointer, function_type
+        return cast(ContainerIRValueLike, typed_pointer), function_type
 
-    @override
     def _llvm_clean_signature_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirType | None,
@@ -280,7 +398,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
             clean_callable_storage_abi_for_type(hir_type),
         )
 
-    @override
     def _llvm_tuple_type_for_abi(
         self: LLVMTypeCodegenHost,
         hir_type: HirTupleType,
@@ -364,10 +481,9 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin(LLVMTypeCodegenHost):
                 and element_storage_abi is not None
                 and element_storage_abi.kind == "variant"
             ):
-                variant_type = cast(HirVariantType | HirUnionType, element_type)
                 element_types.append(
                     self._llvm_variant_type(
-                        variant_type,
+                        element_type,
                         callable_storage_abi=element_storage_abi,
                     )
                 )

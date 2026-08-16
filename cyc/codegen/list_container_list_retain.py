@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.list_container_contracts import (
     list_element_storage_abi,
@@ -17,12 +15,11 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["ListContainerListRetainMixin"]
 
 
-class ListContainerListRetainMixin(ListContainerHost):
+class ListContainerListRetainMixin:
     """处理 list 自身的 move-once ownership 与 retained copy。"""
 
-    @override
     def _retain_list_for_value_boundary(
-        self,
+        self: ListContainerHost,
         list_ptr: ContainerIRValueLike,
         list_type: HirListType,
         source_var: MirVar | None = None,
@@ -31,19 +28,23 @@ class ListContainerListRetainMixin(ListContainerHost):
         elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
         | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_list_elem_callable_abi: str | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
             tuple[str | None, ...] | None, ...
         ]
         | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike:
         """转移 owned list 或生成逐元素 retained copy。"""
 

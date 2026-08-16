@@ -8,7 +8,11 @@ from typing import TypedDict, cast
 from cyc.codegen import callable_storage_meta
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.hir.nodes import HirTupleType, HirType, HirUnionType, HirVariantType
-from cyc.hir.type_normalization import normalize_variant_family_type
+from cyc.hir.type_identity import CanonicalTypeKey, semantic_type_key
+from cyc.hir.type_normalization import (
+    is_variant_family_type,
+    normalize_variant_family_type,
+)
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
     project_callable_storage_fields_for_abi,
@@ -23,6 +27,7 @@ __all__: list[str] = [
     "ir_value_type",
     "mir_var_hir_type",
     "mir_var_operand_value",
+    "normalize_variant_member_callable_storage_abis",
     "normalize_variant_type",
     "required_destination",
     "required_lhs",
@@ -73,7 +78,7 @@ class VariantCleanupMetadata(TypedDict):
 def variant_instruction_metadata(instr: MirInstr) -> VariantInstructionMetadata:
     """解析 MIR instruction metadata，并投影 recursive callable ABI 字段。"""
 
-    raw = cast(object, instr.rhs.value) if instr.rhs is not None else None
+    raw = instr.rhs.value if instr.rhs is not None else None
     if not isinstance(raw, dict):
         return VariantInstructionMetadata()
     metadata = cast(VariantInstructionMetadata, cast(object, raw))
@@ -108,7 +113,7 @@ def mir_var_operand_value(operand: MirOperand | None) -> MirVar | None:
 
     if operand is None or operand.kind != "var":
         return None
-    value = cast(object, operand.value)
+    value = operand.value
     if not isinstance(value, MirVar):
         raise TypeError("variant var operand must carry MirVar")
     return value
@@ -149,6 +154,54 @@ def variant_member_callable_storage_abi(
     if member_abis is None or index < 0 or index >= len(member_abis):
         return None
     return member_abis[index]
+
+
+def normalize_variant_member_callable_storage_abis(
+    members: tuple[HirType, ...],
+    member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
+) -> tuple[CallableStorageAbi | None, ...] | None:
+    """把嵌套 variant ABI 展平到规范化、去重后的成员顺序。"""
+
+    if member_callable_storage_abis is None:
+        return None
+    pending_abis = list(member_callable_storage_abis)
+    normalized_abis: list[CallableStorageAbi | None] = []
+    seen: set[CanonicalTypeKey] = set()
+
+    def pop_abi_for(member: HirType) -> CallableStorageAbi | None:
+        abi = pending_abis.pop(0) if pending_abis else None
+        while (
+            abi is not None
+            and abi.kind == "variant"
+            and not is_variant_family_type(member)
+        ):
+            children = list(variant_member_callable_storage_abis(abi) or ())
+            abi = variant_member_callable_storage_abi(tuple(children), 0)
+            pending_abis[0:0] = children[1:]
+        return abi
+
+    def add(member: HirType, abi: CallableStorageAbi | None) -> None:
+        if isinstance(member, (HirVariantType, HirUnionType)):
+            nested_abis = variant_member_callable_storage_abis(abi) or ()
+            for index, nested in enumerate(member.members):
+                add(
+                    nested,
+                    nested_abis[index] if index < len(nested_abis) else None,
+                )
+            return
+        key = semantic_type_key(member)
+        if key in seen:
+            return
+        seen.add(key)
+        normalized_abis.append(abi)
+
+    for member in members:
+        add(member, pop_abi_for(member))
+    return (
+        tuple(normalized_abis)
+        if any(abi is not None for abi in normalized_abis)
+        else None
+    )
 
 
 def ir_value_type(value: ContainerIRValueLike) -> object:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import Protocol
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
@@ -33,11 +33,20 @@ __all__: list[str] = ["VariantCodegenTupleLifecycleMixin"]
 _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
-class VariantCodegenTupleLifecycleMixin(VariantCodegenHost):
+class _TupleCleanupQueryHost(Protocol):
+    """声明 tuple cleanup 递归查询所需的最小类型能力。"""
+
+    _class_types: dict[str, object]
+
+    def _tuple_member_needs_callable_cleanup(self, member_type: HirType) -> bool: ...
+    def _tuple_member_needs_owned_cleanup(self, member_type: HirType) -> bool: ...
+    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool: ...
+
+
+class VariantCodegenTupleLifecycleMixin:
     """实现 variant cleanup 路径共享的 tuple 生命周期。"""
 
-    @override
-    def _emit_tuple_copy(self, instr: MirInstr) -> None:
+    def _emit_tuple_copy(self: VariantCodegenHost, instr: MirInstr) -> None:
         """复制 tuple value 并传播 recursive callable metadata。"""
 
         destination = required_destination(instr)
@@ -62,12 +71,11 @@ class VariantCodegenTupleLifecycleMixin(VariantCodegenHost):
                     "tuple_elem_dict_value_callable_abis"
                 ),
             )
-        self._bind_mir_var(destination, tuple_value)
+        _ = self._bind_mir_var(destination, tuple_value)
         destination.mark_tuple_environment_owned(isinstance(tuple_type, HirTupleType))
         bind_variant_tuple_metadata(destination, metadata)
 
-    @override
-    def _emit_tuple_destroy(self, instr: MirInstr) -> None:
+    def _emit_tuple_destroy(self: VariantCodegenHost, instr: MirInstr) -> None:
         """销毁可能以值或地址形式传入的 tuple。"""
 
         tuple_ptr = self._get_operand(required_lhs(instr))
@@ -105,9 +113,8 @@ class VariantCodegenTupleLifecycleMixin(VariantCodegenHost):
             ),
         )
 
-    @override
     def _emit_tuple_destroy_for_ptr(
-        self,
+        self: VariantCodegenHost,
         tuple_ptr: ContainerIRValueLike,
         tuple_type: HirTupleType,
         *,
@@ -148,8 +155,9 @@ class VariantCodegenTupleLifecycleMixin(VariantCodegenHost):
                 callable_only=callable_only,
             )
 
-    @override
-    def _tuple_member_needs_callable_cleanup(self, member_type: HirType) -> bool:
+    def _tuple_member_needs_callable_cleanup(
+        self: _TupleCleanupQueryHost, member_type: HirType
+    ) -> bool:
         """判断 tuple 成员是否递归包含 callable cleanup。"""
 
         if isinstance(member_type, HirFuncType):
@@ -161,8 +169,9 @@ class VariantCodegenTupleLifecycleMixin(VariantCodegenHost):
             )
         return False
 
-    @override
-    def _tuple_member_needs_owned_cleanup(self, member_type: HirType) -> bool:
+    def _tuple_member_needs_owned_cleanup(
+        self: _TupleCleanupQueryHost, member_type: HirType
+    ) -> bool:
         """判断 tuple 成员是否拥有需要销毁的递归资源。"""
 
         if isinstance(member_type, (HirFuncType, HirListType, HirDictType, HirSetType)):

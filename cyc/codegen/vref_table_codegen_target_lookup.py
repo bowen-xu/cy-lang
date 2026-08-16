@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.hir.nodes import HirClass, HirProtocol
 
 __all__: list[str] = ["VrefTableCodegenTargetLookupMixin"]
 
 
-class VrefTableCodegenTargetLookupMixin(VrefTableCodegenHost):
+class VrefTableCodegenTargetLookupMixin:
     """按 canonical interface key 查找 HIR protocol 或 class。"""
 
-    @override
-    def _protocol_for_vref_key(self, key: str) -> HirProtocol | None:
+    def _protocol_for_vref_key(
+        self: VrefTableCodegenHost, key: str
+    ) -> HirProtocol | None:
         """返回 canonical vref key 对应的 protocol。"""
 
         protocols = self._hir_protocol_map
@@ -25,8 +24,7 @@ class VrefTableCodegenTargetLookupMixin(VrefTableCodegenHost):
                 return protocol
         return None
 
-    @override
-    def _class_for_vref_key(self, key: str) -> HirClass | None:
+    def _class_for_vref_key(self: VrefTableCodegenHost, key: str) -> HirClass | None:
         """返回 canonical vref key 对应的 class interface。"""
 
         classes = self._hir_class_map

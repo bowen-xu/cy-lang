@@ -136,7 +136,7 @@ def projected_list_container_metadata(
 def list_container_instruction_metadata(instr: MirInstr) -> ListContainerMetadata:
     """解析 MIR instruction 的 list payload 并应用 recursive ABI 投影。"""
 
-    raw = cast(object, instr.rhs.value) if instr.rhs is not None else None
+    raw = instr.rhs.value if instr.rhs is not None else None
     if not isinstance(raw, dict):
         return ListContainerMetadata()
     metadata = cast(ListContainerMetadata, cast(object, raw))
@@ -148,7 +148,7 @@ def mir_var_operand_value(operand: MirOperand | None) -> MirVar | None:
 
     if operand is None or operand.kind != "var":
         return None
-    value = cast(object, operand.value)
+    value = operand.value
     if not isinstance(value, MirVar):
         raise TypeError("list var operand must carry MirVar")
     return value

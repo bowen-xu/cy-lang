@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.vref_table_codegen_contracts import (
     VrefTableIRValueLike,
 )
@@ -27,12 +25,11 @@ from cyc.vref_abi import (
 __all__: list[str] = ["VrefTableCodegenVrefWitnessMixin"]
 
 
-class VrefTableCodegenVrefWitnessMixin(VrefTableCodegenHost):
+class VrefTableCodegenVrefWitnessMixin:
     """生成 vref witness vtable、descriptor 与 lookup globals。"""
 
-    @override
     def _vtable_pointer(
-        self,
+        self: VrefTableCodegenHost,
         target_name: str,
         actual_name: str,
     ) -> VrefTableIRValueLike:
@@ -121,7 +118,7 @@ class VrefTableCodegenVrefWitnessMixin(VrefTableCodegenHost):
         return existing
 
     def _emit_vtable_handle(
-        self,
+        self: VrefTableCodegenHost,
         *,
         target_key_hash: int,
         actual_type_id: int,
@@ -156,7 +153,7 @@ class VrefTableCodegenVrefWitnessMixin(VrefTableCodegenHost):
         return handle
 
     def _emit_vtable_descriptor(
-        self,
+        self: VrefTableCodegenHost,
         *,
         vtable_name: str,
         target_name: str,
@@ -198,7 +195,7 @@ class VrefTableCodegenVrefWitnessMixin(VrefTableCodegenHost):
         self._vref_witness_descriptors[descriptor_name] = descriptor
         return descriptor
 
-    def _emit_vref_witness_descriptor_index(self) -> None:
+    def _emit_vref_witness_descriptor_index(self: VrefTableCodegenHost) -> None:
         """生成当前 module 的 vref witness descriptor indexes。"""
 
         module_name = self._module_name or "module"
@@ -224,7 +221,7 @@ class VrefTableCodegenVrefWitnessMixin(VrefTableCodegenHost):
             linkage="external",
         )
 
-    def _emit_vref_witness_lookup_index(self) -> None:
+    def _emit_vref_witness_lookup_index(self: VrefTableCodegenHost) -> None:
         """生成 runtime 按 interface/type id 查询 vtable 的索引。"""
 
         entries: list[VrefTableIRValueLike] = []
@@ -277,7 +274,7 @@ class VrefTableCodegenVrefWitnessMixin(VrefTableCodegenHost):
         self._set_initializer(count_global, self._const_i64(len(entries)))
 
     def _ensure_vref_witness_lookup_globals(
-        self,
+        self: VrefTableCodegenHost,
     ) -> tuple[VrefTableIRValueLike, VrefTableIRValueLike]:
         """返回或创建 runtime vref witness lookup pointer/count globals。"""
 

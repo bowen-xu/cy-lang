@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from cyc.codegen.call_codegen_callable_lifecycle import (
     CallCodegenCallableLifecycleMixin,
 )
@@ -16,12 +18,19 @@ from cyc.codegen.call_codegen_direct_invocation import CallCodegenDirectInvocati
 from cyc.codegen.call_codegen_dispatch_and_string_builtins import (
     CallCodegenDispatchAndStringBuiltinsMixin,
 )
+from cyc.codegen.call_codegen_host import CallCodegenHost
 from cyc.codegen.call_codegen_unicode_operations import (
     CallCodegenUnicodeOperationsMixin,
 )
 from cyc.codegen.call_codegen_union_thunk_dispatch import (
     CallCodegenUnionThunkDispatchMixin,
 )
+
+if TYPE_CHECKING:
+    class _CallCodegenHostBase:
+        pass
+else:
+    _CallCodegenHostBase = CallCodegenHost
 
 __all__: list[str] = ["CallCodegenMixin"]
 
@@ -35,5 +44,6 @@ class CallCodegenMixin(
     CallCodegenClosureEnvironmentMixin,
     CallCodegenCallableLifecycleMixin,
     CallCodegenClosureCaptureLifecycleMixin,
+    _CallCodegenHostBase,
 ):
     """组合调用分派、thunk、closure metadata 与生命周期生成职责。"""

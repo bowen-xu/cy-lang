@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.eh_codegen_contracts import (
     EHIRValueLike,
     ir_pointer_pointee,
@@ -31,10 +29,10 @@ from cyc.mir.exception_abi import EXCEPTION_OBJECT_FIELDS
 __all__: list[str] = ["EHCatchFieldAccessMixin"]
 
 
-class EHCatchFieldAccessMixin(EHCodegenHost):
+class EHCatchFieldAccessMixin:
     """处理 caught exception 生命周期、字段读取与兼容状态映射。"""
 
-    def _translate_eh_instr(self, instruction: object) -> bool:
+    def _translate_eh_instr(self: EHCodegenHost, instruction: object) -> bool:
         if isinstance(instruction, MirBeginCatchInstr):
             landing_value = self._lookup_mir_var(instruction.landing_pad)
             caught = self._emit_begin_catch(landing_value)
@@ -59,7 +57,9 @@ class EHCatchFieldAccessMixin(EHCodegenHost):
             return True
         return False
 
-    def _emit_caught_message_value(self, instruction: MirBuildStrValueInstr) -> None:
+    def _emit_caught_message_value(
+        self: EHCodegenHost, instruction: MirBuildStrValueInstr
+    ) -> None:
         pointer = self._lookup_mir_var(instruction.ptr)
         i8_pointer_type = self._ptr_to(self._int8)
         if ir_value_type(pointer) != i8_pointer_type:
@@ -82,9 +82,8 @@ class EHCatchFieldAccessMixin(EHCodegenHost):
         )
         self._bind_mir_var(instruction.dest, value)
 
-    @override
     def _emit_begin_catch(
-        self,
+        self: EHCodegenHost,
         landing_pad_value: EHIRValueLike,
         name: str = "caught_exception",
     ) -> EHIRValueLike:
@@ -96,50 +95,44 @@ class EHCatchFieldAccessMixin(EHCodegenHost):
         begin_catch = self._get_global(EH_BEGIN_CATCH_SYMBOL)
         return self._call(begin_catch, [exception_pointer], name=name)
 
-    @override
-    def _emit_end_catch(self) -> None:
+    def _emit_end_catch(self: EHCodegenHost) -> None:
         end_catch = self._get_global(EH_END_CATCH_SYMBOL)
         _ = self._call(end_catch, [])
 
-    @override
     def _emit_caught_exception_type_id(
-        self,
+        self: EHCodegenHost,
         caught_exception: EHIRValueLike,
         name: str = "caught_type_id",
     ) -> EHIRValueLike:
         reader = self._get_global(EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL)
         return self._call(reader, [caught_exception], name=name)
 
-    @override
     def _emit_caught_exception_message_ptr(
-        self,
+        self: EHCodegenHost,
         caught_exception: EHIRValueLike,
         name: str = "caught_message_ptr",
     ) -> EHIRValueLike:
         reader = self._get_global(EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL)
         return self._call(reader, [caught_exception], name=name)
 
-    @override
     def _emit_caught_exception_message_len(
-        self,
+        self: EHCodegenHost,
         caught_exception: EHIRValueLike,
         name: str = "caught_message_len",
     ) -> EHIRValueLike:
         reader = self._get_global(EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL)
         return self._call(reader, [caught_exception], name=name)
 
-    @override
     def _emit_caught_exception_payload(
-        self,
+        self: EHCodegenHost,
         caught_exception: EHIRValueLike,
         name: str = "caught_payload",
     ) -> EHIRValueLike:
         reader = self._get_global(EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL)
         return self._call(reader, [caught_exception], name=name)
 
-    @override
     def _emit_caught_exception_field(
-        self,
+        self: EHCodegenHost,
         caught_exception: EHIRValueLike,
         field: MirCaughtExceptionField,
         name: str,
@@ -154,7 +147,7 @@ class EHCatchFieldAccessMixin(EHCodegenHost):
             return self._emit_caught_exception_payload(caught_exception, name)
 
     def _store_caught_exception_to_exception_state(
-        self,
+        self: EHCodegenHost,
         exception_state: EHIRValueLike,
         caught_exception: EHIRValueLike,
         *,

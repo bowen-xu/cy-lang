@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
+from cyc.codegen.container_cleanup_contracts import OwnedArrayDestructorMetadata
 from cyc.codegen.value_codegen_contracts import (
     ir_value_type,
     optional_pointer_pointee,
 )
+from cyc.codegen.variant_codegen_contracts import VariantInstructionMetadata
 from cyc.hir.nodes import HirArrayType, HirLiteral
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
@@ -230,17 +232,17 @@ class ObjectLifecycleCodegenMixin:
     def _emit_array_element_dtors_prefix(
         self,
         array_ptr: object,
-        array_type: HirArrayType,
-        count: int,
-        meta: dict[str, object] | None = None,
+        hir_type: HirArrayType,
+        constructed_count: int,
+        metadata: OwnedArrayDestructorMetadata | VariantInstructionMetadata | None = None,
     ) -> None:
-        if not self._array_element_needs_cleanup(array_type):
+        if not self._array_element_needs_cleanup(hir_type):
             return
-        meta = meta or {}
+        metadata = metadata or {}
         elem_storage_abi = array_element_callable_storage_abi(
-            array_type, meta.get("callable_storage_abi")
+            hir_type, metadata.get("callable_storage_abi")
         )
-        for idx in range(count - 1, -1, -1):
+        for idx in range(constructed_count - 1, -1, -1):
             elem_ptr = self._gep(
                 array_ptr,
                 [self._const_i32(0), self._const_i32(idx)],
@@ -248,20 +250,20 @@ class ObjectLifecycleCodegenMixin:
             )
             self._emit_owned_value_cleanup_from_ptr(
                 elem_ptr,
-                array_type.inner,
+                hir_type.inner,
                 callable_storage_abi=elem_storage_abi,
             )
 
     def _array_element_needs_cleanup(self, array_type: HirArrayType) -> bool:
         return self._variant_member_type_needs_cleanup(array_type.inner)
 
-    def _array_static_size(self, array_type: HirArrayType) -> int:
-        size = array_type.size
+    def _array_static_size(self, hir_type: HirArrayType) -> int:
+        size = hir_type.size
         if isinstance(size, HirLiteral):
             size = size.value
         if size == "..." or size is None:
             raise TypeError(
-                f"Cannot lower array lifetime without concrete size: {array_type}"
+                f"Cannot lower array lifetime without concrete size: {hir_type}"
             )
         if isinstance(size, int):
             return size
@@ -270,14 +272,16 @@ class ObjectLifecycleCodegenMixin:
         raise TypeError(f"array size must be an integer literal: {size!r}")
 
     def _llvm_array_storage_type(
-        self, array_type: HirArrayType, meta: dict[str, object]
+        self,
+        hir_type: HirArrayType,
+        metadata: OwnedArrayDestructorMetadata,
     ) -> object:
-        storage_abi = meta.get(
+        storage_abi = metadata.get(
             "callable_storage_abi"
-        ) or clean_callable_storage_abi_for_type(array_type)
+        ) or clean_callable_storage_abi_for_type(hir_type)
         if storage_abi is not None:
-            return self._llvm_type_for_callable_storage_abi(array_type, storage_abi)
-        return self._llvm_type(array_type)
+            return self._llvm_type_for_callable_storage_abi(hir_type, storage_abi)
+        return self._llvm_type(hir_type)
 
     def _emit_dealloc(self, ptr: object, name: str) -> None:
         dealloc = self._get_global("cy_dealloc")

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import override
 
 from cyc.codegen.vref_table_codegen_contracts import (
     VrefTableIRFunctionLike,
@@ -40,12 +39,14 @@ from cyc.vref_abi import (
 __all__: list[str] = ["VrefTableCodegenTypeObjectTablesMixin"]
 
 
-class VrefTableCodegenTypeObjectTablesMixin(VrefTableCodegenHost):
+class VrefTableCodegenTypeObjectTablesMixin:
     """生成 type-object table globals 与 constructor helper。"""
 
     _builder: object
 
-    def _emit_type_object_dispatch_tables(self, mir: MirModule) -> None:
+    def _emit_type_object_dispatch_tables(
+        self: VrefTableCodegenHost, mir: MirModule
+    ) -> None:
         """生成 MIR module 声明的全部 type-object dispatch tables。"""
 
         module_name = self._module_name or "module"
@@ -94,9 +95,8 @@ class VrefTableCodegenTypeObjectTablesMixin(VrefTableCodegenHost):
             linkage="external",
         )
 
-    @override
     def _emit_type_object_static_witness_table(
-        self,
+        self: VrefTableCodegenHost,
         table: MirTypeObjectStaticWitnessTable,
     ) -> None:
         """生成单个 static witness dispatch table。"""
@@ -129,9 +129,8 @@ class VrefTableCodegenTypeObjectTablesMixin(VrefTableCodegenHost):
         )
         self._type_object_static_witness_table_descriptors[table.symbol] = descriptor
 
-    @override
     def _emit_type_object_constructor_table(
-        self,
+        self: VrefTableCodegenHost,
         table: MirTypeObjectConstructorTable,
     ) -> None:
         """生成单个 constructor dispatch table 及其 result layout。"""
@@ -175,9 +174,8 @@ class VrefTableCodegenTypeObjectTablesMixin(VrefTableCodegenHost):
             if entry.class_name is not None:
                 _ = self._emit_type_object_result_layout(entry.class_name)
 
-    @override
     def _emit_type_object_constructor_helper(
-        self,
+        self: VrefTableCodegenHost,
         entry: MirTypeObjectConstructorEntry,
     ) -> VrefTableIRFunctionLike | None:
         """生成把 concrete constructor 结果写入 erased storage 的 helper。"""
@@ -259,9 +257,8 @@ class VrefTableCodegenTypeObjectTablesMixin(VrefTableCodegenHost):
         self._builder = saved_builder
         return helper
 
-    @override
     def _emit_type_object_result_layout(
-        self,
+        self: VrefTableCodegenHost,
         class_name: str,
     ) -> VrefTableIRValueLike | None:
         """生成 concrete class 的 owned-result layout descriptor。"""
@@ -317,7 +314,7 @@ class VrefTableCodegenTypeObjectTablesMixin(VrefTableCodegenHost):
         return descriptor
 
     def _emit_type_object_result_drop_helper(
-        self,
+        self: VrefTableCodegenHost,
         *,
         module_name: str,
         class_name: str,
@@ -358,7 +355,7 @@ class VrefTableCodegenTypeObjectTablesMixin(VrefTableCodegenHost):
         return helper
 
     def _emit_type_object_dispatch_table_globals(
-        self,
+        self: VrefTableCodegenHost,
         *,
         symbol: str,
         abi_version: int,
@@ -407,7 +404,7 @@ class VrefTableCodegenTypeObjectTablesMixin(VrefTableCodegenHost):
         return descriptor
 
     def _emit_type_object_dispatch_table_index(
-        self,
+        self: VrefTableCodegenHost,
         *,
         descriptors: dict[str, VrefTableIRValueLike],
         index_symbol: str,

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.vref_wrapper_codegen_contracts import vref_parameter_declared_type
 from cyc.codegen.vref_wrapper_codegen_host import VrefWrapperCodegenHost
 from cyc.hir.class_layout import class_linearization
@@ -16,12 +14,11 @@ from cyc.vref_abi import is_vref_protocol_method_name
 __all__: list[str] = ["VrefWrapperCodegenActualMethodResolutionMixin"]
 
 
-class VrefWrapperCodegenActualMethodResolutionMixin(VrefWrapperCodegenHost):
+class VrefWrapperCodegenActualMethodResolutionMixin:
     """按照 resolved HIR signature 解析 witness slot 的实际方法。"""
 
-    @override
     def _find_vref_actual_method(
-        self,
+        self: VrefWrapperCodegenHost,
         actual_cls: HirClass | None,
         interface_method: HirFunction,
     ) -> HirFunction | None:
@@ -53,9 +50,8 @@ class VrefWrapperCodegenActualMethodResolutionMixin(VrefWrapperCodegenHost):
                 return candidate
         return None
 
-    @override
     def _find_vref_actual_runtime_method(
-        self,
+        self: VrefWrapperCodegenHost,
         actual_cls: HirClass | None,
         interface_method: HirFunction,
     ) -> HirFunction | None:
@@ -80,9 +76,8 @@ class VrefWrapperCodegenActualMethodResolutionMixin(VrefWrapperCodegenHost):
                 return candidate
         return None
 
-    @override
     def _vref_runtime_method_can_replace_slot_instance(
-        self,
+        self: VrefWrapperCodegenHost,
         runtime_method: HirFunction,
         interface_method: HirFunction,
     ) -> bool:
@@ -113,16 +108,16 @@ class VrefWrapperCodegenActualMethodResolutionMixin(VrefWrapperCodegenHost):
             interface_method.return_type
         )
 
-    @override
-    def _method_is_imported_dependency(self, method: HirFunction) -> bool:
+    def _method_is_imported_dependency(
+        self: VrefWrapperCodegenHost, method: HirFunction
+    ) -> bool:
         """判断方法 symbol 是否来自外部模块。"""
 
         origin_module = method.provenance.origin_module_name
         return bool(origin_module and origin_module != self._module_name)
 
-    @override
     def _vref_actual_candidate_matches(
-        self,
+        self: VrefWrapperCodegenHost,
         candidate: HirFunction,
         interface_method: HirFunction,
     ) -> bool:
@@ -145,8 +140,9 @@ class VrefWrapperCodegenActualMethodResolutionMixin(VrefWrapperCodegenHost):
             return False
         return self._method_accepts_interface_call(candidate, interface_method)
 
-    @override
-    def _is_class_interface_method(self, method: HirFunction) -> bool:
+    def _is_class_interface_method(
+        self: VrefWrapperCodegenHost, method: HirFunction
+    ) -> bool:
         """判断方法是否属于 class-interface ABI。"""
 
         return (
@@ -154,15 +150,15 @@ class VrefWrapperCodegenActualMethodResolutionMixin(VrefWrapperCodegenHost):
             or method.owner_class_base_name is not None
         )
 
-    @override
-    def _is_vref_protocol_method(self, method: HirFunction) -> bool:
+    def _is_vref_protocol_method(
+        self: VrefWrapperCodegenHost, method: HirFunction
+    ) -> bool:
         """判断方法名称是否属于 vref protocol ABI。"""
 
         return is_vref_protocol_method_name(method.source_name or method.name)
 
-    @override
     def _vref_actual_inherits_interface_method_owner(
-        self,
+        self: VrefWrapperCodegenHost,
         actual_name: str,
         method: HirFunction,
     ) -> bool:
@@ -180,9 +176,8 @@ class VrefWrapperCodegenActualMethodResolutionMixin(VrefWrapperCodegenHost):
             for cls in class_linearization(actual_cls, self._hir_class_map)
         )
 
-    @override
     def _method_accepts_interface_call(
-        self,
+        self: VrefWrapperCodegenHost,
         candidate: HirFunction,
         interface_method: HirFunction,
     ) -> bool:
@@ -207,23 +202,24 @@ class VrefWrapperCodegenActualMethodResolutionMixin(VrefWrapperCodegenHost):
             for parameter in actual_params[len(interface_params) :]
         )
 
-    @override
-    def _method_value_params(self, method: HirFunction) -> list[HirParam]:
+    def _method_value_params(
+        self: VrefWrapperCodegenHost, method: HirFunction
+    ) -> list[HirParam]:
         """返回去除隐式 self 后的 ABI value parameters。"""
 
         if method.params and method.params[0].name == "self":
             return method.params[1:]
         return method.params
 
-    @override
-    def _vref_param_declared_type(self, parameter: HirParam) -> HirType | None:
+    def _vref_param_declared_type(
+        self: VrefWrapperCodegenHost, parameter: HirParam
+    ) -> HirType | None:
         """返回参数用于 witness signature 的 resolved HIR type。"""
 
         return vref_parameter_declared_type(parameter)
 
-    @override
     def _vref_param_type_matches(
-        self,
+        self: VrefWrapperCodegenHost,
         actual: HirType | None,
         expected: HirType | None,
     ) -> bool:

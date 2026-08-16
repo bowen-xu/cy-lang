@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
+from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.codegen.llvm_type_contracts import (
     array_iterator_layout,
     tuple_iterator_layout,
@@ -16,45 +17,34 @@ from cyc.hir.nodes import (
     HirRefType,
     HirTupleType,
     HirType,
-    HirUnionType,
     HirUnresolvedType,
-    HirVariantType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirVar
 
 __all__: list[str] = ["LLVMTypeCodegenMirValueTypesMixin"]
 
 
-class LLVMTypeCodegenMirValueTypesMixin(LLVMTypeCodegenHost):
+class LLVMTypeCodegenMirValueTypesMixin:
     """消费 MIR 已解析 metadata，选择 callable/container/iterator storage layout。"""
 
     def _llvm_type_for_mir_var(
         self: LLVMTypeCodegenHost,
-        var: MirVar,
+        variable: MirVar,
     ) -> object:
         """返回 MIR variable 在当前 callable ABI 下的 LLVM storage 类型。"""
 
-        hir_type = cast(HirType | None, var.type)
-        callable_storage_abi = cast(
-            CallableStorageAbi | None,
-            var.callable_storage_abi,
-        )
-        ref_inner_storage_abi = cast(
-            CallableStorageAbi | None,
-            var.ref_inner_callable_storage_abi,
-        )
+        hir_type = cast(HirType | None, variable.type)
+        callable_storage_abi = variable.callable_storage_abi
+        ref_inner_storage_abi = variable.ref_inner_callable_storage_abi
         if isinstance(hir_type, HirFuncType):
-            if not self._callable_value_uses_clean_abi(var):
-                self._reject_legacy_callable_value_generation(
-                    "MIR callable value layout"
-                )
+            if not self._callable_value_uses_clean_abi(variable):
+                reject_legacy_callable_value_generation("MIR callable value layout")
             return self._llvm_clean_callable_type(hir_type)
         if (
             isinstance(hir_type, (HirRefType, HirCrefType))
             and isinstance(hir_type.inner, HirFuncType)
-            and var.ref_inner_callable_abi == "clean"
+            and variable.ref_inner_callable_abi == "clean"
         ):
             return self._ptr_to(self._llvm_clean_callable_type(hir_type.inner))
         if (
@@ -80,14 +70,13 @@ class LLVMTypeCodegenMirValueTypesMixin(LLVMTypeCodegenHost):
             return self._llvm_tuple_type_for_abi(
                 hir_type,
                 callable_storage_abi=callable_storage_abi,
-                elem_callable_abis=var.tuple_elem_callable_abis,
-                elem_tuple_elem_callable_abis=var.tuple_elem_tuple_elem_callable_abis,
-                elem_ref_inner_callable_abis=var.tuple_elem_ref_inner_callable_abis,
+                elem_callable_abis=variable.tuple_elem_callable_abis,
+                elem_tuple_elem_callable_abis=variable.tuple_elem_tuple_elem_callable_abis,
+                elem_ref_inner_callable_abis=variable.tuple_elem_ref_inner_callable_abis,
             )
         if is_variant_family_type(hir_type) and callable_storage_abi is not None:
-            variant_type = cast(HirVariantType | HirUnionType, hir_type)
             return self._llvm_variant_type(
-                variant_type,
+                hir_type,
                 callable_storage_abi=callable_storage_abi,
             )
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
@@ -102,12 +91,12 @@ class LLVMTypeCodegenMirValueTypesMixin(LLVMTypeCodegenHost):
                         self._llvm_tuple_type_for_abi(
                             tuple_type,
                             callable_storage_abi=callable_storage_abi,
-                            elem_callable_abis=var.tuple_elem_callable_abis,
+                            elem_callable_abis=variable.tuple_elem_callable_abis,
                             elem_tuple_elem_callable_abis=(
-                                var.tuple_elem_tuple_elem_callable_abis
+                                variable.tuple_elem_tuple_elem_callable_abis
                             ),
                             elem_ref_inner_callable_abis=(
-                                var.tuple_elem_ref_inner_callable_abis
+                                variable.tuple_elem_ref_inner_callable_abis
                             ),
                         )
                     ),
@@ -135,7 +124,6 @@ class LLVMTypeCodegenMirValueTypesMixin(LLVMTypeCodegenHost):
             return storage_type
         return self._llvm_type(hir_type)
 
-    @override
     def _llvm_slice_type(self: LLVMTypeCodegenHost) -> object:
         return self._struct_type(
             [

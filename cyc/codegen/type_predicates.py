@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Protocol, cast, runtime_checkable
+from typing import Protocol, TypeGuard, cast, runtime_checkable
 
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.type_predicates_host import LLVMTypePredicateHost
 
 __all__: list[str] = ["LLVMTypePredicateMixin"]
@@ -47,64 +51,66 @@ def _optional_pointer_pointee(typ: object) -> object | None:
         return None
 
 
-class LLVMTypePredicateMixin(LLVMTypePredicateHost):
+class LLVMTypePredicateMixin:
     """Centralize backend type-class checks behind Cy-owned predicates."""
 
-    def _is_void_type(self, llvm_type: object) -> bool:
+    def _is_void_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is the current backend void type."""
 
-        if self._is_backend_instance(llvm_type, "VoidType"):
+        if self._is_backend_instance(typ, "VoidType"):
             return True
-        if self._is_backend_instance(llvm_type, "Type"):
+        if self._is_backend_instance(typ, "Type"):
             return False
-        return isinstance(llvm_type, type(self._void))
+        return isinstance(typ, type(self._void))
 
-    def _is_int_type(self, llvm_type: object) -> bool:
+    def _is_int_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is an integer type."""
 
-        return self._is_backend_instance(llvm_type, "IntType")
+        return self._is_backend_instance(typ, "IntType")
 
-    def _is_float32_type(self, llvm_type: object) -> bool:
+    def _is_float32_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is a 32-bit floating-point type."""
 
-        return self._is_backend_instance(llvm_type, "FloatType")
+        return self._is_backend_instance(typ, "FloatType")
 
-    def _is_float64_type(self, llvm_type: object) -> bool:
+    def _is_float64_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is a 64-bit floating-point type."""
 
-        return self._is_backend_instance(llvm_type, "DoubleType")
+        return self._is_backend_instance(typ, "DoubleType")
 
-    def _is_float_type(self, llvm_type: object) -> bool:
+    def _is_float_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is any supported floating-point type."""
 
-        return self._is_float32_type(llvm_type) or self._is_float64_type(llvm_type)
+        return self._is_float32_type(typ) or self._is_float64_type(typ)
 
-    def _is_function_type(self, llvm_type: object) -> bool:
+    def _is_function_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is a callable function signature."""
 
-        return self._is_backend_instance(llvm_type, "FunctionType")
+        return self._is_backend_instance(typ, "FunctionType")
 
-    def _is_literal_struct_type(self, llvm_type: object) -> bool:
+    def _is_literal_struct_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is a literal struct."""
 
-        return self._is_backend_instance(llvm_type, "LiteralStructType")
+        return self._is_backend_instance(typ, "LiteralStructType")
 
-    def _is_array_type(self, llvm_type: object) -> bool:
+    def _is_array_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is an array."""
 
-        return self._is_backend_instance(llvm_type, "ArrayType")
+        return self._is_backend_instance(typ, "ArrayType")
 
-    def _is_pointer_type(self, llvm_type: object) -> bool:
+    def _is_pointer_type(self: LLVMTypePredicateHost, typ: object) -> bool:
         """Return whether a generated LLVM type is a pointer."""
 
-        return self._is_backend_instance(llvm_type, "PointerType")
+        return self._is_backend_instance(typ, "PointerType")
 
-    def _is_llvm_type(self, value: object) -> bool:
+    def _is_llvm_type(self: LLVMTypePredicateHost, value: object) -> bool:
         """Return whether an object is a generated LLVM type descriptor."""
 
         return self._is_backend_instance(value, "Type")
 
-    def _llvm_types_equivalent(self, left: object, right: object) -> bool:
+    def _llvm_types_equivalent(
+        self: LLVMTypePredicateHost, left: object, right: object
+    ) -> bool:
         """按 LLVM 类型结构比较，避免依赖 backend 的调试字符串。"""
 
         if left == right:
@@ -166,27 +172,33 @@ class LLVMTypePredicateMixin(LLVMTypePredicateHost):
             )
         return False
 
-    def _is_llvm_value(self, value: object) -> bool:
+    def _is_llvm_value(
+        self: LLVMTypePredicateHost, value: object
+    ) -> TypeGuard[ContainerIRValueLike]:
         """Return whether an object is a generated LLVM value."""
 
         return self._is_backend_instance(value, "Value")
 
-    def _is_constant_value(self, value: object) -> bool:
+    def _is_constant_value(self: LLVMTypePredicateHost, value: object) -> bool:
         """Return whether an object is a generated LLVM constant."""
 
         return self._is_backend_instance(value, "Constant")
 
-    def _is_alloca_value(self, value: object) -> bool:
+    def _is_alloca_value(self: LLVMTypePredicateHost, value: object) -> bool:
         """Return whether a generated LLVM value is an alloca instruction."""
 
         return self._is_backend_instance(value, "AllocaInstr")
 
-    def _is_function_value(self, value: object) -> bool:
+    def _is_function_value(
+        self: LLVMTypePredicateHost, value: object | None
+    ) -> TypeGuard[ContainerIRFunctionLike]:
         """Return whether a generated LLVM value is a function symbol."""
 
         return self._is_backend_instance(value, "Function")
 
-    def _is_global_variable_value(self, value: object) -> bool:
+    def _is_global_variable_value(
+        self: LLVMTypePredicateHost, value: object
+    ) -> TypeGuard[ContainerIRValueLike]:
         """Return whether a generated LLVM value is a global variable symbol."""
 
         return self._is_backend_instance(value, "GlobalVariable")

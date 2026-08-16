@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import cast
 
 from cyc.codegen.eh_codegen_contracts import (
     EHIRValueLike,
@@ -25,10 +25,10 @@ from cyc.mir.ir import MirFunction, MirVar
 __all__: list[str] = ["EHTerminatorDispatchMixin"]
 
 
-class EHTerminatorDispatchMixin(EHCodegenHost):
+class EHTerminatorDispatchMixin:
     """生成 EH terminator 的 normal/unwind edges 与 catch dispatch。"""
 
-    def _translate_eh_terminator(self, terminator: object) -> bool:
+    def _translate_eh_terminator(self: EHCodegenHost, terminator: object) -> bool:
         if isinstance(terminator, MirCatchDispatchTerminator):
             self._emit_catch_dispatch(terminator)
             return True
@@ -43,7 +43,9 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
         self._emit_invoke_terminator(terminator)
         return True
 
-    def _emit_invoke_terminator(self, terminator: MirInvokeTerminator) -> None:
+    def _emit_invoke_terminator(
+        self: EHCodegenHost, terminator: MirInvokeTerminator
+    ) -> None:
         callee, function_type, leading_arguments = self._resolve_invoke_callee(
             terminator
         )
@@ -92,7 +94,7 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
             self._mark_unsigned(result, mir_var_type(terminator.dest))
 
     def _invoke_callable_type(
-        self,
+        self: EHCodegenHost,
         terminator: MirInvokeTerminator,
     ) -> HirFuncType | None:
         if terminator.callee.kind != "var":
@@ -104,7 +106,7 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
         return value_type if isinstance(value_type, HirFuncType) else None
 
     def _invoke_mir_function(
-        self,
+        self: EHCodegenHost,
         terminator: MirInvokeTerminator,
     ) -> MirFunction | None:
         if terminator.callee.kind != "const":
@@ -113,7 +115,7 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
         return self._mir_function_cache.get(name)
 
     def _invoke_argument_hir_type(
-        self,
+        self: EHCodegenHost,
         index: int,
         *,
         leading_count: int,
@@ -129,8 +131,7 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
             return mir_var_type(callee_mir_function.params[index])
         return None
 
-    @override
-    def _emit_throw_invoke(self, terminator: MirThrowTerminator) -> None:
+    def _emit_throw_invoke(self: EHCodegenHost, terminator: MirThrowTerminator) -> None:
         throw = self._get_global(EH_THROW_SYMBOL)
         exception_object: EHIRValueLike | None = None
         if terminator.exception_object is not None:
@@ -154,8 +155,9 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
         if not self._block_is_terminated(normal_block):
             self._unreachable()
 
-    @override
-    def _emit_rethrow_invoke(self, terminator: MirRethrowTerminator) -> None:
+    def _emit_rethrow_invoke(
+        self: EHCodegenHost, terminator: MirRethrowTerminator
+    ) -> None:
         rethrow = self._get_global(EH_RETHROW_SYMBOL)
         caught_exception = self._erased_exception_pointer(
             self._lookup_mir_var(terminator.caught_exception)
@@ -179,7 +181,7 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
             self._unreachable()
 
     def _erased_exception_pointer(
-        self,
+        self: EHCodegenHost,
         exception_object: EHIRValueLike | None,
     ) -> EHIRValueLike:
         erased_pointer_type = self._ptr_to(self._int8)
@@ -192,9 +194,8 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
             )
         return exception_object
 
-    @override
     def _emit_catch_dispatch(
-        self,
+        self: EHCodegenHost,
         terminator: MirCatchDispatchTerminator,
     ) -> None:
         type_id = self._lookup_mir_var(terminator.type_id)
@@ -212,12 +213,16 @@ class EHTerminatorDispatchMixin(EHCodegenHost):
                 self._block_cache[target_label],
             )
 
-    def _translate_eh_resume(self, terminator: MirResumeTerminator) -> bool:
+    def _translate_eh_resume(
+        self: EHCodegenHost, terminator: MirResumeTerminator
+    ) -> bool:
         landing_value = self._lookup_mir_var(terminator.landing_pad)
         self._resume(landing_value)
         return True
 
-    def _emit_throw(self, exception_object: EHIRValueLike | None = None) -> None:
+    def _emit_throw(
+        self: EHCodegenHost, exception_object: EHIRValueLike | None = None
+    ) -> None:
         throw = self._get_global(EH_THROW_SYMBOL)
         erased_exception = self._erased_exception_pointer(exception_object)
         _ = self._call(throw, [erased_exception])

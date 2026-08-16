@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.hir.nodes import HirFuncType, HirTupleType
 from cyc.mir.ir import MirGlobalVar
 
@@ -25,9 +26,7 @@ class GlobalCodegenMixin:
                 callable_abi=global_var.callable_abi,
                 callable_storage_abi=global_var.callable_storage_abi,
             ):
-                self._reject_legacy_callable_value_generation(
-                    "global callable declaration"
-                )
+                reject_legacy_callable_value_generation("global callable declaration")
             llvm_type = self._llvm_clean_callable_type(global_var.type)
         elif global_var.callable_storage_abi is not None:
             llvm_type = self._llvm_type_for_callable_storage_abi(

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import override
 
 from cyc.codegen.vref_table_codegen_contracts import VrefTableIRValueLike
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
@@ -23,12 +22,11 @@ from cyc.vref_abi import (
 __all__: list[str] = ["VrefTableCodegenIndexesAndManifestMixin"]
 
 
-class VrefTableCodegenIndexesAndManifestMixin(VrefTableCodegenHost):
+class VrefTableCodegenIndexesAndManifestMixin:
     """生成 descriptor indexes 与 interface ABI module manifest。"""
 
-    @override
     def _emit_type_object_result_layout_index(
-        self,
+        self: VrefTableCodegenHost,
         *,
         descriptors: dict[str, VrefTableIRValueLike],
         index_symbol: str,
@@ -51,9 +49,8 @@ class VrefTableCodegenIndexesAndManifestMixin(VrefTableCodegenHost):
             linkage=linkage,
         )
 
-    @override
     def _emit_descriptor_index_globals(
-        self,
+        self: VrefTableCodegenHost,
         *,
         descriptors: Sequence[VrefTableIRValueLike],
         descriptor_ptr_type: object,
@@ -78,7 +75,7 @@ class VrefTableCodegenIndexesAndManifestMixin(VrefTableCodegenHost):
         self._set_global_constant(count, True)
         self._set_initializer(count, self._const_i64(len(descriptors)))
 
-    def _emit_interface_abi_module_manifest(self) -> None:
+    def _emit_interface_abi_module_manifest(self: VrefTableCodegenHost) -> None:
         """生成当前 module 的 interface ABI manifest。"""
 
         module_name = self._module_name or "module"
@@ -121,7 +118,7 @@ class VrefTableCodegenIndexesAndManifestMixin(VrefTableCodegenHost):
         self._emit_interface_abi_manifest_index(manifest)
 
     def _emit_interface_abi_manifest_index(
-        self,
+        self: VrefTableCodegenHost,
         manifest: VrefTableIRValueLike,
     ) -> None:
         """生成 module manifest 的内部与外部索引。"""
@@ -146,7 +143,9 @@ class VrefTableCodegenIndexesAndManifestMixin(VrefTableCodegenHost):
             linkage="external",
         )
 
-    def _global_as_i8_ptr(self, symbol: str) -> VrefTableIRValueLike:
+    def _global_as_i8_ptr(
+        self: VrefTableCodegenHost, symbol: str
+    ) -> VrefTableIRValueLike:
         """将已生成 global 转为 erased pointer，缺失时返回 null。"""
 
         global_value = self._find_global(symbol)
@@ -154,9 +153,8 @@ class VrefTableCodegenIndexesAndManifestMixin(VrefTableCodegenHost):
             return self._null(self._ptr_to(self._int8))
         return self._bitcast_value(global_value, self._ptr_to(self._int8))
 
-    @override
     def _erased_function_global(
-        self,
+        self: VrefTableCodegenHost,
         function_name: str,
     ) -> VrefTableIRValueLike:
         """返回已声明 function 的 erased pointer。"""

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import cast, override
+from typing import Protocol
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -23,9 +23,7 @@ from cyc.hir.nodes import (
     HirRefType,
     HirTupleType,
     HirType,
-    HirUnionType,
     HirUnresolvedType,
-    HirVariantType,
     PrimitiveKind,
 )
 from cyc.hir.type_identity import semantic_type_spelling
@@ -36,12 +34,174 @@ from cyc.vref_abi import abi_identity_hash
 __all__: list[str] = ["ContainerRuntimeStorageAndMetadataMixin"]
 
 
-class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
+class _ContainerStorageHost(Protocol):
+    """声明容器 storage 规范化使用的基础类型与 IR 能力。"""
+
+    _int8: object
+    _int64: object
+
+    def _callable_metadata_uses_clean_abi(
+        self,
+        *,
+        callable_abi: str | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> bool: ...
+    def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
+    def _ptr_to(self, typ: object) -> object: ...
+    def _llvm_tuple_type_for_abi(
+        self,
+        hir_type: HirTupleType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+    ) -> object: ...
+    def _llvm_type_for_callable_storage_abi(
+        self,
+        hir_type: HirType,
+        callable_storage_abi: CallableStorageAbi | None,
+    ) -> object: ...
+    def _llvm_type(self, hir_type: HirType | None) -> object: ...
+    def _llvm_types_equivalent(self, left: object, right: object) -> bool: ...
+    def _load(self, pointer: object, *, name: str = "") -> ContainerIRValueLike: ...
+    def _coerce_value_to_type(
+        self,
+        value: object,
+        target_type: object,
+        *,
+        target_unsigned: bool = False,
+    ) -> ContainerIRValueLike: ...
+    def _is_pointer_type(self, typ: object) -> bool: ...
+    def _is_array_type(self, typ: object) -> bool: ...
+    def _is_literal_struct_type(self, typ: object) -> bool: ...
+    def _coerce_store_value(
+        self,
+        source: ContainerIRValueLike,
+        destination_pointee: object,
+        destination_hir_type: HirType | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _alloca(self, typ: object, *, name: str = "") -> ContainerIRValueLike: ...
+    def _store(self, value: object, pointer: object) -> object: ...
+    def _bitcast(
+        self, value: object, target_type: object, *, name: str = ""
+    ) -> ContainerIRValueLike: ...
+    def _is_int_type(self, typ: object) -> bool: ...
+
+
+class _ClassTypeIndexHost(Protocol):
+    """声明 class callback 查询使用的 HIR class 索引。"""
+
+    _class_types: dict[str, object]
+
+
+class _HashCallbacksHost(Protocol):
+    """声明 hash/equality callback 选择所需的最小能力。"""
+
+    _int8: object
+    _int64: object
+
+    def _ptr_to(self, typ: object) -> object: ...
+    def _fn_type(self, return_type: object, argument_types: list[object]) -> object: ...
+    def _hash_wrapper_for_variant(
+        self,
+        variant_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _eq_wrapper_for_variant(
+        self,
+        variant_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _hashable_class_name(self, hir_type: HirType) -> str | None: ...
+    def _null(self, typ: object) -> ContainerIRValueLike: ...
+    def _hash_wrapper_for_class(self, cls_name: str) -> ContainerIRFunctionLike: ...
+    def _eq_wrapper_for_class(self, cls_name: str) -> ContainerIRFunctionLike: ...
+
+
+class _HashLifecycleHost(Protocol):
+    """声明 lifecycle callback 选择所需的 cleanup 与 wrapper 能力。"""
+
+    _int8: object
+    _void: object
+
+    def _hash_callbacks_for_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> tuple[ContainerIRFunctionLike, ContainerIRFunctionLike]: ...
+    def _ptr_to(self, typ: object) -> object: ...
+    def _fn_type(self, return_type: object, argument_types: list[object]) -> object: ...
+    def _cleanup_fn_for_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike | None: ...
+    def _tuple_owned_dtor_for_type(
+        self,
+        hir_type: HirTupleType,
+        *,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _callable_dtor_for_type(
+        self,
+        hir_type: HirFuncType,
+        *,
+        clean: bool,
+    ) -> ContainerIRFunctionLike: ...
+    def _callable_metadata_uses_clean_abi(
+        self,
+        *,
+        callable_abi: str | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> bool: ...
+    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool: ...
+    def _dtor_wrapper_for_variant(
+        self,
+        variant_type: HirType,
+        *,
+        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
+        | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _null(self, typ: object) -> ContainerIRValueLike: ...
+    def _hashable_class_name(self, hir_type: HirType) -> str | None: ...
+    def _class_destructor_function(
+        self,
+        cls_name: str,
+    ) -> ContainerIRFunctionLike | None: ...
+    def _dtor_wrapper_for_class(
+        self,
+        cls_name: str,
+        dtor: ContainerIRFunctionLike,
+    ) -> ContainerIRFunctionLike: ...
+
+
+class ContainerRuntimeStorageAndMetadataMixin:
     """解析容器 storage layout，并选择 hash、equality 与 cleanup callback。"""
 
-    @override
     def _llvm_container_storage_type(
-        self,
+        self: _ContainerStorageHost,
         hir_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -107,9 +267,8 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
             )
         return self._llvm_type(hir_type)
 
-    @override
     def _emit_temp_ptr(
-        self,
+        self: _ContainerStorageHost,
         value: ContainerIRValueLike,
         target_type: object,
         name: str,
@@ -131,9 +290,8 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
         _ = self._store(value, slot)
         return self._bitcast(slot, self._ptr_to(self._int8), name=name)
 
-    @override
     def _coerce_index_to_i64(
-        self,
+        self: _ContainerStorageHost,
         value: ContainerIRValueLike,
     ) -> ContainerIRValueLike:
         """将整数容器索引规范化为 runtime ABI 使用的 ``i64``。"""
@@ -145,9 +303,8 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
             return self._coerce_value_to_type(value, self._int64)
         return value
 
-    @override
     def _bool_from_i64(
-        self,
+        self: ContainerRuntimeHost,
         value: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -157,8 +314,7 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
             "!=", value, self._const_i64(0), name=name.strip("%") + "_bool"
         )
 
-    @override
-    def _hash_key_kind(self, hir_type: HirType) -> int:
+    def _hash_key_kind(self: object, hir_type: HirType) -> int:
         """返回 builtin runtime 约定的 key kind 编码。"""
 
         if (
@@ -168,9 +324,8 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
             return 1
         return 0
 
-    @override
     def _hash_callbacks_for_type(
-        self,
+        self: _HashCallbacksHost,
         hir_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -186,14 +341,13 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
             )
         )
         if is_variant_family_type(hir_type):
-            variant_type = cast(HirVariantType | HirUnionType, hir_type)
             return (
                 self._hash_wrapper_for_variant(
-                    variant_type,
+                    hir_type,
                     callable_storage_abi=callable_storage_abi,
                 ),
                 self._eq_wrapper_for_variant(
-                    variant_type,
+                    hir_type,
                     callable_storage_abi=callable_storage_abi,
                 ),
             )
@@ -204,9 +358,8 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
             cls_name
         )
 
-    @override
     def _hash_lifecycle_callbacks_for_type(
-        self,
+        self: _HashLifecycleHost,
         hir_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -288,13 +441,12 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
                 ),
             )
         if is_variant_family_type(hir_type):
-            variant_type = cast(HirVariantType | HirUnionType, hir_type)
-            if self._variant_member_type_needs_cleanup(variant_type):
+            if self._variant_member_type_needs_cleanup(hir_type):
                 return (
                     hash_fn,
                     eq_fn,
                     self._dtor_wrapper_for_variant(
-                        variant_type,
+                        hir_type,
                         member_callable_storage_abis=variant_member_callable_storage_abis(
                             callable_storage_abi
                         ),
@@ -309,8 +461,9 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
             return hash_fn, eq_fn, self._null(dtor_fn_type)
         return hash_fn, eq_fn, self._dtor_wrapper_for_class(cls_name, dtor)
 
-    @override
-    def _hashable_class_name(self, hir_type: HirType) -> str | None:
+    def _hashable_class_name(
+        self: _ClassTypeIndexHost, hir_type: HirType
+    ) -> str | None:
         """返回可生成 class callback 的 unresolved class 名称。"""
 
         if (
@@ -320,8 +473,7 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
             return hir_type.name
         return None
 
-    @override
-    def _hash_type_key(self, hir_type: HirType) -> str:
+    def _hash_type_key(self: object, hir_type: HirType) -> str:
         """返回 callback symbol 使用的稳定 ABI 类型键。"""
 
         raw_text = semantic_type_spelling(hir_type)
@@ -330,9 +482,8 @@ class ContainerRuntimeStorageAndMetadataMixin(ContainerRuntimeHost):
         prefix = text or "value"
         return f"{prefix}_{abi_identity_hash(raw_text):016x}"
 
-    @override
     def _variant_member_abi_suffix(
-        self,
+        self: object,
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
     ) -> str:
         """返回区分 variant callable storage layout 的稳定 symbol 后缀。"""

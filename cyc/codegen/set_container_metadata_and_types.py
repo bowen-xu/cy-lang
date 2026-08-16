@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import Protocol
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.set_container_contracts import (
@@ -21,12 +21,40 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["SetContainerMetadataAndTypesMixin"]
 
 
-class SetContainerMetadataAndTypesMixin(SetContainerHost):
+class _SetElementTypeHost(Protocol):
+    """声明 set element layout 选择所需的类型映射能力。"""
+
+    def _callable_metadata_uses_clean_abi(
+        self,
+        *,
+        callable_abi: str | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> bool: ...
+    def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
+    def _llvm_tuple_type_for_abi(
+        self,
+        hir_type: HirTupleType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+    ) -> object: ...
+    def _llvm_type_for_callable_storage_abi(
+        self,
+        hir_type: HirType,
+        callable_storage_abi: CallableStorageAbi | None,
+    ) -> object: ...
+    def _llvm_type(self, hir_type: HirType | None) -> object: ...
+
+
+class SetContainerMetadataAndTypesMixin:
     """维护 set MIR metadata 与 element backend 类型选择。"""
 
-    @override
     def _bind_set_element_metadata_from_meta(
-        self,
+        self: _SetElementTypeHost,
         var: MirVar,
         metadata: SetContainerMetadata,
         element_storage_abi: CallableStorageAbi | None,
@@ -35,9 +63,8 @@ class SetContainerMetadataAndTypesMixin(SetContainerHost):
 
         bind_set_element_variable_metadata(var, metadata, element_storage_abi)
 
-    @override
     def _bind_set_metadata_from_meta(
-        self,
+        self: SetContainerHost,
         var: MirVar,
         metadata: SetContainerMetadata,
     ) -> None:
@@ -45,9 +72,8 @@ class SetContainerMetadataAndTypesMixin(SetContainerHost):
 
         bind_set_variable_metadata(var, metadata)
 
-    @override
     def _llvm_set_elem_type(
-        self,
+        self: SetContainerHost,
         hir_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -96,9 +122,8 @@ class SetContainerMetadataAndTypesMixin(SetContainerHost):
             )
         return self._llvm_type(hir_type)
 
-    @override
     def _set_element_type_metadata(
-        self,
+        self: SetContainerHost,
         metadata: SetContainerMetadata,
     ) -> SetContainerElementTypeMetadata:
         """返回 set element layout 所需的固定 metadata。"""
@@ -112,9 +137,8 @@ class SetContainerMetadataAndTypesMixin(SetContainerHost):
             ),
         )
 
-    @override
     def _llvm_set_elem_type_from_meta(
-        self,
+        self: SetContainerHost,
         metadata: SetContainerMetadata,
     ) -> object:
         """按 set MIR metadata 生成元素 LLVM 类型。"""
@@ -124,9 +148,8 @@ class SetContainerMetadataAndTypesMixin(SetContainerHost):
             **self._set_element_type_metadata(metadata),
         )
 
-    @override
     def _emit_set_add(
-        self,
+        self: SetContainerHost,
         set_pointer: ContainerIRValueLike,
         value: ContainerIRValueLike,
         element_type: object,

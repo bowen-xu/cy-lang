@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.function_codegen_contracts import (
     FunctionIRFunctionLike,
     function_landing_blocks,
@@ -16,11 +14,10 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr
 __all__: list[str] = ["FunctionCodegenBodyMixin"]
 
 
-class FunctionCodegenBodyMixin(FunctionCodegenHost):
+class FunctionCodegenBodyMixin:
     """建立逐 function 状态并按 MIR block 顺序生成 backend IR。"""
 
-    @override
-    def _generate_function(self, function: MirFunction) -> None:
+    def _generate_function(self: FunctionCodegenHost, function: MirFunction) -> None:
         """把一个 MIR function body 翻译为 backend IR。"""
 
         llvm_function = self._func_cache.get(function.name)
@@ -63,9 +60,8 @@ class FunctionCodegenBodyMixin(FunctionCodegenHost):
             self._builder = self._ir_builder_at(entry_block)
             _ = self._ret_void()
 
-    @override
     def _translate_block(
-        self,
+        self: FunctionCodegenHost,
         llvm_function: FunctionIRFunctionLike,
         block: MirBasicBlock,
     ) -> None:

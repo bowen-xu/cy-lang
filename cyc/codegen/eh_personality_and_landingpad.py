@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.eh_codegen_contracts import EHIRLandingPadLike, EHIRValueLike
 from cyc.codegen.eh_codegen_host import EHCodegenHost
 from cyc.eh_abi import eh_typeinfo_symbol
@@ -13,13 +11,13 @@ from cyc.mir.ir import MirFunction
 __all__: list[str] = ["EHPersonalityAndLandingPadMixin"]
 
 
-class EHPersonalityAndLandingPadMixin(EHCodegenHost):
+class EHPersonalityAndLandingPadMixin:
     """维护 personality metadata，并生成 landingpad 与 typeinfo。"""
 
-    def _eh_landingpad_type(self) -> object:
+    def _eh_landingpad_type(self: EHCodegenHost) -> object:
         return self._struct_type([self._ptr_to(self._int8), self._int32])
 
-    def _declare_eh_personality(self, name: str) -> EHIRValueLike:
+    def _declare_eh_personality(self: EHCodegenHost, name: str) -> EHIRValueLike:
         existing = self._find_global(name)
         if self._is_function_value(existing):
             return existing
@@ -36,7 +34,9 @@ class EHPersonalityAndLandingPadMixin(EHCodegenHost):
             ],
         )
 
-    def _emit_landing_pad(self, landing_pad: MirLandingPad) -> EHIRLandingPadLike:
+    def _emit_landing_pad(
+        self: EHCodegenHost, landing_pad: MirLandingPad
+    ) -> EHIRLandingPadLike:
         result_name = (
             landing_pad.result.name.strip("%")
             if landing_pad.result is not None
@@ -58,11 +58,10 @@ class EHPersonalityAndLandingPadMixin(EHCodegenHost):
             self._bind_mir_var(landing_pad.result, instruction)
         return instruction
 
-    def _eh_typeinfo_symbol(self, type_name: str) -> str:
+    def _eh_typeinfo_symbol(self: EHCodegenHost, type_name: str) -> str:
         return eh_typeinfo_symbol(type_name)
 
-    @override
-    def _eh_typeinfo_pointer(self, type_name: str) -> object:
+    def _eh_typeinfo_pointer(self: EHCodegenHost, type_name: str) -> object:
         symbol = self._eh_typeinfo_symbol(type_name)
         existing = self._find_global(symbol)
         if existing is None:
@@ -70,7 +69,9 @@ class EHPersonalityAndLandingPadMixin(EHCodegenHost):
             self._set_linkage(existing, "external")
         return existing
 
-    def _declare_eh_personalities(self, functions: list[MirFunction]) -> None:
+    def _declare_eh_personalities(
+        self: EHCodegenHost, functions: list[MirFunction]
+    ) -> None:
         self._native_personality_functions: set[str] = set()
         for function in functions:
             if function.personality is None:
@@ -101,7 +102,9 @@ class EHPersonalityAndLandingPadMixin(EHCodegenHost):
                 )
             self._native_personality_functions.add(function_name)
 
-    def _llvm_ir_with_personalities(self, functions: list[MirFunction]) -> str:
+    def _llvm_ir_with_personalities(
+        self: EHCodegenHost, functions: list[MirFunction]
+    ) -> str:
         expected = {function.name for function in functions if function.personality}
         expected.update(self._extra_personality_functions)
         missing = expected - self._native_personality_functions
@@ -113,7 +116,7 @@ class EHPersonalityAndLandingPadMixin(EHCodegenHost):
         return self._module_ir()
 
     def _register_extra_personality_function(
-        self,
+        self: EHCodegenHost,
         function_name: str,
         personality: str,
     ) -> None:

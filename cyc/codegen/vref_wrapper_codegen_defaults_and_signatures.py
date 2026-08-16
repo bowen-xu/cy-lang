@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.vref_wrapper_codegen_contracts import (
     VrefIRValueLike,
     vref_unimplemented_symbol,
@@ -16,14 +14,13 @@ from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 __all__: list[str] = ["VrefWrapperCodegenDefaultsAndSignaturesMixin"]
 
 
-class VrefWrapperCodegenDefaultsAndSignaturesMixin(VrefWrapperCodegenHost):
+class VrefWrapperCodegenDefaultsAndSignaturesMixin:
     """实现 clean wrapper signature、协议默认实现与未实现 stub。"""
 
     _builder: object
 
-    @override
     def _vref_unimplemented_stub(
-        self,
+        self: VrefWrapperCodegenHost,
         actual_name: str,
         interface_method: HirFunction,
     ) -> VrefIRValueLike:
@@ -57,9 +54,8 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin(VrefWrapperCodegenHost):
         self._builder = saved_builder
         return self._bitcast_value(stub, self._ptr_to(self._int8))
 
-    @override
     def _protocol_default_for_interface_method(
-        self,
+        self: VrefWrapperCodegenHost,
         interface_method: HirFunction,
     ) -> HirFunction | None:
         """返回 interface method 对应的 resolved protocol default function。"""
@@ -79,9 +75,8 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin(VrefWrapperCodegenHost):
                 return protocol_default_function(protocol, method)
         return None
 
-    @override
     def _protocol_default_self_value(
-        self,
+        self: VrefWrapperCodegenHost,
         default_method: HirFunction,
         actual_name: str,
         object_pointer: VrefIRValueLike,
@@ -107,8 +102,9 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin(VrefWrapperCodegenHost):
             name="protocol_default_self",
         )
 
-    @override
-    def _vref_clean_wrapper_function_type(self, method: HirFunction) -> object:
+    def _vref_clean_wrapper_function_type(
+        self: VrefWrapperCodegenHost, method: HirFunction
+    ) -> object:
         """构造 witness table clean slot 的精确 function type。"""
 
         return_type = (
@@ -128,9 +124,8 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin(VrefWrapperCodegenHost):
             )
         return self._fn_type(return_type, parameter_types)
 
-    @override
     def _vref_wrapper_param_type(
-        self,
+        self: VrefWrapperCodegenHost,
         method: HirFunction,
         parameter_type: HirType | None,
         *,
@@ -155,8 +150,9 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin(VrefWrapperCodegenHost):
                 )
         return self._llvm_type(parameter_type)
 
-    @override
-    def _vref_wrapper_value_param_count(self, method: HirFunction) -> int:
+    def _vref_wrapper_value_param_count(
+        self: VrefWrapperCodegenHost, method: HirFunction
+    ) -> int:
         """返回 wrapper signature 中除 self 外的 value parameter 数。"""
 
         if method.params and method.params[0].name == "self":

@@ -33,11 +33,8 @@ __all__: list[str] = [
 class IRValueLike(Protocol):
     """声明 memory lowering 消费的 backend value 最小接口。"""
 
-    @property
-    def type(self) -> object:
-        """返回 backend value 的 LLVM 类型句柄。"""
-
-        ...
+    type: object
+    name: str
 
 
 class IRIntegerTypeLike(Protocol):

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from cyc.codegen.list_container_clone_loop import ListContainerCloneLoopMixin
 from cyc.codegen.list_container_copy_loops import ListContainerCopyLoopsMixin
+from cyc.codegen.list_container_host import ListContainerHost
 from cyc.codegen.list_container_instruction_dispatch import (
     ListContainerInstructionDispatchMixin,
 )
@@ -15,6 +16,12 @@ from cyc.codegen.list_container_metadata_and_types import (
 )
 from cyc.codegen.list_container_value_retain import ListContainerValueRetainMixin
 from cyc.mir.ir import Opcode
+
+if TYPE_CHECKING:
+    class _ListContainerHostBase:
+        pass
+else:
+    _ListContainerHostBase = ListContainerHost
 
 __all__: list[str] = ["ListContainerCodegenMixin"]
 
@@ -26,6 +33,7 @@ class ListContainerCodegenMixin(
     ListContainerListRetainMixin,
     ListContainerCopyLoopsMixin,
     ListContainerCloneLoopMixin,
+    _ListContainerHostBase,
 ):
     """组合 list/array 指令、metadata、retain、copy 与循环生成。"""
 

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.call_codegen_contracts import (
     CallArgument,
     GroundedFunction,
@@ -19,6 +17,7 @@ from cyc.codegen.call_codegen_contracts import (
     is_supported_inline_primitive,
     is_variant_family_type,
     mir_var_hir_type,
+    reject_legacy_callable_value_generation,
     required_destination,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
@@ -30,12 +29,11 @@ from cyc.codegen.container_runtime_contracts import (
 __all__: list[str] = ["CallCodegenDirectInvocationMixin"]
 
 
-class CallCodegenDirectInvocationMixin(CallCodegenHost):
+class CallCodegenDirectInvocationMixin:
     """实现 grounded primitive 与普通 LLVM function 的直接调用。"""
 
-    @override
     def _emit_grounded_call(
-        self,
+        self: CallCodegenHost,
         instr: MirInstr,
         grounded: GroundedFunction,
         arguments: list[CallArgument],
@@ -61,12 +59,11 @@ class CallCodegenDirectInvocationMixin(CallCodegenHost):
             llvm_arguments,
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
         self._mark_unsigned(result, mir_var_hir_type(destination))
 
-    @override
     def _emit_llvm_function_call(
-        self,
+        self: CallCodegenHost,
         instr: MirInstr,
         function: ContainerIRFunctionLike,
         arguments: list[CallArgument],
@@ -104,11 +101,11 @@ class CallCodegenDirectInvocationMixin(CallCodegenHost):
         )
         if destination is None:
             return
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
         self._mark_return_value_owned(destination)
 
     def _call_argument_value(
-        self,
+        self: CallCodegenHost,
         argument: CallArgument,
         target_type: object | None,
     ) -> ContainerIRValueLike:
@@ -132,9 +129,7 @@ class CallCodegenDirectInvocationMixin(CallCodegenHost):
         hir_type = mir_var_hir_type(argument)
         if isinstance(hir_type, HirFuncType):
             if not self._callable_value_uses_clean_abi(argument):
-                self._reject_legacy_callable_value_generation(
-                    "direct callable argument"
-                )
+                reject_legacy_callable_value_generation("direct callable argument")
             if not argument.consume_callable_environment_ownership():
                 value = self._emit_callable_copy_value(value, hir_type, clean=True)
         elif isinstance(hir_type, HirListType):
@@ -156,7 +151,7 @@ class CallCodegenDirectInvocationMixin(CallCodegenHost):
             value = self._retain_variant_for_value_boundary(value, hir_type, argument)
         return value
 
-    def _mark_return_value_owned(self, destination: MirVar) -> None:
+    def _mark_return_value_owned(self: CallCodegenHost, destination: MirVar) -> None:
         """记录 direct call 返回值在目标 MIR variable 上的 ownership。"""
 
         hir_type = mir_var_hir_type(destination)

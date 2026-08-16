@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast
 
+from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.codegen.container_cleanup_contracts import OwnedArrayDestructorMetadata
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
@@ -18,14 +19,11 @@ from cyc.vref_abi import abi_identity_hash
 __all__: list[str] = ["ContainerCleanupOwnedDestructorsMixin"]
 
 
-class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
+class ContainerCleanupOwnedDestructorsMixin:
     """生成 callable、tuple、array 与 dict value 的 owned destructor。"""
 
-    _builder: object
-
-    @override
     def _callable_dtor_for_type(
-        self,
+        self: ContainerCleanupHost,
         hir_type: HirFuncType,
         *,
         clean: bool,
@@ -33,12 +31,12 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
         """返回 zero-cost callable storage 的 destructor wrapper。"""
 
         if not clean:
-            self._reject_legacy_callable_value_generation("callable destructor wrapper")
+            reject_legacy_callable_value_generation("callable destructor wrapper")
         identity = storage_abi_type_key(hir_type).stable_text()
         name = f"__cy_callable_clean_dtor_{abi_identity_hash(identity):016x}"
         existing = self._func_cache.get(name)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr])
         self._set_linkage(wrapper, "internal")
@@ -46,7 +44,7 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
 
         saved_builder = self._builder
         block = self._append_basic_block(wrapper, "entry")
-        self._builder = self._ir_builder_at(block)
+        self._set_codegen_builder(self._ir_builder_at(block))
         raw = self._function_args(wrapper)[0]
         raw.name = "raw"
         callable_ptr = self._bitcast(
@@ -58,12 +56,11 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
         self._emit_callable_free_value(callable_value, hir_type, clean=True)
         if not self._block_is_terminated():
             _ = self._ret_void()
-        self._builder = saved_builder
+        self._set_codegen_builder(saved_builder)
         return wrapper
 
-    @override
     def _tuple_owned_dtor_for_type(
-        self,
+        self: ContainerCleanupHost,
         hir_type: HirTupleType,
         *,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -97,7 +94,7 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
         name = f"__cy_tuple_dtor_{abi_identity_hash(identity):016x}"
         existing = self._func_cache.get(name)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr])
         self._set_linkage(wrapper, "internal")
@@ -105,7 +102,7 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
 
         saved_builder = self._builder
         block = self._append_basic_block(wrapper, "entry")
-        self._builder = self._ir_builder_at(block)
+        self._set_codegen_builder(self._ir_builder_at(block))
         raw = self._function_args(wrapper)[0]
         raw.name = "raw"
         tuple_ptr = self._bitcast(
@@ -131,12 +128,11 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
         )
         if not self._block_is_terminated():
             _ = self._ret_void()
-        self._builder = saved_builder
+        self._set_codegen_builder(saved_builder)
         return wrapper
 
-    @override
     def _array_owned_dtor_for_type(
-        self,
+        self: ContainerCleanupHost,
         hir_type: HirArrayType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -151,7 +147,7 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
         name = f"__cy_array_dtor_{abi_identity_hash(identity):016x}"
         existing = self._func_cache.get(name)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr])
         self._set_linkage(wrapper, "internal")
@@ -159,7 +155,7 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
 
         saved_builder = self._builder
         block = self._append_basic_block(wrapper, "entry")
-        self._builder = self._ir_builder_at(block)
+        self._set_codegen_builder(self._ir_builder_at(block))
         raw = self._function_args(wrapper)[0]
         raw.name = "raw"
         metadata = OwnedArrayDestructorMetadata(
@@ -179,12 +175,11 @@ class ContainerCleanupOwnedDestructorsMixin(ContainerCleanupHost):
         )
         if not self._block_is_terminated():
             _ = self._ret_void()
-        self._builder = saved_builder
+        self._set_codegen_builder(saved_builder)
         return wrapper
 
-    @override
     def _emit_dict_value_dtor_if_present(
-        self,
+        self: ContainerCleanupHost,
         dict_ptr: object,
         key_ptr: object,
         value_hir_type: HirType,

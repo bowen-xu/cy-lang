@@ -14,11 +14,11 @@ from cyc.hir.nodes import (
 __all__: list[str] = ["LLVMTypeCodegenRecursiveCallableMetadataMixin"]
 
 
-class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
+class LLVMTypeCodegenRecursiveCallableMetadataMixin:
     """推导 legacy metadata 字段仍需表达的 nested callable 位置。"""
 
     def _dict_value_callable_abi_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         dict_type: HirType | None,
     ) -> str | None:
         return (
@@ -29,7 +29,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         )
 
     def _dict_value_list_elem_callable_abi_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         dict_type: HirType | None,
     ) -> str | None:
         if not isinstance(dict_type, HirDictType):
@@ -57,7 +57,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _list_elem_list_elem_callable_abi_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         list_type: HirType | None,
     ) -> str | None:
         if not isinstance(list_type, HirListType):
@@ -75,7 +75,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _list_elem_dict_value_callable_abi_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         list_type: HirType | None,
     ) -> str | None:
         if not isinstance(list_type, HirListType):
@@ -88,7 +88,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return self._dict_value_list_elem_callable_abi_for_clean_signature(inner_dict)
 
     def _tuple_type_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         tuple_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(tuple_type, HirTupleType):
@@ -100,7 +100,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return abis if any(abi == "clean" for abi in abis) else None
 
     def _tuple_type_list_elem_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         tuple_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(tuple_type, HirTupleType):
@@ -115,7 +115,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return abis if any(abi == "clean" for abi in abis) else None
 
     def _tuple_type_dict_value_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         tuple_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(tuple_type, HirTupleType):
@@ -149,7 +149,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return tuple(abis) if any(abi == "clean" for abi in abis) else None
 
     def _tuple_type_tuple_elem_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         tuple_type: HirType | None,
     ) -> tuple[tuple[str | None, ...] | None, ...] | None:
         if not isinstance(tuple_type, HirTupleType):
@@ -163,7 +163,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return abis if any(abi is not None for abi in abis) else None
 
     def _list_elem_tuple_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(list_type, HirListType):
@@ -180,7 +180,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(list_type, HirListType):
@@ -199,7 +199,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         list_type: HirType | None,
     ) -> tuple[tuple[str | None, ...] | None, ...] | None:
         if not isinstance(list_type, HirListType):
@@ -218,7 +218,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         list_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(list_type, HirListType):
@@ -237,7 +237,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _dict_value_tuple_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         dict_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(dict_type, HirDictType):
@@ -254,7 +254,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         dict_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(dict_type, HirDictType):
@@ -273,7 +273,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         dict_type: HirType | None,
     ) -> tuple[tuple[str | None, ...] | None, ...] | None:
         if not isinstance(dict_type, HirDictType):
@@ -292,7 +292,7 @@ class LLVMTypeCodegenRecursiveCallableMetadataMixin(LLVMTypeCodegenHost):
         return None
 
     def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
+        self: LLVMTypeCodegenHost,
         dict_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
         if not isinstance(dict_type, HirDictType):

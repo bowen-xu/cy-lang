@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import override
+from collections.abc import Callable, Iterable
+from typing import Protocol, cast
 
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
@@ -17,12 +17,28 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
 
 
-class ContainerCleanupElementDestructorsMixin(ContainerCleanupHost):
+class _ExternalClassDestructorHost(Protocol):
+    """声明外部 class destructor 声明所需的 module metadata 与 IR factory。"""
+
+    _external_dependency_value_type_origins: dict[str, str]
+    _func_cache: dict[str, object]
+    _void: object
+
+    def _ptr_to(self, typ: object) -> object: ...
+    def _llvm_type(self, hir_type: HirType | None) -> object: ...
+    def _create_function(
+        self,
+        name: str,
+        return_type: object,
+        argument_types: Iterable[object],
+    ) -> ContainerIRFunctionLike: ...
+
+
+class ContainerCleanupElementDestructorsMixin:
     """生成 list element 与 dict value 的逆序 destructor loop。"""
 
-    @override
     def _emit_list_element_dtors(
-        self,
+        self: ContainerCleanupHost,
         list_ptr: object,
         list_type: HirType,
         *,
@@ -98,9 +114,8 @@ class ContainerCleanupElementDestructorsMixin(ContainerCleanupHost):
             "list_cleanup",
         )
 
-    @override
     def _emit_dict_value_dtors(
-        self,
+        self: ContainerCleanupHost,
         dict_ptr: object,
         dict_type: HirType,
         *,
@@ -153,9 +168,8 @@ class ContainerCleanupElementDestructorsMixin(ContainerCleanupHost):
             "dict_cleanup",
         )
 
-    @override
     def _emit_indexed_cleanup_loop(
-        self,
+        self: ContainerCleanupHost,
         length: object,
         get_raw_ptr: Callable[[ContainerIRValueLike], ContainerIRValueLike],
         dtor: ContainerIRFunctionLike,
@@ -193,9 +207,8 @@ class ContainerCleanupElementDestructorsMixin(ContainerCleanupHost):
 
         self._position_at_end(done_block)
 
-    @override
     def _class_dtor_for_type(
-        self,
+        self: ContainerCleanupHost,
         hir_type: HirType,
     ) -> ContainerIRFunctionLike | None:
         """返回当前或外部 module class value 的 destructor。"""
@@ -209,9 +222,8 @@ class ContainerCleanupElementDestructorsMixin(ContainerCleanupHost):
             )
         return self._class_destructor_function(class_name)
 
-    @override
     def _external_dependency_class_destructor_function(
-        self,
+        self: _ExternalClassDestructorHost,
         class_name: str,
         hir_type: HirType,
     ) -> ContainerIRFunctionLike | None:
@@ -223,7 +235,7 @@ class ContainerCleanupElementDestructorsMixin(ContainerCleanupHost):
         symbol = f"{origin}__{class_name}____del__"
         existing = self._func_cache.get(symbol)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
         ptr_type = self._ptr_to(self._llvm_type(hir_type))
         fn = self._create_function(symbol, self._void, [ptr_type])
         self._func_cache[symbol] = fn

@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     optional_ir_pointer_pointee,
 )
 from cyc.codegen.variant_codegen_contracts import (
-    VariantInstructionMetadata,
     bind_variant_storage_metadata,
     ir_value_type,
     mir_var_hir_type,
@@ -19,15 +16,7 @@ from cyc.codegen.variant_codegen_contracts import (
     variant_instruction_metadata,
 )
 from cyc.codegen.variant_codegen_host import VariantCodegenHost
-from cyc.hir.nodes import (
-    HirCrefType,
-    HirFuncType,
-    HirRefType,
-    HirTupleType,
-    HirType,
-    HirUnresolvedType,
-)
-from cyc.hir.type_normalization import is_variant_family_type
+from cyc.hir.nodes import HirType, HirUnresolvedType
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
     clean_callable_storage_abi_for_type,
@@ -37,11 +26,10 @@ from cyc.mir.ir import MirInstr
 __all__: list[str] = ["VariantCodegenConstructionAndAccessMixin"]
 
 
-class VariantCodegenConstructionAndAccessMixin(VariantCodegenHost):
+class VariantCodegenConstructionAndAccessMixin:
     """实现 variant value ABI 的构造、查询与解包。"""
 
-    @override
-    def _emit_variant_new(self, instr: MirInstr) -> None:
+    def _emit_variant_new(self: VariantCodegenHost, instr: MirInstr) -> None:
         """构造包含 tag 与 payload 的 variant value。"""
 
         lhs = required_lhs(instr)
@@ -124,7 +112,7 @@ class VariantCodegenConstructionAndAccessMixin(VariantCodegenHost):
             )
             value = self._coerce_value_to_type(value, llvm_value_type)
             _ = self._store(value, typed_data_ptr)
-        self._bind_mir_var(destination, self._load(slot, name=name))
+        _ = self._bind_mir_var(destination, self._load(slot, name=name))
         if member_callable_storage_abis is not None:
             destination.callable_storage_abi = CallableStorageAbi.variant(
                 member_callable_storage_abis
@@ -135,101 +123,12 @@ class VariantCodegenConstructionAndAccessMixin(VariantCodegenHost):
             and not self._variant_contains_runtime_callable_storage(variant_type),
         )
 
-    @override
-    def _llvm_variant_member_value_type(
-        self,
-        value_type: HirType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-    ) -> object:
-        """按 callable storage metadata 选择成员的 LLVM storage 类型。"""
-
-        if isinstance(
-            value_type, HirFuncType
-        ) and self._callable_metadata_uses_clean_abi(
-            callable_abi=callable_abi,
-            callable_storage_abi=callable_storage_abi,
-        ):
-            return self._llvm_clean_callable_type(value_type)
-        if isinstance(value_type, HirTupleType) and (
-            callable_storage_abi is not None
-            or tuple_elem_callable_abis is not None
-            or tuple_elem_tuple_elem_callable_abis is not None
-        ):
-            tuple_storage_abi = (
-                callable_storage_abi
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "tuple"
-                else None
-            )
-            return self._llvm_tuple_type_for_abi(
-                value_type,
-                callable_storage_abi=tuple_storage_abi,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-            )
-        if is_variant_family_type(value_type) and callable_storage_abi is not None:
-            variant_storage_abi = (
-                callable_storage_abi if callable_storage_abi.kind == "variant" else None
-            )
-            return self._llvm_variant_type(
-                value_type,
-                callable_storage_abi=variant_storage_abi,
-            )
-        if isinstance(value_type, (HirRefType, HirCrefType)) and (
-            callable_storage_abi is not None
-        ):
-            return self._llvm_type_for_callable_storage_abi(
-                value_type,
-                callable_storage_abi,
-            )
-        return self._llvm_type(value_type)
-
-    @override
-    def _llvm_variant_member_value_type_from_meta(
-        self,
-        value_type: HirType,
-        metadata: VariantInstructionMetadata,
-    ) -> object:
-        """从 MIR metadata 解析成员 LLVM storage 类型。"""
-
-        return self._llvm_variant_member_value_type(
-            value_type,
-            callable_storage_abi=metadata.get("callable_storage_abi"),
-            callable_abi=metadata.get("callable_abi"),
-            tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-            tuple_elem_tuple_elem_callable_abis=metadata.get(
-                "tuple_elem_tuple_elem_callable_abis"
-            ),
-        )
-
-    @override
-    def _llvm_variant_member_value_type_from_storage_abi(
-        self,
-        value_type: HirType,
-        callable_storage_abi: CallableStorageAbi | None,
-    ) -> object:
-        """从 recursive ABI 解析成员 LLVM storage 类型。"""
-
-        return self._llvm_variant_member_value_type(
-            value_type,
-            callable_storage_abi=callable_storage_abi,
-        )
-
-    @override
-    def _emit_variant_tag(self, instr: MirInstr) -> None:
+    def _emit_variant_tag(self: VariantCodegenHost, instr: MirInstr) -> None:
         """提取 variant runtime tag。"""
 
         destination = required_destination(instr)
         variant_value = self._get_operand(required_lhs(instr))
-        self._bind_mir_var(
+        _ = self._bind_mir_var(
             destination,
             self._extract_value(
                 variant_value,
@@ -238,8 +137,7 @@ class VariantCodegenConstructionAndAccessMixin(VariantCodegenHost):
             ),
         )
 
-    @override
-    def _emit_variant_type_id(self, instr: MirInstr) -> None:
+    def _emit_variant_type_id(self: VariantCodegenHost, instr: MirInstr) -> None:
         """按 runtime tag 选择成员的稳定类型标识。"""
 
         self._emit_variant_integer_projection(
@@ -247,15 +145,14 @@ class VariantCodegenConstructionAndAccessMixin(VariantCodegenHost):
             variant_instruction_metadata(instr).get("type_ids", []),
         )
 
-    @override
-    def _emit_variant_hasattr(self, instr: MirInstr) -> None:
+    def _emit_variant_hasattr(self: VariantCodegenHost, instr: MirInstr) -> None:
         """按 runtime tag 选择成员的属性存在标志。"""
 
         values = variant_instruction_metadata(instr).get("member_results", [])
         self._emit_variant_integer_projection(instr, values, boolean_result=True)
 
     def _emit_variant_integer_projection(
-        self,
+        self: VariantCodegenHost,
         instr: MirInstr,
         values: list[int],
         *,
@@ -289,10 +186,9 @@ class VariantCodegenConstructionAndAccessMixin(VariantCodegenHost):
                 result,
                 name=f"{name}_sel_{index}",
             )
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
-    @override
-    def _emit_variant_unwrap(self, instr: MirInstr) -> None:
+    def _emit_variant_unwrap(self: VariantCodegenHost, instr: MirInstr) -> None:
         """按已解析成员类型从 variant payload 解包值。"""
 
         destination = required_destination(instr)
@@ -315,5 +211,5 @@ class VariantCodegenConstructionAndAccessMixin(VariantCodegenHost):
             name=f"{name}_ptr",
         )
         value = self._load(typed_data_ptr, name=name)
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
         bind_variant_storage_metadata(destination, member_type, metadata)

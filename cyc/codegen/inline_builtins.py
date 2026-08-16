@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import re
-from typing import Protocol
+from typing import Protocol, cast
 
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.type_predicates import LLVMTypePredicateMixin
 from cyc.codegen.types import LLVMTypeCodegenMixin
 from cyc.grounding.grounded import (
@@ -42,7 +46,9 @@ _COMPARE_PREDICATES = {
 class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
     """Emit internal always-inline LLVM bodies for selected grounded builtins."""
 
-    def _define_inline_builtin(self, grounded: GroundedFunction) -> object:
+    def _define_inline_builtin(
+        self, grounded: GroundedFunction
+    ) -> ContainerIRFunctionLike:
         symbol = grounded.c_symbol or grounded.name
         existing = self._find_global(symbol)
         if self._is_function_value(existing) and not existing.is_declaration:
@@ -151,7 +157,9 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             return self._fsub(self._const(operand.type, 0.0), operand, name="result")
         return self._sub(self._const(operand.type, 0), operand, name="result")
 
-    def _emit_inline_invert(self, operand: _InlineIRValue) -> _InlineIRValue:
+    def _emit_inline_invert(
+        self, operand: _InlineIRValue
+    ) -> _InlineIRValue:
         return self._xor(operand, self._const(operand.type, -1), name="result")
 
     def _emit_inline_add_sub_mul(
@@ -318,15 +326,15 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
 
     def _emit_inline_primitive_conversion(
         self,
-        value: _InlineIRValue,
+        value: object,
         target_type: object,
         *,
         source_unsigned: bool = False,
         target_unsigned: bool = False,
-    ) -> _InlineIRValue | None:
+    ) -> ContainerIRValueLike | None:
         """Emit a primitive scalar conversion, or return None when not applicable."""
         return self._emit_inline_scalar_conversion(
-            value,
+            cast(_InlineIRValue, value),
             target_type,
             source_unsigned=source_unsigned,
             target_unsigned=target_unsigned,
@@ -370,7 +378,9 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             return self._fptrunc(value, target_type)
         return None
 
-    def _inline_type_is_unsigned(self, type_name: str) -> bool:
+    def _inline_type_is_unsigned(
+        self, type_name: str
+    ) -> bool:
         return type_name == "bool" or bool(re.match(r"^uint\d+$", type_name))
 
     def _inline_type_width(self, type_name: str) -> int:
@@ -400,10 +410,14 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             intrinsic, [value], name="fptoui_sat" if target_unsigned else "fptosi_sat"
         )
 
-    def _llvm_intrinsic_int_suffix(self, typ: _InlineIRIntegerType) -> str:
+    def _llvm_intrinsic_int_suffix(
+        self, typ: _InlineIRIntegerType
+    ) -> str:
         return f"i{typ.width}"
 
-    def _llvm_intrinsic_float_suffix(self, typ: object) -> str:
+    def _llvm_intrinsic_float_suffix(
+        self, typ: object
+    ) -> str:
         if self._is_float32_type(typ):
             return "f32"
         if self._is_float64_type(typ):
@@ -412,10 +426,14 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             f"unsupported floating-point LLVM type for conversion intrinsic: {typ}"
         )
 
-    def _inline_type_is_float_name(self, type_name: str) -> bool:
+    def _inline_type_is_float_name(
+        self, type_name: str
+    ) -> bool:
         return type_name.startswith("float")
 
-    def _inline_common_numeric_type_name(self, lhs_type: str, rhs_type: str) -> str:
+    def _inline_common_numeric_type_name(
+        self, lhs_type: str, rhs_type: str
+    ) -> str:
         if self._inline_type_is_float_name(lhs_type) or self._inline_type_is_float_name(
             rhs_type
         ):
@@ -437,7 +455,9 @@ class InlineBuiltinCodegenMixin(LLVMTypeCodegenMixin, LLVMTypePredicateMixin):
             return f"uint{width}"
         return f"int{width}"
 
-    def _inline_common_numeric_type(self, lhs_type: str, rhs_type: str) -> object:
+    def _inline_common_numeric_type(
+        self, lhs_type: str, rhs_type: str
+    ) -> object:
         return self._llvm_type_name(
             self._inline_common_numeric_type_name(lhs_type, rhs_type)
         )

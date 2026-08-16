@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.function_codegen_contracts import (
     mir_variable_type,
     tuple_callable_storage_abi,
@@ -22,11 +20,12 @@ from cyc.mir.ir import MirFunction, MirVar
 __all__: list[str] = ["FunctionCodegenDeclarationsMixin"]
 
 
-class FunctionCodegenDeclarationsMixin(FunctionCodegenHost):
+class FunctionCodegenDeclarationsMixin:
     """把 MIR function/parameter metadata 映射为 backend function signatures。"""
 
-    @override
-    def _llvm_return_type_for_function(self, function: MirFunction) -> object:
+    def _llvm_return_type_for_function(
+        self: FunctionCodegenHost, function: MirFunction
+    ) -> object:
         """返回 MIR function 的 callable-aware LLVM return type。"""
 
         return_hir_type = function.return_type
@@ -42,7 +41,7 @@ class FunctionCodegenDeclarationsMixin(FunctionCodegenHost):
         return return_type
 
     def _return_storage_type(
-        self,
+        self: FunctionCodegenHost,
         function: MirFunction,
         return_hir_type: HirType,
     ) -> object:
@@ -82,7 +81,7 @@ class FunctionCodegenDeclarationsMixin(FunctionCodegenHost):
         return self._llvm_type(return_hir_type)
 
     def _reference_return_storage_type(
-        self,
+        self: FunctionCodegenHost,
         function: MirFunction,
         return_hir_type: HirRefType | HirCrefType,
     ) -> object | None:
@@ -104,8 +103,7 @@ class FunctionCodegenDeclarationsMixin(FunctionCodegenHost):
             inner_type = self._int8
         return self._ptr_to(inner_type)
 
-    @override
-    def _declare_function(self, function: MirFunction) -> None:
+    def _declare_function(self: FunctionCodegenHost, function: MirFunction) -> None:
         """声明供 forward references 使用的 backend function stub。"""
 
         receiver_type = self._method_receiver_type(function)
@@ -126,7 +124,9 @@ class FunctionCodegenDeclarationsMixin(FunctionCodegenHost):
             self._function_add_attribute(llvm_function, attribute)
         self._func_cache[function.name] = llvm_function
 
-    def _method_receiver_type(self, function: MirFunction) -> object | None:
+    def _method_receiver_type(
+        self: FunctionCodegenHost, function: MirFunction
+    ) -> object | None:
         """返回绑定 method receiver 的 class backend type。"""
 
         if not function.is_method or not function.binds_receiver:
@@ -139,7 +139,7 @@ class FunctionCodegenDeclarationsMixin(FunctionCodegenHost):
         return self._class_types.get(class_name)
 
     def _parameter_type(
-        self,
+        self: FunctionCodegenHost,
         function: MirFunction,
         parameter: MirVar,
         index: int,
@@ -165,7 +165,7 @@ class FunctionCodegenDeclarationsMixin(FunctionCodegenHost):
         return self._hir_parameter_type(parameter, parameter_type)
 
     def _hir_parameter_type(
-        self,
+        self: FunctionCodegenHost,
         parameter: MirVar,
         parameter_type: HirType,
     ) -> object:
@@ -201,7 +201,7 @@ class FunctionCodegenDeclarationsMixin(FunctionCodegenHost):
         return self._llvm_param_type(parameter_type)
 
     def _reference_parameter_type(
-        self,
+        self: FunctionCodegenHost,
         parameter: MirVar,
         parameter_type: HirRefType | HirCrefType,
     ) -> object | None:

@@ -1,6 +1,6 @@
 """声明 set container fragments 消费的静态宿主能力。"""
 
-from typing import ClassVar
+from typing import ClassVar, Protocol
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -19,15 +19,19 @@ __all__: list[str] = ["SetContainerHost"]
 
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
-class SetContainerHost(ContainerRuntimeHost):
+class SetContainerHost(ContainerRuntimeHost, Protocol):
     """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle 能力。"""
 
     _SET_CONTAINER_OPS: ClassVar[set[Opcode]]
     _int64: object
 
     def _get_operand(self, operand: MirOperand) -> ContainerIRValueLike: ...
-    def _get_global(self, name: str) -> ContainerIRFunctionLike: ...
-    def _bind_mir_var(self, var: MirVar, value: object) -> None: ...
+    def _get_global(
+        self,
+        name: str,
+        module: object | None = None,
+    ) -> ContainerIRFunctionLike: ...
+    def _bind_mir_var(self, variable: MirVar, value: object) -> object: ...
     def _bind_set_metadata_from_meta(
         self,
         var: MirVar,

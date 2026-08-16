@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.vref_wrapper_codegen_contracts import VrefIRValueLike
 from cyc.codegen.vref_wrapper_codegen_host import VrefWrapperCodegenHost
 from cyc.hir.nodes import (
@@ -18,11 +16,12 @@ from cyc.hir.nodes import (
 __all__: list[str] = ["VrefWrapperCodegenTypeKeysAndConstantsMixin"]
 
 
-class VrefWrapperCodegenTypeKeysAndConstantsMixin(VrefWrapperCodegenHost):
+class VrefWrapperCodegenTypeKeysAndConstantsMixin:
     """实现 vref type-key 规范化与默认参数常量生成。"""
 
-    @override
-    def _normalize_type_for_key(self, hir_type: HirType) -> HirType:
+    def _normalize_type_for_key(
+        self: VrefWrapperCodegenHost, hir_type: HirType
+    ) -> HirType:
         """递归规范化引用包装内的语义类型。"""
 
         if isinstance(hir_type, HirRefType):
@@ -33,8 +32,7 @@ class VrefWrapperCodegenTypeKeysAndConstantsMixin(VrefWrapperCodegenHost):
             return HirVrefType(self._normalize_type_for_key(hir_type.inner))
         return hir_type
 
-    @override
-    def _static_class_type_id(self, class_name: str) -> int:
+    def _static_class_type_id(self: VrefWrapperCodegenHost, class_name: str) -> int:
         """生成保持既有 witness ABI 的稳定 class type id。"""
 
         result = 1469598103934665603
@@ -44,9 +42,8 @@ class VrefWrapperCodegenTypeKeysAndConstantsMixin(VrefWrapperCodegenHost):
             result &= 0x7FFFFFFFFFFFFFFF
         return result
 
-    @override
     def _constant_from_hir_expr(
-        self,
+        self: VrefWrapperCodegenHost,
         expression: HirExpression,
         target_type: object,
     ) -> VrefIRValueLike:

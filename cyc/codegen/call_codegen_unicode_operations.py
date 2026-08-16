@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import override
 
 from cyc.codegen.call_codegen_contracts import (
     EXTENDED_PICTOGRAPHIC_RANGES,
@@ -27,12 +26,11 @@ from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 __all__: list[str] = ["CallCodegenUnicodeOperationsMixin"]
 
 
-class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
+class CallCodegenUnicodeOperationsMixin:
     """封装 dispatch_and_strings 相关的 LLVM 调用生成。"""
 
-    @override
     def _decode_utf8_codepoint(
-        self,
+        self: CallCodegenHost,
         ptr: ContainerIRValueLike,
         index: ContainerIRValueLike,
         length: ContainerIRValueLike,
@@ -165,7 +163,7 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
         return codepoint, width
 
     def _load_str_byte_i64(
-        self,
+        self: CallCodegenHost,
         ptr: ContainerIRValueLike,
         index: ContainerIRValueLike,
         name: str,
@@ -175,7 +173,7 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
         return self._zext(byte, self._int64, name=f"{name}_i64")
 
     def _byte_in_range(
-        self,
+        self: CallCodegenHost,
         value: ContainerIRValueLike,
         low: int,
         high: int,
@@ -190,14 +188,14 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
         return self._and_(ge_low, le_high, name=name)
 
     def _is_utf8_continuation(
-        self,
+        self: CallCodegenHost,
         value: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
         return self._byte_in_range(value, 0x80, 0xBF, name)
 
     def _utf8_special_range_ok(
-        self,
+        self: CallCodegenHost,
         first: ContainerIRValueLike,
         second: ContainerIRValueLike,
         is_ascii: ContainerIRValueLike,
@@ -264,17 +262,15 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
             name=f"{name}_special_ok",
         )
 
-    @override
     def _is_grapheme_extend_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
         return self._codepoint_in_any_range(codepoint, GRAPHEME_EXTEND_RANGES, name)
 
-    @override
     def _is_regional_indicator_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -282,33 +278,29 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
             codepoint, GRAPHEME_REGIONAL_INDICATOR_RANGES, name
         )
 
-    @override
     def _is_grapheme_control_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
         return self._codepoint_in_any_range(codepoint, GRAPHEME_CONTROL_RANGES, name)
 
-    @override
     def _is_grapheme_cr_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
         return self._codepoint_in_any_range(codepoint, GRAPHEME_CR_RANGES, name)
 
-    @override
     def _is_grapheme_lf_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
         return self._codepoint_in_any_range(codepoint, GRAPHEME_LF_RANGES, name)
 
-    @override
     def _is_extended_pictographic_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -316,25 +308,22 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
             codepoint, EXTENDED_PICTOGRAPHIC_RANGES, name
         )
 
-    @override
     def _is_grapheme_prepend_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
         return self._codepoint_in_any_range(codepoint, GRAPHEME_PREPEND_RANGES, name)
 
-    @override
     def _is_grapheme_zwj_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
         return self._codepoint_in_any_range(codepoint, GRAPHEME_ZWJ_RANGES, name)
 
-    @override
     def _is_grapheme_incb_consonant_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -342,9 +331,8 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
             codepoint, GRAPHEME_INCB_CONSONANT_RANGES, name
         )
 
-    @override
     def _is_grapheme_incb_extend_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -352,9 +340,8 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
             codepoint, GRAPHEME_INCB_EXTEND_RANGES, name
         )
 
-    @override
     def _is_grapheme_incb_linker_codepoint(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -362,9 +349,8 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
             codepoint, GRAPHEME_INCB_LINKER_RANGES, name
         )
 
-    @override
     def _next_grapheme_incb_state(
-        self,
+        self: CallCodegenHost,
         previous: ContainerIRValueLike,
         is_consonant: ContainerIRValueLike,
         is_extend: ContainerIRValueLike,
@@ -410,9 +396,8 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
             name=name,
         )
 
-    @override
     def _hangul_grapheme_category(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -459,9 +444,8 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
         )
         return self._select(is_lvt, self._const_i64(5), category, name=f"{name}_cat")
 
-    @override
     def _hangul_no_break(
-        self,
+        self: CallCodegenHost,
         previous: ContainerIRValueLike,
         current: ContainerIRValueLike,
         name: str,
@@ -514,7 +498,7 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
         )
 
     def _codepoint_in_range(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         low: int,
         high: int,
@@ -529,7 +513,7 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
         return self._and_(ge_low, le_high, name=name)
 
     def _codepoint_in_any_range(
-        self,
+        self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
         ranges: Sequence[tuple[int, int, str]],
         name: str,
@@ -544,9 +528,8 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
             )
         return result if result is not None else self._const_i1(0)
 
-    @override
     def _trap_if_str_range_invalid(
-        self,
+        self: CallCodegenHost,
         start: ContainerIRValueLike,
         stop: ContainerIRValueLike,
         length: ContainerIRValueLike,
@@ -573,7 +556,7 @@ class CallCodegenUnicodeOperationsMixin(CallCodegenHost):
         self._trap_if_condition(invalid, name)
 
     def _trap_if_condition(
-        self,
+        self: CallCodegenHost,
         cond: ContainerIRValueLike,
         name: str,
     ) -> None:

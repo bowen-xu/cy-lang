@@ -30,18 +30,18 @@ class LLVMIRTypeFactoryMixin(IRFactoryCapabilityHost):
     def _ptr_to(self, typ: object) -> object:
         return self.ir_backend().pointer_type(typ)
 
-    def _array_type(self, element_type: object, count: int) -> object:
-        return self.ir_backend().array_type(element_type, count)
+    def _array_type(self, elem_type: object, count: int) -> object:
+        return self.ir_backend().array_type(elem_type, count)
 
-    def _struct_type(self, element_types: Iterable[object]) -> object:
-        return self.ir_backend().literal_struct_type(tuple(element_types))
+    def _struct_type(self, elements: Iterable[object]) -> object:
+        return self.ir_backend().literal_struct_type(tuple(elements))
 
     def _fn_type(
         self,
-        ret_type: object,
-        arg_types: Iterable[object] = (),
+        return_type: object,
+        argument_types: Iterable[object] = (),
     ) -> object:
-        return self.ir_backend().function_type(ret_type, tuple(arg_types))
+        return self.ir_backend().function_type(return_type, tuple(argument_types))
 
     def _fn_ptr_type(
         self,

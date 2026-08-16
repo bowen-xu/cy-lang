@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast
 
 from cyc.codegen.call_codegen_contracts import (
     CallArgument,
@@ -19,15 +19,15 @@ from cyc.codegen.call_codegen_contracts import (
     required_slice_bounds,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.container_runtime_contracts import ContainerIRFunctionLike
 
 __all__: list[str] = ["CallCodegenDispatchAndStringBuiltinsMixin"]
 
 
-class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
+class CallCodegenDispatchAndStringBuiltinsMixin:
     """封装 dispatch_and_strings 相关的 LLVM 调用生成。"""
 
-    @override
-    def _emit_call_instr(self, instr: MirInstr) -> bool:
+    def _emit_call_instr(self: CallCodegenHost, instr: MirInstr) -> bool:
         """分派 MIR CALL 与 callable lifecycle 指令。"""
 
         if instr.opcode == Opcode.CALLABLE_COPY:
@@ -74,13 +74,16 @@ class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
 
         callee = self._func_cache.get(func_name)
         if callee is not None:
-            self._emit_llvm_function_call(instr, callee, args_raw)
+            self._emit_llvm_function_call(
+                instr,
+                cast(ContainerIRFunctionLike, callee),
+                args_raw,
+            )
             return True
 
         raise NameError(f"Unknown function during LLVM codegen: {func_name}")
 
-    @override
-    def _emit_print_call(self, args_raw: list[CallArgument]) -> None:
+    def _emit_print_call(self: CallCodegenHost, args_raw: list[CallArgument]) -> None:
         """生成单个 string 参数的 print support 调用。"""
 
         if len(args_raw) != 1 or not isinstance(args_raw[0], MirVar):
@@ -90,9 +93,8 @@ class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
         if fn:
             _ = self._call(fn, [str_val])
 
-    @override
     def _emit_str_literal_call(
-        self,
+        self: CallCodegenHost,
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
@@ -111,19 +113,17 @@ class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
         value = self._null(self._str_llvm_type)
         value = self._insert_value(value, ptr, 0, name="str_ptr")
         value = self._insert_value(value, self._const_i64(len(data)), 1, name="str_val")
-        self._bind_mir_var(required_destination(instr), value)
+        _ = self._bind_mir_var(required_destination(instr), value)
 
-    @override
-    def _emit_str_len(self, instr: MirInstr) -> None:
+    def _emit_str_len(self: CallCodegenHost, instr: MirInstr) -> None:
         """生成按 byte 计数的 string length。"""
 
         destination = required_destination(instr)
         value = self._get_operand(required_lhs(instr))
         length = self._extract_value(value, 1, name=destination.name.strip("%"))
-        self._bind_mir_var(destination, length)
+        _ = self._bind_mir_var(destination, length)
 
-    @override
-    def _emit_str_byte_at(self, instr: MirInstr) -> None:
+    def _emit_str_byte_at(self: CallCodegenHost, instr: MirInstr) -> None:
         """生成带范围检查的 string byte 读取。"""
 
         destination = required_destination(instr)
@@ -142,11 +142,10 @@ class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
         )
         byte_ptr = self._gep(ptr, [index], name=f"{name}_addr")
         byte = self._load(byte_ptr, name=name)
-        self._bind_mir_var(destination, byte)
+        _ = self._bind_mir_var(destination, byte)
         self._mark_unsigned(byte, mir_var_hir_type(destination))
 
-    @override
-    def _emit_str_byte_slice(self, instr: MirInstr) -> None:
+    def _emit_str_byte_slice(self: CallCodegenHost, instr: MirInstr) -> None:
         """生成共享原 byte storage 的 string slice。"""
 
         destination = required_destination(instr)
@@ -169,10 +168,9 @@ class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
         result = self._null(self._str_llvm_type)
         result = self._insert_value(result, slice_ptr, 0, name=f"{name}_value_ptr")
         result = self._insert_value(result, slice_len, 1, name=name)
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
-    @override
-    def _emit_str_codepoint_at(self, instr: MirInstr) -> None:
+    def _emit_str_codepoint_at(self: CallCodegenHost, instr: MirInstr) -> None:
         """生成带范围检查的 UTF-8 codepoint 解码。"""
 
         destination = required_destination(instr)
@@ -189,10 +187,9 @@ class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
             name=name,
         )
         codepoint, _width = self._decode_utf8_codepoint(ptr, index, length, name)
-        self._bind_mir_var(destination, codepoint)
+        _ = self._bind_mir_var(destination, codepoint)
 
-    @override
-    def _emit_str_codepoint_len(self, instr: MirInstr) -> None:
+    def _emit_str_codepoint_len(self: CallCodegenHost, instr: MirInstr) -> None:
         """生成 UTF-8 codepoint 数量扫描。"""
 
         destination = required_destination(instr)
@@ -246,10 +243,9 @@ class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
 
         self._position_at_end(done_block)
         result = self._load(count_slot, name=name)
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
-    @override
-    def _emit_str_grapheme_len(self, instr: MirInstr) -> None:
+    def _emit_str_grapheme_len(self: CallCodegenHost, instr: MirInstr) -> None:
         """生成 Unicode extended grapheme cluster 数量扫描。"""
 
         destination = required_destination(instr)
@@ -549,4 +545,4 @@ class CallCodegenDispatchAndStringBuiltinsMixin(CallCodegenHost):
 
         self._position_at_end(done_block)
         result = self._load(count_slot, name=instr.dest.name.strip("%"))
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)

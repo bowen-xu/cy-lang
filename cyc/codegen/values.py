@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.value_codegen_contracts import (
     constant_payload,
     integer_type_width,
@@ -29,55 +30,63 @@ from cyc.mir.ir import MirOperand, MirVar
 __all__: list[str] = ["LLVMValueCodegenMixin"]
 
 
-class LLVMValueCodegenMixin(ValueCodegenHost):
+class LLVMValueCodegenMixin:
     """Shared helpers for mapping MIR operands onto LLVM IR values."""
 
-    def _bind_mir_var(self, var: MirVar, value: object) -> object:
+    def _bind_mir_var(
+        self: ValueCodegenHost,
+        variable: MirVar,
+        value: object,
+    ) -> ContainerIRValueLike:
         """Bind a MIR variable object to its LLVM value.
 
         MIR names are human-oriented and may repeat across scopes or CFG
         construction phases. The object binding is authoritative; the string
         binding remains as a compatibility fallback for older lowering code.
         """
-        self._mir_var_cache[id(var)] = value
-        self._var_cache[var.name] = value
-        return value
+        self._mir_var_cache[id(variable)] = value
+        self._var_cache[variable.name] = value
+        return cast(ContainerIRValueLike, value)
 
-    def _lookup_mir_var(self, var: MirVar) -> object:
-        cached = self._mir_var_cache.get(id(var))
+    def _lookup_mir_var(
+        self: ValueCodegenHost, variable: MirVar
+    ) -> ContainerIRValueLike:
+        cached = self._mir_var_cache.get(id(variable))
         if cached is not None:
-            return cached
+            return cast(ContainerIRValueLike, cached)
 
-        name = var.name
+        name = variable.name
         if name in self._var_cache:
-            return self._var_cache[name]
+            return cast(ContainerIRValueLike, self._var_cache[name])
         clean = name.lstrip("%")
         if clean in self._var_cache:
-            return self._var_cache[clean]
+            return cast(ContainerIRValueLike, self._var_cache[clean])
         prefixed = f"%{clean}"
         if prefixed in self._var_cache:
-            return self._var_cache[prefixed]
+            return cast(ContainerIRValueLike, self._var_cache[prefixed])
         for func in self._func_cache.values():
             for arg in self._function_args(func):
                 if arg.name == clean or arg.name == name:
                     return arg
         raise KeyError(f"Unknown variable during LLVM codegen: {name}")
 
-    def _get_operand(self, op: MirOperand | None) -> object:
+    def _get_operand(
+        self: ValueCodegenHost, operand: MirOperand | None
+    ) -> ContainerIRValueLike:
         """Resolve a MIR operand to an LLVM Value."""
-        if op is None:
+        if operand is None:
             return self._const_i64(0)
 
-        operand_value = cast(object, op.value)
-        if op.kind == "var":
+        operand_value = operand.value
+        if operand.kind == "var":
             if isinstance(operand_value, MirVar):
                 return self._lookup_mir_var(operand_value)
             if self._is_llvm_value(operand_value):
                 return operand_value
             raise TypeError(f"Unsupported var operand value: {operand_value!r}")
 
-        if op.kind == "const":
-            operand_type = cast(HirType | None, op.type)
+        if operand.kind == "const":
+            operand_type = cast(HirType | None, operand.type)
             llvm_type = (
                 self._llvm_type(operand_type) if operand_type is not None else None
             )
@@ -98,13 +107,13 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
                 return self._const(llvm_type or self._int64, 0)
             raise TypeError(f"Unsupported const operand value: {operand_value!r}")
 
-        raise TypeError(f"Unsupported operand kind: {op.kind}")
+        raise TypeError(f"Unsupported operand kind: {operand.kind}")
 
     def _make_const(
-        self,
+        self: ValueCodegenHost,
         value: float | bool,
         hir_type: HirType | None = None,
-    ) -> object:
+    ) -> ContainerIRValueLike:
         llvm_type = self._llvm_type(hir_type) if hir_type is not None else None
         if self._is_void_type(llvm_type):
             llvm_type = None
@@ -118,22 +127,24 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
             return self._const(llvm_type, float(value))
         return self._const(llvm_type or self._int64, value)
 
-    def _const_i64(self, value: int) -> object:
+    def _const_i64(self: ValueCodegenHost, value: int) -> ContainerIRValueLike:
         return self._const(self._int64, int(value))
 
-    def _const_i32(self, value: int) -> object:
+    def _const_i32(self: ValueCodegenHost, value: int) -> ContainerIRValueLike:
         return self._const(self._int32, int(value))
 
-    def _const_i1(self, value: bool | int) -> object:
+    def _const_i1(self: ValueCodegenHost, value: bool | int) -> ContainerIRValueLike:
         return self._const(self._int1, 1 if bool(value) else 0)
 
-    def _null(self, typ: object) -> object:
+    def _null(self: ValueCodegenHost, typ: object) -> ContainerIRValueLike:
         return self._const(typ, None)
 
-    def _is_null_constant(self, value: object) -> bool:
+    def _is_null_constant(self: ValueCodegenHost, value: object) -> bool:
         return self._is_constant_value(value) and constant_payload(value) is None
 
-    def _zero_llvm_constant(self, typ: object) -> object:
+    def _zero_llvm_constant(
+        self: ValueCodegenHost, typ: object
+    ) -> ContainerIRValueLike:
         if self._is_literal_struct_type(typ) or self._is_array_type(typ):
             return self._null(typ)
         if optional_pointer_pointee(typ) is not None:
@@ -142,20 +153,22 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
             return self._const(typ, 0.0)
         return self._const(typ, 0)
 
-    def _zero_constant_for_type(self, hir_type: HirType | None) -> object:
+    def _zero_constant_for_type(
+        self: ValueCodegenHost, hir_type: HirType | None
+    ) -> ContainerIRValueLike:
         llvm_type = self._llvm_type(hir_type) if hir_type is not None else self._int64
         return self._zero_llvm_constant(llvm_type)
 
     def _coerce_value_to_type(
-        self,
+        self: ValueCodegenHost,
         value: object,
         target_type: object,
         *,
         target_unsigned: bool = False,
-    ) -> object:
+    ) -> ContainerIRValueLike:
         value_type = ir_value_type(value)
         if value_type == target_type:
-            return value
+            return cast(ContainerIRValueLike, value)
         if self._is_void_type(value_type) and not self._is_void_type(target_type):
             if optional_pointer_pointee(target_type) is not None:
                 return self._null(target_type)
@@ -165,7 +178,7 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
             and self._is_literal_struct_type(target_type)
             and self._llvm_types_equivalent(value_type, target_type)
         ):
-            return value
+            return cast(ContainerIRValueLike, value)
         if (
             self._is_literal_struct_type(value_type)
             and (target_pointee := optional_pointer_pointee(target_type)) is not None
@@ -212,9 +225,9 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
             and self._llvm_types_equivalent(target_type, self._vref_type)
         ):
             return self._null(self._vref_type)
-        return value
+        return cast(ContainerIRValueLike, value)
 
-    def _is_nullable_ref_value(self, value: object) -> bool:
+    def _is_nullable_ref_value(self: ValueCodegenHost, value: object) -> bool:
         value_type = optional_ir_value_type(value)
         return (
             value_type is not None
@@ -223,24 +236,24 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
         )
 
     def _adjust_class_pointer(
-        self,
-        ptr: object,
+        self: ValueCodegenHost,
+        pointer: object,
         actual_name: str | None,
         target_name: str | None,
-    ) -> object:
+    ) -> ContainerIRValueLike:
         byte_offset = self._class_pointer_adjustment_byte_offset(
             actual_name,
             target_name,
         )
         if byte_offset == 0:
-            return ptr
-        i8_ptr = self._coerce_value_to_type(ptr, self._ptr_to(self._int8))
+            return cast(ContainerIRValueLike, pointer)
+        i8_ptr = self._coerce_value_to_type(pointer, self._ptr_to(self._int8))
         return self._gep(
             i8_ptr, [self._const_i64(byte_offset)], name=f"{target_name}_base_ptr"
         )
 
     def _class_pointer_adjustment_byte_offset(
-        self,
+        self: ValueCodegenHost,
         actual_name: str | None,
         target_name: str | None,
     ) -> int:
@@ -258,7 +271,9 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
             return 0
         return self._class_field_byte_offset(actual_name, field_offset)
 
-    def _class_field_byte_offset(self, class_name: str, field_offset: int) -> int:
+    def _class_field_byte_offset(
+        self: ValueCodegenHost, class_name: str, field_offset: int
+    ) -> int:
         cls = self._hir_class_map.get(class_name)
         if cls is None or field_offset <= 0:
             return 0
@@ -273,7 +288,7 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
             byte_offset += self._abi_sizeof(llvm_field_type)
         return byte_offset
 
-    def _trap_if_null(self, value: object, label: str) -> None:
+    def _trap_if_null(self: ValueCodegenHost, value: object, label: str) -> None:
         if self._builder is None or self._block_is_terminated():
             return
         ptr_value = value
@@ -307,7 +322,7 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
 
         self._position_at_end(ok_block)
 
-    def _trap_if_false(self, condition: object, label: str) -> None:
+    def _trap_if_false(self: ValueCodegenHost, condition: object, label: str) -> None:
         if self._builder is None or self._block_is_terminated():
             return
         condition_type = ir_value_type(condition)
@@ -332,25 +347,27 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
 
         self._position_at_end(ok_block)
 
-    def _type_name(self, typ: HirType | None) -> str | None:
-        if isinstance(typ, HirConstrainedProtocolType):
-            return self._protocol_runtime_key(typ)
-        if isinstance(typ, HirUnresolvedType):
-            return typ.name
-        if isinstance(typ, HirRefType):
-            return self._type_name(typ.inner)
-        if isinstance(typ, HirVrefType):
-            return self._type_name(typ.inner)
+    def _type_name(self: ValueCodegenHost, hir_type: HirType | None) -> str | None:
+        if isinstance(hir_type, HirConstrainedProtocolType):
+            return self._protocol_runtime_key(hir_type)
+        if isinstance(hir_type, HirUnresolvedType):
+            return hir_type.name
+        if isinstance(hir_type, HirRefType):
+            return self._type_name(hir_type.inner)
+        if isinstance(hir_type, HirVrefType):
+            return self._type_name(hir_type.inner)
         return None
 
-    def _protocol_runtime_key(self, protocol_type: HirConstrainedProtocolType) -> str:
+    def _protocol_runtime_key(
+        self: ValueCodegenHost, protocol_type: HirConstrainedProtocolType
+    ) -> str:
         parts = [
             f"{name}_{self._protocol_type_key(typ)}"
             for name, typ in sorted(protocol_type.associated_types.items())
         ]
         return protocol_type.name + "__" + "__".join(parts)
 
-    def _protocol_type_key(self, typ: HirType) -> str:
+    def _protocol_type_key(self: ValueCodegenHost, typ: HirType) -> str:
         text = semantic_type_spelling(typ)
         for old, new in (
             ("[", "_"),
@@ -364,22 +381,24 @@ class LLVMValueCodegenMixin(ValueCodegenHost):
             text = text.replace(old, new)
         return text
 
-    def _is_unsigned(self, value: object) -> bool:
+    def _is_unsigned(self: ValueCodegenHost, value: object) -> bool:
         name = optional_ir_value_name(value) or ""
         return name in self._unsigned_values or f"%{name}" in self._unsigned_values
 
-    def _mark_unsigned(self, value: object, hir_type: HirType | None) -> None:
+    def _mark_unsigned(
+        self: ValueCodegenHost, value: object, hir_type: HirType | None
+    ) -> None:
         if not self._is_unsigned_type(hir_type):
             return
         self._mark_llvm_unsigned(value)
 
-    def _mark_llvm_unsigned(self, value: object) -> None:
+    def _mark_llvm_unsigned(self: ValueCodegenHost, value: object) -> None:
         name = optional_ir_value_name(value) or ""
         if name:
             self._unsigned_values.add(name)
             self._unsigned_values.add(f"%{name}")
 
-    def _is_unsigned_type(self, hir_type: HirType | None) -> bool:
+    def _is_unsigned_type(self: ValueCodegenHost, hir_type: HirType | None) -> bool:
         return isinstance(hir_type, HirPrimitiveType) and hir_type.kind in (
             PrimitiveKind.UINT8,
             PrimitiveKind.UINT16,

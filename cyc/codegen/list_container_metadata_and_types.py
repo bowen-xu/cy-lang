@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import Protocol, cast
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.list_container_contracts import (
@@ -25,11 +25,28 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar
 __all__: list[str] = ["ListContainerMetadataAndTypesMixin"]
 
 
-class ListContainerMetadataAndTypesMixin(ListContainerHost):
+class _ListElementTypeHost(Protocol):
+    """声明 list element layout 选择所需的通用 container mapper。"""
+
+    def _llvm_container_storage_type(
+        self,
+        hir_type: HirType,
+        *,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+        ref_inner_callable_abi: str | None = None,
+        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
+        tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+    ) -> object: ...
+
+
+class ListContainerMetadataAndTypesMixin:
     """维护 list MIR metadata 与 list/array backend 类型选择。"""
 
-    @override
-    def _emit_array_copy(self, instr: MirInstr) -> None:
+    def _emit_array_copy(self: ListContainerHost, instr: MirInstr) -> None:
         """按 MIR metadata 复制一个 owned array value。"""
 
         meta = list_container_instruction_metadata(instr)
@@ -38,7 +55,7 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
         source = self._get_operand(lhs)
         array_type = meta.get("type") or cast(object, dest.type)
         if not isinstance(array_type, HirArrayType):
-            self._bind_mir_var(dest, source)
+            _ = self._bind_mir_var(dest, source)
             return
         copied = self._retain_array_for_value_boundary(
             source,
@@ -46,11 +63,10 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
             mir_var_operand_value(lhs),
             callable_storage_abi=meta.get("callable_storage_abi"),
         )
-        self._bind_mir_var(dest, copied)
+        _ = self._bind_mir_var(dest, copied)
 
-    @override
     def _bind_list_metadata_from_meta(
-        self,
+        self: _ListElementTypeHost,
         var: MirVar,
         meta: ListContainerMetadata,
     ) -> None:
@@ -58,9 +74,8 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
 
         bind_list_variable_metadata(var, meta)
 
-    @override
     def _bind_list_element_metadata_from_meta(
-        self,
+        self: ListContainerHost,
         var: MirVar,
         meta: ListContainerMetadata,
     ) -> None:
@@ -68,9 +83,8 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
 
         bind_list_element_variable_metadata(var, meta)
 
-    @override
     def _slice_flag_i1(
-        self,
+        self: ListContainerHost,
         value: bool | MirVar | None,
         name: str,
     ) -> ContainerIRValueLike:
@@ -83,9 +97,8 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
             return flag
         return self._icmp_unsigned("!=", flag, self._const(flag.type, 0), name=name)
 
-    @override
     def _slice_flag_i64(
-        self,
+        self: ListContainerHost,
         value: bool | MirVar | None,
         name: str,
     ) -> ContainerIRValueLike:
@@ -94,9 +107,8 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
         flag = self._slice_flag_i1(value, name)
         return self._zext(flag, self._int64, name=f"{name}_i64")
 
-    @override
     def _emit_list_append(
-        self,
+        self: ListContainerHost,
         list_ptr: ContainerIRValueLike,
         value: ContainerIRValueLike,
         elem_type: object,
@@ -107,9 +119,8 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
         fn = self._get_global("cy_list_append")
         _ = self._call(fn, [list_ptr, erased])
 
-    @override
     def _llvm_list_elem_type(
-        self,
+        self: ListContainerHost,
         hir_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -128,15 +139,16 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
             tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
         )
 
-    @override
     def _list_element_type_metadata(
-        self,
+        self: ListContainerHost,
         meta: ListContainerMetadata,
     ) -> ListContainerElementTypeMetadata:
         """返回 list element layout 所需的固定 metadata。"""
 
         return ListContainerElementTypeMetadata(
-            callable_storage_abi=list_element_storage_abi(meta.get("callable_storage_abi")),
+            callable_storage_abi=list_element_storage_abi(
+                meta.get("callable_storage_abi")
+            ),
             clean_callable=meta.get("elem_callable_abi") == "clean",
             ref_inner_callable_abi=meta.get("elem_ref_inner_callable_abi"),
             tuple_elem_callable_abis=meta.get("elem_tuple_elem_callable_abis"),
@@ -145,9 +157,8 @@ class ListContainerMetadataAndTypesMixin(ListContainerHost):
             ),
         )
 
-    @override
     def _llvm_list_elem_type_from_meta(
-        self,
+        self: ListContainerHost,
         meta: ListContainerMetadata,
     ) -> object:
         """按 list MIR metadata 生成元素 LLVM 类型。"""

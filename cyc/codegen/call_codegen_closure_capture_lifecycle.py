@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast
 
 from cyc.codegen.call_codegen_contracts import (
     CallableStorageAbi,
@@ -30,14 +30,11 @@ from cyc.codegen.container_runtime_contracts import (
 __all__: list[str] = ["CallCodegenClosureCaptureLifecycleMixin"]
 
 
-class CallCodegenClosureCaptureLifecycleMixin(CallCodegenHost):
+class CallCodegenClosureCaptureLifecycleMixin:
     """封装 callable_lifecycle 相关的 LLVM 调用生成。"""
 
-    _builder: object
-
-    @override
     def _closure_capture_copy_fn(
-        self,
+        self: CallCodegenHost,
         hir_func: HirFunction,
         capture_types: list[object],
         metadata: ClosureCaptureMetadata,
@@ -52,7 +49,7 @@ class CallCodegenClosureCaptureLifecycleMixin(CallCodegenHost):
         fn_name = f"__cy_closure_copy_{hir_func.name}{suffix}"
         existing = self._func_cache.get(fn_name)
         if existing is not None:
-            return existing
+            return cast(ContainerIRFunctionLike, existing)
         i8_ptr = self._ptr_to(self._int8)
         fn_type = self._fn_type(i8_ptr, [i8_ptr])
         fn = self._create_function_from_type(fn_name, fn_type)
@@ -61,7 +58,7 @@ class CallCodegenClosureCaptureLifecycleMixin(CallCodegenHost):
 
         saved_builder = self._builder
         block = self._append_basic_block(fn, "entry")
-        self._builder = self._ir_builder_at(block)
+        self._set_codegen_builder(self._ir_builder_at(block))
         env_ptr = self._function_args(fn)[0]
         env_ptr.name = "env"
         env_type = self._closure_env_type(capture_types)
@@ -142,11 +139,11 @@ class CallCodegenClosureCaptureLifecycleMixin(CallCodegenHost):
         )
         self._store(release_value, release_slot)
         self._ret(raw)
-        self._builder = saved_builder
+        self._set_codegen_builder(saved_builder)
         return fn
 
     def _closure_capture_copy_value(
-        self,
+        self: CallCodegenHost,
         captured: ContainerIRValueLike,
         hir_type: HirType,
         name: str = "closure_copy",
@@ -239,9 +236,8 @@ class CallCodegenClosureCaptureLifecycleMixin(CallCodegenHost):
             )
         return captured
 
-    @override
     def _emit_closure_tuple_capture_copy(
-        self,
+        self: CallCodegenHost,
         tuple_value: ContainerIRValueLike,
         tuple_type: HirTupleType,
         name: str,
@@ -281,9 +277,8 @@ class CallCodegenClosureCaptureLifecycleMixin(CallCodegenHost):
             copied = self._insert_value(copied, retained, index, name=f"{name}_value")
         return copied
 
-    @override
     def _emit_closure_tuple_capture_release_from_slot(
-        self,
+        self: CallCodegenHost,
         tuple_ptr: ContainerIRValueLike,
         tuple_type: HirTupleType,
         *,

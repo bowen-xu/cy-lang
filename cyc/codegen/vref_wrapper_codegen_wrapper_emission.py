@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import override
 
 from cyc.codegen.vref_wrapper_codegen_contracts import (
     VrefIRFunctionLike,
@@ -26,14 +25,13 @@ from cyc.hir.symbol_identity import function_owner_symbol_name
 __all__: list[str] = ["VrefWrapperCodegenWrapperEmissionMixin"]
 
 
-class VrefWrapperCodegenWrapperEmissionMixin(VrefWrapperCodegenHost):
+class VrefWrapperCodegenWrapperEmissionMixin:
     """生成实际方法、协议默认方法或缺失实现对应的 clean wrapper。"""
 
     _builder: object
 
-    @override
     def _vref_clean_wrapper(
-        self,
+        self: VrefWrapperCodegenHost,
         actual_name: str,
         interface_method: HirFunction,
     ) -> VrefIRValueLike:
@@ -41,9 +39,8 @@ class VrefWrapperCodegenWrapperEmissionMixin(VrefWrapperCodegenHost):
 
         return self._vref_wrapper_for_abi(actual_name, interface_method)
 
-    @override
     def _vref_wrapper_for_abi(
-        self,
+        self: VrefWrapperCodegenHost,
         actual_name: str,
         interface_method: HirFunction,
     ) -> VrefIRValueLike:
@@ -219,9 +216,8 @@ class VrefWrapperCodegenWrapperEmissionMixin(VrefWrapperCodegenHost):
         self._builder = saved_builder
         return self._bitcast_value(wrapper, self._ptr_to(self._int8))
 
-    @override
     def _emit_vref_clean_wrapper_clean_target_call(
-        self,
+        self: VrefWrapperCodegenHost,
         wrapper: VrefIRFunctionLike,
         wrapper_name: str,
         real_function: VrefIRFunctionLike,
@@ -250,9 +246,8 @@ class VrefWrapperCodegenWrapperEmissionMixin(VrefWrapperCodegenHost):
         )
         self._ret(converted)
 
-    @override
     def _coerce_vref_wrapper_return(
-        self,
+        self: VrefWrapperCodegenHost,
         result: VrefIRValueLike,
         hir_type: HirType | None,
         target_type: object,
@@ -275,9 +270,8 @@ class VrefWrapperCodegenWrapperEmissionMixin(VrefWrapperCodegenHost):
             )
         return self._coerce_value_to_type(result, target_type)
 
-    @override
     def _coerce_vref_wrapper_arg(
-        self,
+        self: VrefWrapperCodegenHost,
         argument: VrefIRValueLike,
         hir_type: HirType | None,
         target_type: object,
@@ -322,9 +316,8 @@ class VrefWrapperCodegenWrapperEmissionMixin(VrefWrapperCodegenHost):
                 return converted
         return self._coerce_value_to_type(argument, target_type)
 
-    @override
     def _coerce_vref_tuple_wrapper_arg(
-        self,
+        self: VrefWrapperCodegenHost,
         argument: VrefIRValueLike,
         hir_type: HirTupleType,
         target_type: object,
@@ -389,9 +382,8 @@ class VrefWrapperCodegenWrapperEmissionMixin(VrefWrapperCodegenHost):
             )
         return value if changed else None
 
-    @override
     def _is_legacy_callable_layout_to_clean_vref_boundary(
-        self,
+        self: VrefWrapperCodegenHost,
         value_type: object,
         hir_type: HirType | None,
         target_type: object,
@@ -407,9 +399,8 @@ class VrefWrapperCodegenWrapperEmissionMixin(VrefWrapperCodegenHost):
             legacy_type,
         ) and self._llvm_types_equivalent(target_type, clean_type)
 
-    @override
     def _legacy_callable_type_for_clean_vref_rejection(
-        self,
+        self: VrefWrapperCodegenHost,
         hir_type: HirFuncType,
     ) -> object:
         """返回仅用于拒绝隐式 ABI bridge 的 legacy callable layout。"""

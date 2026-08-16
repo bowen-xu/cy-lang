@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, override
+from typing import ClassVar
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.dict_container_contracts import (
@@ -23,7 +23,7 @@ from cyc.mir.ir import MirInstr, MirVar, Opcode
 __all__: list[str] = ["DictContainerInstructionDispatchMixin"]
 
 
-class DictContainerInstructionDispatchMixin(DictContainerHost):
+class DictContainerInstructionDispatchMixin:
     """把 dict MIR opcode 映射到 runtime create/copy/query 操作。"""
 
     _DICT_CONTAINER_OPS: ClassVar[set[Opcode]] = {
@@ -38,9 +38,8 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
         Opcode.DICT_LEN,
     }
 
-    @override
     def _emit_dict_container_instr(
-        self,
+        self: DictContainerHost,
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> bool:
@@ -84,7 +83,7 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
         return False
 
     def _emit_dict_new(
-        self,
+        self: DictContainerHost,
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
@@ -134,7 +133,7 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
             )
 
     def _emit_dict_copy_instruction(
-        self,
+        self: DictContainerHost,
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
@@ -166,7 +165,7 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
         self._bind_dict_metadata_from_meta(destination, metadata)
 
     def _emit_dict_set_instruction(
-        self,
+        self: DictContainerHost,
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
@@ -206,7 +205,7 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
         )
 
     def _retain_dict_value(
-        self,
+        self: DictContainerHost,
         value: ContainerIRValueLike,
         value_type: HirType,
         value_var: MirVar | None,
@@ -234,7 +233,7 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
         )
 
     def _emit_dict_lookup_address(
-        self,
+        self: DictContainerHost,
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
@@ -262,7 +261,7 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
         self._bind_mir_var(destination, value)
 
     def _emit_dict_index_address(
-        self,
+        self: DictContainerHost,
         instr: MirInstr,
         metadata: DictContainerMetadata,
         *,
@@ -293,7 +292,7 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
         self._bind_mir_var(destination, value)
 
     def _emit_dict_membership_mutation(
-        self,
+        self: DictContainerHost,
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
@@ -333,7 +332,7 @@ class DictContainerInstructionDispatchMixin(DictContainerHost):
         )
 
     def _emit_dict_value_destructor(
-        self,
+        self: DictContainerHost,
         dict_pointer: ContainerIRValueLike,
         key_pointer: ContainerIRValueLike,
         value_type: HirType,

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import override
-
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
@@ -16,12 +14,11 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["ListContainerCopyLoopsMixin"]
 
 
-class ListContainerCopyLoopsMixin(ListContainerHost):
+class ListContainerCopyLoopsMixin:
     """生成 list clone、in-place retain 与元素 retain loop。"""
 
-    @override
     def _emit_list_copy_value(
-        self,
+        self: ListContainerHost,
         list_ptr: ContainerIRValueLike,
         list_type: HirListType,
         name: str,
@@ -31,18 +28,22 @@ class ListContainerCopyLoopsMixin(ListContainerHost):
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
         | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
             tuple[str | None, ...] | None, ...
         ]
         | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike:
         """复制 list，并 retain 新 list 拥有的每个元素。"""
 
@@ -114,9 +115,8 @@ class ListContainerCopyLoopsMixin(ListContainerHost):
             ),
         )
 
-    @override
     def _retain_list_elements_in_place(
-        self,
+        self: ListContainerHost,
         list_ptr: ContainerIRValueLike,
         elem_hir_type: HirType,
         name: str,
@@ -126,18 +126,22 @@ class ListContainerCopyLoopsMixin(ListContainerHost):
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
         | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
             tuple[str | None, ...] | None, ...
         ]
         | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> None:
         """原地 retain list 中每个拥有递归资源的元素。"""
 
@@ -224,9 +228,8 @@ class ListContainerCopyLoopsMixin(ListContainerHost):
             ),
         )
 
-    @override
     def _clone_list_with_retained_values(
-        self,
+        self: ListContainerHost,
         list_ptr: ContainerIRValueLike,
         elem_hir_type: HirType,
         name: str,
@@ -236,18 +239,22 @@ class ListContainerCopyLoopsMixin(ListContainerHost):
         elem_list_elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        elem_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
         | None = None,
         elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         elem_dict_value_callable_abi: str | None = None,
         elem_dict_value_list_elem_callable_abi: str | None = None,
         elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
+        | None = None,
         elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
             tuple[str | None, ...] | None, ...
         ]
         | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> ContainerIRValueLike:
         """创建 list clone，并逐元素建立独立 ownership。"""
 
@@ -343,9 +350,8 @@ class ListContainerCopyLoopsMixin(ListContainerHost):
         )
         return clone
 
-    @override
     def _emit_list_retain_loop(
-        self,
+        self: ListContainerHost,
         list_ptr: ContainerIRValueLike,
         length: ContainerIRValueLike,
         get_fn: ContainerIRFunctionLike,
@@ -364,10 +370,14 @@ class ListContainerCopyLoopsMixin(ListContainerHost):
         dict_value_callable_abi: str | None = None,
         dict_value_list_elem_callable_abi: str | None = None,
         dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
+        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
         | None = None,
-        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
+        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
+            tuple[str | None, ...] | None, ...
+        ]
+        | None = None,
+        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
+        | None = None,
     ) -> None:
         """生成在原 list storage 上逐元素 retain 的循环。"""
 
